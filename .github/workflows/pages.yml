@@ -43,6 +43,12 @@ jobs:
               npm run build:pages
             ) || exit
           done
+      - name: Bundle original Frog Orb renderer
+        shell: bash
+        run: |
+          npm pack three@0.128.0 --pack-destination "$RUNNER_TEMP"
+          tar -xOf "$RUNNER_TEMP/three-0.128.0.tgz" package/build/three.min.js > launcher/three.min.js
+          tar -xOf "$RUNNER_TEMP/three-0.128.0.tgz" package/LICENSE > launcher/three-LICENSE.txt
       - name: Assemble site
         run: node scripts/assemble-pages.mjs
       - name: Upload Pages artifact

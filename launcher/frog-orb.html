@@ -20,16 +20,16 @@ body{position:relative;height:100%;margin:0;background:radial-gradient(120% 90% 
 <body>
 <div id="orb"></div>
 <div class="hint">Проведите курсором по лягушке — она продавится · клик или тап — удар</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="three.min.js"></script>
 <script>
 (function(){
 const rewardMode=new URLSearchParams(location.search).get('mode')==='reward';
 if(rewardMode)document.documentElement.classList.add('reward-mode');
 const el=document.getElementById('orb');
-if(typeof THREE==='undefined'){document.body.classList.add('nogl');return;}
+if(typeof THREE==='undefined'){document.body.classList.add('nogl');parent.postMessage({type:'blue-aura-ready'},location.origin);return;}
 let renderer;
 try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}
-catch(e){document.body.classList.add('nogl');return;}
+catch(e){document.body.classList.add('nogl');parent.postMessage({type:'blue-aura-ready'},location.origin);return;}
 const PR=rewardMode?1:Math.min(Math.max(window.devicePixelRatio||1,1.5),2);
 renderer.setPixelRatio(PR);renderer.setClearColor(0x000000,0);
 el.appendChild(renderer.domElement);

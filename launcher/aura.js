@@ -44,7 +44,7 @@
     }
     return {balance:()=>read().balance,change,importGo,claim};
   }
-  let pending=0,toast,frame,number,displayed=0,target=0,timer,hideTimer,ready=false;
+  let pending=0,toast,frame,number,displayed=0,target=0,timer,hideTimer,ready=false,readyDeadline=0;
   function celebrate(amount,base){
     pending+=amount;
     // Delay until completion dialog is in the top layer; use its own top-layer popover.
@@ -62,7 +62,7 @@
         frame.style.cssText='display:block;width:130px;height:110px;border:0;background:transparent;pointer-events:none;flex:none';
         frame.src=new URL('frog-orb.html?mode=reward',base).href;
         toast.prepend(frame);toast.append(number);
-        ready=false;
+        ready=false;readyDeadline=performance.now()+2200;
       }
       if(toast.style.display==='none'){displayed=0;target=0;}
       toast.style.display='flex';
@@ -72,6 +72,7 @@
       clearInterval(toast._count);clearTimeout(hideTimer);
       const pulse=()=>{try{frame?.contentWindow?.postMessage({type:'blue-aura-pulse'},location.origin)}catch{}};
       toast._count=setInterval(()=>{
+        if(!ready&&performance.now()<readyDeadline)return;
         if(displayed<target){displayed++;number.textContent='+'+displayed+' AURA';pulse();}
         if(displayed>=target){
           clearInterval(toast._count);

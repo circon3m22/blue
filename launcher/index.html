@@ -576,7 +576,7 @@ q('#back').onclick=closeDetail;
 /* панели */
 function openDrawer(k){
   q('#p-set').classList.toggle('on',k==='set');q('#p-acc').classList.toggle('on',k==='acc');
-  q('#dTitle').textContent={set:'Настройки',acc:'Профиль',live:'Архив BLUELIVE'}[k];
+  q('#dTitle').textContent={set:'Настройки',acc:'Профиль'}[k];
   q('#drawer').scrollTop=0;
   drawerFocus=document.activeElement;
   root.classList.add('drawer-open');
