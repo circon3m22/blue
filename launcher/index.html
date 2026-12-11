@@ -207,17 +207,23 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .playtime-profile strong{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .music-controls{display:grid;gap:12px;padding:0 0 12px;color:var(--muted);font-size:13px}
 .music-controls input[type=range]{width:100%;accent-color:#90b3ff}
-.music-import{cursor:pointer;border:1px solid var(--line);padding:10px;text-align:center;border-radius:12px;color:#fff}
 #music-feedback{margin:0;line-height:1.4}
-.aura-balance{display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 12px;border:1px solid var(--line);border-radius:24px;color:#fff;background:rgba(34,17,54,.68);cursor:pointer;font:inherit;white-space:nowrap}
-.aura-balance img{width:32px;height:32px}.aura-balance strong{font-size:18px;font-variant-numeric:tabular-nums}.aura-balance small{font-size:10px;opacity:.7}
-#aura-dialog{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#07030f;color:#fff;overflow:hidden}
-#aura-dialog::backdrop{background:#07030f}
-.aura-world{position:absolute;inset:0 0 18%;}.aura-world iframe{border:0;width:100%;height:100%;display:block}
-#aura-close{position:absolute;top:max(18px,env(safe-area-inset-top));right:22px;z-index:2;font-size:30px}
-.aura-readout{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));left:0;right:0;display:grid;justify-items:center;gap:5px;pointer-events:none}
-.aura-readout small{font-size:15px;letter-spacing:.35em;color:#bfaedf}.aura-readout strong{font-size:clamp(48px,10vw,110px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}.aura-readout span{font-size:13px;color:#bfaedf}
-@media(max-width:520px){.aura-balance{padding:4px 8px;gap:4px}.aura-balance small{display:none}.aura-balance img{width:25px;height:25px}.aura-balance strong{font-size:15px}}
+.aura-balance{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 6px;border:0;outline-offset:4px;color:#fff;background:none;box-shadow:none;cursor:pointer;font:inherit;white-space:nowrap;transition:opacity .2s,transform .25s}
+.aura-balance:hover{opacity:.82}.aura-balance:active{transform:scale(.94)}.aura-balance img{width:38px;height:38px;object-fit:contain}.aura-balance strong{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+#aura-dialog{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:transparent;color:#fff;overflow:hidden}
+#aura-dialog::backdrop{background:transparent}
+.aura-shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,#170929,#07030f 72%);opacity:0;transition:opacity .65s ease}
+#aura-dialog.is-open .aura-shade{opacity:1}
+.aura-world{position:absolute;inset:0 0 20%;opacity:0;transition:opacity .24s ease;pointer-events:none}
+#aura-dialog.is-live .aura-world{opacity:1;pointer-events:auto}
+.aura-world iframe{border:0;width:100%;height:100%;display:block}
+.aura-flight{position:absolute;left:0;top:0;width:1px;height:1px;pointer-events:none;z-index:3;transform-origin:0 0;overflow:visible}
+.aura-flight img{display:block;width:100%;height:100%;object-fit:contain;transform-origin:center}
+#aura-close{position:absolute;top:max(18px,env(safe-area-inset-top));right:22px;z-index:4;font-size:30px;background:none;border:0;opacity:0;transition:opacity .3s}
+.aura-readout{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));left:0;right:0;display:grid;justify-items:center;gap:8px;pointer-events:none;opacity:0;transform:translateY(16px);transition:opacity .45s,transform .55s cubic-bezier(.2,.8,.2,1)}
+#aura-dialog.is-live .aura-readout,#aura-dialog.is-live #aura-close{opacity:1;transform:none}
+.aura-readout small{font-size:13px;letter-spacing:.3em;color:#d9cde9}.aura-readout strong{font-size:clamp(48px,10vw,110px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.aura-balance{padding:0 3px;gap:3px}.aura-balance img{width:30px;height:30px}.aura-balance strong{font-size:16px}}
 </style>
 </head>
 <body>
@@ -229,7 +235,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     Blue Launcher
   </div>
   <div class="tools">
-    <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">0</strong><small>AURA</small></button>
+    <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">0</strong></button>
     <button class="ib" id="bSet" aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
     <button class="ib ava" id="bAcc" aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
   </div>
@@ -283,7 +289,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     <div class="row"><div><b>Подсветка фона</b><small>Цвет выбранной игры на фоне</small></div><button class="sw" role="switch" data-k="glow" aria-label="Подсветка фона"></button></div>
     <div class="row"><div><b>Звуки интерфейса</b><small>Тихий щелчок при выборе игры</small></div><button class="sw" role="switch" data-k="snd" aria-label="Звуки интерфейса"></button></div>
     <div class="row"><div><b>Фоновая музыка</b><small>Digital Rain — Masquerade</small></div><button class="sw" role="switch" data-k="music" aria-label="Фоновая музыка"></button></div>
-    <div class="music-controls"><label for="music-volume">Громкость музыки</label><input id="music-volume" type="range" min="0" max="100" step="1" value="18"><label class="music-import" for="music-file">Выбрать MP3</label><input id="music-file" type="file" accept="audio/mpeg,.mp3" hidden><p id="music-feedback" role="status"></p></div>
+    <div class="music-controls"><label for="music-volume">Громкость музыки</label><input id="music-volume" type="range" min="0" max="100" step="1" value="18"><p id="music-feedback" role="status"></p></div>
   </div>
   <div class="panel" id="p-acc">
     <form class="account-form" id="account-form">
@@ -325,7 +331,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="auth-config.js"></script>
 <script src="supabase.js"></script>
 <script src="platform.js"></script>
-<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong><span>Единый баланс всех игр</span></div></dialog>
+<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><div class="aura-flight" id="aura-flight" hidden></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong></div></dialog>
 <script src="music.js"></script>
 <script src="aura.js"></script>
 <script>
@@ -650,8 +656,9 @@ q('#cont').onclick=()=>launch(last);
 
 /* геймпад */
 const keys=q('#keys'),K0=keys.innerHTML,held={};let rep=0,polling=false;
-const busy=()=>root.classList.contains('drawer-open')||root.classList.contains('detail-open');
+const busy=()=>q('#aura-dialog').open||root.classList.contains('drawer-open')||root.classList.contains('detail-open');
 function back(){
+  if(q('#aura-dialog').open){q('#aura-dialog').close();return;}
   if(root.classList.contains('drawer-open'))closeDrawer();
   else if(root.classList.contains('detail-open'))closeDetail();
 }
@@ -682,13 +689,63 @@ function refreshAura(){
   const amount=user?window.BlueAura.create(user.id,location.href).balance():0;
   q('#aura-total').textContent=amount.toLocaleString('ru-RU');q('#aura-menu-total').textContent=amount.toLocaleString('ru-RU');
 }
-const auraDialog=q('#aura-dialog');
-q('#bAura').onclick=()=>{
+const auraDialog=q('#aura-dialog'),auraIcon=q('#bAura img'),auraFlight=q('#aura-flight'),auraWorld=q('#aura-world');
+let auraEpoch=0,flightAnimation;
+const iconCache='blue:aura:icon:r2';
+try{const cached=sessionStorage.getItem(iconCache);if(cached?.startsWith('data:image/png;base64,'))auraIcon.src=cached}catch{}
+function loadAuraIcon(){
+  const probe=document.createElement('iframe');
+  probe.title='';probe.setAttribute('aria-hidden','true');probe.style.cssText='position:fixed;left:-200px;top:0;width:128px;height:128px;opacity:0;pointer-events:none;border:0';
+  const cleanup=()=>{removeEventListener('message',receive);probe.remove()};
+  const receive=e=>{
+    if(e.origin!==location.origin||e.source!==probe.contentWindow||e.data?.type!=='blue-aura-icon'||typeof e.data.image!=='string'||!e.data.image.startsWith('data:image/png;base64,'))return;
+    auraIcon.src=e.data.image;
+    try{sessionStorage.setItem(iconCache,e.data.image)}catch{}
+    cleanup();
+  };
+  addEventListener('message',receive);probe.src='frog-orb.html?mode=icon';document.body.append(probe);
+  setTimeout(cleanup,5000);
+}
+if(!auraIcon.src.startsWith('data:'))setTimeout(loadAuraIcon,300);
+q('#bAura').onclick=async()=>{
   if(!user){openDrawer('acc');return;}
-  refreshAura();const frame=document.createElement('iframe');frame.src='frog-orb.html';frame.title='Интерактивная AURA';q('#aura-world').replaceChildren(frame);auraDialog.showModal();
+  if(auraDialog.open)return;
+  const epoch=++auraEpoch;refreshAura();
+  const from=auraIcon.getBoundingClientRect();
+  const frame=document.createElement('iframe');frame.title='Интерактивная AURA';
+  const image=document.createElement('img');image.src=auraIcon.src;image.alt='';auraFlight.replaceChildren(image);auraFlight.hidden=false;
+  auraFlight.style.cssText='left:'+from.left+'px;top:'+from.top+'px;width:'+from.width+'px;height:'+from.height+'px';
+  auraWorld.replaceChildren(frame);auraDialog.showModal();auraIcon.style.visibility='hidden';
+  let resolveReady;const ready=new Promise(r=>resolveReady=r);
+  const onReady=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==='blue-aura-ready')resolveReady()};
+  addEventListener('message',onReady);frame.src='frog-orb.html';
+  requestAnimationFrame(()=>{if(epoch===auraEpoch)auraDialog.classList.add('is-open')});
+  const rect=auraWorld.getBoundingClientRect(),size=Math.min(rect.width*.72,rect.height*.72,520);
+  const dx=rect.left+rect.width/2-(from.left+from.width/2),dy=rect.top+rect.height/2-(from.top+from.height/2),scale=size/from.width;
+  const reduced=calm||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const transform=(x,y,sx,sy,r=0)=>'translate('+x+'px,'+y+'px) rotate('+r+'deg) scale('+sx+','+sy+')';
+  auraFlight.style.transformOrigin='center';
+  const frames=[
+    {transform:transform(0,0,1,1)},
+    {transform:transform(dx*.36,dy*.25,scale*.37,scale*.23,-12),offset:.30},
+    {transform:transform(dx*.86,dy*.89,scale*.92,scale*.77,8),offset:.68},
+    {transform:transform(dx,dy,scale*1.07,scale*.94,-3),offset:.86},
+    {transform:transform(dx,dy,scale,scale,0)}
+  ];
+  if(!reduced&&auraFlight.animate){
+    flightAnimation=auraFlight.animate(frames,{duration:820,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});
+    await flightAnimation.finished.catch(()=>{});
+  }else auraFlight.style.transform=frames.at(-1).transform;
+  await Promise.race([ready,new Promise(r=>setTimeout(r,1200))]);removeEventListener('message',onReady);
+  if(epoch!==auraEpoch||!auraDialog.open)return;
+  auraDialog.classList.add('is-live');
+  if(!reduced)frame.contentWindow?.postMessage({type:'blue-aura-pulse'},location.origin);
+  const fade=!reduced&&auraFlight.animate?auraFlight.animate([{opacity:1},{opacity:0}],{duration:240,fill:'forwards'}):null;
+  if(fade)await fade.finished.catch(()=>{});
+  if(epoch===auraEpoch)auraFlight.hidden=true;
 };
 q('#aura-close').onclick=()=>auraDialog.close();
-auraDialog.addEventListener('close',()=>q('#aura-world').replaceChildren());
+auraDialog.addEventListener('close',()=>{auraEpoch++;flightAnimation?.cancel();auraDialog.classList.remove('is-open','is-live');auraWorld.replaceChildren();auraFlight.replaceChildren();auraFlight.hidden=true;auraIcon.style.visibility='';q('#bAura').focus({preventScroll:true})});
 addEventListener('storage',e=>{if(e.key?.startsWith('blue:aura:v1:'))refreshAura()});
 addEventListener('blue:aura',refreshAura);addEventListener('focus',refreshAura);addEventListener('pageshow',refreshAura);
 function showSession(session){

@@ -238,7 +238,7 @@
         ?svg("svg",{x:lettering.x,y:lettering.y,width:lettering.width,height:lettering.height,
           overflow:"hidden",class:"visual slide-type"},root)
         :svg("g",{class:"visual slide-type"},root);
-      const art=lettering.coinBalance?lettering.svg.replace(">126<",">"+profile.coinBalance()+"<"):lettering.svg;
+      const art=lettering.coinBalance?"":lettering.svg;
       body.innerHTML=uniqueSvg(art,"type"+current.serial+"-"+item.id);
     }else if(item.art && (!current.data.flat || item.hit==="art" && acceptsHit)){
       const art=graphics[item.art];

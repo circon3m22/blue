@@ -11,8 +11,6 @@ window.createIrbisShell = (profile,actions) => {
   const fullscreenStatus=byId("fullscreen-status");
   const retry=byId("retry-hard");
   const grid=byId("level-grid");
-  const achievements=byId("achievements");
-  const coinCount=byId("coin-count");
   const coinReward=byId("coin-reward");
   const rewardEmblem=byId("coin-reward-emblem");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -70,9 +68,6 @@ window.createIrbisShell = (profile,actions) => {
   }
   function refreshCoins(){
     const balance=profile.coinBalance();
-    coinCount.textContent=String(balance);
-    achievements.setAttribute("aria-label",`AURA: ${balance}. Достижения`);
-    for(const label of document.querySelectorAll("text[data-coin-balance]"))label.textContent=String(balance);
     return balance;
   }
   function rewardCoins(amount){
@@ -112,7 +107,6 @@ window.createIrbisShell = (profile,actions) => {
   byId("exit-game").addEventListener("click",actions.exit);
   resume.addEventListener("click",actions.resume);
   retry.addEventListener("click",actions.retry);
-  achievements.addEventListener("click",actions.achievements);
   for(const button of document.querySelectorAll(".go-home"))button.addEventListener("click",actions.home);
   byId("open-settings").addEventListener("click",actions.settings);
   for(const tab of settingsTabs)tab.button.addEventListener("click",()=>{
