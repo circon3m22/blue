@@ -90,7 +90,8 @@ function sitePath(file) {
 
 async function files(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
-  const paths = await Promise.all(entries.map(entry => {
+  // The Pages artifact excludes hidden files, including Next's .nojekyll.
+  const paths = await Promise.all(entries.filter(entry => !entry.name.startsWith('.')).map(entry => {
     const file = join(dir, entry.name);
     return entry.isDirectory() ? files(file) : file;
   }));

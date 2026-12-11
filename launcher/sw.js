@@ -51,7 +51,9 @@ async function download(id, notify) {
       try {
         const url = urlFor(path);
         const response = await fetch(url, { cache: 'reload' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) {
+          throw new Error(`Не удалось скачать ${decodeURIComponent(path.split('/').at(-1))} (HTTP ${response.status}).`);
+        }
         const buffer = await response.clone().arrayBuffer();
         const actual = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer)),
           byte => byte.toString(16).padStart(2, '0')).join('');
