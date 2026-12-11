@@ -478,7 +478,7 @@ async function downloadGame(id){
     });
     applyStatus(id,status);
     if(!status.installed||status.updateAvailable){
-      installErrors.set(id,'Обновление не завершено. Закройте игру в других вкладках и повторите.');
+      installErrors.set(id,'Не удалось подтвердить новую версию. Обновите страницу лаунчера и повторите.');
       return false;
     }
     return true;

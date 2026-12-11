@@ -60,9 +60,9 @@ async function fixture() {
     await pending;
     return answer;
   }
-  async function page() {
+  async function page(clientId='', resultingClientId='', mode='navigate') {
     let pending;
-    events.get('fetch')({ request: { method:'GET', url:home+'games/blue-game/', mode:'navigate', headers:new Headers() },
+    events.get('fetch')({ clientId, resultingClientId, request: { method:'GET', url:home+'games/blue-game/'+(mode==='navigate'?'':'index.html'), mode, headers:new Headers() },
       respondWith: promise=>{pending=promise;} });
     return (await pending).text();
   }
@@ -91,13 +91,21 @@ test('failed download does not delete previous game', async () => {
   assert.equal(await f.page(),'old');
   assert.equal(await f.caches.has(prefix+'new'),false);
 });
-test('open game prevents replacing active release', async () => {
+test('an existing game client never blocks updates and keeps its own release', async () => {
   const f=await fixture();
-  f.clients.push({url:home+'games/blue-game/'});
-  assert.equal((await f.request('install')).release,'old');
-  assert.equal(f.fetched.length,0);
-  f.clients.length=0;
+  f.clients.push({id:'old-tab',url:home+'games/blue-game/'});
   assert.equal((await f.request('install')).release,'new');
+  assert.deepEqual(f.fetched,[home+f.changed]);
+  assert.equal(await f.page('old-tab','','same-origin'),'old');
+  assert.equal(await f.page('','new-tab'),'new');
+  assert.equal(await f.page('new-tab','','same-origin'),'new');
+  assert.equal(await f.caches.has(prefix+'old'),true);
+});
+test('a stale client from browser history cannot prevent installation', async () => {
+  const f=await fixture();
+  f.clients.push({id:'history-tab',url:home+'games/blue-game/',visibilityState:'hidden',focused:false});
+  assert.equal((await f.request('install')).updateAvailable,false);
+  assert.equal(await f.page(),'new');
 });
 
 test('serving game resources does not enumerate every cached file', async () => {

@@ -11,6 +11,31 @@ const marker = urlFor('blue-install-complete');
 const packPrefix = id => `${scopeKey}game:${id}:`;
 const packName = id => packPrefix(id) + packs[id].release;
 const jobs = new Map();
+const sessionCache = scopeKey + 'game-sessions';
+const sessionMemo = new Map();
+const sessionKey = (id, clientId) => urlFor('blue-session/' + id + '/' + encodeURIComponent(clientId));
+
+async function pinnedPack(id, clientId) {
+  if (!clientId) return null;
+  const key = sessionKey(id, clientId);
+  if (!sessionMemo.has(key)) {
+    const cache = await caches.open(sessionCache);
+    const response = await cache.match(key);
+    sessionMemo.set(key, response ? await response.text() : null);
+  }
+  const release = sessionMemo.get(key);
+  if (!release) return null;
+  const name = packPrefix(id) + release;
+  if (!await caches.has(name) || !await (await caches.open(name)).match(marker)) return null;
+  return { name, release };
+}
+
+async function pinPack(id, clientId, pack) {
+  if (!clientId || !pack) return;
+  const key = sessionKey(id, clientId);
+  await (await caches.open(sessionCache)).put(key, new Response(pack.release));
+  sessionMemo.set(key, pack.release);
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -51,12 +76,26 @@ async function availablePack(id, verify = true) {
   return null;
 }
 
-async function gameIsOpen(id) {
+async function gameClients(id) {
   const prefix = home.pathname + 'games/' + id;
-  return (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).some(client => {
+  return (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(client => {
     const url = new URL(client.url);
     return url.origin === home.origin && (url.pathname === prefix || url.pathname.startsWith(prefix + '/'));
   });
+}
+
+// Existing documents retain their own release. Frozen/back-forward-cache clients
+// are not a reason to reject a download; retain their previous resources instead.
+async function preserveSessions(id, previous) {
+  const keep = new Set();
+  for (const client of await gameClients(id)) {
+    const pack = await pinnedPack(id, client.id) || previous;
+    if (pack) {
+      await pinPack(id, client.id, pack);
+      keep.add(pack.name);
+    }
+  }
+  return keep;
 }
 
 async function status(id) {
@@ -93,7 +132,7 @@ async function verifyPack(cache, entries, notify) {
 async function download(id, notify) {
   if (await installed(id)) return;
   const previous = await availablePack(id);
-  if (previous && await gameIsOpen(id)) return;
+  if (previous) await preserveSessions(id, previous);
   const previousCache = previous ? await caches.open(previous.name) : null;
   const name = packName(id);
   await caches.delete(name);
@@ -130,13 +169,10 @@ async function download(id, notify) {
     throw error;
   }
   // Read every file back from storage before committing the new release.
+  let keep = new Set();
   try {
     await verifyPack(cache, entries, notify);
-    // Do not change the files of a game that was opened while downloading.
-    if (previous && await gameIsOpen(id)) {
-      await caches.delete(name);
-      return;
-    }
+    if (previous) keep = await preserveSessions(id, previous);
     await cache.put(marker, new Response('ready'));
     if (!await installed(id)) throw new Error('Не все файлы игры сохранены.');
   } catch (failure) {
@@ -144,7 +180,7 @@ async function download(id, notify) {
     throw failure;
   }
   for (const key of await caches.keys()) {
-    if (key.startsWith(packPrefix(id)) && key !== name) await caches.delete(key);
+    if (key.startsWith(packPrefix(id)) && key !== name && !keep.has(key)) await caches.delete(key);
   }
 }
 
@@ -223,7 +259,7 @@ self.addEventListener('fetch', event => {
       if (request.mode === 'navigate' && jobs.has(id)) {
         try { await jobs.get(id).promise; } catch { /* use the old release */ }
       }
-      const pack = await availablePack(id, false);
+      const pack = await pinnedPack(id, event.clientId) || await availablePack(id, false);
       if (pack) {
         const cache = await caches.open(pack.name);
         if (await cache.match(marker)) {
@@ -235,7 +271,10 @@ self.addEventListener('fetch', event => {
               return Response.redirect(url.href, 302);
             }
           }
-          if (cached) return rangeResponse(request, cached);
+          if (cached) {
+            if (request.mode === 'navigate') await pinPack(id, event.resultingClientId, pack);
+            return rangeResponse(request, cached);
+          }
         }
       }
       return request.mode === 'navigate' ? Response.redirect(fallback.href, 302) :
