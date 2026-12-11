@@ -210,19 +210,20 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 #music-feedback{margin:0;line-height:1.4}
 .aura-balance{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 6px;border:0;outline-offset:4px;color:#fff;background:none;box-shadow:none;cursor:pointer;font:inherit;white-space:nowrap;transition:opacity .2s,transform .25s}
 .aura-balance:hover{opacity:.82}.aura-balance:active{transform:scale(.94)}.aura-balance img{width:38px;height:38px;object-fit:contain}.aura-balance strong{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
-#aura-dialog{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:transparent;color:#fff;overflow:hidden}
+#aura-dialog{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:transparent;color:#fff;overflow:hidden;color-scheme:dark}
 #aura-dialog::backdrop{background:transparent}
-.aura-shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,#170929,#07030f 72%);opacity:0;transition:opacity .65s ease}
+.aura-shade{position:absolute;inset:0;background:#0b0b10;opacity:0;transition:opacity .55s cubic-bezier(.22,.61,.36,1)}
 #aura-dialog.is-open .aura-shade{opacity:1}
-.aura-world{position:absolute;inset:0 0 20%;opacity:0;transition:opacity .24s ease;pointer-events:none}
-#aura-dialog.is-live .aura-world{opacity:1;pointer-events:auto}
-.aura-world iframe{border:0;width:100%;height:100%;display:block}
-.aura-flight{position:absolute;left:0;top:0;width:1px;height:1px;pointer-events:none;z-index:3;transform-origin:0 0;overflow:visible}
-.aura-flight img{display:block;width:100%;height:100%;object-fit:contain;transform-origin:center}
+.aura-world{position:absolute;inset:0;opacity:0;pointer-events:none;transform:translateY(12px) scale(.97);filter:blur(14px);transform-origin:50% 43%;transition:opacity .65s ease,filter .85s cubic-bezier(.16,1,.3,1),transform .85s cubic-bezier(.16,1,.3,1)}
+#aura-dialog.is-live .aura-world{opacity:1;pointer-events:auto;transform:none;filter:none}
+.aura-world iframe{border:0;width:100%;height:100%;display:block;background:transparent;color-scheme:normal}
 #aura-close{position:absolute;top:max(18px,env(safe-area-inset-top));right:22px;z-index:4;font-size:30px;background:none;border:0;opacity:0;transition:opacity .3s}
-.aura-readout{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));left:0;right:0;display:grid;justify-items:center;gap:8px;pointer-events:none;opacity:0;transform:translateY(16px);transition:opacity .45s,transform .55s cubic-bezier(.2,.8,.2,1)}
-#aura-dialog.is-live .aura-readout,#aura-dialog.is-live #aura-close{opacity:1;transform:none}
+#aura-dialog.is-open #aura-close{opacity:1}
+.aura-readout{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));left:0;right:0;display:grid;justify-items:center;gap:8px;pointer-events:none;opacity:0;transform:translateY(12px);filter:blur(5px);transition:opacity .45s,filter .55s,transform .55s cubic-bezier(.2,.8,.2,1)}
+#aura-dialog.is-live .aura-readout{opacity:1;transform:none;filter:none;transition-delay:.22s}
 .aura-readout small{font-size:13px;letter-spacing:.3em;color:#d9cde9}.aura-readout strong{font-size:clamp(48px,10vw,110px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+#aura-dialog.is-reduced .aura-shade,#aura-dialog.is-reduced .aura-world,#aura-dialog.is-reduced .aura-readout,#aura-dialog.is-reduced #aura-close{transition:none;transform:none;filter:none}
+@media(prefers-reduced-motion:reduce){.aura-shade,.aura-world,.aura-readout,#aura-close{transition:none!important;transform:none!important;filter:none!important}}
 @media(max-width:520px){.aura-balance{padding:0 3px;gap:3px}.aura-balance img{width:30px;height:30px}.aura-balance strong{font-size:16px}}
 </style>
 </head>
@@ -331,7 +332,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="auth-config.js"></script>
 <script src="supabase.js"></script>
 <script src="platform.js"></script>
-<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><div class="aura-flight" id="aura-flight" hidden></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong></div></dialog>
+<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong></div></dialog>
 <script src="music.js"></script>
 <script src="aura.js"></script>
 <script>
@@ -689,8 +690,8 @@ function refreshAura(){
   const amount=user?window.BlueAura.create(user.id,location.href).balance():0;
   q('#aura-total').textContent=amount.toLocaleString('ru-RU');q('#aura-menu-total').textContent=amount.toLocaleString('ru-RU');
 }
-const auraDialog=q('#aura-dialog'),auraIcon=q('#bAura img'),auraFlight=q('#aura-flight'),auraWorld=q('#aura-world');
-let auraEpoch=0,flightAnimation;
+const auraDialog=q('#aura-dialog'),auraIcon=q('#bAura img'),auraWorld=q('#aura-world');
+let auraEpoch=0;
 const iconCache='blue:aura:icon:r2';
 try{const cached=sessionStorage.getItem(iconCache);if(cached?.startsWith('data:image/png;base64,'))auraIcon.src=cached}catch{}
 function loadAuraIcon(){
@@ -711,41 +712,26 @@ q('#bAura').onclick=async()=>{
   if(!user){openDrawer('acc');return;}
   if(auraDialog.open)return;
   const epoch=++auraEpoch;refreshAura();
-  const from=auraIcon.getBoundingClientRect();
+  const reduced=calm||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  auraDialog.classList.toggle('is-reduced',reduced);
   const frame=document.createElement('iframe');frame.title='Интерактивная AURA';
-  const image=document.createElement('img');image.src=auraIcon.src;image.alt='';auraFlight.replaceChildren(image);auraFlight.hidden=false;
-  auraFlight.style.cssText='left:'+from.left+'px;top:'+from.top+'px;width:'+from.width+'px;height:'+from.height+'px';
-  auraWorld.replaceChildren(frame);auraDialog.showModal();auraIcon.style.visibility='hidden';
   let resolveReady;const ready=new Promise(r=>resolveReady=r);
   const onReady=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==='blue-aura-ready')resolveReady()};
-  addEventListener('message',onReady);frame.src='frog-orb.html';
-  requestAnimationFrame(()=>{if(epoch===auraEpoch)auraDialog.classList.add('is-open')});
-  const rect=auraWorld.getBoundingClientRect(),size=Math.min(rect.width*.72,rect.height*.72,520);
-  const dx=rect.left+rect.width/2-(from.left+from.width/2),dy=rect.top+rect.height/2-(from.top+from.height/2),scale=size/from.width;
-  const reduced=calm||matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const transform=(x,y,sx,sy,r=0)=>'translate('+x+'px,'+y+'px) rotate('+r+'deg) scale('+sx+','+sy+')';
-  auraFlight.style.transformOrigin='center';
-  const frames=[
-    {transform:transform(0,0,1,1)},
-    {transform:transform(dx*.36,dy*.25,scale*.37,scale*.23,-12),offset:.30},
-    {transform:transform(dx*.86,dy*.89,scale*.92,scale*.77,8),offset:.68},
-    {transform:transform(dx,dy,scale*1.07,scale*.94,-3),offset:.86},
-    {transform:transform(dx,dy,scale,scale,0)}
-  ];
-  if(!reduced&&auraFlight.animate){
-    flightAnimation=auraFlight.animate(frames,{duration:820,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});
-    await flightAnimation.finished.catch(()=>{});
-  }else auraFlight.style.transform=frames.at(-1).transform;
-  await Promise.race([ready,new Promise(r=>setTimeout(r,1200))]);removeEventListener('message',onReady);
-  if(epoch!==auraEpoch||!auraDialog.open)return;
-  auraDialog.classList.add('is-live');
-  if(!reduced)frame.contentWindow?.postMessage({type:'blue-aura-pulse'},location.origin);
-  const fade=!reduced&&auraFlight.animate?auraFlight.animate([{opacity:1},{opacity:0}],{duration:240,fill:'forwards'}):null;
-  if(fade)await fade.finished.catch(()=>{});
-  if(epoch===auraEpoch)auraFlight.hidden=true;
+  addEventListener('message',onReady);
+  frame.src='frog-orb.html?mode=wallet';auraWorld.replaceChildren(frame);
+  auraDialog.showModal();
+  // Commit the initial transparent state before starting the background fade.
+  auraDialog.getBoundingClientRect();
+  auraDialog.classList.add('is-open');
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  try{
+    await Promise.all([Promise.race([ready,wait(3500)]),wait(reduced?0:280)]);
+    if(epoch!==auraEpoch||!auraDialog.open)return;
+    auraDialog.classList.add('is-live');
+  }finally{removeEventListener('message',onReady);}
 };
 q('#aura-close').onclick=()=>auraDialog.close();
-auraDialog.addEventListener('close',()=>{auraEpoch++;flightAnimation?.cancel();auraDialog.classList.remove('is-open','is-live');auraWorld.replaceChildren();auraFlight.replaceChildren();auraFlight.hidden=true;auraIcon.style.visibility='';q('#bAura').focus({preventScroll:true})});
+auraDialog.addEventListener('close',()=>{auraEpoch++;auraDialog.classList.remove('is-open','is-live','is-reduced');auraWorld.replaceChildren();q('#bAura').focus({preventScroll:true})});
 addEventListener('storage',e=>{if(e.key?.startsWith('blue:aura:v1:'))refreshAura()});
 addEventListener('blue:aura',refreshAura);addEventListener('focus',refreshAura);addEventListener('pageshow',refreshAura);
 function showSession(session){

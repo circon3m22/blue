@@ -5,13 +5,17 @@
 <title>Frog Orb — стеклянная лягушка</title>
 <meta name="claude:search" content="Интерактивная 3D-лягушка на WebGL (Three.js): силуэт из SVG надут в объёмную выпуклую фигуру из стекла с преломлением и фиолетово-красно-оранжевой плазмой внутри. Мягкое тело на пружинах продавливается курсором и кликами, вокруг летают частицы с гравитацией, свечение следует контуру.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="normal">
 <style>
-:root{color-scheme:dark;--bg:#07030f;--fg:#bfaedf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:normal;--bg:#07030f;--fg:#bfaedf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
 body{position:relative;height:100%;margin:0;background:radial-gradient(120% 90% at 50% 45%,#170929 0%,var(--bg) 62%);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 #orb{position:absolute;inset:0;touch-action:pan-y}
 .nogl #orb::after{content:"";position:absolute;left:50%;top:50%;width:min(46vmin,360px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb35c,#e0192f 45%,#4b0fb8 100%);box-shadow:0 0 90px #b8266d99}
-.reward-mode,.reward-mode body{background:transparent!important;padding:0}
+.reward-mode,.reward-mode body{background:transparent!important;padding:0;color-scheme:normal}
+.wallet-mode,.wallet-mode body{background:#0b0b10!important}
+.wallet-mode #orb{inset:0 0 20%}
+.wallet-mode.nogl #orb::after,.wallet-mode .nogl #orb::after{width:min(55vw,52vh,440px)}
 .nogl #orb::after{border-radius:0;background:url("aura-icon.svg") center/contain no-repeat;box-shadow:none;width:75%;aspect-ratio:1}
 </style>
 </head>
@@ -23,6 +27,7 @@ body{position:relative;height:100%;margin:0;background:radial-gradient(120% 90% 
 const mode=new URLSearchParams(location.search).get('mode');
 const rewardMode=mode==='reward',iconMode=mode==='icon',compact=rewardMode||iconMode;
 document.documentElement.classList.add('reward-mode');
+if(mode==='wallet')document.documentElement.classList.add('wallet-mode');
 const el=document.getElementById('orb');
 if(typeof THREE==='undefined'){document.body.classList.add('nogl');parent.postMessage({type:'blue-aura-ready',fallback:true},location.origin);return;}
 let renderer;
