@@ -22,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
+        id: node
         with:
           node-version: "24"
           cache: npm
@@ -30,19 +31,82 @@ jobs:
             games/knopik-go/package-lock.json
       - name: Test launcher updates
         run: node --test scripts/launcher-updates.test.cjs
-      - name: Build Knopik Tap and Knopik GO
+      - name: Compute content-addressed game build keys
+        id: keys
         shell: bash
         run: |
-          for game in knopik-tap knopik-go; do
-            (
-              cd "games/$game"
-              export BLUE_GAME_BUILD_ID="$(git rev-parse "HEAD:games/$game")"
-              export NEXT_PUBLIC_BASE_PATH="/${GITHUB_REPOSITORY#*/}/games/$game"
-              export NEXT_PUBLIC_SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io${NEXT_PUBLIC_BASE_PATH}"
-              npm ci
-              npm run build:pages
-            ) || exit
+          echo "tap=$(git rev-parse HEAD:games/knopik-tap)" >> "$GITHUB_OUTPUT"
+          echo "go=$(git rev-parse HEAD:games/knopik-go)" >> "$GITHUB_OUTPUT"
+      - name: Restore Knopik Tap export
+        uses: actions/cache@v4
+        id: tap
+        with:
+          path: |
+            games/knopik-tap/out
+            .blue-build/supabase.js
+          key: blue-tap-export-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ github.repository }}-${{ steps.keys.outputs.tap }}-${{ hashFiles('.github/workflows/pages.yml') }}
+      - name: Restore Knopik GO export
+        uses: actions/cache@v4
+        id: go
+        with:
+          path: games/knopik-go/out
+          key: blue-go-export-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ github.repository }}-${{ steps.keys.outputs.go }}-${{ hashFiles('.github/workflows/pages.yml') }}
+      - name: Build only missing or changed games
+        shell: bash
+        env:
+          TAP_CACHE_HIT: ${{ steps.tap.outputs.cache-hit }}
+          GO_CACHE_HIT: ${{ steps.go.outputs.cache-hit }}
+          TAP_BUILD_ID: ${{ steps.keys.outputs.tap }}
+          GO_BUILD_ID: ${{ steps.keys.outputs.go }}
+        run: |
+          mkdir -p .blue-build
+          build_game() (
+            set -e
+            game="$1"
+            build_id="$2"
+            cd "games/$game"
+            rm -rf out
+            export BLUE_GAME_BUILD_ID="$build_id"
+            export NEXT_PUBLIC_BASE_PATH="/${GITHUB_REPOSITORY#*/}/games/$game"
+            export NEXT_PUBLIC_SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io${NEXT_PUBLIC_BASE_PATH}"
+            npm ci
+            npm run build:pages
+            test -s out/index.html
+            if [[ "$game" == "knopik-tap" ]]; then
+              cp node_modules/@supabase/supabase-js/dist/umd/supabase.js ../../.blue-build/supabase.js
+              test -s ../../.blue-build/supabase.js
+            else
+              test -s out/run/index.html
+              test -s out/offline-pack.json
+            fi
+          )
+          pids=()
+          names=()
+          if [[ "$TAP_CACHE_HIT" == "true" && -s games/knopik-tap/out/index.html && -s .blue-build/supabase.js ]]; then
+            echo "Knopik Tap: restored exact export, skipping npm ci and build."
+          else
+            build_game knopik-tap "$TAP_BUILD_ID" > "$RUNNER_TEMP/knopik-tap-build.log" 2>&1 &
+            pids+=("$!")
+            names+=("knopik-tap")
+          fi
+          if [[ "$GO_CACHE_HIT" == "true" && -s games/knopik-go/out/index.html && -s games/knopik-go/out/run/index.html && -s games/knopik-go/out/offline-pack.json ]]; then
+            echo "Knopik GO: restored exact export, skipping npm ci and build."
+          else
+            build_game knopik-go "$GO_BUILD_ID" > "$RUNNER_TEMP/knopik-go-build.log" 2>&1 &
+            pids+=("$!")
+            names+=("knopik-go")
+          fi
+          failed=0
+          for i in "${!pids[@]}"; do
+            if ! wait "${pids[$i]}"; then failed=1; fi
+            echo "::group::${names[$i]} build output"
+            cat "$RUNNER_TEMP/${names[$i]}-build.log"
+            echo "::endgroup::"
           done
+          if [[ "$failed" != 0 ]]; then exit 1; fi
+          test -s games/knopik-tap/out/index.html
+          test -s games/knopik-go/out/index.html
+          test -s .blue-build/supabase.js
       - name: Bundle original Frog Orb renderer
         shell: bash
         run: |

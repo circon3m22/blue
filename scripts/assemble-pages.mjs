@@ -40,8 +40,11 @@ for (const [id, game] of Object.entries(games)) {
 
 await rm(target, { recursive: true, force: true });
 await cp(join(root, 'launcher'), target, { recursive: true });
-await cp(join(root, 'games/knopik-tap/node_modules/@supabase/supabase-js/dist/umd/supabase.js'),
-  join(target, 'supabase.js'));
+const cachedSupabase = join(root, '.blue-build/supabase.js');
+const supabaseBundle = (await stat(cachedSupabase, { throwIfNoEntry: false }))?.isFile()
+  ? cachedSupabase
+  : join(root, 'games/knopik-tap/node_modules/@supabase/supabase-js/dist/umd/supabase.js');
+await cp(supabaseBundle, join(target, 'supabase.js'));
 await mkdir(join(target, 'games'), { recursive: true });
 const catalog = {};
 const packs = {};
