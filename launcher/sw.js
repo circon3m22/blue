@@ -29,16 +29,16 @@ self.addEventListener('activate', event => {
   })());
 });
 
-async function installed(id) {
+async function installed(id, verify = true) {
   const name = packName(id);
   if (!await caches.has(name)) return false;
   const cache = await caches.open(name);
-  return Boolean(await cache.match(marker)) && (await cache.keys()).length === packs[id].entries.length + 1;
+  return Boolean(await cache.match(marker)) && (!verify || (await cache.keys()).length === packs[id].entries.length + 1);
 }
 
 // A complete old release remains playable offline until its replacement is verified.
-async function availablePack(id) {
-  if (await installed(id)) return { name: packName(id), release: packs[id].release };
+async function availablePack(id, verify = true) {
+  if (await installed(id, verify)) return { name: packName(id), release: packs[id].release };
   for (const name of (await caches.keys()).reverse()) {
     if (!name.startsWith(packPrefix(id)) || name === packName(id)) continue;
     if (await (await caches.open(name)).match(marker)) {
@@ -196,7 +196,7 @@ self.addEventListener('fetch', event => {
       if (request.mode === 'navigate' && jobs.has(id)) {
         try { await jobs.get(id).promise; } catch { /* use the old release */ }
       }
-      const pack = await availablePack(id);
+      const pack = await availablePack(id, false);
       if (pack) {
         const cache = await caches.open(pack.name);
         if (await cache.match(marker)) {

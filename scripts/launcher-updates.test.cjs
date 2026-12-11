@@ -14,6 +14,7 @@ async function fixture() {
   const stable = 'games/blue-game/stable.js', changed = 'games/blue-game/index.html';
   const network = new Map([[home + stable, 'same'], [home + changed, 'new']]);
   const stores = new Map(), events = new Map(), fetched = [], clients = [];
+  let enumerations = 0;
   const caches = {
     has: async name => stores.has(name),
     keys: async () => [...stores.keys()],
@@ -24,7 +25,7 @@ async function fixture() {
       return {
         match: async key => store.get(String(key))?.clone(),
         put: async (key, response) => { store.set(String(key), response.clone()); },
-        keys: async () => [...store.keys()]
+        keys: async () => { enumerations++; return [...store.keys()]; }
       };
     }
   };
@@ -62,7 +63,7 @@ async function fixture() {
       respondWith: promise=>{pending=promise;} });
     return (await pending).text();
   }
-  return {request, page, caches, fetched, network, clients, changed};
+  return {request, page, caches, fetched, network, clients, changed, enumerations:()=>enumerations};
 }
 
 test('old installed release plays offline and only changed file downloads', async () => {
@@ -94,4 +95,13 @@ test('open game prevents replacing active release', async () => {
   assert.equal(f.fetched.length,0);
   f.clients.length=0;
   assert.equal((await f.request('install')).release,'new');
+});
+
+test('serving game resources does not enumerate every cached file', async () => {
+  const f=await fixture();
+  await f.request('install');
+  const before=f.enumerations();
+  assert.equal(await f.page(),'new');
+  assert.equal(await f.page(),'new');
+  assert.equal(f.enumerations(),before);
 });
