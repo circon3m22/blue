@@ -28,12 +28,15 @@ jobs:
           cache-dependency-path: |
             games/knopik-tap/package-lock.json
             games/knopik-go/package-lock.json
+      - name: Test launcher updates
+        run: node --test scripts/launcher-updates.test.cjs
       - name: Build Knopik Tap and Knopik GO
         shell: bash
         run: |
           for game in knopik-tap knopik-go; do
             (
               cd "games/$game"
+              export BLUE_GAME_BUILD_ID="$(git rev-parse "HEAD:games/$game")"
               export NEXT_PUBLIC_BASE_PATH="/${GITHUB_REPOSITORY#*/}/games/$game"
               export NEXT_PUBLIC_SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io${NEXT_PUBLIC_BASE_PATH}"
               npm ci
@@ -48,7 +51,7 @@ jobs:
           path: _site
 
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

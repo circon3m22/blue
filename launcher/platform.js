@@ -22,6 +22,20 @@
     return navigator.serviceWorker.register(new URL('sw.js', home), { updateViaCache: 'none' });
   }
 
+  let lastCheck = 0;
+  let checking;
+  function checkForUpdates(force = false) {
+    if (!navigator.onLine || (!force && Date.now() - lastCheck < 30000)) return Promise.resolve();
+    if (checking) return checking;
+    lastCheck = Date.now();
+    registration ??= connectInstaller().catch(error => {
+      registration = undefined;
+      throw error;
+    });
+    checking = registration.then(found => found.update()).catch(() => {}).finally(() => { checking = undefined; });
+    return checking;
+  }
+
   async function worker() {
     registration ??= connectInstaller().catch(error => {
       registration = undefined;
@@ -67,9 +81,10 @@
           clearTimeout(timeout);
           channel.port1.close();
           try {
-            if (data.installed) localStorage.setItem(markerKey(id), release);
+            if (data.installed) localStorage.setItem(markerKey(id), data.release || release);
             else localStorage.removeItem(markerKey(id));
-            resolve(data.installed);
+            resolve({ installed: data.installed, release: data.release ?? (data.installed ? release : null),
+              updateAvailable: Boolean(data.updateAvailable) });
           } catch {
             reject(new Error('Разрешите браузеру сохранять данные сайта.'));
           }
@@ -86,5 +101,7 @@
     return auth.signInWithPassword({ email: `${name}@knopik.local`, password });
   }
 
-  window.BluePlatform = { auth, request, signIn };
+  window.BluePlatform = { auth, request, signIn, checkForUpdates };
+  void checkForUpdates(true);
+  setInterval(() => { if (!document.hidden) void checkForUpdates(); }, 60000);
 })();

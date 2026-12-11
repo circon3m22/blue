@@ -36,8 +36,46 @@ async function installed(id) {
   return Boolean(await cache.match(marker)) && (await cache.keys()).length === packs[id].entries.length + 1;
 }
 
+// A complete old release remains playable offline until its replacement is verified.
+async function availablePack(id) {
+  if (await installed(id)) return { name: packName(id), release: packs[id].release };
+  for (const name of (await caches.keys()).reverse()) {
+    if (!name.startsWith(packPrefix(id)) || name === packName(id)) continue;
+    if (await (await caches.open(name)).match(marker)) {
+      return { name, release: name.slice(packPrefix(id).length) };
+    }
+  }
+  return null;
+}
+
+async function gameIsOpen(id) {
+  const prefix = home.pathname + 'games/' + id;
+  return (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).some(client => {
+    const url = new URL(client.url);
+    return url.origin === home.origin && (url.pathname === prefix || url.pathname.startsWith(prefix + '/'));
+  });
+}
+
+async function status(id) {
+  const pack = await availablePack(id);
+  return { type: 'status', installed: Boolean(pack), release: pack?.release ?? null,
+    updateAvailable: Boolean(pack && pack.release !== packs[id].release) };
+}
+
+async function matches(response, size, hash) {
+  if (!response?.ok) return false;
+  const buffer = await response.clone().arrayBuffer();
+  if (buffer.byteLength !== size) return false;
+  const actual = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer)),
+    byte => byte.toString(16).padStart(2, '0')).join('');
+  return actual === hash;
+}
+
 async function download(id, notify) {
   if (await installed(id)) return;
+  const previous = await availablePack(id);
+  if (previous && await gameIsOpen(id)) return;
+  const previousCache = previous ? await caches.open(previous.name) : null;
   const name = packName(id);
   await caches.delete(name);
   const cache = await caches.open(name);
@@ -50,14 +88,15 @@ async function download(id, notify) {
       const [path, size, hash] = entries[next++];
       try {
         const url = urlFor(path);
-        const response = await fetch(url, { cache: 'reload' });
-        if (!response.ok) {
-          throw new Error(`Не удалось скачать ${decodeURIComponent(path.split('/').at(-1))} (HTTP ${response.status}).`);
+        let response = previousCache ? await previousCache.match(url) : null;
+        // Reuse unchanged resources, including large audio and image files.
+        if (!await matches(response, size, hash)) {
+          response = await fetch(url, { cache: 'no-store' });
+          if (!response.ok) {
+            throw new Error(`Не удалось скачать ${decodeURIComponent(path.split('/').at(-1))} (HTTP ${response.status}).`);
+          }
+          if (!await matches(response, size, hash)) throw new Error('Вышла новая сборка. Повторите обновление позже.');
         }
-        const buffer = await response.clone().arrayBuffer();
-        const actual = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buffer)),
-          byte => byte.toString(16).padStart(2, '0')).join('');
-        if (buffer.byteLength !== size || actual !== hash) throw new Error('Вышла новая сборка. Обновите лаунчер и повторите установку.');
         await cache.put(url, response);
         bytes += size;
         notify({ type: 'progress', bytes });
@@ -70,6 +109,11 @@ async function download(id, notify) {
     await caches.delete(name);
     if (error.name === 'QuotaExceededError') throw new Error('В браузере не хватает места для игры.');
     throw error;
+  }
+  // Do not change the files of a game that was opened while downloading.
+  if (previous && await gameIsOpen(id)) {
+    await caches.delete(name);
+    return;
   }
   await cache.put(marker, new Response('ready'));
   for (const key of await caches.keys()) {
@@ -92,7 +136,7 @@ self.addEventListener('message', event => {
     }
     try {
       if (action === 'status') {
-        reply({ type: 'status', installed: await installed(id) });
+        reply(await status(id));
       } else if (action === 'install') {
         let job = jobs.get(id);
         if (!job) {
@@ -105,7 +149,7 @@ self.addEventListener('message', event => {
         job.listeners.add(reply);
         try {
           await job.promise;
-          reply({ type: 'status', installed: true });
+          reply(await status(id));
         } finally {
           job.listeners.delete(reply);
         }
@@ -147,9 +191,14 @@ self.addEventListener('fetch', event => {
     const fallback = new URL(home);
     fallback.searchParams.set('game', id);
     event.respondWith((async () => {
-      const name = packName(id);
-      if (await caches.has(name)) {
-        const cache = await caches.open(name);
+      // A new navigation waits for any atomic replacement. Existing game
+      // resources continue to come from the complete installed version.
+      if (request.mode === 'navigate' && jobs.has(id)) {
+        try { await jobs.get(id).promise; } catch { /* use the old release */ }
+      }
+      const pack = await availablePack(id);
+      if (pack) {
+        const cache = await caches.open(pack.name);
         if (await cache.match(marker)) {
           let cached = await cache.match(urlFor(path.endsWith('/') ? path + 'index.html' : path));
           if (!cached && !path.endsWith('/') && request.mode === 'navigate') {
