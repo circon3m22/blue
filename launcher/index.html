@@ -200,6 +200,15 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .d-cover{--cw:150px}
   .meta{gap:24px}
 }
+.library-stats{font-size:13px!important;color:var(--muted);margin-top:5px!important;font-variant-numeric:tabular-nums}
+.playtime-profile{display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.playtime-profile>div{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}
+.playtime-profile>div>span{color:var(--muted)}
+.playtime-profile strong{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.music-controls{display:grid;gap:12px;padding:0 0 12px;color:var(--muted);font-size:13px}
+.music-controls input[type=range]{width:100%;accent-color:#90b3ff}
+.music-import{cursor:pointer;border:1px solid var(--line);padding:10px;text-align:center;border-radius:12px;color:#fff}
+#music-feedback{margin:0;line-height:1.4}
 </style>
 </head>
 <body>
@@ -224,7 +233,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     <button class="ib nav next" id="next" aria-label="Следующая игра"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
   <div class="info">
-    <div id="cap"><h1 id="nm"></h1><p id="tag"></p></div>
+    <div id="cap"><h1 id="nm"></h1><p id="tag"></p><p id="library-stats" class="library-stats"></p></div>
     <div class="dots" id="dots"></div>
   </div>
 </main>
@@ -243,6 +252,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <p id="dDesc" style="--k:2"></p>
       <div class="meta" id="game-meta" style="--k:3">
         <div><small>Версия</small><b id="mV"></b></div>
+        <div><small>Наиграно</small><b id="mTime">0 мин</b></div>
       </div>
       <div style="--k:4">
         <button class="play" id="play">
@@ -263,6 +273,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     <div class="row"><div><b>Анимации</b><small>Плавные переходы в интерфейсе</small></div><button class="sw" role="switch" data-k="anim" aria-label="Анимации"></button></div>
     <div class="row"><div><b>Подсветка фона</b><small>Цвет выбранной игры на фоне</small></div><button class="sw" role="switch" data-k="glow" aria-label="Подсветка фона"></button></div>
     <div class="row"><div><b>Звуки интерфейса</b><small>Тихий щелчок при выборе игры</small></div><button class="sw" role="switch" data-k="snd" aria-label="Звуки интерфейса"></button></div>
+    <div class="row"><div><b>Фоновая музыка</b><small>Digital Rain — Masquerade</small></div><button class="sw" role="switch" data-k="music" aria-label="Фоновая музыка"></button></div>
+    <div class="music-controls"><label for="music-volume">Громкость музыки</label><input id="music-volume" type="range" min="0" max="100" step="1" value="18"><label class="music-import" for="music-file">Выбрать MP3</label><input id="music-file" type="file" accept="audio/mpeg,.mp3" hidden><p id="music-feedback" role="status"></p></div>
   </div>
   <div class="panel" id="p-acc">
     <form class="account-form" id="account-form">
@@ -272,6 +284,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     </form>
     <div class="account-profile" id="account-profile" hidden>
       <div class="me"><img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="68" height="68" hidden><div><b id="profile-name"></b><small>Профиль Blue Launcher</small></div></div>
+      <div class="playtime-profile" id="playtime-profile"></div>
       <button class="pill" id="sign-out" type="button">Выйти из аккаунта</button>
     </div>
     <p class="account-feedback" id="account-feedback" role="status"></p>
@@ -317,6 +330,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="auth-config.js"></script>
 <script src="supabase.js"></script>
 <script src="platform.js"></script>
+<script src="music.js"></script>
 <script>
 const G=[
  {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.png',wallpaper:'knopik-tap-wallpaper.png',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапай, рискуй и копи монеты',d:'Тапай по Кнопику, заряжай ультратап и убирай заработанные монеты в сейф. Следи за настроением Кнопика и открывай новые занятия по мере роста уровня.'},
@@ -328,7 +342,7 @@ const G=[
 const builds=window.BLUE_GAME_BUILDS??{};
 const q=s=>document.querySelector(s),root=document.documentElement;
 const bg=q('#bg'),stage=q('#stage'),main=q('#main'),cap=q('#cap'),dots=q('#dots'),prev=q('#prev'),next=q('#next'),play=q('#play'),lbl=q('#lbl'),detail=q('#detail');
-let i=2,calm=false,S={anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,glow:true,snd:false,pass:false,pro:false};
+let i=2,calm=false,S={anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,glow:true,snd:false,music:true,pass:false,pro:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('bluelauncher')||'{}'))}catch(e){}
 let last,user=null,authReady=false;
 const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Set();
@@ -370,11 +384,33 @@ function scheduleWallpaper(game){
     wallpaper.classList.add('on');
   },1000);
 }
+function playedMs(id){
+  if(!user)return 0;
+  try{const value=Number(localStorage.getItem('blue:playtime:'+user.id+':'+id+':ms'));return Number.isFinite(value)&&value>0?value:0}catch{return 0}
+}
+function playedLabel(ms){
+  const mins=Math.floor(ms/60000),hours=Math.floor(mins/60);
+  if(!mins)return ms>0?'< 1 мин':'0 мин';
+  return hours?hours.toLocaleString('ru-RU')+' ч '+(mins%60)+' мин':mins+' мин';
+}
+function renderPlaytime(){
+  const game=G[i],version=builds[game.id]?.version;
+  q('#mTime').textContent=user?playedLabel(playedMs(game.id)):'—';
+  q('#library-stats').textContent=[version?'v'+version:null,user?'Наиграно: '+playedLabel(playedMs(game.id)):null].filter(Boolean).join(' · ');
+  const profile=q('#playtime-profile');
+  profile.replaceChildren();
+  if(!user)return;
+  const title=document.createElement('b');title.textContent='Наигранное время';profile.append(title);
+  for(const g of G){
+    const row=document.createElement('div'),name=document.createElement('span'),time=document.createElement('strong');
+    name.textContent=g.n;time.textContent=playedLabel(playedMs(g.id));row.append(name,time);profile.append(row);
+  }
+}
 function show(first){
   const g=G[i];
   scheduleWallpaper(g);
   bg.style.setProperty('--ac',g.c);
-  q('#nm').textContent=g.n;q('#tag').textContent=g.t;
+  q('#nm').textContent=g.n;q('#tag').textContent=g.t;renderPlaytime();
   if(!calm&&!first)cap.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:450,easing:'cubic-bezier(.22,.8,.24,1)'});
   [...dots.children].forEach((d,j)=>d.classList.toggle('on',j===i));
   prev.disabled=!i;next.disabled=i===G.length-1;
@@ -446,7 +482,9 @@ function openDetail(){
   setArtwork(q('#dArt'),g);
   q('#dMono').textContent=g.m;q('#dGenre').textContent=g.g;q('#dName').textContent=g.n;q('#dDesc').textContent=g.d;
   const version=builds[g.id]?.version;
-  q('#game-meta').hidden=!version;q('#mV').textContent=version??'';
+  q('#game-meta').hidden=false;q('#mV').textContent=version??'—';
+  q('#mV').title=builds[g.id]?.release?'Сборка '+builds[g.id].release:'';
+  renderPlaytime();
   resetPlay();
   detailFocus=document.activeElement;
   root.classList.add('detail-open');
@@ -459,7 +497,7 @@ function closeDetail(){
   resetPlay();
   detailFocus?.focus({preventScroll:true});
 }
-function refreshLibrary(){resetPlay();badges();renderCont()}
+function refreshLibrary(){resetPlay();badges();renderCont();renderPlaytime()}
 function applyStatus(id,status){
   if(status.installed)installed.add(id);else installed.delete(id);
   if(status.updateAvailable)updates.add(id);else updates.delete(id);
@@ -563,6 +601,7 @@ function apply(){
   for(const [plan,label] of [['pass','Игры и сервисы Blue'],['pro','Бета-версии и сервисы']]){
     q(`.membership[data-plan="${plan}"] .membership-status`).textContent=S[plan]?'Демо включено':label;
   }
+  window.BlueMusic?.setEnabled(Boolean(S.music));
   try{localStorage.setItem('bluelauncher',JSON.stringify(S))}catch(e){}
 }
 document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{S[b.dataset.k]=!S[b.dataset.k];apply()});
@@ -638,6 +677,9 @@ function poll(){
 addEventListener('gamepadconnected',()=>{if(!polling){polling=true;poll()}});
 addEventListener('gamepaddisconnected',()=>{keys.innerHTML=K0;delete keys.dataset.pad});
 addEventListener('resize',layout);
+addEventListener('storage',event=>{if(event.key?.startsWith('blue:playtime:'))renderPlaytime()});
+addEventListener('pageshow',renderPlaytime);
+addEventListener('focus',renderPlaytime);
 
 function showSession(session){
   user=session?.user??null;

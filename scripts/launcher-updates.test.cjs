@@ -158,3 +158,26 @@ test('launcher exposes a manual update action and does not auto-download or auto
   assert.match(launch,/await downloadGame\(id\);\s*return;/);
   assert.match(html,/Проверяем файлы/);
 });
+
+test('playtime tracks only focused visible gameplay, survives exit and uses per-account keys',()=>{
+  const gate=readFileSync(require('node:path').join(__dirname,'game-gate.js'),'utf8');
+  const listeners=new Map(), docListeners=new Map(), timers=[];
+  let now=0,focused=true;
+  const key='blue:playtime:user-a:blue-game:ms';
+  const storage=new Map([['auth',JSON.stringify({user:{id:'user-a'}})],['blue:installed:/blue/:blue-game','release']]);
+  const document={visibilityState:'visible',hasFocus:()=>focused,documentElement:{style:{}},addEventListener:(name,fn)=>docListeners.set(name,fn)};
+  const context={blueGameConfig:{id:'blue-game',launcher:'../../',authStorageKey:'auth'},location:{href:home+'games/blue-game/',replace(){}},navigator:{serviceWorker:{controller:{scriptURL:home+'sw.js'}}},window:{},document,URL,performance:{now:()=>now},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},setInterval:fn=>timers.push(fn),addEventListener:(name,fn)=>{const a=listeners.get(name)||[];a.push(fn);listeners.set(name,a)}};
+  vm.runInNewContext(gate,context);
+  now=5000;timers[0]();assert.equal(storage.get(key),'5000');
+  now=7000;focused=false;for(const f of listeners.get('blur'))f();assert.equal(storage.get(key),'7000');
+  now=67000;timers[0]();assert.equal(storage.get(key),'7000');
+  focused=true;for(const f of listeners.get('focus'))f();
+  now=69000;for(const f of listeners.get('pagehide'))f();assert.equal(storage.get(key),'9000');
+  assert.equal(storage.has('blue:playtime:user-b:blue-game:ms'),false);
+});
+test('all catalog games have declared versions',()=>{
+  const source=readFileSync(require('node:path').join(__dirname,'assemble-pages.mjs'),'utf8');
+  assert.match(source,/ottisk: \{ version: '0\.1\.0' \}/);
+  assert.match(source,/'blue-game': \{ version: '0\.1\.0' \}/);
+  assert.match(source,/Missing version for/);
+});

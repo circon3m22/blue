@@ -18,8 +18,8 @@ const games = {
   'knopik-tap': { exportDir: 'out' },
   'knopik-go': { exportDir: 'out' },
   'irbis-game': { version: '3.1.2 BETA' },
-  ottisk: {},
-  'blue-game': {},
+  ottisk: { version: '0.1.0' },
+  'blue-game': { version: '0.1.0' },
 };
 
 const builds = {};
@@ -33,6 +33,7 @@ for (const [id, game] of Object.entries(games)) {
   const version = game.exportDir
     ? JSON.parse(await readFile(join(project, 'package.json'), 'utf8')).version
     : game.version;
+  if (!version) throw new Error('Missing version for '+id);
   builds[id] = { source, version };
 }
 
@@ -67,7 +68,9 @@ for (const [id, build] of Object.entries(builds)) {
   };
   packs[id] = { release, entries };
 }
-await writeFile(join(target, 'game-builds.js'), `window.BLUE_GAME_BUILDS = ${JSON.stringify(catalog)};\n`);
+const musicPath = 'assets/library/launcher-music.mp3';
+const hasMusic = (await stat(join(target, musicPath), { throwIfNoEntry: false }))?.isFile() ?? false;
+await writeFile(join(target, 'game-builds.js'), `window.BLUE_GAME_BUILDS = ${JSON.stringify(catalog)};\nwindow.BLUE_LAUNCHER_MUSIC = ${JSON.stringify(hasMusic ? musicPath : null)};\n`);
 await writeFile(join(target, 'auth-config.js'),
   `window.BLUE_AUTH = ${JSON.stringify({ url: authUrl, key: authKey, storageKey: authStorageKey })};\n`);
 await writeFile(join(target, '.nojekyll'), '');

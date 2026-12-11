@@ -26,6 +26,43 @@
   }
   window.BLUE_PLATFORM_ACCOUNT = userId;
   window.BLUE_PLATFORM_HOME = home.href;
+  // Track foreground game time independently of game builds and save files.
+  (() => {
+    const key = 'blue:playtime:' + userId + ':' + id + ':ms';
+    let running = false, started = 0;
+    const eligible = () => document.visibilityState === 'visible' && document.hasFocus();
+    function flush() {
+      if (!running) return;
+      const now = performance.now();
+      // A sleeping computer or suspended browser must not count as hours played.
+      const delta = Math.max(0, Math.min(15000, Math.round(now - started)));
+      started = now;
+      if (!delta) return;
+      try {
+        const prior = Number(localStorage.getItem(key));
+        localStorage.setItem(key, String((Number.isFinite(prior) && prior > 0 ? prior : 0) + delta));
+      } catch { /* Storage restrictions should never break a game. */ }
+    }
+    function stop() { flush(); running = false; }
+    function start() {
+      if (!eligible()) return;
+      if (!running) { started = performance.now(); running = true; }
+    }
+    function sync() { if (eligible()) start(); else stop(); }
+    setInterval(() => { if (!eligible()) stop(); else { start(); flush(); } }, 5000);
+    addEventListener('focus', sync);
+    addEventListener('blur', stop);
+    document.addEventListener('visibilitychange', sync);
+    addEventListener('pagehide', stop);
+    addEventListener('pageshow', sync);
+    document.addEventListener('freeze', stop);
+    document.addEventListener('resume', sync);
+    addEventListener('storage', event => {
+      if (event.key === authStorageKey && sessionUser(event.newValue) !== userId) stop();
+    });
+    start();
+  })();
+  
   const prefix = `blue:save:${userId}:${id}:`;
   const legacyOwnerKey = `blue:legacy-save-owner:${id}`;
   window.BLUE_GAME_STORAGE = {
