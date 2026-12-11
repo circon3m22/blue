@@ -7,6 +7,10 @@ export function GameUpdateButton(){
  const [phase,setPhase]=useState<"idle"|"checking"|"applying"|"error">("idle");
  const [message,setMessage]=useState("");
  const run=async()=>{
+   if(process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"){
+     window.location.assign(`${basePath.split("/games/")[0]}/?game=knopik-go`);
+     return;
+   }
    if(phase==="checking"||phase==="applying")return;
    setPhase("checking");setMessage("Проверяем обновление…");
    try{
@@ -25,8 +29,10 @@ export function GameUpdateButton(){
  return <section className="game-manual-update" aria-label="Обновление KNOPIK GO">
   <div className="game-manual-update-heading"><span aria-hidden="true">↻</span><div><strong>Версия игры <span className="game-current-version">{GAME_VERSION}</span></strong><small>{GAME_RELEASE_TITLE}</small></div></div>
   <button type="button" disabled={phase==="checking"||phase==="applying"} onClick={()=>{void run();}}>
-   {phase==="checking"?"Проверка…":phase==="applying"?"Обновляем…":"Обновить игру"}
+   {process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"?"Открыть лаунчер":phase==="checking"?"Проверка…":phase==="applying"?"Обновляем…":"Обновить игру"}
   </button>
-  <p role="status" aria-live="polite">{message||"Прогресс и аккаунт останутся на месте. Текущая игровая сессия перезапустится."}</p>
+  <p role="status" aria-live="polite">{process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"?
+    "Установить обновление можно в BLUE Launcher.":
+    message||"Прогресс и аккаунт останутся на месте. Текущая игровая сессия перезапустится."}</p>
  </section>;
 }

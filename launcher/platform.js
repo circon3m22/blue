@@ -1,0 +1,90 @@
+'use strict';
+
+(() => {
+  const { url, key, storageKey } = window.BLUE_AUTH;
+  const auth = window.supabase.createClient(url, key, {
+    auth: { storageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  }).auth;
+  const home = new URL('./', location.href);
+  const markerKey = id => `blue:installed:${home.pathname}:${id}`;
+  let registration;
+  let controller = navigator.serviceWorker?.controller;
+  navigator.serviceWorker?.addEventListener('controllerchange', () => {
+    if (controller && navigator.serviceWorker.controller !== controller) location.reload();
+    controller = navigator.serviceWorker.controller;
+  });
+
+  async function connectInstaller() {
+    if (!navigator.serviceWorker || !window.caches) throw new Error('В этом браузере недоступна установка игр.');
+    const workers = await navigator.serviceWorker.getRegistrations();
+    const oldScopes = ['games/knopik-go/', 'games/knopik-tap/'].map(path => new URL(path, home).href);
+    await Promise.all(workers.filter(worker => oldScopes.includes(worker.scope)).map(worker => worker.unregister()));
+    return navigator.serviceWorker.register(new URL('sw.js', home), { updateViaCache: 'none' });
+  }
+
+  async function worker() {
+    registration ??= connectInstaller().catch(error => {
+      registration = undefined;
+      throw error;
+    });
+    const found = await registration;
+    if (found.active) return found.active;
+    let cancel;
+    try {
+      return (await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) => {
+          cancel = setTimeout(() => reject(new Error('Не удалось подготовить загрузку. Проверьте соединение и обновите страницу.')), 25000);
+        }),
+      ])).active;
+    } finally {
+      clearTimeout(cancel);
+    }
+  }
+
+  async function request(action, id, callback) {
+    const active = await worker();
+    const release = window.BLUE_GAME_BUILDS[id].release;
+    return new Promise((resolve, reject) => {
+      const channel = new MessageChannel();
+      let timeout;
+      const fail = message => {
+        clearTimeout(timeout);
+        channel.port1.close();
+        reject(new Error(message));
+      };
+      const timeoutUnlessProgress = () => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fail('Скачивание прервалось. Проверьте соединение и повторите.'), 90000);
+      };
+      channel.port1.onmessage = ({ data }) => {
+        if (data.type === 'progress') {
+          timeoutUnlessProgress();
+          callback?.(data.bytes);
+        } else if (data.type === 'error') {
+          fail(data.message);
+        } else if (data.type === 'status') {
+          clearTimeout(timeout);
+          channel.port1.close();
+          try {
+            if (data.installed) localStorage.setItem(markerKey(id), release);
+            else localStorage.removeItem(markerKey(id));
+            resolve(data.installed);
+          } catch {
+            reject(new Error('Разрешите браузеру сохранять данные сайта.'));
+          }
+        }
+      };
+      timeoutUnlessProgress();
+      active.postMessage({ action, id, release }, [channel.port2]);
+    });
+  }
+
+  function signIn(login, password) {
+    const name = login.trim().toLowerCase();
+    if (!/^[a-z0-9_-]{3,32}$/.test(name)) throw new Error('Проверьте логин.');
+    return auth.signInWithPassword({ email: `${name}@knopik.local`, password });
+  }
+
+  window.BluePlatform = { auth, request, signIn };
+})();

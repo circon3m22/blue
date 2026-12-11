@@ -4,10 +4,13 @@
 do $go_players$
 declare player_ids uuid[]; table_name text;
 begin
-  if (select count(*) from public.profiles where lower(username) in ('foma','proclick')) <> 2 then
-    raise exception 'Expected exactly one Foma and one Proclick profile';
+  if (select count(distinct lower(username)) from public.profiles where lower(username) in ('foma','proclick','gazan')) <> 3 then
+    raise exception 'Expected one verified profile for each of Foma, Proclick and Gazan';
   end if;
-  select array_agg(id order by id) into player_ids from public.profiles where lower(username) in ('foma','proclick');
+  select array_agg(id order by id) into player_ids from public.profiles where lower(username) in ('foma','proclick','gazan');
+  if cardinality(player_ids) <> 3 or not ('bf214a80-2673-440b-9dfe-bd14c93f9ca0'::uuid = any(player_ids)) then
+    raise exception 'Unexpected Knopik GO player identities';
+  end if;
   execute format($helper$
     create or replace function private.require_knopik_go_access()
     returns void language plpgsql security invoker set search_path = '' as $body$

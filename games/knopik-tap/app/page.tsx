@@ -742,6 +742,7 @@ function KnopikGame({
 
     if (
       "serviceWorker" in navigator &&
+      process.env.NEXT_PUBLIC_BLUE_LAUNCHER !== "true" &&
       process.env.NODE_ENV === "production"
     ) {
       navigator.serviceWorker.register(publicAsset("/sw.js")).catch(() => undefined);

@@ -27,6 +27,7 @@ export function retryOfflinePack(){
 }
 function start(){
  if(started)return;started=true;
+ if(process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"){publish({...initial,state:"ready"});return;}
  if(process.env.NODE_ENV!=="production"){publish({...initial,state:"unsupported"});return;}
  if(!("serviceWorker" in navigator)){publish({...initial,state:"unsupported"});return;}
  navigator.serviceWorker.addEventListener("message",event=>{if(event.data?.type==="KNOPIK_OFFLINE"&&(!packWorker||event.source===packWorker))publish(event.data);});
@@ -37,7 +38,7 @@ function start(){
  });
  void registerPack();window.addEventListener("online",()=>{void registerPack();});
 }
-export function OfflineSupport(){useEffect(()=>{startInstallSupport();start();},[]);return null;}
+export function OfflineSupport(){useEffect(()=>{if(process.env.NEXT_PUBLIC_BLUE_LAUNCHER!=="true")startInstallSupport();start();},[]);return null;}
 export function OfflineDownloadStatus(){
  const status=useOfflinePack();
  const percentage=status.totalBytes?Math.min(100,Math.floor(status.bytes/status.totalBytes*100)):0;

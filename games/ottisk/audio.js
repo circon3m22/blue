@@ -7,13 +7,13 @@ class GameSound {
     this.music=readPreference('music','1')==='1';
     this.beat=0;
     this.nextNote=null;
-    try{this.muted=localStorage.getItem('ottisk-muted')==='1';}catch{}
+    try{this.muted=(window.BLUE_GAME_STORAGE??localStorage).getItem('ottisk-muted')==='1';}catch{}
     this.available=Boolean(window.AudioContext||window.webkitAudioContext);
     button.disabled=!this.available;
     this.label();
     button.onclick=()=>{
       if(this.active)this.muted=true;else this.muted=false;
-      try{localStorage.setItem('ottisk-muted',this.muted?'1':'0');}catch{}
+      try{(window.BLUE_GAME_STORAGE??localStorage).setItem('ottisk-muted',this.muted?'1':'0');}catch{}
       if(this.muted)this.silence();else this.activate();
       this.label();
     };

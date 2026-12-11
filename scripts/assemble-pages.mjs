@@ -1,9 +1,19 @@
-import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const target = join(root, '_site');
+const authSource = await readFile(join(root, 'games/knopik-tap/app/supabase-client.ts'), 'utf8');
+const authUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? authSource.match(/DEFAULT_SUPABASE_URL = "([^"]+)"/)[1];
+const authKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? authSource.match(/DEFAULT_PUBLISHABLE_KEY = "([^"]+)"/)[1];
+if (!authKey.startsWith('sb_publishable_')) throw new Error('BLUE requires a Supabase publishable key');
+const authStorageKey = `sb-${new URL(authUrl).hostname.split('.')[0]}-auth-token`;
+const gate = await readFile(join(root, 'scripts/game-gate.js'), 'utf8');
+const goAccess = await readFile(join(root, 'games/knopik-go/app/go-access.ts'), 'utf8');
+const goUsers = [...goAccess.matchAll(/"([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})"/g)].map(match => match[1]);
+if (!goUsers.length) throw new Error('Missing Knopik GO access list');
 const games = {
   'knopik-tap': { exportDir: 'out' },
   'knopik-go': { exportDir: 'out' },
@@ -28,13 +38,61 @@ for (const [id, game] of Object.entries(games)) {
 
 await rm(target, { recursive: true, force: true });
 await cp(join(root, 'launcher'), target, { recursive: true });
+await cp(join(root, 'games/knopik-tap/node_modules/@supabase/supabase-js/dist/umd/supabase.js'),
+  join(target, 'supabase.js'));
 await mkdir(join(target, 'games'), { recursive: true });
+const catalog = {};
+const packs = {};
 for (const [id, build] of Object.entries(builds)) {
-  await cp(build.source, join(target, 'games', id), { recursive: true });
+  const destination = join(target, 'games', id);
+  await cp(build.source, destination, { recursive: true });
+  const entries = [];
+  for (const file of await files(destination)) {
+    if (file.endsWith('.html')) {
+      const body = await readFile(file, 'utf8');
+      const launcher = relative(join(file, '..'), target).split(sep).join('/') + '/';
+      const config = JSON.stringify({ id, launcher, authStorageKey });
+      await writeFile(file, body.replace(/<head\b[^>]*>/i, head =>
+        head + `<script>const blueGameConfig=${config};\n${gate}\n</script>`));
+    }
+    const bytes = await readFile(file);
+    entries.push([sitePath(file), bytes.length, digest(bytes)]);
+  }
+  const release = digest(JSON.stringify(entries)).slice(0, 20);
+  catalog[id] = {
+    version: build.version,
+    release,
+    bytes: entries.reduce((sum, entry) => sum + entry[1], 0),
+    ...(id === 'knopik-go' && { allowedUsers: goUsers }),
+  };
+  packs[id] = { release, entries };
 }
-const catalog = Object.fromEntries(
-  Object.entries(builds).map(([id, { version }]) => [id, { version }]),
-);
 await writeFile(join(target, 'game-builds.js'), `window.BLUE_GAME_BUILDS = ${JSON.stringify(catalog)};\n`);
+await writeFile(join(target, 'auth-config.js'),
+  `window.BLUE_AUTH = ${JSON.stringify({ url: authUrl, key: authKey, storageKey: authStorageKey })};\n`);
 await writeFile(join(target, '.nojekyll'), '');
+const shell = (await files(target)).map(sitePath).filter(file =>
+  !file.startsWith('games/') && !file.startsWith('.') && file !== 'sw.js');
+const shellDigests = await Promise.all(shell.map(async file =>
+  digest(await readFile(join(target, decodeURIComponent(file))))));
+const shellVersion = digest(JSON.stringify(shellDigests)).slice(0, 20);
+await writeFile(join(target, 'blue-manifest.js'),
+  `self.BLUE_MANIFEST = ${JSON.stringify({ shell, shellVersion, packs })};\n`);
 console.log(`Prepared ${Object.keys(builds).length} games in ${target}`);
+
+function digest(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function sitePath(file) {
+  return relative(target, file).split(sep).map(encodeURIComponent).join('/');
+}
+
+async function files(dir) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const paths = await Promise.all(entries.map(entry => {
+    const file = join(dir, entry.name);
+    return entry.isDirectory() ? files(file) : file;
+  }));
+  return paths.flat().sort();
+}

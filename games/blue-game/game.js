@@ -286,7 +286,7 @@ let mouse=null, pointerHeld=false, sound=true, audio;
 let stickPointer=null, touchDirection=null, firePointer=null;
 const keys=new Set();
 let saved={};
-try { saved=JSON.parse(localStorage.getItem("blue-game-progress"))||{}; } catch {}
+try { saved=JSON.parse((window.BLUE_GAME_STORAGE??localStorage).getItem("blue-game-progress"))||{}; } catch {}
 const directions={KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3};
 const weaponButtons=[...$("weapons").querySelectorAll("button")];
 const levelButtons=[];
@@ -674,7 +674,7 @@ function bulletTick(b,dt){
 function finishLevel() {
   const time=Math.round(world.time*10)/10;
   saved[level]=Math.min(saved[level]??Infinity,time);
-  try {localStorage.setItem("blue-game-progress",JSON.stringify(saved));} catch {}
+  try {(window.BLUE_GAME_STORAGE??localStorage).setItem("blue-game-progress",JSON.stringify(saved));} catch {}
   updateLevelButtons();
   sfx("win");
   if(level===MAPS.length-1){

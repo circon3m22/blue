@@ -853,6 +853,18 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   }
 
   if (!user || !account || !initialSave) {
+    if (process.env.NEXT_PUBLIC_BLUE_LAUNCHER === "true") {
+      const base = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").split("/games/")[0];
+      return (
+        <main className="auth-screen">
+          <section className="auth-card">
+            <h1>Вход в Knopik Tap</h1>
+            <p>{loginError || "Откройте игру из своего аккаунта в BLUE Launcher."}</p>
+            <a href={`${base}/?game=knopik-tap`}>В BLUE Launcher</a>
+          </section>
+        </main>
+      );
+    }
     return (
       <main className="auth-screen">
         <form className="auth-card" onSubmit={submitLogin}>

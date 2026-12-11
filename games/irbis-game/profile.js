@@ -9,10 +9,10 @@ window.createIrbisProfile = () => {
   const defaults={music:100,effects:100,transitions:true,refraction:true,proclick:true};
   const clamp=value=>Math.max(0,Math.min(100,Math.round(value)));
   const read=(key)=>{
-    try {return window.localStorage.getItem(key);} catch {return null;}
+    try {return (window.BLUE_GAME_STORAGE??window.localStorage).getItem(key);} catch {return null;}
   };
   const write=(key,value)=>{
-    try {window.localStorage.setItem(key,value);return true;} catch {return false;}
+    try {(window.BLUE_GAME_STORAGE??window.localStorage).setItem(key,value);return true;} catch {return false;}
   };
   function parseSettings(raw) {
     let value;

@@ -951,13 +951,26 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   }
 
   if (sessionExpired || !user || !account || account.userId !== user.id || !canAccessKnopikGo(account.userId) || !initialSave) {
+    if (process.env.NEXT_PUBLIC_BLUE_LAUNCHER === "true") {
+      const base = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").split("/games/")[0];
+      return (
+        <main className="auth-screen go-auth pixel-game pixel-auth">
+          <section className="auth-card">
+            <h1>Вход в Knopik GO</h1>
+            <p>{loginError || "Откройте игру из своего аккаунта в BLUE Launcher."}</p>
+            <a href={`${base}/?game=knopik-go`}>В BLUE Launcher</a>
+            {sessionExpired && <button type="button" onClick={() => setSessionExpired(false)}>Пока играть без синхронизации</button>}
+          </section>
+        </main>
+      );
+    }
     return (
       <main className="auth-screen go-auth pixel-game pixel-auth">
         <form className="auth-card" onSubmit={submitLogin}>
           <p className="auth-kicker" aria-label="Knopik GO"><PixelLogo /></p>
           <h1>{sessionExpired?"Подтверди вход":"Кнопик ждёт."}</h1>
           {sessionExpired&&<p>Прогресс сохранён на телефоне. Войди снова, чтобы синхронизировать его.</p>}
-          <p>Вход для Фомы и Proclick.</p>
+          <p>{GO_ACCESS_DENIED}</p>
           <label>
             <span>Логин</span>
             <input

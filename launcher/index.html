@@ -129,6 +129,15 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .sw[aria-checked=true]::after{transform:translateX(18px)}
 .me{display:flex;align-items:center;gap:16px;margin-bottom:8px}
 .account-avatar{width:68px;height:68px;border-radius:22px;object-fit:cover;border:1px solid var(--line)}
+.account-form{display:grid;gap:12px}
+.account-form label{display:grid;gap:6px;color:var(--muted)}
+.account-form input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surf);color:inherit;font:inherit;font-size:16px}
+.account-form button,.account-profile button{justify-self:start}
+.account-form[hidden],.account-profile[hidden],.install-progress[hidden]{display:none}
+.account-feedback,.install-feedback{color:var(--muted);font-size:14px}
+.account-feedback:empty,.install-feedback:empty{display:none}
+.install-progress{display:block;width:min(250px,100%);height:8px;margin-top:12px;accent-color:var(--blue)}
+.install-feedback{margin-top:8px}
 .me b{font-weight:600;font-size:18px;display:block}
 .me small{color:var(--muted)}
 .panel-caption{font-size:13px;color:var(--muted);margin:7px 0 2px}
@@ -204,7 +213,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   <div class="tools">
     <button class="ib" id="bLive" aria-label="Архив BLUELIVE" title="BLUELIVE"><img class="archive-icon" src="assets/library/archive-icon.png" alt=""></button>
     <button class="ib" id="bSet" aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
-    <button class="ib ava" id="bAcc" aria-label="Профиль PROCLICK" title="PROCLICK"><img src="assets/library/proclick.jpg" alt=""></button>
+    <button class="ib ava" id="bAcc" aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
   </div>
 </header>
 
@@ -240,6 +249,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
           <svg class="i f i-play" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg>
           <span id="lbl">Играть</span>
         </button>
+        <progress class="install-progress" id="install-progress" aria-label="Скачивание игры" max="100" value="0" hidden></progress>
+        <p class="install-feedback" id="install-feedback" role="status"></p>
       </div>
     </div>
   </div>
@@ -254,7 +265,16 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     <div class="row"><div><b>Звуки интерфейса</b><small>Тихий щелчок при выборе игры</small></div><button class="sw" role="switch" data-k="snd" aria-label="Звуки интерфейса"></button></div>
   </div>
   <div class="panel" id="p-acc">
-    <div class="me"><img class="account-avatar" src="assets/library/proclick.jpg" alt="" width="68" height="68"><div><b>PROCLICK</b><small>Профиль Blue Launcher</small></div></div>
+    <form class="account-form" id="account-form">
+      <label>Логин<input id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
+      <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+      <button class="pill" id="sign-in" type="submit">Войти</button>
+    </form>
+    <div class="account-profile" id="account-profile" hidden>
+      <div class="me"><img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="68" height="68" hidden><div><b id="profile-name"></b><small>Профиль Blue Launcher</small></div></div>
+      <button class="pill" id="sign-out" type="button">Выйти из аккаунта</button>
+    </div>
+    <p class="account-feedback" id="account-feedback" role="status"></p>
     <p class="panel-caption">Демо подписок</p>
     <details class="membership" data-plan="pass">
       <summary>
@@ -294,21 +314,24 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 </aside>
 
 <script src="game-builds.js"></script>
+<script src="auth-config.js"></script>
+<script src="supabase.js"></script>
+<script src="platform.js"></script>
 <script>
 const G=[
- {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.png',wallpaper:'knopik-tap-wallpaper.png',fullArt:true,c:'#239edc',g:'Кликер',t:'Аркада в одно касание',d:'Зарабатывай монеты, развивай Кнопика и открывай мини-игры.'},
- {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.png',wallpaper:'knopik-go-wallpaper.png',fullArt:true,c:'#bd624e',g:'Аркада',t:'Маленький герой, большой маршрут',d:'Исследуй город, преодолевай препятствия в раннере и открывай новые режимы.'},
- {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.png',wallpaper:'irbis-game-wallpaper.png',wallpaperShade:'#080e1d99',fullArt:true,c:'#efb51f',g:'Аркада',t:'Проведи курсор по коридору',d:'Проведи курсор до финиша, обходя стены и движущиеся препятствия. В BASE уровни открываются по порядку, в LITE доступны сразу, а в HARD проигрыш отправляет в начало.'},
- {id:'ottisk',n:'Ottisk',m:'OT',art:'ottisk.png',wallpaper:'ottisk-wallpaper.png',wallpaperShade:'#080e1da0',fullArt:true,c:'#60636b',g:'Головоломка',t:'Оттиск',d:'Исследуй комнату и разгадывай её загадки.'},
- {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.png',wallpaper:'blue-game-wallpaper.png',fullArt:true,c:'#718b4f',g:'Игра',t:'Blue Game',d:'Открыть Blue Game в браузере.'}
+ {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.png',wallpaper:'knopik-tap-wallpaper.png',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапай, рискуй и копи монеты',d:'Тапай по Кнопику, заряжай ультратап и убирай заработанные монеты в сейф. Следи за настроением Кнопика и открывай новые занятия по мере роста уровня.'},
+ {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.png',wallpaper:'knopik-go-wallpaper.png',fullArt:true,c:'#bd624e',g:'Аркада',t:'Забеги, город и мини-игры',d:'Мчись по районам города, меняй полосы, прыгай по крышам машин и собирай монеты. Открывай снаряжение и пробуй отдельные мини-игры, чтобы заработать на новые улучшения.'},
+ {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.png',wallpaper:'irbis-game-wallpaper.png',wallpaperShade:'#080e1d99',fullArt:true,c:'#efb51f',g:'Аркада на точность',t:'Проведи курсор по коридору',d:'Доведи курсор до финиша между стенами и движущимися препятствиями. В BASE уровни открываются по порядку, в LITE доступны сразу, а в HARD одна ошибка заканчивает весь забег. За чистые прохождения начисляются Blue Coins.'},
+ {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.png',wallpaper:'ottisk-wallpaper.png',wallpaperShade:'#080e1da0',fullArt:true,c:'#60636b',g:'Головоломка',t:'Живая капля и печатный станок',d:'Проведи каплю чернил через печатный станок. Вращай шестерни, запускай рычаги и сбрасывай чернила, чтобы протиснуться через узкие места. У каждого из 16 уровней свой набор механизмов.'},
+ {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.png',wallpaper:'blue-game-wallpaper.png',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',t:'Сила-ину против такс',d:'Управляй сиба-ину в пиксельных перестрелках. Меняй оружие, используй укрытия и добирайся до выхода, отбиваясь от такс. Проходи кампанию, возвращайся к открытым уровням и заглядывай в Дом между вылазками.'}
 ];
 const builds=window.BLUE_GAME_BUILDS??{};
 const q=s=>document.querySelector(s),root=document.documentElement;
 const bg=q('#bg'),stage=q('#stage'),main=q('#main'),cap=q('#cap'),dots=q('#dots'),prev=q('#prev'),next=q('#next'),play=q('#play'),lbl=q('#lbl'),detail=q('#detail');
 let i=2,calm=false,S={anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,glow:true,snd:false,pass:false,pro:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('bluelauncher')||'{}'))}catch(e){}
-let last;
-try{last=localStorage.getItem('bluelauncher.lastGame')}catch(e){}
+let last,user=null,authReady=false;
+const installing=new Map(),installed=new Set(),installErrors=new Map();
 
 const artworkPath=g=>'assets/library/'+g.art;
 stage.innerHTML=G.map((g,k)=>{
@@ -376,11 +399,24 @@ function syncFocus(){
   q('#drawer').inert=!drawerOpen;
 }
 function resetPlay(){
-  play.disabled=!builds[G[i].id];
-  lbl.textContent=play.disabled?'Недоступно':'Играть';
+  const {id}=G[i], build=builds[id], downloading=installing.has(id);
+  const percent=downloading?Math.min(99,Math.floor(installing.get(id)*100/build.bytes)):0;
+  play.disabled=!build||downloading||!authReady||Boolean(user&&!hasAccess(id));
+  lbl.textContent=!build?'Недоступно':!authReady?'Проверяем профиль…':!user?'Войти':!hasAccess(id)?
+    'Закрытый доступ':downloading?`Скачиваем ${percent}%`:installed.has(id)?'Играть':'Установить';
+  q('#install-progress').hidden=!downloading;
+  q('#install-progress').value=percent;
+  q('#install-feedback').textContent=installErrors.get(id)||
+    (user&&build&&!downloading&&!installed.has(id)&&hasAccess(id)?
+      `${(build.bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ для установки`:'');
 }
+function hasAccess(id){return !builds[id]?.allowedUsers||builds[id].allowedUsers.includes(user?.id)}
 function badges(){
-  tiles.forEach((tile,k)=>{tile.querySelector('.bdg').textContent=builds[G[k].id]?'':'Недоступно'});
+  tiles.forEach((tile,k)=>{
+    const {id}=G[k];
+    tile.querySelector('.bdg').textContent=!builds[id]?'Недоступно':
+      installing.has(id)?'Скачивание':installed.has(id)?'Установлено':'';
+  });
 }
 function setArtwork(image,g){
   image.parentElement.classList.toggle('has-art',Boolean(g.art));
@@ -390,7 +426,7 @@ function setArtwork(image,g){
   else image.removeAttribute('src');
 }
 function renderCont(){
-  const g=G.find(game=>game.id===last&&builds[game.id]);
+  const g=user&&G.find(game=>game.id===last&&installed.has(game.id)&&hasAccess(game.id));
   q('#cont').hidden=!g;
   if(!g)return;
   q('#cont').style.setProperty('--c',g.c);q('#cMono').textContent=g.m;q('#cName').textContent=g.n;
@@ -415,12 +451,34 @@ function closeDetail(){
   resetPlay();
   detailFocus?.focus({preventScroll:true});
 }
-function launch(id){
-  if(!builds[id])return;
-  last=id;
-  try{localStorage.setItem('bluelauncher.lastGame',id)}catch(e){}
-  renderCont();
-  location.assign(`./games/${id}/`);
+function refreshLibrary(){resetPlay();badges();renderCont()}
+async function launch(id){
+  if(!builds[id]||installing.has(id)||!authReady)return;
+  if(!user){openDrawer('acc');return}
+  if(!hasAccess(id))return;
+  installErrors.delete(id);
+  if(!installed.has(id)){
+    installing.set(id,0);
+    refreshLibrary();
+    try {
+      if(await BluePlatform.request('install',id,bytes=>{installing.set(id,bytes);if(G[i].id===id)resetPlay()}))installed.add(id);
+    }catch(error){installErrors.set(id,error.message)}
+    finally{installing.delete(id);refreshLibrary()}
+    return;
+  }
+  try{
+    if(!await BluePlatform.request('status',id)){
+      installed.delete(id);
+      installErrors.set(id,'Данные игры удалены из кэша. Установите игру снова.');
+      refreshLibrary();
+      return;
+    }
+    if(!user||!hasAccess(id))return;
+    last=id;
+    localStorage.setItem('bluelauncher.lastGame.'+user.id,id);
+    renderCont();
+    location.assign(`./games/${id}/`);
+  }catch(error){installErrors.set(id,error.message);refreshLibrary()}
 }
 play.onclick=()=>launch(G[i].id);
 q('#back').onclick=closeDetail;
@@ -433,7 +491,7 @@ function openDrawer(k){
   drawerFocus=document.activeElement;
   root.classList.add('drawer-open');
   syncFocus();
-  setTimeout(()=>{if(!q('#drawer').inert)q('#dClose').focus({preventScroll:true})},calm?0:300);
+  setTimeout(()=>{if(!q('#drawer').inert)(k==='acc'&&!user?q('#login'):q('#dClose')).focus({preventScroll:true})},calm?0:300);
 }
 function closeDrawer(){
   root.classList.remove('drawer-open');
@@ -461,7 +519,7 @@ addEventListener('keydown',e=>{
   const dr=root.classList.contains('drawer-open'),de=root.classList.contains('detail-open');
   if(e.key==='Escape'){back();return}
   if(dr&&e.key==='Tab'){
-    const controls=[...q('#drawer').querySelectorAll('button:not(:disabled), summary')].filter(control=>control.getClientRects().length);
+    const controls=[...q('#drawer').querySelectorAll('button:not(:disabled), input:not(:disabled), summary')].filter(control=>control.getClientRects().length);
     const target=e.shiftKey?controls[0]:controls.at(-1);
     if(document.activeElement===target||!q('#drawer').contains(document.activeElement)){
       e.preventDefault();
@@ -526,7 +584,59 @@ addEventListener('gamepadconnected',()=>{if(!polling){polling=true;poll()}});
 addEventListener('gamepaddisconnected',()=>{keys.innerHTML=K0;delete keys.dataset.pad});
 addEventListener('resize',layout);
 
-apply();layout();show(true);badges();renderCont();
+function showSession(session){
+  user=session?.user??null;
+  authReady=true;
+  const name=user?.user_metadata?.username||user?.email?.split('@')[0]||'';
+  q('#account-form').hidden=Boolean(user);
+  q('#account-profile').hidden=!user;
+  q('#profile-avatar').hidden=name.toLowerCase()!=='proclick';
+  q('#profile-name').textContent=name;
+  q('#bAcc').title=name||'Профиль';
+  q('#bAcc').setAttribute('aria-label',name?`Профиль ${name}`:'Профиль');
+  try{last=user?localStorage.getItem('bluelauncher.lastGame.'+user.id):null}catch{last=null}
+  refreshLibrary();
+}
+q('#account-form').onsubmit=async event=>{
+  event.preventDefault();
+  const submit=q('#sign-in'),feedback=q('#account-feedback');
+  submit.disabled=true;
+  feedback.textContent='Входим…';
+  try{
+    const {data,error}=await BluePlatform.signIn(q('#login').value,q('#password').value);
+    if(error)throw new Error(error.code==='invalid_credentials'?'Проверьте логин и пароль.':
+      error.code==='email_not_confirmed'?'Аккаунт ещё не активирован.':'Не удалось войти. Проверьте соединение и попробуйте снова.');
+    showSession(data.session);
+    event.target.reset();
+    feedback.textContent='';
+    if(!q('#drawer').inert)closeDrawer();
+  }catch(error){feedback.textContent=error.message;q('#password').focus()}
+  finally{submit.disabled=false}
+};
+q('#sign-out').onclick=async()=>{
+  const button=q('#sign-out'),feedback=q('#account-feedback');
+  button.disabled=true;
+  feedback.textContent='';
+  try{
+    const {error}=await BluePlatform.auth.signOut({scope:'local'});
+    if(error)throw error;
+    showSession(null);
+    q('#login').focus();
+  }catch{feedback.textContent='Не удалось выйти. Попробуйте снова.'}
+  finally{button.disabled=false}
+};
+if(window.BluePlatform){
+  BluePlatform.auth.onAuthStateChange((_event,session)=>showSession(session));
+  for(const id of Object.keys(builds))BluePlatform.request('status',id)
+    .then(ready=>{if(ready)installed.add(id);refreshLibrary()}).catch(()=>{});
+}else{
+  q('#account-feedback').textContent='Не удалось загрузить вход. Обновите страницу.';
+  q('#sign-in').disabled=true;
+}
+const requestedGame=G.findIndex(game=>game.id===new URLSearchParams(location.search).get('game'));
+if(requestedGame>=0)i=requestedGame;
+apply();layout();show(true);refreshLibrary();
+if(requestedGame>=0)openDetail();
 requestAnimationFrame(()=>requestAnimationFrame(()=>stage.classList.add('ready')));
 </script>
 </body>

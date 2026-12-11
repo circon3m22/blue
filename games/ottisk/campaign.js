@@ -26,7 +26,7 @@ const chapters = [
 
 function campaignProgress() {
   try {
-    const data = JSON.parse(localStorage.getItem(campaignStorageKey) || '{}');
+    const data = JSON.parse((window.BLUE_GAME_STORAGE??localStorage).getItem(campaignStorageKey) || '{}');
     const valid = (n) => Number.isInteger(n) && n >= 1 && n <= chapters.length;
     return {
       last: valid(data?.last) ? data.last : 1,
@@ -42,15 +42,15 @@ function saveChapter(number, complete = false) {
   const progress = campaignProgress();
   if (complete && !progress.completed.includes(number)) progress.completed.push(number);
   progress.last = complete && number < chapters.length ? number + 1 : number;
-  try {localStorage.setItem(campaignStorageKey, JSON.stringify(progress));} catch {}
+  try {(window.BLUE_GAME_STORAGE??localStorage).setItem(campaignStorageKey, JSON.stringify(progress));} catch {}
 }
 
 function readPreference(key, fallback) {
-  try {return localStorage.getItem('ottisk-' + key) ?? fallback;} catch {return fallback;}
+  try {return (window.BLUE_GAME_STORAGE??localStorage).getItem('ottisk-' + key) ?? fallback;} catch {return fallback;}
 }
 
 function writePreference(key, value) {
-  try {localStorage.setItem('ottisk-' + key, value);} catch {}
+  try {(window.BLUE_GAME_STORAGE??localStorage).setItem('ottisk-' + key, value);} catch {}
   if (key === 'less-motion') document.documentElement.toggleAttribute('data-quiet-motion', value === '1');
 }
 
