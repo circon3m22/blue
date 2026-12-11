@@ -53,6 +53,7 @@ function createPlayUI({onWake, onSuspend, onReplay, onSound, isReady}) {
         <button id="panel-play" class="primary-action" type="button" autofocus></button>
         <button id="panel-replay" type="button">Заново</button>
         <a href="index.html" class="secondary-action">Главное меню</a>
+        <a href="../../" class="secondary-action">В лаунчер ↗</a>
       </div>
     </dialog>
   `);

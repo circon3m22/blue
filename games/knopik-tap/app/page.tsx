@@ -3827,6 +3827,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
               <button className="settings-sign-out" type="button" disabled={accountPending} onClick={() => void signOutAccount()}>Выйти из аккаунта</button>
             </div>
             <p className="settings-section-title">Игра</p>
+            {process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"&&<button type="button" className="settings-action" onClick={()=>window.location.replace((window as Window & { BLUE_PLATFORM_HOME?: string }).BLUE_PLATFORM_HOME ?? (process.env.NEXT_PUBLIC_BASE_PATH ?? "/blue/games/knopik-tap").replace(/\/games\/knopik-tap\/?$/, "") + "/")}>В лаунчер <span>BLUE ↗</span></button>}
             <div className="setting-row">
               <div><strong>Звук</strong><span>Тактильные, живые игровые эффекты</span></div>
               <button className="switch" type="button" role="switch" aria-checked={settings.sound} aria-label="Звук" onClick={() => setSettings((current) => ({ ...current, sound: !current.sound }))}><span /></button>

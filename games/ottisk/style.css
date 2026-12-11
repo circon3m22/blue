@@ -223,3 +223,7 @@ main.ending header,main.ending footer,main.ending #touch-controls{visibility:hid
 }
 @media(min-width:950px){.chapter-cover{flex-basis:72px;width:72px;height:43px}}
 @media(max-width:600px){.chapter-cover{flex-basis:44px;width:44px;height:35px}}
+
+/* Launcher exit matches the dark paper menu instead of the light game dialogs. */
+.menu-actions .launcher-exit { border-color:#667f7d;color:var(--light);gap:8px; }
+.menu-actions .launcher-exit:hover,.menu-actions .launcher-exit:focus-visible { background:#253c3e; }

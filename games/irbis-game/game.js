@@ -509,7 +509,7 @@
     stopMusic();
     clearEffects();
     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
-    shell.ending({title:"Игра завершена"});
+    location.replace(window.BLUE_PLATFORM_HOME || new URL("../../",location.href).href);
   }
   function defeat(sound) {
     hardRun=false;

@@ -2735,6 +2735,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
               <button className="settings-sign-out" type="button" disabled={accountPending} onClick={() => void signOutAccount()}>Выйти</button>
             </div>
             {!inGameSettings&&<button type="button" className="settings-action" onClick={()=>{getSound().unlock();setSettingsOpen(false);setCoopOpen(true);}}>Играть вдвоём <span>ОНЛАЙН</span></button>}
+            {process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"&&<button type="button" className="settings-action" onClick={()=>window.location.replace((window as Window & { BLUE_PLATFORM_HOME?: string }).BLUE_PLATFORM_HOME ?? (process.env.NEXT_PUBLIC_BASE_PATH ?? "/blue/games/knopik-go").replace(/\/games\/knopik-go\/?$/, "") + "/")}>В лаунчер <span>↗</span></button>}
             <OfflineDownloadStatus/>
             <GamePreferences settings={settings} onChange={setSettings}/>
             {account.isAdmin && (<details className="settings-fold admin-fold"><summary>Управление игрой <span>АДМИН</span></summary><section className="difficulty-panel">

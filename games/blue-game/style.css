@@ -285,3 +285,9 @@ body.in-house #arena { cursor: default; }
   .stick { width: 95px; height: 95px; }
   .touch-action { min-height: 42px; }
 }
+
+/* BLUE Launcher navigation uses the same raised, retro menu controls. */
+.launcher-exit { font: inherit; text-decoration: none; cursor: pointer; }
+.launcher-exit:focus-visible { outline: 1px dotted #f2e7b5; outline-offset: -4px; }
+@media (max-width: 720px) { .cover { min-height: 270px; } .menu { top: 8%; } .menu .subtitle { margin-bottom: 8px; } }
+@media (max-width: 500px) { .cover { min-height: 250px; } .launcher-exit { font-size: .8rem; } }
