@@ -41,6 +41,7 @@ function campaignProgress() {
 function saveChapter(number, complete = false) {
   const progress = campaignProgress();
   if (complete && !progress.completed.includes(number)) progress.completed.push(number);
+  if(complete)window.BLUE_AURA?.claim('chapter:'+number,1);
   progress.last = complete && number < chapters.length ? number + 1 : number;
   try {(window.BLUE_GAME_STORAGE??localStorage).setItem(campaignStorageKey, JSON.stringify(progress));} catch {}
 }

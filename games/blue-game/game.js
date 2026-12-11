@@ -672,6 +672,7 @@ function bulletTick(b,dt){
   return false;
 }
 function finishLevel() {
+  window.BLUE_AURA?.claim('level:'+level,1);
   const time=Math.round(world.time*10)/10;
   saved[level]=Math.min(saved[level]??Infinity,time);
   try {(window.BLUE_GAME_STORAGE??localStorage).setItem("blue-game-progress",JSON.stringify(saved));} catch {}

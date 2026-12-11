@@ -291,6 +291,13 @@ function KnopikGame({
     streakCoins: 0,
   });
   const [vaultCoins, setVaultCoins] = useState(0);
+  const [sharedAura,setSharedAura]=useState(0);
+  const sharedWallet=()=>typeof window==="undefined"?undefined:(window as Window & {BLUE_AURA?:{balance:()=>number;change:(n:number)=>number|null}}).BLUE_AURA;
+  useEffect(()=>{
+    const refresh=()=>setSharedAura(sharedWallet()?.balance()??0);
+    refresh();window.addEventListener("blue:aura",refresh);window.addEventListener("storage",refresh);
+    return ()=>{window.removeEventListener("blue:aura",refresh);window.removeEventListener("storage",refresh);};
+  },[]);
   const [foodCount, setFoodCount] = useState(0);
   const [foodQuantity, setFoodQuantity] = useState(1);
   const [drinkCount, setDrinkCount] = useState(0);
@@ -559,6 +566,17 @@ function KnopikGame({
     [],
   );
 
+  const buyAura=()=>{
+    const wallet=sharedWallet(),current=coinsRef.current;
+    if(!wallet||current.walletCoins<1000)return;
+    const next=wallet.change(1);
+    if(next===null)return;
+    // Update the ref immediately to prevent repeated clicks spending the same KC.
+    const updated={...current,walletCoins:current.walletCoins-1000};
+    coinsRef.current=updated;setCoins(updated);
+    difficultyRef.current=difficultyWithBalancePenalty(configuredDifficultyRef.current,updated.walletCoins);
+    setSharedAura(next);setShopMessage("Получено 1 AURA");
+  };
   const updateStats = useCallback(
     (updater: (current: GameStats) => GameStats) => {
       setStats((current) => {
@@ -3620,6 +3638,10 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
               </div>
             </div>
 
+            {process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"&&<div className="tap-aura-exchange" style={{display:"grid",gap:10,padding:12,margin:"0 0 12px",border:"1px solid currentColor",borderRadius:12}}>
+              <strong> AURA · {sharedAura.toLocaleString("ru-RU")}</strong>
+              <button type="button" className="shop-buy-button" style={{position:"relative",width:"100%",minHeight:44}} disabled={coins.walletCoins<1000} onClick={buyAura}>Купить 1 AURA · 1 000 KC</button>
+            </div>}
             <div className="shop-categories" role="tablist" aria-label="Разделы магазина">
               <button
                 className={shopCategory === "food" ? "active" : ""}

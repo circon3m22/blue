@@ -26,6 +26,7 @@
   }
   window.BLUE_PLATFORM_ACCOUNT = userId;
   window.BLUE_PLATFORM_HOME = home.href;
+  if(window.BlueAura)window.BLUE_AURA=window.BlueAura.create(userId,home,id);
   // Track foreground game time independently of game builds and save files.
   (() => {
     const key = 'blue:playtime:' + userId + ':' + id + ':ms';

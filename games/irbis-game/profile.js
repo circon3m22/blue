@@ -5,7 +5,7 @@ window.createIrbisProfile = () => {
   const settingsKey="irbis.settings.v1";
   const walletKey="irbis.coins.v1";
   const rewardLimit=3;
-  const rewardCaps={base:15,lite:15,hard:20};
+  const rewardCaps={base:4,lite:1,hard:15};
   const defaults={music:100,effects:100,transitions:true,refraction:true,proclick:true};
   const clamp=value=>Math.max(0,Math.min(100,Math.round(value)));
   const read=(key)=>{
@@ -29,6 +29,7 @@ window.createIrbisProfile = () => {
   const validLevel=value=>Number.isInteger(value) && value>=1 && value<=25;
   let wallet={},walletInMemory=false;
   function coinBalance(){
+    if(window.BLUE_AURA)return window.BLUE_AURA.balance();
     if(!walletInMemory){
       try {wallet=JSON.parse(read(walletKey))??{};}
       catch {wallet={};}
@@ -51,6 +52,10 @@ window.createIrbisProfile = () => {
     const cap=rewardCaps[mode];
     if(!Object.hasOwn(rewardCaps,mode) || !validLevel(level) || !Number.isInteger(amount) || amount<1 || amount>cap){
       return Promise.resolve(0);
+    }
+    if(window.BLUE_AURA){
+      const deposit=()=>window.BLUE_AURA.claim(mode+':'+level,amount,rewardLimit);
+      return window.navigator?.locks?window.navigator.locks.request('blue:aura:'+window.BLUE_PLATFORM_ACCOUNT,deposit):Promise.resolve(deposit());
     }
     const deposit=()=>{
       coinBalance();

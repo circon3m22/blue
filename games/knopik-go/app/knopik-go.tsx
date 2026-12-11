@@ -225,8 +225,22 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     });
     const [vaultCoins, setVaultCoins] = useState(0);
     const [auraCoins,setAuraCoins]=useState(0);
+    const legacyAuraRef=useRef(0);
     const auraCoinsRef=useRef(0);
-    const updateAuraCoins=useCallback((value:number|((current:number)=>number))=>{const next=typeof value==="function"?value(auraCoinsRef.current):value;auraCoinsRef.current=next;setAuraCoins(next);},[]);
+    const wallet=()=>typeof window==="undefined"?undefined:(window as Window & {BLUE_AURA?:{balance:()=>number;change:(n:number)=>number|null;importGo:(n:number)=>number}}).BLUE_AURA;
+    const syncAura=useCallback((next:number)=>{auraCoinsRef.current=next;setAuraCoins(next);},[]);
+    const updateAuraCoins=useCallback((value:number|((current:number)=>number))=>{
+        const shared=wallet(),current=shared?shared.balance():auraCoinsRef.current;
+        const next=typeof value==="function"?value(current):value;
+        const result=shared?shared.change(next-current):next;
+        if(result===null)return false;
+        syncAura(result);return true;
+    },[syncAura]);
+    useEffect(()=>{
+        const refresh=()=>{const shared=wallet();if(shared)syncAura(shared.balance());};
+        window.addEventListener("blue:aura",refresh);window.addEventListener("storage",refresh);
+        return ()=>{window.removeEventListener("blue:aura",refresh);window.removeEventListener("storage",refresh);};
+    },[syncAura]);
     const [ownedSkins,setOwnedSkins]=useState<KnopikSkin[]>(["classic"]),[activeSkin,setActiveSkin]=useState<KnopikSkin>("classic");
     const ownedSkinsRef=useRef<KnopikSkin[]>(["classic"]);
     const vaultCoinsRef = useRef(0);
@@ -601,7 +615,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             dogStateRef.current = activeFatigue > Date.now() ? "tired" : "calm";
             setCoins(loadedCoins);
             setVaultCoins(saved.vaultCoins);
-            updateAuraCoins(saved.auraCoins);ownedSkinsRef.current=saved.ownedSkins;setOwnedSkins(saved.ownedSkins);setActiveSkin(saved.activeSkin);
+            legacyAuraRef.current=saved.auraCoins;syncAura(wallet()?.importGo(saved.auraCoins)??saved.auraCoins);ownedSkinsRef.current=saved.ownedSkins;setOwnedSkins(saved.ownedSkins);setActiveSkin(saved.activeSkin);
             vaultCoinsRef.current = saved.vaultCoins;
             setOwnedCosmetics(saved.ownedCosmetics);
             cosmeticOwnedRef.current = saved.ownedCosmetics;
@@ -694,7 +708,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             setHydrated(true);
         }
 
-    }, [initialSave,updateAuraCoins]);
+    }, [initialSave,syncAura]);
     useEffect(() => {
         settingsRef.current = settings;
         soundRef.current?.setEnabled(settings.sound);
@@ -747,7 +761,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         storyWeaponTier,
         weaponUpgrades,seenSahurs,
         vaultCoins,
-        auraCoins,ownedSkins,activeSkin,
+        auraCoins:wallet()?legacyAuraRef.current:auraCoins,ownedSkins,activeSkin,
         ownedCosmetics,
         equippedCosmetic,
         cosmeticLevels,
@@ -2239,9 +2253,11 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         updateCoins(current=>({...current,walletCoins:result.wallet,streakCoins:Math.max(0,current.streakCoins-result.price)}));getSound().purchase();return true;
     },[homePanel,adventureOpen,storyWeaponTier,updateCoins,getSound]);
     const buyOrSelectSkin=useCallback((skin:KnopikSkin)=>{
-        const result=purchaseKnopikSkin(ownedSkinsRef.current,auraCoinsRef.current,skin);
+        const balance=wallet()?.balance()??auraCoinsRef.current;
+        const result=purchaseKnopikSkin(ownedSkinsRef.current,balance,skin);
         if(!result){setShopMessage("Нужно 49 AURA для покупки скина");return;}
-        ownedSkinsRef.current=result.ownedSkins;updateAuraCoins(result.auraCoins);setOwnedSkins(result.ownedSkins);setActiveSkin(result.activeSkin);
+        if(!updateAuraCoins(result.auraCoins))return;
+        ownedSkinsRef.current=result.ownedSkins;setOwnedSkins(result.ownedSkins);setActiveSkin(result.activeSkin);
         setShopMessage(KNOPIK_SKINS[skin].name+" · скин выбран");getSound().purchase();
     },[getSound,updateAuraCoins]);
     const buyOrToggleCosmetic = useCallback((kind: CosmeticId) => {
@@ -2454,7 +2470,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         fatigueUntilRef.current = 0;
         setCoins(resetCoins);
         setVaultCoins(0);
-        updateAuraCoins(0);ownedSkinsRef.current=["classic"];setOwnedSkins(["classic"]);setActiveSkin("classic");
+        if(!wallet())updateAuraCoins(0);ownedSkinsRef.current=["classic"];setOwnedSkins(["classic"]);setActiveSkin("classic");
         vaultCoinsRef.current = 0;
         setOwnedCosmetics([]);
         cosmeticLevelsRef.current = {'sky-boots':1,'ranger-hood':1,'hunter-armor':1,'raven-mask':1,'hunter-cloak':1,bandana:1,charm:1,goggles:1,cape:1};
@@ -2567,7 +2583,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             (dogState === "recovering" && fatigueUntil > clock));
     const isDogResting = !settings.yellow && fatigueUntil > clock;
     const canFeedDog = isDogTired && foodCount > 0;
-    const exchangeAura=useCallback(()=>{const c=coinsRef.current;if(c.walletCoins<1000)return;updateCoins(v=>({...v,walletCoins:v.walletCoins-1000}));updateAuraCoins(v=>Math.min(Number.MAX_SAFE_INTEGER,v+1));getSound().purchase();},[updateCoins,getSound,updateAuraCoins]);
+    const exchangeAura=useCallback(()=>{const c=coinsRef.current;if(c.walletCoins<1000)return;if(!updateAuraCoins(v=>Math.min(Number.MAX_SAFE_INTEGER,v+1)))return;updateCoins(v=>({...v,walletCoins:v.walletCoins-1000}));getSound().purchase();},[updateCoins,getSound,updateAuraCoins]);
     const canSave = !vaultLocked && coins.walletCoins >= 2;
     const saveAmount = Math.floor(coins.walletCoins / 2);
     const hatLocked = !hatOwned && levelState.level < CLOTHING_UNLOCK_LEVELS.hat;

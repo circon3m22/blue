@@ -209,6 +209,15 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .music-controls input[type=range]{width:100%;accent-color:#90b3ff}
 .music-import{cursor:pointer;border:1px solid var(--line);padding:10px;text-align:center;border-radius:12px;color:#fff}
 #music-feedback{margin:0;line-height:1.4}
+.aura-balance{display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 12px;border:1px solid var(--line);border-radius:24px;color:#fff;background:rgba(34,17,54,.68);cursor:pointer;font:inherit;white-space:nowrap}
+.aura-balance img{width:32px;height:32px}.aura-balance strong{font-size:18px;font-variant-numeric:tabular-nums}.aura-balance small{font-size:10px;opacity:.7}
+#aura-dialog{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#07030f;color:#fff;overflow:hidden}
+#aura-dialog::backdrop{background:#07030f}
+.aura-world{position:absolute;inset:0 0 18%;}.aura-world iframe{border:0;width:100%;height:100%;display:block}
+#aura-close{position:absolute;top:max(18px,env(safe-area-inset-top));right:22px;z-index:2;font-size:30px}
+.aura-readout{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));left:0;right:0;display:grid;justify-items:center;gap:5px;pointer-events:none}
+.aura-readout small{font-size:15px;letter-spacing:.35em;color:#bfaedf}.aura-readout strong{font-size:clamp(48px,10vw,110px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}.aura-readout span{font-size:13px;color:#bfaedf}
+@media(max-width:520px){.aura-balance{padding:4px 8px;gap:4px}.aura-balance small{display:none}.aura-balance img{width:25px;height:25px}.aura-balance strong{font-size:15px}}
 </style>
 </head>
 <body>
@@ -220,7 +229,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     Blue Launcher
   </div>
   <div class="tools">
-    <button class="ib" id="bLive" aria-label="Архив BLUELIVE" title="BLUELIVE"><img class="archive-icon" src="assets/library/archive-icon.png" alt=""></button>
+    <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">0</strong><small>AURA</small></button>
     <button class="ib" id="bSet" aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
     <button class="ib ava" id="bAcc" aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
   </div>
@@ -310,32 +319,20 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       </div>
     </details>
   </div>
-  <div class="panel" id="p-live">
-    <div class="live-art">
-      <img src="assets/library/live-left.png" alt="" decoding="async">
-      <strong>BLUELIVE</strong>
-      <img src="assets/library/live-right.png" alt="" decoding="async">
-    </div>
-    <p class="panel-caption">Трансляции из архива</p>
-    <ol class="live-history">
-      <li><b>FIRST</b><time datetime="2024-10-10">10.10.24</time></li>
-      <li><b>SECOND</b><time datetime="2024-11-11">11.11.24</time></li>
-      <li><b>THIRD</b><time datetime="2025-02-02">02.02.25</time></li>
-      <li><b>FOURTH</b><time datetime="2025-03-22">22.03.25</time></li>
-    </ol>
-  </div>
 </aside>
 
 <script src="game-builds.js"></script>
 <script src="auth-config.js"></script>
 <script src="supabase.js"></script>
 <script src="platform.js"></script>
+<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong><span>Единый баланс всех игр</span></div></dialog>
 <script src="music.js"></script>
+<script src="aura.js"></script>
 <script>
 const G=[
  {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.png',wallpaper:'knopik-tap-wallpaper.png',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапай, рискуй и копи монеты',d:'Тапай по Кнопику, заряжай ультратап и убирай заработанные монеты в сейф. Следи за настроением Кнопика и открывай новые занятия по мере роста уровня.'},
  {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.png',wallpaper:'knopik-go-wallpaper.png',fullArt:true,c:'#bd624e',g:'Аркада',t:'Забеги, город и мини-игры',d:'Мчись по районам города, меняй полосы, прыгай по крышам машин и собирай монеты. Открывай снаряжение и пробуй отдельные мини-игры, чтобы заработать на новые улучшения.'},
- {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.png',wallpaper:'irbis-game-wallpaper.png',wallpaperShade:'#080e1d99',fullArt:true,c:'#efb51f',g:'Аркада на точность',t:'Проведи курсор по коридору',d:'Доведи курсор до финиша между стенами и движущимися препятствиями. В BASE уровни открываются по порядку, в LITE доступны сразу, а в HARD одна ошибка заканчивает весь забег. За чистые прохождения начисляются Blue Coins.'},
+ {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.png',wallpaper:'irbis-game-wallpaper.png',wallpaperShade:'#080e1d99',fullArt:true,c:'#efb51f',g:'Аркада на точность',t:'Проведи курсор по коридору',d:'Доведи курсор до финиша между стенами и движущимися препятствиями. В BASE уровни открываются по порядку, в LITE доступны сразу, а в HARD одна ошибка заканчивает весь забег. За чистые прохождения начисляется AURA.'},
  {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.png',wallpaper:'ottisk-wallpaper.png',wallpaperShade:'#080e1da0',fullArt:true,c:'#60636b',g:'Головоломка',t:'Живая капля и печатный станок',d:'Проведи каплю чернил через печатный станок. Вращай шестерни, запускай рычаги и сбрасывай чернила, чтобы протиснуться через узкие места. У каждого из 16 уровней свой набор механизмов.'},
  {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.png',wallpaper:'blue-game-wallpaper.png',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',t:'Сила-ину против такс',d:'Управляй сиба-ину в пиксельных перестрелках. Меняй оружие, используй укрытия и добирайся до выхода, отбиваясь от такс. Проходи кампанию, возвращайся к открытым уровням и заглядывай в Дом между вылазками.'}
 ];
@@ -578,7 +575,7 @@ q('#back').onclick=closeDetail;
 
 /* панели */
 function openDrawer(k){
-  q('#p-set').classList.toggle('on',k==='set');q('#p-acc').classList.toggle('on',k==='acc');q('#p-live').classList.toggle('on',k==='live');
+  q('#p-set').classList.toggle('on',k==='set');q('#p-acc').classList.toggle('on',k==='acc');
   q('#dTitle').textContent={set:'Настройки',acc:'Профиль',live:'Архив BLUELIVE'}[k];
   q('#drawer').scrollTop=0;
   drawerFocus=document.activeElement;
@@ -591,7 +588,7 @@ function closeDrawer(){
   syncFocus();
   drawerFocus?.focus({preventScroll:true});
 }
-q('#bSet').onclick=()=>openDrawer('set');q('#bAcc').onclick=()=>openDrawer('acc');q('#bLive').onclick=()=>openDrawer('live');
+q('#bSet').onclick=()=>openDrawer('set');q('#bAcc').onclick=()=>openDrawer('acc');
 q('#dClose').onclick=closeDrawer;q('#scrim').onclick=closeDrawer;
 
 /* настройки */
@@ -681,8 +678,22 @@ addEventListener('storage',event=>{if(event.key?.startsWith('blue:playtime:'))re
 addEventListener('pageshow',renderPlaytime);
 addEventListener('focus',renderPlaytime);
 
+function refreshAura(){
+  const amount=user?window.BlueAura.create(user.id,location.href).balance():0;
+  q('#aura-total').textContent=amount.toLocaleString('ru-RU');q('#aura-menu-total').textContent=amount.toLocaleString('ru-RU');
+}
+const auraDialog=q('#aura-dialog');
+q('#bAura').onclick=()=>{
+  if(!user){openDrawer('acc');return;}
+  refreshAura();const frame=document.createElement('iframe');frame.src='frog-orb.html';frame.title='Интерактивная AURA';q('#aura-world').replaceChildren(frame);auraDialog.showModal();
+};
+q('#aura-close').onclick=()=>auraDialog.close();
+auraDialog.addEventListener('close',()=>q('#aura-world').replaceChildren());
+addEventListener('storage',e=>{if(e.key?.startsWith('blue:aura:v1:'))refreshAura()});
+addEventListener('blue:aura',refreshAura);addEventListener('focus',refreshAura);addEventListener('pageshow',refreshAura);
 function showSession(session){
   user=session?.user??null;
+  refreshAura();
   authReady=true;
   const name=user?.user_metadata?.username||user?.email?.split('@')[0]||'';
   q('#account-form').hidden=Boolean(user);

@@ -576,8 +576,9 @@
     const bonus=run.moves>=12 && run.distance>=180 && seconds<=10 && speed>=145 && smoothness>=.88 && !run.jumps
       ?Math.round(11*Math.min(1,(speed-145)/255)*smoothness)
       :0;
-    const standard=Math.min(15,typical+bonus);
-    return mode==="hard"?standard+1+Math.floor((standard-1)*4/14):standard;
+    if(mode==="lite")return Math.random()<.05?1:0;
+    if(mode==="hard")return Math.min(15,Math.max(5,typical*2+bonus));
+    return Math.max(1,Math.min(4,typical));
   }
   function noteControl(){
     controlDown=true;

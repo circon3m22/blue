@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Frog Orb — стеклянная лягушка</title>
+<meta name="claude:search" content="Интерактивная 3D-лягушка на WebGL (Three.js): силуэт из SVG надут в объёмную выпуклую фигуру из стекла с преломлением и фиолетово-красно-оранжевой плазмой внутри. Мягкое тело на пружинах продавливается курсором и кликами, вокруг летают частицы с гравитацией, свечение следует контуру.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#07030f;--fg:#bfaedf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{position:relative;height:100%;margin:0;background:radial-gradient(120% 90% at 50% 45%,#170929 0%,var(--bg) 62%);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#orb{position:absolute;inset:0;touch-action:pan-y}
+.hint{position:absolute;left:0;right:0;bottom:18px;text-align:center;pointer-events:none;opacity:.7;letter-spacing:.02em;padding:0 16px}
+.nogl #orb::after{content:"";position:absolute;left:50%;top:50%;width:min(46vmin,360px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb35c,#e0192f 45%,#4b0fb8 100%);box-shadow:0 0 90px #b8266d99}
+.reward-mode,.reward-mode body{background:transparent!important;padding:0}
+.reward-mode .hint{display:none}
+.nogl #orb::after{border-radius:0;background:url("aura-icon.svg") center/contain no-repeat;box-shadow:none;width:75%;aspect-ratio:1}
+</style>
+</head>
+<body>
+<div id="orb"></div>
+<div class="hint">Проведите курсором по лягушке — она продавится · клик или тап — удар</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const rewardMode=new URLSearchParams(location.search).get('mode')==='reward';
+if(rewardMode)document.documentElement.classList.add('reward-mode');
+const el=document.getElementById('orb');
+if(typeof THREE==='undefined'){document.body.classList.add('nogl');return;}
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});}
+catch(e){document.body.classList.add('nogl');return;}
+const PR=rewardMode?1:Math.min(Math.max(window.devicePixelRatio||1,1.5),2);
+renderer.setPixelRatio(PR);renderer.setClearColor(0x000000,0);
+el.appendChild(renderer.domElement);
+renderer.domElement.style.cssText='width:100%;height:100%;display:block';
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(38,1,.1,80);
+
+/* ---------- контур лягушки из SVG ---------- */
+const PATH="M25.1033 15.895C27.5365 15.2292 29.6402 13.4583 29.6402 12.286 29.6402 10.625 25.4115 9.29688 25.4115 9.29688L25.1458 9.23667C25.0573 7.08333 21.8698 6.02083 20.0175 8.33708L19.3092 8.5 19.3092 8.5C12.0806 9.76437 5.45771 15.2292 4.49792 22.479 4.35398 23.583 4.96379 24.6477 5.98896 25.0821L8.00062 25.9321 7.72437 26.2862C7.41561 26.6854 7.48885 27.2593 7.88804 27.5681 7.96188 27.6252 8.04405 27.6707 8.13167 27.7029L8.13167 27.7029C9.72807 28.1228 11.372 28.3347 13.0227 28.3333L18.3352 28.3333 16.5644 26.9167 18.3352 25.5 14.0994 25.5C15.9576 24.066 16.3015 21.3971 14.8675 19.5389 14.0667 18.5012 12.8318 17.891 11.521 17.8854 11.1501 17.8779 10.78 17.9256 10.4231 18.0271 10.1395 18.0955 9.85408 17.9211 9.78562 17.6375 9.71716 17.3539 9.89159 17.0685 10.1752 17 10.6274 16.8889 11.0908 16.8295 11.5565 16.8229 14.4905 16.8229 16.869 19.2014 16.869 22.1354 16.8631 22.7668 16.7432 23.392 16.5148 23.9806 17.7353 23.053 18.8169 21.9558 19.7271 20.7223L19.7271 21.9583C19.7272 22.1393 19.7735 22.3173 19.8617 22.4754L21.6325 25.6629C21.8231 26.0051 22.1865 26.2147 22.5781 26.2083L27.5365 26.2083 26.474 25.1458 27.5365 24.0833 23.205 24.0833 21.8698 21.6821 21.8698 18.4167C22.5232 17.1405 23.7065 16.2178 25.1033 15.895Z";
+const S=2.7/25.4,PXU=14,SOFT=4.5,X0=-4.7,Y0=-1.8,GW=Math.ceil(43.4*PXU),GH=Math.ceil(40.1*PXU),HZ=.6,CW=S/PXU,N2=GW*GH;
+
+function edt1(f,n,d,v,z){let k=0;v[0]=0;z[0]=-1e20;z[1]=1e20;
+  for(let q=1;q<n;q++){let s;for(;;){const p=v[k];s=((f[q]+q*q)-(f[p]+p*p))/(2*q-2*p);if(s<=z[k])k--;else break;}k++;v[k]=q;z[k]=s;z[k+1]=1e20;}
+  k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;const p=v[k];d[q]=(q-p)*(q-p)+f[p];}}
+function edt(feat){
+  const f=new Float64Array(N2),m=Math.max(GW,GH),d=new Float64Array(m),v=new Int32Array(m),z=new Float64Array(m+2),c=new Float64Array(m);
+  for(let i=0;i<N2;i++)f[i]=feat[i]?0:1e20;
+  for(let x=0;x<GW;x++){for(let y=0;y<GH;y++)c[y]=f[y*GW+x];edt1(c,GH,d,v,z);for(let y=0;y<GH;y++)f[y*GW+x]=d[y];}
+  for(let y=0;y<GH;y++){for(let x=0;x<GW;x++)c[x]=f[y*GW+x];edt1(c,GW,d,v,z);for(let x=0;x<GW;x++)f[y*GW+x]=d[x];}
+  return f;}
+
+function blur(a,w,h,sig){
+  const r=Math.ceil(sig*3),k=new Float32Array(2*r+1);let sum=0;
+  for(let i=-r;i<=r;i++){k[i+r]=Math.exp(-i*i/(2*sig*sig));sum+=k[i+r];}
+  for(let i=0;i<k.length;i++)k[i]/=sum;
+  const t=new Float32Array(a.length),o=new Float32Array(a.length);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0;for(let i=-r;i<=r;i++){const xx=Math.min(Math.max(x+i,0),w-1);s+=a[y*w+xx]*k[i+r];}t[y*w+x]=s;}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0;for(let i=-r;i<=r;i++){const yy=Math.min(Math.max(y+i,0),h-1);s+=t[yy*w+x]*k[i+r];}o[y*w+x]=s;}
+  return o;}
+
+// 1) растрируем контур
+const cv=document.createElement('canvas');cv.width=GW;cv.height=GH;
+const g2=cv.getContext('2d',{willReadFrequently:true});
+g2.setTransform(PXU,0,0,PXU,-X0*PXU,-Y0*PXU);g2.transform(1,0,0,1.02941,0,0);g2.fill(new Path2D(PATH));
+const px=g2.getImageData(0,0,GW,GH).data,M=new Uint8Array(N2),oM=new Uint8Array(N2);
+let sx=0,sy=0,cn=0;
+for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const a=j*GW+i;if(px[a*4+3]>127){M[a]=1;sx+=i;sy+=j;cn++;}else oM[a]=1;}
+const cxT=sx/cn+.5,cyT=sy/cn+.5;
+
+// 2) знаковое расстояние + гауссово сглаживание: скругляет углы и убирает «лесенку» контура
+const dIn=edt(oM),dOut=edt(M),SD=new Float32Array(N2);
+for(let a=0;a<N2;a++)SD[a]=M[a]?-(Math.sqrt(dIn[a])-.5):(Math.sqrt(dOut[a])-.5);
+const SB=blur(SD,GW,GH,SOFT);
+
+// 3) «надуваем»: круговой профиль высоты от гладкого расстояния до края
+let mx=0;for(let a=0;a<N2;a++)if(-SB[a]>mx)mx=-SB[a];
+const Dm=mx*.85,H=new Float32Array(N2);
+for(let a=0;a<N2;a++){const d=-SB[a];if(d>0){const t=Math.min(d/Dm,1);H[a]=HZ*Math.sqrt(t*(2-t));}}
+
+// 4) текстура свечения по сглаженному контуру
+const tex=new Uint8Array(N2*4);
+for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const a=j*GW+i,dw=Math.max(SB[a],0)*CW,o=((GH-1-j)*GW+i)*4;
+  tex[o]=Math.round(255*Math.exp(-dw*5));tex[o+1]=Math.round(255*Math.exp(-dw*1.5));tex[o+2]=0;tex[o+3]=255;}
+const haloTex=new THREE.DataTexture(tex,GW,GH,THREE.RGBAFormat);
+haloTex.minFilter=haloTex.magFilter=THREE.LinearFilter;haloTex.generateMipmaps=false;haloTex.needsUpdate=true;
+
+// 5) меш: наружные вершины приклеиваем к контуру, поэтому край — настоящая геометрия, без discard
+const used=new Int32Array(N2).fill(-1),cells=[];let V=0;
+for(let j=0;j<GH-1;j++)for(let i=0;i<GW-1;i++){const a=j*GW+i;
+  if(SB[a]<0||SB[a+1]<0||SB[a+GW]<0||SB[a+GW+1]<0){cells.push(a);for(const b of[a,a+1,a+GW,a+GW+1])if(used[b]<0)used[b]=V++;}}
+const pos=new Float32Array(V*6),nor=new Float32Array(V*6),msk=new Float32Array(V*2),ins=[];
+for(let a=0;a<N2;a++){const u=used[a];if(u<0)continue;
+  const i=a%GW,j=(a/GW)|0,s=SB[a];
+  const gi=(SB[a+1]-SB[a-1])*.5,gj=(SB[a+GW]-SB[a-GW])*.5,gl=Math.hypot(gi,gj)+1e-6;
+  let ii=i,jj=j,h=H[a];
+  if(s>0){ii=i-s*gi/gl;jj=j-s*gj/gl;h=0;}
+  const x=(ii+.5-cxT)*CW,y=-(jj+.5-cyT)*CW;
+  const t=Math.min(Math.max(-s/Dm,.004),1),kp=HZ*(1-t)/Math.sqrt(t*(2-t))/Dm/CW;  // аналитический наклон профиля
+  const nx=kp*gi,ny=-kp*gj,l=Math.hypot(nx,ny,1);
+  pos[u*3]=x;pos[u*3+1]=y;pos[u*3+2]=h;pos[(V+u)*3]=x;pos[(V+u)*3+1]=y;pos[(V+u)*3+2]=-h;
+  nor[u*3]=nx/l;nor[u*3+1]=ny/l;nor[u*3+2]=1/l;nor[(V+u)*3]=nx/l;nor[(V+u)*3+1]=ny/l;nor[(V+u)*3+2]=-1/l;
+  msk[u]=h;msk[V+u]=h;if(h>.2)ins.push([x,y,h]);}
+const idx=new Uint32Array(cells.length*12);let q=0;
+for(const a of cells){const A=used[a],B=used[a+1],C=used[a+GW],D=used[a+GW+1];
+  idx.set([A,B,C,B,D,C,V+A,V+B,V+C,V+B,V+D,V+C],q);q+=12;}
+const geo=new THREE.BufferGeometry();
+geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+geo.setAttribute('aMask',new THREE.BufferAttribute(msk,1));
+geo.setIndex(new THREE.BufferAttribute(idx,1));
+function hAt(x,y){const i=Math.round(x/CW+cxT-.5),j=Math.round(-y/CW+cyT-.5);return(i<0||j<0||i>=GW||j>=GH)?0:H[j*GW+i];}
+
+/* ---------- общие куски GLSL ---------- */
+const COMMON=`
+float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*noise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+vec3 pal(float s){s=clamp(s,0.,1.);vec3 P=vec3(.36,.06,.9),R=vec3(.98,.1,.22),O=vec3(1.,.56,.07);return s<.5?mix(P,R,s*2.):mix(R,O,s*2.-1.);}
+`;
+
+/* ---------- лягушка ---------- */
+const orbMat=new THREE.ShaderMaterial({
+  side:THREE.DoubleSide,
+  uniforms:{uTime:{value:0},uEnergy:{value:0},uStretch:{value:new THREE.Vector3()},uRotInv:{value:new THREE.Matrix3()},
+    uImp:{value:Array.from({length:6},()=>new THREE.Vector4(0,0,0,0))}},
+  vertexShader:COMMON+`
+attribute float aMask;uniform float uTime;uniform vec4 uImp[6];uniform vec3 uStretch;
+varying vec3 vN;varying vec3 vW;varying vec3 vO;varying float vM;
+float disp(vec3 p){
+  float d=noise(p*1.6+vec3(0.,uTime*.25,uTime*.1))*.07;
+  for(int i=0;i<6;i++){vec3 q=p-uImp[i].xyz;float r2=dot(q,q);d+=uImp[i].w*exp(-r2*7.)*(.65+.35*cos(sqrt(r2)*9.));}
+  return d;}
+void main(){
+  vec3 p=position,n=normalize(normal);
+  float e=.02,d0=disp(p);
+  vec3 g=vec3(disp(p+vec3(e,0.,0.))-d0,disp(p+vec3(0.,e,0.))-d0,disp(p+vec3(0.,0.,e))-d0)/e;
+  vec3 N=normalize(n-(g-n*dot(g,n)));
+  vec3 P=p+n*d0;
+  float m=length(uStretch);
+  if(m>1e-4){vec3 s=uStretch/m;float a=1.-.45*m,b=1.45*m;
+    P=a*P+b*s*dot(s,P);
+    N=normalize(N/a-b/(a*(a+b))*s*dot(s,N));}
+  vO=P;vM=aMask;
+  vec4 w=modelMatrix*vec4(P,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*N);
+  gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:COMMON+`
+uniform float uTime,uEnergy;uniform mat3 uRotInv;
+varying vec3 vN;varying vec3 vW;varying vec3 vO;varying float vM;
+vec3 inner(vec3 ro,vec3 rd,float th){
+  float tmax=th/max(abs(rd.z),.3);vec3 acc=vec3(0.);float T=1.;
+  for(int i=0;i<5;i++){
+    vec3 p=ro+rd*((float(i)+.5)/5.*tmax);
+    float a=uTime*.22+p.y*1.1,cs=cos(a),sn=sin(a);
+    vec3 q=vec3(cs*p.x-sn*p.z,p.y,sn*p.x+cs*p.z);
+    float d=fbm(q*1.7+vec3(0.,-uTime*.18,0.)+1.2*vec3(noise(q*1.3+uTime*.1)));
+    d=smoothstep(.40,.86,d);
+    float r=length(p);
+    vec3 c=pal(.5+.5*sin(d*3.2+r*1.6+uTime*.35+q.y*1.5));
+    acc+=T*(c*d*.62+vec3(1.,.45,.15)*exp(-r*r*1.5)*.08);
+    T*=1.-d*.18;}
+  return acc;}
+void main(){
+  vec3 N=normalize(vN),V=normalize(cameraPosition-vW),I=-V;
+  float fr=pow(1.-max(dot(N,V),0.),3.);
+  float th=2.*vM+.12;
+  vec3 col;
+  col.r=inner(vO,uRotInv*refract(I,N,1./1.32),th).r;
+  col.g=inner(vO,uRotInv*refract(I,N,1./1.36),th).g;
+  col.b=inner(vO,uRotInv*refract(I,N,1./1.40),th).b;
+  col+=vec3(.035,.008,.085);
+  col+=pal(.5+.5*sin(uTime*.4+atan(N.y,N.x)+N.z*2.))*fr*1.6;
+  vec3 R=reflect(I,N);
+  col+=pal(.5+.5*sin(uTime*.3+R.x*2.))*pow(max(dot(R,normalize(vec3(0.,1.,.3))),0.),4.)*.4;
+  vec3 L1=normalize(vec3(-.6,.8,.7)),L2=normalize(vec3(.8,-.4,.5));
+  col+=vec3(1.,.92,.9)*pow(max(dot(reflect(-L1,N),V),0.),70.)*1.2+vec3(1.,.5,.3)*pow(max(dot(reflect(-L2,N),V),0.),35.)*.5;
+  col*=1.+uEnergy*.6;
+  col=1.-exp(-col*1.05);col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,1.55);
+  gl_FragColor=vec4(pow(col,vec3(.4545)),1.);}`
+});
+const orb=new THREE.Mesh(geo,orbMat);orb.frustumCulled=false;scene.add(orb);
+
+/* ---------- гало по контуру ---------- */
+const halo=new THREE.Mesh(new THREE.PlaneGeometry(GW*CW,GH*CW),new THREE.ShaderMaterial({
+  uniforms:{uTime:orbMat.uniforms.uTime,uEnergy:orbMat.uniforms.uEnergy,uTex:{value:haloTex}},
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:COMMON+`
+uniform float uTime,uEnergy;uniform sampler2D uTex;varying vec2 vUv;
+void main(){
+  vec2 p=(vUv-.5)*2.;vec4 t=texture2D(uTex,vUv);
+  float k=.5+.5*sin(atan(p.y,p.x)*2.+uTime*.5+t.g*3.5);
+  vec3 c=pal(k)*t.g*.6+pal(1.-k*.8)*t.r*.95;
+  c*=(.85+.15*sin(uTime*1.3)+uEnergy*.8);
+  c*=1.-smoothstep(.55,.98,max(abs(p.x),abs(p.y)));
+  gl_FragColor=vec4(c,clamp(max(c.r,max(c.g,c.b)),0.,1.));}`
+}));
+const haloOff=new THREE.Vector3((GW/2-cxT)*CW,-(GH/2-cyT)*CW,-.5);scene.add(halo);
+
+/* ---------- частицы: гравитация, орбиты, отталкивание курсором ---------- */
+const NP=rewardMode?36:240,P=new Float32Array(NP*3),Vl=new Float32Array(NP*3),G=3.2;
+const axis=new THREE.Vector3(.55,1,.45).normalize();
+const U=new THREE.Vector3().crossVectors(axis,new THREE.Vector3(0,0,1)).normalize();
+const W=new THREE.Vector3().crossVectors(axis,U);
+const sizes=new Float32Array(NP),seeds=new Float32Array(NP);
+for(let i=0;i<NP;i++){
+  const r=2.2+Math.pow(Math.random(),1.4)*1.5,f=Math.random()*6.283,th=(Math.random()-.5)*r*.55;
+  const pp=new THREE.Vector3().addScaledVector(U,Math.cos(f)*r).addScaledVector(W,Math.sin(f)*r).addScaledVector(axis,th);
+  const tn=new THREE.Vector3().crossVectors(axis,pp).normalize().multiplyScalar(Math.sqrt(G/pp.length())*(.92+Math.random()*.16));
+  pp.toArray(P,i*3);tn.toArray(Vl,i*3);sizes[i]=1.5+Math.random()*3.5;seeds[i]=Math.random();}
+const pg=new THREE.BufferGeometry();
+pg.setAttribute('position',new THREE.BufferAttribute(P,3).setUsage(THREE.DynamicDrawUsage));
+pg.setAttribute('aSize',new THREE.BufferAttribute(sizes,1));
+pg.setAttribute('aSeed',new THREE.BufferAttribute(seeds,1));
+const pMat=new THREE.ShaderMaterial({
+  uniforms:{uTime:orbMat.uniforms.uTime,uPR:{value:PR},uCamZ:{value:6.4}},
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`attribute float aSize,aSeed;uniform float uTime,uPR,uCamZ;varying float vA,vS;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;
+gl_PointSize=aSize*uPR*uCamZ/-mv.z;vA=.55+.45*sin(uTime*2.+aSeed*40.);vS=aSeed;}`,
+  fragmentShader:COMMON+`uniform float uTime;varying float vA,vS;
+void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,0.,d);a*=a;
+gl_FragColor=vec4(pal(.5+.5*sin(vS*20.+uTime*.3))*1.4,a*vA);}`
+});
+const points=new THREE.Points(pg,pMat);points.frustumCulled=false;scene.add(points);
+
+/* ---------- физика ---------- */
+const body={x:0,y:0,vx:0,vy:0},rot={x:0,y:0,vx:0,vy:0};
+const imp=Array.from({length:6},()=>({p:new THREE.Vector3(),x:0,v:0}));let ii=0;
+function hit(p,power){const s=imp[ii++%6];s.p.copy(p);s.v+=power;orbMat.uniforms.uEnergy.value=Math.min(1.6,orbMat.uniforms.uEnergy.value+power*.18);}
+function shock(){for(let i=0;i<NP;i++){const k=i*3,rx=P[k]-body.x,ry=P[k+1]-body.y,rz=P[k+2],r=Math.hypot(rx,ry,rz)+1e-3,s=7/(r+.4);Vl[k]+=rx/r*s;Vl[k+1]+=ry/r*s;Vl[k+2]+=rz/r*s;}}
+
+const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),pw=new THREE.Vector3(),ndc=new THREE.Vector2();
+const ptr={x:0,y:0,act:0,tgt:0,px:0,py:0,pt:0};
+const inv=new THREE.Matrix4(),oo=new THREE.Vector3(),dv=new THREE.Vector3(),qi=new THREE.Quaternion(),rm=new THREE.Matrix3();
+function setPtr(e){const r=el.getBoundingClientRect();ptr.x=((e.clientX-r.left)/r.width)*2-1;ptr.y=-((e.clientY-r.top)/r.height)*2+1;ndc.set(ptr.x,ptr.y);}
+// луч в пространстве лягушки: ищем, где он входит в «надутое» тело
+function pick(){
+  ray.setFromCamera(ndc,camera);orb.updateMatrixWorld();inv.copy(orb.matrixWorld).invert();
+  oo.copy(ray.ray.origin).applyMatrix4(inv);dv.copy(ray.ray.direction).transformDirection(inv);
+  if(Math.abs(dv.z)<1e-4)return null;
+  const t0=(HZ+.05-oo.z)/dv.z,t1=(-HZ-.05-oo.z)/dv.z,a=Math.min(t0,t1),b=Math.max(t0,t1);
+  for(let k=0;k<=56;k++){const t=a+(b-a)*k/56,x=oo.x+dv.x*t,y=oo.y+dv.y*t,z=oo.z+dv.z*t,h=hAt(x,y);
+    if(h>0&&Math.abs(z)<=h+.02)return new THREE.Vector3(x,y,z);}
+  return null;}
+el.addEventListener('pointermove',e=>{
+  setPtr(e);ptr.tgt=1;
+  const now=performance.now(),dt=Math.max(now-ptr.pt,8)/1000,sp=Math.hypot(ptr.x-ptr.px,ptr.y-ptr.py)/dt;
+  ptr.px=ptr.x;ptr.py=ptr.y;
+  if(now-ptr.pt>70){const p=pick();if(p)hit(p,Math.min(1.4,.3+sp*.45));ptr.pt=now;}
+});
+el.addEventListener('pointerleave',()=>{ptr.tgt=0;});
+el.addEventListener('pointerdown',e=>{setPtr(e);ptr.tgt=1;const p=pick();if(p)hit(p,2.2);shock();rot.vy+=(Math.random()<.5?-1:1)*2.5;
+  orbMat.uniforms.uEnergy.value=Math.min(1.6,orbMat.uniforms.uEnergy.value+.5);});
+
+function resize(){
+  const w=el.clientWidth||innerWidth,h=el.clientHeight||innerHeight,asp=w/h;
+  renderer.setSize(w,h,false);camera.aspect=asp;
+  camera.position.z=rewardMode?Math.max(4.8,5.2/asp):Math.max(6.4,9/asp);pMat.uniforms.uCamZ.value=camera.position.z;
+  camera.updateProjectionMatrix();camera.updateMatrixWorld();
+}
+new ResizeObserver(resize).observe(el);resize();
+
+/* ---------- цикл ---------- */
+let last=performance.now()/1000,T=0,nextAuto=1.2;
+const K=60,C=3.2,sv=new THREE.Vector3();
+function frame(){
+  requestAnimationFrame(frame);
+  const now=performance.now()/1000,dt=Math.min(now-last,.033);last=now;T+=dt;
+  const u=orbMat.uniforms;u.uTime.value=T;
+  ptr.act+=(ptr.tgt-ptr.act)*Math.min(1,dt*6);
+  ray.setFromCamera(ndc,camera);ray.ray.intersectPlane(plane,pw);
+  // тело на пружине: тянется к курсору, иначе мягко «дышит» на месте
+  const tx=ptr.act>.01?pw.x*.22*ptr.act:Math.sin(T*.4)*.1,ty=ptr.act>.01?pw.y*.22*ptr.act:Math.cos(T*.33)*.08;
+  body.vx+=((tx-body.x)*14-body.vx*3.6)*dt;body.vy+=((ty-body.y)*14-body.vy*3.6)*dt;
+  body.x+=body.vx*dt;body.y+=body.vy*dt;
+  // поворот на пружинах: лягушка следит за курсором, в покое покачивается
+  const try_=ptr.act*ptr.x*.5+Math.sin(T*.45)*.3,trx=-ptr.act*ptr.y*.25+Math.sin(T*.37)*.07;
+  rot.vy+=((try_-rot.y)*26-rot.vy*4.5)*dt;rot.vx+=((trx-rot.x)*26-rot.vx*4.5)*dt;
+  rot.y+=rot.vy*dt;rot.x+=rot.vx*dt;
+  orb.position.set(body.x,body.y,0);orb.rotation.set(rot.x,rot.y,0);orb.updateMatrixWorld();
+  halo.position.set(body.x+haloOff.x,body.y+haloOff.y,haloOff.z);
+  u.uRotInv.value.setFromMatrix4(orb.matrixWorld).transpose();
+  sv.set(body.vx*.07,body.vy*.07,0).clampLength(0,.3).applyQuaternion(qi.copy(orb.quaternion).invert());u.uStretch.value.copy(sv);
+  // случайные касания, чтобы лягушка жила без мыши
+  if(T>nextAuto){const r=ins[(Math.random()*ins.length)|0];hit(new THREE.Vector3(r[0],r[1],r[2]),.5+Math.random()*.4);nextAuto=T+2.8+Math.random()*2.5;}
+  // пружинные вмятины: x'' = -Kx - Cx'
+  for(let i=0;i<6;i++){const s=imp[i];s.v+=(-K*s.x-C*s.v)*dt;s.x+=s.v*dt;u.uImp.value[i].set(s.p.x,s.p.y,s.p.z,s.x*.8);}
+  // частицы
+  const act=ptr.act;
+  for(let i=0;i<NP;i++){
+    const k=i*3,rx=P[k]-body.x,ry=P[k+1]-body.y,rz=P[k+2],r2=rx*rx+ry*ry+rz*rz,r=Math.sqrt(r2)+1e-4,gg=-G/(r*r2+.05);
+    const nx=rx/r,ny=ry/r,nz=rz/r,vr=Vl[k]*nx+Vl[k+1]*ny+Vl[k+2]*nz;
+    let ax=gg*rx-.9*vr*nx,ay=gg*ry-.9*vr*ny,az=gg*rz-.9*vr*nz;
+    const ex=rx/1.7,ey=ry/1.3,ez=rz/.95,e=Math.sqrt(ex*ex+ey*ey+ez*ez);   // эллипсоид вокруг лягушки
+    if(e<1){const f=(1-e)*45/(e+.2);ax+=ex/1.7*f;ay+=ey/1.3*f;az+=ez/.95*f;}
+    if(act>.01){const dx=P[k]-pw.x,dy=P[k+1]-pw.y,d2=dx*dx+dy*dy;
+      if(d2<1.6){const d=Math.sqrt(d2)+1e-3,qq=1-d2/1.6,f=18*qq*qq*act;ax+=dx/d*f;ay+=dy/d*f;}}
+    Vl[k]+=ax*dt;Vl[k+1]+=ay*dt;Vl[k+2]+=az*dt;
+    const sp=Math.hypot(Vl[k],Vl[k+1],Vl[k+2]);if(sp>8){const s=8/sp;Vl[k]*=s;Vl[k+1]*=s;Vl[k+2]*=s;}
+    P[k]+=Vl[k]*dt;P[k+1]+=Vl[k+1]*dt;P[k+2]+=Vl[k+2]*dt;
+  }
+  pg.attributes.position.needsUpdate=true;
+  u.uEnergy.value*=Math.exp(-dt*2.2);
+  renderer.render(scene,camera);
+}
+addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='blue-aura-pulse')return;
+  const r=ins[(Math.random()*ins.length)|0];if(r)hit(new THREE.Vector3(r[0],r[1],r[2]),2.2);
+  shock();orbMat.uniforms.uEnergy.value=Math.min(1.6,orbMat.uniforms.uEnergy.value+.5);
+});
+parent.postMessage({type:'blue-aura-ready'},location.origin);
+frame();
+})();
+</script>
+</body>
+</html>

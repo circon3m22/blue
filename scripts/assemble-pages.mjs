@@ -11,6 +11,7 @@ const authKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? authSource.m
 if (!authKey.startsWith('sb_publishable_')) throw new Error('BLUE requires a Supabase publishable key');
 const authStorageKey = `sb-${new URL(authUrl).hostname.split('.')[0]}-auth-token`;
 const gate = await readFile(join(root, 'scripts/game-gate.js'), 'utf8');
+const aura = await readFile(join(root, 'launcher/aura.js'), 'utf8');
 const goAccess = await readFile(join(root, 'games/knopik-go/app/go-access.ts'), 'utf8');
 const goUsers = [...goAccess.matchAll(/"([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})"/g)].map(match => match[1]);
 if (!goUsers.length) throw new Error('Missing Knopik GO access list');
@@ -53,8 +54,13 @@ for (const [id, build] of Object.entries(builds)) {
       const body = await readFile(file, 'utf8');
       const launcher = relative(join(file, '..'), target).split(sep).join('/') + '/';
       const config = JSON.stringify({ id, launcher, authStorageKey });
-      await writeFile(file, body.replace(/<head\b[^>]*>/i, head =>
-        head + `<script>const blueGameConfig=${config};\n${gate}\n</script>`));
+      const injected = `<script>${aura}\nconst blueGameConfig=${config};\n${gate}\n</script>`;
+      // Ottisk has an implicit head; inject before its first game script too.
+      const html = /<head\b[^>]*>/i.test(body)
+        ? body.replace(/<head\b[^>]*>/i, head => head + injected)
+        : body.replace(/<html\b[^>]*>/i, head => head + injected);
+      if (html === body) throw new Error('Cannot inject BLUE gate: '+file);
+      await writeFile(file,html);
     }
     const bytes = await readFile(file);
     entries.push([sitePath(file), bytes.length, digest(bytes)]);

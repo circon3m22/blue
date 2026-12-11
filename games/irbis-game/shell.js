@@ -71,15 +71,16 @@ window.createIrbisShell = (profile,actions) => {
   function refreshCoins(){
     const balance=profile.coinBalance();
     coinCount.textContent=String(balance);
-    achievements.setAttribute("aria-label",`Блу коины: ${balance}. Достижения`);
+    achievements.setAttribute("aria-label",`AURA: ${balance}. Достижения`);
     for(const label of document.querySelectorAll("text[data-coin-balance]"))label.textContent=String(balance);
     return balance;
   }
   function rewardCoins(amount){
     if(!amount)return;
     const balance=refreshCoins();
+    if(window.BLUE_AURA)return;
     byId("coin-reward-amount").textContent="+"+amount;
-    byId("coin-announcement").textContent=`Получено блу коинов: ${amount}. Баланс: ${balance}.`;
+    byId("coin-announcement").textContent=`Получено AURA: ${amount}. Баланс: ${balance}.`;
     coinReward.hidden=false;
     clearTimeout(rewardTimer);
     rewardMotion?.cancel();

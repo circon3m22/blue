@@ -181,3 +181,16 @@ test('all catalog games have declared versions',()=>{
   assert.match(source,/'blue-game': \{ version: '0\.1\.0' \}/);
   assert.match(source,/Missing version for/);
 });
+
+
+test('shared AURA imports GO only once, accumulates all games, prevents duplicate claims and negative spending',()=>{
+ const source=readFileSync(require('node:path').join(__dirname,'../launcher/aura.js'),'utf8');
+ const values=new Map();
+ const window={dispatchEvent(){}};
+ vm.runInNewContext(source,{window,URL,location:{href:home,origin:new URL(home).origin},localStorage:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)},CustomEvent:class{},addEventListener(){},setTimeout(){return 1},clearTimeout(){}});
+ const go=window.BlueAura.create('user',home,'knopik-go'),tap=window.BlueAura.create('user',home,'knopik-tap'),irbis=window.BlueAura.create('user',home,'irbis-game');
+ assert.equal(go.importGo(12),12);assert.equal(go.importGo(12),12);
+ assert.equal(tap.change(1),13);assert.equal(irbis.claim('base:1',4),4);assert.equal(irbis.claim('base:1',4),0);
+ assert.equal(go.balance(),17);assert.equal(go.change(-18),null);assert.equal(go.change(-10),7);assert.equal(tap.balance(),7);
+ assert.equal(window.BlueAura.create('other',home).balance(),0);
+});
