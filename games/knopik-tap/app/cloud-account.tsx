@@ -8,7 +8,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import type { User } from "@supabase/supabase-js";
+import { isAuthSessionMissingError, type User } from "@supabase/supabase-js";
 import {
   SAVE_KEY,
   SAVE_VERSION,
@@ -252,10 +252,11 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     void supabase.auth.getUser()
       .then(({ data, error }) => {
         if (!active) return;
-        if (error) {
+        if (error && !isAuthSessionMissingError(error)) {
           setLoginError("Не удалось проверить вход. Проверь соединение и повтори попытку.");
         } else {
-          setUser((current) => current?.id === data.user?.id ? current : data.user ?? null);
+          const user = data.user ?? null;
+          setUser((current) => current?.id === user?.id ? current : user);
         }
         setAuthLoading(false);
       })
