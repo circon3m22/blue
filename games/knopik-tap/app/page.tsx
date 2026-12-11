@@ -575,7 +575,7 @@ function KnopikGame({
     const updated={...current,walletCoins:current.walletCoins-1000};
     coinsRef.current=updated;setCoins(updated);
     difficultyRef.current=difficultyWithBalancePenalty(configuredDifficultyRef.current,updated.walletCoins);
-    setSharedAura(next);setShopMessage("Получено 1 AURA");
+    setSharedAura(next);setShopMessage("");
   };
   const updateStats = useCallback(
     (updater: (current: GameStats) => GameStats) => {

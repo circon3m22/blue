@@ -11,16 +11,12 @@ window.createIrbisShell = (profile,actions) => {
   const fullscreenStatus=byId("fullscreen-status");
   const retry=byId("retry-hard");
   const grid=byId("level-grid");
-  const coinReward=byId("coin-reward");
-  const rewardEmblem=byId("coin-reward-emblem");
-  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const settingsTabs=["sound","display"].map(name=>({
     name, button:byId("settings-"+name+"-tab"), panel:byId("settings-"+name)
   }));
   const gridButtons=[];
   let mode="base";
   let page="home";
-  let rewardTimer,rewardMotion,emblemMotion;
 
   for(let n=1;n<=25;n++){
     const button=document.createElement("button");
@@ -70,31 +66,7 @@ window.createIrbisShell = (profile,actions) => {
     const balance=profile.coinBalance();
     return balance;
   }
-  function rewardCoins(amount){
-    if(!amount)return;
-    const balance=refreshCoins();
-    if(window.BLUE_AURA)return;
-    byId("coin-reward-amount").textContent="+"+amount;
-    byId("coin-announcement").textContent=`Получено AURA: ${amount}. Баланс: ${balance}.`;
-    coinReward.hidden=false;
-    clearTimeout(rewardTimer);
-    rewardMotion?.cancel();
-    emblemMotion?.cancel();
-    if(!reduced.matches){
-      rewardMotion=coinReward.animate([
-        {opacity:0,transform:"translate(1em,.28em) scale(.93)"},
-        {opacity:1,transform:"none",offset:.18},
-        {opacity:1,transform:"none",offset:.82},
-        {opacity:0,transform:"translate(0,-.35em)"}
-      ],{duration:2250,easing:"ease-out"});
-      emblemMotion=rewardEmblem.animate([
-        {transform:"scale(.6) rotateY(-100deg)",filter:"brightness(2)"},
-        {transform:"scale(1.13) rotateY(12deg)",offset:.65},
-        {transform:"none",filter:"brightness(1)"}
-      ],{duration:600,easing:"ease-out"});
-    }
-    rewardTimer=setTimeout(()=>{coinReward.hidden=true;},2250);
-  }
+  function rewardCoins(amount){if(amount)refreshCoins();}
   function ending({title,note="",restart=false}){
     byId("ending-title").textContent=title;
     byId("ending-note").textContent=note;

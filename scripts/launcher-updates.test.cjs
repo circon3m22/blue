@@ -194,3 +194,21 @@ test('shared AURA imports GO only once, accumulates all games, prevents duplicat
  assert.equal(go.balance(),17);assert.equal(go.change(-18),null);assert.equal(go.change(-10),7);assert.equal(tap.balance(),7);
  assert.equal(window.BlueAura.create('other',home).balance(),0);
 });
+
+test('AURA rewards use a fixed two-second bottom-edge effect, regardless of award size',()=>{
+  const source=readFileSync(require('node:path').join(__dirname,'../launcher/aura.js'),'utf8');
+  const pending=[],values=new Map();
+  const window={dispatchEvent(){}};
+  vm.runInNewContext(source,{window,URL,location:{href:home,origin:new URL(home).origin},localStorage:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)},CustomEvent:class{},setTimeout(fn,ms){pending.push({fn,ms});return 1},clearTimeout(){}});
+  const wallet=window.BlueAura.create('user',home,'knopik-tap');
+  assert.equal(wallet.change(1),1);
+  assert.equal(wallet.change(15),16);
+  assert.equal(pending.length,1);
+  assert.equal(wallet.change(-1),15);
+  assert.equal(pending.length,1);
+  assert.match(source,/REWARD_DURATION=2000/);
+  assert.match(source,/inset:auto 0 0 0/);
+  assert.match(source,/refract\(ray,normal/);
+  const effect=source.slice(source.indexOf('const REWARD_DURATION'));
+  assert.doesNotMatch(effect,/createElement\('iframe'\)|createElement\('img'\)|textContent='\+'/);
+});
