@@ -1,5 +1,7 @@
 "use client";
 
+import { ExitGameButton } from "./exit-game";
+
 import {
   useCallback,
   useEffect,
@@ -349,6 +351,7 @@ function KnopikGame({
   const [tutorialStep, setTutorialStep] = useState(0);
   const [shopOpen, setShopOpen] = useState(false);
   const [shopCategory, setShopCategory] = useState<"food" | "clothes">("food");
+  const spaceHold = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [releaseHistoryOpen, setReleaseHistoryOpen] = useState(false);
@@ -929,15 +932,19 @@ function KnopikGame({
   }, []);
 
   useEffect(() => {
-    if (!adminOpen && !settingsOpen) return;
+    if (!adminOpen && !settingsOpen && !shopOpen && !casesOpen) return;
     const handleEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (adminOpen) setAdminOpen(false);
-      else closeSettings();
+      else if (settingsOpen) closeSettings();
+      else if (!caseSequence) {
+        setShopOpen(false);
+        setCasesOpen(false);
+      }
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [adminOpen, settingsOpen, closeSettings]);
+  }, [adminOpen, settingsOpen, shopOpen, casesOpen, caseSequence, closeSettings]);
 
   const signOutAccount = useCallback(async () => {
     setAccountPending(true);
@@ -1773,7 +1780,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
     (event: KeyboardEvent<HTMLButtonElement>) => {
       if (
         (event.key !== "Enter" && event.key !== " ") ||
-        event.repeat
+        event.repeat || holdingRef.current
       ) {
         return;
       }
@@ -2868,6 +2875,41 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
     riskPhase === "transition" ||
     riskPhase === "spinning" ||
     riskPhase === "result";
+  const tapKeysBlocked = dogDisabled || shopOpen || casesOpen || settingsOpen || adminOpen || tutorialOpen || releaseHistoryOpen || Boolean(caseSequence);
+  useEffect(() => {
+    if (tapKeysBlocked) return;
+    const desktop = window.matchMedia("(any-pointer: fine) and (any-hover: hover)");
+    function press(event: globalThis.KeyboardEvent) {
+      if (!desktop.matches || event.defaultPrevented || event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey || holdingRef.current) return;
+      if (event.target instanceof Element && event.target.closest("button,a,input,select,textarea,[contenteditable]")) return;
+      event.preventDefault();
+      if (riskPhaseRef.current === "selecting") startRiskSpin();
+      else if (riskPhaseRef.current === "normal") {
+        startHold(50, 50);
+        spaceHold.current = holdingRef.current;
+      }
+    }
+    function release(event: globalThis.KeyboardEvent) {
+      if (event.code !== "Space" || !spaceHold.current) return;
+      spaceHold.current = false;
+      event.preventDefault();
+      finishHold(false);
+    }
+    function cancel() {
+      if (!spaceHold.current) return;
+      spaceHold.current = false;
+      finishHold(true);
+    }
+    window.addEventListener("keydown", press);
+    window.addEventListener("keyup", release);
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener("keydown", press);
+      window.removeEventListener("keyup", release);
+      window.removeEventListener("blur", cancel);
+      cancel();
+    };
+  }, [tapKeysBlocked, startHold, finishHold, startRiskSpin]);
   const multiplier = levelMultiplier(levelState.level);
   const levelBonus = Math.round((multiplier - 1) * 100);
   const levelDetails = levelProgressDetails(levelState);
@@ -3025,10 +3067,10 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
               {account.isAdmin && <span className="admin-header-chip">ADMIN</span>}
           </button>
           <div className="wordmark brand-lockup" aria-label="Knopik Tap"><strong>KNOPIK</strong></div>
-          <div className="status-cluster" aria-label={`Статус Кнопика: ${moodLabel}`}>
+          <div className="tap-header-actions"><div className="status-cluster" aria-label={`Статус Кнопика: ${moodLabel}`}>
             <strong>{moodLabel}</strong>
             <span className={`mood-indicator mood-${dogState}`} aria-hidden="true"><i /></span>
-          </div>
+          </div><ExitGameButton className="tap-exit" /></div>
         </div>
         {!riskMode ? (
           <div
@@ -3507,8 +3549,9 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
         >
           <section className="sheet cases-sheet" role="dialog" aria-modal="true" aria-labelledby="cases-title">
             <div className="cases-heading">
-              <div><p className="sheet-kicker">НАГРАДЫ</p><h2 id="cases-title">Кейсы</h2></div>
+              <div><h2 id="cases-title">Кейсы</h2></div>
               <span><strong>{commonCases + bigCases}</strong><small>доступно</small></span>
+              <button type="button" className="tap-panel-close" onClick={() => selectNavigation(1)}>Закрыть</button>
             </div>
             <div className="case-list">
               <article className="case-card case-common-card">
@@ -3632,6 +3675,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
           <section className="sheet shop-sheet" role="dialog" aria-modal="true" aria-labelledby="shop-title">
             <div className="shop-hero-row">
               <div className="sheet-heading"><h2 id="shop-title">Магазин</h2></div>
+              <button type="button" className="tap-panel-close" onClick={() => selectNavigation(1)}>Закрыть</button>
               <div className="shop-wallet">
                 <span><strong>{coins.walletCoins.toLocaleString("ru-RU")}</strong></span>
                 <span className="coin-mark" aria-hidden="true"><i>К</i></span>
@@ -3830,12 +3874,10 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
           <section className="sheet settings-sheet player-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
             <div className="admin-panel-heading player-settings-heading">
               <div>
-                <p className="sheet-kicker">KNOPIK TAP · ПРОФИЛЬ</p>
                 <h2 id="settings-title">Настройки</h2>
               </div>
               <button className="admin-close-button" type="button" onClick={closeSettings} aria-label="Закрыть настройки">×</button>
             </div>
-            <p className="admin-panel-intro player-settings-intro">Управление игрой и аккаунтом · версия {GAME_VERSION}</p>
 
             <p className="settings-section-title">Аккаунт</p>
             <div className="account-settings">
@@ -3846,10 +3888,10 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
                   <span>{syncState === "saved" ? "Прогресс сохранён в Supabase" : syncState === "saving" ? "Сохранение в облако…" : syncState === "conflict" ? "Конфликт сохранений" : "Ошибка сохранения — локальная копия сохранена"}</span>
                 </div>
               </div>
-              <button className="settings-sign-out" type="button" disabled={accountPending} onClick={() => void signOutAccount()}>Выйти из аккаунта</button>
+              {process.env.NEXT_PUBLIC_BLUE_LAUNCHER !== "true" && <button className="settings-sign-out" type="button" disabled={accountPending} onClick={() => void signOutAccount()}>Выйти из аккаунта</button>}
             </div>
             <p className="settings-section-title">Игра</p>
-            {process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"&&<button type="button" className="settings-action" onClick={()=>window.location.replace((window as Window & { BLUE_PLATFORM_HOME?: string }).BLUE_PLATFORM_HOME ?? (process.env.NEXT_PUBLIC_BASE_PATH ?? "/blue/games/knopik-tap").replace(/\/games\/knopik-tap\/?$/, "") + "/")}>Выйти</button>}
+            <ExitGameButton className="settings-action" />
             <div className="setting-row">
               <div><strong>Звук</strong><span>Тактильные, живые игровые эффекты</span></div>
               <button className="switch" type="button" role="switch" aria-checked={settings.sound} aria-label="Звук" onClick={() => setSettings((current) => ({ ...current, sound: !current.sound }))}><span /></button>

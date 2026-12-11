@@ -8,16 +8,11 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <body class="menu-page">
-<section id="startup" class="startup" aria-label="BLUE. Оттиск" hidden>
-  <div class="startup-sign"><strong>BLUE<span>.</span></strong><span>Оттиск</span></div>
-  <video id="startup-video" playsinline muted preload="none" aria-hidden="true"></video>
-</section>
 <main class="menu">
   <section class="menu-intro">
-    <div class="studio" aria-label="Студия BLUE">BLUE<span>.</span></div>
     <div class="menu-title">
       <h1>Оттиск</h1>
-      <p>Живая капля. Один лист. Целый станок между ней и выходом.</p>
+      <p>Помогите капле выбраться из печатного станка.</p>
     </div>
     <nav class="menu-actions" aria-label="Главное меню">
       <a id="start" class="primary-action" href="level1.html">Играть</a>
@@ -29,13 +24,40 @@
           <circle cx="15" cy="17" r="2.5" fill="#172124"/>
         </svg>
       </button>
-      <a class="secondary-action launcher-exit" href="../../">Выйти</a>
+      <a class="secondary-action launcher-exit" href="../../">В лаунчер</a>
     </nav>
     <p class="menu-progress" id="menu-progress"></p>
   </section>
   <figure class="menu-art">
     <div id="menu-motion" class="ottisk-motion" aria-hidden="true"></div>
   </figure>
+  <dialog id="prologue" class="paper-dialog prologue" aria-labelledby="prologue-title">
+    <div class="prologue-scene" aria-hidden="true">
+      <svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg">
+        <rect width="640" height="300" fill="#182a2d"/>
+        <path d="M0 64h640v90H0zM0 240h640v60H0z" fill="#263a3c"/>
+        <path d="M-20 240 90 170h515l55 70z" fill="#765445"/>
+        <path class="prologue-paper" d="M76 226l87-46h394l-45 46z" fill="#f2e6c6"/>
+        <path d="M0 36h640v29H0zM89 62h23v128H89zm439 0h23v128h-23z" fill="#465b5b"/>
+        <path d="M112 74h416v15H112z" fill="#9a795d"/>
+        <g class="prologue-roller">
+          <path d="M305 89h30v46h-30z" fill="#a17d62"/>
+          <rect x="226" y="126" width="188" height="52" rx="25" fill="#698281"/>
+          <path d="M245 137h147m-141 28h135" stroke="#b4a98d" stroke-width="5"/>
+          <circle cx="390" cy="152" r="24" fill="#3e5859"/><circle cx="390" cy="152" r="10" fill="#b58a67"/>
+        </g>
+        <g class="prologue-drop">
+          <ellipse cx="323" cy="218" rx="24" ry="6" fill="#78664e" opacity=".45"/>
+          <path d="M302 213c0-11 13-27 21-40 9 12 22 28 22 40 0 13-43 13-43 0z" fill="#203c47"/>
+          <circle class="prologue-eye" cx="326" cy="208" r="3" fill="#fbebbb"/>
+          <circle class="prologue-eye" cx="335" cy="208" r="3" fill="#fbebbb"/>
+        </g>
+      </svg>
+    </div>
+    <h2 id="prologue-title">Оттиск</h2>
+    <p>Печатник ушёл, оставив станок включённым. Когда ролик прошёл над листом, одна из капель открыла глаза.</p>
+    <div class="paper-controls"><a id="begin-campaign" class="primary-action" href="level1.html" autofocus>Начать игру</a><button type="button" class="close-dialog">Назад</button></div>
+  </dialog>
   <dialog id="chapter-list" class="paper-dialog menu-dialog" aria-labelledby="chapters-title">
     <div class="menu-dialog-title"><h2 id="chapters-title">Главы</h2><button class="close-dialog icon-button" type="button" aria-label="Закрыть">×</button></div>
     <div id="chapter-groups"></div>
@@ -51,11 +73,6 @@
     <p class="menu-keys"><strong>Компьютер</strong> Курсор или стрелки для движения, ЛКМ или пробел для сброса чернил.</p>
   </dialog>
 </main>
-<section class="orientation-gate" aria-label="Требуется горизонтальный экран">
-  <div class="turn-symbol" aria-hidden="true"></div>
-  <h2>Поверните экран</h2>
-  <p>Игра работает горизонтально.</p>
-</section>
 <script src="campaign.js"></script>
 <script src="motion.js"></script>
 <script src="menu.js"></script>

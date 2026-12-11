@@ -1,5 +1,7 @@
 "use client";
 
+import { ExitGameButton } from "./exit-game";
+
 import {
   useCallback,
   useEffect,
@@ -846,7 +848,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
           <h1>Сохранение не загружено</h1>
           <p>{loginError}</p>
           <button type="button" onClick={() => window.location.reload()}>Повторить загрузку</button>
-          <button type="button" onClick={() => void getSupabaseClient().auth.signOut()}>Выйти из аккаунта</button>
+          {process.env.NEXT_PUBLIC_BLUE_LAUNCHER === "true" ? <ExitGameButton /> : <button type="button" onClick={() => void getSupabaseClient().auth.signOut()}>Выйти из аккаунта</button>}
         </section>
       </main>
     );

@@ -372,7 +372,7 @@ function update(){
   if(tutorial.stage==='shed'&&mobileView.matches)instruction='Удерживайте «Чернила», чтобы уменьшиться.';
   if(objective.textContent!==instruction)objective.textContent=instruction;
   playUI?.showInk(drop.ink);
-  const control=tutorial.stage==='shed'?'Удерживайте ЛКМ или пробел':tutorial.stage==='move'?'Можно двигаться стрелками':levelNumber>1?(helpShown?'H — скрыть подсказку':'H — подсказка'):'';
+  const control=levelNumber===1&&!mobileView.matches&&tutorial.stage==='shed'?'Удерживайте ЛКМ или пробел':'';
   if(hint.textContent!==control)hint.textContent=control;
   if(opening>=1 && Math.hypot(drop.x-well.x,drop.y-well.y)<59){
     flowLift=reduced.matches?0:drop.effort*3.8*(.5+.5*Math.sin(drop.stride-.7));

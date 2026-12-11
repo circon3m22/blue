@@ -47,8 +47,8 @@ export class UltraActorLightRenderer{
   }
   this.flash.length=0;let flashKey='';
   if(!reduced){
-   if(e.area==='sewer'&&isFirearm(e.weapon)&&e.weapon!=='crossbow'&&e.punchTime>.12){const m=firearmMuzzle(e,angle);if(!m.blocked){const power=Math.round((e.punchTime-.12)/.08*5)/5;this.flash.push({x:m.x,y:m.y,height:45,radius:155,color:'#ffd09a',strength:power*.65});flashKey='m'+e.punchSerial+'/'+power;}}
-   for(const fx of e.effects.pool){if(this.flash.length>=4)break;if(!fx.active||fx.age>.26||!['blast','heal'].includes(fx.kind))continue;const power=Math.round((1-fx.age/.26)*5)/5;this.flash.push({x:fx.x,y:fx.y,height:30,radius:Math.max(100,fx.radius*1.8),color:fx.kind==='heal'?'#bde7af':'#ffc58b',strength:power*.6});flashKey+=fx.seed+'/'+power;}
+   if(e.area==='sewer'&&isFirearm(e.weapon)&&e.weapon!=='crossbow'&&e.punchTime>.12){const m=firearmMuzzle(e,angle);if(!m.blocked){const power=Math.round((e.punchTime-.12)/.08*5)/5;this.flash.push({x:m.x,y:m.y,height:45,radius:78,color:'#ffd09a',strength:power*.14});flashKey='m'+e.punchSerial+'/'+power;}}
+   for(const fx of e.effects.pool){if(this.flash.length>=4)break;if(!fx.active||fx.age>.26||!['blast','heal'].includes(fx.kind))continue;const power=Math.round((1-fx.age/.26)*5)/5;this.flash.push({x:fx.x,y:fx.y,height:30,radius:Math.max(100,fx.radius*1.8),color:fx.kind==='heal'?'#bde7af':'#ffc58b',strength:power*.24});flashKey+=fx.seed+'/'+power;}
   }
   const key=context+'/'+revision+'/'+flashKey;
   this.render(this.slots[0],e.player,e.time,this.rooms,this.casters,this.flash,key);

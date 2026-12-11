@@ -1,0 +1,64 @@
+.go-main-menu.pixel-game {
+  min-height:100dvh; display:grid; grid-template-columns:minmax(0,390px) minmax(0,600px);
+  place-content:center; align-items:center; gap:clamp(28px,6vw,96px);
+  padding:clamp(24px,6vw,84px); color:#ffeac6;
+  background:linear-gradient(145deg,#2c262d 18%,#462d34 68%,#704039);
+}
+.go-menu-panel { min-width:0; display:grid; align-content:center; gap:18px; }
+.go-menu-panel h1 { margin:0 0 8px; max-width:370px; }
+.go-menu-panel h1 svg { display:block; width:100%; height:auto; }
+.go-menu-panel nav { display:grid; gap:9px; }
+.go-menu-panel button, .go-panel-heading button {
+  min-height:46px; padding:9px 14px; cursor:pointer; font:inherit; text-align:left;
+  color:#fff0d3; background:#4d383d; border:2px solid #a47765; box-shadow:0 3px #241d25;
+}
+.go-menu-panel button:hover, .go-panel-heading button:hover { background:#695052; }
+.go-menu-panel button:focus-visible, .go-panel-heading button:focus-visible { outline:2px solid #ffd7a3; outline-offset:3px; }
+.go-menu-panel .go-menu-play { display:flex; justify-content:space-between; color:#31212a; background:#f1c587; border-color:#ffe0a6; font-size:clamp(20px,3vw,30px); }
+.go-menu-panel .go-menu-play:hover { background:#ffdb9c; }
+.go-menu-panel button:disabled { opacity:.62; cursor:wait; }
+.go-menu-panel small { color:#e4bda9; }
+.go-menu-panel p { margin:0; }
+.go-menu-illustration {
+  display:grid; place-items:center; aspect-ratio:1; width:min(100%,520px); margin:auto;
+  background:radial-gradient(closest-side,#e3a06b 83%,#af6752 84% 90%,#6e4445 91% 95%,transparent 96%);
+}
+.go-menu-illustration svg { width:82%; height:82%; }
+.go-panel-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; min-width:0; margin:0 0 12px; }
+.go-panel-heading h2 { margin:0; }
+.go-panel-heading button { flex:none; text-align:center; }
+.shop-toolbar .go-panel-heading { margin:0; }
+.go-computer-bezel { display:none; }
+
+@media (max-width:760px) {
+  .go-main-menu.pixel-game { grid-template-columns:minmax(0,420px); gap:12px; padding:24px max(16px,env(safe-area-inset-left)); }
+  .go-menu-illustration { grid-row:1; width:min(42vw,24dvh,190px); }
+  .go-menu-panel h1 { width:min(100%,270px); margin-inline:auto; }
+  .go-panel-heading button { min-height:44px; }
+  .shop-toolbar .shop-hero-row { flex-wrap:wrap; }
+  .shop-toolbar .go-panel-heading { width:100%; }
+}
+
+@media (any-pointer:fine) and (any-hover:hover) {
+  :root body[data-desktop="true"] { --go-monitor-side:clamp(10px,2.4vw,36px); --go-monitor-base:clamp(32px,7dvh,70px); }
+  :root body[data-desktop="true"] .pixel-game.game-shell.go-computer-screen,
+  :root body[data-desktop="true"] dialog.game-native-dialog.go-computer-screen {
+    box-sizing:border-box; width:min(calc(100vw - 20px),1560px); height:calc(100dvh - 20px); max-width:none; max-height:none;
+    min-height:0; margin:auto; border:solid #635552; border-width:var(--go-monitor-side) var(--go-monitor-side) var(--go-monitor-base);
+    border-top-color:#928079; border-left-color:#746460; border-right-color:#4b4043; border-radius:12px;
+    box-shadow:0 0 0 4px #27222b,0 0 0 100vmax #25222b,inset 0 0 0 3px #29262f;
+    clip-path:polygon(5px 0,calc(100% - 5px) 0,calc(100% - 5px) 5px,100% 5px,100% calc(100% - 5px),calc(100% - 5px) calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 5px),0 calc(100% - 5px),0 5px,5px 5px);
+  }
+  :root body[data-desktop="true"] .pixel-game.game-shell.go-computer-screen { position:fixed; inset:0; overflow:auto; }
+  :root body[data-desktop="true"] dialog.game-native-dialog.go-computer-screen { inset:0; overflow:auto; }
+  :root body[data-desktop="true"] dialog.go-computer-screen::backdrop { background:#25222b; }
+  :root body[data-desktop="true"] .go-computer-bezel {
+    display:block; position:fixed; z-index:20; bottom:10px; left:50%; transform:translateX(-50%);
+    width:clamp(124px,18vw,208px); height:var(--go-monitor-base); pointer-events:none;
+  }
+  .go-computer-bezel svg { display:block; width:100%; height:100%; }
+  :root body[data-desktop="true"] .go-computer-screen .game-motion-layer { min-height:430px; }
+  :root body[data-desktop="true"] .go-computer-screen .theme-decor { position:absolute; }
+  :root body[data-desktop="true"] .go-computer-screen :is(.settings-page-layout,.shop-page-layout,.arcade-library-page) { max-height:100%; }
+  :root body[data-desktop="true"] .go-computer-screen :is(.save-dock,.bottom-bar) { max-width:100%; }
+}

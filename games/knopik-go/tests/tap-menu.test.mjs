@@ -16,8 +16,9 @@ test('menu tabs change once on a completed click and never transfer pointer capt
   for(const [i,button]of buttons.entries()){assert.equal(button.props.onPointerDown,undefined);button.props.onClick();assert.equal(selected.length,i+1);assert.equal(selected.at(-1),i);}
  }
  const source=read('knopik-go.tsx'),handler=source.slice(source.indexOf('const navigateSettings='),source.indexOf('const settingsDialog='));
- assert.match(handler,/if\(index===2\)setComputerOpen\(true\)/,'the games tab opens the computer library even from in-world settings');
- assert.equal((handler.match(/setComputerOpen\(/g)||[]).length,1,'shop and tapper preserve their entry origin');
+ assert.match(handler,/setArcadeOpen\(computerOpen&&index===2\)/);
+ assert.match(handler,/setAdventureOpen\(!computerOpen&&index===2\)/);
+ assert.doesNotMatch(handler,/setComputerOpen\(/,'settings preserves whether the player is using the computer');
  assert.doesNotMatch(source,/moveNavigationThumb|handleNavigationDown|navDidDragRef/);
 });
 

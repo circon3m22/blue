@@ -49,6 +49,11 @@ window.createIrbisProfile = () => {
     return balance;
   }
   function earnCoins(mode,level,amount){
+    const device = window.navigator;
+    const mobile = device?.userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(device?.userAgent ?? '') ||
+      (device?.platform === 'MacIntel' && device.maxTouchPoints > 1) ||
+      window.matchMedia?.('(pointer: coarse) and (hover: none)').matches;
+    if (mobile) return Promise.resolve(0);
     const cap=rewardCaps[mode];
     if(!Object.hasOwn(rewardCaps,mode) || !validLevel(level) || !Number.isInteger(amount) || amount<1 || amount>cap){
       return Promise.resolve(0);

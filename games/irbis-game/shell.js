@@ -77,6 +77,7 @@ window.createIrbisShell = (profile,actions) => {
   for(const button of modeButtons)button.addEventListener("click",()=>actions.choose(button.dataset.mode));
   play.addEventListener("click",actions.play);
   byId("exit-game").addEventListener("click",actions.exit);
+  byId("exit-ending").addEventListener("click",actions.exit);
   resume.addEventListener("click",actions.resume);
   retry.addEventListener("click",actions.retry);
   for(const button of document.querySelectorAll(".go-home"))button.addEventListener("click",actions.home);

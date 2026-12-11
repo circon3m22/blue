@@ -291,3 +291,51 @@ body.in-house #arena { cursor: default; }
 .launcher-exit:focus-visible { outline: 1px dotted #f2e7b5; outline-offset: -4px; }
 @media (max-width: 720px) { .cover { min-height: 270px; } .menu { top: 8%; } .menu .subtitle { margin-bottom: 8px; } }
 @media (max-width: 500px) { .cover { min-height: 250px; } .launcher-exit { font-size: .8rem; } }
+
+.top { min-height:40px; height:auto; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:3px; }
+.top .brand, .top .launcher-exit { min-height:34px; display:flex; align-items:center; }
+.weapons button:disabled { background:#2b343a; color:#bac0ad; cursor:default; }
+.weapons button:disabled i { display:none; }
+.weapons button span { min-width:0; overflow-wrap:anywhere; }
+.touch-actions { display:flex; gap:8px; align-items:center; }
+#touch-dodge { background:#384751; }
+#touch-dodge:disabled { opacity:.52; }
+@media (pointer:fine) and (min-width:800px) {
+  body.playing .shell { width:min(1300px,calc(100% - 28px),max(650px,calc((100dvh - 178px) * 12 / 7))); }
+  .hud { min-height:42px; }
+  .weapons button { min-height:38px; }
+}
+@media (pointer:coarse) {
+  .top .brand,.top .launcher-exit,.hud .plain,.primary,.secondary,.level-list button { min-height:44px; }
+  .menu-buttons kbd,.weapons kbd { display:none; }
+  .touch-action { min-width:70px; }
+  .weapons button { min-height:46px; }
+  .touch-controls { padding-bottom:max(5px,env(safe-area-inset-bottom)); }
+}
+@media (max-width:620px) and (orientation:portrait) {
+  .shell { width:calc(100% - 16px); margin-block:8px; }
+  .cover { display:grid; aspect-ratio:auto; min-height:0; }
+  #art { height:auto; }
+  .menu { position:relative; inset:auto; width:auto; padding:14px; background:#242f38; }
+  h1 canvas { max-width:192px; }
+  .menu .subtitle,.menu-buttons { margin-left:0; }
+  .menu-buttons { width:100%; gap:6px; }
+  .level-panel { position:relative; inset:auto; width:auto; max-height:42dvh; }
+  .hud { display:grid; grid-template-columns:minmax(0,1fr) max-content; column-gap:5px; }
+  .hud .level { flex-wrap:wrap; gap:3px 6px; }
+  #objective { grid-column:1/-1; grid-row:2; text-align:left; }
+  .hud-right { grid-column:2; grid-row:1; gap:5px; }
+  .weapons button { padding-inline:4px; font-size:.75rem; }
+  .overlay { position:fixed; z-index:2; padding:12px; }
+  .touch-actions { gap:5px; }
+  .touch-action { min-width:63px; }
+  .touch-controls { padding-inline:4px; }
+  .stick { width:clamp(83px,26vw,108px); height:auto; aspect-ratio:1; }
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:560px) {
+  body.playing .shell { width:min(980px,calc(100% - 12px),max(470px,calc((100dvh - 142px) * 12 / 7 + 136px))); margin-block:4px; }
+  #game { grid-template-columns:minmax(0,1fr) 108px; }
+  .touch-actions { width:100%; display:grid; gap:3px; }
+  .touch-action { min-height:37px; }
+  .stick { width:min(84px,24dvh); height:auto; aspect-ratio:1; }
+}

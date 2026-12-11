@@ -2,34 +2,23 @@
 
 const start = document.querySelector('#start');
 const summary = document.querySelector('#menu-progress');
-const landscape = matchMedia('(orientation: landscape)');
 const groups = document.querySelector('#chapter-groups');
-const menu = document.querySelector('.menu');
-const startup = document.querySelector('#startup');
-const startupVideo = document.querySelector('#startup-video');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let startupActive = false;
-let splashRemaining = 2000;
-let splashSince = 0;
-let splashTimer;
-let rotatedDialog = null;
 const menuMotion = createDecorativeMotion(document.querySelector('#menu-motion'), 'menu', {loop: true, priority: true});
 const menuDialogs = document.querySelectorAll('main dialog');
 function syncMenuMotion() {
-  menuMotion.show(!startupActive && ![...menuDialogs].some(dialog => dialog.open));
+  menuMotion.show(![...menuDialogs].some(dialog => dialog.open));
 }
 const dialogObserver = new MutationObserver(syncMenuMotion);
 for (const dialog of menuDialogs) dialogObserver.observe(dialog, {attributes: true, attributeFilter: ['open']});
 
 function refreshMenu() {
   const progress = campaignProgress();
-  const chapter = chapters[progress.last - 1];
-  const finished = progress.completed.length === chapters.length;
+  const chapter = chapters[progress.unlocked];
+  const finished = progress.completed.includes(chapters.at(-1).number);
   start.href = finished ? chapters[0].url : chapter.url;
   start.textContent = finished ? 'Начать снова' : progress.started ? 'Продолжить' : 'Играть';
-  summary.textContent = finished ? 'Все 16 глав пройдены'
-    : progress.started ? chapter.title + ' · пройдено ' + progress.completed.length + ' из 16'
-    : '16 глав';
+  summary.textContent = finished ? 'Кампания завершена'
+    : progress.started ? `Глава ${chapter.index + 1} из ${chapters.length} · ${chapter.title}` : '';
   groups.replaceChildren(...acts.map((name, act) => {
     const section = document.createElement('section');
     const title = document.createElement('h3');
@@ -38,7 +27,9 @@ function refreshMenu() {
     section.append(title, list);
     for (const entry of chapters.filter(chapter => chapter.act === act)) {
       const li = document.createElement('li');
-      const link = document.createElement('a');
+      const available = entry.index <= progress.unlocked;
+      const link = document.createElement(available ? 'a' : 'span');
+      if (!available) link.className = 'chapter-locked';
       const index = document.createElement('span');
       const cover = document.createElement('img');
       cover.className = 'chapter-cover';
@@ -48,17 +39,15 @@ function refreshMenu() {
       cover.width = 76;
       cover.height = 43;
       const label = document.createElement('span');
-      const sub = document.createElement('small');
       const completed = progress.completed.includes(entry.number);
       index.className = 'chapter-index';
-      index.textContent = completed ? '✓' : String(entry.number).padStart(2, '0');
+      index.textContent = completed ? '✓' : String(entry.index + 1).padStart(2, '0');
       label.textContent = entry.title;
-      sub.textContent = entry.mechanic;
-      label.append(sub);
-      link.href = entry.url;
+      if (available) link.href = entry.url;
+      else label.setAttribute('aria-label', entry.title + ' · закрыта');
       link.append(cover, index, label);
       link.style.setProperty('--chapter-accent', entry.color);
-      if (completed) link.setAttribute('aria-label', entry.number + '. ' + entry.title + ' — пройдено');
+      if (completed) link.setAttribute('aria-label', (entry.index + 1) + '. ' + entry.title + ' — пройдено');
       li.append(link);
       list.append(li);
     }
@@ -69,7 +58,6 @@ function refreshMenu() {
 for (const [trigger, dialog] of [['show-chapters', 'chapter-list'], ['show-settings', 'settings']]) {
   const panel = document.getElementById(dialog);
   document.getElementById(trigger).onclick = () => {
-    if (!landscape.matches) return;
     panel.showModal();
 
   };
@@ -90,65 +78,15 @@ for (const [id, key, defaultEnabled, enabledValue] of [
   };
 }
 
-function finishStartup() {
-  if (!startupActive) return;
-  startupActive = false;
-  clearTimeout(splashTimer);
-  startupVideo.pause();
-  startup.hidden = true;
-  try {sessionStorage.setItem('ottisk-started', '1');} catch {}
-  syncMenuOrientation();
-}
-
-function syncStartup() {
-  if (!startupActive) return;
-  if (!landscape.matches || document.hidden) {
-    if (splashTimer !== undefined) {
-      splashRemaining -= performance.now() - splashSince;
-      clearTimeout(splashTimer);
-      splashTimer = undefined;
-    }
-    startupVideo.pause();
-    return;
-  }
-  if (splashTimer !== undefined) return;
-  if (!reducedMotion.matches && readPreference('less-motion', '0') !== '1' && !navigator.connection?.saveData) {
-    if (!startupVideo.hasAttribute('src')) startupVideo.src = 'media/motion/start.mp4';
-    startupVideo.play().catch(() => {});
-  }
-  splashSince = performance.now();
-  splashTimer = setTimeout(finishStartup, Math.max(0, splashRemaining));
-}
-
-function syncMenuOrientation() {
-  menu.inert = !landscape.matches || startupActive;
-  if (!landscape.matches) {
-    rotatedDialog = document.querySelector('dialog[open]');
-    rotatedDialog?.close();
-  } else if (rotatedDialog) {
-    rotatedDialog.showModal();
-    rotatedDialog = null;
-  }
-  syncStartup();
-  syncMenuMotion();
-}
-
-startupVideo.addEventListener('playing', () => startup.classList.add('has-video'));
-startupVideo.addEventListener('error', () => startup.classList.remove('has-video'));
-landscape.addEventListener('change', syncMenuOrientation);
-document.addEventListener('visibilitychange', syncStartup);
-window.addEventListener('pageshow', event => {
-  refreshMenu();
-  if (event.persisted) finishStartup();
-  syncMenuOrientation();
+const prologue = document.querySelector('#prologue');
+start.addEventListener('click', event => {
+  const progress = campaignProgress();
+  if (progress.started && !progress.completed.includes(chapters.at(-1).number)) return;
+  event.preventDefault();
+  prologue.showModal();
 });
+prologue.querySelector('.close-dialog').onclick = () => prologue.close();
 
-let seenStartup = false;
-try {seenStartup = sessionStorage.getItem('ottisk-started') === '1';} catch {}
-if (!seenStartup) {
-  startupActive = true;
-  startup.hidden = false;
-  if (reducedMotion.matches || readPreference('less-motion', '0') === '1') splashRemaining = 800;
-}
+window.addEventListener('pageshow', refreshMenu);
 refreshMenu();
-syncMenuOrientation();
+syncMenuMotion();

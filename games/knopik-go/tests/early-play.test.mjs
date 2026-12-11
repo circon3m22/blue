@@ -6,10 +6,10 @@ import {parseAdventureSvg} from './helpers/adventure-svg-dom.mjs';
 const {GameLaunch}=await import('../app/game-launch.tsx');const {GameLoadingScreen}=await import('../app/game-loading-screen.tsx');
 
 test('Play is visible and enabled before the offline pack is ready without claiming a completed download',()=>{
- const launch=render(h(GameLaunch,{onPlay(){}})),tree=parseAdventureSvg(launch),button=tree.querySelector('[class="launch-play"]');
- assert.ok(button);assert.equal(button.getAttribute('disabled'),null);assert.ok(launch.includes('готовим офлайн-пакет в фоне'));assert.ok(!/<progress[^>]*value="100"/.test(launch));
- const loading=parseAdventureSvg(render(h(GameLoadingScreen)));assert.equal(loading.querySelector('[class="loading-quick-play"]').getAttribute('disabled'),null);
- const starting=parseAdventureSvg(render(h(GameLoadingScreen,{starting:true})));assert.equal(starting.querySelector('[class="loading-quick-play"]').getAttribute('disabled'),'');
+ const launch=render(h(GameLaunch,{onPlay(){}})),tree=parseAdventureSvg(launch),button=tree.querySelector('[class="go-menu-play"]');
+ assert.ok(button);assert.equal(button.getAttribute('disabled'),null);assert.ok(!launch.includes('Игра установлена'));assert.ok(!/<progress[^>]*value="100"/.test(launch));
+ const loading=parseAdventureSvg(render(h(GameLoadingScreen)));assert.equal(loading.querySelector('[class="go-menu-play loading-quick-play"]').getAttribute('disabled'),null);
+ const starting=parseAdventureSvg(render(h(GameLoadingScreen,{starting:true})));assert.equal(starting.querySelector('[class="go-menu-play loading-quick-play"]').getAttribute('disabled'),'');
 });
 
 test('an early Play click survives bootstrap and clears only when the initialized game consumes it',()=>{

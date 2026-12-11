@@ -1,4 +1,6 @@
 "use client";
+
+import { ExitGameButton } from "./game-settings-access";
 import {loginFailureMessage} from './login-error';
 import { deviceIsOffline, readOfflineAccount, rememberOfflineAccount, forgetOfflineAccount } from "./offline-account";
 import { OfflineDownloadStatus } from "./offline-support";
@@ -944,7 +946,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
           <h1>Ошибка загрузки прогресса</h1>
           <p>{loginError}</p>
           <button type="button" onClick={() => window.location.reload()}>Повторить</button>
-          <button type="button" onClick={() => void getSupabaseClient().auth.signOut()}>Выйти</button>
+          {process.env.NEXT_PUBLIC_BLUE_LAUNCHER === "true" ? <ExitGameButton /> : <button type="button" onClick={() => void getSupabaseClient().auth.signOut()}>Выйти</button>}
         </section>
       </main>
     );

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
@@ -40,6 +41,11 @@ for (const [id, game] of Object.entries(games)) {
 
 await rm(target, { recursive: true, force: true });
 await cp(join(root, 'launcher'), target, { recursive: true });
+const glassProject = join(root, 'scripts', 'launcher-glass');
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+execFileSync(npm, ['ci', '--no-audit', '--no-fund'], { cwd: glassProject, stdio: 'inherit', shell: process.platform === 'win32' });
+execFileSync(npm, ['run', 'build'], { cwd: glassProject, stdio: 'inherit', shell: process.platform === 'win32' });
+await cp(join(glassProject, 'vendor', 'LICENSE'), join(target, 'launcher-glass-LICENSE.txt'));
 const cachedSupabase = join(root, '.blue-build/supabase.js');
 const supabaseBundle = (await stat(cachedSupabase, { throwIfNoEntry: false }))?.isFile()
   ? cachedSupabase

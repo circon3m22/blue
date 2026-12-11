@@ -17,13 +17,16 @@ test('the installed release selects the PC TAKEOVER artwork and all original ass
  assert.equal(GAME_RELEASES[0].presentation,GAME_PRESENTATION.id);assert.equal(GAME_PRESENTATION.introducedIn.split('.').slice(0,2).join('.'),GAME_VERSION.split('.').slice(0,2).join('.'));assert.equal(GAME_PRESENTATION.id,'pc-070');assert.equal(releasePresentation({presentation:GAME_PRESENTATION.id}),GAME_PRESENTATION);
  const hashes=new Set();for(const p of RELEASE_PRESENTATIONS){assert.match(p.artwork,/^\/release-artwork\/[a-z0-9-]+\.svg$/);const svg=read('public'+p.artwork);assert.ok(svg.includes(`data-release-art="${p.id}"`));assert.match(svg,/viewBox="0 0 1080 1080"/);assert.match(svg,/width="2160" height="2160"/);assert.ok(!/<image|<script|foreignObject|https?:\/\/(?!www\.w3\.org)/.test(svg));const ids=[...svg.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(ids.length,new Set(ids).size);for(const m of svg.matchAll(/url\(#([^\)]+)\)|href="#([^"]+)"/g))assert.ok(ids.includes(m[1]??m[2]),'internal reference resolves');const hash=createHash('sha256').update(svg).digest('hex');assert.ok(!hashes.has(hash));hashes.add(hash);}
 });
-test('loading and launch use the full portrait composition, landscape fallback and installed version',()=>{
+test('loading and launch share the branded menu, while release artwork remains available to announcements',()=>{
  const loading=renderToStaticMarkup(createElement(GameLoadingScreen));
- const launch=renderToStaticMarkup(createElement(GameLaunch,{onPlay(){},onCoop(){}}));
- const base=process.env.NEXT_PUBLIC_BASE_PATH??'';
- for(const html of [loading,launch]){assert.ok(html.includes(GAME_PRESENTATION.portraitArtwork));assert.ok(html.includes('<source media="(orientation: landscape)" srcSet="'+base+GAME_PRESENTATION.artwork+'"'));assert.ok(html.includes('data-presentation="'+GAME_PRESENTATION.id+'"'));assert.ok(html.includes('release-immersive'));assert.ok(html.includes(GAME_VERSION));assert.ok(html.includes('width="1080" height="1920"'));assert.ok(!html.includes('Липовый квартал'));}
+ const launch=renderToStaticMarkup(createElement(GameLaunch,{onPlay(){},onCoop(){},onSettings(){}}));
+ for(const html of [loading,launch]){
+  assert.ok(html.includes('go-main-menu'));assert.ok(html.includes(GAME_VERSION));
+  assert.ok(!html.includes(GAME_PRESENTATION.portraitArtwork));
+ }
  const square=renderToStaticMarkup(createElement(ReleasePoster));assert.ok(square.includes(GAME_PRESENTATION.artwork));assert.ok(square.includes('width="1080" height="1080"'));assert.ok(!square.includes('<picture>'));
- assert.ok(loading.includes('aria-busy="true"'));assert.ok(launch.includes('class="launch-play"'),'Play is available while the offline pack is checking');assert.ok(loading.includes('loading-quick-play'));assert.ok(launch.includes('launch-install'));assert.ok(launch.includes('launch-coop'));assert.ok(!/<progress[^>]*value="100"/.test(launch));
+ assert.ok(loading.includes('aria-busy="true"'));assert.ok(launch.includes('class="go-menu-play"'));assert.ok(loading.includes('loading-quick-play'));
+ assert.ok(launch.includes('Играть вдвоём'));assert.ok(launch.includes('Настройки'));assert.ok(!/<progress[^>]*value="100"/.test(launch));
 });
 test('patches retain the current loading screen; updates still require new artwork',()=>{
  const before=read('app/game-releases.json'),pkg=read('package.json');

@@ -51,6 +51,7 @@ import { SAHUR_ATLAS_URL, SAHUR_GUN_ATLAS_URL } from "./sahur-sprite";
 import { BuffShelfItem } from "./buff-shelf-item";
 import { BUFF_CATALOG, buffStockLimit, emptyBuffStock, purchaseShelfBuff } from "./buff-shelf-engine";
 import { LIME_MAX_SCORE, MEMORY_ROUNDS, BRAINROT_KINDS, createBrainrotInventory, createBrainrotStats, isBrainrotKind, commitDrinkRound, settleDrinkRound, type DrinkGameKind, type DrinkRoundLedger } from "./drink-game-engine";
+import { PixelComputerContext, ComputerBezel } from "./pixel-computer";
 import { GameModal } from "./game-modal";
 import {resolveSkillWager,skillWagerPayout} from "./skill-wager-engine";
 import { GameSettingsAccess, ExitGameButton } from "./game-settings-access";
@@ -2730,15 +2731,15 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     const inGameSettings=adventureOpen||neighborhoodOpen||runnerOpen;
     const navigateSettings=(index:number)=>{
       if(holdingRef.current)stopHoldVisual("cancel");
-      setSettingsOpen(false);setShopOpen(index===0);setArcadeOpen(index===2);if(index===2)setComputerOpen(true);
-      setAdventureOpen(false);setNeighborhoodOpen(false);setRunnerOpen(false);
+      setSettingsOpen(false);setShopOpen(index===0);setArcadeOpen(computerOpen&&index===2);
+      setAdventureOpen(!computerOpen&&index===2);setNeighborhoodOpen(false);setRunnerOpen(false);
       setHomePanel(null);setApartmentBarOpen(false);setResetConfirmOpen(false);
       window.history.replaceState(null,"",(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/");
     };
     const settingsDialog=settingsOpen?<GameModal className={`modal-backdrop settings-backdrop pixel-game theme-${activeTheme}`} label="Настройки" onDismiss={() => setSettingsOpen(false)}>
           <div className="settings-page-layout">
           <section className="sheet settings-sheet go-settings-sheet" aria-label="Параметры игры">
-            <div className="desktop-settings-heading"><h2>Настройки</h2></div>
+            <header className="go-panel-heading"><h2>Настройки</h2><button type="button" onClick={() => setSettingsOpen(false)}>Закрыть</button></header>
             <div className="settings-workspace">
             <div className="settings-profile-column">
             <div className="account-settings">
@@ -2750,7 +2751,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
                   {syncState === "error" && <button className="settings-sync-retry" type="button" onClick={() => void onRetrySave()}>Повторить синхронизацию</button>}
                 </div>
               </div>
-              <button className="settings-sign-out" type="button" disabled={accountPending} onClick={() => void signOutAccount()}>Выйти из аккаунта</button>
+              {process.env.NEXT_PUBLIC_BLUE_LAUNCHER !== "true" && <button className="settings-sign-out" type="button" disabled={accountPending} onClick={() => void signOutAccount()}>Выйти из аккаунта</button>}
             </div>
             {!inGameSettings&&<button type="button" className="settings-action" onClick={()=>{getSound().unlock();setSettingsOpen(false);setCoopOpen(true);}}>Играть вдвоём <span>ОНЛАЙН</span></button>}
             <ExitGameButton className="settings-action"/>
@@ -2839,7 +2840,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
               </label>
               {cheatMessage && <small role="status">{cheatMessage}</small>}
             </form>}
-            <button className="settings-action" type="button" onClick={() => { setSettingsOpen(false); setTutorialStep(0); setTutorialOpen(true); }}>Повторить обучение <span>↗</span></button>
+            <button className="settings-action" type="button" onClick={() => { setSettingsOpen(false); setLaunchStarted(true); setTutorialStep(0); setTutorialOpen(true); }}>Повторить обучение <span>↗</span></button>
             {!resetConfirmOpen ? (<button className="settings-action danger-action" type="button" onClick={() => setResetConfirmOpen(true)}>Сбросить прогресс</button>) : (<div className="reset-confirm" role="alert">
                 <p>Удалить баланс, сейф, усталость, рекорды и настройки?</p>
                 <div><button type="button" onClick={() => setResetConfirmOpen(false)}>Отмена</button><button className="confirm-reset" type="button" onClick={resetProgress}>Сбросить прогресс</button></div>
@@ -2851,13 +2852,13 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             </div>
             </div>
           </section>
-          <BottomNavigation computer activeIndex={-1} onSelect={navigateSettings} />
+          {launchStarted && <BottomNavigation computer={computerOpen} activeIndex={-1} onSelect={navigateSettings} />}
           </div>
         </GameModal>:null;
     const settingsAccess=useMemo(()=>({active:settingsOpen,open:()=>setSettingsOpen(true)}),[settingsOpen]);
     if(launchStarted&&!hydrated)return <GameLoadingScreen starting/>;
     if(coopOpen)return <ModeBoundary onExit={()=>setCoopOpen(false)}><CoopLobby seenSahurs={seenSahurs} onDiscoverSahur={discoverSahur} balance={coins.walletCoins} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} account={account} theme={activeTheme} fpsLimit={settings.fpsLimit} worldGraphics={graphicsModes(settings.graphicsQuality).world} onSound={kind=>getSound().adventure(kind)} onClose={()=>setCoopOpen(false)}/></ModeBoundary>;
-    if(!launchStarted)return <GameLaunch onPlay={()=>{getSound().unlock();setLaunchStarted(true);}} onCoop={()=>{getSound().unlock();setCoopOpen(true);}}/>;
+    if(!launchStarted)return <><GameLaunch onPlay={()=>{getSound().unlock();setLaunchStarted(true);}} onCoop={()=>{getSound().unlock();setCoopOpen(true);}} onSettings={()=>setSettingsOpen(true)}/>{settingsDialog}</>;
     if (runnerOpen) return <GameSettingsAccess.Provider value={settingsAccess}><main className="runner-isolated-page">
       <ModeBoundary onExit={()=>{setRunnerOpen(false);window.history.replaceState(null,"",(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/");if(!neighborhoodOpen)setAdventureOpen(true);}}><RunnerGame fromStreet={neighborhoodOpen} balance={coins.walletCoins} best={runnerStats.runnerBest} boostUntil={boostUntil}
         options={{skin:activeSkin,accessory:equippedCosmetic,night:(activeTheme==="night"||activeTheme==="observatory"), collar:equippedCosmetic==="charm", collarLevel:cosmeticLevels.charm, immortal:account.isAdmin&&settings.suliman, magnet:account.isAdmin&&runnerCheats.magnet, turbo:account.isAdmin&&runnerCheats.turbo, homeShield:vitaPowerShield}}
@@ -2892,7 +2893,8 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     };
     const returnToApartment = () => { setApartmentBarOpen(false); setHomePanel(null); setLabSelection(undefined);if(!arcadeOpen)setAdventureOpen(true); };
     const tapScenePaused=!hydrated||settingsOpen||shopOpen||progressOpen||runnerOpen||adventureOpen||neighborhoodOpen||apartmentBarOpen||arcadeOpen||homePanel!==null||casinoGame!==null||miniGame!==null||drinkGame!==null||riskMode||coopOpen||Boolean(caseSequence)||tutorialOpen;
-    return (<GameSettingsAccess.Provider value={settingsAccess}><ArcadeEconomyContext.Provider value={{wealth:coins.walletCoins+vaultCoins,profit:arcadeProfit}}><main className={`game-shell pixel-game theme-${activeTheme} state-${dogState} ${fatigueRatio > 0 ? "has-fatigue" : ""} ${holding ? "is-holding" : ""} ${ultraActive ? "ultra-active" : ""} ${biteFlash ? "bite-flash" : ""} ${paleCalm ? "pale-calm" : ""} ${dogState === "calm" && joyFrame > 0 ? "is-happy" : ""} ${isEmotionShifting ? "is-emotion-shifting" : ""} ${riskMode ? `risk-mode risk-${riskPhase}` : ""} ${riskPhase === "transition" && riskResult ? "risk-returning" : ""} ${riskShake > 0 ? `risk-shake-${riskShake % 2}` : ""}`} data-tap-scene-paused={tapScenePaused?"true":undefined} data-world-active={runnerOpen||adventureOpen||neighborhoodOpen?"true":undefined} data-runner-open={runnerOpen ? "true" : undefined} data-state={dogState} data-hydrated={hydrated} data-theme-mood={backgroundMood} style={gameStyle} onPointerDownCapture={handleInterfacePress}>
+    return (<GameSettingsAccess.Provider value={settingsAccess}><PixelComputerContext.Provider value={computerOpen}><ArcadeEconomyContext.Provider value={{wealth:coins.walletCoins+vaultCoins,profit:arcadeProfit}}><main className={`game-shell pixel-game ${computerOpen?"go-computer-screen":""} theme-${activeTheme} state-${dogState} ${fatigueRatio > 0 ? "has-fatigue" : ""} ${holding ? "is-holding" : ""} ${ultraActive ? "ultra-active" : ""} ${biteFlash ? "bite-flash" : ""} ${paleCalm ? "pale-calm" : ""} ${dogState === "calm" && joyFrame > 0 ? "is-happy" : ""} ${isEmotionShifting ? "is-emotion-shifting" : ""} ${riskMode ? `risk-mode risk-${riskPhase}` : ""} ${riskPhase === "transition" && riskResult ? "risk-returning" : ""} ${riskShake > 0 ? `risk-shake-${riskShake % 2}` : ""}`} data-tap-scene-paused={tapScenePaused?"true":undefined} data-world-active={runnerOpen||adventureOpen||neighborhoodOpen?"true":undefined} data-runner-open={runnerOpen ? "true" : undefined} data-state={dogState} data-hydrated={hydrated} data-theme-mood={backgroundMood} style={gameStyle} onPointerDownCapture={handleInterfacePress}>
+      {computerOpen&&<ComputerBezel/>}
       <link rel="preload" as="image" href={SAHUR_ATLAS_URL}/><link rel="preload" as="image" href={SAHUR_GUN_ATLAS_URL}/>
       <RunnerBackdrop frozen={runnerOpen || adventureOpen || neighborhoodOpen || apartmentBarOpen || arcadeOpen || casinoGame!==null || homePanel!==null}><div className="theme-decor" aria-hidden="true">
         <PixelScene theme={activeTheme} mood={backgroundMood} animate/><span className="skyline-tempo-tint" style={{opacity:backgroundBlue}}/>
@@ -2904,7 +2906,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
       <div className="game-motion-layer">
       <header className="app-header">
         <div className="top-bar">
-          <div className="tap-header-tools"><button type="button" className="computer-exit" aria-label={computerOpen?"Выйти из компьютера":"Открыть мир"} onClick={computerOpen?leaveComputer:()=>selectNavigation(2)}><svg viewBox="0 0 12 12" aria-hidden="true" shapeRendering="crispEdges"><path d="M2 2h2v1H2Zm6 0h2v1H8ZM3 3h2v1H3Zm4 0h2v1H7ZM4 4h4v1H4Zm1 1h2v2H5ZM4 7h4v1H4ZM3 8h2v1H3Zm4 0h2v1H7ZM2 9h2v1H2Zm6 0h2v1H8Z" fill="currentColor"/></svg></button><button type="button" className="tap-settings-button" aria-label="Настройки и аккаунт" onClick={()=>{setShopOpen(false);setSettingsOpen(true);}}><NavigationArtwork kind="settings"/></button><ExitGameButton className="tap-exit-game"/></div>
+          <div className="tap-header-tools"><button type="button" className="computer-exit" aria-label={computerOpen?"Выйти из компьютера":"Открыть мир"} title={computerOpen?"Выйти из компьютера":"Открыть мир"} onClick={computerOpen?leaveComputer:()=>selectNavigation(2)}><svg viewBox="0 0 12 12" aria-hidden="true" shapeRendering="crispEdges"><path d="M2 2h2v1H2Zm6 0h2v1H8ZM3 3h2v1H3Zm4 0h2v1H7ZM4 4h4v1H4Zm1 1h2v2H5ZM4 7h4v1H4ZM3 8h2v1H3Zm4 0h2v1H7ZM2 9h2v1H2Zm6 0h2v1H8Z" fill="currentColor"/></svg></button><button type="button" className="tap-settings-button" aria-label="Настройки и аккаунт" onClick={()=>{setShopOpen(false);setSettingsOpen(true);}}><NavigationArtwork kind="settings"/></button><ExitGameButton className="tap-exit-game"/></div>
           <div className="wordmark brand-lockup" aria-label="Knopik GO">{<PixelLogo />}</div>
         </div>
         {!riskMode && <div className="tap-quick-actions">
@@ -3046,7 +3048,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
           <section className="sheet shop-sheet" aria-labelledby="shop-title">
             <div className="shop-toolbar">
             <div className="shop-hero-row">
-              <div className="sheet-heading"><h2 id="shop-title">Магазин</h2></div>
+              <header className="go-panel-heading"><h2 id="shop-title">Магазин</h2><button type="button" onClick={()=>selectNavigation(1)}>Закрыть</button></header>
               <ShopBalances vault={vaultCoins} aura={auraCoins}/>
             </div>
 
@@ -3148,5 +3150,5 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
       {settingsDialog}
 
       <div className="red-flash" aria-hidden="true"/>
-    </main></ArcadeEconomyContext.Provider></GameSettingsAccess.Provider>);
+    </main></ArcadeEconomyContext.Provider></PixelComputerContext.Provider></GameSettingsAccess.Provider>);
 }

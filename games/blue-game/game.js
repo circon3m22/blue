@@ -5,6 +5,9 @@ const arena = $("arena");
 const ctx = arena.getContext("2d");
 const W = arena.width, H = arena.height, T = 20, COLS = 24, ROWS = 14;
 const TAU = Math.PI * 2;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const weaponRequirements = [0, 2, 5];
+const weaponNames = ["Пистолет", "Дробовик", "Гранатомёт"];
 const DIR = [[1,0],[0,1],[-1,0],[0,-1]];
 const COLORS = [
   ["#51554c","#56594f","#474c46","#70766a","#a0a393","#c58c50"],
@@ -283,13 +286,40 @@ function posterArt() {
 }
 let world, mode="menu", level=0, selected=0, action, frameTime=0;
 let mouse=null, pointerHeld=false, sound=true, audio;
-let stickPointer=null, touchDirection=null, firePointer=null;
+let stickPointer=null, touchVector=null, firePointer=null;
 const keys=new Set();
 let saved={};
-try { saved=JSON.parse((window.BLUE_GAME_STORAGE??localStorage).getItem("blue-game-progress"))||{}; } catch {}
+try {
+  const data = JSON.parse((window.BLUE_GAME_STORAGE ?? localStorage).getItem("blue-game-progress"));
+  if (data && typeof data === "object" && !Array.isArray(data)) saved = data;
+} catch {}
 const directions={KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3};
 const weaponButtons=[...$("weapons").querySelectorAll("button")];
 const levelButtons=[];
+const weaponMeters = weaponButtons.map(button => button.querySelector("i"));
+const dodgeButton = $("touch-dodge");
+const deepestClear = () => MAPS.reduce((last, _, i) => Number.isFinite(saved[i]) ? i + 1 : last, 0);
+const weaponAvailable = (index, progress = deepestClear()) => progress >= weaponRequirements[index];
+function selectWeapon(index) {
+  if (mode !== "play" || world.resident || !weaponAvailable(index)) return;
+  selected = index;
+  syncHud();
+}
+function movement() {
+  if (touchVector) return touchVector;
+  const x = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
+  const y = Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp"));
+  const size = Math.hypot(x, y) || 1;
+  return [x / size, y / size];
+}
+function dodge() {
+  if (mode !== "play" || world.resident || world.dodgeCooldown > 0) return;
+  const [x,y] = movement();
+  world.dodgeVector = x || y ? [x,y] : DIR[world.player.dir];
+  world.dodgeTime = .16;
+  world.dodgeCooldown = .85;
+  dodgeButton.disabled = true;
+}
 const length=(x,y)=>Math.hypot(x,y);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -409,7 +439,7 @@ function createMap(def) {
 }
 function resetStick() {
   stickPointer=null;
-  touchDirection=null;
+  touchVector=null;
   $("stick-knob").style.transform="";
 }
 function resetInput() {
@@ -432,6 +462,7 @@ function loadScene(def) {
   const solid=[...def.walls,...def.props,[0,0,COLS,1],[0,ROWS-1,COLS,1],[0,1,1,ROWS-2],[COLS-1,1,1,ROWS-2]];
   solid.forEach(shape=>eachTile(shape,(x,y)=>grid[y*COLS+x]=1));
   world={
+    dodgeTime:0, dodgeCooldown:0, dodgeVector:[0,0],
     grid, def, backdrop:createMap(def), exit:pos(...def.exit), resident:inHouse?pos(...def.resident):null, time:0, cooldown:0, flash:0, shake:0, hurt:0,
     player:{...pos(...def.start),dir:3,hp:3,walk:0},
     enemies:def.dogs.map(([x,y,dir],i)=>({...pos(x,y), home:pos(x,y), dir, hp:i%4===3&&level>=2?2:1, phase:i*.9, shot:.5+i%3*.16, search:0, retry:0, watch:1.05+i*.13, walk:0})),
@@ -447,9 +478,11 @@ function loadScene(def) {
   $("level-no").hidden=inHouse;
   $("weapons").hidden=inHouse;
   $("health").hidden=inHouse;
-  $("level-no").textContent=String(level+1).padStart(2,"0")+"/10";
+  $("level-no").textContent=String(level+1).padStart(2,"0")+"/"+MAPS.length;
   $("level-name").textContent=def.name;
   $("touch-action").textContent=inHouse?"Действие":"Огонь";
+  dodgeButton.hidden=inHouse;
+  dodgeButton.disabled=false;
   $("notice").innerHTML=world.notice?"<span>Стены закрывают обзор. Красные бочки взрываются.</span>":"";
   arena.setAttribute("aria-label",inHouse?"Дом. Подойди к Снюсоеду и нажми E, чтобы поговорить.":"Вид сверху. WASD или стрелки — движение, мышь или пробел — огонь.");
   if(inHouse)updateHousePrompt();
@@ -461,7 +494,14 @@ function syncHud(){
   $("objective").textContent=world.cleared?"К выходу":"Такс осталось: "+world.left;
   $("health").textContent="♥".repeat(world.player.hp)+"♡".repeat(3-world.player.hp);
   $("health").setAttribute("aria-label","Здоровье: "+world.player.hp+" из 3");
-  weaponButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===selected)));
+  const progress = deepestClear();
+  weaponButtons.forEach((button, i) => {
+    const unlocked = weaponAvailable(i, progress);
+    button.disabled = !unlocked;
+    button.setAttribute("aria-pressed", String(unlocked && i === selected));
+    button.querySelector("span").textContent = unlocked ? weaponNames[i] : `${weaponNames[i]} · после ${weaponRequirements[i]}`;
+    button.title = unlocked ? weaponNames[i] : `${weaponNames[i]} откроется после уровня ${weaponRequirements[i]}`;
+  });
 }
 function houseTarget() {
   const p=world.player;
@@ -507,6 +547,7 @@ function sfx(kind){
   } catch {}
 }
 function shotAngle(p) {
+  if (mouse && length(mouse.x-p.x, mouse.y-p.y) > 4) return Math.atan2(mouse.y-p.y, mouse.x-p.x);
   const base=p.dir*Math.PI/2;
   const limit=(selected===0?50:30)*Math.PI/180;
   let best=null, closest=Infinity;
@@ -529,6 +570,7 @@ function alertEnemy(e,target){
 }
 function fire(){
   const p=world.player, gun=GUNS[selected], a=shotAngle(p);
+  p.dir=facing(Math.cos(a),Math.sin(a));
   world.cooldown=gun.delay;
   world.cooldownMax=gun.delay;
   world.flash=.055;
@@ -561,7 +603,7 @@ function damageDog(e,amount){
   } else alertEnemy(e,world.player);
 }
 function damagePlayer(){
-  if(mode!=="play"||world.hurt>0)return;
+  if(mode!=="play"||world.hurt>0||world.dodgeTime>0)return;
   world.player.hp--;
   world.hurt=.65;
   world.shake=.13;
@@ -572,7 +614,7 @@ function damagePlayer(){
 function explode(x,y,radius){
   const origin={x,y};
   world.explosions.push({x,y,radius,life:.40});
-  world.shake=.23;
+  world.shake=Math.max(world.shake,.17);
   particleBurst(x,y,["#ffbd68","#f97542","#ffd995","#ab5550","#5a434e"],40,126);
   sfx("blast");
   for(const e of world.enemies){
@@ -607,13 +649,20 @@ function enemyTick(e,dt){
   if(seen)alertEnemy(e,p);
   else e.search-=dt;
   e.shot-=dt;
-  if(seen&&e.shot<=0&&world.time>.7){
-    const aim=a+(Math.random()-.5)*.15;
-    world.bullets.push({x:e.x,y:e.y,dir:aim,range:150,speed:134+level*4,enemy:true});
-    e.shot=1.16+Math.random()*.39-level*.027;
-    sfx("enemy");
+  if (!seen) e.warning = 0;
+  else if (e.warning > 0) {
+    e.warning -= dt;
+    if (e.warning <= 0) {
+      const aim = e.aim + (Math.random() - .5) * .10;
+      world.bullets.push({x:e.x,y:e.y,dir:aim,range:150,speed:134+level*4,enemy:true});
+      e.shot=1.16+Math.random()*.39-level*.027;
+      sfx("enemy");
+    }
+  } else if (e.shot <= 0 && world.time > .7) {
+    e.warning = .26;
+    e.aim = a;
   }
-  if(seen&&d<74)return;
+  if (e.warning > 0 || seen && d < 74) return;
   if(e.search>0){
     e.retry-=dt;
     if(e.retry<=0){
@@ -674,15 +723,18 @@ function bulletTick(b,dt){
 function finishLevel() {
   window.BLUE_AURA?.claim('level:'+level,1);
   const time=Math.round(world.time*10)/10;
-  saved[level]=Math.min(saved[level]??Infinity,time);
+  const before = deepestClear();
+  saved[level]=Math.min(Number.isFinite(saved[level]) ? saved[level] : Infinity,time);
+  const after = deepestClear();
+  const newWeapons = weaponNames.filter((_, i) => weaponAvailable(i, after) && !weaponAvailable(i, before));
   try {(window.BLUE_GAME_STORAGE??localStorage).setItem("blue-game-progress",JSON.stringify(saved));} catch {}
   updateLevelButtons();
   sfx("win");
   if(level===MAPS.length-1){
     const complete=Object.keys(saved).filter(k=>Number.isFinite(saved[k])&&MAPS[k]).length;
-    showOverlay("won","Последний этаж чист",`Пройдено уровней: ${complete} из 10.`,"Выбрать уровень",()=>showMenu(true));
+    showOverlay("won","Последний этаж чист",`Пройдено уровней: ${complete} из ${MAPS.length}.`,"Выбрать уровень",()=>showMenu(true));
   } else {
-    showOverlay("cleared","Уровень пройден",`Время: ${time.toFixed(1)} сек.`,"Следующий уровень",()=>loadLevel(level+1));
+    showOverlay("cleared","Уровень пройден",`Время: ${time.toFixed(1)} сек.${newWeapons.length ? ` · Открыто оружие: ${newWeapons.join(", ")}` : ""}`,"Следующий уровень",()=>loadLevel(level+1));
   }
 }
 function tick(dt){
@@ -692,19 +744,24 @@ function tick(dt){
   world.hurt=Math.max(0,world.hurt-dt);
   world.shake=Math.max(0,world.shake-dt);
   const p=world.player;
-  const dirs=[...keys].filter(k=>k in directions);
-  const dir=touchDirection??directions[dirs.at(-1)];
-  if(dir!==undefined){
-    const [dx,dy]=DIR[dir];
-    moveActor(p,dx*116*dt,dy*116*dt);
-    p.dir=dir;
+  if (world.dodgeCooldown > 0) {
+    world.dodgeCooldown = Math.max(0, world.dodgeCooldown - dt);
+    if (world.dodgeCooldown === 0) dodgeButton.disabled = false;
+  }
+  const dashing = world.dodgeTime > 0;
+  world.dodgeTime = Math.max(0, world.dodgeTime - dt);
+  const [dx,dy] = dashing ? world.dodgeVector : movement();
+  if (dx || dy) {
+    const distance = (dashing ? 240 : 116) * dt;
+    moveActor(p, dx * distance, dy * distance);
+    p.dir = facing(dx,dy);
   }
   if(world.resident){
     updateHousePrompt();
     return;
   }
   if(pointerHeld&&mouse&&length(mouse.x-p.x,mouse.y-p.y)>4)p.dir=facing(mouse.x-p.x,mouse.y-p.y);
-  if((pointerHeld||firePointer!==null||keys.has("Space"))&&world.cooldown<=0)fire();
+  if(!dashing&&(pointerHeld||firePointer!==null||keys.has("Space"))&&world.cooldown<=0)fire();
   for(const e of world.enemies)enemyTick(e,dt);
   world.bullets=world.bullets.filter(b=>mode==="play"&&bulletTick(b,dt));
   world.explosions=world.explosions.filter(e=>(e.life-=dt)>0);
@@ -720,8 +777,8 @@ function render() {
   const g=ctx, p=world.player;
   g.setTransform(1,0,0,1,0,0);
   box(g,0,0,W,H,"#142039");
-  if(world.shake>0&&mode==="play"&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
-    g.translate(Math.round((Math.random()-.5)*world.shake*22),Math.round((Math.random()-.5)*world.shake*22));
+  if(world.shake>0&&mode==="play"&&!reducedMotion.matches){
+    g.translate(Math.round(Math.sin(world.time*31)*world.shake*8),0);
   }
   g.drawImage(world.backdrop,0,0);
   const x=world.exit.x,y=world.exit.y;
@@ -754,6 +811,12 @@ function render() {
     for(let i=0;i<=16;i++){
       const angle=a-.64+i*.08,d=ray(e.x,e.y,angle,range);
       points.push([Math.round(e.x+Math.cos(angle)*d),Math.round(e.y+Math.sin(angle)*d)]);
+    }
+    if (e.warning > 0) {
+      const dx = Math.cos(e.aim), dy = Math.sin(e.aim);
+      const reach = ray(e.x,e.y,e.aim,150);
+      g.beginPath();g.moveTo(e.x,e.y);g.lineTo(e.x+dx*reach,e.y+dy*reach);
+      g.strokeStyle="#ef987a9c";g.lineWidth=1;g.stroke();
     }
     poly(g,points,active?"#c998572a":"#bec38e19");
   }
@@ -805,16 +868,16 @@ function render() {
     }
   }
   for(const v of world.particles)box(g,v.x,v.y,v.size,v.size,v.color);
-  if(mouse&&mode==="play"){
-    const d=facing(mouse.x-p.x,mouse.y-p.y);
-    const [dx,dy]=DIR[d];
-    const x=p.x+dx*25,y=p.y+dy*25;
-    box(g,x-3,y,7,1,"#e8e7caaa");box(g,x,y-3,1,7,"#e8e7caaa");
+  if (mouse && mode === "play") {
+    box(g, mouse.x - 4, mouse.y, 9, 1, "#fff0c4");
+    box(g, mouse.x, mouse.y - 4, 1, 9, "#fff0c4");
   }
-  weaponButtons.forEach((b,i)=>{
-    const remaining=i===selected?world.cooldown/(world.cooldownMax||1):0;
-    b.querySelector("i").style.transform=`scaleX(${1-remaining})`;
-  });
+  for (const [i, meter] of weaponMeters.entries()) {
+    if (i !== selected && meter.style.transform === "scaleX(1)") continue;
+    const remaining = i === selected ? world.cooldown / (world.cooldownMax || 1) : 0;
+    const value = `scaleX(${Math.round((1-remaining)*40)/40})`;
+    if (meter.style.transform !== value) meter.style.transform = value;
+  }
 }
 function showOverlay(next,title,info,label,fn) {
   mode=next;
@@ -868,14 +931,16 @@ function setupTouchControls(){
     const rect=stick.getBoundingClientRect();
     const x=e.clientX-rect.left-rect.width/2;
     const y=e.clientY-rect.top-rect.height/2;
-    const offset=Math.min(Math.max(Math.abs(x),Math.abs(y)),rect.width*.23);
-    touchDirection=offset>=7?facing(x,y):null;
-    const [dx,dy]=touchDirection===null?[0,0]:DIR[touchDirection];
+    const magnitude = length(x,y);
+    const offset = Math.min(magnitude,rect.width*.23);
+    touchVector = magnitude >= 7 ? [x/magnitude,y/magnitude] : null;
+    const [dx,dy] = touchVector ?? [0,0];
     knob.style.transform=`translate(${dx*offset}px, ${dy*offset}px)`;
   }
   stick.addEventListener("pointerdown",e=>{
     if(mode!=="play"||stickPointer!==null||e.button!==0)return;
     e.preventDefault();
+    mouse=null;
     stickPointer=e.pointerId;
     stick.setPointerCapture(e.pointerId);
     aimStick(e);
@@ -893,16 +958,18 @@ function setupTouchControls(){
     }
     firePointer=e.pointerId;
     button.setPointerCapture(e.pointerId);
-    if(touchDirection!==null)world.player.dir=touchDirection;
-    if(world.cooldown<=0)fire();
+    mouse=null;
+    if(touchVector)world.player.dir=facing(...touchVector);
+    if(world.cooldown<=0&&world.dodgeTime===0)fire();
   });
   for(const event of ["pointerup","pointercancel","lostpointercapture"]){
     button.addEventListener(event,e=>{if(e.pointerId===firePointer)firePointer=null;});
   }
+  dodgeButton.addEventListener("click",dodge);
   button.addEventListener("click",e=>{
     if(mode!=="play"||e.detail!==0)return;
     if(world.resident)houseAction();
-    else if(world.cooldown<=0)fire();
+    else if(world.cooldown<=0&&world.dodgeTime===0)fire();
   });
 }
 function setup(){
@@ -936,10 +1003,11 @@ function setup(){
     if(sound)sfx("clear");
   };
   weaponButtons.forEach((b,i)=>b.onclick=()=>{
-    if(mode!=="play")return;
-    selected=i;syncHud();arena.focus();
+    selectWeapon(i);
+    if(mode==="play")arena.focus();
   });
   function trackMouse(e){
+    if(e.pointerType==="touch")return;
     const rect=arena.getBoundingClientRect();
     mouse={x:(e.clientX-rect.left)*W/rect.width,y:(e.clientY-rect.top)*H/rect.height};
   }
@@ -950,7 +1018,7 @@ function setup(){
     trackMouse(e);
     pointerHeld=true;
     arena.focus();
-    if(world.cooldown<=0){
+    if(world.cooldown<=0&&world.dodgeTime===0){
       const p=world.player;
       if(length(mouse.x-p.x,mouse.y-p.y)>4)p.dir=facing(mouse.x-p.x,mouse.y-p.y);
       fire();
@@ -983,13 +1051,17 @@ function setup(){
       if(!e.repeat)houseAction();
       return;
     }
+    if ((k === "ShiftLeft" || k === "ShiftRight") && !world.resident) {
+      if (!e.repeat) dodge();
+      return;
+    }
+    if (k === "Space" && e.target instanceof Element && e.target.closest("button,a,input")) return;
     if(k in directions||(k==="Space"&&!world.resident)){
       e.preventDefault();
       keys.add(k);
     }
     if(!world.resident&&/^Digit[1-3]$/.test(k)){
-      selected=Number(k.at(-1))-1;
-      syncHud();
+      selectWeapon(Number(k.at(-1))-1);
     }
   });
   document.addEventListener("keyup",e=>keys.delete(e.code));

@@ -142,7 +142,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .me small{color:var(--muted)}
 .panel-caption{font-size:13px;color:var(--muted);margin:7px 0 2px}
 .membership{--accent:#67b8ff;border:1px solid var(--line);border-radius:20px;background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 12%,transparent),var(--surf));overflow:hidden}
-.membership[data-plan=pro]{--accent:#a9dc67}
 .membership summary{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;list-style:none}
 .membership summary::-webkit-details-marker{display:none}
 .membership summary:focus-visible{outline-offset:-3px}
@@ -154,7 +153,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .membership-body{padding:0 14px 14px}
 .membership-body ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:12px}
 .membership-body li{font-size:11px;padding:6px 8px;border-radius:8px;color:#d9e3ff;background:var(--surf)}
-.membership-body .row{padding:10px 12px;border-radius:12px}
 @supports (interpolate-size:allow-keywords) {
   .membership{interpolate-size:allow-keywords}
   .membership::details-content{block-size:0;opacity:0;transition:block-size .38s var(--ease),opacity .24s,content-visibility .38s allow-discrete}
@@ -220,11 +218,29 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 #aura-close{position:absolute;top:max(18px,env(safe-area-inset-top));right:22px;z-index:4;font-size:30px;background:none;border:0;opacity:0;transition:opacity .3s}
 #aura-dialog.is-open #aura-close{opacity:1}
 .aura-readout{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));left:0;right:0;display:grid;justify-items:center;gap:8px;pointer-events:none;opacity:0;transform:translateY(12px);filter:blur(5px);transition:opacity .45s,filter .55s,transform .55s cubic-bezier(.2,.8,.2,1)}
+@media (pointer:coarse){.aura-readout{bottom:max(48px,calc(env(safe-area-inset-bottom) + 32px),10dvh)}}
+@media (max-width:760px) and (orientation:portrait){.aura-readout{bottom:max(68px,calc(env(safe-area-inset-bottom) + 46px),12dvh)}}
 #aura-dialog.is-live .aura-readout{opacity:1;transform:none;filter:none;transition-delay:.22s}
 .aura-readout small{font-size:13px;letter-spacing:.3em;color:#d9cde9}.aura-readout strong{font-size:clamp(48px,10vw,110px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
 #aura-dialog.is-reduced .aura-shade,#aura-dialog.is-reduced .aura-world,#aura-dialog.is-reduced .aura-readout,#aura-dialog.is-reduced #aura-close{transition:none;transform:none;filter:none}
 @media(prefers-reduced-motion:reduce){.aura-shade,.aura-world,.aura-readout,#aura-close{transition:none!important;transform:none!important;filter:none!important}}
 @media(max-width:520px){.aura-balance{padding:0 3px;gap:3px}.aura-balance img{width:30px;height:30px}.aura-balance strong{font-size:16px}}
+
+/* Liquid Glass UI layers sit behind the existing accessible controls. */
+[data-launcher-glass]{isolation:isolate}
+.tools [data-launcher-glass],.dh [data-launcher-glass],#sign-in,#sign-out{position:relative}
+.tools [data-launcher-glass],.dh [data-launcher-glass]{min-height:44px}
+[data-launcher-glass]>.launcher-glass-surface{
+  position:absolute;z-index:-1;inset:0;display:block;border-radius:inherit;pointer-events:none;
+}
+[data-launcher-glass]:has(>.launcher-glass-surface[data-glass-ready]){
+  background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;
+}
+#bAura{border-radius:16px;padding-inline:8px;background:#7698e01b}
+#bSet,#bAcc,#dClose,.nav,#back{backdrop-filter:blur(8px) saturate(1.3)}
+#aura-close{background:#62678838;border-radius:16px}
+.drawer{background:rgba(15,24,44,.95);border-color:#a6bbec44;box-shadow:0 18px 70px #04091496}
+@media (max-width:520px){#bAura{padding-inline:4px}.tools{gap:8px}}
 </style>
 </head>
 <body>
@@ -236,17 +252,17 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     Blue Launcher
   </div>
   <div class="tools">
-    <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">0</strong></button>
-    <button class="ib" id="bSet" aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
-    <button class="ib ava" id="bAcc" aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
+    <button class="aura-balance" id="bAura" data-launcher-glass type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">0</strong></button>
+    <button class="ib" id="bSet" data-launcher-glass aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+    <button class="ib ava" id="bAcc" data-launcher-glass aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
   </div>
 </header>
 
 <main id="main">
   <div class="rail">
-    <button class="ib nav prev" id="prev" aria-label="Предыдущая игра"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button class="ib nav prev" id="prev" data-launcher-glass aria-label="Предыдущая игра"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
     <div class="stage" id="stage"></div>
-    <button class="ib nav next" id="next" aria-label="Следующая игра"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button class="ib nav next" id="next" data-launcher-glass aria-label="Следующая игра"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
   <div class="info">
     <div id="cap"><h1 id="nm"></h1><p id="tag"></p><p id="library-stats" class="library-stats"></p></div>
@@ -254,12 +270,12 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   </div>
 </main>
 
-<button class="cont" id="cont" aria-label="Продолжить игру" hidden><span class="cv" id="cCover"><img class="cover-art" id="cArt" alt="" hidden><span class="mono" id="cMono"></span></span><span><small>Продолжить</small><b id="cName"></b></span><svg class="i f" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+<button class="cont" id="cont" data-launcher-glass aria-label="Продолжить игру" hidden><span class="cv" id="cCover"><img class="cover-art" id="cArt" alt="" hidden><span class="mono" id="cMono"></span></span><span><small>Продолжить</small><b id="cName"></b></span><svg class="i f" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg></button>
 
 <div class="keys" id="keys"><span><kbd>←</kbd><kbd>→</kbd>Выбор</span><span><kbd>Enter</kbd>Открыть</span><span><kbd>Esc</kbd>Назад</span></div>
 
 <section class="detail" id="detail" aria-label="Игра" inert>
-  <button class="pill back" id="back"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Библиотека</button>
+  <button class="pill back" id="back" data-launcher-glass><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Библиотека</button>
   <div class="d-wrap">
     <div class="cv d-cover"><img class="cover-art" id="dArt" alt="" hidden><span class="mono" id="dMono"></span></div>
     <div class="d-info">
@@ -271,7 +287,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
         <div><small>Наиграно</small><b id="mTime">0 мин</b></div>
       </div>
       <div style="--k:4">
-        <button class="play" id="play">
+        <button class="play" id="play" data-launcher-glass="primary">
           <svg class="i f i-play" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg>
           <span id="lbl">Играть</span>
         </button>
@@ -284,7 +300,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" inert>
-  <div class="dh"><h3 id="dTitle"></h3><button class="ib" id="dClose" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="dh"><h3 id="dTitle"></h3><button class="ib" id="dClose" data-launcher-glass aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="panel" id="p-set">
     <div class="row"><div><b>Анимации</b><small>Плавные переходы в интерфейсе</small></div><button class="sw" role="switch" data-k="anim" aria-label="Анимации"></button></div>
     <div class="row"><div><b>Подсветка фона</b><small>Цвет выбранной игры на фоне</small></div><button class="sw" role="switch" data-k="glow" aria-label="Подсветка фона"></button></div>
@@ -296,33 +312,21 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     <form class="account-form" id="account-form">
       <label>Логин<input id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
       <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required></label>
-      <button class="pill" id="sign-in" type="submit">Войти</button>
+      <button class="pill" id="sign-in" data-launcher-glass type="submit">Войти</button>
     </form>
     <div class="account-profile" id="account-profile" hidden>
       <div class="me"><img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="68" height="68" hidden><div><b id="profile-name"></b><small>Профиль Blue Launcher</small></div></div>
       <div class="playtime-profile" id="playtime-profile"></div>
-      <button class="pill" id="sign-out" type="button">Выйти из аккаунта</button>
+      <button class="pill" id="sign-out" data-launcher-glass type="button">Выйти из аккаунта</button>
     </div>
     <p class="account-feedback" id="account-feedback" role="status"></p>
-    <p class="panel-caption">Демо подписок</p>
     <details class="membership" data-plan="pass">
       <summary>
         <img src="assets/library/blue-pass.png" alt="" width="60" height="60" decoding="async">
-        <span><strong>BLUE PASS</strong><small class="membership-status">Игры и сервисы Blue</small></span>
+        <span><strong>BLUE PASS</strong><small class="membership-status">Активирован</small></span>
       </summary>
       <div class="membership-body">
-        <ul><li>IRBIS GAME</li><li>BLUE CASTLE</li><li>KNOPIK TAP</li><li>BLUE LAUNCHER</li><li>BLUE CASH</li></ul>
-        <div class="row"><b>Демо-доступ</b><button type="button" class="sw" role="switch" data-k="pass" aria-label="Демо BLUE PASS"></button></div>
-      </div>
-    </details>
-    <details class="membership" data-plan="pro">
-      <summary>
-        <img src="assets/library/blue-pro.png" alt="" width="60" height="60" decoding="async">
-        <span><strong>BLUE PRO</strong><small class="membership-status">Бета-версии и сервисы</small></span>
-      </summary>
-      <div class="membership-body">
-        <ul><li>BETA UPDATES</li><li>BLUE GAME</li><li>VIBRANT VISUAL</li><li>BLUE TUBE +</li><li>BLUE MUSIC +</li></ul>
-        <div class="row"><b>Демо-доступ</b><button type="button" class="sw" role="switch" data-k="pro" aria-label="Демо BLUE PRO"></button></div>
+        <ul><li>Knopik Tap</li><li>Knopik GO</li><li>Irbis Game</li><li>Оттиск</li><li>Blue Game</li></ul>
       </div>
     </details>
   </div>
@@ -332,22 +336,26 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="auth-config.js"></script>
 <script src="supabase.js"></script>
 <script src="platform.js"></script>
-<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong></div></dialog>
+<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" data-launcher-glass class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong></div></dialog>
 <script src="music.js"></script>
 <script src="aura.js"></script>
+<script defer src="launcher-glass.js"></script>
 <script>
 const G=[
- {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.png',wallpaper:'knopik-tap-wallpaper.png',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапай, рискуй и копи монеты',d:'Тапай по Кнопику, заряжай ультратап и убирай заработанные монеты в сейф. Следи за настроением Кнопика и открывай новые занятия по мере роста уровня.'},
- {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.png',wallpaper:'knopik-go-wallpaper.png',fullArt:true,c:'#bd624e',g:'Аркада',t:'Забеги, город и мини-игры',d:'Мчись по районам города, меняй полосы, прыгай по крышам машин и собирай монеты. Открывай снаряжение и пробуй отдельные мини-игры, чтобы заработать на новые улучшения.'},
- {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.png',wallpaper:'irbis-game-wallpaper.png',wallpaperShade:'#080e1d99',fullArt:true,c:'#efb51f',g:'Аркада на точность',t:'Проведи курсор по коридору',d:'Доведи курсор до финиша между стенами и движущимися препятствиями. В BASE уровни открываются по порядку, в LITE доступны сразу, а в HARD одна ошибка заканчивает весь забег. За чистые прохождения начисляется AURA.'},
- {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.png',wallpaper:'ottisk-wallpaper.png',wallpaperShade:'#080e1da0',fullArt:true,c:'#60636b',g:'Головоломка',t:'Живая капля и печатный станок',d:'Проведи каплю чернил через печатный станок. Вращай шестерни, запускай рычаги и сбрасывай чернила, чтобы протиснуться через узкие места. У каждого из 16 уровней свой набор механизмов.'},
- {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.png',wallpaper:'blue-game-wallpaper.png',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',t:'Сила-ину против такс',d:'Управляй сиба-ину в пиксельных перестрелках. Меняй оружие, используй укрытия и добирайся до выхода, отбиваясь от такс. Проходи кампанию, возвращайся к открытым уровням и заглядывай в Дом между вылазками.'}
+ {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.png',wallpaper:'knopik-tap-wallpaper.png',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапы, ультратап и сейф',d:'Нажимай на Кнопика или удерживай кнопку, чтобы зарядить ультратап. Переводи монеты в сейф, выполняй задания и открывай предметы и мини-игры.'},
+ {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.png',wallpaper:'knopik-go-wallpaper.png',fullArt:true,c:'#bd624e',g:'Приключение',t:'Квартира, квартал и подземелья',d:'Исследуй город и подземелья, открывай оружие и играй вдвоём онлайн. Дома можно запустить тапалку и мини-игры на компьютере Кнопика. На улице ждёт отдельный раннер.'},
+ {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.png',wallpaper:'irbis-game-wallpaper.png',wallpaperShade:'#080e1d99',fullArt:true,c:'#efb51f',g:'Аркада на точность',t:'Пройди коридор без столкновений',d:'Проведи курсор или палец до финиша мимо стен и движущихся препятствий. В LITE уровни доступны сразу, в BASE открываются по порядку, а в HARD ошибка завершает забег.'},
+ {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.png',wallpaper:'ottisk-wallpaper.png',wallpaperShade:'#080e1da0',fullArt:true,c:'#60636b',g:'Головоломка',t:'Побег из печатного станка',d:'Проведи живую каплю через печатный станок. Меняй её размер, управляй противовесами и роликами, освобождай других капель и доведи их до края листа.'},
+ {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.png',wallpaper:'blue-game-wallpaper.png',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',t:'Сила-ину против такс',d:'Пройди десять арен, используй укрытия и взрывай бочки. Начни с пистолета, открой дробовик и гранатомёт по ходу кампании и загляни в Дом между вылазками.'}
 ];
 const builds=window.BLUE_GAME_BUILDS??{};
 const q=s=>document.querySelector(s),root=document.documentElement;
 const bg=q('#bg'),stage=q('#stage'),main=q('#main'),cap=q('#cap'),dots=q('#dots'),prev=q('#prev'),next=q('#next'),play=q('#play'),lbl=q('#lbl'),detail=q('#detail');
-let i=2,calm=false,S={anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,glow:true,snd:false,music:true,pass:false,pro:false};
-try{Object.assign(S,JSON.parse(localStorage.getItem('bluelauncher')||'{}'))}catch(e){}
+let i=2,calm=false,S={anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,glow:true,snd:false,music:true};
+try{
+  const saved=JSON.parse(localStorage.getItem('bluelauncher')||'{}');
+  for(const key of Object.keys(S))if(typeof saved?.[key]==='boolean')S[key]=saved[key];
+}catch(e){}
 let last,user=null,authReady=false;
 const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Set();
 
@@ -602,9 +610,6 @@ q('#dClose').onclick=closeDrawer;q('#scrim').onclick=closeDrawer;
 function apply(){
   calm=!S.anim;root.classList.toggle('calm',calm);root.classList.toggle('noglow',!S.glow);
   document.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-checked',!!S[b.dataset.k]));
-  for(const [plan,label] of [['pass','Игры и сервисы Blue'],['pro','Бета-версии и сервисы']]){
-    q(`.membership[data-plan="${plan}"] .membership-status`).textContent=S[plan]?'Демо включено':label;
-  }
   window.BlueMusic?.setEnabled(Boolean(S.music));
   try{localStorage.setItem('bluelauncher',JSON.stringify(S))}catch(e){}
 }

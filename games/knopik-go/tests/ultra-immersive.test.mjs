@@ -39,7 +39,8 @@ test('motes update at 12 Hz, freeze on pause/reduced motion and do not animate a
 function eventScene(){const e=dungeonGame(2),svg=parseAdventureSvg(render(h('svg',{},h(UltraEventLightArt,{prefix:'event-test'})))),r=new UltraEventLightRenderer(svg);return {e,svg,r};}
 const live=svg=>svg.querySelectorAll('[data-ultra-event-light]').filter(n=>n.getAttribute('display')==='inline');
 test('shots illuminate locally, fade out, and do not create crossbow flashes or alter the simulation',()=>{
- setGraphicsQuality('ultra');try{const {e,svg,r}=eventScene();e.weapon='pistol';e.punchTime=.2;e.punchSerial=3;const before=JSON.stringify({p:e.player,effects:e.effects,bullets:e.bullets});r.paint(e,0);assert.ok(live(svg).some(n=>n.getAttribute('data-event-kind')==='muzzle'));assert.equal(JSON.stringify({p:e.player,effects:e.effects,bullets:e.bullets}),before);
+ setGraphicsQuality('ultra');try{const {e,svg,r}=eventScene();e.weapon='pistol';e.punchTime=.2;e.punchSerial=3;const before=JSON.stringify({p:e.player,effects:e.effects,bullets:e.bullets});r.paint(e,0);const muzzle=live(svg).find(n=>n.getAttribute('data-event-kind')==='muzzle');assert.ok(muzzle);assert.ok(Number(muzzle.getAttribute('opacity'))<=.15);
+  resetSvgMetrics();e.punchSerial++;r.paint(e,0);assert.equal(svgMetrics.writes,0,'stationary shots reuse the same local light geometry');assert.equal(JSON.stringify({p:e.player,effects:e.effects,bullets:e.bullets}),before);
   e.punchTime=.13;r.paint(e,0);assert.ok(+live(svg)[0].getAttribute('opacity')<.4);e.punchTime=0;r.paint(e,0);assert.equal(live(svg).length,0);e.weapon='crossbow';e.punchTime=.2;r.paint(e,0);assert.equal(live(svg).length,0);e.weapon='pistol';r.paint(e,0,true);assert.equal(live(svg).length,0);
  }finally{setGraphicsQuality('medium');}
 });

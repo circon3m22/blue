@@ -1,0 +1,12 @@
+{
+  "name": "blue-launcher-glass",
+  "private": true,
+  "scripts": {
+    "build": "esbuild entry.tsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\"'production'\" --target=es2022 --legal-comments=inline --outfile=../../_site/launcher-glass.js"
+  },
+  "dependencies": {
+    "esbuild": "0.28.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  }
+}

@@ -8,6 +8,7 @@ import "./cloud-save-warning.css";
 import "./mobile-performance.css";
 import "./settings-panel.css";
 import "./final-polish.css";
+import "./desktop-workspace.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH?.replace(/\/$/, "") ?? "";
 const siteUrl =

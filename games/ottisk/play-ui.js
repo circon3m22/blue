@@ -1,7 +1,7 @@
 'use strict';
 
 function createPlayUI({onWake, onSuspend, onReplay, onSound, isReady}) {
-  const chapter = chapters[levelNumber - 1];
+  const chapter = chapterByNumber.get(levelNumber);
   const landscape = matchMedia('(orientation: landscape)');
   const main = document.querySelector('main');
   const room = document.querySelector('#room');
@@ -20,9 +20,9 @@ function createPlayUI({onWake, onSuspend, onReplay, onSound, isReady}) {
   document.body.classList.add('play-page');
   room.setAttribute('aria-label', chapter.title + '. Стрелки или курсор для движения, пробел для сброса чернил. На сенсорном экране используйте экранные кнопки.');
   main.style.setProperty('--chapter-accent', chapter.color);
-  for (const entry of chapters) {
+  for (const entry of chapters.slice(0, Math.max(progress.unlocked, chapter.index) + 1)) {
     const prefix = progress.completed.includes(entry.number) ? '✓ ' : '';
-    picker.add(new Option(prefix + entry.number + '. ' + entry.title, entry.url, false, entry === chapter));
+    picker.add(new Option(prefix + (entry.index + 1) + '. ' + entry.title, entry.url, false, entry === chapter));
   }
   picker.addEventListener('change', () => location.assign(picker.value));
 
@@ -45,15 +45,13 @@ function createPlayUI({onWake, onSuspend, onReplay, onSound, isReady}) {
       </button>
     </div>
     <dialog id="chapter-panel" class="paper-dialog" aria-labelledby="panel-title">
-      <div class="ottisk-motion chapter-motion" hidden></div>
-      <div class="paper-heading" id="panel-overline"></div>
       <h2 id="panel-title"></h2>
       <p id="panel-copy"></p>
       <div class="paper-controls">
         <button id="panel-play" class="primary-action" type="button" autofocus></button>
         <button id="panel-replay" type="button">Заново</button>
         <a href="index.html" class="secondary-action">Главное меню</a>
-        <a href="../../" class="secondary-action">Выйти</a>
+        <a href="../../" class="secondary-action">В лаунчер</a>
       </div>
     </dialog>
   `);
@@ -62,38 +60,24 @@ function createPlayUI({onWake, onSuspend, onReplay, onSound, isReady}) {
       <div class="turn-symbol" aria-hidden="true"></div>
       <h2>Поверните экран</h2>
       <p>«Оттиск» играется горизонтально.</p>
+      <a class="secondary-action" href="../../">В лаунчер</a>
     </section>
   `);
   const [stick, knob, pour, panel, play, replay] = ['#stick', '#stick span', '#pour', '#chapter-panel', '#panel-play', '#panel-replay']
     .map(selector => document.querySelector(selector));
-  const introArt = panel.querySelector('.chapter-motion');
-  const finishArt = document.createElement('div');
-  finishArt.className = 'ottisk-motion chapter-motion';
-  finish.prepend(finishArt);
-  const introMotion = createDecorativeMotion(introArt, 'act-' + (chapter.act + 1));
-  const finishMotion = createDecorativeMotion(finishArt, 'seal');
-  const chapterMotionObserver = new MutationObserver(() => {
-    introMotion.show(panel.open && !introArt.hidden);
-    finishMotion.show(finish.open);
-  });
-  for (const dialog of [panel, finish]) {
-    chapterMotionObserver.observe(dialog, {attributes: true, attributeFilter: ['open']});
-  }
   finish.classList.add('paper-dialog');
-  const finishStory = document.createElement('p');
-  finishStory.className = 'chapter-closing';
-  finishStory.textContent = chapter.closing;
-  finish.querySelector('h2').after(finishStory);
-  const chapterOverline = document.createElement('div');
-  chapterOverline.className = 'paper-heading';
-  chapterOverline.textContent = 'ОТТИСК ' + String(chapter.number).padStart(2, '0') + ' / 16';
-  finishArt.after(chapterOverline);
-  if (chapter.number < chapters.length) {
+  finish.addEventListener('cancel', event => event.preventDefault());
+  if (chapter.index < chapters.length - 1) {
     const menu = document.createElement('a');
     menu.href = 'index.html';
     menu.textContent = 'Главное меню';
     finish.querySelector('.completion-actions').append(menu);
   }
+
+  const exit = document.createElement('a');
+  exit.href = '../../';
+  exit.textContent = 'В лаунчер';
+  finish.querySelector('.completion-actions').append(exit);
 
   function syncOrientation() {
     document.body.classList.toggle('portrait', !landscape.matches);
@@ -179,18 +163,9 @@ function createPlayUI({onWake, onSuspend, onReplay, onSound, isReady}) {
     activePanel = kind;
     onSuspend();
     const intro = kind === 'intro';
-    introArt.hidden = !intro;
-    document.querySelector('#panel-overline').textContent = intro
-      ? acts[chapter.act] + ' · ' + String(chapter.number).padStart(2, '0') + ' / 16'
-      : chapter.title;
     document.querySelector('#panel-title').textContent = intro ? chapter.title : 'Пауза';
-    document.querySelector('#panel-copy').textContent = intro ? chapter.opening : objective.textContent;
-    const mechanic = document.querySelector('#panel-mechanic') || document.createElement('p');
-    mechanic.id = 'panel-mechanic';
-    mechanic.textContent = intro ? chapter.mechanic : '';
-    mechanic.hidden = !intro;
-    document.querySelector('#panel-copy').after(mechanic);
-    play.textContent = intro ? 'Начать главу' : 'Продолжить';
+    document.querySelector('#panel-copy').textContent = chapter.instruction;
+    play.textContent = intro ? 'Играть' : 'Продолжить';
     replay.hidden = intro;
     if (landscape.matches && !panel.open) panel.showModal();
   }
@@ -212,7 +187,7 @@ function createPlayUI({onWake, onSuspend, onReplay, onSound, isReady}) {
   soundButton.addEventListener('click', () => room.focus({preventScroll: true}));
 
   syncOrientation();
-  if (chapter.number !== 1) openPanel('intro');
+  if (chapter.index > 0 && chapters[chapter.index - 1].act !== chapter.act) openPanel('intro');
   return {
     blocked,
     canRender: () => landscape.matches && !document.hidden,

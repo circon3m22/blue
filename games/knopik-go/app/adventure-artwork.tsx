@@ -195,9 +195,9 @@ export class AdventureRenderer {
     const targetX = width>bounds.w?bounds.x+(bounds.w-width)/2:Math.max(bounds.x,Math.min(bounds.x+bounds.w-width,engine.player.x-width*.5));
     this.cameraY = snap || this.reducedMotion ? target : this.cameraY + (target - this.cameraY) * .16;
     this.cameraX = snap || this.reducedMotion ? targetX : this.cameraX+(targetX-this.cameraX)*.12;
-    const blast=engine.effects.pool.find(e=>e.active&&e.kind==="blast"&&e.radius>60&&e.age<.24),shake=getVisualAccessibility().cameraShake&&!this.reducedMotion&&engine.phase==="playing"&&blast?(1-blast.age/.24)*Math.min(6,blast.radius/25):0;
-    this.shakeX=Math.sin(engine.time*77)*shake;this.shakeY=Math.cos(engine.time*91)*shake;
-    setSvgAttribute(this.svg, "viewBox", `${(this.cameraX+Math.sin(engine.time*77)*shake).toFixed(2)} ${(this.cameraY+Math.cos(engine.time*91)*shake).toFixed(2)} ${width} ${this.worldHeight.toFixed(2)}`);
+    const blast=engine.effects.pool.find(e=>e.active&&e.kind==="blast"&&e.radius>60&&e.age<.24),shake=getVisualAccessibility().cameraShake&&!this.reducedMotion&&engine.phase==="playing"&&blast?(1-blast.age/.24)*Math.min(1.6,blast.radius/90):0;
+    this.shakeX=Math.sin(engine.time*28)*shake;this.shakeY=Math.cos(engine.time*34)*shake;
+    setSvgAttribute(this.svg, "viewBox", `${(this.cameraX+this.shakeX).toFixed(2)} ${(this.cameraY+this.shakeY).toFixed(2)} ${width} ${this.worldHeight.toFixed(2)}`);
     setSvgAttribute(this.player, "transform", `translate(${engine.player.x.toFixed(2)} ${projectAdventureY(engine.player.y).toFixed(2)})`);
     setSvgAttribute(this.playerBody, "transform", "translate(0 0)");
     const aimAngle=engine.area==="sewer"?firearmAim(engine).angle:engine.player.angle;
@@ -287,6 +287,6 @@ export class AdventureRenderer {
     this.eventLights.paint(engine,aimAngle,this.reducedMotion);
     if(this.actorLight.enabled)this.actorLight.paintAdventure(engine,aimAngle,this.reducedMotion,companion);
     if(this.air.enabled)this.air.paint(engine.time,{x:this.cameraX,y:this.cameraY,w:width,h:this.worldHeight},this.reducedMotion);
-    this.dungeon.paint(engine,{x:this.cameraX+Math.sin(engine.time*77)*shake,y:this.cameraY+Math.cos(engine.time*91)*shake,w:width,h:this.worldHeight},aimAngle);
+    this.dungeon.paint(engine,{x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight},aimAngle);
   }
 }

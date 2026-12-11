@@ -12,7 +12,8 @@ test("release versions match project and lockfile", () => {
   assert.equal(packageLock.version, GAME_VERSION);
   assert.equal(packageLock.packages[""].version, GAME_VERSION);
   assert.equal(RELEASES[0].version, GAME_VERSION);
-  assert.ok(serviceWorker.includes(`knopik-tap-release-${GAME_VERSION}`), "Refresh PWA cache for each release");
+  assert.ok(serviceWorker.includes('`knopik-tap-release:${BASE_PATH}:`'), "Scope the PWA cache to the current deployment path");
+  assert.ok(serviceWorker.includes('`${OWN_CACHE_PREFIX}' + GAME_VERSION + '`'), "Refresh PWA cache for each release");
 });
 
 test("release journal has distinct versions and concise notes", () => {
