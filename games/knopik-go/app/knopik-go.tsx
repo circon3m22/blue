@@ -2722,7 +2722,9 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     const settingsDialog=settingsOpen?<GameModal className={`modal-backdrop settings-backdrop pixel-game theme-${activeTheme}`} label="Настройки" onDismiss={() => setSettingsOpen(false)}>
           <div className="settings-page-layout">
           <section className="sheet settings-sheet go-settings-sheet" aria-label="Параметры игры">
-
+            <div className="desktop-settings-heading"><h2>Настройки</h2></div>
+            <div className="settings-workspace">
+            <div className="settings-profile-column">
             <div className="account-settings">
               <div className="account-summary">
                 <span className="account-avatar" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
@@ -2737,7 +2739,9 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             {!inGameSettings&&<button type="button" className="settings-action" onClick={()=>{getSound().unlock();setSettingsOpen(false);setCoopOpen(true);}}>Играть вдвоём <span>ОНЛАЙН</span></button>}
             <ExitGameButton className="settings-action"/>
             <OfflineDownloadStatus/>
-            <GamePreferences settings={settings} onChange={setSettings}/>
+            </div>
+            <div className="settings-preferences-column"><GamePreferences settings={settings} onChange={setSettings}/></div>
+            <div className="settings-extra-column">
             {account.isAdmin && (<details className="settings-fold admin-fold"><summary>Управление игрой <span>АДМИН</span></summary><section className="difficulty-panel">
                 <div className="difficulty-heading">
                   <div>
@@ -2828,6 +2832,8 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             <p className="settings-section-title">Статистика</p>
             <div className="stats-line"><span>ЛУЧШАЯ СЕРИЯ <strong>{stats.bestStreak}</strong></span><span>ТАПОВ <strong>{stats.totalTaps}</strong></span><span>УКУСОВ <strong>{stats.totalBites}</strong></span></div>
             {inGameSettings&&<button className="preferences-done" type="button" onClick={()=>setSettingsOpen(false)}>Вернуться к паузе</button>}
+            </div>
+            </div>
           </section>
           <BottomNavigation computer activeIndex={-1} onSelect={navigateSettings} />
           </div>
@@ -3022,6 +3028,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
       {shopOpen && (<GameModal className={`modal-backdrop shop-backdrop pixel-game theme-${activeTheme}`} label="Магазин" onDismiss={()=>selectNavigation(1)}>
           <div className="shop-page-layout">
           <section className="sheet shop-sheet" aria-labelledby="shop-title">
+            <div className="shop-toolbar">
             <div className="shop-hero-row">
               <div className="sheet-heading"><h2 id="shop-title">Магазин</h2></div>
               <ShopBalances vault={vaultCoins} aura={auraCoins}/>
@@ -3038,6 +3045,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
                 }}>{category === "clothes" ? "Одежда" : category === "skins" ? "Скины" : category === "themes" ? "ФОНЫ" : "Кейсы"}</button>)}
             </div>
 
+            </div>
             {shopMessage && <p className="purchase-message" role="status">{shopMessage}</p>}
 
             {shopCategory === "skins" && <div className="shop-skins-panel"><div className="shop-skins-intro"><strong>Скины Кнопика</strong><span>Один скин для тапалки, мира, Run и игры вдвоём</span></div><div className="shop-skins-grid">{(["classic",...PAID_KNOPIK_SKINS] as const).map(skin=>{const item=KNOPIK_SKINS[skin],owned=ownedSkins.includes(skin),selected=activeSkin===skin;return <article key={skin} className={`shop-skin-card skin-${skin} ${selected?"selected":""}`}><div className="shop-skin-art"><PixelDog skin={skin} ears/>{selected&&<small>ВЫБРАН</small>}</div><h3>{item.name}</h3><p>{item.copy}</p>{skin==="classic"&&<small className="shop-skin-free">Бесплатно · базовый скин</small>}<button type="button" className="shop-buy-button" disabled={selected||!owned&&auraCoins<item.price} onClick={()=>buyOrSelectSkin(skin)}>{selected?"Выбран":owned?"Надеть":<>Купить · {item.price} <AuraCoinArtwork/><span>AURA</span></>}</button>{!owned&&auraCoins<item.price&&<small className="shop-skin-shortfall">Нужно ещё {item.price-auraCoins} AURA</small>}</article>;})}</div></div>}

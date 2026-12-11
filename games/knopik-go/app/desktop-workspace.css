@@ -1,0 +1,210 @@
+/* Shared content structure. Mobile keeps the original single-column order. */
+.desktop-settings-heading{display:none}
+.settings-workspace,.settings-profile-column,.settings-preferences-column,.settings-extra-column{box-sizing:border-box;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px}
+.settings-workspace :is(.settings-profile-column,.settings-preferences-column,.settings-extra-column)>*{box-sizing:border-box;min-width:0;width:100%;max-width:none;margin-inline:0}
+.settings-workspace .game-preferences{min-width:0;margin:0}
+.settings-workspace .settings-section-title{margin-bottom:0}
+.shop-toolbar{display:grid;gap:12px;min-width:0}
+.shop-toolbar>.shop-hero-row,.shop-toolbar>.shop-categories{width:100%;min-width:0;margin:0;box-sizing:border-box}
+.shop-toolbar .shop-hero-row>.sheet-heading{min-width:0}
+.shop-toolbar .shop-categories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.shop-toolbar .shop-categories>button{min-width:0}
+
+/* Geometry is independent of pointer capability: only PC uses this workspace. */
+@media(min-width:761px){
+ :root body[data-desktop="true"]{
+  --game-nav-width:min(620px,calc(100vw - 48px));
+  --game-nav-height:64px;
+  --desktop-gutter:clamp(20px,3vw,48px);
+  --desktop-gap:clamp(16px,2vw,28px);
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell{
+  box-sizing:border-box;overflow-y:auto;overflow-x:hidden;
+  padding:clamp(16px,3vh,30px) var(--desktop-gutter);
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-motion-layer{
+  max-width:1240px;min-height:0;height:100%;
+  grid-template-columns:minmax(280px,360px) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) var(--game-nav-height);
+  gap:20px clamp(28px,5vw,80px);
+  align-items:center;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-motion-layer>.app-header{
+  grid-area:1/1;min-width:0;align-self:center;gap:18px;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-motion-layer>.game-stage{
+  grid-area:1/2;min-width:0;align-self:center;justify-self:center;
+  height:min(100%,660px);width:min(100%,680px);gap:12px;
+  grid-template-rows:minmax(0,1fr) auto;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-motion-layer>.bottom-bar{
+  grid-area:2/1/3/3;width:var(--game-nav-width);max-width:100%;
+  justify-self:center;align-self:end;margin:0;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .tap-center{
+  gap:8px;grid-template-rows:minmax(0,1fr) auto;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .dog-orbit{
+  width:min(440px,90cqw,94cqh);max-width:100%;aspect-ratio:1;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-data{
+  width:min(100%,440px);margin:0 auto;min-width:0;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-data>.vault-swipe{
+  width:100%;max-width:100%;box-sizing:border-box;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .top-bar{
+  grid-template-columns:minmax(0,1fr) auto;gap:8px;min-height:48px;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .top-bar>.brand-lockup{
+  width:min(100%,190px);min-width:0;
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell .tap-header-tools{gap:4px;min-width:0}
+ :root body[data-desktop="true"] .pixel-game.game-shell .tap-header-tools>button{flex:none;width:38px;min-width:38px;height:42px}
+ :root body[data-desktop="true"] .pixel-game.game-shell .tap-header-tools>button.tap-exit-game{width:auto;min-width:60px;padding-inline:8px}
+
+ /* The page owns one scroll region; content and dock share a stable center. */
+ :root body[data-desktop="true"] .game-native-dialog:is(.settings-backdrop,.shop-backdrop) :is(.settings-page-layout,.shop-page-layout){
+  box-sizing:border-box;width:100%;height:100%;min-height:0;gap:12px;
+  grid-template-rows:minmax(0,1fr) var(--game-nav-height);padding:16px var(--desktop-gutter) 16px;
+ }
+ :root body[data-desktop="true"] .game-native-dialog.settings-backdrop.pixel-game .settings-page-layout>.go-settings-sheet{
+  display:block;box-sizing:border-box;max-width:1180px;width:100%;height:100%;min-height:0;
+  margin:0 auto;padding:10px 12px 24px;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable;
+ }
+ :root body[data-desktop="true"] .settings-backdrop.pixel-game .settings-page-layout>.go-settings-sheet>*{
+  width:100%;max-width:none;margin:0;min-width:0;box-sizing:border-box;
+ }
+ :root body[data-desktop="true"] .desktop-settings-heading{display:block;padding:0 0 16px}
+ :root body[data-desktop="true"] .desktop-settings-heading h2{margin:0;font-size:30px;font-weight:400;line-height:1.2}
+ :root body[data-desktop="true"] .settings-workspace{
+  grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr);
+  grid-template-areas:"profile preferences" "extra preferences";
+  grid-template-rows:auto 1fr;gap:16px var(--desktop-gap);align-items:start;
+ }
+ :root body[data-desktop="true"] .settings-profile-column{grid-area:profile;gap:12px}
+ :root body[data-desktop="true"] .settings-extra-column{grid-area:extra;gap:12px}
+ :root body[data-desktop="true"] .settings-preferences-column{grid-area:preferences}
+ :root body[data-desktop="true"] .go-settings-sheet .game-preferences{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:14px;align-content:start;
+ }
+ :root body[data-desktop="true"] .go-settings-sheet .game-preferences>*{
+  grid-area:auto;width:100%;max-width:none;min-width:0;margin:0;
+ }
+ :root body[data-desktop="true"] .settings-backdrop.pixel-game .go-settings-sheet .graphics-settings{grid-area:auto;margin:0}
+ :root body[data-desktop="true"] .go-settings-sheet .graphics-preset-options{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px;
+ }
+ :root body[data-desktop="true"] .go-settings-sheet .account-settings{flex-wrap:wrap}
+ :root body[data-desktop="true"] .go-settings-sheet .account-summary{flex:1 1 190px}
+ :root body[data-desktop="true"] .go-settings-sheet .account-summary>div{min-width:0;overflow-wrap:anywhere}
+ :root body[data-desktop="true"] .go-settings-sheet .settings-sign-out{white-space:normal;max-width:100%}
+ :root body[data-desktop="true"] .go-settings-sheet .settings-action{position:static;justify-content:center;text-align:center;min-height:48px}
+ :root body[data-desktop="true"] .go-settings-sheet .preferences-done{position:static;bottom:auto}
+ :root body[data-desktop="true"] .go-settings-sheet .stats-line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ :root body[data-desktop="true"] .go-settings-sheet .stats-line>span{min-width:0;overflow-wrap:anywhere}
+ :root body[data-desktop="true"] .go-settings-sheet .settings-extra-column>.settings-fold{margin:0}
+ :root body[data-desktop="true"] .game-native-dialog.shop-backdrop.pixel-game .shop-page-layout>.shop-sheet{
+  display:block;box-sizing:border-box;width:100%;max-width:1360px;height:100%;min-height:0;
+  padding:0 12px 24px;margin:0 auto;border:0;border-radius:0;scrollbar-gutter:stable;
+ }
+ :root body[data-desktop="true"] .game-native-dialog.shop-backdrop.pixel-game .shop-page-layout>.shop-sheet>*{
+  box-sizing:border-box;width:100%;max-width:none;min-width:0;margin-inline:0;
+ }
+ :root body[data-desktop="true"] .shop-sheet>.shop-toolbar{
+  position:sticky;top:0;z-index:6;gap:14px;padding:8px 0 16px;background:#ece3ca;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-toolbar>.shop-hero-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,460px);align-items:center;gap:20px;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-hero-row>.sheet-heading{
+  display:flex;justify-content:flex-start;align-items:center;width:100%;margin:0;padding:0;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-balances{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-width:0;gap:10px;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-balance{
+  box-sizing:border-box;width:100%;min-width:0;max-width:none;display:grid;gap:4px;padding:9px 12px;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-balance-label{
+  min-width:0;display:flex;gap:7px;align-items:center;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-balance-label svg{flex:none;width:26px;height:26px}
+ :root body[data-desktop="true"] .shop-sheet .shop-balance-label small{white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.15}
+ :root body[data-desktop="true"] .shop-sheet .shop-balance strong{margin:0;font-size:clamp(12px,calc(100cqi / var(--balance-em)),24px)}
+ :root body[data-desktop="true"] .shop-sheet .shop-toolbar>.shop-categories{
+  position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:auto;
+  gap:6px;min-height:0;padding:4px;margin:0;align-items:stretch;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-categories>button{
+  grid-area:auto;min-width:0;width:100%;min-height:44px;white-space:normal;padding:8px;font-size:17px;
+ }
+ :root body[data-desktop="true"] .shop-sheet :is(.shop-product-grid,.theme-shop-grid,.shop-skins-grid){
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));
+  gap:16px;align-items:stretch;grid-auto-rows:auto;max-height:none;height:auto;margin:0;padding:0 0 8px;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-clothes-grid .shop-product-card{
+  box-sizing:border-box;display:grid;width:100%;min-width:0;max-width:none;height:auto;min-height:0;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:112px minmax(min-content,1fr) auto;
+  align-items:start;gap:12px;padding:14px;margin:0;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-clothes-grid .shop-product-card>:is(.hat-preview,.mohawk-preview,.go-clothing-art){
+  box-sizing:border-box;position:relative;grid-area:1/1;width:100%;height:112px;min-height:0;
+  margin:0;padding:8px;display:grid;place-items:center;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-clothes-grid .shop-product-card>:is(.hat-preview,.mohawk-preview,.go-clothing-art)>.pixel-art{width:min(100%,112px);height:96px}
+ :root body[data-desktop="true"] .shop-sheet .shop-clothes-grid .shop-product-card>.food-copy{
+  grid-area:2/1;align-self:start;width:100%;height:auto;min-height:0;max-height:none;overflow:visible;margin:0;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-product-card .food-copy h3{min-height:0;font-size:20px!important;line-height:1.2}
+ :root body[data-desktop="true"] .shop-sheet .shop-product-card .food-copy p{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+ :root body[data-desktop="true"] .shop-sheet .shop-clothes-grid .clothing-actions{
+  grid-area:3/1;display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));grid-template-rows:auto;min-height:0;gap:8px;width:100%;margin:0;align-self:end;
+ }
+ :root body[data-desktop="true"] .shop-sheet .shop-clothes-grid .clothing-actions>button{
+  min-width:0;width:100%;height:auto;min-height:48px;white-space:normal;overflow-wrap:anywhere;line-height:1.2;padding:8px;font-size:14px;
+ }
+ :root body[data-desktop="true"] .shop-sheet .case-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+ :root body[data-desktop="true"] .shop-sheet .case-card{min-width:0;max-width:none;height:auto}
+ :root body[data-desktop="true"] .shop-sheet :is(.shop-skin-card,.theme-shop-card){min-width:0;max-width:none}
+ :root body[data-desktop="true"] .shop-sheet :is(.shop-skin-card,.theme-shop-card) button{white-space:normal;overflow-wrap:anywhere}
+
+ /* Arcade gallery, room panels, and world overlays retain their controls and scroll locally. */
+ :root body[data-desktop="true"] .arcade-library .arcade-library-page{box-sizing:border-box;min-width:0;max-width:1360px;gap:16px;padding:16px var(--desktop-gutter) 0}
+ :root body[data-desktop="true"] .arcade-library .arcade-library-content{min-height:0;min-width:0;overflow:auto;scrollbar-gutter:stable}
+ :root body[data-desktop="true"] .arcade-library .arcade-library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px}
+ :root body[data-desktop="true"] .arcade-library .arcade-game-page{min-width:0;max-width:1100px;gap:16px 32px}
+ :root body[data-desktop="true"] .arcade-library .arcade-game-page>*{min-width:0}
+ :root body[data-desktop="true"] .game-native-dialog.home-room-modal{box-sizing:border-box;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto}
+ :root body[data-desktop="true"] .home-room-content{min-width:0;min-height:0;overflow:auto}
+ :root body[data-desktop="true"] .home-room-modal .armory-rack{grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr))}
+ :root body[data-desktop="true"] .pixel-game .coop-entry{min-width:0;gap:24px}
+ :root body[data-desktop="true"] .pixel-game .coop-entry>*{min-width:0}
+ :root .game-native-dialog.adventure-game.pixel-game.is-desktop :is(.adventure-overlay,.neighborhood-overlay){box-sizing:border-box;overflow-y:auto;align-items:safe center}
+ :root .game-native-dialog.adventure-game.pixel-game.is-desktop :is(.adventure-pause-card,.neighborhood-pause-card){box-sizing:border-box;width:min(100%,480px);max-height:100%;overflow:auto}
+ :root .game-native-dialog.adventure-game.pixel-game.is-desktop .world-map-card>*{min-width:0;min-height:0}
+ :root body[data-desktop="true"] .pixel-game :is(.mini-game-panel,.memory-game-content,.brainrot-cabinet,.casino-cabinet,.lime-game-content,.pitbull-cabinet){
+  box-sizing:border-box;max-width:1240px;min-width:0;gap:16px clamp(20px,3vw,40px);margin-inline:auto;
+ }
+ :root body[data-desktop="true"] .pixel-game :is(.mini-game-panel,.memory-game-content,.brainrot-cabinet,.casino-cabinet,.lime-game-content,.pitbull-cabinet)>*{min-width:0}
+}
+@media(min-width:761px) and (max-width:1050px){
+ :root body[data-desktop="true"] .settings-workspace{grid-template-columns:minmax(240px,.85fr) minmax(0,1.15fr);gap:12px}
+ :root body[data-desktop="true"] .shop-sheet .shop-toolbar>.shop-hero-row{grid-template-columns:minmax(0,1fr) minmax(260px,380px);gap:12px}
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-motion-layer{grid-template-columns:minmax(250px,320px) minmax(0,1fr);gap:14px 24px}
+ :root body[data-desktop="true"] .pixel-game.game-shell .top-bar{grid-template-columns:minmax(0,1fr) auto;gap:5px}
+}
+@media(min-width:761px) and (max-height:680px){
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-motion-layer{min-height:490px}
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-motion-layer>.app-header{gap:10px}
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-motion-layer>.game-stage{gap:6px}
+ :root body[data-desktop="true"] .pixel-game.game-shell .tap-center{gap:4px}
+ :root body[data-desktop="true"] .game-native-dialog:is(.settings-backdrop,.shop-backdrop) :is(.settings-page-layout,.shop-page-layout){padding-block:8px;gap:8px}
+ :root body[data-desktop="true"] .pixel-game :is(.mini-game-panel,.memory-game-content,.brainrot-cabinet,.casino-cabinet,.lime-game-content,.pitbull-cabinet){overflow-y:auto;gap:10px 20px;padding:12px}
+}
+@media(max-width:760px){
+ :root body[data-desktop="true"] .settings-workspace{grid-template-columns:minmax(0,1fr)}
+ :root body[data-desktop="true"] .go-settings-sheet .game-preferences{grid-template-columns:minmax(0,1fr)}
+ :root body[data-desktop="true"] .go-settings-sheet .graphics-settings{grid-area:auto}
+ :root body[data-desktop="true"] .pixel-game.game-shell .game-motion-layer{height:auto;min-height:100%;grid-template-rows:auto minmax(300px,1fr) auto}
+}
