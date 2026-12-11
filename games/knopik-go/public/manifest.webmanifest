@@ -1,0 +1,32 @@
+{
+  "name": "Knopik GO",
+  "short_name": "Knopik GO",
+  "description": "Тапай по Кнопику. У каждого напитка своя игра.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3e7cf",
+  "theme_color": "#f3e7cf",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "go-button-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "go-button-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "go-button-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

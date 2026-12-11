@@ -1,0 +1,8 @@
+/_site/
+node_modules/
+.env*
+!.env.example
+*.tsbuildinfo
+/games/knopik-tap/.openai/
+/games/knopik-tap/output/
+/games/knopik-tap/chatgpt-connection-test.txt

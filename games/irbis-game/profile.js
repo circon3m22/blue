@@ -1,0 +1,108 @@
+"use strict";
+
+window.createIrbisProfile = () => {
+  const progressKey="irbis.base.level.v1.";
+  const settingsKey="irbis.settings.v1";
+  const walletKey="irbis.coins.v1";
+  const rewardLimit=3;
+  const rewardCaps={base:15,lite:15,hard:20};
+  const defaults={music:100,effects:100,transitions:true,refraction:true,proclick:true};
+  const clamp=value=>Math.max(0,Math.min(100,Math.round(value)));
+  const read=(key)=>{
+    try {return window.localStorage.getItem(key);} catch {return null;}
+  };
+  const write=(key,value)=>{
+    try {window.localStorage.setItem(key,value);return true;} catch {return false;}
+  };
+  function parseSettings(raw) {
+    let value;
+    try {value=JSON.parse(raw);} catch {return {...defaults};}
+    if(!value || typeof value!=="object")return {...defaults};
+    return {
+      music:Number.isFinite(value.music)?clamp(value.music):defaults.music,
+      effects:Number.isFinite(value.effects)?clamp(value.effects):defaults.effects,
+      transitions:typeof value.transitions==="boolean"?value.transitions:defaults.transitions,
+      refraction:typeof value.refraction==="boolean"?value.refraction:defaults.refraction,
+      proclick:typeof value.proclick==="boolean"?value.proclick:defaults.proclick
+    };
+  }
+  const validLevel=value=>Number.isInteger(value) && value>=1 && value<=25;
+  let wallet={},walletInMemory=false;
+  function coinBalance(){
+    if(!walletInMemory){
+      try {wallet=JSON.parse(read(walletKey))??{};}
+      catch {wallet={};}
+      if(typeof wallet!=="object" || Array.isArray(wallet))wallet={};
+    }
+    let balance=0;
+    for(const [mode,cap] of Object.entries(rewardCaps)){
+      for(let level=1;level<=25;level++){
+        const rewards=wallet[mode]?.[level];
+        if(Array.isArray(rewards)){
+          for(const amount of rewards.slice(0,rewardLimit)){
+            if(Number.isInteger(amount) && amount>0 && amount<=cap)balance+=amount;
+          }
+        }
+      }
+    }
+    return balance;
+  }
+  function earnCoins(mode,level,amount){
+    const cap=rewardCaps[mode];
+    if(!Object.hasOwn(rewardCaps,mode) || !validLevel(level) || !Number.isInteger(amount) || amount<1 || amount>cap){
+      return Promise.resolve(0);
+    }
+    const deposit=()=>{
+      coinBalance();
+      const history=wallet[mode]?.[level];
+      const rewards=Array.isArray(history)?history.filter(value=>Number.isInteger(value) && value>0 && value<=cap):[];
+      if(rewards.length>=rewardLimit)return 0;
+      wallet[mode]={...wallet[mode],[level]:[...rewards,amount]};
+      if(!walletInMemory && !write(walletKey,JSON.stringify(wallet)))walletInMemory=true;
+      return amount;
+    };
+    const locks=window.navigator?.locks;
+    return locks?locks.request(walletKey,deposit).catch(deposit):Promise.resolve(deposit());
+  }
+  const params=()=>new URLSearchParams(window.location?.hash.slice(1)??"");
+  const fromUrl=Number(params().get("level"));
+  let unlocked=validLevel(fromUrl)?fromUrl:1;
+  let settings=parseSettings(read(settingsKey));
+  function refresh() {
+    for(let n=25;n>unlocked;n--){
+      if(read(progressKey+n)==="1"){
+        unlocked=n;
+        break;
+      }
+    }
+    return unlocked;
+  }
+  function preserveUrl(level) {
+    if(!window.location)return;
+    const hash=params();
+    hash.set("level",String(level));
+    try {window.history.replaceState(null,"","#"+hash);}
+    catch {window.location.hash=hash.toString();}
+  }
+  function reach(level) {
+    if(!validLevel(level) || level<=refresh())return unlocked;
+    unlocked=level;
+    if(!write(progressKey+level,"1"))preserveUrl(level);
+    return unlocked;
+  }
+  if(unlocked>1)write(progressKey+unlocked,"1");
+  refresh();
+  return {
+    unlocked:refresh,
+    reach,
+    complete(){return write(progressKey+"complete","1");},
+    completed:()=>read(progressKey+"complete")==="1",
+    coinBalance,earnCoins,
+    settings:()=>settings,
+    update(name,value){
+      settings=parseSettings(JSON.stringify({...settings,[name]:value}));
+      write(settingsKey,JSON.stringify(settings));
+      return settings;
+    }
+  };
+};

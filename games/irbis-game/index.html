@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ирбис Игра 3.1.2 BETA. Проведи курсор по коридору и не задень стены и препятствия.">
+  <title>Ирбис Игра 3.1.2 BETA</title>
+  <link rel="stylesheet" href="game.css">
+  <script defer src="slides.js"></script>
+  <script defer src="timeline.js"></script>
+  <script defer src="shield.js"></script>
+  <script defer src="slide-type.js"></script>
+  <script defer src="profile.js"></script>
+  <script defer src="shell.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main id="game" aria-label="Ирбис Игра 3.1.2 BETA" data-mode="base">
+    <section id="launcher" class="menu-screen" aria-label="Главное меню Ирбис Игры">
+      <div class="menu-frame launcher-art">
+        <div class="launcher-background" aria-hidden="true">
+          <img src="assets/home-base.png" alt="">
+          <img src="assets/home-hard.png" class="home-hard" alt="">
+          <img src="assets/home-lite.png" class="home-lite" alt="">
+        </div>
+        <span class="mode-knob" aria-hidden="true"></span>
+        <div id="game-mode" role="group" aria-label="Режим игры">
+          <button type="button" data-mode="hard" aria-pressed="false"><span>HARD</span></button>
+          <button type="button" data-mode="base" aria-pressed="true"><span>BASE</span></button>
+          <button type="button" data-mode="lite" aria-pressed="false"><span>LITE</span></button>
+        </div>
+        <button id="play" class="launcher-button" type="button">Играть</button>
+        <button id="open-settings" class="launcher-button" type="button">Настройки</button>
+        <button id="exit-game" class="launcher-button" type="button">Выйти</button>
+        <span class="game-version" aria-label="Версия 3.1.2">3.1.2</span>
+      </div>
+    </section>
+    <section id="levels" class="menu-screen" aria-labelledby="levels-title" hidden>
+      <div class="menu-frame levels-frame">
+        <button class="menu-back go-home" type="button" aria-label="Главное меню"></button>
+        <button id="achievements" type="button" aria-label="Блу коины и достижения">
+          <img src="assets/blue-coin-frog.png" alt="">
+          <span id="coin-count">0</span>
+        </button>
+        <h2 id="levels-title" tabindex="-1">BASE РЕЖИМ</h2>
+        <div id="level-grid" aria-label="Выбор уровня"></div>
+        <button id="continue" class="small-button" type="button" hidden>Продолжить</button>
+      </div>
+    </section>
+    <section id="settings" class="menu-screen" data-tab="sound" aria-labelledby="settings-title" hidden>
+      <div class="menu-frame settings-frame">
+        <button class="menu-back go-home" type="button" aria-label="Назад"></button>
+        <h2 id="settings-title" class="sr-only" tabindex="-1">Настройки</h2>
+        <div class="settings-tabs" role="group" aria-label="Разделы настроек">
+          <button id="settings-sound-tab" type="button" aria-controls="settings-sound" aria-pressed="true" aria-label="Звук" title="Звук"></button>
+          <button id="settings-display-tab" type="button" aria-controls="settings-display" aria-pressed="false" aria-label="Экран" title="Экран"></button>
+        </div>
+        <div class="settings-layout" id="settings-sound">
+          <section class="settings-card" aria-labelledby="sound-heading">
+            <h3 id="sound-heading">Музыка</h3>
+            <div class="slider-setting">
+              <output id="music-value" for="music-volume">100%</output>
+              <input id="music-volume" type="range" min="0" max="100" step="5" aria-labelledby="sound-heading">
+            </div>
+          </section>
+          <section class="settings-card" aria-labelledby="effects-heading">
+            <h3 id="effects-heading">Звуки игры</h3>
+            <div class="slider-setting">
+              <output id="effects-value" for="effects-volume">100%</output>
+              <input id="effects-volume" type="range" min="0" max="100" step="5" aria-labelledby="effects-heading">
+            </div>
+          </section>
+        </div>
+        <div class="settings-layout" id="settings-display" hidden>
+          <section class="settings-card" aria-labelledby="display-heading">
+            <h3 id="display-heading">Графика</h3>
+            <label class="toggle-setting"><input id="transitions-setting" type="checkbox" role="switch"><span>Плавные переходы</span></label>
+            <label class="toggle-setting"><input id="refraction-setting" type="checkbox" role="switch"><span>Преломление при Ctrl</span></label>
+            <label class="toggle-setting" title="При выключении проверяется весь путь курсора между двумя точками.">
+              <input id="proclick-setting" type="checkbox" role="switch" aria-describedby="proclick-description"><span>Проклик</span>
+            </label>
+            <span id="proclick-description" class="sr-only">При выключении рывок через препятствие приводит к проигрышу. В HARD путь курсора проверяется всегда.</span>
+          </section>
+          <section class="settings-card" aria-labelledby="fullscreen-heading">
+            <h3 id="fullscreen-heading">Экран</h3>
+            <button id="fullscreen" class="small-button" type="button">Включить полный экран</button>
+            <p id="fullscreen-status" class="setting-note" role="status" hidden></p>
+          </section>
+        </div>
+      </div>
+    </section>
+    <div id="viewport" hidden></div>
+    <div class="coin-overlay" aria-hidden="true">
+      <div id="coin-reward" hidden>
+        <span id="coin-reward-emblem"><img src="assets/blue-coin-frog.png" alt=""></span>
+        <span class="coin-reward-label"><strong id="coin-reward-amount"></strong><small>Блу коины</small></span>
+      </div>
+    </div>
+    <div id="coin-announcement" class="sr-only" role="status"></div>
+    <button id="sound" type="button" aria-pressed="false" title="Включить звук" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Zm12 0 5 6m0-6-5 6"/></svg>
+      <span>Включить звук</span>
+    </button>
+    <section id="ending" class="menu-screen" hidden>
+      <div class="launcher-content">
+        <h2 id="ending-title" tabindex="-1"></h2>
+        <p id="ending-note"></p>
+        <button id="retry-hard" class="menu-button primary" type="button">Начать с первого уровня</button>
+        <button class="menu-button go-home" type="button">Главное меню</button>
+      </div>
+    </section>
+    <noscript>Для запуска игры включите JavaScript в браузере.</noscript>
+  </main>
+</body>
+</html>

@@ -1,0 +1,13 @@
+/* Centered wallet hierarchy beneath the portrait; full values stay accessible. */
+:root .pixel-game.game-shell .tap-center>.tap-balances{align-self:center;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;width:100%;min-width:0;margin:0;padding:0;box-sizing:border-box;text-align:center;color:var(--tap-ink,#493625);background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.pixel-game.game-shell .tap-balances>.tap-balance{container-type:inline-size;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:8px;padding:0;box-sizing:border-box;border:0}
+.tap-balances .tap-balance-label{grid-column:1;justify-self:end;display:flex;align-items:center;min-height:0;min-width:0}
+.tap-balances .tap-balance-label>svg{display:block;width:24px;height:24px;flex:none;filter:none;animation:none}
+.tap-balances .tap-balance-label>small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tap-balances .tap-balance>strong{grid-column:2;display:block;width:auto;min-width:0;font-size:clamp(8px,calc((100cqw - 64px) / var(--balance-em)),40px);font-weight:400;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;color:inherit;text-shadow:0 1px var(--tap-outline)}
+.tap-balances .tap-balance-kc{min-height:44px}
+.pixel-game.game-shell .tap-balances>.tap-balance-aura{min-height:22px;gap:5px}
+.tap-balances .tap-balance-aura .tap-balance-label>svg{width:16px;height:16px}
+.tap-balances .tap-balance-aura>strong{font-size:clamp(8px,calc((100cqw - 48px) / var(--balance-em)),18px)}
+.tap-balances .balance-earned{animation:wallet-earned 240ms ease-out}
+@media(prefers-reduced-motion:reduce){.tap-balances .balance-earned{animation:none}}

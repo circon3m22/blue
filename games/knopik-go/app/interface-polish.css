@@ -1,0 +1,16 @@
+/* The avatar fills the available stage, with clearance for its blue shield. */
+.game-shell.pixel-game .game-stage { padding-block-end:4px; }
+.game-shell.pixel-game .dog-stage { padding-block-end:4px; }
+.game-shell.pixel-game .dog-orbit { width:min(430px,100cqw,100cqh); height:auto; aspect-ratio:1; }
+.currency-coin { display:inline-block; vertical-align:middle; flex:none; image-rendering:pixelated; }
+.pixel-game .aura-coin-art { animation:none; filter:none; }
+.pixel-game .shop-sheet .shop-hero-row { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:stretch; }
+.pixel-game .shop-sheet .shop-hero-row .sheet-heading { margin:0; padding:0; min-height:0; }
+.shop-balances { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; min-width:0; }
+.shop-balance { container-type:inline-size; min-width:0; padding:10px 12px; border:2px solid #725738; background:#f0dfb8; color:#493625; box-shadow:inset 0 2px #fff1ce,inset 0 -3px #cdb385; }
+.shop-balance-label { display:flex; align-items:center; gap:7px; min-height:28px; }
+.shop-balance-label svg { width:28px; height:28px; }
+.shop-balance-label small { font-size:12px; line-height:1; }
+.shop-balance strong { display:block; min-width:0; margin-top:4px; font-size:18px; font-size:min(26px,calc(100cqi / var(--balance-em))); font-weight:400; line-height:1.15; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.shop-balance-aura { border-color:#77578b; background:#e6d8ee; color:#56366f; box-shadow:inset 0 2px #f8edff,inset 0 -3px #c5add3; }
+@media(max-width:350px) { .shop-balance { padding:8px; }.shop-balance-label { gap:5px; }.shop-balance-label small { font-size:11px; } }

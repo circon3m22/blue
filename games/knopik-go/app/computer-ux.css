@@ -1,0 +1,25 @@
+/* Segmented pixel armor: fixed outline, transparent center and quiet energy cells. */
+.pixel-game .dog-button.has-vita-shield::before{display:none!important;content:none!important}
+.pixel-game .dog-button.has-vita-shield .vita-shield-ring{
+ display:grid!important;place-items:center!important;position:absolute!important;z-index:3!important;
+ inset:-3.2%!important;border:0!important;border-radius:0!important;
+ pointer-events:none!important;opacity:1!important;transform:none!important;
+ background:none!important;-webkit-mask:none!important;mask:none!important;
+ box-shadow:none!important;filter:none!important;animation:none!important;
+}
+.pixel-game .dog-button.has-vita-shield .vita-shield-ring::after{display:none!important;content:none!important}
+.pixel-game .dog-button.has-vita-shield .vita-shield-ring .pixel-shield-border{display:block;width:100%;height:100%;overflow:visible;image-rendering:pixelated}
+.pixel-game .dog-button.has-vita-shield .vita-shield-ring .shield-pixel-body{animation:shield-pixel-tone 4.8s steps(4,end) infinite}
+.pixel-game .dog-button.has-vita-shield .vita-shield-ring .shield-pixel-glint{animation:shield-pixel-glint 4.8s steps(4,end) infinite}
+.pixel-game .dog-button.has-vita-shield .vita-shield-ring .shield-panel:nth-child(2n) :is(.shield-pixel-body,.shield-pixel-glint){animation-delay:-2.4s}
+.pixel-game .dog-button.has-vita-shield .portrait-surface{background:#e4eee1;border:0!important;box-shadow:none!important}
+@keyframes shield-pixel-tone{0%,100%{opacity:.8}50%{opacity:1}}
+@keyframes shield-pixel-glint{0%,100%{opacity:.55}50%{opacity:1}}
+.computer-exit{display:grid;place-items:center;width:52px;height:46px;flex:none;padding:8px;background:transparent;color:#171719;border:0;box-shadow:none;cursor:pointer;touch-action:manipulation}
+.computer-exit svg{display:block;width:25px;height:25px;image-rendering:pixelated}
+.computer-exit:active{transform:scale(.94)}
+.computer-exit:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.pixel-game .vita-shield-ring :is(.shield-pixel-body,.shield-pixel-glint){animation:none!important}}
+
+/* Apartment controls use the SAME bottom safe-area clearance as dungeon combat. */
+.adventure-game .adventure-layout.is-apartment .adventure-controls{padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}

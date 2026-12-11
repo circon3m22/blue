@@ -1,0 +1,63 @@
+name: BLUE Launcher for GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blue-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAGES: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            games/knopik-tap/package-lock.json
+            games/knopik-go/package-lock.json
+      - name: Build Knopik Tap and Knopik GO
+        shell: bash
+        run: |
+          for game in knopik-tap knopik-go; do
+            (
+              cd "games/$game"
+              export NEXT_PUBLIC_BASE_PATH="/${GITHUB_REPOSITORY#*/}/games/$game"
+              export NEXT_PUBLIC_SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io${NEXT_PUBLIC_BASE_PATH}"
+              npm ci
+              npm run build:pages
+            ) || exit
+          done
+      - name: Assemble site
+        run: node scripts/assemble-pages.mjs
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish BLUE Launcher
+        id: deployment
+        uses: actions/deploy-pages@v4

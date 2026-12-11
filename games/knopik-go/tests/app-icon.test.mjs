@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import sharp from 'sharp';
+test('installed icons use the red pixel GO button, opaque exports and a padded maskable variant',async()=>{
+ const svg=await readFile(new URL('../public/go-icon.svg',import.meta.url),'utf8');assert.ok(svg.includes('data-app-icon-lettermark="GO"'));assert.ok(svg.includes('data-app-icon-button="pixel-red"'));assert.ok(!svg.includes('data-weapon-art'));assert.ok(svg.includes('#8e473d'));assert.doesNotMatch(svg,/<(?:image|filter|linearGradient|radialGradient)\b/);
+ for(const[file,size]of[['go-button-512.png',512],['go-button-192.png',192],['go-button-apple-touch.png',180],['go-button-maskable-512.png',512]]){const {data,info}=await sharp(await readFile(new URL('../public/'+file,import.meta.url))).ensureAlpha().raw().toBuffer({resolveWithObject:true});assert.equal(info.width,size);assert.equal(info.height,size);for(let i=3;i<data.length;i+=4)assert.equal(data[i],255);}
+ const manifest=JSON.parse(await readFile(new URL('../public/manifest.webmanifest',import.meta.url),'utf8'));assert.ok(manifest.icons.filter(i=>i.purpose==='any').every(i=>i.src.includes('go-button-')));assert.equal(manifest.icons.filter(i=>i.purpose==='maskable').length,1);
+ // All foreground pixels must fit Android's guaranteed 80%-diameter safe circle.
+ const {data}=await sharp(await readFile(new URL('../public/go-button-maskable-512.png',import.meta.url))).removeAlpha().raw().toBuffer({resolveWithObject:true}),background=new Set(['8e473d']);
+ for(let y=0;y<512;y++)for(let x=0;x<512;x++){const at=(y*512+x)*3,color=Buffer.from(data.subarray(at,at+3)).toString('hex');if(!background.has(color))assert.ok(Math.hypot(x+.5-256,y+.5-256)<=204.8,`Unsafe foreground at ${x},${y}`);}
+});

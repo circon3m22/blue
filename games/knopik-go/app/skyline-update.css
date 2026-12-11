@@ -1,0 +1,60 @@
+/* SKYLINE: theme tokens propagate through native dialogs and computer portals. */
+:root{--sky-paper:255 241 209;--sky-ink:#493b32;--sky-accent:#867052;--sky-dark:31 49 62;--sky-edge:#8d826e;--sky-glass:none}
+:root[data-knopik-theme="classic"]{--sky-paper:246 236 209;--sky-accent:#657e70;--sky-dark:43 65 60;--sky-edge:#a69c7b}
+:root[data-knopik-theme="soda"]{--sky-paper:220 242 251;--sky-ink:#274d69;--sky-accent:#598cae;--sky-dark:35 65 88;--sky-edge:#8fb9d0}
+:root[data-knopik-theme="mint"]{--sky-paper:227 240 224;--sky-ink:#345c50;--sky-accent:#689989;--sky-dark:33 65 58;--sky-edge:#9ebaa4}
+:root[data-knopik-theme="night"]{--sky-paper:203 215 230;--sky-ink:#263c57;--sky-accent:#879fc4;--sky-dark:26 42 66;--sky-edge:#8e9bb2}
+:root[data-knopik-theme="bath"]{--sky-paper:242 222 188;--sky-ink:#614834;--sky-accent:#aa815a;--sky-dark:66 54 46;--sky-edge:#b79a72}
+:root[data-knopik-theme="emerald"]{--sky-paper:219 231 191;--sky-ink:#285045;--sky-accent:#83ae8a;--sky-dark:24 58 46;--sky-edge:#99ad7b}
+:root[data-knopik-theme="skyline"]{--sky-paper:225 247 252;--sky-ink:#315875;--sky-accent:#58a9d0;--sky-dark:29 63 91;--sky-edge:#9ccfe4}
+:root[data-knopik-theme="observatory"]{--sky-paper:214 225 241;--sky-ink:#293e61;--sky-accent:#bea66d;--sky-dark:22 37 65;--sky-edge:#98a8c1}
+.pixel-game:is(.game-shell,.shop-backdrop,.settings-backdrop){--ui-paper:rgb(var(--sky-paper));--ui-ink:var(--sky-ink);--ui-border:var(--sky-edge)}
+.skyline-tempo-tint{position:absolute;inset:0;background:#488bd62b;pointer-events:none;transition:opacity 500ms}
+.pixel-game.game-shell .app-header{padding-block:8px 6px;background:rgb(var(--sky-paper));color:var(--sky-ink);border-bottom:1px solid var(--sky-edge)}
+.pixel-game.game-shell .top-bar{min-height:32px;gap:8px}
+.pixel-game.game-shell .tap-quick-actions{margin-block:6px;gap:6px}
+.pixel-game.game-shell .tap-quick-actions>.tap-quick-button{min-height:40px;padding:5px 9px;border-width:1px;box-shadow:0 2px rgb(var(--sky-dark)/.18);background:rgb(var(--sky-paper));color:var(--sky-ink)}
+.pixel-game.game-shell .tap-quick-icon{width:24px;height:24px}
+.pixel-game.game-shell .tap-quick-title{font-size:20px;line-height:1}
+.pixel-game.game-shell .main-quick-buffs{gap:5px;padding-block:3px}
+.pixel-game :is(.shop-panel,.shop-tabs,.computer-desktop,.computer-window,.home-room-panel){border-color:var(--sky-edge);background:rgb(var(--sky-paper));color:var(--sky-ink)}
+.pixel-game :is(.shop-item,.theme-card,.preferences-section,.settings-fold){border-color:var(--sky-edge)}
+.pixel-game .preferences-graphics[data-options="5"]{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px}
+.pixel-game .preferences-graphics[data-options="5"]>button:last-child{grid-column:2/4}
+.pixel-game .preferences-graphics strong{white-space:normal;font-size:16px!important}
+/* Medium keeps the fast path: no compositing filters, extra lighting or scenery blur. */
+:root:is([data-knopik-graphics="low"],[data-knopik-graphics="medium"]) .pixel-game :is(button,section,header,footer,aside,nav,article,div){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:root:is([data-knopik-graphics="low"],[data-knopik-graphics="medium"]) :is(.adventure-scene,.neighborhood-scene) [filter]{filter:none!important}
+:root[data-knopik-graphics="medium"] :is([data-world-lighting],[data-premium-world],.theme-decor .pixel-star,.theme-decor .pixel-steam){animation:none!important}
+:root[data-knopik-graphics="medium"] :is(.adventure-viewport,.neighborhood-viewport,.runner-viewport)::after{display:none!important}
+:root[data-knopik-graphics="medium"] .pixel-game :is(.pixel-potion,.cosmetic-artwork,.case-artwork){filter:none!important}
+/* Glass is cosmetic; scene grid rows, viewBox, camera and control sizes are untouched. */
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]){--sky-glass:blur(12px) saturate(115%)}
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game :is(.adventure-hud,.coop-hud,.adventure-controls,.runner-hud-card,.runner-pause,.shop-panel,.shop-tabs,.home-room-panel,.adventure-card,.arcade-library-header,.arcade-library-footer){background:rgb(var(--sky-paper)/.78)!important;color:var(--sky-ink);backdrop-filter:var(--sky-glass)!important;-webkit-backdrop-filter:var(--sky-glass)!important;border-color:var(--sky-edge);box-shadow:inset 0 1px #ffffff65,0 3px 10px #11284015}
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game :is(button,input,select):not(:is(.dog-button,.portrait-button,.mine-tile,.memory-pad,.matcha-pad,.tea-tile,.arcade-rules-link,.arcade-library-rule-link)){backdrop-filter:blur(7px) saturate(110%);-webkit-backdrop-filter:blur(7px) saturate(110%)}
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game :is(.shop-tabs>button){background:rgb(var(--sky-paper)/.72)!important}
+:root[data-knopik-graphics="ultra"] :is(.casino-stage,.runner-viewport){box-shadow:inset 0 1px 2px #e4fcff99,inset 0 -20px 45px #0a254d26,0 10px 24px #1639601c!important}
+.runner-buff-speed{min-width:108px;gap:4px!important}.runner-buff-speed[data-effect="boost"]{color:#b5f5df;background:#174b47e6}.runner-buff-speed[data-effect="slow"]{color:#ffe3a4;background:#654b31e6}.runner-buff-speed[data-effect="slow"]>svg{rotate:180deg}
+.runner-buff-speed>span{font-size:14px!important;white-space:nowrap}
+.runner-quality-extreme .runner-viewport::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,#d9f5ff22,transparent 48%,#5b8cc319);box-shadow:inset 0 0 65px #133d6333}
+.arcade-economy-rule{font-size:15px;line-height:1.25;opacity:.85}
+@media(max-width:350px){.pixel-game.game-shell .tap-quick-title{font-size:17px}.runner-buff-speed{min-width:95px}}
+@media(prefers-reduced-motion:reduce){.skyline-tempo-tint{transition:none}}
+.pixel-game:is(.shop-backdrop,.settings-backdrop){--settings-ink:var(--sky-ink);--settings-panel:rgb(var(--sky-paper));--settings-line:var(--sky-edge);--settings-inset:rgb(var(--sky-paper))}
+.pixel-game:is(.shop-backdrop,.settings-backdrop) :is(.shop-sheet){background:rgb(var(--sky-paper));color:var(--sky-ink);border-color:var(--sky-edge)}
+.pixel-game .shop-categories>button{border-color:var(--sky-edge);color:var(--sky-ink);background:rgb(var(--sky-paper))}
+.pixel-game .shop-categories>button.active{background:var(--sky-accent);color:var(--sky-ink);box-shadow:inset 0 -3px rgb(var(--sky-dark)/.3)}
+.pixel-game.game-shell .app-header :is(.account-identity,.computer-exit){color:var(--sky-ink)}
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game :is(.shop-sheet,.shop-categories,.shop-categories>button){background:rgb(var(--sky-paper)/.78)!important;backdrop-filter:var(--sky-glass);-webkit-backdrop-filter:var(--sky-glass)}
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game :is(.runner-hud-card,.runner-pause){background:rgb(var(--sky-dark)/.76)!important;color:#edf8f9}
+@media(prefers-reduced-transparency:reduce){:root .pixel-game :is(.app-header,.adventure-hud,.coop-hud,.adventure-controls,.shop-sheet){background:rgb(var(--sky-paper))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+:root[data-knopik-graphics="medium"] :is(.adventure-viewport,.neighborhood-viewport,.runner-viewport)::before{display:none!important}
+:root[data-knopik-graphics="medium"] .pixel-game :is(.pixel-art,.portrait-surface,.cosmetic-artwork,.pixel-potion){filter:none!important}
+.skin-glacier .shop-skin-art{background:#abd8eb}
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game :is(.shop-buy-button,.adventure-primary,.runner-primary,.casino-primary,.drink-game-primary,.brainrot-primary){background:rgb(var(--sky-dark)/.82)!important;color:#edfaff!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:var(--sky-edge)}
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game :is(.adventure-secondary,.runner-secondary,.casino-secondary,.casino-header,.casino-footer,.brainrot-readout,.drink-game-header){background:rgb(var(--sky-paper)/.8)!important;color:var(--sky-ink);backdrop-filter:var(--sky-glass);-webkit-backdrop-filter:var(--sky-glass)}
+.pixel-game :is(.theme-shop-card,.shop-product-card){border-color:var(--sky-edge);padding:10px;box-shadow:0 2px rgb(var(--sky-dark)/.14)}
+
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game :is(.casino-header,.drink-game-header) :is(small,strong,h1,h2){color:var(--sky-ink)}
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game .brainrot-readout>span{background:rgb(var(--sky-dark)/.8);color:#edfaff}
+:root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .pixel-game .brainrot-readout strong{color:#edfaff}

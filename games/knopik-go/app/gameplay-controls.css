@@ -1,0 +1,15 @@
+/* Menus and container shells never receive global glass. Drawn controls use
+   their own independent span for quality-gated backdrop sampling. */
+:root .game-native-dialog.adventure-game.pixel-game,
+:root .game-native-dialog.adventure-game.pixel-game :is(button,input,select,section,header,footer,aside,nav,article,div){
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+:root .adventure-game.pixel-game .adventure-layout .adventure-card{
+ background:#f6edda!important;color:#343041!important;
+}
+:root .adventure-game.pixel-game .adventure-layout .adventure-card button{
+ background:#e6d7bb!important;color:#343041!important;
+}
+:root .adventure-game.pixel-game .adventure-layout .adventure-card .adventure-primary{
+ background:#3d7164!important;color:#fff1d1!important;
+}
