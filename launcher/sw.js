@@ -33,7 +33,10 @@ async function installed(id, verify = true) {
   const name = packName(id);
   if (!await caches.has(name)) return false;
   const cache = await caches.open(name);
-  return Boolean(await cache.match(marker)) && (!verify || (await cache.keys()).length === packs[id].entries.length + 1);
+  if (!await cache.match(marker)) return false;
+  if (!verify) return true;
+  const keys = new Set((await cache.keys()).map(key => typeof key === 'string' ? key : key.url));
+  return keys.has(marker) && packs[id].entries.every(([path]) => keys.has(urlFor(path)));
 }
 
 // A complete old release remains playable offline until its replacement is verified.
@@ -71,6 +74,22 @@ async function matches(response, size, hash) {
   return actual === hash;
 }
 
+async function verifyPack(cache, entries, notify) {
+  let checked = 0;
+  let next = 0;
+  notify({ type: 'progress', bytes: 0, phase: 'verify' });
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    while (next < entries.length) {
+      const [path, size, hash] = entries[next++];
+      if (!await matches(await cache.match(urlFor(path)), size, hash)) {
+        throw new Error('Проверка файлов не пройдена: ' + decodeURIComponent(path.split('/').at(-1)));
+      }
+      checked += size;
+      notify({ type: 'progress', bytes: checked, phase: 'verify' });
+    }
+  }));
+}
+
 async function download(id, notify) {
   if (await installed(id)) return;
   const previous = await availablePack(id);
@@ -99,7 +118,7 @@ async function download(id, notify) {
         }
         await cache.put(url, response);
         bytes += size;
-        notify({ type: 'progress', bytes });
+        notify({ type: 'progress', bytes, phase: 'download' });
       } catch (failure) {
         error = failure;
       }
@@ -110,12 +129,20 @@ async function download(id, notify) {
     if (error.name === 'QuotaExceededError') throw new Error('В браузере не хватает места для игры.');
     throw error;
   }
-  // Do not change the files of a game that was opened while downloading.
-  if (previous && await gameIsOpen(id)) {
+  // Read every file back from storage before committing the new release.
+  try {
+    await verifyPack(cache, entries, notify);
+    // Do not change the files of a game that was opened while downloading.
+    if (previous && await gameIsOpen(id)) {
+      await caches.delete(name);
+      return;
+    }
+    await cache.put(marker, new Response('ready'));
+    if (!await installed(id)) throw new Error('Не все файлы игры сохранены.');
+  } catch (failure) {
     await caches.delete(name);
-    return;
+    throw failure;
   }
-  await cache.put(marker, new Response('ready'));
   for (const key of await caches.keys()) {
     if (key.startsWith(packPrefix(id)) && key !== name) await caches.delete(key);
   }

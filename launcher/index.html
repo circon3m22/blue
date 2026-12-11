@@ -331,7 +331,7 @@ const bg=q('#bg'),stage=q('#stage'),main=q('#main'),cap=q('#cap'),dots=q('#dots'
 let i=2,calm=false,S={anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,glow:true,snd:false,pass:false,pro:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('bluelauncher')||'{}'))}catch(e){}
 let last,user=null,authReady=false;
-const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=new Map();
+const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Set();
 
 const artworkPath=g=>'assets/library/'+g.art;
 stage.innerHTML=G.map((g,k)=>{
@@ -401,14 +401,16 @@ function syncFocus(){
 function resetPlay(){
   const {id}=G[i], build=builds[id], downloading=installing.has(id);
   const percent=downloading?Math.min(99,Math.floor(installing.get(id)*100/build.bytes)):0;
-  play.disabled=!build||downloading||!authReady||Boolean(user&&!hasAccess(id));
+  play.disabled=!build||downloading||launching.has(id)||!authReady||Boolean(user&&!hasAccess(id));
   lbl.textContent=!build?'Недоступно':!authReady?'Проверяем профиль…':!user?'Войти':!hasAccess(id)?
-    'Закрытый доступ':downloading?`${updates.has(id)?'Обновляем':'Скачиваем'} ${percent}%`:installed.has(id)?'Играть':'Установить';
+    'Закрытый доступ':downloading?(checkingFiles.has(id)?'Проверяем файлы…':`${updates.has(id)?'Обновляем':'Скачиваем'} ${percent}%`):
+    launching.has(id)?'Проверяем…':updates.has(id)?'Обновить':installed.has(id)?'Играть':'Установить';
   q('#install-progress').hidden=!downloading;
   q('#install-progress').value=percent;
   q('#install-feedback').textContent=installErrors.get(id)||
-    (downloading&&updates.has(id)?'Обновление файлов · сохранения не затрагиваются':
-    updates.has(id)&&!downloading?'Доступно обновление · старая версия доступна без сети':
+    (downloading&&checkingFiles.has(id)?'Проверка всех файлов по контрольным суммам SHA-256':
+    downloading&&updates.has(id)?'Обновление файлов · сохранения не затрагиваются':
+    updates.has(id)&&!downloading?'Доступно обновление · нажмите «Обновить»':
     user&&build&&!downloading&&!installed.has(id)&&hasAccess(id)?
       `${(build.bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ для установки`:'');
 }
@@ -431,8 +433,10 @@ function renderCont(){
   const g=user&&G.find(game=>game.id===last&&installed.has(game.id)&&hasAccess(game.id));
   q('#cont').hidden=!g;
   if(!g)return;
-  q('#cont').disabled=installing.has(g.id);
-  q('#cont').querySelector('small').textContent=installing.has(g.id)?'Обновляем…':'Продолжить';
+  q('#cont').disabled=installing.has(g.id)||launching.has(g.id);
+  const continueLabel=installing.has(g.id)?(checkingFiles.has(g.id)?'Проверяем файлы…':'Обновляем…'):updates.has(g.id)?'Обновить':'Продолжить';
+  q('#cont').querySelector('small').textContent=continueLabel;
+  q('#cont').setAttribute('aria-label',continueLabel+' · '+g.n);
   q('#cont').style.setProperty('--c',g.c);q('#cMono').textContent=g.m;q('#cName').textContent=g.n;
   setArtwork(q('#cArt'),g);
 }
@@ -466,17 +470,22 @@ async function downloadGame(id){
   installErrors.delete(id);
   refreshLibrary();
   try{
-    const status=await BluePlatform.request('install',id,bytes=>{
+    const status=await BluePlatform.request('install',id,(bytes,phase)=>{
       installing.set(id,bytes);
+      if(phase==='verify')checkingFiles.add(id);
       if(G[i].id===id)resetPlay();
+      if(last===id)renderCont();
     });
     applyStatus(id,status);
-    return status.installed;
+    if(!status.installed||status.updateAvailable){
+      installErrors.set(id,'Обновление не завершено. Закройте игру в других вкладках и повторите.');
+      return false;
+    }
+    return true;
   }catch(error){
-    installErrors.set(id,installed.has(id)?
-      'Обновление пока недоступно · можно играть в сохранённую версию.':error.message);
+    installErrors.set(id,error.message+' Повторите попытку. Сохранения не затронуты.');
     return false;
-  }finally{installing.delete(id);refreshLibrary()}
+  }finally{installing.delete(id);checkingFiles.delete(id);refreshLibrary()}
 }
 let syncing;
 function syncInstalled(){
@@ -484,15 +493,14 @@ function syncInstalled(){
   if(syncing)return syncing;
   syncing=(async()=>{
     await Promise.all(Object.keys(builds).map(async id=>{
-      if(installing.has(id))return;
-      try{applyStatus(id,await BluePlatform.request('status',id))}catch{}
+      if(installing.has(id)||launching.has(id))return;
+      try{
+        const status=await BluePlatform.request('status',id);
+        if(!installing.has(id)&&!launching.has(id))applyStatus(id,status);
+      }catch{}
     }));
     refreshLibrary();
-    // Update only installed games, sequentially to limit network/storage load.
-    for(const id of updates){
-      if(!navigator.onLine||!user)break;
-      if(hasAccess(id)&&!installing.has(id))await downloadGame(id);
-    }
+    // Checking for updates never starts an installation.
   })().finally(()=>{syncing=undefined});
   return syncing;
 }
@@ -502,26 +510,30 @@ async function checkUpdates(){
   await syncInstalled();
 }
 async function launch(id){
-  if(!builds[id]||installing.has(id)||!authReady)return;
+  if(!builds[id]||installing.has(id)||launching.has(id)||!authReady)return;
   if(!user){openDrawer('acc');return}
   if(!hasAccess(id))return;
   installErrors.delete(id);
-  void BluePlatform.checkForUpdates();
+  launching.add(id);
+  refreshLibrary();
   try{
+    await BluePlatform.checkForUpdates();
     const status=await BluePlatform.request('status',id);
     applyStatus(id,status);
-    if(installing.has(id))return;
-    if(!status.installed){
+    if(!user||!hasAccess(id))return;
+    if(!status.installed||status.updateAvailable){
+      if(!navigator.onLine){
+        installErrors.set(id,'Для скачивания файлов нужен интернет.');
+        return;
+      }
       await downloadGame(id);
-      return;
+      return; // After verification, show Play. Never launch automatically.
     }
-    if(status.updateAvailable&&navigator.onLine)await downloadGame(id);
-    if(!installed.has(id)||!user||!hasAccess(id))return;
     last=id;
     localStorage.setItem('bluelauncher.lastGame.'+user.id,id);
-    renderCont();
     location.assign(`./games/${id}/`);
-  }catch(error){installErrors.set(id,error.message);refreshLibrary()}
+  }catch(error){installErrors.set(id,error.message)}
+  finally{launching.delete(id);refreshLibrary()}
 }
 play.onclick=()=>launch(G[i].id);
 q('#back').onclick=closeDetail;

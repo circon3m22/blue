@@ -74,7 +74,7 @@
       channel.port1.onmessage = ({ data }) => {
         if (data.type === 'progress') {
           timeoutUnlessProgress();
-          callback?.(data.bytes);
+          callback?.(data.bytes, data.phase);
         } else if (data.type === 'error') {
           fail(data.message);
         } else if (data.type === 'status') {
