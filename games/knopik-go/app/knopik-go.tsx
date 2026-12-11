@@ -53,7 +53,7 @@ import { BUFF_CATALOG, buffStockLimit, emptyBuffStock, purchaseShelfBuff } from 
 import { LIME_MAX_SCORE, MEMORY_ROUNDS, BRAINROT_KINDS, createBrainrotInventory, createBrainrotStats, isBrainrotKind, commitDrinkRound, settleDrinkRound, type DrinkGameKind, type DrinkRoundLedger } from "./drink-game-engine";
 import { GameModal } from "./game-modal";
 import {resolveSkillWager,skillWagerPayout} from "./skill-wager-engine";
-import { GameSettingsAccess } from "./game-settings-access";
+import { GameSettingsAccess, ExitGameButton } from "./game-settings-access";
 import {graphicsModes,setGraphicsQuality,setVisualFpsLimit} from "./graphics-quality";
 import {setFrameRatePosition,setFrameRateVisible} from "./frame-rate-visibility";
 import { GamePreferences } from "./game-preferences";
@@ -2735,7 +2735,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
               <button className="settings-sign-out" type="button" disabled={accountPending} onClick={() => void signOutAccount()}>Выйти из аккаунта</button>
             </div>
             {!inGameSettings&&<button type="button" className="settings-action" onClick={()=>{getSound().unlock();setSettingsOpen(false);setCoopOpen(true);}}>Играть вдвоём <span>ОНЛАЙН</span></button>}
-            {process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"&&<button type="button" className="settings-action" onClick={()=>window.location.replace((window as Window & { BLUE_PLATFORM_HOME?: string }).BLUE_PLATFORM_HOME ?? (process.env.NEXT_PUBLIC_BASE_PATH ?? "/blue/games/knopik-go").replace(/\/games\/knopik-go\/?$/, "") + "/")}>Выйти</button>}
+            <ExitGameButton className="settings-action"/>
             <OfflineDownloadStatus/>
             <GamePreferences settings={settings} onChange={setSettings}/>
             {account.isAdmin && (<details className="settings-fold admin-fold"><summary>Управление игрой <span>АДМИН</span></summary><section className="difficulty-panel">
@@ -2882,7 +2882,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
       <div className="game-motion-layer">
       <header className="app-header">
         <div className="top-bar">
-          <div className="tap-header-tools"><button type="button" className="computer-exit" aria-label={computerOpen?"Выйти из компьютера":"Открыть мир"} onClick={computerOpen?leaveComputer:()=>selectNavigation(2)}><svg viewBox="0 0 12 12" aria-hidden="true" shapeRendering="crispEdges"><path d="M2 2h2v1H2Zm6 0h2v1H8ZM3 3h2v1H3Zm4 0h2v1H7ZM4 4h4v1H4Zm1 1h2v2H5ZM4 7h4v1H4ZM3 8h2v1H3Zm4 0h2v1H7ZM2 9h2v1H2Zm6 0h2v1H8Z" fill="currentColor"/></svg></button><button type="button" className="tap-settings-button" aria-label="Настройки и аккаунт" onClick={()=>{setShopOpen(false);setSettingsOpen(true);}}><NavigationArtwork kind="settings"/></button></div>
+          <div className="tap-header-tools"><button type="button" className="computer-exit" aria-label={computerOpen?"Выйти из компьютера":"Открыть мир"} onClick={computerOpen?leaveComputer:()=>selectNavigation(2)}><svg viewBox="0 0 12 12" aria-hidden="true" shapeRendering="crispEdges"><path d="M2 2h2v1H2Zm6 0h2v1H8ZM3 3h2v1H3Zm4 0h2v1H7ZM4 4h4v1H4Zm1 1h2v2H5ZM4 7h4v1H4ZM3 8h2v1H3Zm4 0h2v1H7ZM2 9h2v1H2Zm6 0h2v1H8Z" fill="currentColor"/></svg></button><button type="button" className="tap-settings-button" aria-label="Настройки и аккаунт" onClick={()=>{setShopOpen(false);setSettingsOpen(true);}}><NavigationArtwork kind="settings"/></button><ExitGameButton className="tap-exit-game"/></div>
           <div className="wordmark brand-lockup" aria-label="Knopik GO">{<PixelLogo />}</div>
         </div>
         {!riskMode && <div className="tap-quick-actions">

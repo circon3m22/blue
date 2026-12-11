@@ -99,3 +99,12 @@
 .vault-deposit-rain>strong>small{display:block;margin-top:7px;font-size:12px;letter-spacing:2px}
 @keyframes vault-deposit-amount{0%,100%{opacity:0;transform:translateY(7px)}18%,76%{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.vault-deposit-rain>strong{animation:none}}
+
+/* A readable text exit alongside the computer and settings controls. */
+:root .pixel-game.game-shell .tap-header-tools>button.tap-exit-game,
+:root body[data-desktop="true"] .pixel-game.game-shell .tap-header-tools>button.tap-exit-game{
+ width:auto;min-width:64px;max-width:none;padding:0 10px;white-space:nowrap;font-size:17px;line-height:1;
+ border-color:var(--menu-line);background:var(--menu-inset)!important;
+}
+.pixel-game.game-shell .tap-header-tools>button.tap-exit-game:hover{background:rgb(var(--menu-card-rgb))!important}
+@media(max-width:350px){.pixel-game.game-shell .tap-header-tools{gap:4px}:root .pixel-game.game-shell .tap-header-tools>button.tap-exit-game{min-width:54px;padding-inline:5px;font-size:15px}}

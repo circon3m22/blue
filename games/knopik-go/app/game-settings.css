@@ -150,3 +150,12 @@
   width:min(100%,720px);margin-inline:auto;
  }
 }
+
+/* Keep the extra pause action reachable even on short screens. */
+.adventure-game .adventure-pause-card,.neighborhood-game .neighborhood-pause-card{max-height:100%;overflow-y:auto;box-sizing:border-box}
+.pixel-game .runner-game .runner-pause-screen:has(.exit-game-button){overflow-y:auto;justify-content:safe center}
+.pixel-game .runner-game .runner-pause-screen:has(.exit-game-button)>*{flex-shrink:0}
+@media(max-height:560px){
+ .adventure-game .adventure-pause-card>button,.neighborhood-game .neighborhood-pause-card>button,.pixel-game .runner-game .runner-pause-screen>button{min-height:44px;padding-block:6px}
+ .pixel-game .runner-game .runner-pause-screen:has(.exit-game-button){gap:6px;padding-block:10px}
+}

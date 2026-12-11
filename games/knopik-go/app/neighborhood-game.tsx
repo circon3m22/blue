@@ -12,7 +12,7 @@ import {observeJoystickRelease} from "./joystick-release";
 import { GameUiIcon } from "./game-ui-icon";
 import { AdventureDodgeButton } from "./adventure-dodge-button";
 import { GameModal } from "./game-modal";
-import { PauseSettingsButton, useGameSettingsAccess } from "./game-settings-access";
+import { ExitGameButton, PauseSettingsButton, useGameSettingsAccess } from "./game-settings-access";
 import { NeighborhoodEngine, type NeighborhoodView } from "./neighborhood-engine";
 import { NeighborhoodScene, NeighborhoodRenderer } from "./neighborhood-artwork";
 import { DistrictAtlas } from "./neighborhood-map-art";
@@ -95,7 +95,7 @@ export function NeighborhoodGame(props:Props){
         {journalOpen&&<div className="neighborhood-overlay"><NeighborhoodJournal missions={view.missions} badgeQuest={view.badgeQuest} onBadge={()=>{clear();engineRef.current?.trackBadge();engineRef.current?.closeDialogue();closeJournal();}} onClose={closeJournal} onTrack={id=>{clear();engineRef.current?.trackMission(id);engineRef.current?.closeDialogue();closeJournal();}}/></div>}
         {view.harvestNotice&&<div className="neighborhood-harvest-notice" role="status">{view.harvestNotice}</div>}
         {view.photoSerial>0&&<div key={view.photoSerial} className="neighborhood-photo-flash" aria-hidden="true"/>}
-        {view.paused&&!mapOpen&&!journalOpen&&!props.suspended&&<div className="neighborhood-overlay" data-world-menu-overlay=""><section className="neighborhood-card neighborhood-pause-card"><small>{night?"ГОРОД СПИТ":"МОЖНО НЕ СПЕШИТЬ"}</small><h2>Переведи дух</h2><button type="button" className="neighborhood-primary" autoFocus onClick={resume}>Продолжить прогулку</button><PauseSettingsButton/><button type="button" onClick={openMap}>Карта района</button><button type="button" onClick={openJournal}>Задания квартала</button><button type="button" onClick={()=>{clear();props.onHome();}}>Вернуться в квартиру</button></section></div>}
+        {view.paused&&!mapOpen&&!journalOpen&&!props.suspended&&<div className="neighborhood-overlay" data-world-menu-overlay=""><section className="neighborhood-card neighborhood-pause-card"><small>{night?"ГОРОД СПИТ":"МОЖНО НЕ СПЕШИТЬ"}</small><h2>Переведи дух</h2><button type="button" className="neighborhood-primary" autoFocus onClick={resume}>Продолжить прогулку</button><PauseSettingsButton/><button type="button" onClick={openMap}>Карта района</button><button type="button" onClick={openJournal}>Задания квартала</button><button type="button" onClick={()=>{clear();props.onHome();}}>Вернуться в квартиру</button><ExitGameButton/></section></div>}
       </div>
       {desktop&&<DesktopControlGuide aim={false}/>}
       <footer aria-hidden={disabled||undefined} inert={disabled} className="adventure-controls neighborhood-controls" aria-label="Управление Кнопиком">
