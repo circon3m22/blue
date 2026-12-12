@@ -3,7 +3,13 @@
 const $ = id => document.getElementById(id);
 const arena = $("arena");
 const ctx = arena.getContext("2d");
-const W = arena.width, H = arena.height, T = 20, COLS = 24, ROWS = 14;
+const T = 20, BASE_COLS = 24, BASE_ROWS = 14;
+const STEALTH_LEVELS = 3;
+const KNIFE = 3;
+const KNIFE_RANGE = 24;
+const HALF_CONE = .64;
+let frameView = {x:0,y:0,w:arena.width,h:arena.height};
+let pointer = null, askedFullscreen = false;
 const TAU = Math.PI * 2;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const weaponRequirements = [0, 2, 5];
@@ -46,7 +52,25 @@ characters.addEventListener("load",()=>{ posterArt(); if(mode==="play")render();
 characters.src = "art/characters.png";
 
 const gunFrames = new Map();
+function knifeArt(g,x,y,angle,s){
+  const turn=(Math.round(angle/TAU*16)+16)%16, key="knife:"+turn;
+  if(!gunFrames.has(key)){
+    const art=document.createElement("canvas");
+    art.width=art.height=44;
+    const c=art.getContext("2d"), a=turn*TAU/16, dx=Math.cos(a),dy=Math.sin(a);
+    const dot=(d,w,color)=>box(c,22+dx*d-dy*w,22+dy*d+dx*w,1,1,color);
+    for(let d=-3;d<9;d++){
+      const width=d===8?0:d>0?2:1;
+      for(let w=-width;w<=width;w++)dot(d,w, Math.abs(w)===width||d===-3?"#171b22":d<1?"#96552e":w<0?"#deddd1":"#919ca1");
+    }
+    for(let w=-2;w<=2;w++)dot(0,w,"#26303a");
+    dot(7,0,"#fff4d1");
+    gunFrames.set(key,art);
+  }
+  g.drawImage(gunFrames.get(key),Math.round(x)-22*s,Math.round(y)-22*s,44*s,44*s);
+}
 function gunArt(g,x,y,angle,hero,weapon,s){
+  if(weapon===KNIFE){knifeArt(g,x,y,angle,s);return;}
   const turn=(Math.round(angle/TAU*16)+16)%16;
   const key=`${hero}:${weapon}:${turn}`;
   if(!gunFrames.has(key)){
@@ -285,7 +309,7 @@ const dodgeButton = $("touch-dodge");
 const deepestClear = () => MAPS.reduce((last, _, i) => Number.isFinite(saved[i]) ? i + 1 : last, 0);
 const weaponAvailable = (index, progress = deepestClear()) => progress >= weaponRequirements[index];
 function selectWeapon(index) {
-  if (mode !== "play" || world.resident || !weaponAvailable(index)) return;
+  if (mode !== "play" || world.resident || world.stealth || !weaponAvailable(index)) return;
   selected = index;
   syncHud();
 }
@@ -308,13 +332,49 @@ const length=(x,y)=>Math.hypot(x,y);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const facing=(x,y)=>Math.abs(x)>Math.abs(y)?(x>0?0:2):(y>0?1:3);
-const cell=(x,y)=>Math.floor(y/T)*COLS+Math.floor(x/T);
+const cell=(x,y)=>Math.floor(y/T)*world.cols+Math.floor(x/T);
+const bounds=(cols,rows)=>[[0,0,cols,1],[0,rows-1,cols,1],[0,1,1,rows-2],[cols-1,1,1,rows-2]];
+function dimensions(def){
+  const cols=def.cols??BASE_COLS,rows=def.rows??BASE_ROWS;
+  return {cols,rows,width:cols*T,height:rows*T};
+}
+function viewFor(world,w,h){
+  const axis=(p,visible,total,before=0,after=0)=>{
+    const usable=Math.max(1,visible-before-after);
+    return Math.round(usable>=total?(total-usable)/2-before:
+      clamp(p-usable/2-before,-before,total-visible+after));
+  };
+  const top=Math.min(32,h*.15),bottom=Math.min(w<h?56:33,h*.24);
+  return {x:axis(world.player.x,w,world.width),y:axis(world.player.y,h,world.height,top,bottom),w,h};
+}
+function viewportPixels(w,h){
+  const zoom=clamp(Math.min(w,h)/320,1.35,4);
+  return [Math.max(1,Math.round(w/zoom)),Math.max(1,Math.round(h/zoom))];
+}
+function sizeArena(){
+  const {width,height}=arena.getBoundingClientRect();
+  if(!width||!height)return;
+  const [w,h]=viewportPixels(width,height);
+  if(arena.width!==w||arena.height!==h){arena.width=w;arena.height=h;}
+  if(world&&mode!=="menu"){frameView=viewFor(world,w,h);render();}
+}
+function toWorld(point,view){
+  return {x:view.x+point.u*view.w,y:view.y+point.v*view.h};
+}
+function requestPlayFullscreen(){
+  if(askedFullscreen||document.fullscreenElement)return;
+  askedFullscreen=true;
+  const root=document.documentElement;
+  if(!root.requestFullscreen||!document.fullscreenEnabled)return;
+  try { Promise.resolve(root.requestFullscreen({navigationUI:"hide"})).catch(()=>{}); }
+  catch { /* The game already fills the viewport. */ }
+}
 const pos=(x,y)=>({x:x*T+T/2,y:y*T+T/2});
 function eachTile([x,y,w,h],fn) {
   for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)fn(i,j);
 }
 function wallAt(x,y) {
-  return x<0 || y<0 || x>=W || y>=H || world.grid[cell(x,y)]!==0;
+  return x<0 || y<0 || x>=world.width || y>=world.height || world.grid[cell(x,y)]!==0;
 }
 function collision(x,y,r=5) {
   return wallAt(x-r,y-r)||wallAt(x+r,y-r)||wallAt(x-r,y+r)||wallAt(x+r,y+r);
@@ -334,33 +394,39 @@ function visible(source,target,withBarrels=true) {
 function pathTo(x,y,target) {
   const start=cell(x,y), end=cell(target.x,target.y);
   if(start===end)return target;
-  const previous=new Int16Array(COLS*ROWS).fill(-1);
-  const queue=[start];
+  if(world.grid[start]!==0||world.grid[end]!==0)return null;
+  const {cols,rows}=world;
+  const previous=new Int32Array(cols*rows).fill(-1);
+  const queue=new Int32Array(cols*rows);
+  queue[0]=start;
+  let count=1;
   previous[start]=start;
-  for(let i=0;i<queue.length;i++){
+  for(let i=0;i<count;i++){
     const current=queue[i];
     if(current===end){
       let step=end;
       while(previous[step]!==start)step=previous[step];
-      return pos(step%COLS,Math.floor(step/COLS));
+      return pos(step%cols,Math.floor(step/cols));
     }
-    for(const delta of [1,-1,COLS,-COLS]){
+    for(const delta of [1,-1,cols,-cols]){
+      if(delta===1&&current%cols===cols-1||delta===-1&&current%cols===0)continue;
       const n=current+delta;
       if(world.grid[n]===0&&previous[n]===-1){
         previous[n]=current;
-        queue.push(n);
+        queue[count++]=n;
       }
     }
   }
   return null;
 }
 function createMap(def) {
+  const {cols,rows,width,height}=dimensions(def);
   const backdrop=document.createElement("canvas");
-  backdrop.width=W; backdrop.height=H;
+  backdrop.width=width; backdrop.height=height;
   const g=backdrop.getContext("2d");
   const [tile,lit,dark,rim,edge,orange]=COLORS[def.palette];
-  box(g,0,0,W,H,def.palette===0?"#74534d":"#454144");
-  eachTile([0,0,COLS,ROWS],(x,y)=>{
+  box(g,0,0,width,height,def.palette===0?"#74534d":"#454144");
+  eachTile([0,0,cols,rows],(x,y)=>{
     const xx=x*T,yy=y*T,n=noise(x,y);
     const checkered=def.palette===3&&(x+y)%2===0;
     box(g,xx,yy,19,19,checkered||n<.17?dark:n>.66?lit:tile);
@@ -389,7 +455,7 @@ function createMap(def) {
       box(g,x-8+i*4,y+6,2,2,orange);
     }
   }
-  def.walls.concat([[0,0,COLS,1],[0,ROWS-1,COLS,1],[0,1,1,ROWS-2],[COLS-1,1,1,ROWS-2]]).forEach(([x,y,w,h])=>{
+  def.walls.concat(bounds(cols,rows)).forEach(([x,y,w,h])=>{
     const xx=x*T,yy=y*T,ww=w*T,hh=h*T;
     box(g,xx+3,yy+5,ww,hh,"#191b20a8");
     box(g,xx,yy,ww,hh,"#25292b");
@@ -438,15 +504,17 @@ function loadLevel(index) {
   loadScene(MAPS[index]);
 }
 function loadScene(def) {
-  const inHouse=!!def.resident;
-  selected=0;
+  const inHouse=!!def.resident,stealth=!inHouse&&level<STEALTH_LEVELS;
+  const dims=dimensions(def);
+  selected=stealth?KNIFE:0;
   mode="play";
   resetInput();
-  mouse=null;
-  const grid=new Uint8Array(COLS*ROWS);
-  const solid=[...def.walls,...def.props,[0,0,COLS,1],[0,ROWS-1,COLS,1],[0,1,1,ROWS-2],[COLS-1,1,1,ROWS-2]];
-  solid.forEach(shape=>eachTile(shape,(x,y)=>grid[y*COLS+x]=1));
+  pointer=mouse=null;
+  const grid=new Uint8Array(dims.cols*dims.rows);
+  const solid=[...def.walls,...def.props,...bounds(dims.cols,dims.rows)];
+  solid.forEach(shape=>eachTile(shape,(x,y)=>grid[y*dims.cols+x]=1));
   world={
+    ...dims, stealth, slash:0, slashAngle:0,
     dodgeTime:0, dodgeCooldown:0, dodgeVector:[0,0],
     grid, def, backdrop:createMap(def), exit:pos(...def.exit), resident:inHouse?pos(...def.resident):null, time:0, cooldown:0, flash:0, shake:0, hurt:0,
     player:{...pos(...def.start),dir:3,hp:3,walk:0},
@@ -460,19 +528,21 @@ function loadScene(def) {
   $("game").hidden=false;
   document.body.classList.add("playing");
   document.body.classList.toggle("in-house",inHouse);
+  document.body.classList.toggle("stealth",stealth);
   $("level-no").hidden=inHouse;
   $("weapons").hidden=inHouse;
   $("health").hidden=inHouse;
   $("level-no").textContent=String(level+1).padStart(2,"0")+"/"+MAPS.length;
   $("level-name").textContent=def.name;
-  $("touch-action").textContent=inHouse?"Действие":"Огонь";
+  $("touch-action").textContent=inHouse?"Действие":stealth?"Удар":"Огонь";
   dodgeButton.hidden=inHouse;
   dodgeButton.disabled=false;
   $("notice").textContent="";
-  arena.setAttribute("aria-label",inHouse?"Дом. Подойди к Снюсоеду и нажми E, чтобы поговорить.":"Вид сверху. WASD или стрелки — движение, мышь или пробел — огонь.");
+  arena.setAttribute("aria-label",inHouse?"Дом. Подойди к Снюсоеду и нажми E, чтобы поговорить.":stealth?"WASD или стрелки. Подкрадись сзади вне сектора обзора. Нож: щелчок или пробел.":"WASD или стрелки — движение. Щелчок или пробел — огонь.");
   if(inHouse)updateHousePrompt();
   else syncHud();
   arena.focus();
+  sizeArena();
   render();
 }
 function syncHud(){
@@ -481,11 +551,12 @@ function syncHud(){
   $("health").setAttribute("aria-label","Здоровье: "+world.player.hp+" из 3");
   const progress = deepestClear();
   weaponButtons.forEach((button, i) => {
-    const unlocked = weaponAvailable(i, progress);
+    const unlocked = world.stealth?i===0:weaponAvailable(i,progress);
+    button.hidden=world.stealth&&i>0;
     button.disabled = !unlocked;
-    button.setAttribute("aria-pressed", String(unlocked && i === selected));
-    button.querySelector("span").textContent = weaponNames[i];
-    button.title = unlocked ? weaponNames[i] : `${weaponNames[i]} откроется после уровня ${weaponRequirements[i]}`;
+    button.setAttribute("aria-pressed", String(unlocked && (world.stealth||i === selected)));
+    button.querySelector("span").textContent = world.stealth?"Нож":weaponNames[i];
+    button.title = world.stealth?"Подкрадись сзади. Удар: щелчок или пробел.":unlocked ? weaponNames[i] : `${weaponNames[i]} откроется после уровня ${weaponRequirements[i]}`;
   });
 }
 function houseTarget() {
@@ -553,7 +624,34 @@ function alertEnemy(e,target){
   e.target={x:target.x,y:target.y};
   e.search=3.1;
 }
-function fire(){
+function knifeTarget(player,enemies,aim,hasLine){
+  let target=null,nearest=KNIFE_RANGE;
+  for(const guard of enemies){
+    if(guard.hp<=0||guard.seesPlayer)continue;
+    const dx=guard.x-player.x,dy=guard.y-player.y,dist=Math.hypot(dx,dy);
+    if(dist<2||dist>nearest)continue;
+    const at=Math.atan2(dy,dx);
+    if(Math.abs(angleDiff(at,aim))>1.0)continue;
+    const behind=Math.abs(angleDiff(at+Math.PI,guard.dir*Math.PI/2))>=Math.PI*.61;
+    if(!behind||!hasLine(player,guard))continue;
+    nearest=dist;
+    target=guard;
+  }
+  return target;
+}
+function knifeAim(p){
+  return mouse&&length(mouse.x-p.x,mouse.y-p.y)>4?Math.atan2(mouse.y-p.y,mouse.x-p.x):p.dir*Math.PI/2;
+}
+function swingKnife(){
+  const p=world.player,a=knifeAim(p);
+  const target=knifeTarget(p,world.enemies,a,visible);
+  p.dir=facing(Math.cos(a),Math.sin(a));
+  world.slash=.16;world.slashAngle=a;
+  world.cooldown=world.cooldownMax=.43;
+  if(target)damageDog(target,target.hp);
+}
+function attack(){
+  if(world.stealth){swingKnife();return;}
   const p=world.player, gun=GUNS[selected], a=shotAngle(p);
   p.dir=facing(Math.cos(a),Math.sin(a));
   world.cooldown=gun.delay;
@@ -626,11 +724,13 @@ function moveActor(a,dx,dy) {
   if(d>.001){a.walk+=d;a.stepFrameUntil=world.time+.11;}
   return d;
 }
+function guardRange(scene,stage){return scene.stealth?86+stage*5:101+stage*3;}
 function enemyTick(e,dt){
   if(e.hp<=0)return;
   e.hit=Math.max(0,(e.hit||0)-dt);
   const p=world.player, dx=p.x-e.x,dy=p.y-e.y,d=length(dx,dy),a=Math.atan2(dy,dx);
-  const seen=d<101+level*3&&Math.abs(angleDiff(a,e.dir*Math.PI/2))<.64&&visible(e,p);
+  const seen=d<guardRange(world,level)&&Math.abs(angleDiff(a,e.dir*Math.PI/2))<HALF_CONE&&visible(e,p);
+  e.seesPlayer=seen;
   if(seen)alertEnemy(e,p);
   else e.search-=dt;
   e.shot-=dt;
@@ -655,6 +755,11 @@ function enemyTick(e,dt){
       e.retry=.19;
     }
   } else {
+    if(world.stealth){
+      // Set-piece watch posts: guards hold their facing until the player is spotted.
+      e.step=null;
+      return;
+    }
     e.watch-=dt;
     if(e.watch<=0){
       e.dir=(e.dir+1)%4;
@@ -726,6 +831,7 @@ function tick(dt){
   world.time+=dt;
   world.cooldown=Math.max(0,world.cooldown-dt);
   world.flash=Math.max(0,world.flash-dt);
+  world.slash=Math.max(0,world.slash-dt);
   world.hurt=Math.max(0,world.hurt-dt);
   world.shake=Math.max(0,world.shake-dt);
   const p=world.player;
@@ -745,8 +851,9 @@ function tick(dt){
     updateHousePrompt();
     return;
   }
+  if(pointer)mouse=toWorld(pointer,viewFor(world,arena.width,arena.height));
   if(pointerHeld&&mouse&&length(mouse.x-p.x,mouse.y-p.y)>4)p.dir=facing(mouse.x-p.x,mouse.y-p.y);
-  if(!dashing&&(pointerHeld||firePointer!==null||keys.has("Space"))&&world.cooldown<=0)fire();
+  if(!dashing&&(pointerHeld||firePointer!==null||keys.has("Space"))&&world.cooldown<=0)attack();
   for(const e of world.enemies)enemyTick(e,dt);
   world.bullets=world.bullets.filter(b=>mode==="play"&&bulletTick(b,dt));
   world.explosions=world.explosions.filter(e=>(e.life-=dt)>0);
@@ -761,8 +868,13 @@ function walkFrame(actor){return actor.stepFrameUntil>world.time?1+Math.floor(ac
 
 function render() {
   const g=ctx, p=world.player;
+  frameView=viewFor(world,arena.width,arena.height);
+  const {x:cameraX,y:cameraY,w,h}=frameView;
   g.setTransform(1,0,0,1,0,0);
-  box(g,0,0,W,H,"#142039");
+  g.imageSmoothingEnabled=false;
+  box(g,0,0,w,h,"#161a22");
+  g.translate(-cameraX,-cameraY);
+  if(pointer)mouse=toWorld(pointer,frameView);
   if(world.shake>0&&mode==="play"&&!reducedMotion.matches){
     g.translate(Math.round(Math.sin(world.time*31)*world.shake*8),0);
   }
@@ -785,17 +897,20 @@ function render() {
     if(houseTarget()==="resident")box(g,npc.x-2,npc.y-43,5,3,"#f1d98c");
     return;
   }
+  const inFrame=(a,margin)=>a.x>=cameraX-margin&&a.y>=cameraY-margin&&a.x<=cameraX+w+margin&&a.y<=cameraY+h+margin;
+  const readyTarget=world.stealth&&mode==="play"?knifeTarget(p,world.enemies,knifeAim(p),visible):null;
   for(const e of world.enemies){
+    if(!inFrame(e,e.hp<=0?24:guardRange(world,level)+16))continue;
     if(e.hp<=0){
       box(g,e.x-10,e.y-5,21,10,"#733849");
       box(g,e.x+5,e.y-8,8,4,"#9f4d4a");
       sprite(g,e.x,e.y,e.dir,false,1,0,0,true);
       continue;
     }
-    const a=e.dir*Math.PI/2, active=e.search>0, range=101+level*3;
+    const a=e.dir*Math.PI/2, active=e.search>0, range=guardRange(world,level);
     const points=[[e.x,e.y]];
     for(let i=0;i<=16;i++){
-      const angle=a-.64+i*.08,d=ray(e.x,e.y,angle,range);
+      const angle=a-HALF_CONE+i*HALF_CONE/8,d=ray(e.x,e.y,angle,range);
       points.push([Math.round(e.x+Math.cos(angle)*d),Math.round(e.y+Math.sin(angle)*d)]);
     }
     if (e.warning > 0) {
@@ -804,22 +919,34 @@ function render() {
       g.beginPath();g.moveTo(e.x,e.y);g.lineTo(e.x+dx*reach,e.y+dy*reach);
       g.strokeStyle="#ef987a9c";g.lineWidth=1;g.stroke();
     }
-    poly(g,points,active?"#e9b87929":"#f2d4b019");
+    poly(g,points,e.seesPlayer?"#ed786051":active?"#e9b87938":world.stealth?"#f2d08836":"#f2d4b019");
   }
   for(const b of world.barrels){
+    if(!inFrame(b,15))continue;
     if(b.live)barrelArt(g,b.x,b.y);
     else box(g,b.x-6,b.y-4,12,8,"#20263d");
   }
-  [...world.enemies.filter(e=>e.hp>0),p].sort((a,b)=>a.y-b.y).forEach(e=>{
+  [...world.enemies.filter(e=>e.hp>0&&inFrame(e,40)),p].sort((a,b)=>a.y-b.y).forEach(e=>{
     const hero=e===p;
     const stride=walkFrame(e);
     if(!hero || world.hurt===0 || Math.ceil(world.hurt*17)%2){
-      const aim=hero&&world.flash>0?world.flashAngle:
+      const aim=hero&&world.slash>0?world.slashAngle:hero&&world.flash>0?world.flashAngle:
         !hero&&e.warning>0?e.aim:e.dir*Math.PI/2;
       sprite(g,e.x,e.y,facing(Math.cos(aim),Math.sin(aim)),hero,1,stride,hero?selected:1,false,aim);
     }
     if(!hero && e.search>0)box(g,e.x-1,e.y-26,3,2,e.hit>0?"#ffeac4":"#ff8b6a");
   });
+  if(readyTarget&&world.cooldown===0){
+    const x=readyTarget.x,y=readyTarget.y-29;
+    poly(g,[[x-3,y],[x+3,y],[x,y+3]],"#fff2c4");
+  }
+  if(world.slash>0){
+    const a=world.slashAngle;
+    for(let i=0;i<7;i++){
+      const theta=a-.88+i*.29, r=19+i%2;
+      box(g,p.x+Math.cos(theta)*r,p.y+Math.sin(theta)*r,2,2,i>1&&i<5?"#fff1c8":"#ca9d6d");
+    }
+  }
   if(world.flash>0){
     const reach=selected===0?19:25;
     const x=p.x+Math.cos(world.flashAngle)*reach,y=p.y+Math.sin(world.flashAngle)*reach+2;
@@ -862,8 +989,9 @@ function render() {
     box(g, mouse.x, mouse.y - 4, 1, 9, "#fff0c4");
   }
   for (const [i, meter] of weaponMeters.entries()) {
-    if (i !== selected && meter.style.transform === "scaleX(1)") continue;
-    const remaining = i === selected ? world.cooldown / (world.cooldownMax || 1) : 0;
+    const chosen=world.stealth?i===0:i===selected;
+    if (!chosen && meter.style.transform === "scaleX(1)") continue;
+    const remaining = chosen ? world.cooldown / (world.cooldownMax || 1) : 0;
     const value = `scaleX(${Math.round((1-remaining)*40)/40})`;
     if (meter.style.transform !== value) meter.style.transform = value;
   }
@@ -891,8 +1019,8 @@ function pause() {
 function showMenu(openLevels=false) {
   mode="menu";
   resetInput();
-  mouse=null;
-  document.body.classList.remove("playing","in-house");
+  pointer=mouse=null;
+  document.body.classList.remove("playing","in-house","stealth");
   $("game").hidden=true;
   $("home").hidden=false;
   $("level-panel").hidden=!openLevels;
@@ -929,7 +1057,7 @@ function setupTouchControls(){
   stick.addEventListener("pointerdown",e=>{
     if(mode!=="play"||stickPointer!==null||e.button!==0)return;
     e.preventDefault();
-    mouse=null;
+    pointer=mouse=null;
     stickPointer=e.pointerId;
     stick.setPointerCapture(e.pointerId);
     aimStick(e);
@@ -947,9 +1075,9 @@ function setupTouchControls(){
     }
     firePointer=e.pointerId;
     button.setPointerCapture(e.pointerId);
-    mouse=null;
+    pointer=mouse=null;
     if(touchVector)world.player.dir=facing(...touchVector);
-    if(world.cooldown<=0&&world.dodgeTime===0)fire();
+    if(world.cooldown<=0&&world.dodgeTime===0)attack();
   });
   for(const event of ["pointerup","pointercancel","lostpointercapture"]){
     button.addEventListener(event,e=>{if(e.pointerId===firePointer)firePointer=null;});
@@ -958,7 +1086,7 @@ function setupTouchControls(){
   button.addEventListener("click",e=>{
     if(mode!=="play"||e.detail!==0)return;
     if(world.resident)houseAction();
-    else if(world.cooldown<=0&&world.dodgeTime===0)fire();
+    else if(world.cooldown<=0&&world.dodgeTime===0)attack();
   });
 }
 function setup(){
@@ -967,14 +1095,16 @@ function setup(){
     const b=document.createElement("button"),num=document.createElement("span");
     num.textContent=String(i+1).padStart(2,"0");
     b.append(num,document.createTextNode(map.name));
-    b.onclick=()=>loadLevel(i);
+    b.onclick=()=>{requestPlayFullscreen();loadLevel(i);};
     $("level-list").append(b);
     levelButtons.push(b);
   });
   updateLevelButtons();
   arena.tabIndex=0;
-  $("start").onclick=()=>loadLevel(recommendedLevel());
-  $("enter-house").onclick=()=>loadScene(HOUSE);
+  $("start").onclick=()=>{requestPlayFullscreen();loadLevel(recommendedLevel());};
+  $("enter-house").onclick=()=>{requestPlayFullscreen();loadScene(HOUSE);};
+  if(typeof ResizeObserver==="function")new ResizeObserver(sizeArena).observe(arena);
+  window.addEventListener("resize",sizeArena);
   setupTouchControls();
   $("chapters").setAttribute("aria-controls","level-panel");
   $("chapters").setAttribute("aria-expanded","false");
@@ -998,7 +1128,8 @@ function setup(){
   function trackMouse(e){
     if(e.pointerType==="touch")return;
     const rect=arena.getBoundingClientRect();
-    mouse={x:(e.clientX-rect.left)*W/rect.width,y:(e.clientY-rect.top)*H/rect.height};
+    pointer={u:(e.clientX-rect.left)/rect.width,v:(e.clientY-rect.top)/rect.height};
+    mouse=toWorld(pointer,frameView);
   }
   arena.addEventListener("pointermove",trackMouse);
   arena.addEventListener("pointerdown",e=>{
@@ -1010,10 +1141,10 @@ function setup(){
     if(world.cooldown<=0&&world.dodgeTime===0){
       const p=world.player;
       if(length(mouse.x-p.x,mouse.y-p.y)>4)p.dir=facing(mouse.x-p.x,mouse.y-p.y);
-      fire();
+      attack();
     }
   });
-  arena.addEventListener("pointerleave",()=>{mouse=null;pointerHeld=false;});
+  arena.addEventListener("pointerleave",()=>{pointer=mouse=null;pointerHeld=false;});
   window.addEventListener("pointerup",()=>pointerHeld=false);
   window.addEventListener("pointercancel",()=>pointerHeld=false);
   window.addEventListener("blur",()=>{resetInput();if(mode==="play")pause();});
@@ -1021,7 +1152,7 @@ function setup(){
     if(e.ctrlKey||e.altKey||e.metaKey)return;
     const k=e.code;
     if(k==="Enter"&&!e.repeat&&mode==="menu"&&(e.target===document.body||e.target===arena)){
-      e.preventDefault();loadLevel(recommendedLevel());return;
+      e.preventDefault();requestPlayFullscreen();loadLevel(recommendedLevel());return;
     }
     if(k==="Escape"&&["play","pause","dialogue"].includes(mode)){
       e.preventDefault();if(!e.repeat)pause();return;
