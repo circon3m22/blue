@@ -4,17 +4,24 @@ import {lightVisibility,lightPolygon} from './ultra-light-geometry.ts';
 import {firearmMuzzle,isFirearm} from './dungeon-aim.ts';
 import {HOME_ROOMS,HOME_SOLIDS} from './apartment-world.ts';
 import {getVisualProfile} from './graphics-quality.ts';
+import {DungeonWindow} from './dungeon-window.ts';
+import {projectAdventureY} from './adventure-projection.ts';
+import type {CameraRect} from './dungeon-navigation.ts';
 type Slot={root:Element;body:Element|null;halo:Element|null;core:Element|null;clip:Element|null;key:string};
 /** Rare light visibility bakes on emission; fading reuses six nodes and the game clock. */
 export class UltraEventLightRenderer{
  private slots:Slot[];
+ private view=new DungeonWindow();
  constructor(svg:Element){this.slots=Array.from(svg.querySelectorAll('[data-ultra-event-light]')).map(root=>({root,body:root.querySelector('[data-ultra-event-body]'),halo:root.querySelector('[data-ultra-event-halo]'),core:root.querySelector('[data-ultra-event-core]'),clip:root.querySelector('[data-ultra-event-clip]'),key:''}));}
- paint(engine:AdventureEngine,angle:number,reduced=false){
+ paint(engine:AdventureEngine,angle:number,reduced=false,camera?:CameraRect,aspect?:number){
   if(!this.slots.length)return;
   if(getVisualProfile().detail!==4){for(const s of this.slots)set(s.root,'display','none');return;}
+  if(camera)this.view.update(camera,aspect??camera.w/camera.h);
   let used=0;
   const emit=(x:number,y:number,radius:number,power:number,tint:'warm'|'cold'|'heal',identity:string)=>{
    if(used>=this.slots.length||power<=0)return;
+   // Do not spend a light slot or bake occlusion for a distant effect.
+   if(camera&&!this.view.intersectsProjectedEffect(x,projectAdventureY(y),radius))return;
    const rooms=engine.area==='apartment'?HOME_ROOMS:engine.levelData.floors,room=rooms.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h);if(!room)return;
    const kind=identity.split('/')[0];
    const slot=this.slots[used++],key=`${engine.level}/${kind}/${radius}/${Math.round(x/4)}/${Math.round(y/4)}/${engine.dungeon?.geometryRevision??0}/${engine.area}`;

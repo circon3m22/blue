@@ -297,9 +297,10 @@ export class AdventureRenderer {
     engine.barrels.forEach((barrel,i)=> { setSvgAttribute(this.one(this.svg,`[data-barrel="${i}"]`), "display", barrel.active?"inline":"none"); const blast=this.one(this.svg,`[data-explosion="${i}"]`); setSvgAttribute(blast, "display", barrel.explosion>0?"inline":"none"); setSvgAttribute(blast, "opacity", String(barrel.explosion/.45)); });
     setSvgAttribute(this.one(this.svg,"[data-door-opening]"), "display", engine.tutorialOpened ? "inline" : "none");
     this.pcFx.paint(engine,this.reducedMotion);
-    this.eventLights.paint(engine,aimAngle,this.reducedMotion);
+    const camera={x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight},aspect=1/this.viewportRatio;
+    this.eventLights.paint(engine,aimAngle,this.reducedMotion,camera,aspect);
     if(this.actorLight.enabled)this.actorLight.paintAdventure(engine,aimAngle,this.reducedMotion,companion);
     if(this.air.enabled)this.air.paint(engine.time,{x:this.cameraX,y:this.cameraY,w:width,h:this.worldHeight},this.reducedMotion);
-    this.dungeon.paint(engine,{x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight},aimAngle,1/this.viewportRatio);
+    this.dungeon.paint(engine,camera,aimAngle,aspect);
   }
 }

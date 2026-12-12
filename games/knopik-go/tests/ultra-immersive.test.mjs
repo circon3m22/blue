@@ -60,3 +60,21 @@ test('every lamp corona follows its ground light and all moving water stays beyo
   resetSvgMetrics();for(let i=0;i<60;i++)r.paint(e,true);assert.equal(svgMetrics.created,0);assert.equal(svgMetrics.writes,0);
  }finally{setGraphicsQuality('medium');}
 });
+
+test('distant blasts do not steal the six local light slots from the visible room',async()=>{
+ setGraphicsQuality('ultra');try{
+  const {AdventureRenderer}=await import('../app/adventure-artwork.tsx');
+  const e=dungeonGame(17),[start]=e.levelData.rooms,far=e.levelData.rooms.find(room=>Math.abs(room.x-start.x)>1100);
+  assert.ok(far,'fixture needs a distant room');
+  const svg=parseAdventureSvg(render(h(AdventureScene,{area:'sewer',level:17,layout:e.levelData})));
+  const renderer=new AdventureRenderer(svg,false);renderer.resize(390,640);
+  const x1=start.x+start.w/2,y1=start.y+start.h/2,x2=far.x+far.w/2,y2=far.y+far.h/2;
+  for(let i=0;i<6;i++)e.effects.burst('blast',x2+i,y2,90);
+  e.effects.burst('heal',x1,y1,40);
+  Object.assign(e.player,{x:x1,y:y1});renderer.paint(e,true);
+  assert.deepEqual(live(svg).map(n=>n.getAttribute('data-event-kind')),['heal']);
+  assert.ok(!svg.querySelector('[data-ultra-event-light="1"]').querySelector('[data-ultra-event-clip]').getAttribute('d'));
+  Object.assign(e.player,{x:x2,y:y2});renderer.paint(e,true);
+  assert.deepEqual(live(svg).map(n=>n.getAttribute('data-event-kind')),Array(6).fill('blast'));
+ }finally{setGraphicsQuality('medium');}
+});
