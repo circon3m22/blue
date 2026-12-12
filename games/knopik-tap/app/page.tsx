@@ -88,6 +88,7 @@ import {
 import { resolveMiniGameBet } from "./mini-game-engine";
 import { UpdateCenter } from "./update-center";
 import { GAME_VERSION } from "./release-notes.js";
+import { startDeadlineClock } from "./deadline-clock";
 import {
   appendVisualParticle,
   DESKTOP_VISIBLE_PARTICLES,
@@ -989,32 +990,38 @@ function KnopikGame({
   }, [difficultyDraft, onUpdateDifficulty]);
 
   useEffect(() => {
-    // One shared clock replaces the two independent boost/fatigue intervals.
-    // Rendering stops in background tabs but deadlines stay based on wall time.
     if (!fatigueUntil && !boostUntil) return;
-    const tick = () => {
-      const now = Date.now();
-      if (!document.hidden) setClock(now);
-      if (boostUntilRef.current && now >= boostUntilRef.current) {
-        boostUntilRef.current = 0;
-        setBoostUntil(0);
-      }
-      if (fatigueUntilRef.current && now >= fatigueUntilRef.current) {
-        fatigueUntilRef.current = 0;
-        setFatigueUntil(0);
-        setRiskFatigueUntil((current) => (current <= now ? 0 : current));
-        if (dogStateRef.current === "tired") {
-          transitionTo("calm");
-          resetSeries();
+    return startDeadlineClock({
+      now: Date.now,
+      hidden: () => document.hidden,
+      getDeadlines: () => [boostUntilRef.current, fatigueUntilRef.current],
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: (timer) => window.clearTimeout(timer),
+      subscribe: (refresh) => {
+        document.addEventListener("visibilitychange", refresh);
+        window.addEventListener("pageshow", refresh);
+        return () => {
+          document.removeEventListener("visibilitychange", refresh);
+          window.removeEventListener("pageshow", refresh);
+        };
+      },
+      tick: (now, visible) => {
+        if (visible) setClock(now);
+        if (boostUntilRef.current && now >= boostUntilRef.current) {
+          boostUntilRef.current = 0;
+          setBoostUntil(0);
         }
-      }
-    };
-    const timer = setInterval(tick, 1_000);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-    };
+        if (fatigueUntilRef.current && now >= fatigueUntilRef.current) {
+          fatigueUntilRef.current = 0;
+          setFatigueUntil(0);
+          setRiskFatigueUntil((current) => (current <= now ? 0 : current));
+          if (dogStateRef.current === "tired") {
+            transitionTo("calm");
+            resetSeries();
+          }
+        }
+      },
+    });
   }, [fatigueUntil, boostUntil, resetSeries, transitionTo]);
 
   useEffect(
