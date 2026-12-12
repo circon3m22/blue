@@ -353,6 +353,7 @@ function KnopikGame({
   const [shopOpen, setShopOpen] = useState(false);
   const [shopCategory, setShopCategory] = useState<"food" | "clothes">("food");
   const spaceHold = useRef(false);
+  const focusedHoldKey = useRef<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [releaseHistoryOpen, setReleaseHistoryOpen] = useState(false);
@@ -1071,6 +1072,7 @@ function KnopikGame({
         holdIntervalRef.current = null;
       }
       holdingRef.current = false;
+      focusedHoldKey.current = null;
       ultraActiveRef.current = false;
       setHolding(false);
       setUltraActive(false);
@@ -1797,13 +1799,14 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
       }
       if (riskPhaseRef.current !== "normal") return;
       startHold(50, 50);
+      if (holdingRef.current) focusedHoldKey.current = event.key;
     },
     [startHold, startRiskSpin],
   );
 
   const handleKeyUp = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.key !== focusedHoldKey.current) return;
       event.preventDefault();
       finishHold(false);
     },
@@ -3213,6 +3216,10 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
             onPointerCancel={() => finishHold(true)}
             onKeyDown={handleKeyDown}
             onKeyUp={handleKeyUp}
+            onBlur={() => {
+              // Keyup is sent to the newly focused element after Tab.
+              if (focusedHoldKey.current !== null) finishHold(true);
+            }}
             onContextMenu={(event) => event.preventDefault()}
           >
             <span className="portrait-surface" aria-hidden="true" />

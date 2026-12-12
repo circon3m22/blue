@@ -65,3 +65,14 @@ test("pause both decorative shield layers only when covered or backgrounded", ()
   assert.match(shieldRule, /animation-play-state: paused !important/);
   assert.doesNotMatch(shieldRule, /animation:\s*none|display:\s*none/);
 });
+
+test("the focused dog's keyboard hold is cancelled, not scored, when Tab moves focus", () => {
+  const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const button = page.split('data-testid="knopik"')[1].split('onContextMenu=')[0];
+  const handlers = page.split("const handleKeyDown =")[1].split("const saveAllToVault =")[0];
+  const cleanup = page.split("const stopHoldVisual =")[1].split("const enterTiredMood =")[0];
+  assert.match(button, /onBlur=.*\r?\n.*\r?\n\s*if \(focusedHoldKey\.current !== null\) finishHold\(true\)/);
+  assert.match(handlers, /if \(holdingRef\.current\) focusedHoldKey\.current = event\.key/);
+  assert.match(handlers, /if \(event\.key !== focusedHoldKey\.current\) return;/);
+  assert.match(cleanup, /focusedHoldKey\.current = null/);
+});
