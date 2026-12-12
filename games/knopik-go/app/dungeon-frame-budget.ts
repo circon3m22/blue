@@ -7,7 +7,8 @@ export class DungeonFrameBudget {
  private slow=0;
  private cap:DungeonQualityCap;
  private limit=0;
- constructor(private mobile:boolean,private apply:(cap:DungeonQualityCap)=>void){this.cap=mobile?'medium':null;}
+ private apply:(cap:DungeonQualityCap)=>void;
+ constructor(mobile:boolean,apply:(cap:DungeonQualityCap)=>void){this.cap=mobile?'medium':null;this.apply=apply;}
  start(){this.apply(this.cap);}
  reset(){this.began=null;this.frames=0;this.slow=0;this.limit=0;}
  sample(now:number,limit:number){

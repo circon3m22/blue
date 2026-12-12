@@ -15,6 +15,10 @@ export class DungeonRenderer{
   private detailRoom=-1;
   private window=new DungeonWindow();
   private floors:Element[];
+  private roomWalls:Element[];
+  private passageWalls:Element[];
+  private aimKey='';
+  private aimLayout:AdventureEngine['levelData']|null=null;
   private coverVisible:boolean[]=[];
   private currentVisible:boolean[]=[];
   private exitLabel:Element|null;
@@ -24,6 +28,8 @@ export class DungeonRenderer{
   private tasks;private hazards;private covers;private kits;private currents;private fx;private arcs;private goals;private exitReady;private warnings;private pickups;private ingredients:Element[]=[];private exitPointer;private exitPointerShape;
   constructor(private svg:SVGSVGElement,private reduced=false){
     this.floors=all(svg,"[data-dungeon-floor]");
+    this.roomWalls=all(svg,"[data-dungeon-room-wall]");
+    this.passageWalls=all(svg,"[data-dungeon-passage-wall]");
     this.exitLabel=svg.querySelector("[data-exit-pointer-label]");
     this.roomDetails=all(svg,"[data-room-detail]").map(node=>({node,room:Number(node.getAttribute("data-room-detail"))}));
     this.energy=new DungeonEnergyRenderer(svg,reduced);
@@ -47,17 +53,27 @@ export class DungeonRenderer{
     const runtime=engine.dungeon;
     const aimVisible=engine.area==="sewer"&&engine.phase==="playing"&&isFirearm(engine.weapon);show(this.aim,aimVisible);
     if(aimVisible&&isFirearm(engine.weapon)){
-      const aimAngle=sharedAim??firearmAim(engine).angle;const spread=FIREARMS[engine.weapon].spread,muzzle=firearmMuzzle(engine,aimAngle);
+      const aimAngle=sharedAim??firearmAim(engine).angle;
+      // A stationary guide is exactly reusable; include dynamic collision state
+      // rather than relying on time or an approximate position threshold.
+      const aimKey=[engine.weapon,engine.player.x,engine.player.y,aimAngle,engine.room,runtime?.geometryRevision,engine.cleared.join(','),runtime?.tasks.map(t=>Number(t.done)).join(''),runtime?.destroyed.map(Number).join(''),engine.barrels.map(b=>`${b.x},${b.y},${b.active}`).join(';'),engine.chests.map(c=>`${c.x},${c.y}`).join(';'),engine.enemies.filter(e=>e.hp>0&&e.awake!==false&&e.room===engine.room).map(e=>`${e.x},${e.y},${e.boss}`).join(';')].join('|');
+      if(this.aimLayout!==engine.levelData||this.aimKey!==aimKey){
+      this.aimLayout=engine.levelData;this.aimKey=aimKey;
+      const spread=FIREARMS[engine.weapon].spread,muzzle=firearmMuzzle(engine,aimAngle);
       let central:ReturnType<typeof firearmTrajectory>|undefined;
       this.aimRays.forEach((node,i)=>{show(node,i<spread.length);if(i>=spread.length)return;const ray=firearmTrajectory(engine,spread[i],aimAngle,muzzle);if(spread[i]===0)central=ray;set(node,"d",`M${ray.startX.toFixed(1)} ${projectAdventureY(ray.startY).toFixed(1)}L${ray.x.toFixed(1)} ${projectAdventureY(ray.y).toFixed(1)}`);});
-      const ray=central??firearmTrajectory(engine,0,aimAngle,muzzle);const end=`translate(${ray.x.toFixed(1)} ${projectAdventureY(ray.y).toFixed(1)})`;set(this.aimImpact,"transform",end);set(this.aimBlast,"transform",end);show(this.aimBlast,engine.weapon==="launcher");set(this.aim,"opacity",engine.punchCooldown>0?".4":".85");
-    }
+      const ray=central??firearmTrajectory(engine,0,aimAngle,muzzle);const end=`translate(${ray.x.toFixed(1)} ${projectAdventureY(ray.y).toFixed(1)})`;set(this.aimImpact,"transform",end);set(this.aimBlast,"transform",end);show(this.aimBlast,engine.weapon==="launcher");
+      }
+      set(this.aim,"opacity",engine.punchCooldown>0?".4":".85");
+    }else this.aimKey="";
     const finished=engine.levelGoalsDone;
     if(runtime){
       const level=engine.levelData;
       // Only presentation is culled. Physics, task state and timers stay live.
       if(this.window.update(camera,aspect)){
         this.floors.forEach((node,i)=>this.poolVisibility.set(node,!!level.floors[i]&&this.window.intersects(level.floors[i])));
+        this.roomWalls.forEach((node,i)=>{const r=level.rooms[i];this.poolVisibility.set(node,!!r&&this.window.intersects({x:r.x-16,y:r.y-32,w:r.w+32,h:r.h+48}));});
+        this.passageWalls.forEach((node,i)=>{const r=level.floors[level.rooms.length+i];this.poolVisibility.set(node,!!r&&this.window.intersects({x:r.x-10,y:r.y-10,w:r.w+20,h:r.h+20}));});
         this.covers.forEach((_,i)=>{this.coverVisible[i]=!!level.solids[i]&&this.window.intersects(level.solids[i]);});
         // Hidden SVG groups stop their looping water animations. The dungeon
         // engine still simulates every current and updates task state.

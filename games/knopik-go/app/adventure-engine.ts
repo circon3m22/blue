@@ -47,11 +47,13 @@ const length = (x: number, y: number) => Math.hypot(x, y);
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => length(a.x - b.x, a.y - b.y);
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const inside = (x: number, y: number, r: Rect) => x >= r.x-1e-7 && x <= r.x + r.w+1e-7 && y >= r.y-1e-7 && y <= r.y + r.h+1e-7;
-const overlap = (x: number, y: number, radius: number, r: Rect) => {
+const overlap = (x: number, y: number, radius: number, r: Rect) => overlapBounds(x,y,radius,r.x,r.y,r.w,r.h);
+const overlapBounds = (x:number,y:number,radius:number,rx:number,ry:number,w:number,h:number) => {
   // Reject distant props before the exact corner check. Keep the original tolerance.
   const limit=radius-1e-7;
-  if(limit<=0||x<=r.x-limit||x>=r.x+r.w+limit||y<=r.y-limit||y>=r.y+r.h+limit)return false;
-  return length(x-clamp(x,r.x,r.x+r.w),y-clamp(y,r.y,r.y+r.h))<limit;
+  if(limit<=0||x<=rx-limit||x>=rx+w+limit||y<=ry-limit||y>=ry+h+limit)return false;
+  const dx=x-clamp(x,rx,rx+w),dy=y-clamp(y,ry,ry+h);
+  return dx*dx+dy*dy<limit*limit;
 };
 export function sanitizeStoryCheckpoint(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? clamp(Math.floor(value), 0, 3) : 0;
@@ -563,11 +565,13 @@ export class AdventureEngine {
     const solids = this.area === "apartment" ? this.expandedHome?HOME_SOLIDS:APARTMENT_SOLIDS : this.area === "basement" ? BASEMENT_SOLIDS : this.levelData.solids;
     if (cell?cell.solids.some(({rect:r,index:i})=>!this.dungeon?.destroyed[i]&&overlap(x,y,radius,r)):solids.some((r,i) => !(this.area==="sewer"&&this.dungeon?.destroyed[i])&&overlap(x, y, radius, r))) return false;
     if (this.area === "sewer") {
-      for (let i = 0; i < this.levelData.gates.length; i++) if (overlap(x,y,radius,this.levelData.gates[i]) && !this.gateOpen(i)) return false;
-      if (this.barrels.some(b => b.active && length(b.x-x,b.y-y)<radius+12)) return false;
-      if (this.chests.some(c => overlap(x,y,radius,{x:c.x-24,y:c.y-14,w:48,h:28}))) return false;
-      if(this.levelData.tasks.some((t,i)=>!((t.kind==="key"||t.kind==="charge")&&this.dungeon?.tasks[i].done)&&overlap(x,y,radius,{x:t.x-21,y:t.y-16,w:42,h:25})))return false;
-      if(overlap(x,y,radius,{x:this.levelData.exit.x-45,y:this.levelData.exit.y-12,w:90,h:22}))return false;
+      const level=this.levelData;
+      for (let i = 0; i < level.gates.length; i++) if (overlap(x,y,radius,level.gates[i]) && !this.gateOpen(i)) return false;
+      const barrelRadius=radius+12,barrelRadius2=barrelRadius*barrelRadius;
+      for(const b of this.barrels){if(!b.active)continue;const dx=b.x-x,dy=b.y-y;if(dx*dx+dy*dy<barrelRadius2)return false;}
+      for(const c of this.chests)if(overlapBounds(x,y,radius,c.x-24,c.y-14,48,28))return false;
+      for(let i=0;i<level.tasks.length;i++){const t=level.tasks[i];if(overlapBounds(x,y,radius,t.x-21,t.y-16,42,25)&&!((t.kind==="key"||t.kind==="charge")&&this.dungeon?.tasks[i].done))return false;}
+      if(overlapBounds(x,y,radius,level.exit.x-45,level.exit.y-12,90,22))return false;
     }
     return true;
   }

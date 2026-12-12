@@ -62,8 +62,8 @@ export function DungeonChambers({id,prefix,layout,simpleLighting=false}:{id:numb
       <pattern id={`${prefix}-current`} width="40" height="48" patternUnits="userSpaceOnUse"><rect width="40" height="48" fill={p.water}/><path d="M4 5h17v2H4Zm9 22h26v2H13Zm-9 16h20v2H4Z" fill={p.accent} opacity=".35"/></pattern>
     </defs>
     <rect x={level.bounds.x} width={level.bounds.w} height={level.height} fill="#17232e"/>
-    {level.rooms.map((r,i)=><rect key={i} x={r.x-16} y={r.y-32} width={r.w+32} height={r.h+48} fill={low?p.wall:`url(#${prefix}-level-wall)`}/>)}
-    {level.floors.slice(level.rooms.length).map((r,i)=><rect key={i} x={r.x-10} y={r.y-10} width={r.w+20} height={r.h+20} fill={low?p.wall:`url(#${prefix}-level-wall)`}/>)}
+    {level.rooms.map((r,i)=><rect key={i} data-dungeon-room-wall={i} x={r.x-16} y={r.y-32} width={r.w+32} height={r.h+48} fill={low?p.wall:`url(#${prefix}-level-wall)`}/>)}
+    {level.floors.slice(level.rooms.length).map((r,i)=><rect key={i} data-dungeon-passage-wall={i} x={r.x-10} y={r.y-10} width={r.w+20} height={r.h+20} fill={low?p.wall:`url(#${prefix}-level-wall)`}/>)}
     {level.floors.map((r,i)=><rect key={i} data-dungeon-floor={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={low?p.floor:`url(#${prefix}-level-floor)`}/>)}
     {level.rooms.map((r,i)=><g key={i}><path d={`M${r.x} ${r.y}h${r.w}v7h-${r.w}Z M${r.x} ${r.y+r.h-6}h${r.w}v6h-${r.w}Z`} fill={p.dark}/><path d={`M${r.x} ${r.y+7}h${r.w}v2h-${r.w}Z`} fill={p.light} opacity=".6"/></g>)}
     {level.gates.map((g,i)=>{const a=level.rooms[g.from],b=level.rooms[g.to],cs=g.axis==="x"?[{x:a.x+(a.x<b.x?a.w-8:-8),y:g.y},{x:b.x+(b.x<a.x?b.w-8:-8),y:g.y}]:[{x:g.x,y:a.y+(a.y<b.y?a.h-9:-9)},{x:g.x,y:b.y+(b.y<a.y?b.h-9:-9)}];return <g key={i}>{cs.map((c,n)=><g key={n}><rect x={c.x} y={c.y} width={g.axis==="x"?16:160} height={g.axis==="x"?160:18} fill={low?p.floor:`url(#${prefix}-level-floor)`}/><path d={g.axis==="x"?`M${c.x-1} ${c.y-7}h19v7h-19Zm0 167h19v7h-19Z`:`M${c.x-7} ${c.y-4}h7v26h-7Zm167 0h7v26h-7Z`} fill={p.light}/></g>)}</g>;})}

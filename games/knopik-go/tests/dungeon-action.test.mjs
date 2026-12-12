@@ -63,3 +63,12 @@ test('effects, hazards, weapons and tasks render from physics using fixed node p
  resetSvgMetrics();for(let n=0;n<300;n++){e.effects.burst('blast',e.player.x,e.player.y,100);e.effects.arc(e.player.x,e.player.y,task.x,task.y);e.effects.step(1/60);renderer.paint(e);}assert.equal(svgMetrics.created,0);assert.ok(e.effects.pool.length===36&&e.effects.links.length===12);
  e.pause();const before=structuredClone({effects:e.effects.pool,tasks:e.dungeon.tasks,time:e.time});e.advance(20);renderer.paint(e);assert.deepEqual({effects:e.effects.pool,tasks:e.dungeon.tasks,time:e.time},before);assert.equal(svg.getAttribute('data-game-phase'),'paused');
 });
+
+
+test("stationary firearm preview reuses its exact ray; movement invalidates the cache",()=>{
+ const e=firingLane(11);e.weapon="shotgun";e.manualAim=true;
+ const svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:"sewer",level:11,layout:e.levelData}))),r=new AdventureRenderer(svg,false);r.resize(390,640);
+ const original=e.canStand.bind(e);let probes=0;e.canStand=(...args)=>{probes++;return original(...args);};
+ r.paint(e,true);assert.ok(probes>10);probes=0;r.paint(e);assert.equal(probes,0);
+ e.player.angle+=.1;r.paint(e);assert.ok(probes>10);
+});
