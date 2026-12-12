@@ -117,6 +117,5 @@ function scale(canvas,m){
   ctx.drawImage(canvas,0,0,output.width,output.height);
   return output;
 }
-fs.writeFileSync(path.join(library,'blue-game.png'),full.toBuffer('image/png'));
 fs.writeFileSync(path.join(library,'blue-game-wallpaper.png'),scale(full,2).toBuffer('image/png'));
 fs.writeFileSync(path.join(game,'art/menu-firefight.webp'),scale(menu,3).toBuffer('image/webp',90));
