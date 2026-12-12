@@ -97,8 +97,31 @@
       localStorage.setItem(prefix + key, legacy);
       return legacy;
     },
-    setItem(key, value) { localStorage.setItem(prefix + key, value); },
+    setItem(key, value) {
+      localStorage.setItem(prefix + key, value);
+      if (typeof key === 'string' && (key.startsWith('irbis.base.level.v1.') || key.startsWith('blue.one.award.v1.') ||
+          key === 'blue-game-progress' || key === 'ottisk-campaign-v2')) achievements?.schedule();
+    },
   };
+  const sameAccount = () => {
+    try { return sessionUser(localStorage.getItem(authStorageKey)) === userId; }
+    catch { return false; }
+  };
+  const achievements = window.BlueOneCloud?.create({
+    account:userId, storage:localStorage, client:window.BLUE_SUPABASE, game:id, isCurrent:sameAccount
+  });
+  if (achievements) {
+    window.BLUE_ONE_PROGRESS = (account, snapshot) => {
+      if (account === userId) achievements.schedule(snapshot);
+    };
+    achievements.schedule();
+    addEventListener('online', () => achievements.schedule());
+    addEventListener('pageshow', () => achievements.schedule());
+    addEventListener('pagehide', () => { void achievements.flush(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') achievements.schedule();
+    });
+  }
   addEventListener('storage', event => {
     if ((event.key === authStorageKey && sessionUser(event.newValue) !== userId) ||
         event.key === null || (event.key === installKey && !event.newValue)) returnToLauncher();

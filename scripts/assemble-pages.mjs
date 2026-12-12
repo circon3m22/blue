@@ -14,6 +14,8 @@ if (!authKey.startsWith('sb_publishable_')) throw new Error('BLUE requires a Sup
 const authStorageKey = `sb-${new URL(authUrl).hostname.split('.')[0]}-auth-token`;
 const gate = await readFile(join(root, 'scripts/game-gate.js'), 'utf8');
 const aura = await readFile(join(root, 'launcher/aura.js'), 'utf8');
+const one = await readFile(join(root, 'launcher/blue-one/achievements.js'), 'utf8');
+const oneCloud = await readFile(join(root, 'launcher/blue-one/cloud.js'), 'utf8');
 const goAccess = await readFile(join(root, 'games/knopik-go/app/go-access.ts'), 'utf8');
 const goUsers = [...goAccess.matchAll(/"([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})"/g)].map(match => match[1]);
 if (!goUsers.length) throw new Error('Missing Knopik GO access list');
@@ -63,7 +65,6 @@ for (const [id, build] of Object.entries(builds)) {
     console.log(`Optimized Knopik GO audio: ${tracks} tracks, ${bytesSaved} bytes saved`);
   }
   if (id === 'irbis-game') {
-    await cp(join(target, 'blue-one/achievements.js'), join(destination, 'blue-achievements.js'));
     const { tracks, bytesSaved } = await optimizeIrbisAudio(destination, join(root, '.blue-build/irbis-audio'));
     console.log(`Optimized Irbis audio: ${tracks} tracks, ${bytesSaved} bytes saved`);
   }
@@ -73,7 +74,7 @@ for (const [id, build] of Object.entries(builds)) {
       const body = await readFile(file, 'utf8');
       const launcher = relative(join(file, '..'), target).split(sep).join('/') + '/';
       const config = JSON.stringify({ id, launcher, authStorageKey, authUrl, authKey }).replaceAll('<', '\\u003c');
-      const injected = `<script src="${launcher}supabase.js"></script><script>${aura}\nconst blueGameConfig=${config};\n${gate}\n</script>`;
+      const injected = `<script src="${launcher}supabase.js"></script><script>${aura}\n${one}\n${oneCloud}\nconst blueGameConfig=${config};\n${gate}\n</script>`;
       // Ottisk has an implicit head; inject before its first game script too.
       const html = /<head\b[^>]*>/i.test(body)
         ? body.replace(/<head\b[^>]*>/i, head => head + injected)
@@ -103,7 +104,7 @@ await writeFile(join(target, '.nojekyll'), '');
 const catalogPath = 'game-builds.js';
 const shell = [
   'index.html', 'auth-config.js', 'supabase.js', 'platform.js', 'music.js', 'aura.js', 'play-shader.js',
-  'blue-one/index.html', 'blue-one/achievements.js', 'blue-one/one.js', 'blue-one/style.css',
+  'blue-one/index.html', 'blue-one/achievements.js', 'blue-one/cloud.js', 'blue-one/one.js', 'blue-one/style.css',
   'aura-icon.svg', 'manifest.webmanifest', 'assets/icon-32.png', 'assets/icon-180.png',
   'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png',
   ...(await files(join(target, 'assets', 'fonts'))).map(sitePath)

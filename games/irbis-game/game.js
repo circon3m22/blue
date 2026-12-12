@@ -50,7 +50,7 @@
   let hardWon=false;
   const shell=window.createIrbisShell(profile,{
     choose:switchMode,play:playSelected,resume:()=>openLevel(profile.unlocked()),
-    openLevel,achievements:()=>exitGame("blue-one/"),home:()=>openHome(),retry:startHard,settingsChanged:refreshSettings,
+    openLevel,achievements:()=>exitGame("?game=blue-one"),home:()=>openHome(),retry:startHard,settingsChanged:refreshSettings,
     exit:exitGame,settings:()=>{pendingPlay=false;shell.show("settings");playMenuMusic();}
   });
 

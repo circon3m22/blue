@@ -21,17 +21,70 @@
         { id: 'all-arenas', title: 'Последний этаж', description: 'Пройти все десять арен', through: 10 },
       ].map(Object.freeze)),
     }),
+    'knopik-tap': Object.freeze({
+      name: 'Knopik Tap',
+      awards: Object.freeze([
+        { id:'thousand-taps', title:'Не сбавляя темп', description:'Сделать 1 000 тапов', path:'totalTaps', min:1000 },
+        { id:'streak-25', title:'На одном дыхании', description:'Набрать серию из 25 тапов', path:'bestStreak', min:25 },
+        { id:'level-10', title:'Десятый уровень', description:'Достичь 10-го уровня', path:'level', min:10 },
+        { id:'upgrade-3', title:'Кнопик с характером', description:'Улучшить кепку или ирокез до 3-го уровня', paths:['hatLevel', 'mohawkLevel'], min:3 },
+      ].map(Object.freeze)),
+    }),
+    'knopik-go': Object.freeze({
+      name: 'Knopik GO',
+      awards: Object.freeze([
+        { id:'thousand-taps', title:'Знакомый Кнопик', description:'Сделать 1 000 тапов в Knopik GO', path:'totalTaps', min:1000 },
+        { id:'first-dungeon', title:'Аварийная насосная', description:'Пройти первый уровень кампании', path:'storyCompletedLevel', min:1 },
+        { id:'runner-1000', title:'Первый километр', description:'Пробежать 1 000 метров за один забег', path:'runnerBest', min:1000 },
+        { id:'abyss-5', title:'Глубже в Бездну', description:'Пройти пятый этаж Бездны', path:'endless.bestFloor', min:5 },
+      ].map(Object.freeze)),
+    }),
+    ottisk: Object.freeze({
+      name: 'Оттиск',
+      awards: Object.freeze([
+        { id:'first-chapter', title:'Первая капля', description:'Пройти любую главу', chapters:[1,2,3,7,9,10,11,12,13,15,16], any:true },
+        { id:'first-act', title:'Внутри станка', description:'Пройти три главы первого акта', chapters:[1,2,3] },
+        { id:'second-act', title:'Живой след', description:'Пройти четыре главы второго акта', chapters:[7,9,10,11] },
+        { id:'all-chapters', title:'За краем листа', description:'Пройти все одиннадцать глав', chapters:[1,2,3,7,9,10,11,12,13,15,16] },
+      ].map(Object.freeze)),
+    }),
   });
   const baseKey = 'irbis.base.level.v1.';
   const awardKey = id => 'blue.one.award.v1.' + id;
   function accountStorage(storage, account, game) {
     if (typeof account !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(account) || !Object.hasOwn(games, game)) return null;
     const prefix = 'blue:save:' + account + ':' + game + ':';
-    return { getItem: key => storage.getItem(prefix + key) };
+    return { getItem(key) {
+      if ((game === 'knopik-tap' || game === 'knopik-go') && key === 'save') return storage.getItem(game + ':save:' + account);
+      if ((game === 'knopik-tap' || game === 'knopik-go') && key === 'pending') return storage.getItem(game + ':save:pending:' + account);
+      return storage.getItem(prefix + key);
+    } };
   }
-  function earned(game, storage) {
+  function earned(game, storage, snapshot) {
     if (!Object.hasOwn(games, game) || !storage) return [];
     function read(key) { try { return storage.getItem(key); } catch { return null; } }
+    function record(key) {
+      try { return JSON.parse(read(key)); } catch { return null; }
+    }
+    const test = (award, hit) => ({...award, at:null, earned:Boolean(hit)});
+    if (game === 'knopik-tap' || game === 'knopik-go') {
+      const currentVersion = game === 'knopik-tap' ? 15 : 38;
+      const isSave = value => value && typeof value === 'object' && Number.isInteger(value.version) && value.version > 0 && value.version <= currentVersion;
+      const saves = snapshot ? [snapshot] : [record('save'), record('pending')?.save];
+      const at = (data, path) => path.split('.').reduce((value, field) => value?.[field], data);
+      return games[game].awards.map(award => test(award, saves.filter(isSave).some(save =>
+        (award.paths ?? [award.path]).some(path => {
+          const value = at(save, path);
+          return Number.isSafeInteger(value) && value >= award.min;
+        })
+      )));
+    }
+    if (game === 'ottisk') {
+      const complete = record('ottisk-campaign-v2')?.completed;
+      const proved = new Set(Array.isArray(complete) ? complete : []);
+      return games[game].awards.map(award => test(award, award.any ?
+        award.chapters.some(n => proved.has(n)) : award.chapters.every(n => proved.has(n))));
+    }
     if (game === 'blue-game') {
       let times;
       try { times = JSON.parse(read('blue-game-progress')); } catch { /* Missing or corrupt save. */ }

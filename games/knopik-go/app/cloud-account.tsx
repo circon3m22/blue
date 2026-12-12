@@ -174,6 +174,7 @@ function forgetPendingProgress(userId: string) {
 }
 
 function writeLocalSave(userId: string, save: SaveData) {
+  (window as Window & { BLUE_ONE_PROGRESS?: (account: string, snapshot: unknown) => void }).BLUE_ONE_PROGRESS?.(userId, save);
   return writeSaveRecord(() => window.localStorage, localSaveKey(userId), save);
 }
 

@@ -187,6 +187,7 @@ function readExistingLocalSave(userId: string): SaveData | null {
 }
 
 function writeLocalSave(userId: string, save: SaveData) {
+  (window as Window & { BLUE_ONE_PROGRESS?: (account: string, snapshot: unknown) => void }).BLUE_ONE_PROGRESS?.(userId, save);
   try {
     localStorage.setItem(localSaveKey(userId), JSON.stringify(save));
   } catch {

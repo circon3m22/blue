@@ -274,6 +274,14 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 @media(prefers-reduced-motion:reduce){.aura-shade,.aura-world,.aura-readout,#aura-close{transition:none!important;transform:none!important;filter:none!important}}
 @media(max-width:520px){.aura-balance{padding:0 3px;gap:3px}.aura-balance img{width:30px;height:30px}.aura-balance strong{font-size:16px}}
 
+/* BLUE ONE is a view inside the library, not an installed game. */
+#one-dialog{position:fixed;inset:0;margin:auto;width:min(980px,100%);height:min(820px,94dvh);max-width:100%;max-height:100dvh;padding:0;border:0;background:transparent;color:var(--text);overflow:hidden}
+#one-dialog[open]{display:flex;flex-direction:column}
+#one-dialog::backdrop{-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);background:transparent}
+.one-toolbar{display:flex;justify-content:flex-end;align-items:center;padding:8px clamp(14px,4vw,32px);padding-top:max(8px,env(safe-area-inset-top));flex:none}
+#one-close{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#101b2ad9}
+#one-frame{flex:1;min-height:0;width:100%;border:0;background:transparent;display:block}
+@media(max-width:620px){#one-dialog{height:100dvh}.one-toolbar{padding-bottom:3px}}
 </style>
 </head>
 <body>
@@ -302,6 +310,12 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     <div class="dots" id="dots"></div>
   </div>
 </main>
+
+<dialog id="one-dialog" aria-label="BLUE ONE">
+  <div class="one-toolbar">
+    <button class="ib" id="one-close" type="button" aria-label="Закрыть BLUE ONE" autofocus><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </div>
+</dialog>
 
 <button class="cont" id="cont" aria-label="Продолжить игру" hidden><span class="cv" id="cCover"><img class="cover-art" id="cArt" alt="" hidden><span class="mono" id="cMono"></span></span><span><small>Продолжить</small><b id="cName"></b></span><svg class="i f" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg></button>
 
@@ -657,6 +671,7 @@ function primaryDetailAction(){
 }
 function openDetail(){
   const g=G[i];
+  if(g.app)return openOne();
   detail.style.setProperty('--c',g.c);
   detail.setAttribute('aria-label',g.app?'Программа':'Игра');
   setArtwork(q('#dArt'),g);
@@ -828,17 +843,73 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
     if(user?.id===owner){installErrors.set(id,{action,message:error.message});revealContinueError(id,fromContinue)}
   }finally{launching.delete(id);refreshLibrary()}
 }
-play.onclick=()=>{
-  const {id,app}=G[i];
-  if(app){
-    if(!authReady)return;
-    if(!user)return openDrawer('acc');
-    return location.assign('./blue-one/');
-  }
-  return launch(id,installed.has(id)?'play':'install',false,play);
-};
+play.onclick=()=>{const {id}=G[i];return launch(id,installed.has(id)?'play':'install',false,play)};
 q('#update-game').onclick=()=>launch(G[i].id,'update');
 q('#back').onclick=closeDetail;
+
+/* BLUE ONE */
+const oneDialog=q('#one-dialog');
+let oneFrame=null,oneFocus=null,oneAfterLogin=false;
+function openOne({historyEntry=true,focusReturn=document.activeElement}={}){
+  if(oneDialog.open)return;
+  oneFocus=focusReturn;
+  if(historyEntry){
+    const url=new URL(location.href);
+    url.searchParams.set('game','blue-one');url.searchParams.delete('coop');url.searchParams.delete('repair');
+    if(url.href!==location.href)history.pushState({blueOneOverlay:true},'',url);
+  }
+  oneFrame=document.createElement('iframe');
+  oneFrame.id='one-frame';oneFrame.title='Достижения BLUE ONE';
+  oneFrame.src='./blue-one/?embedded=1';
+  oneDialog.append(oneFrame);
+  oneDialog.showModal();
+  q('#one-close').focus({preventScroll:true});
+}
+function closeOne(updateRoute=true){
+  if(!oneDialog.open)return;
+  oneDialog.close();
+  oneFrame?.remove();
+  oneFrame=null;
+  if(updateRoute){
+    const url=new URL(location.href);
+    if(url.searchParams.get('game')==='blue-one'){
+      if(history.state?.blueOneOverlay)history.back();
+      else{url.searchParams.delete('game');history.replaceState(null,'',url)}
+    }
+  }
+  (oneFocus?.isConnected&&!oneFocus.closest('[inert]')?oneFocus:tiles[i])?.focus({preventScroll:true});
+  oneFocus=null;
+}
+q('#one-close').onclick=()=>closeOne();
+oneDialog.addEventListener('cancel',e=>{e.preventDefault();closeOne()});
+oneDialog.addEventListener('click',e=>{if(e.target===oneDialog)closeOne()});
+addEventListener('popstate',()=>{
+  if(new URLSearchParams(location.search).get('game')==='blue-one'){
+    if(root.classList.contains('detail-open'))closeDetail();
+    const appIndex=G.findIndex(g=>g.id==='blue-one');
+    go(appIndex);
+    openOne({historyEntry:false,focusReturn:tiles[appIndex]});
+  }else if(oneDialog.open)closeOne(false);
+});
+addEventListener('message',e=>{
+  if(!oneDialog.open||e.origin!==location.origin||e.source!==oneFrame?.contentWindow)return;
+  const {type,game}=e.data??{};
+  if(type==='blue-one-close')closeOne();
+  if(type==='blue-one-sign-in'){
+    oneAfterLogin=true;
+    closeOne();
+    openDrawer('acc');
+  }
+  if(type==='blue-one-game'){
+    const index=G.findIndex(g=>!g.app&&g.id===game);
+    if(index<0)return;
+    closeOne(false);
+    const url=new URL(location.href);url.searchParams.set('game',game);
+    history.replaceState(null,'',url);
+    go(index);
+    openDetail();
+  }
+});
 
 /* панели */
 function drawerControls(){
@@ -918,7 +989,8 @@ prev.onclick=()=>go(i-1);next.onclick=()=>go(i+1);
 dots.onclick=e=>{const k=[...dots.children].indexOf(e.target);if(k>-1)go(k)};
 addEventListener('keydown',e=>{
   const dr=root.classList.contains('drawer-open'),de=root.classList.contains('detail-open');
-  if(e.key==='Escape'){back();return}
+  if(e.key==='Escape'){if(oneDialog.open)e.preventDefault();back();return}
+  if(oneDialog.open)return;
   if(dr&&e.key==='Tab'){
     const controls=drawerControls();
     const target=e.shiftKey?controls[0]:controls.at(-1);
@@ -954,14 +1026,17 @@ addEventListener('pointercancel',e=>{if(swipe?.id===e.pointerId)swipe=undefined}
 stage.addEventListener('click',e=>{
   if(moved){moved=false;return}
   const t=e.target.closest('.tile');if(!t)return;
-  const k=+t.dataset.k;k===i?openDetail():go(k);
+  const k=+t.dataset.k;
+  if(G[k]?.app){go(k);openOne({focusReturn:t});return;}
+  k===i?openDetail():go(k);
 });
 q('#cont').onclick=()=>launch(last,'play',true);
 
 /* геймпад */
 const keys=q('#keys'),K0=keys.innerHTML,held={};let rep=0,drawerRepeat=0,polling=false;
-const busy=()=>q('#aura-dialog').open||root.classList.contains('drawer-open')||root.classList.contains('detail-open');
+const busy=()=>oneDialog.open||q('#aura-dialog').open||root.classList.contains('drawer-open')||root.classList.contains('detail-open');
 function back(){
+  if(oneDialog.open){closeOne();return;}
   if(q('#aura-dialog').open){q('#aura-dialog').close();return;}
   if(root.classList.contains('drawer-open'))closeDrawer();
   else if(root.classList.contains('detail-open'))closeDetail();
@@ -993,7 +1068,7 @@ function poll(){
       rep=now+(rep?190:380);
     }
     [[0,()=>{
-      if(q('#aura-dialog').open)return;
+      if(oneDialog.open||q('#aura-dialog').open)return;
       if(drawerOpen){
         const focused=document.activeElement;
         if(drawerControls().includes(focused)&&focused.matches('button,summary'))focused.click();
@@ -1109,6 +1184,7 @@ q('#account-form').onsubmit=async event=>{
     event.target.reset();
     feedback.textContent='';
     if(!q('#drawer').inert)closeDrawer();
+    if(oneAfterLogin){oneAfterLogin=false;openOne({focusReturn:tiles[i]});}
   }catch(error){feedback.textContent=error.message;q('#password').focus()}
   finally{submit.disabled=false}
 };
@@ -1227,7 +1303,10 @@ if(requestedGame>=0){
   }
 }
 apply();layout();show(true);refreshLibrary();
-if(requestedGame>=0)openDetail();
+if(requestedGame>=0){
+  if(G[i].app)openOne({historyEntry:false,focusReturn:tiles[i]});
+  else openDetail();
+}
 void startAuthStartup();
 requestAnimationFrame(()=>requestAnimationFrame(()=>stage.classList.add('ready')));
 </script>
