@@ -13,14 +13,15 @@
     if(text)node.textContent=text;
     return node;
   }
-  function awardItem(award){
+  function awardItem(award,id){
     const item=element('li','one-award');
     item.toggleAttribute('data-earned',Boolean(award.earned));
     item.setAttribute('aria-label',award.title+(award.earned?' · Открыто':' · Не открыто'));
     if(award.at)item.title='Открыто · '+date.format(award.at);
     const mark=element('span','one-mark');
     mark.setAttribute('aria-hidden','true');
-    mark.innerHTML=award.earned?icons.earned:icons.locked;
+    const art=element('img');art.alt='';art.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(BlueOneArt[id+'/'+award.id]);mark.append(art);
+    const badge=element('i');badge.innerHTML=award.earned?icons.earned:icons.locked;mark.append(badge);
     const body=element('div');
     body.append(element('strong',null,award.title),element('small',null,award.description));
     item.append(mark,body);
@@ -55,11 +56,11 @@
         totalOpen+=count;totalAwards+=awards.length;
         const section=element('section');
         const title=element('h3');
-        const image=element('img');image.src='assets/library/'+id+'.webp';image.alt='';image.loading='lazy';
-        title.append(image,element('span',null,game.name));
+
+        title.append(element('span',null,game.name));
         if(account)title.append(element('small',null,count+' / '+awards.length));
         const items=element('ul','one-awards');
-        items.append(...awards.map(awardItem));
+        items.append(...awards.map(a=>awardItem(a,id)));
         section.append(title,items);nodes.push(section);
       }
       $('total').textContent=account?totalOpen+' / '+totalAwards:'';

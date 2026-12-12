@@ -111,6 +111,7 @@ const catalogPath = 'game-builds.js';
 const shell = [
   'index.html', 'auth-config.js', 'supabase.js', 'platform.js', 'music.js', 'aura.js', 'play-shader.js',
   'blue-one/index.html', 'blue-one/achievements.js', 'blue-one/cloud.js', 'blue-one/one.js', 'blue-one/style.css',
+  'blue-one/art.js',
   'aura-icon.svg', 'manifest.webmanifest', 'assets/icon-32.png', 'assets/icon-180.png',
   'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png',
   ...(await files(join(target, 'assets', 'fonts'))).map(sitePath)

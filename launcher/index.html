@@ -861,7 +861,7 @@ async function mountOne(){
   const note=onePanel.querySelector('[data-one-note]');
   note.hidden=false;note.textContent='Загружаем достижения…';
   try{
-    oneModules??=Promise.all([import('./blue-one/achievements.js'),import('./blue-one/cloud.js')])
+    oneModules??=Promise.all([import('./blue-one/achievements.js'),import('./blue-one/cloud.js'),import('./blue-one/art.js')])
       .then(()=>import('./blue-one/one.js')).catch(error=>{oneModules=undefined;throw error});
     await oneModules;
     if(epoch!==oneMountEpoch||onePanel.hidden)return;
