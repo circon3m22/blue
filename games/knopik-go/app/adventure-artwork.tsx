@@ -47,6 +47,7 @@ import { KnopikAnimator } from "./knopik-adventure-animation";
 import { DungeonInteractiveProps, DungeonEffectsArtwork, DungeonEnemyEquipment } from "./dungeon-combat-art";
 import { DungeonRenderer } from "./dungeon-renderer";
 import { DungeonWindow } from "./dungeon-window";
+import {DungeonGpuGround} from "./dungeon-gpu-ground";
 import { DungeonEnergyArtwork,DungeonEnergyRenderer } from "./dungeon-energy-art";
 
 import {AdventureVerity} from "./verity-adventure-art";
@@ -147,6 +148,9 @@ export class AdventureRenderer {
   private propNodes: Element[];
   private poolVisibility=new SvgPoolVisibility();
   private actorWindow=new DungeonWindow();
+  private gpuGround: DungeonGpuGround|null=null;
+  private gpuLayout:AdventureLevel|null=null;
+  dispose(){this.gpuGround?.dispose();this.gpuGround=null;this.gpuLayout=null;}
   private propDepth=new WeakMap<Element,number>();
   private enemyPaintKeys:string[]=[];
   private doorNodes: {leaf:Element;object:Element;shadow:Element|null;cap:Element|null;edge:Element|null;angle:number}[];
@@ -205,7 +209,11 @@ export class AdventureRenderer {
     this.shakeX=Math.sin(engine.time*28)*shake;this.shakeY=Math.cos(engine.time*34)*shake;
     const camera={x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight},aspect=1/this.viewportRatio;
     const cull=engine.area==="sewer";
-    if(cull)this.actorWindow.update(camera,aspect);
+    if(cull){
+      this.actorWindow.update(camera,aspect);
+      if(this.gpuLayout!==engine.levelData){this.dispose();this.gpuLayout=engine.levelData;this.gpuGround=DungeonGpuGround.create(this.svg,engine.levelData);}
+      this.gpuGround?.paint(camera,this.viewportWidth,this.viewportHeight);
+    }else if(this.gpuLayout)this.dispose();
     setSvgAttribute(this.svg, "viewBox", `${(this.cameraX+this.shakeX).toFixed(2)} ${(this.cameraY+this.shakeY).toFixed(2)} ${width} ${this.worldHeight.toFixed(2)}`);
     setSvgAttribute(this.player, "transform", `translate(${engine.player.x.toFixed(2)} ${projectAdventureY(engine.player.y).toFixed(2)})`);
     setSvgAttribute(this.playerBody, "transform", "translate(0 0)");

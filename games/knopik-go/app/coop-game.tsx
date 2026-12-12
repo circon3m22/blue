@@ -93,13 +93,13 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
   let renderer=new AdventureRenderer(element,motion.matches||renderQuality==="low",desktop);
   const limiter=new FramePaintLimiter();
   const resize=()=>{const r=element.getBoundingClientRect();renderer.resize(r.width,r.height);};
-  const changeMotion=()=>{renderer=new AdventureRenderer(element,motion.matches||renderQuality==='low',desktop);resize();};
+  const changeMotion=()=>{renderer.dispose();renderer=new AdventureRenderer(element,motion.matches||renderQuality==='low',desktop);resize();};
   motion.addEventListener('change',changeMotion);
     const frameRateOwner=Symbol('coop');
   const observer=new ResizeObserver(resize);observer.observe(element);resize();runnerFrameRateActive(true,frameRateOwner);
   const tick=(now:number)=>{
    const visibleQuality=element.getAttribute("data-render-quality");
-   if(visibleQuality&&visibleQuality!==renderQuality){renderQuality=visibleQuality;renderer=new AdventureRenderer(element,motion.matches||renderQuality==="low",desktop);resize();}
+   if(visibleQuality&&visibleQuality!==renderQuality){renderQuality=visibleQuality;renderer.dispose();renderer=new AdventureRenderer(element,motion.matches||renderQuality==="low",desktop);resize();}
    const before=performance.now(),dt=previous?Math.min(.05,(now-previous)/1000):0;previous=now;
    const connection=session.snapshot();
    const linked=connection.connected&&connection.peerOnline&&connection.peerVisible&&connection.error==="";
@@ -164,7 +164,7 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
   };
   let hostDodge=0;
   frame=requestAnimationFrame(tick);
-  return()=>{cancelAnimationFrame(frame);observer.disconnect();motion.removeEventListener('change',changeMotion);receive();controls.current=idleCoopControls();engine.clearControls();runnerFrameRateActive(false,frameRateOwner);};
+  return()=>{cancelAnimationFrame(frame);renderer.dispose();observer.disconnect();motion.removeEventListener('change',changeMotion);receive();controls.current=idleCoopControls();engine.clearControls();runnerFrameRateActive(false,frameRateOwner);};
  },[engine,session,worldKey,round,slot,other,room.mode,room.level_id,pulseDamage,desktop,frameBudget]);
  // Local view changes never advance the host simulation.
  const view=engine.forPlayer(slot,()=>engine.view());

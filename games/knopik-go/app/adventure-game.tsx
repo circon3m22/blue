@@ -134,7 +134,7 @@ export function AdventureGame(props: Props) {
     let renderer = new AdventureRenderer(svg, motion.matches||graphicsQuality==="low",desktop);
     const cooldowns = new AdventureCooldownPainter();
     const resize = () => { const rect = svg.getBoundingClientRect(); renderer.resize(rect.width, rect.height); renderer.paint(engine, true); refreshControlBackdrops(svg); };
-    const changeMotion = () => { renderer = new AdventureRenderer(svg, motion.matches||graphicsQuality==="low",desktop); resize(); };
+    const changeMotion = () => { renderer.dispose();renderer = new AdventureRenderer(svg, motion.matches||graphicsQuality==="low",desktop); resize(); };
     const observer = new ResizeObserver(resize); observer.observe(svg); motion.addEventListener("change", changeMotion); resize();
     let previous = 0;
     let lastPaintRevision=-1,lastPaintPhase=engine.phase,lastEquipment=engine.equipment;
@@ -158,7 +158,7 @@ export function AdventureGame(props: Props) {
       previous = now;
     };
     const stopFrames=startVisibleFrameLoop(tick,()=>{previous=0;paintLimiter.reset();frameBudget.current.reset();});
-    return () => { stopFrames(); observer.disconnect(); motion.removeEventListener("change", changeMotion); runnerFrameRateActive(false,frameRateOwner); };
+    return () => { stopFrames(); renderer.dispose();observer.disconnect(); motion.removeEventListener("change", changeMotion); runnerFrameRateActive(false,frameRateOwner); };
   }, [view.area, view.level, view.endlessSeed,view.arcadeSegment, props.theme,graphicsQuality,desktop,pcUltra,frameBudget]);
   useEffect(() => { if (view.phase !== "playing") clearInput(); }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

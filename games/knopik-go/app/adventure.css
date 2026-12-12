@@ -152,3 +152,8 @@
 .adventure-bar .apartment-bar-cabinet{box-sizing:border-box;width:100%;max-width:none;margin:0;border:4px solid var(--bar-wood);border-inline-width:clamp(3px,1vw,12px);box-shadow:0 7px 0 #343041,0 10px 26px #211e2b33}
 .adventure-bar .apartment-bar-row{grid-template-columns:repeat(3,minmax(0,1fr));justify-items:stretch;gap:clamp(8px,3vw,46px);padding-inline:clamp(8px,3vw,60px)}
 @media(max-width:420px){.adventure-bar .apartment-bar-header{justify-content:space-between;gap:8px}.adventure-bar .apartment-bar-header h2{font-size:32px}}
+
+/* GPU ground sits below the original interactive SVG and all HTML controls. */
+.dungeon-gpu-ground{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
+.adventure-scene[data-dungeon-gpu="ready"]{position:relative}
+.adventure-scene[data-dungeon-gpu="ready"] :is([data-dungeon-gpu-ground],[data-dungeon-gpu-decor]){display:none!important}
