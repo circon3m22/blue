@@ -3,7 +3,7 @@ import {useEffect,useRef} from 'react';
 import {getVisualProfile} from './graphics-quality';
 import {vaultCoinPose} from './vault-coin-physics';
 export function VaultDepositRain({amount}:{amount:number}){
- const ref=useRef<SVGSVGElement>(null),count=getVisualProfile().detail===0?18:getVisualProfile().detail===1?28:44;
+ const ref=useRef<SVGSVGElement>(null),count=getVisualProfile().detail===0?18:44;
  useEffect(()=>{const svg=ref.current;if(!svg)return;const reduced=window.matchMedia('(prefers-reduced-motion:reduce)').matches;if(reduced){svg.style.display='none';return;}
   const width=window.innerWidth,height=window.innerHeight,rect=document.querySelector('.game-shell .vault-swipe .safe-icon')?.getBoundingClientRect(),target={x:rect?rect.left+rect.width/2:width*.78,y:rect?rect.top+rect.height/2:height*.78};svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
   const coins=Array.from(svg.querySelectorAll('[data-vault-coin]')),began=performance.now();let frame=0;const paint=(now:number)=>{const t=(now-began)/1000;for(let i=0;i<coins.length;i++){const p=vaultCoinPose(i,t,width,target),n=coins[i];n.setAttribute('display',p.visible?'inline':'none');if(!p.visible)continue;n.setAttribute('transform',`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.rotation.toFixed(1)}) scale(${p.flip.toFixed(2)} 1)`);n.setAttribute('opacity',p.opacity.toFixed(2));}if(t<1.85)frame=requestAnimationFrame(paint);};frame=requestAnimationFrame(paint);return()=>cancelAnimationFrame(frame);

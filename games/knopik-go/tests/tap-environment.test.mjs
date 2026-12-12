@@ -29,22 +29,22 @@ test('redrawn rooms have eight distinct opaque native compositions and retain ev
 });
 
 test('all backgrounds preserve the pixel grid and have bounded animated clusters and drawing budgets',()=>{
- const counts={};
- try{for(const {id:quality}of GRAPHICS_QUALITIES){setGraphicsQuality(quality);counts[quality]=0;
+ const counts={},scenes={};
+ try{for(const {id:quality}of GRAPHICS_QUALITIES){setGraphicsQuality(quality);counts[quality]=0;scenes[quality]=[];
   for(const theme of Object.keys(THEMES)){
    const svg=render(h(TapEnvironment,{theme,animate:true}));
    assert.match(svg,/viewBox="0 0 160 320"/);assert.ok(svg.includes(`data-scene-animated="${theme!=='classic'}"`));
    assert.ok(svg.includes(`data-detail="${VISUAL_PROFILES[quality].detail}"`));
    assert.doesNotMatch(svg,/<(?:image|linearGradient|radialGradient|filter|circle|ellipse)\b|NaN|undefined/);
    const shapes=(svg.match(/<(?:path|rect)\b/g)||[]).length,motions=(svg.match(/data-scene-motion=/g)||[]).length;
-   counts[quality]+=shapes;
-   assert.ok(theme==='classic'?motions===0:motions>=1&&motions<=({low:1,medium:1,high:2,'very-high':3,ultra:3}[quality]),`${theme}/${quality}: ${motions}`);
-   if(quality==='low'||quality==='medium')assert.ok(shapes<=35,`${theme}/${quality}: too many drawing nodes (${shapes})`);
+   counts[quality]+=shapes;scenes[quality].push(svg);
+   assert.ok(theme==='classic'?motions===0:motions>=1&&motions<=({low:1,medium:3,high:2,'very-high':3,ultra:3}[quality]),`${theme}/${quality}: ${motions}`);
+   if(quality==='low')assert.ok(shapes<=35,`${theme}/${quality}: too many drawing nodes (${shapes})`);
    for(const mood of ['blue','yellow','red'])assert.doesNotMatch(render(h(TapEnvironment,{theme,mood,animate:true})),/NaN|undefined/);
    assert.match(render(h(TapEnvironment,{theme})),/data-scene-animated="false"/,'thumbnails stay static');
   }
- }assert.ok(counts.medium<=200,'eight medium backgrounds stay below the drawing budget');
- assert.ok(counts.low<counts.medium&&counts.medium<counts.ultra);
+ }assert.ok(counts.low<counts.medium);assert.equal(counts.medium,counts.ultra);
+ assert.deepEqual(scenes.medium,scenes.ultra,'medium keeps all authored background geometry and the same animation budget');
  const night=render(h(TapEnvironment,{theme:'night'})),observatory=render(h(TapEnvironment,{theme:'observatory'}));
  assert.match(night,/data-scene-detail="night-city"/);assert.doesNotMatch(night,/brass-telescope|observatory-stars/);
  assert.match(observatory,/data-scene-feature="brass-telescope"/);assert.match(observatory,/data-scene-feature="observatory-stars"/);

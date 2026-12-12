@@ -318,7 +318,6 @@ export class RunnerRenderer {
     for (const object of engine.objects) if (!object.passed || !(object.kind === "coin" || object.kind.endsWith("-pickup"))) {
       if(minimal&&["building","city-block","tree","park-tree","cherry-tree","park-grove","cherry-grove","office-plaza","office-light","office-totem","office-link","dock-crane","boat","pine","cliff","sawmill"].includes(object.kind))continue;
       const z = object.z - engine.distance;
-      if(profile.detail===1&&z>180&&["tree","lamp","pine","park-tree","cherry-tree"].includes(object.kind)&&object.id%2)continue;
       // Keep passed furniture moving below the viewport. The expanded near
       // plane avoids clamping it onto a stationary foreground polygon.
       if (object.kind === "cat" && object.passed) continue;

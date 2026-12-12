@@ -22,7 +22,7 @@ test('ambient fauna stays bounded and river traffic never enters the walkable sh
 
 test('reduced motion freezes all ambient poses and the low tier adds no ambient art',()=>{
  for(const a of CITY_LIFE_ACTORS)assert.deepEqual(cityLifePose(a,5,{x:600,y:750},true),cityLifePose(a,400,{x:600,y:750},true));
- try{setGraphicsQuality('low');assert.equal(render(React.createElement(CityLifeArtwork,{p:streetPalette(false)})),'');setGraphicsQuality('medium');const medium=render(React.createElement(CityLifeArtwork,{p:streetPalette(false)}));setGraphicsQuality('ultra');const ultra=render(React.createElement(CityLifeArtwork,{p:streetPalette(true)}));assert.ok(ultra.length>medium.length);assert.doesNotMatch(medium+ultra,/<(?:image|filter|animate|linearGradient|radialGradient)\b/);}finally{setGraphicsQuality('medium');}
+ try{setGraphicsQuality('low');assert.equal(render(React.createElement(CityLifeArtwork,{p:streetPalette(false)})),'');setGraphicsQuality('medium');const medium=render(React.createElement(CityLifeArtwork,{p:streetPalette(false)}));setGraphicsQuality('ultra');const ultra=render(React.createElement(CityLifeArtwork,{p:streetPalette(false)}));assert.equal(medium,ultra,'medium retains the full set of street actors');assert.ok(medium.includes('data-city-life='));assert.doesNotMatch(medium+ultra,/<(?:image|filter|animate|linearGradient|radialGradient)\b/);}finally{setGraphicsQuality('medium');}
 });
 
 test('visible birds move, distant boats receive no pose writes and frame updates reuse every node',()=>{

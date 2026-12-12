@@ -10,7 +10,7 @@ export const CITY_MEADOWS=[
 /** Soft changes of turf color, clover, small flowers and individual blades.
  * A shared tile adds no per-frame geometry or animation. */
 export function CityGrassPattern({p,prefix}:{p:StreetPalette;prefix:string}){
- const detail=getVisualProfile().detail,n=detail===0?9:detail===1?42:detail===2?65:detail===3?88:116,blades:string[]=[],tips:string[]=[],clover:string[]=[],flowers:string[]=[];
+ const detail=getVisualProfile().detail,n=detail===0?9:detail===2?65:detail===3?88:116,blades:string[]=[],tips:string[]=[],clover:string[]=[],flowers:string[]=[];
  for(let i=0;i<n;i++){
   const x=5+(i*71+Math.floor(i/7)*17)%214,y=7+(i*43+Math.floor(i/5)*11)%158;
   blades.push(`M${x} ${y}h2v-3h1v4h3v-2h1v4h-8v-2Z`);
@@ -32,7 +32,7 @@ export function CityMeadows({p}:{p:StreetPalette}){
  const detail=getVisualProfile().detail;if(detail===0)return null;
  return <g data-city-meadows="">{CITY_MEADOWS.map((r,index)=>{
   const fern:string[]=[],light:string[]=[],bloom:string[]=[],shade:string[]=[];
-  for(let i=0;i<(detail===1?8:detail===2?15:detail===3?22:30);i++){
+  for(let i=0;i<(detail===2?15:detail===3?22:30);i++){
    const x=r.x+7+(i*43+index*19)%(r.w-14),y=r.y+14+(i*29+index*13)%(r.h-22);
    fern.push(`M${x} ${y}h2v-9h2v5h5v2h-5v5h-2v-2h-6v-3h4Z`);
    light.push(`M${x+2} ${y-10}h2v4h-2Zm-5 5h3v1h-3Z`);

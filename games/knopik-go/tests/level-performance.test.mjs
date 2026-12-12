@@ -45,15 +45,17 @@ test('faster articulated pixel limbs are byte-identical to the original rasteriz
  }
 });
 
-test('medium keeps the same visible effects while omitting geometry it never displays; pools survive kind reuse',()=>{
+test('only low omits effect geometry; detailed effects survive pooled slot reuse',()=>{
  try{for(const quality of ['low','medium','high','very-high','ultra']){
   setGraphicsQuality(quality);const e=new AdventureEngine(2,events,{immortal:true}),svg=parseAdventureSvg(render(h(AdventureScene,{area:'sewer',engine:e}))),r=new AdventureRenderer(svg,false);
   assert.equal(svg.querySelectorAll('[data-dungeon-effect]').length,36);
-  assert.equal(svg.querySelectorAll('[data-fx-fragment]').length,quality==='low'||quality==='medium'?0:288);
+  assert.equal(svg.querySelectorAll('[data-fx-fragment]').length,quality==='low'?0:288);
   for(const kind of ['blast','heal','hit','shell','blast']){
    e.effects.reset();e.effects.burst(kind,e.player.x,e.player.y,68);r.paint(e,true);
    const effect=svg.querySelector('[data-dungeon-effect="0"]');assert.equal(effect.getAttribute('display'),'inline');
    for(const [selector,on]of [['fire',kind==='blast'],['hit',kind==='hit'],['heal',kind==='heal']])assert.equal(effect.querySelector(`[data-fx-${selector}]`).getAttribute('display'),on?'inline':'none');
+   const shell=effect.querySelector('[data-fx-shell]');
+   if(quality==='low')assert.equal(shell,null);else assert.equal(shell.getAttribute('display'),kind==='shell'?'inline':'none');
    e.effects.reset();r.paint(e);assert.equal(effect.getAttribute('display'),'none');
   }
  }}finally{setGraphicsQuality('medium');}

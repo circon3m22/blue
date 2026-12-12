@@ -64,11 +64,12 @@ test('background buildings cull with the main depth layer and idle frames do no 
  }finally{setGraphicsQuality('medium');}
 });
 
-test('all qualities have opaque pixel turf and higher qualities add batched foliage rather than filters',()=>{
- try{let previous=0;for(const{id}of GRAPHICS_QUALITIES){
+test('all qualities use opaque pixel turf; medium and Ultra share the detailed batched foliage',()=>{
+ try{const patterns={};for(const{id}of GRAPHICS_QUALITIES){
   setGraphicsQuality(id);const p=streetPalette(false),pattern=render(React.createElement(CityGrassPattern,{p,prefix:'grass'})),meadows=render(React.createElement(CityMeadows,{p}));
   assert.match(pattern,/<rect width="224" height="176" fill="#[a-f0-9]+"/);assert.doesNotMatch(pattern+meadows,/<(?:image|filter|animate|linearGradient|radialGradient)\b/);
-  assert.ok(pattern.length>previous);previous=pattern.length;
+  patterns[id]=pattern;
   if(id==='low')assert.equal(meadows,'');else{const plots=parseAdventureSvg(meadows).querySelectorAll('[data-meadow-plot]');assert.equal(plots.length,13);for(const plot of plots)assert.equal(plot.children.length,4);}
- }}finally{setGraphicsQuality('medium');}
+ }assert.ok(patterns.medium.length>patterns.low.length);assert.equal(patterns.medium,patterns.ultra);
+ }finally{setGraphicsQuality('medium');}
 });

@@ -56,10 +56,10 @@ test('120 Hz presentation interpolates actual movement and pausing still reaches
  const e=run(),view=new RunnerInterpolation();e.distance=100;view.capture(e);e.distance=102;const half=view.view(e,.5);assert.equal(half.distance,101);assert.equal(e.distance,102);half.pause();assert.equal(e.phase,'paused');view.reset();e.distance=0;assert.equal(view.view(e,0).distance,0);
  const limiter=new FramePaintLimiter();let paints=0;for(let i=0;i<120;i++)if(limiter.due(i*1000/120,120))paints++;assert.equal(paints,120);
 });
-test('eight authored themes scale detail; medium omits costly world lighting while Ultra adds geometry',()=>{
+test('eight authored themes retain full geometry on medium; only Ultra adds world lighting',()=>{
  const counts={};try{for(const quality of ['low','medium','ultra']){setGraphicsQuality(quality);const shapes=new Set();let contours=0;for(const theme of Object.keys(THEMES)){const svg=render(h(TapEnvironment,{theme}));assert.doesNotMatch(svg,/NaN|undefined/);shapes.add(svg);for(const path of svg.matchAll(/\bd="([^"]*)"/g))contours+=(path[1].match(/[Mm]/g)||[]).length;contours+=(svg.match(/<rect\b/g)||[]).length;}assert.equal(shapes.size,8);counts[quality]=contours;
-  const world=render(h(AdventureScene,{area:'sewer',level:8}));if(quality==='medium')assert.ok(!world.includes('data-world-lighting'));if(quality==='ultra')assert.ok(world.includes('data-ultra-world'));
- }assert.ok(counts.ultra>counts.medium*2);assert.ok(VISUAL_PROFILES.medium.pixelRatio<=1);assert.equal(GRAPHICS_QUALITIES.length,3);}finally{setGraphicsQuality('medium');}
+  const world=render(h(AdventureScene,{area:'sewer',level:8}));if(quality==='medium')assert.doesNotMatch(world,/data-world-lighting|data-ultra-world|data-ultra-interior-haze/);if(quality==='ultra')assert.ok(world.includes('data-ultra-world'));
+ }assert.ok(counts.medium>counts.low);assert.equal(counts.medium,counts.ultra);assert.ok(VISUAL_PROFILES.medium.pixelRatio<=1);assert.equal(GRAPHICS_QUALITIES.length,3);}finally{setGraphicsQuality('medium');}
 });
 test('original theme names and order are preserved; pixel backgrounds fill the direct scene container',()=>{
  assert.deepEqual(Object.entries(THEMES).slice(0,6).map(([id,t])=>[id,t.name]),[['classic','Классика'],['soda','Небесный'],['mint','Хамам'],['night','Ночной'],['bath','Турецкая баня'],['emerald','Изумруд']]);
