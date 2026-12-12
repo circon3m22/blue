@@ -4,7 +4,9 @@ import {DamagePulse,useDamagePulse} from "./damage-pulse";
 import {DamageHealthTracker} from "./damage-pulse-state";
 import {encounteredSahurs,type SahurKind} from "./sahur-journal";
 import {refreshControlBackdrops} from "./game-control-backdrop";
-import {getGraphicsQuality} from "./graphics-quality";
+import {getGraphicsQuality,graphicsModes} from "./graphics-quality";
+import {useGraphicsQuality} from "./use-graphics-quality";
+import {useDungeonFrameBudget} from "./use-dungeon-frame-budget";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {AdventureRenderer,AdventureScene} from "./adventure-artwork";
 import {AdventureWeaponArt} from "./adventure-level-art";
@@ -31,6 +33,8 @@ import {useDesktopMode,DesktopControlGuide} from "./desktop-experience";
 type Hud={hp:number;otherHp:number;room:number;otherRoom:number;cleared:number;phase:string;dodgeReady:boolean;revive:number;down:boolean;waiting:boolean;weapon:AdventureWeapon;objective:string;interaction:string;energyReady:boolean;cape:boolean;notice:string};
 export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLimit,worldGraphics,onLeave,onSound,busyLeaving=false,balance=0}:{seenSahurs?:readonly SahurKind[];onDiscoverSahur?:(kind:SahurKind)=>void;balance?:number;busyLeaving?:boolean;session:CoopSession;room:CoopRoom;theme:ThemeId;fpsLimit:FpsLimit;worldGraphics:WorldGraphicsMode;onLeave:()=>void;onSound:(sound:AdventureSound)=>void}){
  const {desktop,ultra}=useDesktopMode();
+ const graphicsQuality=useGraphicsQuality();
+ const frameBudget=useDungeonFrameBudget(true,desktop);
  const mousePosition=useRef<{x:number;y:number}|null>(null);
  const {ref:damageRef,pulse:pulseDamage}=useDamagePulse();
  const discovered=useRef(new Set(seenSahurs)),discoverRef=useRef(onDiscoverSahur);
@@ -142,7 +146,9 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
     engine.forPlayer(slot,()=>renderer.paint(engine,false,companion));
     refreshControlBackdrops(element);
     runnerFramePainted(now,performance.now()-before);
+    if(engine.phase==="playing"&&!waiting&&!c.paused)frameBudget.current.sample(now,fpsRef.current);else frameBudget.current.reset();
    }
+   if(document.hidden||waiting||c.paused||engine.phase!=="playing")frameBudget.current.reset();
    if(engine.phase==="won"&&(localPaused.current||mapRef.current)){
     localPaused.current=false;mapRef.current=false;c.paused=document.hidden||leavingRef.current;setPaused(false);setMap(false);
    }
@@ -159,7 +165,7 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
   let hostDodge=0;
   frame=requestAnimationFrame(tick);
   return()=>{cancelAnimationFrame(frame);observer.disconnect();motion.removeEventListener('change',changeMotion);receive();controls.current=idleCoopControls();engine.clearControls();runnerFrameRateActive(false,frameRateOwner);};
- },[engine,session,worldKey,round,slot,other,room.mode,room.level_id,pulseDamage,desktop]);
+ },[engine,session,worldKey,round,slot,other,room.mode,room.level_id,pulseDamage,desktop,frameBudget]);
  // Local view changes never advance the host simulation.
  const view=engine.forPlayer(slot,()=>engine.view());
  const terminal=hud.phase==="dead"||hud.phase==="won",blocked=hud.waiting||paused||map||hud.phase==="paused"||terminal||hud.down;
@@ -180,7 +186,7 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
   <link rel="preload" as="image" href={SAHUR_ATLAS_URL}/>
   <link rel="preload" as="image" href={SAHUR_GUN_ATLAS_URL}/>
   <DamagePulse surfaceRef={damageRef} concealed={paused||map||leaving||hud.waiting||Boolean(status)}/>
-  <div className="adventure-layout coop-layout" data-world-chrome-hidden={chromeHidden?"true":"false"} data-world-graphics={worldGraphics}>
+  <div className="adventure-layout coop-layout" data-world-chrome-hidden={chromeHidden?"true":"false"} data-world-graphics={graphicsQuality==="low"||graphicsQuality==="medium"?graphicsModes(graphicsQuality).world:worldGraphics} data-dungeon-mobile={!desktop?"true":undefined}>
    <GamePlayHud place={engine.levelData.name} eyebrow="ВЫЛАЗКА ВДВОЁМ" hp={hud.hp} balance={balance} partner={{name:names[other],hp:hud.otherHp}} concealed={chromeHidden} onMap={()=>{pause();setMap(true);mapRef.current=true;}} onPause={pause} mapDisabled={terminal} pauseDisabled={terminal} mapLabel="Карта вылазки"/>
 
    <div className="adventure-viewport" tabIndex={0} onClickCapture={event=>{if(desktop&&event.detail>0&&(event.target as Element).closest("button")&&!(event.target as Element).closest(".adventure-overlay"))event.currentTarget.focus({preventScroll:true});}} aria-label="Кооператив. WASD — движение, мышь — прицел, ЛКМ или J — атака, пробел — кувырок" onPointerMove={event=>{if(!desktop||blocked||event.pointerType!=="mouse"||(event.target as Element).closest("button,.adventure-overlay"))return;const r=event.currentTarget.getBoundingClientRect();mousePosition.current={x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height};}} onPointerLeave={event=>{if(event.buttons===0){mousePosition.current=null;delete controls.current.aim;}}}>

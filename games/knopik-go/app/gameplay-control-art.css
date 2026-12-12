@@ -78,3 +78,9 @@
 .adventure-game [data-game-control="energy"]{grid-template-columns:1fr;grid-template-rows:1fr;place-items:center}
 .adventure-game [data-game-control="energy"]>svg{grid-area:1/1!important;justify-self:center}
 .adventure-game [data-game-control="energy"]>[data-cooldown-time]{top:auto;right:auto;bottom:3px;left:50%;transform:translateX(-50%);padding:1px 3px}
+
+/* Mobile dungeon controls retain their tint and pixel rim without forcing WebKit
+   to sample the moving SVG behind each button. */
+:root .adventure-game.pixel-game .adventure-layout[data-dungeon-mobile="true"] .game-control-glass{
+ --world-control-blur:none!important;--world-control-alpha:.92!important;
+}

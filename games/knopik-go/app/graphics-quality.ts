@@ -29,6 +29,8 @@ export const VISUAL_PROFILES={
  ultra:{detail:4,particles:1,lighting:true,premium:true,runnerDistance:650,pixelRatio:4},
 } as const;
 let current:GraphicsQuality='medium';
+let requested:GraphicsQuality='medium';
+const qualityCaps=new Map<symbol,'medium'|'low'>();
 let fpsLimit:30|45|60|120=60;
 export const getVisualFpsLimit=()=>fpsLimit;
 export function setVisualFpsLimit(value:30|45|60|120){fpsLimit=value===30||value===45||value===120?value:60;}
@@ -36,9 +38,21 @@ const listeners=new Set<()=>void>();
 export const getGraphicsQuality=()=>current;
 export const getVisualProfile=()=>VISUAL_PROFILES[current];
 export const subscribeGraphicsQuality=(change:()=>void)=>{listeners.add(change);return()=>{listeners.delete(change);};};
-export function setGraphicsQuality(value:GraphicsQuality){
- const next=sanitizeGraphicsQuality(value);
+function publishGraphicsQuality(){
+ let next=requested;
+ for(const cap of qualityCaps.values()){
+  if(cap==='low')next='low';
+  else if(next!=='low')next='medium';
+ }
+
  if(typeof document!=='undefined')document.documentElement.dataset.knopikGraphics=next;
  if(next===current)return;
  current=next;for(const change of listeners)change();
+}
+
+/** A temporary scene budget never writes the user's saved preference. */
+export function setGraphicsQuality(value:GraphicsQuality){requested=sanitizeGraphicsQuality(value);publishGraphicsQuality();}
+export function setSceneQualityCap(owner:symbol,cap:'medium'|'low'|null){
+ if(cap===null)qualityCaps.delete(owner);else qualityCaps.set(owner,cap);
+ publishGraphicsQuality();
 }

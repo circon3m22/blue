@@ -5,6 +5,8 @@ import type {SahurKind} from "./sahur-journal";
 import {refreshControlBackdrops} from "./game-control-backdrop";
 import {ignoreGameKey} from "./game-input-guard";
 import {useGraphicsQuality} from "./use-graphics-quality";
+import {graphicsModes} from "./graphics-quality";
+import {useDungeonFrameBudget} from "./use-dungeon-frame-budget";
 import type { KnopikEquipment } from "./knopik-equipment";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { GameModal } from "./game-modal";
@@ -69,6 +71,7 @@ export function AdventureGame(props: Props) {
   const [menuZone,setMenuZone]=useState(Math.max(1,Math.min(7,Math.floor(props.completedLevel/5)+1)));
   const weaponsRef=useRef<HTMLDivElement>(null);
   const [view, setView] = useState<AdventureView>(() => new AdventureEngine(props.checkpoint, silentEvents, { shield: props.shieldActive, immortal: props.immortal, completedLevel: props.completedLevel, weaponTier: props.weaponTier,endlessProgress:props.endlessProgress,claimedIngredients:props.claimedIngredients }).view());
+  const frameBudget=useDungeonFrameBudget(view.area==="sewer",desktop);
   const layout=useMemo(()=>view.arcade?generateArcadeDungeon(view.arcadeSeed,view.arcadeSegment):view.endlessFloor?generateEndlessDungeon(view.endlessSeed,view.endlessFloor):adventureLevel(view.level),[view.arcade,view.arcadeSeed,view.arcadeSegment,view.endlessFloor,view.endlessSeed,view.level]);
   useEffect(() => { propsRef.current = props; }, [props]);
   useEffect(()=>{mapOpenRef.current=mapOpen;},[mapOpen]);
@@ -148,13 +151,15 @@ export function AdventureGame(props: Props) {
           renderer.paint(engine);refreshControlBackdrops(svg);cooldowns.paint(engine,attackButton.current,energyButton.current);
           lastPaintPhase=engine.phase;lastPaintRevision=engine.viewRevision;lastEquipment=engine.equipment;
           runnerFramePainted(now,performance.now()-before);
+          if(engine.area==="sewer"&&engine.phase==="playing")frameBudget.current.sample(now,propsRef.current.fpsLimit??60);else frameBudget.current.reset();
         }
       }
+      if(engine.phase!=="playing"||preferencesRef.current||propsRef.current.suspended)frameBudget.current.reset();
       previous = now;
     };
-    const stopFrames=startVisibleFrameLoop(tick,()=>{previous=0;paintLimiter.reset();});
+    const stopFrames=startVisibleFrameLoop(tick,()=>{previous=0;paintLimiter.reset();frameBudget.current.reset();});
     return () => { stopFrames(); observer.disconnect(); motion.removeEventListener("change", changeMotion); runnerFrameRateActive(false,frameRateOwner); };
-  }, [view.area, view.level, view.endlessSeed,view.arcadeSegment, props.theme,graphicsQuality,desktop,pcUltra]);
+  }, [view.area, view.level, view.endlessSeed,view.arcadeSegment, props.theme,graphicsQuality,desktop,pcUltra,frameBudget]);
   useEffect(() => { if (view.phase !== "playing") clearInput(); }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const movement = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
@@ -226,7 +231,7 @@ export function AdventureGame(props: Props) {
     <DamagePulse surfaceRef={damageRef} concealed={preferences.active||!!props.suspended||mapOpen||view.phase==="paused"||view.phase==="levels"}/>
     <link rel="preload" as="image" href={SAHUR_ATLAS_URL}/>
     <link rel="preload" as="image" href={SAHUR_GUN_ATLAS_URL}/>
-    <div data-world-chrome-hidden={chromeHidden?"true":"false"} data-world-graphics={props.worldGraphics??"soft"} className={`adventure-layout ${view.area==="apartment"?"is-apartment":""} ${view.phase==="levels"?"is-level-menu":""} ${view.cinematic?"is-opening":""} ${mapOpen?"is-map-open":""}`}>
+    <div data-world-chrome-hidden={chromeHidden?"true":"false"} data-world-graphics={view.area==="sewer"?graphicsModes(graphicsQuality).world:props.worldGraphics??"soft"} data-dungeon-mobile={view.area==="sewer"&&!desktop?"true":undefined} className={`adventure-layout ${view.area==="apartment"?"is-apartment":""} ${view.phase==="levels"?"is-level-menu":""} ${view.cinematic?"is-opening":""} ${mapOpen?"is-map-open":""}`}>
       <GamePlayHud balance={props.balance} place={areaName} eyebrow={view.area==="sewer"?"ПОДЗЕМЕЛЬЕ":"ДОМ КНОПИКА"} hp={view.hp} atRisk={combat&&!view.shieldReady} concealed={chromeHidden} onMap={openMap} onPause={pause} mapDisabled={view.phase!=="playing"||!(view.area==="sewer"||view.area==="apartment"&&view.checkpoint>=3)} pauseDisabled={!["playing","dialogue"].includes(view.phase)} mapLabel={view.area==="apartment"?"План квартиры · M":"Карта уровня · M"}/>
 
       <div className="adventure-viewport" ref={viewportRef} tabIndex={0} aria-label="Игровое поле. WASD — движение, мышь — прицел, J — атака, пробел — кувырок" onClickCapture={event=>{if(desktop&&event.detail>0&&(event.target as Element).closest("button")&&!(event.target as Element).closest(".adventure-card,.adventure-overlay"))viewportRef.current?.focus({preventScroll:true});}} onPointerMove={aimMouse} onPointerDown={event=>{

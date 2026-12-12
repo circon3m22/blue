@@ -30,7 +30,7 @@ export function refreshControlBackdrops(scene:Element){
  const quality=getGraphicsQuality();
  if(quality==='low'||quality==='medium')return;
  const world=scene.closest('.adventure-layout'),group=world&&worlds.get(world);
- if(!world||!group||!group.supported||group.reduced?.matches||world.ownerDocument.hidden||world.getAttribute('data-world-chrome-hidden')==='true')return;
+ if(!world||world.getAttribute('data-dungeon-mobile')==='true'||!group||!group.supported||group.reduced?.matches||world.ownerDocument.hidden||world.getAttribute('data-world-chrome-hidden')==='true')return;
  group.phase=!group.phase;
  const sample=group.phase?'0.01px':'0px';
  for(const glass of group.surfaces)glass.style.setProperty('--control-live-sample',sample);
