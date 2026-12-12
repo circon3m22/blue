@@ -59,7 +59,7 @@ function fromLauncher(url, id = go) {
   const nav = [], actions = [], play = {};
   let installed = false;
   const sandbox = vm.createContext({
-    G: [{ id }], i: 0, builds: { [id]: {} }, installing: new Map(), launching: new Set(), installErrors: new Map(),
+    G: [{ id }], i: 0, builds: { [id]: {} }, installing: new Map(), launching: new Map(), installErrors: new Map(),
     installed: new Set(), authReady: true, user: null, navigator: { onLine: true },
     hasAccess: () => true, openDrawer: key => actions.push(key), refreshLibrary() {},
     applyStatus: (_id, status) => { if (status.installed) sandbox.installed.add(id); },

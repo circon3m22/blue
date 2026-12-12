@@ -183,7 +183,7 @@ test('launcher exposes a manual update action and does not auto-download or auto
   const html=readFileSync(require('node:path').join(__dirname,'../launcher/index.html'),'utf8');
   const sync=html.slice(html.indexOf('function syncInstalled()'),html.indexOf('async function checkUpdates()'));
   assert.doesNotMatch(sync,/downloadGame\(/);
-  assert.match(html,/<button\b[^>]*\bid="update-game"[^>]*>Обновить<\/button>/);
+  assert.match(html,/<button\b[^>]*\bid="update-game"[^>]*>\s*<span id="update-label">Обновить<\/span>/);
   assert.match(html,/Проверяем файлы/);
   assert.match(html,/<button\b[^>]*\bid="play"[^>]*>(?:(?!<\/button>)[\s\S])*<progress\b[^>]*\bid="install-progress"/);
 });
@@ -259,17 +259,25 @@ function launcherView({online=true, old=true, requiresUpdate=true}={}) {
   };
   const navigator={onLine:online};
   let status={installed:old,updateAvailable:old&&requiresUpdate}, failInstall=false, beforeStatus;
+  const progressViews=[];
   const sandbox={G:[{id,n:'Blue Game'}],i:0,builds:{[id]:{bytes:1000}},q,play:q('#play'),lbl:q('#lbl'),
     installed:new Set(old?[id]:[]), updates:new Set(old&&requiresUpdate?[id]:[]),
-    installing:new Map(),checkingFiles:new Set(),installErrors:new Map(),launching:new Set(),
+    installing:new Map(),checkingFiles:new Set(),installErrors:new Map(),launching:new Map(),
     authReady:true, user:{id:'guest-test'},last:id,navigator,
     root:{classList:{contains:()=>true}}, setArtwork(){}, localStorage:{setItem(){}},
     refreshLibrary(){vm.runInContext('resetPlay();renderCont()', sandbox)},
     location:{assign:target=>navigations.push(target)},
-    BluePlatform:{checkForUpdates:async()=>{actions.push('check')},request:async action=>{
+    BluePlatform:{checkForUpdates:async()=>{actions.push('check')},request:async (action,id,progress)=>{
       actions.push(action);
       if(action==='status') beforeStatus?.();
       if(action==='install'){
+        progress?.(250);
+        progressViews.push({
+          update:q('#update-label').textContent,
+          updateBar:q('#update-progress').hidden,
+          play:q('#lbl').textContent,
+          playBar:q('#install-progress').hidden
+        });
         if(failInstall)throw Error('Сеть недоступна.');
         status={installed:true,updateAvailable:false};
       }
@@ -282,9 +290,27 @@ function launcherView({online=true, old=true, requiresUpdate=true}={}) {
     get('function revealContinueError(id,fromContinue){',"q('#back').onclick=closeDetail;")+
     get("q('#cont').onclick=","/* геймпад */"),sandbox);
   sandbox.refreshLibrary();
-  return {q,actions,navigations,fail:()=>{failInstall=true},setStatus:value=>{status=value},
+  return {q,actions,navigations,progressViews,fail:()=>{failInstall=true},setStatus:value=>{status=value},
     switchAccountOnStatus:()=>{beforeStatus=()=>{sandbox.user={id:'someone-else'}}}};
 }
+
+test('update is the left primary action and size appears after playtime, not underneath', async ()=>{
+  const html=readFileSync(require('node:path').join(__dirname, '../launcher/index.html'),'utf8');
+  assert.match(html, /class="play update-game" id="update-game"[\s\S]*class="play" id="play"/);
+  assert.match(html, /id="mV"[\s\S]*id="mTime"[\s\S]*id="mSize"/);
+  assert.doesNotMatch(html,/<p[^>]*id="install-feedback"|Установленная версия по-прежнему доступна/);
+  assert.match(html,/\.install-status\{[^}]*clip-path:inset\(50%\)/);
+  assert.match(html, /\.update-game:not\(\[hidden\]\),\.update-game:not\(\[hidden\]\) \+ \.play\{flex:1 1 0/);
+  const old=launcherView();
+  await old.q('#update-game').onclick();
+  assert.deepEqual(old.progressViews,[{update:'Обновляем 25%',updateBar:false,play:'Играть без обновления',playBar:true}]);
+  const fresh=launcherView({old:false});
+  assert.match(fresh.q('#mSize').textContent,/МБ$/);
+  assert.equal(fresh.q('#install-feedback').textContent,'');
+  assert.equal(fresh.q('#update-game').hidden,true);
+  await fresh.q('#play').onclick();
+  assert.deepEqual(fresh.progressViews,[{update:'Обновить',updateBar:true,play:'Скачиваем 25%',playBar:false}]);
+});
 
 test('library and details play a verified old version offline without attempting update', async ()=>{
   const f=launcherView({online:false});
@@ -310,6 +336,7 @@ test('failed explicit update preserves Play; successful update never launches au
   broken.fail();
   await broken.q('#update-game').onclick();
   assert.match(broken.q('#install-feedback').textContent,/Сеть недоступна/);
+  assert.equal(broken.q('#update-label').textContent,'Повторить обновление');
   assert.equal(broken.q('#lbl').textContent,'Играть без обновления');
   await broken.q('#play').onclick();
   assert.deepEqual(broken.actions,['check','status','install','status','status']);

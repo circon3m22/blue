@@ -100,13 +100,15 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .back{position:absolute;top:92px;left:clamp(20px,4vw,48px)}
 .d-wrap{display:flex;gap:clamp(28px,5vw,72px);align-items:center;max-width:1040px;width:100%;margin:auto}
 .d-cover{--cw:clamp(200px,28vw,330px);flex:none;width:var(--cw);aspect-ratio:4/5;opacity:0;transform:translateY(26px) scale(.93);transition:transform .8s var(--ease),opacity .6s;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 50px 90px -30px color-mix(in srgb,var(--c) 70%,transparent)}
+.d-info{flex:1;min-width:0;width:100%}
 .d-info>*{opacity:0;transform:translateY(18px);transition:transform .7s var(--ease),opacity .5s}
 .detail-open .d-cover{opacity:1;transform:none;transition-delay:.1s}
 .detail-open .d-info>*{opacity:1;transform:none;transition-delay:calc(.18s + var(--k)*.07s)}
 .chip{display:inline-block;padding:5px 14px;border-radius:20px;background:var(--surf);border:1px solid var(--line);font-size:14px;color:var(--muted)}
 .d-info h2{font:700 clamp(34px,5.4vw,66px)/1.05 var(--disp);letter-spacing:-.035em;margin:18px 0 16px}
 .d-info p{color:#c3cde8;max-width:52ch;font-size:17px}
-.meta{display:flex;gap:36px;margin:26px 0 32px}
+.meta{display:flex;gap:clamp(14px,4vw,36px);margin:26px 0 32px}
+.meta-size b{white-space:nowrap}
 .meta small{display:block;color:var(--muted);font-size:13px}
 .meta b{font-weight:600}
 .play{position:relative;overflow:hidden;height:58px;min-width:200px;padding:0 34px;border-radius:16px;background:var(--blue);color:#fff;font-weight:600;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 16px 36px -14px rgba(77,141,255,.8);transition:transform .3s var(--ease),filter .3s}
@@ -114,10 +116,12 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .play:active{transform:scale(.97)}
 .play:disabled{opacity:.55;cursor:default;transform:none;filter:none}
 .play[data-installing]{opacity:1;cursor:progress}
-.game-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
-.update-game{min-height:44px}
+.game-actions{display:flex;align-items:center;gap:clamp(8px,2vw,12px);max-width:480px}
+.update-game{background:#3067d4}
 .update-game[hidden]{display:none}
-.update-game:disabled{opacity:.55;cursor:default;transform:none}
+.update-game:not([hidden]),.update-game:not([hidden]) + .play{flex:1 1 0;min-width:0;padding:0 clamp(8px,2vw,22px);font-size:clamp(13px,3.8vw,17px);line-height:1.15;text-align:center}
+.update-game:not([hidden]) + .play{background:#1c2b49;box-shadow:inset 0 0 0 1px var(--line);gap:clamp(4px,1vw,10px)}
+.update-game:not([hidden]) + .play .i-play{flex:none;width:16px;height:16px}
 .play:disabled svg,.cont[hidden],.meta[hidden]{display:none}
 
 /* боковая панель: настройки и аккаунт */
@@ -143,13 +147,13 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .account-form input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surf);color:inherit;font:inherit;font-size:16px}
 .account-form button,.account-profile button{justify-self:start}
 .account-form[hidden],.account-profile[hidden],.install-progress[hidden]{display:none}
-.account-feedback,.install-feedback{color:var(--muted);font-size:14px}
-.account-feedback:empty,.install-feedback:empty{display:none}
+.account-feedback{color:var(--muted);font-size:14px}
+.account-feedback:empty{display:none}
 .install-progress{appearance:none;position:absolute;inset:auto 18px 8px;display:block;width:calc(100% - 36px);height:3px;border:0;border-radius:4px;overflow:hidden;background:#ffffff38;pointer-events:none}
 .install-progress::-webkit-progress-bar{background:transparent}
 .install-progress::-webkit-progress-value{background:linear-gradient(90deg,#b7c3d0,#f6fbff);border-radius:4px}
 .install-progress::-moz-progress-bar{background:linear-gradient(90deg,#b7c3d0,#f6fbff);border-radius:4px}
-.install-feedback{margin-top:8px}
+.install-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .me b{font-weight:600;font-size:18px;display:block}
 .me small{color:var(--muted)}
 .panel-caption{font-size:13px;color:var(--muted);margin:7px 0 2px}
@@ -208,7 +212,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .back{top:84px}
   .d-wrap{flex-direction:column;align-items:flex-start;gap:28px}
   .d-cover{--cw:150px}
-  .meta{gap:24px}
 }
 .library-stats{font-size:13px!important;color:var(--muted);margin-top:5px!important;font-variant-numeric:tabular-nums}
 .playtime-profile{display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -282,17 +285,21 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <div class="meta" id="game-meta" style="--k:3">
         <div><small id="mV-label">Версия</small><b id="mV"></b></div>
         <div><small>Наиграно</small><b id="mTime">0 мин</b></div>
+        <div class="meta-size"><small>Размер</small><b id="mSize">—</b></div>
       </div>
       <div style="--k:4">
+        <span class="install-status" id="install-feedback" role="status"></span>
         <div class="game-actions">
+          <button class="play update-game" id="update-game" type="button" aria-describedby="install-feedback" hidden>
+            <span id="update-label">Обновить</span>
+            <progress class="install-progress" id="update-progress" max="100" value="0" aria-hidden="true" hidden></progress>
+          </button>
           <button class="play" id="play" type="button" aria-describedby="install-feedback">
             <svg class="i f i-play" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
             <span id="lbl">Играть</span>
             <progress class="install-progress" id="install-progress" max="100" value="0" aria-hidden="true" hidden></progress>
           </button>
-          <button class="pill update-game" id="update-game" type="button" aria-describedby="install-feedback" hidden>Обновить</button>
         </div>
-        <p class="install-feedback" id="install-feedback" role="status"></p>
       </div>
     </div>
   </div>
@@ -356,7 +363,7 @@ try{
   for(const key of Object.keys(S))if(typeof saved?.[key]==='boolean')S[key]=saved[key];
 }catch(e){}
 let last,user=null,authReady=false;
-const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Set();
+const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Map();
 
 const artworkPath=g=>'assets/library/'+g.art;
 stage.innerHTML=G.map((g,k)=>{
@@ -454,23 +461,28 @@ function resetPlay(){
   const percent=downloading?Math.min(100,Math.floor(installing.get(id)*100/build.bytes)):0;
   play.disabled=!build||busy||!authReady||Boolean(user&&(!allowed||(!available&&!online)));
   const update=q('#update-game');
-  update.hidden=!(allowed&&updating&&available);
+  const showUpdate=allowed&&updating&&available, applyingUpdate=downloading&&showUpdate;
+  const action=launching.get(id), error=allowed?installErrors.get(id):undefined;
+  const updateError=showUpdate&&error?.action==='update', playError=error&&!updateError;
+  const progressLabel=`${checkingFiles.has(id)?'Проверяем файлы':applyingUpdate?'Обновляем':'Скачиваем'} ${percent}%`;
+  update.hidden=!showUpdate;
   update.disabled=busy||!online;
+  q('#update-label').textContent=applyingUpdate?progressLabel:action==='update'?'Проверяем…':updateError?'Повторить обновление':'Обновить';
+  update.title=updateError?error.message:!online?'Для обновления нужен интернет.':'';
+  q('#update-progress').hidden=!applyingUpdate;
+  q('#update-progress').value=percent;
+  q('#mSize').textContent=typeof build?.bytes==='number'?`${(build.bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ`:'—';
   q('#mV-label').textContent=updating?'Доступная версия':'Версия';
-  play.toggleAttribute('data-installing',downloading);
+  play.toggleAttribute('data-installing',downloading&&!applyingUpdate);
+  update.toggleAttribute('data-installing',applyingUpdate);
   lbl.textContent=!build?'Недоступно':!authReady?'Проверяем профиль…':!user?'Войти':!hasAccess(id)?
-    'Закрытый доступ':downloading?`${checkingFiles.has(id)?'Проверяем файлы':updating?'Обновляем':'Скачиваем'} ${percent}%`:
-    launching.has(id)?'Проверяем…':available?(updating?'Играть без обновления':'Играть'):'Установить';
-  q('#install-progress').hidden=!downloading;
+    'Закрытый доступ':downloading&&!applyingUpdate?progressLabel:
+    action&&action!=='update'?'Проверяем…':available?(updating?'Играть без обновления':playError?'Повторить запуск':'Играть'):
+    playError&&error.action==='install'?'Повторить установку':'Установить';
+  play.title=playError?error.message:allowed&&!available&&!online?'Для установки игры нужен интернет.':'';
+  q('#install-progress').hidden=!downloading||applyingUpdate;
   q('#install-progress').value=percent;
-  q('#install-feedback').textContent=allowed?(
-    downloading&&checkingFiles.has(id)?'Проверка всех файлов по контрольным суммам SHA-256':
-    downloading&&updating?'Обновление файлов · сохранения не затрагиваются':
-    installErrors.get(id)||(updating?(online?'Доступно обновление. Установленная версия по-прежнему доступна.':
-      'Обновление требует подключения. В установленную версию можно играть без сети.'):
-    !available&&!online?'Для установки игры нужен интернет.':
-    !downloading&&!available?`${(build.bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ для установки`:'')
-  ):'';
+  q('#install-feedback').textContent=error?.message??'';
 }
 function hasAccess(id){return !builds[id]?.allowedUsers||builds[id].allowedUsers.includes(user?.id)}
 function badges(){
@@ -498,6 +510,11 @@ function renderCont(){
   q('#cont').style.setProperty('--c',g.c);q('#cMono').textContent=g.m;q('#cName').textContent=g.n;
   setArtwork(q('#cArt'),g);
 }
+function primaryDetailAction(){
+  const update=q('#update-game');
+  if(!update.hidden&&!update.disabled)return update;
+  return play.disabled?q('#back'):play;
+}
 function openDetail(){
   const g=G[i];
   detail.style.setProperty('--c',g.c);
@@ -511,7 +528,7 @@ function openDetail(){
   detailFocus=document.activeElement;
   root.classList.add('detail-open');
   syncFocus();
-  setTimeout(()=>{if(!detail.inert)(play.disabled?q('#back'):play).focus({preventScroll:true})},calm?0:450);
+  setTimeout(()=>{if(!detail.inert)primaryDetailAction().focus({preventScroll:true})},calm?0:450);
 }
 function closeDetail(){
   root.classList.remove('detail-open');
@@ -524,7 +541,7 @@ function applyStatus(id,status){
   if(status.installed)installed.add(id);else installed.delete(id);
   if(status.updateAvailable)updates.add(id);else updates.delete(id);
 }
-async function downloadGame(id){
+async function downloadGame(id,action){
   if(installing.has(id))return false;
   installing.set(id,0);
   installErrors.delete(id);
@@ -538,12 +555,12 @@ async function downloadGame(id){
     });
     applyStatus(id,status);
     if(!status.installed||status.updateAvailable){
-      installErrors.set(id,'Не удалось подтвердить новую версию. Обновите страницу лаунчера и повторите.');
+      installErrors.set(id,{action,message:'Не удалось подтвердить новую версию. Обновите страницу лаунчера и повторите.'});
       return false;
     }
     return true;
   }catch(error){
-    installErrors.set(id,error.message+' Повторите попытку. Сохранения не затронуты.');
+    installErrors.set(id,{action,message:error.message+' Повторите попытку. Сохранения не затронуты.'});
     try{applyStatus(id,await BluePlatform.request('status',id))}catch{}
     return false;
   }finally{installing.delete(id);checkingFiles.delete(id);refreshLibrary()}
@@ -582,7 +599,7 @@ async function launch(id,action,fromContinue=false){
   if(!hasAccess(id))return;
   const owner=user.id;
   installErrors.delete(id);
-  launching.add(id);
+  launching.set(id,action);
   refreshLibrary();
   try{
     if(action!=='play'&&navigator.onLine)await BluePlatform.checkForUpdates();
@@ -591,7 +608,7 @@ async function launch(id,action,fromContinue=false){
     if(user?.id!==owner||!hasAccess(id))return;
     if(action==='play'){
       if(!status.installed){
-        installErrors.set(id,'Установленные файлы недоступны. Установите игру заново, чтобы продолжить.');
+        installErrors.set(id,{action,message:'Установленные файлы недоступны. Установите игру заново, чтобы продолжить.'});
         revealContinueError(id,fromContinue);
         return;
       }
@@ -608,12 +625,12 @@ async function launch(id,action,fromContinue=false){
     const expected=action==='update'?status.installed&&status.updateAvailable:!status.installed;
     if(!expected)return;
     if(!navigator.onLine){
-      installErrors.set(id,'Для скачивания файлов нужен интернет.');
+      installErrors.set(id,{action,message:'Для скачивания файлов нужен интернет.'});
       return;
     }
-    await downloadGame(id);
+    await downloadGame(id,action);
   }catch(error){
-    if(user?.id===owner){installErrors.set(id,error.message);revealContinueError(id,fromContinue)}
+    if(user?.id===owner){installErrors.set(id,{action,message:error.message});revealContinueError(id,fromContinue)}
   }finally{launching.delete(id);refreshLibrary()}
 }
 play.onclick=()=>{const {id}=G[i];return launch(id,installed.has(id)?'play':'install')};
@@ -706,8 +723,21 @@ function poll(){
     if(!keys.dataset.pad){keys.dataset.pad=1;keys.innerHTML='<span><kbd>◀</kbd><kbd>▶</kbd>Выбор</span><span><kbd>A</kbd>Открыть</span><span><kbd>B</kbd>Назад</span>'}
     const b=n=>!!(p.buttons[n]&&p.buttons[n].pressed),x=p.axes[0]||0,now=performance.now();
     const dir=b(15)||b(5)||x>.6?1:b(14)||b(4)||x<-.6?-1:0;
-    if(!dir)rep=0;else if(now>rep){if(!busy())go(i+dir);rep=now+(rep?190:380)}
-    [[0,()=>{if(!q('#drawer').inert)return;root.classList.contains('detail-open')?play.click():openDetail()}],[1,back]].forEach(([n,fn])=>{const d=b(n);if(d&&!held[n])fn();held[n]=d});
+    const inDetail=root.classList.contains('detail-open')&&q('#drawer').inert&&!q('#aura-dialog').open;
+    const update=q('#update-game');
+    if(!dir)rep=0;else if(now>rep){
+      if(!busy())go(i+dir);
+      else if(inDetail&&!update.hidden&&!update.disabled&&!play.disabled)(dir<0?update:play).focus({preventScroll:true});
+      rep=now+(rep?190:380);
+    }
+    [[0,()=>{
+      if(!q('#drawer').inert||q('#aura-dialog').open)return;
+      if(!inDetail){openDetail();return}
+      const focused=document.activeElement;
+      const isAvailableAction=(focused===play&&!play.disabled)||(focused===update&&!update.disabled&&!update.hidden);
+      const action=isAvailableAction?focused:primaryDetailAction();
+      if(action!==q('#back'))action.click();
+    }],[1,back]].forEach(([n,fn])=>{const d=b(n);if(d&&!held[n])fn();held[n]=d});
     requestAnimationFrame(poll);
   }else{
     polling=false;
