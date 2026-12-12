@@ -43,7 +43,7 @@ f.switch('music').onclick();
 assert.equal(f.q('#music-volume').disabled,true);
 assert.equal(f.q('#music-feedback').hidden,true);
 f.q('#settings-reset').onclick();
-assert.deepEqual(f.settings(),{anim:true,wallpaper:true,glow:true,snd:false,music:true});
+assert.deepEqual(f.settings(),{anim:true,wallpaper:true,glow:true,snd:true,music:true,rollover:true,transitions:true,hints:true,stats:true,resume:true});
 assert.equal(f.storage.get('blue:music-volume'),'18');
 assert.equal(f.q('#music-volume-value').textContent,'18%');
 assert.equal(f.q('#music-volume').disabled,false);

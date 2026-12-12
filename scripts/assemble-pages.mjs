@@ -14,6 +14,7 @@ const authKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? authSource.m
 if (!authKey.startsWith('sb_publishable_')) throw new Error('BLUE requires a Supabase publishable key');
 const authStorageKey = `sb-${new URL(authUrl).hostname.split('.')[0]}-auth-token`;
 const gate = await readFile(join(root, 'scripts/game-gate.js'), 'utf8');
+const playtime = await readFile(join(root, 'launcher/playtime.js'), 'utf8');
 const aura = await readFile(join(root, 'launcher/aura.js'), 'utf8');
 const one = await readFile(join(root, 'launcher/blue-one/achievements.js'), 'utf8');
 const oneCloud = await readFile(join(root, 'launcher/blue-one/cloud.js'), 'utf8');
@@ -80,7 +81,7 @@ for (const [id, build] of Object.entries(builds)) {
       const launcher = relative(join(file, '..'), target).split(sep).join('/') + '/';
       const config = JSON.stringify({ id, launcher, authStorageKey, authUrl, authKey }).replaceAll('<', '\\u003c');
       const phoneEntry = phonePath && file === join(destination, 'index.html') ? tapDesktopEntry : '';
-      const injected = `${phoneEntry}<script src="${launcher}supabase.js"></script><script>${phoneEntry ? 'if (!window.BLUE_TAP_LEAVING) {\n' : ''}${aura}\n${one}\n${oneCloud}\nconst blueGameConfig=${config};\n${gate}\n${phoneEntry ? '}\n' : ''}</script>`;
+      const injected = `${phoneEntry}<script src="${launcher}supabase.js"></script><script>${phoneEntry ? 'if (!window.BLUE_TAP_LEAVING) {\n' : ''}${aura}\n${one}\n${oneCloud}\n${playtime}\nconst blueGameConfig=${config};\n${gate}\n${phoneEntry ? '}\n' : ''}</script>`;
       // Ottisk has an implicit head; inject before its first game script too.
       const html = /<head\b[^>]*>/i.test(body)
         ? body.replace(/<head\b[^>]*>/i, head => head + injected)
@@ -109,6 +110,7 @@ await writeFile(join(target, '.nojekyll'), '');
 // Keep the versioned app shell independent of game-only releases and optional media.
 const catalogPath = 'game-builds.js';
 const shell = [
+  'playtime.js', 'sounds.js', 'console.css',
   'index.html', 'auth-config.js', 'supabase.js', 'platform.js', 'music.js', 'aura.js', 'play-shader.js',
   'blue-one/index.html', 'blue-one/achievements.js', 'blue-one/cloud.js', 'blue-one/one.js', 'blue-one/style.css',
   'blue-one/art.js',

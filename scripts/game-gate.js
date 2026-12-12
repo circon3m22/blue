@@ -53,7 +53,14 @@
     let running = false, started = 0;
     // The persistent fullscreen Ottisk menu already counts its child level.
     const embeddedSheet = id === 'ottisk' && window.frameElement?.id === 'ottisk-stage';
-    const eligible = () => !embeddedSheet && document.visibilityState === 'visible' && document.hasFocus();
+    const activeAccount = () => {
+      try { return sessionUser(localStorage.getItem(authStorageKey)) === userId; }
+      catch { return false; }
+    };
+    const eligible = () => !embeddedSheet && document.visibilityState === 'visible' && document.hasFocus() && activeAccount();
+    const clock = !embeddedSheet && window.BluePlaytime?.create({
+      client:window.BLUE_SUPABASE,account:userId,storage:localStorage,isCurrent:activeAccount
+    });
     function flush() {
       if (!running) return;
       const now = performance.now();
@@ -66,7 +73,11 @@
         localStorage.setItem(key, String((Number.isFinite(prior) && prior > 0 ? prior : 0) + delta));
       } catch { /* Storage restrictions should never break a game. */ }
     }
-    function stop() { flush(); running = false; }
+    function stop() {
+      if (!running) return;
+      flush(); running = false;
+      if (clock) void clock.flush();
+    }
     function start() {
       if (!eligible()) return;
       if (!running) { started = performance.now(); running = true; }

@@ -291,6 +291,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 @media(max-width:520px){.aura-balance{padding:0 3px;gap:3px}.aura-balance img{width:30px;height:30px}.aura-balance strong{font-size:16px}}
 
 </style>
+<link href="console.css" rel="stylesheet">
 </head>
 <body>
 <div class="bg" id="bg" aria-hidden="true"><div class="game-wallpaper" id="game-wallpaper"></div></div>
@@ -357,11 +358,23 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       </div>
       <section id="one-panel" class="one-panel" style="--k:4" aria-label="Достижения" hidden>
         <div class="one-head" data-one-head hidden>
-          <div class="one-total"><strong>Достижения</strong><output data-one-total aria-label="Открытые достижения"></output></div>
+          <div><small>BLUE ONE</small><h2>Достижения</h2></div>
+          <div data-one-total class="one-total">
+            <output data-one-count aria-label="Открытые достижения"></output>
+            <progress data-one-meter aria-label="Прогресс достижений"></progress>
+          </div>
         </div>
         <p data-one-note class="one-note" role="status" hidden></p>
         <div data-one-guest class="one-guest" hidden><button type="button" class="play" data-one-login>Войти</button></div>
-        <div data-one-list class="one-list" aria-label="Список достижений" tabindex="0" hidden></div>
+        <div class="one-body">
+          <nav data-one-games class="one-games" aria-label="По играм"></nav>
+          <ul data-one-list class="one-list" aria-label="Список достижений" hidden></ul>
+        </div>
+        <dialog data-one-view class="one-view" aria-labelledby="award-name">
+          <button data-one-close type="button" class="ib" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          <div data-one-preview></div>
+          <div class="one-copy"><small data-one-game></small><h3 id="award-name"></h3><p data-one-description></p><span data-one-status></span></div>
+        </dialog>
       </section>
     </div>
   </div>
@@ -370,11 +383,11 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" inert>
   <div class="dh"><h3 id="dTitle"></h3><button class="ib" id="dClose" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div class="panel" id="p-set">
-    <section class="settings-group" aria-labelledby="settings-display">
+  <div class="panel" id="p-set"><nav class="system-nav" aria-label="Разделы настроек"><button class="system-link" aria-pressed="true" data-tab="audio">Звук</button><button class="system-link" aria-pressed="false" data-tab="display">Экран</button><button class="system-link" aria-pressed="false" data-tab="library">Библиотека</button></nav><div class="setting-pages">
+    <section class="settings-group" hidden aria-labelledby="settings-display">
       <h4 id="settings-display">Внешний вид</h4>
       <button class="settings-switch" type="button" role="switch" data-k="anim" aria-checked="false" aria-labelledby="setting-anim">
-        <span><strong id="setting-anim">Анимации</strong><small>Переходы и движение в меню AURA</small></span><i class="settings-toggle" aria-hidden="true"></i>
+        <span><strong id="setting-anim">Анимации</strong><small>Движение обложек и переходы между экранами</small></span><i class="settings-toggle" aria-hidden="true"></i>
       </button>
       <button class="settings-switch" type="button" role="switch" data-k="wallpaper" aria-checked="true" aria-labelledby="setting-wallpaper">
         <strong id="setting-wallpaper">Фоны игр</strong><i class="settings-toggle" aria-hidden="true"></i>
@@ -394,8 +407,14 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       </div>
       <p class="settings-note settings-status" id="music-feedback" role="status"></p>
       <button class="settings-switch" type="button" role="switch" data-k="snd" aria-checked="false" aria-labelledby="setting-snd">
-        <strong id="setting-snd">Звук выбора игры</strong><i class="settings-toggle" aria-hidden="true"></i>
+        <strong id="setting-snd">Звуки интерфейса</strong><i class="settings-toggle" aria-hidden="true"></i>
       </button>
+      <div class="settings-volume"><label for="fx-volume">Громкость эффектов</label><output id="fx-value" for="fx-volume"></output><input type="range" min="0" max="100" id="fx-volume" value="45"></div>
+      <button class="settings-switch" type="button" role="switch" aria-checked="true" data-k="rollover"><strong>Звук при наведении</strong><i class="settings-toggle" aria-hidden="true"></i></button><button class="settings-switch" type="button" role="switch" aria-checked="true" data-k="transitions"><strong>Звук переходов</strong><i class="settings-toggle" aria-hidden="true"></i></button>
+    </section>
+    <section class="settings-group" hidden aria-labelledby="settings-library">
+      <h4 id="settings-library">Библиотека</h4>
+      <button class="settings-switch" type="button" role="switch" aria-checked="true" data-k="hints"><strong>Подсказки управления</strong><i class="settings-toggle" aria-hidden="true"></i></button><button class="settings-switch" type="button" role="switch" aria-checked="true" data-k="stats"><strong>Версия и время под обложкой</strong><i class="settings-toggle" aria-hidden="true"></i></button><button class="settings-switch" type="button" role="switch" aria-checked="true" data-k="resume"><strong>Показывать «Продолжить»</strong><i class="settings-toggle" aria-hidden="true"></i></button>
     </section>
     <div class="settings-footer">
       <button class="pill settings-reset" id="settings-reset" type="button" aria-describedby="settings-reset-note">Сбросить настройки</button>
@@ -403,7 +422,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <p class="settings-status" id="settings-feedback" role="status"></p>
     </div>
   </div>
-  <div class="panel" id="p-acc">
+  </div><div class="panel" id="p-acc">
     <p class="auth-startup-feedback" id="account-auth-startup" role="status" hidden></p>
     <button class="pill auth-retry" id="account-auth-retry" type="button" aria-describedby="account-auth-startup" hidden>Повторить проверку</button>
     <form class="account-form" id="account-form" hidden>
@@ -412,22 +431,22 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <button class="pill" id="sign-in" type="submit">Войти</button>
     </form>
     <div class="account-profile" id="account-profile" hidden>
-      <div class="profile-identity">
+      <section class="identity-side"><div class="profile-identity">
         <img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="48" height="48" decoding="async" loading="lazy" hidden>
         <span class="profile-mark" id="profile-mark" aria-hidden="true"></span>
-        <b id="profile-name"></b>
+        <div><b id="profile-name"></b><small id="profile-cloud" role="status"></small></div>
       </div>
       <div class="profile-metrics">
         <button class="profile-metric profile-action" id="profile-aura" type="button" aria-label="Открыть баланс AURA"><span>AURA</span><b id="profile-aura-total">—</b></button>
         <div class="profile-metric"><span>Наиграно</span><b id="profile-time-total">—</b></div>
         <div class="profile-metric"><span>Установлено</span><b id="profile-installed">—</b></div>
       </div>
-      <section aria-labelledby="profile-library-title">
-        <div class="profile-library-heading"><div><h4 id="profile-library-title">Игры</h4><small>На этом устройстве</small></div><button class="profile-text-btn" id="profile-check" type="button" title="Проверить обновления игр">Проверить</button></div>
+      <button id="profile-one" class="pill">Достижения BLUE ONE</button><button class="profile-text-btn profile-signout" id="sign-out" type="button">Выйти из аккаунта</button></section><section aria-labelledby="profile-library-title">
+        <div class="profile-library-heading"><div><h4 id="profile-library-title">Игры</h4><small>Время игры на всех устройствах</small></div><button class="profile-text-btn" id="profile-check" type="button" title="Проверить обновления игр">Проверить</button></div>
         <ul class="playtime-profile" id="playtime-profile"></ul>
         <p class="profile-feedback" id="profile-check-feedback" role="status"></p>
       </section>
-      <button class="profile-text-btn profile-signout" id="sign-out" type="button">Выйти из аккаунта</button>
+      
     </div>
     <p class="account-feedback" id="account-feedback" role="status"></p>
   </div>
@@ -439,6 +458,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="platform.js"></script>
 <dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">—</strong></div></dialog>
 <script src="music.js"></script>
+<script src="sounds.js"></script>
+<script src="playtime.js"></script>
 <script src="aura.js"></script>
 <script src="play-shader.js"></script>
 <script>
@@ -453,11 +474,11 @@ const G=[
 const builds=window.BLUE_GAME_BUILDS??{};
 const q=s=>document.querySelector(s),root=document.documentElement;
 const bg=q('#bg'),stage=q('#stage'),main=q('#main'),cap=q('#cap'),dots=q('#dots'),prev=q('#prev'),next=q('#next'),play=q('#play'),lbl=q('#lbl'),detail=q('#detail');
-const settingsDefaults=()=>({anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,wallpaper:true,glow:true,snd:false,music:true});
+const settingsDefaults=()=>({anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,wallpaper:true,glow:true,snd:true,music:true,rollover:true,transitions:true,hints:true,stats:true,resume:true});
 let i=2,calm=false,S=settingsDefaults();
 try{
   const saved=JSON.parse(localStorage.getItem('bluelauncher')||'{}');
-  for(const key of Object.keys(S))if(typeof saved?.[key]==='boolean')S[key]=saved[key];
+  for(const key of Object.keys(S))if((key!=='snd'||'rollover' in saved)&&typeof saved?.[key]==='boolean')S[key]=saved[key];
 }catch(e){}
 let last,user=null,authReady=false;
 const profileRows=new Map(), profileChecked=new Set();
@@ -507,8 +528,10 @@ function scheduleWallpaper(game){
     wallpaper.classList.add('on');
   },1000);
 }
+let accountClock;
 function playedMs(id){
   if(!user)return 0;
+  if(accountClock?.account===user.id)return accountClock.read(id);
   try{const value=Number(localStorage.getItem('blue:playtime:'+user.id+':'+id+':ms'));return Number.isFinite(value)&&value>0?value:0}catch{return 0}
 }
 function playedLabel(ms){
@@ -573,13 +596,7 @@ function show(first){
   [...dots.children].forEach((d,j)=>d.classList.toggle('on',j===i));
   prev.disabled=!i;next.disabled=i===G.length-1;
 }
-let ctx;
-function tick(){
-  if(!S.snd)return;
-  try{ctx=ctx||new AudioContext();const o=ctx.createOscillator(),v=ctx.createGain(),t=ctx.currentTime;
-    o.frequency.value=560;v.gain.setValueAtTime(.025,t);v.gain.exponentialRampToValueAtTime(.0001,t+.09);
-    o.connect(v).connect(ctx.destination);o.start(t);o.stop(t+.1)}catch(e){}
-}
+function tick(){window.BlueSounds?.play('step',(i-2)*.14,.91+i*.04)}
 function go(n){n=Math.max(0,Math.min(G.length-1,n));if(n===i)return;i=n;layout();show();tick()}
 
 /* страница игры */
@@ -676,7 +693,7 @@ function primaryDetailAction(){
   if(G[i].app){
     const panel=q('#one-panel');
     if(!panel.querySelector('[data-one-guest]').hidden)return panel.querySelector('[data-one-login]');
-    return q('#back');
+    return panel.querySelector('[aria-pressed="true"]')||q('#back');
   }
   const retry=q('#game-auth-retry');
   if(!retry.hidden)return retry;
@@ -685,6 +702,7 @@ function primaryDetailAction(){
   return play.disabled?q('#back'):play;
 }
 function openDetail(){
+  globalThis.BlueSounds?.play('open');
   const g=G[i];
   detail.style.setProperty('--c',g.c);
   detail.setAttribute('aria-label',g.app?'Программа':'Игра');
@@ -706,6 +724,7 @@ function openDetail(){
   setTimeout(()=>{if(!detail.inert)primaryDetailAction().focus({preventScroll:true})},calm?0:450);
 }
 function closeDetail(){
+  globalThis.BlueSounds?.play('back');
   unmountOne();
   root.classList.remove('detail-open');
   syncFocus();
@@ -726,7 +745,7 @@ function applyStatus(id,status){
 }
 async function downloadGame(id,action){
   if(installing.has(id))return false;
-  installing.set(id,0);
+  globalThis.BlueSounds?.play('open');installing.set(id,0);
   installErrors.delete(id);
   refreshLibrary();
   try{
@@ -741,9 +760,9 @@ async function downloadGame(id,action){
       installErrors.set(id,{action,message:'Не удалось подтвердить новую версию. Обновите страницу лаунчера и повторите.'});
       return false;
     }
-    return true;
+    globalThis.BlueSounds?.play('success');return true;
   }catch(error){
-    installErrors.set(id,{action,message:error.message+' Повторите попытку. Сохранения не затронуты.'});
+    globalThis.BlueSounds?.play('error');installErrors.set(id,{action,message:error.message+' Повторите попытку. Сохранения не затронуты.'});
     try{applyStatus(id,await BluePlatform.request('status',id))}catch{}
     return false;
   }finally{installing.delete(id);checkingFiles.delete(id);refreshLibrary()}
@@ -830,6 +849,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
         revealContinueError(id,fromContinue);
         return;
       }
+      globalThis.BlueSounds?.play('launch');
       if(effectTarget&&globalThis.BluePlayFX){
         let effectTimeout;
         try{
@@ -902,13 +922,14 @@ function drawerControls(){
     .filter(control=>control.getClientRects().length);
 }
 function openDrawer(k){
+  globalThis.BlueSounds?.play('open');
   q('#p-set').classList.toggle('on',k==='set');q('#p-acc').classList.toggle('on',k==='acc');
   q('#dTitle').textContent={set:'Настройки',acc:'Профиль'}[k];
   q('#drawer').scrollTop=0;
   drawerFocus=document.activeElement;
   root.classList.add('drawer-open');
   syncFocus();
-  if(k==='acc'&&user){renderProfileLibrary();void syncInstalled();}
+  if(k==='acc'&&user){void accountClock?.flush();renderProfileLibrary();void syncInstalled();}
   setTimeout(()=>{
     if(q('#drawer').inert)return;
     const retry=q('#account-auth-retry');
@@ -917,6 +938,7 @@ function openDrawer(k){
   },calm?0:300);
 }
 function closeDrawer(){
+  globalThis.BlueSounds?.play('back');
   root.classList.remove('drawer-open');
   syncFocus();
   drawerFocus?.focus({preventScroll:true});
@@ -924,13 +946,37 @@ function closeDrawer(){
 q('#bSet').onclick=()=>openDrawer('set');q('#bAcc').onclick=()=>openDrawer('acc');
 q('#dClose').onclick=closeDrawer;q('#scrim').onclick=closeDrawer;
 
+q('#profile-one').onclick=()=>{closeDrawer();go(G.findIndex(g=>g.app));openDetail();};
+const tabs=[...q('#p-set').querySelectorAll('[data-tab]')];
+for(const tab of tabs)tab.onclick=()=>{
+  for(const entry of tabs){
+    entry.setAttribute('aria-pressed',String(tab===entry));
+    q('#settings-'+entry.dataset.tab).closest('section').hidden=tab!==entry;
+  }
+};
 /* настройки */
 const settingsSwitches=[...q('#p-set').querySelectorAll('button[data-k]')];
 const musicVolume=q('#music-volume'),musicFeedback=q('#music-feedback');
 const musicAvailable=Boolean(window.BLUE_LAUNCHER_MUSIC);
 let appliedMusic,appliedWallpaper;
+const fxVolume=q('#fx-volume');
+try{fxVolume.value=localStorage.getItem('blue:fx-volume')??'45'}catch{}
+function renderFx(){
+  fxVolume.disabled=!S.snd;
+  q('#fx-value').textContent=fxVolume.value+'%';
+  window.BlueSounds?.configure(S,Number(fxVolume.value));
+}
+fxVolume.oninput=()=>{
+  renderFx();
+  try{localStorage.setItem('blue:fx-volume',fxVolume.value)}catch{}
+  window.BlueSounds?.play('slide',0,.82+Number(fxVolume.value)/190);
+};
 function renderMusicVolume(){q('#music-volume-value').textContent=musicVolume.value+'%'}
 function apply(){
+  renderFx();
+  root.classList.toggle('no-hints',!S.hints);
+  root.classList.toggle('no-stats',!S.stats);
+  root.classList.toggle('no-resume',!S.resume);
   calm=!S.anim;root.classList.toggle('calm',calm);root.classList.toggle('noglow',!S.glow);
   const musicEnabled=S.music&&musicAvailable;
   for(const button of settingsSwitches){
@@ -954,14 +1000,14 @@ for(const button of settingsSwitches)button.onclick=()=>{
   if(button.disabled||!Object.hasOwn(S,key))return;
   S[key]=!S[key];
   q('#settings-feedback').textContent='';
-  apply();
+  apply();window.BlueSounds?.wake();window.BlueSounds?.play(S[key]?'on':'off');
 };
 musicVolume.addEventListener('input',()=>{
   q('#settings-feedback').textContent='';
   renderMusicVolume();
 });
 q('#settings-reset').onclick=()=>{
-  S=settingsDefaults();
+  S=settingsDefaults();fxVolume.value=45;fxVolume.oninput();
   musicVolume.value=musicVolume.defaultValue||'18';
   // Reuse BlueMusic's volume handler; no other keys or caches are affected.
   musicVolume.dispatchEvent(new Event('input',{bubbles:true}));
@@ -975,6 +1021,12 @@ dots.onclick=e=>{const k=[...dots.children].indexOf(e.target);if(k>-1)go(k)};
 addEventListener('keydown',e=>{
   const dr=root.classList.contains('drawer-open'),de=root.classList.contains('detail-open');
   if(e.key==='Escape'){back();return}
+  if(dr&&['ArrowUp','ArrowDown'].includes(e.key)&&e.target.type!=='range'){
+    e.preventDefault();
+    const controls=drawerControls(),n=controls.indexOf(document.activeElement);
+    controls[(n+(e.key==='ArrowDown'?1:-1)+controls.length)%controls.length]?.focus();
+    return;
+  }
   if(dr&&e.key==='Tab'){
     const controls=drawerControls();
     const target=e.shiftKey?controls[0]:controls.at(-1);
@@ -1020,6 +1072,7 @@ const keys=q('#keys'),K0=keys.innerHTML,held={};let rep=0,drawerRepeat=0,polling
 const busy=()=>q('#aura-dialog').open||root.classList.contains('drawer-open')||root.classList.contains('detail-open');
 function back(){
   if(q('#aura-dialog').open){q('#aura-dialog').close();return;}
+  if(oneView?.dismiss())return;
   if(root.classList.contains('drawer-open'))closeDrawer();
   else if(root.classList.contains('detail-open'))closeDetail();
 }
@@ -1033,6 +1086,10 @@ function poll(){
     const inDetail=root.classList.contains('detail-open')&&!drawerOpen&&!q('#aura-dialog').open;
     const y=p.axes[1]||0,vertical=b(13)||y>.6?1:b(12)||y<-.6?-1:0;
     if(!vertical)drawerRepeat=0;
+    else if(inDetail&&oneView&&now>drawerRepeat){
+      oneView.move(0,vertical);
+      drawerRepeat=now+(drawerRepeat?190:350);
+    }
     else if(drawerOpen&&now>drawerRepeat){
       const controls=drawerControls(),index=controls.indexOf(document.activeElement);
       if(controls.length)controls[(index<0?0:(index+vertical+controls.length)%controls.length)].focus();
@@ -1041,6 +1098,7 @@ function poll(){
     const update=q('#update-game');
     if(!dir)rep=0;else if(now>rep){
       if(!busy())go(i+dir);
+      else if(inDetail&&oneView)oneView.move(dir,0);
       else if(drawerOpen&&document.activeElement?.type==='range'){
         const slider=document.activeElement;
         if(dir>0)slider.stepUp();else slider.stepDown();
@@ -1057,6 +1115,7 @@ function poll(){
         return;
       }
       if(!inDetail){openDetail();return}
+      if(oneView){oneView.activate();return;}
       const focused=document.activeElement;
       const isAvailableAction=(focused===play&&!play.disabled)||(focused===update&&!update.disabled&&!update.hidden);
       const action=isAvailableAction?focused:primaryDetailAction();
@@ -1105,6 +1164,7 @@ if(!auraIcon.src.startsWith('data:'))setTimeout(loadAuraIcon,300);
 q('#bAura').onclick=async()=>{
   if(!user){openDrawer('acc');return;}
   if(auraDialog.open)return;
+  window.BlueSounds?.play('aura');
   const epoch=++auraEpoch;refreshAura();
   const reduced=calm||matchMedia('(prefers-reduced-motion: reduce)').matches;
   auraDialog.classList.toggle('is-reduced',reduced);
@@ -1125,10 +1185,31 @@ q('#bAura').onclick=async()=>{
   }finally{removeEventListener('message',onReady);}
 };
 q('#aura-close').onclick=()=>auraDialog.close();
-auraDialog.addEventListener('close',()=>{auraEpoch++;auraDialog.classList.remove('is-open','is-live','is-reduced');auraWorld.replaceChildren();q('#bAura').focus({preventScroll:true})});
+auraDialog.addEventListener('close',()=>{window.BlueSounds?.play('back');auraEpoch++;auraDialog.classList.remove('is-open','is-live','is-reduced');auraWorld.replaceChildren();q('#bAura').focus({preventScroll:true})});
 addEventListener('blue:aura',refreshAura);addEventListener('focus',refreshAura);addEventListener('pageshow',refreshAura);
 function showSession(session){
   user=session?.user??null;
+  const account=user?.id;
+  if(account!==accountClock?.account){
+    accountClock?.stop();
+    accountClock=null;
+    const status=q('#profile-cloud');
+    status.textContent='';
+    if(account){
+      status.textContent='Синхронизация…';
+      try{
+        accountClock=window.BluePlaytime?.create({
+          client:window.BluePlatform?.client,account,storage:localStorage,
+          isCurrent:()=>user?.id===account,
+          changed:state=>{
+            status.textContent=({synced:'Время синхронизировано',offline:'Без сети · время сохранено',pending:'Ожидает синхронизации'})[state];
+            renderPlaytime();
+          }
+        });
+      }catch{}
+      if(!accountClock)status.textContent='Время на этом устройстве';
+    }
+  }
   if((user?.id??null)!==auraAccount){
     auraWallet?.close();
     auraAccount=user?.id??null;
@@ -1163,11 +1244,11 @@ q('#account-form').onsubmit=async event=>{
     const {data,error}=await BluePlatform.signIn(q('#login').value,q('#password').value);
     if(error)throw new Error(error.code==='invalid_credentials'?'Проверьте логин и пароль.':
       error.code==='email_not_confirmed'?'Аккаунт ещё не активирован.':'Не удалось войти. Проверьте соединение и попробуйте снова.');
-    showSession(data.session);
+    window.BlueSounds?.play('success');showSession(data.session);
     event.target.reset();
     feedback.textContent='';
     if(!q('#drawer').inert)closeDrawer();
-  }catch(error){feedback.textContent=error.message;q('#password').focus()}
+  }catch(error){window.BlueSounds?.play('error');feedback.textContent=error.message;q('#password').focus()}
   finally{submit.disabled=false}
 };
 q('#sign-out').onclick=async()=>{

@@ -13,73 +13,151 @@
     if(text)node.textContent=text;
     return node;
   }
-  function awardItem(award,id){
-    const item=element('li','one-award');
-    item.toggleAttribute('data-earned',Boolean(award.earned));
-    item.setAttribute('aria-label',award.title+(award.earned?' · Открыто':' · Не открыто'));
-    if(award.at)item.title='Открыто · '+date.format(award.at);
-    const mark=element('span','one-mark');
-    mark.setAttribute('aria-hidden','true');
-    const art=element('img');art.alt='';art.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(BlueOneArt[id+'/'+award.id]);mark.append(art);
-    const badge=element('i');badge.innerHTML=award.earned?icons.earned:icons.locked;mark.append(badge);
-    const body=element('div');
-    body.append(element('strong',null,award.title),element('small',null,award.description));
-    item.append(mark,body);
-    return item;
-  }
   function mount(panel,{client,owner,ready,signIn}){
     const $=name=>panel.querySelector('[data-one-'+name+']');
-    const list=$('list'),listeners=new AbortController();
-    const opts={signal:listeners.signal};
+    const list=$('list'),nav=$('games'),view=$('view');
+    const listeners=new AbortController(),opts={signal:listeners.signal};
     let storage;
     try{storage=window.localStorage}catch{}
-    let account,sync,debounce,epoch=0;
+    let account,sync,debounce,epoch=0,selected='',entries=[],preview;
     function note(message=''){
       $('note').textContent=message;
       $('note').hidden=!message;
+    }
+    const art=award=>{
+      const img=element('img');
+      img.alt='';
+      img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(BlueOneArt[award.key]);
+      return img;
+    };
+    function inspect(award){
+      preview=award.key;
+      $('preview').replaceChildren(art(award));
+      $('game').textContent=BlueOne.games[award.game].name;
+      panel.querySelector('#award-name').textContent=award.title;
+      $('description').textContent=award.description;
+      $('status').textContent=!account?'Войдите, чтобы увидеть прогресс':award.earned?
+        ('Открыто'+(award.at?' · '+date.format(award.at):'')):'Пока не открыто';
+      if(!view.open){
+        view.showModal();
+        window.BlueSounds?.play(award.earned?'award':'open');
+      }
+    }
+    const buttons=()=>Array.from(list.querySelectorAll('button'));
+    function show(){
+      const previous=document.activeElement?.dataset.award;
+      for(const b of nav.children)b.setAttribute('aria-pressed',String(selected===b.dataset.game));
+      const rows=entries.filter(a=>!selected||a.game===selected).map(a=>{
+        const item=element('li'),button=element('button','one-card');
+        button.type='button';button.dataset.award=a.key;
+        button.toggleAttribute('data-earned',Boolean(a.earned));
+        const name=BlueOne.games[a.game].name;
+        button.setAttribute('aria-label',[name,a.title,a.description,...(account?[a.earned?'Открыто':'Не открыто']:[])].join('. '));
+        const mark=element('span','one-mark'),badge=element('i');
+        mark.setAttribute('aria-hidden','true');
+        badge.innerHTML=a.earned?icons.earned:icons.locked;
+        mark.append(art(a));
+        if(account)mark.append(badge);
+        button.append(mark,element('strong',null,a.title),element('small',null,selected?a.description:name));
+        button.onclick=()=>inspect(a);
+        item.append(button);return item;
+      });
+      list.replaceChildren(...rows);
+      if(previous)buttons().find(b=>b.dataset.award===previous)?.focus({preventScroll:true});
+      if(view.open){
+        const current=entries.find(a=>a.key===preview);
+        if(current)inspect(current);else view.close();
+      }
+    }
+    for(const id of ['',...games]){
+      const filter=element('button','one-filter');
+      filter.type='button';filter.dataset.game=id;
+      filter.append(element('span',null,id?BlueOne.games[id].name:'Все игры'),element('small'));
+      filter.onclick=()=>{
+        selected=id;
+        show();list.scrollTop=0;
+        filter.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+      };
+      nav.append(filter);
     }
     function draw(records={}){
       $('head').hidden=list.hidden=false;
       $('total').hidden=!account;
       $('guest').hidden=Boolean(account)||!ready();
       if(!account)records={};
-      const nodes=[];
-      let totalOpen=0,totalAwards=0;
-      for(const id of games){
-        const game=BlueOne.games[id];
-        const local=account?BlueOne.earned(id,BlueOne.accountStorage(storage,account,id)):game.awards;
-        const awards=local.map(award=>{
-          const key=id+'/'+award.id;
-          return Object.hasOwn(records,key)?{...award,earned:true,at:records[key]??award.at}:award;
+      const next=games.flatMap(game=>{
+        const awards=account?BlueOne.earned(game,BlueOne.accountStorage(storage,account,game)):BlueOne.games[game].awards;
+        return awards.map(a=>{
+          const key=game+'/'+a.id;
+          const state=Object.hasOwn(records,key)?{earned:true,at:records[key]??a.at}:{};
+          return {...a,game,key,...state};
         });
-        const count=awards.filter(award=>award.earned).length;
-        totalOpen+=count;totalAwards+=awards.length;
-        const section=element('section');
-        const title=element('h3');
-
-        title.append(element('span',null,game.name));
-        if(account)title.append(element('small',null,count+' / '+awards.length));
-        const items=element('ul','one-awards');
-        items.append(...awards.map(a=>awardItem(a,id)));
-        section.append(title,items);nodes.push(section);
+      });
+      const n=next.filter(a=>a.earned).length;
+      $('count').textContent=n+' / '+next.length;
+      $('meter').max=next.length;$('meter').value=n;
+      for(const filter of nav.children){
+        const id=filter.dataset.game;
+        const items=next.filter(a=>!id||id===a.game);
+        filter.lastChild.textContent=account?items.filter(a=>a.earned).length+' / '+items.length:String(items.length);
       }
-      $('total').textContent=account?totalOpen+' / '+totalAwards:'';
-      list.replaceChildren(...nodes);
+      if(next.some((a,i)=>!entries[i]||a.earned!==entries[i].earned||a.at!==entries[i].at)){
+        entries=next;show();
+      }
+    }
+    function dismiss(){
+      if(!view.open)return false;
+      view.close();return true;
+    }
+    $('close').onclick=dismiss;
+    view.onclick=e=>{if(e.target===view)dismiss();};
+    view.onclose=()=>{window.BlueSounds?.play('back');buttons().find(b=>b.dataset.award===preview)?.focus({preventScroll:true})};
+    function move(dx,dy){
+      const active=document.activeElement;
+      const navItems=Array.from(nav.children),filters=navItems.indexOf(active);
+      const cards=buttons(),index=cards.indexOf(active);
+      if(view.open){
+        const n=cards.findIndex(b=>b.dataset.award===preview)+(dx||dy);
+        if(cards[n]){cards[n].click();window.BlueSounds?.play('step');}
+        return;
+      }
+      let next;
+      if(filters>=0){
+        const row=getComputedStyle(nav).flexDirection==='row';
+        if(row?dy>0:dx>0)next=cards[0];
+        else next=navItems[filters+(row?dx:dy)];
+      }else if(index>=0){
+        const columns=getComputedStyle(list).gridTemplateColumns.split(' ').length;
+        if((dx<0&&index%columns===0)||(dy<0&&index<columns))next=nav.querySelector('[aria-pressed=true]');
+        else next=cards[index+dy*columns+dx];
+      }else next=nav.querySelector('[aria-pressed=true]');
+      next?.focus();
+    }
+    panel.addEventListener('keydown',e=>{
+      const direction={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+      if(direction){e.preventDefault();move(...direction);}
+      if(e.key==='Escape'&&view.open){e.preventDefault();e.stopPropagation();dismiss();}
+    },opts);
+    function activate(){
+      if(dismiss())return;
+      const focused=document.activeElement;
+      if(focused?.matches('button')&&panel.contains(focused))focused.click();
+      else nav.querySelector('[aria-pressed=true]')?.focus();
     }
     async function refresh(){
       if(listeners.signal.aborted)return;
       const next=owner(),turn=++epoch;
       if(next!==account){
-        sync?.stop();account=next;
+        sync?.stop();account=next;entries=[];dismiss();
         sync=BlueOneCloud.create({account,storage,client,isCurrent:()=>!listeners.signal.aborted&&owner()===next});
       }
       draw(sync?.snapshot());
       if(!account){note(ready()?'':'Проверяем профиль…');return}
-      if(!navigator.onLine){note('Без сети. Показаны ачивки с этого устройства.');return}
+      if(!navigator.onLine){note('Без сети. Показаны сохранённые достижения.');return}
       note();
       const result=await sync?.flush({pull:true});
       if(turn!==epoch||owner()!==next||listeners.signal.aborted)return;
-      note(result?.ok?'':'Не удалось синхронизировать ачивки.');
+      note(result?.ok?'':'Не удалось синхронизировать достижения.');
       draw(result?.records);
     }
     function schedule(){clearTimeout(debounce);debounce=setTimeout(refresh,150)}
@@ -93,8 +171,8 @@
     addEventListener('pageshow',schedule,opts);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()},opts);
     void refresh();
-    return {refresh,destroy(){
-      listeners.abort();clearTimeout(debounce);sync?.stop();
+    return {refresh,move,dismiss,activate,destroy(){
+      view.onclose=null;dismiss();nav.replaceChildren();listeners.abort();clearTimeout(debounce);sync?.stop();
       list.replaceChildren();list.hidden=$('head').hidden=$('guest').hidden=true;note();
     }};
   }
