@@ -863,7 +863,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
           <section className="auth-card">
             <h1>Вход в Knopik Tap</h1>
             <p>{loginError || "Откройте игру из своего аккаунта в BLUE Launcher."}</p>
-            <a href={`${base}/?game=knopik-tap`}>В BLUE Launcher</a>
+            <a href={`${base}/?game=knopik-tap`} target="_top">В BLUE Launcher</a>
           </section>
         </main>
       );

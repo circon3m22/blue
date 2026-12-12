@@ -7,7 +7,9 @@ export function ExitGameButton({ className = "" }: { className?: string }) {
   const exit = () => {
     const home = (window as Window & { BLUE_PLATFORM_HOME?: string }).BLUE_PLATFORM_HOME;
     const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "/blue/games/knopik-tap";
-    window.location.assign(home ?? base.replace(/\/games\/knopik-tap\/?$/, "") + "/");
+    const destination = home ?? base.replace(/\/games\/knopik-tap\/?$/, "") + "/";
+    const context = window.frameElement?.id === "tap-phone-screen" ? window.parent : window;
+    context.location.assign(destination);
   };
   return <button type="button" className={`exit-game-button ${className}`.trim()} onClick={exit}>В лаунчер</button>;
 }

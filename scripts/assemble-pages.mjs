@@ -3,6 +3,7 @@ import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promi
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { optimizeLauncherArt, versionBlueTile } from './optimize-launcher-art.mjs';
+import { tapDesktopEntry, tapPhonePage } from './tap-phone.mjs';
 import { optimizeIrbisAudio, optimizeKnopikGoAudio } from './optimize-irbis-audio.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -57,6 +58,10 @@ const packs = {};
 for (const [id, build] of Object.entries(builds)) {
   const destination = join(target, 'games', id);
   await cp(build.source, destination, { recursive: true });
+  const phonePath = id === 'knopik-tap' ? join(destination, 'phone.html') : null;
+  if (phonePath) {
+    await writeFile(phonePath,tapPhonePage({launcher:'../../',authStorageKey}));
+  }
   if (id === 'knopik-go') {
     // BLUE owns the offline pack here. The standalone worker and its pre-gate
     // HTML hashes do not describe the final launcher-managed export.
@@ -70,11 +75,12 @@ for (const [id, build] of Object.entries(builds)) {
   }
   const entries = [];
   for (const file of await files(destination)) {
-    if (file.endsWith('.html')) {
+    if (file.endsWith('.html') && file !== phonePath) {
       const body = await readFile(file, 'utf8');
       const launcher = relative(join(file, '..'), target).split(sep).join('/') + '/';
       const config = JSON.stringify({ id, launcher, authStorageKey, authUrl, authKey }).replaceAll('<', '\\u003c');
-      const injected = `<script src="${launcher}supabase.js"></script><script>${aura}\n${one}\n${oneCloud}\nconst blueGameConfig=${config};\n${gate}\n</script>`;
+      const phoneEntry = phonePath && file === join(destination, 'index.html') ? tapDesktopEntry : '';
+      const injected = `${phoneEntry}<script src="${launcher}supabase.js"></script><script>${phoneEntry ? 'if (!window.BLUE_TAP_LEAVING) {\n' : ''}${aura}\n${one}\n${oneCloud}\nconst blueGameConfig=${config};\n${gate}\n${phoneEntry ? '}\n' : ''}</script>`;
       // Ottisk has an implicit head; inject before its first game script too.
       const html = /<head\b[^>]*>/i.test(body)
         ? body.replace(/<head\b[^>]*>/i, head => head + injected)
