@@ -287,7 +287,7 @@ test('each level reward is submitted to the matching game rule and only server c
   assert.doesNotMatch(effect,/createElement\('iframe'\)|createElement\('img'\)|textContent='\+'/);
 });
 
-function launcherView({online=true, old=true, requiresUpdate=true, mandatory=false}={}) {
+function launcherView({online=true, old=true, requiresUpdate=true, mandatory=false, effect, reduced=false}={}) {
   const html=readFileSync(require('node:path').join(__dirname, '../launcher/index.html'),'utf8');
   const get=(start,end)=>{
     const from=html.indexOf(start), to=html.indexOf(end,from);
@@ -305,9 +305,10 @@ function launcherView({online=true, old=true, requiresUpdate=true, mandatory=fal
   const progressViews=[];
   const sandbox={G:[{id,n:'Blue Game'}],i:0,builds:{[id]:{bytes:1000}},q,play:q('#play'),lbl:q('#lbl'),
     installed:new Set(old?[id]:[]), updates:new Set(old&&requiresUpdate?[id]:[]),
-    auraUpgradeRequired:new Set(mandatory?[id]:[]),installing:new Map(),checkingFiles:new Set(),installErrors:new Map(),launching:new Map(),
+    profileChecked:new Set(),auraUpgradeRequired:new Set(mandatory?[id]:[]),installing:new Map(),checkingFiles:new Set(),installErrors:new Map(),launching:new Map(),
     authReady:true, user:{id:'guest-test'},last:id,navigator,
     root:{classList:{contains:()=>true}}, setArtwork(){}, localStorage:{setItem(){}},
+    calm:false, matchMedia:()=>({matches:reduced}), BluePlayFX:effect&&{pulse:effect}, setTimeout,clearTimeout,
     refreshLibrary(){vm.runInContext('resetPlay();renderCont()', sandbox)},
     location:{assign:target=>navigations.push(target)},
     BluePlatform:{checkForUpdates:async()=>{actions.push('check')},request:async (action,id,progress)=>{
@@ -456,4 +457,25 @@ test('service worker redirects legacy AURA navigations and records the new compa
   const compatible=await fixture({auraProtocol:2,oldAuraProtocol:2});
   assert.equal((await compatible.request('status')).auraUpgradeRequired,false);
   assert.equal(await compatible.page(),'old');
+});
+
+test('Play waits for the brief shader, but skips it for reduced motion and unavailable games', async ()=>{
+  let end, started=0;
+  const f=launcherView({effect:()=>{started++;return new Promise(resolve=>{end=resolve})}});
+  const launch=f.q('#play').onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(started,1);
+  assert.deepEqual(f.navigations,[]);
+  end();
+  await launch;
+  assert.deepEqual(f.navigations,['./games/blue-game/']);
+
+  const reduced=launcherView({reduced:true,effect:()=>assert.fail('animation should be skipped')});
+  await reduced.q('#play').onclick();
+  assert.equal(reduced.navigations.length,1);
+
+  const missing=launcherView({effect:()=>assert.fail('no shader before file verification')});
+  missing.setStatus({installed:false});
+  await missing.q('#play').onclick();
+  assert.deepEqual(missing.navigations,[]);
 });

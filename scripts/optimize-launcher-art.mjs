@@ -10,7 +10,6 @@ export async function optimizeLauncherArt(target) {
   for (const [name, maxEdge] of [
     ...ids.map(id => [id, 900]),
     ...ids.map(id => [id + '-wallpaper', 1920]),
-    ['blue-pass', 180],
   ]) {
     const source = join(library, name + '.png');
     const output = join(library, name + '.webp');

@@ -26,14 +26,15 @@
   let lastCheck = 0;
   let checking;
   function checkForUpdates(force = false) {
-    if (!navigator.onLine || (!force && Date.now() - lastCheck < 30000)) return Promise.resolve();
+    if (!navigator.onLine) return Promise.resolve(false);
+    if (!force && Date.now() - lastCheck < 30000) return Promise.resolve(true);
     if (checking) return checking;
     lastCheck = Date.now();
     registration ??= connectInstaller().catch(error => {
       registration = undefined;
       throw error;
     });
-    checking = registration.then(found => found.update()).catch(() => {}).finally(() => { checking = undefined; });
+    checking = registration.then(found => found.update()).then(() => true, () => false).finally(() => { checking = undefined; });
     return checking;
   }
 

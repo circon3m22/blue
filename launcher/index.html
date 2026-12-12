@@ -115,14 +115,14 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .play:hover{transform:translateY(-2px);filter:brightness(1.1)}
 .play:active{transform:scale(.97)}
 .play:disabled{opacity:.55;cursor:default;transform:none;filter:none}
-.play[data-installing]{opacity:1;cursor:progress}
+.play[data-installing],.play[data-playing]{opacity:1;cursor:progress}
 .game-actions{display:flex;align-items:center;gap:clamp(8px,2vw,12px);max-width:480px}
 .update-game{background:#3067d4}
 .update-game[hidden]{display:none}
 .update-game:not([hidden]),.update-game:not([hidden]) + .play{flex:1 1 0;min-width:0;padding:0 clamp(8px,2vw,22px);font-size:clamp(13px,3.8vw,17px);line-height:1.15;text-align:center}
 .update-game:not([hidden]) + .play{background:rgba(170,170,170,.20);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);gap:clamp(4px,1vw,10px)}
 .update-game:not([hidden]) + .play .i-play{flex:none;width:16px;height:16px}
-.play[hidden],.play:disabled svg,.cont[hidden],.meta[hidden]{display:none}
+.play[hidden],.play:disabled:not([data-playing]) svg,.cont[hidden],.meta[hidden]{display:none}
 
 /* боковая панель: настройки и аккаунт */
 .scrim{position:fixed;inset:0;z-index:19;background:rgba(4,8,20,.55);opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
@@ -157,24 +157,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .me b{font-weight:600;font-size:18px;display:block}
 .me small{color:var(--muted)}
 .panel-caption{font-size:13px;color:var(--muted);margin:7px 0 2px}
-.membership{--accent:#67b8ff;border:1px solid var(--line);border-radius:20px;background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 12%,transparent),var(--surf));overflow:hidden}
-.membership summary{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;list-style:none}
-.membership summary::-webkit-details-marker{display:none}
-.membership summary:focus-visible{outline-offset:-3px}
-.membership summary img{width:60px;height:60px;object-fit:contain;filter:drop-shadow(0 6px 14px color-mix(in srgb,var(--accent) 34%,transparent))}
-.membership summary strong{display:block;font:700 15px/1.1 var(--disp)}
-.membership summary small{display:block;margin-top:6px;color:var(--muted);font-size:12px}
-.membership summary::after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 3px 4px auto;transition:transform .28s var(--ease)}
-.membership[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
-.membership-body{padding:0 14px 14px}
-.membership-body ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:12px}
-.membership-body li{font-size:11px;padding:6px 8px;border-radius:8px;color:#d9e3ff;background:var(--surf)}
-@supports (interpolate-size:allow-keywords) {
-  .membership{interpolate-size:allow-keywords}
-  .membership::details-content{block-size:0;opacity:0;transition:block-size .38s var(--ease),opacity .24s,content-visibility .38s allow-discrete}
-  .membership[open]::details-content{block-size:auto;opacity:1}
-  .calm .membership::details-content{transition:none}
-}
 .live-art{position:relative;isolation:isolate;display:grid;place-items:center;min-height:145px;border:1px solid var(--line);border-radius:20px;overflow:hidden;text-align:center;background:radial-gradient(ellipse at 50% 70%,#3b4580,#151f3a 75%)}
 .live-art img{position:absolute;width:44%;bottom:-27%;filter:drop-shadow(0 12px 18px #0407159e);pointer-events:none}
 .live-art img:first-child{left:-8%}
@@ -214,13 +196,58 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .d-cover{--cw:150px}
 }
 .library-stats{font-size:13px!important;color:var(--muted);margin-top:5px!important;font-variant-numeric:tabular-nums}
-.playtime-profile{display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.playtime-profile>div{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}
-.playtime-profile>div>span{color:var(--muted)}
-.playtime-profile strong{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
-.music-controls{display:grid;gap:12px;padding:0 0 12px;color:var(--muted);font-size:13px}
-.music-controls input[type=range]{width:100%;accent-color:#90b3ff}
-#music-feedback{margin:0;line-height:1.4}
+.profile-identity{display:flex;align-items:center;gap:12px;min-width:0}
+.profile-identity b{font-size:19px;line-height:1.2;overflow-wrap:anywhere}
+.profile-mark,.profile-identity .account-avatar{width:48px;height:48px;flex:none;border-radius:15px}
+.profile-mark{display:grid;place-items:center;background:#91afff1e;border:1px solid var(--line);font-size:17px;font-weight:650;color:#dce7ff}
+.profile-mark[hidden]{display:none}
+.account-profile{display:grid;gap:18px}
+.profile-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0}
+.profile-metric{min-height:60px;min-width:0;display:grid;align-content:center;justify-items:start;gap:4px;padding:8px 9px;border-radius:12px;background:var(--surf);border:1px solid var(--line);color:var(--muted);font:inherit;font-size:12px;text-align:left}
+.account-profile .profile-metric{width:100%}
+.profile-metric b{font-size:15px;line-height:1.15;color:#fff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.profile-action{cursor:pointer}
+.profile-action:hover,.profile-game:hover,.profile-text-btn:hover{background:#e2edff16}
+.profile-library-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.profile-library-heading h4{margin:0;font:650 15px var(--disp)}
+.profile-library-heading small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.profile-text-btn{min-height:44px;padding:5px 8px;border-radius:10px;background:transparent;color:#c9dbff;border:0;text-align:left;font:inherit;font-size:13px;cursor:pointer}
+.profile-text-btn:disabled{opacity:.55;cursor:default}
+.playtime-profile{display:grid;margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.profile-game{width:100%;min-height:53px;display:grid;grid-template-columns:32px minmax(0,1fr) max-content;gap:9px;align-items:center;text-align:left;padding:6px;border:0;border-bottom:1px solid var(--line);background:transparent;color:#fff;font:inherit;cursor:pointer}
+.profile-game[hidden]{display:none}
+.profile-game-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:#eef3ff;background:color-mix(in srgb,var(--game-color) 20%,#263349);font-size:11px;font-weight:700}
+.profile-game b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:550}
+.profile-game small{display:block;color:var(--muted);margin-top:3px;font-size:12px}
+.profile-game small[data-update]{color:#a7c5ff}
+.profile-game time{font-size:12px;color:#e3eaff;font-variant-numeric:tabular-nums;text-align:right}
+.profile-feedback{margin:7px 0 0;color:var(--muted);font-size:12px}
+.profile-feedback:empty{display:none}
+.profile-signout{border:1px solid var(--line);border-radius:11px;justify-self:start;color:#dce6fc;padding:8px 12px}
+#p-set{gap:20px}
+#p-set [hidden]{display:none}
+.settings-group{display:grid;gap:0;min-width:0;border-bottom:1px solid var(--line);padding-bottom:4px}
+.settings-group h4{margin:0 0 5px;color:#cad7f6;font-weight:650;font-size:13px;letter-spacing:.015em}
+.settings-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:53px;padding:8px 0;text-align:left;border-bottom:1px solid var(--line);outline-offset:3px}
+.settings-switch:last-child{border-bottom:0}
+.settings-switch:hover:not(:disabled) .settings-toggle{border-color:#b3c9f9}
+.settings-switch:disabled{cursor:default}
+.settings-switch strong{display:block;font-size:14px;font-weight:590}
+.settings-switch small,.settings-note,.settings-status{display:block;color:var(--muted);font-size:12px;line-height:1.45}
+.settings-switch small{margin-top:3px}
+.settings-toggle{position:relative;flex:none;width:38px;height:23px;border:1px solid #576785;border-radius:20px;background:#263451;transition:background .22s}
+.settings-toggle::after{content:"";position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;background:#c9d4eb;transition:transform .28s var(--ease)}
+.settings-switch[aria-checked=true] .settings-toggle{background:#447be8;border-color:#76a2ff}
+.settings-switch[aria-checked=true] .settings-toggle::after{transform:translateX(15px);background:#fff}
+.settings-switch:disabled .settings-toggle{opacity:.55}
+.settings-volume{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;padding:7px 0 4px;font-size:13px}
+.settings-volume output{color:#dce7ff;font-variant-numeric:tabular-nums}
+.settings-volume input{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:#90b3ff}
+.settings-volume input:disabled{opacity:.42}
+#music-feedback{margin:0 0 8px}
+.settings-footer{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.settings-reset{min-height:44px;padding:0 12px}
+.settings-status:empty{display:none}
 .aura-balance{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 6px;border:0;outline-offset:4px;color:#fff;background:none;box-shadow:none;cursor:pointer;font:inherit;white-space:nowrap;transition:opacity .2s,transform .25s}
 .aura-balance:hover{opacity:.82}.aura-balance:active{transform:scale(.94)}.aura-balance img{width:38px;height:38px;object-fit:contain}.aura-balance strong{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
 #aura-dialog{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:transparent;color:#fff;overflow:hidden;color-scheme:dark}
@@ -309,11 +336,37 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" inert>
   <div class="dh"><h3 id="dTitle"></h3><button class="ib" id="dClose" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="panel" id="p-set">
-    <div class="row"><div><b>Анимации</b><small>Плавные переходы в интерфейсе</small></div><button class="sw" role="switch" data-k="anim" aria-label="Анимации"></button></div>
-    <div class="row"><div><b>Подсветка фона</b><small>Цвет выбранной игры на фоне</small></div><button class="sw" role="switch" data-k="glow" aria-label="Подсветка фона"></button></div>
-    <div class="row"><div><b>Звуки интерфейса</b><small>Тихий щелчок при выборе игры</small></div><button class="sw" role="switch" data-k="snd" aria-label="Звуки интерфейса"></button></div>
-    <div class="row"><div><b>Фоновая музыка</b><small>Digital Rain — Masquerade</small></div><button class="sw" role="switch" data-k="music" aria-label="Фоновая музыка"></button></div>
-    <div class="music-controls"><label for="music-volume">Громкость музыки</label><input id="music-volume" type="range" min="0" max="100" step="1" value="18"><p id="music-feedback" role="status"></p></div>
+    <section class="settings-group" aria-labelledby="settings-display">
+      <h4 id="settings-display">Внешний вид</h4>
+      <button class="settings-switch" type="button" role="switch" data-k="anim" aria-checked="false" aria-labelledby="setting-anim">
+        <span><strong id="setting-anim">Анимации</strong><small>Переходы и движение в меню AURA</small></span><i class="settings-toggle" aria-hidden="true"></i>
+      </button>
+      <button class="settings-switch" type="button" role="switch" data-k="wallpaper" aria-checked="true" aria-labelledby="setting-wallpaper">
+        <strong id="setting-wallpaper">Фоны игр</strong><i class="settings-toggle" aria-hidden="true"></i>
+      </button>
+      <button class="settings-switch" type="button" role="switch" data-k="glow" aria-checked="true" aria-labelledby="setting-glow">
+        <strong id="setting-glow">Цветная подсветка</strong><i class="settings-toggle" aria-hidden="true"></i>
+      </button>
+    </section>
+    <section class="settings-group" aria-labelledby="settings-audio">
+      <h4 id="settings-audio">Звук</h4>
+      <button class="settings-switch" type="button" role="switch" data-k="music" aria-checked="true" aria-labelledby="setting-music">
+        <strong id="setting-music">Фоновая музыка</strong><i class="settings-toggle" aria-hidden="true"></i>
+      </button>
+      <div class="settings-volume">
+        <label for="music-volume">Громкость музыки</label><output id="music-volume-value" for="music-volume" aria-hidden="true">18%</output>
+        <input id="music-volume" type="range" min="0" max="100" step="1" value="18">
+      </div>
+      <p class="settings-note settings-status" id="music-feedback" role="status"></p>
+      <button class="settings-switch" type="button" role="switch" data-k="snd" aria-checked="false" aria-labelledby="setting-snd">
+        <strong id="setting-snd">Звук выбора игры</strong><i class="settings-toggle" aria-hidden="true"></i>
+      </button>
+    </section>
+    <div class="settings-footer">
+      <button class="pill settings-reset" id="settings-reset" type="button" aria-describedby="settings-reset-note">Сбросить настройки</button>
+      <p class="settings-note" id="settings-reset-note">Игры и сохранения останутся.</p>
+      <p class="settings-status" id="settings-feedback" role="status"></p>
+    </div>
   </div>
   <div class="panel" id="p-acc">
     <form class="account-form" id="account-form">
@@ -322,20 +375,24 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <button class="pill" id="sign-in" type="submit">Войти</button>
     </form>
     <div class="account-profile" id="account-profile" hidden>
-      <div class="me"><img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="68" height="68" hidden><div><b id="profile-name"></b><small>Профиль Blue Launcher</small></div></div>
-      <div class="playtime-profile" id="playtime-profile"></div>
-      <button class="pill" id="sign-out" type="button">Выйти из аккаунта</button>
+      <div class="profile-identity">
+        <img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="48" height="48" decoding="async" loading="lazy" hidden>
+        <span class="profile-mark" id="profile-mark" aria-hidden="true"></span>
+        <b id="profile-name"></b>
+      </div>
+      <div class="profile-metrics">
+        <button class="profile-metric profile-action" id="profile-aura" type="button" aria-label="Открыть баланс AURA"><span>AURA</span><b id="profile-aura-total">—</b></button>
+        <div class="profile-metric"><span>Наиграно</span><b id="profile-time-total">—</b></div>
+        <div class="profile-metric"><span>Установлено</span><b id="profile-installed">—</b></div>
+      </div>
+      <section aria-labelledby="profile-library-title">
+        <div class="profile-library-heading"><div><h4 id="profile-library-title">Игры</h4><small>На этом устройстве</small></div><button class="profile-text-btn" id="profile-check" type="button" title="Проверить обновления игр">Проверить</button></div>
+        <ul class="playtime-profile" id="playtime-profile"></ul>
+        <p class="profile-feedback" id="profile-check-feedback" role="status"></p>
+      </section>
+      <button class="profile-text-btn profile-signout" id="sign-out" type="button">Выйти из аккаунта</button>
     </div>
     <p class="account-feedback" id="account-feedback" role="status"></p>
-    <details class="membership" data-plan="pass">
-      <summary>
-        <img src="assets/library/blue-pass.webp" alt="" width="60" height="60" decoding="async" loading="lazy">
-        <span><strong>BLUE PASS</strong><small class="membership-status">Активирован</small></span>
-      </summary>
-      <div class="membership-body">
-        <ul><li>Knopik Tap</li><li>Knopik GO</li><li>Irbis Game</li><li>Оттиск</li><li>Blue Game</li></ul>
-      </div>
-    </details>
   </div>
 </aside>
 
@@ -346,6 +403,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">—</strong></div></dialog>
 <script src="music.js"></script>
 <script src="aura.js"></script>
+<script src="play-shader.js"></script>
 <script>
 const G=[
  {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.webp',wallpaper:'knopik-tap-wallpaper.webp',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапы, ультратап и сейф',d:'Нажимай на Кнопика или удерживай кнопку, чтобы зарядить ультратап. Переводи монеты в сейф, выполняй задания и открывай предметы и мини-игры.'},
@@ -357,12 +415,14 @@ const G=[
 const builds=window.BLUE_GAME_BUILDS??{};
 const q=s=>document.querySelector(s),root=document.documentElement;
 const bg=q('#bg'),stage=q('#stage'),main=q('#main'),cap=q('#cap'),dots=q('#dots'),prev=q('#prev'),next=q('#next'),play=q('#play'),lbl=q('#lbl'),detail=q('#detail');
-let i=2,calm=false,S={anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,glow:true,snd:false,music:true};
+const settingsDefaults=()=>({anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,wallpaper:true,glow:true,snd:false,music:true});
+let i=2,calm=false,S=settingsDefaults();
 try{
   const saved=JSON.parse(localStorage.getItem('bluelauncher')||'{}');
   for(const key of Object.keys(S))if(typeof saved?.[key]==='boolean')S[key]=saved[key];
 }catch(e){}
 let last,user=null,authReady=false;
+const profileRows=new Map(), profileChecked=new Set();
 const installing=new Map(),installed=new Set(),updates=new Set(),auraUpgradeRequired=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Map();
 
 const artworkPath=g=>'assets/library/'+g.art;
@@ -392,7 +452,11 @@ function scheduleWallpaper(game){
   clearTimeout(wallpaperTimer);
   wallpaper.classList.remove('on');
   const request=++wallpaperRequest;
-  if(!game.wallpaper)return;
+  if(!S.wallpaper||!game.wallpaper){
+    wallpaper.style.removeProperty('--wallpaper');
+    wallpaper.style.removeProperty('--wallpaper-shade');
+    return;
+  }
   wallpaperTimer=setTimeout(async()=>{
     const image=new Image();
     image.src='assets/library/'+game.wallpaper;
@@ -417,14 +481,42 @@ function renderPlaytime(){
   const game=G[i],version=builds[game.id]?.version;
   q('#mTime').textContent=user?playedLabel(playedMs(game.id)):'—';
   q('#library-stats').textContent=[version?'v'+version:null,user?'Наиграно: '+playedLabel(playedMs(game.id)):null].filter(Boolean).join(' · ');
-  const profile=q('#playtime-profile');
-  profile.replaceChildren();
+  renderProfileLibrary();
+}
+function profileOpenGame(index){
+  if(!user||!G[index]||!builds[G[index].id])return;
+  closeDrawer();
+  go(index);
+  openDetail();
+}
+function profileEntry(g,index){
+  if(profileRows.has(g.id))return profileRows.get(g.id);
+  const li=document.createElement('li'),button=document.createElement('button'),
+    mark=document.createElement('span'),text=document.createElement('span'),
+    name=document.createElement('b'),status=document.createElement('small'),time=document.createElement('time');
+  button.type='button';button.className='profile-game';mark.className='profile-game-mark';
+  mark.style.setProperty('--game-color',g.c);mark.setAttribute('aria-hidden','true');mark.textContent=g.m;
+  name.textContent=g.n;text.append(name,status);button.append(mark,text,time);li.append(button);
+  button.onclick=()=>profileOpenGame(index);q('#playtime-profile').append(li);
+  const entry={button,status,time};profileRows.set(g.id,entry);return entry;
+}
+function renderProfileLibrary(){
   if(!user)return;
-  const title=document.createElement('b');title.textContent='Наигранное время';profile.append(title);
-  for(const g of G){
-    const row=document.createElement('div'),name=document.createElement('span'),time=document.createElement('strong');
-    name.textContent=g.n;time.textContent=playedLabel(playedMs(g.id));row.append(name,time);profile.append(row);
-  }
+  let total=0,available=0,count=0;
+  G.forEach((g,index)=>{
+    const entry=profileEntry(g,index), ms=playedMs(g.id),exists=Boolean(builds[g.id]);
+    total+=ms;available+=exists?1:0;count+=exists&&installed.has(g.id)?1:0;
+    const pending=updates.has(g.id);
+    entry.button.disabled=!exists;
+    entry.status.textContent=!exists?'Недоступно':!hasAccess(g.id)?'Закрытый доступ':
+      pending?'Есть обновление':installed.has(g.id)?'Установлено':profileChecked.has(g.id)?'Не установлено':'—';
+    entry.status.toggleAttribute('data-update',pending&&hasAccess(g.id));
+    entry.time.textContent=ms>0?playedLabel(ms):'';
+    entry.time.hidden=!ms;
+  });
+  const checked=G.filter(g=>builds[g.id]&&profileChecked.has(g.id)).length;
+  q('#profile-time-total').textContent=playedLabel(total);
+  q('#profile-installed').textContent=available&&checked===available?`${count} / ${available}`:'—';
 }
 function show(first){
   const g=G[i];
@@ -477,10 +569,11 @@ function resetPlay(){
   q('#mSize').textContent=typeof build?.bytes==='number'?`${(build.bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ`:'—';
   q('#mV-label').textContent=updating?'Доступная версия':'Версия';
   play.toggleAttribute('data-installing',downloading&&!applyingUpdate);
+  play.toggleAttribute('data-playing',action==='play');
   update.toggleAttribute('data-installing',applyingUpdate);
   lbl.textContent=!build?'Недоступно':!authReady?'Проверяем профиль…':!user?'Войти':!hasAccess(id)?
     'Закрытый доступ':downloading&&!applyingUpdate?progressLabel:
-    action&&action!=='update'?'Проверяем…':available?(updating?'Играть без обновления':playError?'Повторить запуск':'Играть'):
+    action==='install'?'Проверяем…':available?(updating?'Играть без обновления':playError?'Повторить запуск':'Играть'):
     playError&&error.action==='install'?'Повторить установку':'Установить';
   play.title=playError?error.message:allowed&&!available&&!online?'Для установки игры нужен интернет.':'';
   q('#install-progress').hidden=!downloading||applyingUpdate;
@@ -541,6 +634,7 @@ function closeDetail(){
 }
 function refreshLibrary(){resetPlay();badges();renderCont();renderPlaytime()}
 function applyStatus(id,status){
+  profileChecked.add(id);
   if(status.installed)installed.add(id);else installed.delete(id);
   if(status.updateAvailable)updates.add(id);else updates.delete(id);
   if(status.auraUpgradeRequired)auraUpgradeRequired.add(id);else auraUpgradeRequired.delete(id);
@@ -573,16 +667,20 @@ let syncing;
 function syncInstalled(){
   if(!window.BluePlatform||!authReady||!user)return Promise.resolve();
   if(syncing)return syncing;
+  const owner=user.id;
   syncing=(async()=>{
-    await Promise.all(Object.keys(builds).map(async id=>{
-      if(installing.has(id)||launching.has(id))return;
+    const checked=await Promise.all(Object.keys(builds).map(async id=>{
+      if(installing.has(id)||launching.has(id))return false;
       try{
         const status=await BluePlatform.request('status',id);
-        if(!installing.has(id)&&!launching.has(id))applyStatus(id,status);
-      }catch{}
+        if(user?.id!==owner||installing.has(id)||launching.has(id))return false;
+        applyStatus(id,status);
+        return true;
+      }catch{return false;}
     }));
     refreshLibrary();
-    // Checking for updates never starts an installation.
+    // A check never starts an installation.
+    return checked.filter(Boolean).length;
   })().finally(()=>{syncing=undefined});
   return syncing;
 }
@@ -591,13 +689,29 @@ async function checkUpdates(){
   void BluePlatform.checkForUpdates();
   await syncInstalled();
 }
+q('#profile-check').onclick=async()=>{
+  if(!user||!window.BluePlatform)return;
+  const owner=user.id,button=q('#profile-check'),feedback=q('#profile-check-feedback');
+  if(!navigator.onLine){feedback.textContent='Для проверки нужен интернет.';return;}
+  button.disabled=true;feedback.textContent='';
+  try{
+    const lookedUp=await BluePlatform.checkForUpdates(true);
+    const checked=await syncInstalled();
+    if(user?.id!==owner)return;
+    const up=G.filter(g=>updates.has(g.id)&&hasAccess(g.id)).length;
+    feedback.textContent=!lookedUp||!checked||checked!==Object.keys(builds).length?'Не удалось проверить все игры. Попробуй ещё раз.':
+      up?`Доступно обновлений: ${up}`:'Обновлений для установленных игр нет';
+  }catch{if(user?.id===owner)feedback.textContent='Не удалось проверить обновления.';}
+  finally{button.disabled=false;}
+};
+q('#profile-aura').onclick=()=>{if(user){closeDrawer();q('#bAura').click();}};
 function revealContinueError(id,fromContinue){
   // The library shortcuts have no inline feedback; reveal it on the game page.
   if(!fromContinue||root.classList.contains('detail-open')||root.classList.contains('drawer-open'))return;
   i=G.findIndex(game=>game.id===id);
   layout();show();openDetail();
 }
-async function launch(id,action,fromContinue=false){
+async function launch(id,action,fromContinue=false,effectTarget=null){
   if(!builds[id]||installing.has(id)||launching.has(id)||!authReady)return;
   if(!user){openDrawer('acc');return}
   if(!hasAccess(id))return;
@@ -617,6 +731,18 @@ async function launch(id,action,fromContinue=false){
         revealContinueError(id,fromContinue);
         return;
       }
+      if(effectTarget&&globalThis.BluePlayFX){
+        let effectTimeout;
+        try{
+          const reduced=calm||matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if(!reduced)await Promise.race([
+            Promise.resolve(globalThis.BluePlayFX.pulse(effectTarget,{reduced})).catch(()=>{}),
+            new Promise(resolve=>{effectTimeout=setTimeout(resolve,420)})
+          ]);
+        }catch{/* An unavailable renderer must never block launch. */}
+        finally{clearTimeout(effectTimeout);}
+      }
+      if(user?.id!==owner||!hasAccess(id))return;
       last=id;
       try{localStorage.setItem('bluelauncher.lastGame.'+owner,id)}catch{}
       const params = id === 'knopik-go' && new URLSearchParams(location.search);
@@ -638,11 +764,15 @@ async function launch(id,action,fromContinue=false){
     if(user?.id===owner){installErrors.set(id,{action,message:error.message});revealContinueError(id,fromContinue)}
   }finally{launching.delete(id);refreshLibrary()}
 }
-play.onclick=()=>{const {id}=G[i];return launch(id,installed.has(id)?'play':'install')};
+play.onclick=()=>{const {id}=G[i];return launch(id,installed.has(id)?'play':'install',false,play)};
 q('#update-game').onclick=()=>launch(G[i].id,'update');
 q('#back').onclick=closeDetail;
 
 /* панели */
+function drawerControls(){
+  return [...q('#drawer').querySelectorAll('button:not(:disabled), input:not(:disabled), summary')]
+    .filter(control=>control.getClientRects().length);
+}
 function openDrawer(k){
   q('#p-set').classList.toggle('on',k==='set');q('#p-acc').classList.toggle('on',k==='acc');
   q('#dTitle').textContent={set:'Настройки',acc:'Профиль'}[k];
@@ -650,6 +780,7 @@ function openDrawer(k){
   drawerFocus=document.activeElement;
   root.classList.add('drawer-open');
   syncFocus();
+  if(k==='acc'&&user){renderProfileLibrary();void syncInstalled();}
   setTimeout(()=>{if(!q('#drawer').inert)(k==='acc'&&!user?q('#login'):q('#dClose')).focus({preventScroll:true})},calm?0:300);
 }
 function closeDrawer(){
@@ -661,13 +792,49 @@ q('#bSet').onclick=()=>openDrawer('set');q('#bAcc').onclick=()=>openDrawer('acc'
 q('#dClose').onclick=closeDrawer;q('#scrim').onclick=closeDrawer;
 
 /* настройки */
+const settingsSwitches=[...q('#p-set').querySelectorAll('button[data-k]')];
+const musicVolume=q('#music-volume'),musicFeedback=q('#music-feedback');
+const musicAvailable=Boolean(window.BLUE_LAUNCHER_MUSIC);
+let appliedMusic,appliedWallpaper;
+function renderMusicVolume(){q('#music-volume-value').textContent=musicVolume.value+'%'}
 function apply(){
   calm=!S.anim;root.classList.toggle('calm',calm);root.classList.toggle('noglow',!S.glow);
-  document.querySelectorAll('.sw').forEach(b=>b.setAttribute('aria-checked',!!S[b.dataset.k]));
-  window.BlueMusic?.setEnabled(Boolean(S.music));
-  try{localStorage.setItem('bluelauncher',JSON.stringify(S))}catch(e){}
+  const musicEnabled=S.music&&musicAvailable;
+  for(const button of settingsSwitches){
+    const key=button.dataset.k;
+    button.disabled=key==='music'&&!musicAvailable;
+    button.setAttribute('aria-checked',String(key==='music'?musicEnabled:S[key]));
+  }
+  musicVolume.disabled=!musicEnabled;
+  musicFeedback.hidden=musicAvailable&&!musicEnabled;
+  if(musicEnabled!==appliedMusic){
+    window.BlueMusic?.setEnabled(musicEnabled);
+    appliedMusic=musicEnabled;
+  }
+  if(appliedWallpaper!==undefined&&appliedWallpaper!==S.wallpaper)scheduleWallpaper(G[i]);
+  appliedWallpaper=S.wallpaper;
+  renderMusicVolume();
+  try{localStorage.setItem('bluelauncher',JSON.stringify(S))}catch{}
 }
-document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{S[b.dataset.k]=!S[b.dataset.k];apply()});
+for(const button of settingsSwitches)button.onclick=()=>{
+  const key=button.dataset.k;
+  if(button.disabled||!Object.hasOwn(S,key))return;
+  S[key]=!S[key];
+  q('#settings-feedback').textContent='';
+  apply();
+};
+musicVolume.addEventListener('input',()=>{
+  q('#settings-feedback').textContent='';
+  renderMusicVolume();
+});
+q('#settings-reset').onclick=()=>{
+  S=settingsDefaults();
+  musicVolume.value=musicVolume.defaultValue||'18';
+  // Reuse BlueMusic's volume handler; no other keys or caches are affected.
+  musicVolume.dispatchEvent(new Event('input',{bubbles:true}));
+  apply();
+  q('#settings-feedback').textContent='Настройки сброшены.';
+};
 
 /* управление */
 prev.onclick=()=>go(i-1);next.onclick=()=>go(i+1);
@@ -676,7 +843,7 @@ addEventListener('keydown',e=>{
   const dr=root.classList.contains('drawer-open'),de=root.classList.contains('detail-open');
   if(e.key==='Escape'){back();return}
   if(dr&&e.key==='Tab'){
-    const controls=[...q('#drawer').querySelectorAll('button:not(:disabled), input:not(:disabled), summary')].filter(control=>control.getClientRects().length);
+    const controls=drawerControls();
     const target=e.shiftKey?controls[0]:controls.at(-1);
     if(document.activeElement===target||!q('#drawer').contains(document.activeElement)){
       e.preventDefault();
@@ -715,7 +882,7 @@ stage.addEventListener('click',e=>{
 q('#cont').onclick=()=>launch(last,'play',true);
 
 /* геймпад */
-const keys=q('#keys'),K0=keys.innerHTML,held={};let rep=0,polling=false;
+const keys=q('#keys'),K0=keys.innerHTML,held={};let rep=0,drawerRepeat=0,polling=false;
 const busy=()=>q('#aura-dialog').open||root.classList.contains('drawer-open')||root.classList.contains('detail-open');
 function back(){
   if(q('#aura-dialog').open){q('#aura-dialog').close();return;}
@@ -728,15 +895,33 @@ function poll(){
     if(!keys.dataset.pad){keys.dataset.pad=1;keys.innerHTML='<span><kbd>◀</kbd><kbd>▶</kbd>Выбор</span><span><kbd>A</kbd>Открыть</span><span><kbd>B</kbd>Назад</span>'}
     const b=n=>!!(p.buttons[n]&&p.buttons[n].pressed),x=p.axes[0]||0,now=performance.now();
     const dir=b(15)||b(5)||x>.6?1:b(14)||b(4)||x<-.6?-1:0;
-    const inDetail=root.classList.contains('detail-open')&&q('#drawer').inert&&!q('#aura-dialog').open;
+    const drawerOpen=!q('#drawer').inert&&!q('#aura-dialog').open;
+    const inDetail=root.classList.contains('detail-open')&&!drawerOpen&&!q('#aura-dialog').open;
+    const y=p.axes[1]||0,vertical=b(13)||y>.6?1:b(12)||y<-.6?-1:0;
+    if(!vertical)drawerRepeat=0;
+    else if(drawerOpen&&now>drawerRepeat){
+      const controls=drawerControls(),index=controls.indexOf(document.activeElement);
+      if(controls.length)controls[(index<0?0:(index+vertical+controls.length)%controls.length)].focus();
+      drawerRepeat=now+(drawerRepeat?190:350);
+    }
     const update=q('#update-game');
     if(!dir)rep=0;else if(now>rep){
       if(!busy())go(i+dir);
+      else if(drawerOpen&&document.activeElement?.type==='range'){
+        const slider=document.activeElement;
+        if(dir>0)slider.stepUp();else slider.stepDown();
+        slider.dispatchEvent(new Event('input',{bubbles:true}));
+      }
       else if(inDetail&&!update.hidden&&!update.disabled&&!play.disabled)(dir<0?update:play).focus({preventScroll:true});
       rep=now+(rep?190:380);
     }
     [[0,()=>{
-      if(!q('#drawer').inert||q('#aura-dialog').open)return;
+      if(q('#aura-dialog').open)return;
+      if(drawerOpen){
+        const focused=document.activeElement;
+        if(drawerControls().includes(focused)&&focused.matches('button,summary'))focused.click();
+        return;
+      }
       if(!inDetail){openDetail();return}
       const focused=document.activeElement;
       const isAvailableAction=(focused===play&&!play.disabled)||(focused===update&&!update.disabled&&!update.hidden);
@@ -761,7 +946,7 @@ addEventListener('focus',renderPlaytime);
 let auraWallet=null,auraAccount=null;
 function refreshAura(){
   const amount=auraWallet?.balance();
-  q('#aura-total').textContent=q('#aura-menu-total').textContent=amount?.toLocaleString('ru-RU')??'—';
+  q('#aura-total').textContent=q('#aura-menu-total').textContent=q('#profile-aura-total').textContent=amount?.toLocaleString('ru-RU')??'—';
   const frame=auraWorld.querySelector('iframe');
   frame?.contentWindow?.postMessage({type:'blue-aura-balance',balance:amount??0},location.origin);
 }
@@ -817,10 +1002,15 @@ function showSession(session){
   }
   refreshAura();
   authReady=true;
-  const name=user?.user_metadata?.username||user?.email?.split('@')[0]||'';
+  const candidate=user?.user_metadata?.username;
+  const name=typeof candidate==='string'&&candidate.trim()?candidate.trim():user?.email?.split('@')[0]||'';
   q('#account-form').hidden=Boolean(user);
   q('#account-profile').hidden=!user;
-  q('#profile-avatar').hidden=name.toLowerCase()!=='proclick';
+  const hasAvatar=name.toLowerCase()==='proclick';
+  q('#profile-avatar').hidden=!hasAvatar;
+  q('#profile-mark').hidden=hasAvatar;
+  q('#profile-mark').textContent=(Array.from(name).slice(0,2).join('')||'BL').toUpperCase();
+  if(!user)q('#profile-check-feedback').textContent='';
   q('#profile-name').textContent=name;
   q('#bAcc').title=name||'Профиль';
   q('#bAcc').setAttribute('aria-label',name?`Профиль ${name}`:'Профиль');

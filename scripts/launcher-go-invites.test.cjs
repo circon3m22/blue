@@ -72,7 +72,7 @@ function fromLauncher(url, id = go) {
     location: { search: new URL(url).search, assign: value => nav.push(new URL(value, home).href) },
     URLSearchParams, localStorage: { setItem() {} }, q: () => ({}), play,
   });
-  vm.runInContext(get('async function launch(id,action,fromContinue=false){',"q('#back').onclick=closeDetail;"), sandbox);
+  vm.runInContext(get('async function launch(id,action,fromContinue=false,effectTarget=null){',"q('#back').onclick=closeDetail;"), sandbox);
   return { nav, actions, clickPlay: () => play.onclick(), signIn: () => { sandbox.user = { id: 'guest' }; } };
 }
 

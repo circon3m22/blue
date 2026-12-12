@@ -101,7 +101,7 @@ await writeFile(join(target, '.nojekyll'), '');
 // Keep the versioned app shell independent of game-only releases and optional media.
 const catalogPath = 'game-builds.js';
 const shell = [
-  'index.html', 'auth-config.js', 'supabase.js', 'platform.js', 'music.js', 'aura.js',
+  'index.html', 'auth-config.js', 'supabase.js', 'platform.js', 'music.js', 'aura.js', 'play-shader.js',
   'aura-icon.svg', 'manifest.webmanifest', 'assets/icon-32.png', 'assets/icon-180.png',
   'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png',
   ...(await files(join(target, 'assets', 'fonts'))).map(sitePath)
