@@ -75,7 +75,7 @@ function fromLauncher(url, id = go) {
     URLSearchParams, localStorage: { setItem() {} }, q: () => ({}), play,
   });
   vm.runInContext(get('async function launch(id,action,fromContinue=false,effectTarget=null){',"q('#back').onclick=closeDetail;"), sandbox);
-  return { nav, actions, clickPlay: () => play.onclick(), signIn: () => { sandbox.user = { id: 'guest' }; } };
+  return { nav, actions, clickPlay: () => play.onclick(), continueGame: () => vm.runInContext('launch(G[i].id, "play", true)', sandbox), signIn: () => { sandbox.user = { id: 'guest' }; } };
 }
 
 test('direct GO invitation reaches BLUE whether the worker or the game gate redirects the guest', async () => {
@@ -115,5 +115,13 @@ test('only a valid Knopik GO code survives routing', async () => {
   f.signIn();
   await f.clickPlay();
   await f.clickPlay();
+  assert.deepEqual(f.nav,[home + 'games/knopik-go/']);
+});
+
+test('home Continue opens normal GO even after dismissing an invitation', async () => {
+  const f = fromLauncher(share);
+  f.signIn();
+  await f.clickPlay(); // install without consuming the invitation
+  await f.continueGame(); // home shortcut, after closing the invited game's card
   assert.deepEqual(f.nav,[home + 'games/knopik-go/']);
 });

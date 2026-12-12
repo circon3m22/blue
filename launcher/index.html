@@ -870,7 +870,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
       if(user?.id!==owner||!hasAccess(id))return;
       last=id;
       try{localStorage.setItem('bluelauncher.lastGame.'+owner,id)}catch{}
-      const params = id === 'knopik-go' && new URLSearchParams(location.search);
+      const params = !fromContinue && id === 'knopik-go' && new URLSearchParams(location.search);
       const code = params && params.get('game') === id && params.get('coop');
       const invite = code && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)
         ? `?coop=${encodeURIComponent(code)}` : '';
