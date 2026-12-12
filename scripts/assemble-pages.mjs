@@ -24,7 +24,7 @@ const games = {
   'knopik-tap': { exportDir: 'out' },
   'knopik-go': { exportDir: 'out' },
   'irbis-game': { version: '3.1.3 BETA' },
-  ottisk: { version: '0.2.0' },
+  ottisk: { version: '0.2.1' },
   'blue-game': { version: '0.1.0' },
 };
 

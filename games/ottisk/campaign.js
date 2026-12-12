@@ -1,6 +1,7 @@
 'use strict';
 
-const campaignStorageKey = 'ottisk-campaign-v2';
+// The redesigned campaign starts fresh. Leave v2 intact as evidence for BLUE ONE.
+const campaignStorageKey = 'ottisk-campaign-v3';
 const acts = ['Внутри станка', 'Живой след', 'За краем листа'];
 const chapters = [
   [1, 0, 'Противовес', 'Толкните груз в гнездо. Для узкого прохода сбросьте чернила.', '#626c52', 49, .68, [0, null, 7, null, 3, null, 7, null]],

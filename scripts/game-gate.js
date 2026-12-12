@@ -102,7 +102,7 @@
     setItem(key, value) {
       localStorage.setItem(prefix + key, value);
       if (typeof key === 'string' && (key.startsWith('irbis.base.level.v1.') || key.startsWith('blue.one.award.v1.') ||
-          key === 'blue-game-progress' || key === 'ottisk-campaign-v2')) achievements?.schedule();
+          key === 'blue-game-progress' || key === 'ottisk-campaign-v3')) achievements?.schedule();
     },
   };
   const sameAccount = () => {

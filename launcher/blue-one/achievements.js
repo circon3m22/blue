@@ -80,8 +80,11 @@
       )));
     }
     if (game === 'ottisk') {
-      const complete = record('ottisk-campaign-v2')?.completed;
-      const proved = new Set(Array.isArray(complete) ? complete : []);
+      const complete = ['ottisk-campaign-v2','ottisk-campaign-v3'].flatMap(key => {
+        const list = record(key)?.completed;
+        return Array.isArray(list) ? list : [];
+      });
+      const proved = new Set(complete);
       return games[game].awards.map(award => test(award, award.any ?
         award.chapters.some(n => proved.has(n)) : award.chapters.every(n => proved.has(n))));
     }
