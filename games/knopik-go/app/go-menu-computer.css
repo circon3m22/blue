@@ -2,7 +2,7 @@
   min-height:100dvh; display:grid; grid-template-columns:minmax(0,390px) minmax(0,600px);
   place-content:center; align-items:center; gap:clamp(28px,6vw,96px);
   padding:clamp(24px,6vw,84px); color:#ffeac6;
-  background:linear-gradient(145deg,#2c262d 18%,#462d34 68%,#704039);
+  background:linear-gradient(180deg,#f3cb96 0%,#dda480 43%,#8b534c 68%,#2c262d 100%);
 }
 .go-menu-panel { min-width:0; display:grid; align-content:center; gap:18px; }
 .go-menu-panel h1 { margin:0 0 8px; max-width:370px; }

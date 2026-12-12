@@ -17,7 +17,7 @@ function wallSpans(r:LevelRect,floors:readonly LevelRect[],side:'left'|'right'|'
  return spans;
 }
 /** Source-bound, occluded light. Original floor/wall textures remain untouched. */
-export function UltraRoomLighting({prefix,rooms,casters,lights,night=false,color='#e2c894',surface='matte',floors}:{prefix:string;rooms:readonly LevelRect[];casters:readonly LevelRect[];lights?:readonly RoomLight[];night?:boolean;color?:string;surface?:UltraSurface;floors?:readonly LevelRect[]}){
+export function UltraRoomLighting({prefix,rooms,casters,lights,night=false,color='#e2c894',surface='matte',floors,simple=false}:{prefix:string;rooms:readonly LevelRect[];casters:readonly LevelRect[];lights?:readonly RoomLight[];night?:boolean;color?:string;surface?:UltraSurface;floors?:readonly LevelRect[];simple?:boolean}){
  const floorShape=floors?.map(r=>`M${r.x} ${r.y}h${r.w}v${r.h}h-${r.w}Z`).join('');
  return <g data-ultra-world="" data-ultra-lighting="source-bound-2" data-ultra-stack="layered-3" pointerEvents="none">
   <defs><linearGradient id={`${prefix}-contact-2`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#142431" stopOpacity=".36"/><stop offset="1" stopColor="#142431" stopOpacity="0"/></linearGradient></defs>
@@ -27,7 +27,7 @@ export function UltraRoomLighting({prefix,rooms,casters,lights,night=false,color
    const tints=[...new Set(sources.map(l=>l.color))];
    const clip=`${prefix}-room-light-2-${i}`;
    return <g key={i} data-room-detail={i} data-ultra-feature="indirect-light"><defs><clipPath id={clip}>{floorShape?<path data-ultra-connected-floor="passage-8" d={floorShape}/>:<rect x={r.x} y={r.y} width={r.w} height={r.h}/>}</clipPath></defs>
-    {tints.map((tint,n)=><UltraRadianceDefs key={tint} prefix={`${clip}-tint-${n}`} tint={tint} sky={night?'#83ace2':'#8acbd1'}/>)}
+    {!simple&&tints.map((tint,n)=><UltraRadianceDefs key={tint} prefix={`${clip}-tint-${n}`} tint={tint} sky={night?'#83ace2':'#8acbd1'}/>)}
     {!lights&&<UltraCeilingWash prefix={clip} room={r} lights={sources}/>}
     <g clipPath={`url(#${clip})`}>
      {floors?<g data-ultra-open-wall-contacts="passage-8">
@@ -35,11 +35,11 @@ export function UltraRoomLighting({prefix,rooms,casters,lights,night=false,color
       {(['left','right'] as const).flatMap(side=>wallSpans(r,floors,side).map(([a,b],j)=><rect key={`${side}-${j}`} x={side==='left'?r.x:r.x+r.w-4} y={a} width="4" height={b-a} fill="#132c39" opacity=".16"/>))}
      </g>:<><rect x={r.x} y={r.y} width={r.w} height="22" fill={`url(#${prefix}-contact-2)`}/><path d={`M${r.x} ${r.y}h4v${r.h}h-4Zm${r.w-4} 0h4v${r.h}h-4Z`} fill="#132c39" opacity=".16"/></>}
      {sources.map((l,n)=>{const id=`${clip}-${n}`,shape=lightPolygon(lightVisibility(l,r,occluders,floors));return <g key={n} data-ultra-source={`${i}-${n}`} data-ultra-source-color={l.color}>
-      <defs><clipPath id={id}><path d={shape}/></clipPath><radialGradient id={`${id}-falloff`}>{[0,.22,.6,1].map((offset,j)=><stop key={j} offset={offset} stopColor={l.color} stopOpacity={areaLightOpacity(l.strength*[1,.75,.22,0][j],l.aperture?.56:1)}/>)}</radialGradient></defs>
-      {!!l.aperture&&<UltraAreaWash prefix={id} light={l} room={r} casters={occluders} floors={floors}/>}
-      <g clipPath={`url(#${id})`}><circle cx={l.x} cy={l.y} r={l.radius} fill={`url(#${id}-falloff)`}/><UltraSourceLayers prefix={`${clip}-tint-${tints.indexOf(l.color)}`} light={l} room={r} surface={surface} bar={!lights&&n>=6}/></g>
+      <defs><clipPath id={id}><path d={shape}/></clipPath><radialGradient id={`${id}-falloff`}>{[0,.22,.6,1].map((offset,j)=><stop key={j} offset={offset} stopColor={l.color} stopOpacity={areaLightOpacity(l.strength*[1,.75,.22,0][j],l.aperture&&!simple?.56:1)}/>)}</radialGradient></defs>
+      {!simple&&!!l.aperture&&<UltraAreaWash prefix={id} light={l} room={r} casters={occluders} floors={floors}/>}
+      <g clipPath={`url(#${id})`}><circle cx={l.x} cy={l.y} r={l.radius} fill={`url(#${id}-falloff)`}/>{!simple&&<UltraSourceLayers prefix={`${clip}-tint-${tints.indexOf(l.color)}`} light={l} room={r} surface={surface} bar={!lights&&n>=6}/>}</g>
      </g>;})}
-     <UltraIndirectLight prefix={clip} room={r} lights={sources} casters={occluders} floors={floors}/>
+     {!simple&&<UltraIndirectLight prefix={clip} room={r} lights={sources} casters={occluders} floors={floors}/>}
      {!lights&&<g data-ultra-ceiling-fixture="">
       {[.23,.77].map(f=>{const x=Math.round(r.x+r.w*f);return <g key={f}><path d={`M${x-37} ${r.y+3}h74v16h-74Z`} fill="#223942"/><path d={`M${x-33} ${r.y+5}h66v9h-66Z`} fill="#89aaa9"/><path d={`M${x-29} ${r.y+7}h58v5h-58Z`} fill="#e5f3dc"/><path d={`M${x-18} ${r.y+5}h3v10h-3Zm35 0h3v10h-3Z`} fill="#34525b"/></g>;})}
      </g>}
@@ -49,7 +49,7 @@ export function UltraRoomLighting({prefix,rooms,casters,lights,night=false,color
       <path d={`M${s.x+5} ${s.y+s.h+5}h${Math.max(1,s.w-10)}v2h-${Math.max(1,s.w-10)}Z`} fill={night?'#88bfcf':color} opacity={surface==='wet'||surface==='polished'?'.23':'.1'}/>
      </g>;})}
      <path d={`M${r.x+5} ${r.y+3}h${r.w-10}v2h-${r.w-10}Z`} fill={night?'#a5c1d0':color} opacity=".36"/>
-     <UltraMotes room={r} index={i} color={night?'#b5d8f0':'#fff1cb'}/>
+     {!simple&&<UltraMotes room={r} index={i} color={night?'#b5d8f0':'#fff1cb'}/>}
     </g>
    </g>;
   })}

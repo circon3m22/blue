@@ -3,11 +3,13 @@ import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { GlassLayer } from './vendor/glass-layer';
 
-const selector = 'button[data-glass-host]';
-const controls = Array.from(document.querySelectorAll<HTMLButtonElement>(selector));
+const controls = Array.from(document.querySelectorAll<HTMLElement>('[data-glass-host]'));
+const reflectionsExcluded = 'button[data-glass-host], summary[data-glass-host], .drawer > canvas';
 const launcher = document.documentElement;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const canAnimate = () => !reducedMotion.matches && !launcher.classList.contains('calm');
+const panelOptics = { borderColor: '#fff', borderAlpha: .36, refraction: .72, shadow: 0 };
+const compactOptics = { shadow: 0, mirror: 0 };
 
 function ButtonSurfaces() {
   const [animate, setAnimate] = useState(canAnimate);
@@ -29,11 +31,24 @@ function ButtonSurfaces() {
     };
   }, []);
 
-  return controls.map(control => createPortal(
-    <GlassLayer material="clear" tint={.12} except={selector} swell={animate} pull={false} />,
-    control,
-    control.id,
-  ));
+  return controls.map((control, index) => {
+    const panel = control.id === 'drawer';
+    const compact = control.matches('.dots button, .tile, .sw');
+    return createPortal(
+      <GlassLayer
+        material="clear"
+        tint={panel ? .20 : .06}
+        blur={panel ? 10 : 0}
+        restHeight={panel ? 96 : control.matches('.tile') ? 44 : undefined}
+        optics={panel ? panelOptics : compact ? compactOptics : undefined}
+        except={reflectionsExcluded}
+        swell={animate && !panel && !compact}
+        pull={false}
+      />,
+      control,
+      index.toString(),
+    );
+  });
 }
 
 createRoot(document.createDocumentFragment()).render(<ButtonSurfaces />);

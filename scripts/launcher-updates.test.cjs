@@ -157,6 +157,7 @@ test('launcher exposes a manual update action and does not auto-download or auto
   assert.match(html,/updates\.has\(id\)\?'Обновить'/);
   assert.match(launch,/await downloadGame\(id\);\s*return;/);
   assert.match(html,/Проверяем файлы/);
+  assert.match(html,/<button\b[^>]*\bid="play"[^>]*>(?:(?!<\/button>)[\s\S])*<progress\b[^>]*\bid="install-progress"/);
 });
 
 test('playtime tracks only focused visible gameplay, survives exit and uses per-account keys',()=>{

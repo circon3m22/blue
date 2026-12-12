@@ -32,6 +32,22 @@ test('all 35 campaigns have room-bound haze and two source-lit volumes with shar
  }}finally{setGraphicsQuality('medium');}
 });
 
+test('the first desktop dungeon keeps mist and combat light clipped without animated room fog',()=>{
+ setGraphicsQuality('ultra');try{
+  const e=dungeonGame(1);
+  const svg=parseAdventureSvg(render(h(AdventureScene,{area:'sewer',level:1,layout:e.levelData,desktop:true,pcUltra:true})));
+  const haze=svg.querySelector('[data-ultra-interior-haze="static"]'),light=svg.querySelector('[data-ultra-event-lights]');
+  assert.ok(haze);
+  assert.equal(haze.querySelectorAll('ellipse').length,e.levelData.rooms.length);
+  const clip=haze.getAttribute('clip-path');
+  assert.equal(light.getAttribute('clip-path'),clip);
+  assert.ok(svg.querySelector(`[id="${clip.slice(5,-1)}"]`));
+  assert.equal(svg.querySelectorAll('[data-ultra-haze-patch]').length,0);
+  assert.equal(svg.querySelector('[data-ultra-volume-veil]'),null);
+  assert.equal(svg.querySelectorAll('[data-ultra-feature="indirect-light"]').length,e.levelData.rooms.length);
+ }finally{setGraphicsQuality('medium');}
+});
+
 test('dense overlapping mist retains pixel contrast and its light cones do not drift away from the emitter',async()=>{
  const images=[];let svg;
  for(const fog of [false,true]){

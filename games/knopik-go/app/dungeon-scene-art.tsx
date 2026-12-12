@@ -51,7 +51,7 @@ function ZoneFixtures({level,room}:{level:AdventureLevel;room:number}){
   </g>;
 }
 
-export function DungeonChambers({id,prefix,layout}:{id:number;prefix:string;layout?:AdventureLevel}){
+export function DungeonChambers({id,prefix,layout,simpleLighting=false}:{id:number;prefix:string;layout?:AdventureLevel;simpleLighting?:boolean}){
   const quality=useGraphicsQuality(),low=quality==="low";
   const level=layout??adventureLevel(id),p=level.palette,zone=DUNGEON_ZONES[level.zone-1];
   return <g data-level-scenery={id}>
@@ -70,7 +70,7 @@ export function DungeonChambers({id,prefix,layout}:{id:number;prefix:string;layo
     {level.currents.map((r,i)=><g key={i} data-current-bed={i}><rect x={r.x} y={r.y} width={r.w} height={r.h} fill={`url(#${prefix}-current)`}/><path d={`M${r.x} ${r.y}h${r.w}v3h-${r.w}Zm0 ${r.h-3}h${r.w}v3h-${r.w}Z`} fill={p.light}/>{[0,1,2,3].map(n=><g key={n} transform={`translate(${r.x+38+(n%2)*(r.w-75)} ${r.y+40+Math.floor(n/2)*(r.h-80)}) rotate(${Math.atan2(r.dy,r.dx)*180/Math.PI-90})`}><g className="dungeon-water-flow"><path d="M-3-13h6V7h9L0 20-12 7h9Z" fill={p.light} opacity=".4"/></g></g>)}</g>)}
     {level.rooms.map((_,i)=><ExpeditionRoomArt key={i} level={level} room={i} quality={quality}/>)}
     {!low&&level.rooms.map((r,i)=><g key={i} data-room-detail={i}><DungeonLandmark level={level} room={i} prefix={prefix}/>{quality!=="medium"&&quality!=="ultra"&&[r.x+27,r.x+r.w-27].map(x=><g key={x}>{[98,r.h*.52,r.h-84].map((y,n)=><ellipse key={n} cx={x} cy={r.y+y} rx="93" ry="67" fill={`url(#${prefix}-floor-glow)`}/>)}</g>)}{quality!=="medium"&&<ZoneFixtures level={level} room={i}/>}</g>)}
-    {!low&&quality!=="medium"&&quality!=="ultra"&&<DungeonLightPass prefix={prefix} level={level}/>}{quality==="very-high"&&<WorldDepthPass prefix={prefix} rooms={level.rooms} casters={level.solids} lights={level.rooms.map(r=>({x:r.x+50,y:r.y+60}))}/>}{quality==="ultra"&&<UltraWorldPass prefix={prefix} rooms={level.rooms} floors={level.floors} casters={level.solids.filter(r=>!r.breakable)} color={p.accent} surface={level.zone===1||level.zone===4?"wet":level.zone===5?"polished":"matte"}/>}<HunterLevelScenery level={level} simple={low||quality==="medium"}/>
+    {!low&&quality!=="medium"&&quality!=="ultra"&&<DungeonLightPass prefix={prefix} level={level}/>}{quality==="very-high"&&<WorldDepthPass prefix={prefix} rooms={level.rooms} casters={level.solids} lights={level.rooms.map(r=>({x:r.x+50,y:r.y+60}))}/>}{quality==="ultra"&&<UltraWorldPass prefix={prefix} simple={simpleLighting} rooms={level.rooms} floors={level.floors} casters={level.solids.filter(r=>!r.breakable)} color={p.accent} surface={level.zone===1||level.zone===4?"wet":level.zone===5?"polished":"matte"}/>}<HunterLevelScenery level={level} simple={low||quality==="medium"}/>
     <DungeonHazards level={level}/>
     {level.solids.map((r,i)=><g key={i} data-dungeon-cover={i}>{low||quality==="medium"?<><rect x={r.x} y={r.y} width={r.w} height={r.h} fill={p.wall}/><path d={`M${r.x} ${r.y}h${r.w}v4h-${r.w}Z`} fill={p.light}/></>:<DungeonCover level={level} ultra={quality==="ultra"} {...r}/>}{r.breakable&&<path d={`M${r.x+r.w-12} ${r.y+7}h5v5h-5Z`} fill={p.accent}/>}</g>)}
     <FirstMissionArt level={level}/>

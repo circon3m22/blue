@@ -47,22 +47,29 @@ export function UltraMistPatch({prefix,room:r,color,density,seed=0,clip,lit=fals
 }
 
 /** Floor haze is room-bound; source-lit mist reuses the existing visibility clips. */
-export function UltraInteriorHaze({prefix,area,level,theme='classic',legacy=false}:{prefix:string;area:AdventureArea;level:AdventureLevel;theme?:ThemeId;legacy?:boolean}){
+export function UltraInteriorHaze({prefix,area,level,theme='classic',legacy=false,still=false}:{prefix:string;area:AdventureArea;level:AdventureLevel;theme?:ThemeId;legacy?:boolean;still?:boolean}){
  const home=area==='apartment'&&!legacy,small=area!=='sewer'&&!home,night=theme==='night'||theme==='observatory';
  const rooms:readonly LevelRect[]=home?HOME_ROOMS:small?[area==='basement'?{x:36,y:102,w:408,h:352}:{x:28,y:108,w:424,h:440}]:level.rooms;
  const zoneTints=['#a9cbc7','#d3c6ad','#b4cadc','#a4cdd8','#a6d8d1','#c7c4d8','#c9d1bf'];
  const color=area==='sewer'?zoneTints[(level.zone-1)%zoneTints.length]:area==='basement'?'#b8cbd0':night?'#bfcedd':'#d7e2dc';
  const density=area==='sewer'?[.4,.32,.32,.4,.36,.3,.32][(level.zone-1)%7]:area==='basement'?.38:night?.24:.2;
+ const passageClip=area==='sewer'?`${prefix}-passage-floor-8`:undefined;
+ const floorClip=passageClip&&<clipPath id={passageClip}><path data-ultra-connected-floor="passage-8" d={level.floors.map(r=>`M${r.x} ${r.y}h${r.w}v${r.h}h-${r.w}Z`).join('')}/></clipPath>;
+ const ambient=`${prefix}-haze-ambient-6`;
+ // A single, stationary veil keeps the pump room's lighting steady while the camera moves.
+ if(still&&passageClip)return <g data-ultra-interior-haze="static" transform="scale(1 .82)" clipPath={`url(#${passageClip})`} pointerEvents="none">
+  <defs>{floorClip}<UltraMistGradient id={ambient} color={color}/></defs>
+  {rooms.map((r,i)=><ellipse key={i} cx={r.x+r.w/2} cy={r.y+r.h*.5} rx={r.w*.68} ry={r.h*.72} fill={`url(#${ambient})`} opacity={density*.44}/>)}
+ </g>;
  const homeLights=home?ultraHomeSources(theme):small?ultraSmallSources(area==='basement',night):undefined;
  const plans=rooms.map((room,i)=>{
    const key=`${prefix}${small?'-small':''}-room-light-2-${i}`,lights=homeLights?.filter(l=>l.x>=room.x&&l.x<=room.x+room.w&&l.y>=room.y&&l.y<=room.y+room.h)??ultraRoomSources(room,level.palette.accent);
    const sources=lights.map((l,n)=>({light:l,index:n})).filter((_,n)=>home||small?n<2:n>=6);
    return {room,key,sources};
  });
- const tints=[...new Set(plans.flatMap(p=>p.sources.map(s=>s.light.color)))],ambient=`${prefix}-haze-ambient-6`;
- const passageClip=area==='sewer'?`${prefix}-passage-floor-8`:undefined;
+ const tints=[...new Set(plans.flatMap(p=>p.sources.map(s=>s.light.color)))];
  return <g data-ultra-interior-haze="mist-6" transform="scale(1 .82)" clipPath={passageClip?`url(#${passageClip})`:undefined} pointerEvents="none">
-  <defs>{passageClip&&<clipPath id={passageClip}><path data-ultra-connected-floor="passage-8" d={level.floors.map(r=>`M${r.x} ${r.y}h${r.w}v${r.h}h-${r.w}Z`).join('')}/></clipPath>}<UltraMistGradient id={ambient} color={color}/>{tints.map((tint,i)=><UltraMistGradient key={tint} id={`${prefix}-haze-source-${i}`} color={tint}/>)}</defs>
+  <defs>{floorClip}<UltraMistGradient id={ambient} color={color}/>{tints.map((tint,i)=><UltraMistGradient key={tint} id={`${prefix}-haze-source-${i}`} color={tint}/>)}</defs>
   {plans.map(({room,key,sources},i)=>{
    return <g key={i} data-room-detail={area==='sewer'?i:undefined}>
     <UltraMistPatch prefix={`${prefix}-haze-room-${i}`} room={room} color={color} density={density} seed={i*7+(home?2:level.zone)} clip={passageClip??key} gradient={ambient}/>

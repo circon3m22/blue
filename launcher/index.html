@@ -113,11 +113,14 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .play:hover{transform:translateY(-2px);filter:brightness(1.1)}
 .play:active{transform:scale(.97)}
 .play:disabled{opacity:.55;cursor:default;transform:none;filter:none}
+.play[data-installing]{opacity:1;cursor:progress}
 .play:disabled svg,.cont[hidden],.meta[hidden]{display:none}
 
 /* боковая панель: настройки и аккаунт */
 .scrim{position:fixed;inset:0;z-index:19;background:rgba(4,8,20,.55);opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
-.drawer{position:fixed;z-index:20;top:12px;right:12px;bottom:12px;width:min(400px,calc(100vw - 24px));border-radius:26px;background:rgba(16,26,52,.92);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border:1px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:22px;overflow:auto;transform:translateX(calc(100% + 24px));visibility:hidden;transition:transform .6s var(--ease),visibility 0s .6s}
+.drawer{position:fixed;z-index:20;top:12px;right:12px;bottom:12px;width:min(400px,calc(100vw - 24px));border-radius:26px;background:rgba(20,20,20,.36);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid var(--line);overflow:hidden;transform:translateX(calc(100% + 24px));visibility:hidden;transition:transform .6s var(--ease),visibility 0s .6s}
+.drawer-content{height:100%;padding:24px;display:flex;flex-direction:column;gap:22px;overflow:auto}
+.drawer-content>.dh,.drawer-content>.panel{flex:none}
 .drawer-open .drawer{transform:none;visibility:visible;transition-delay:0s}
 .drawer-open .scrim{opacity:1;visibility:visible;transition-delay:0s}
 .dh{display:flex;justify-content:space-between;align-items:center}
@@ -129,7 +132,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .row small{color:var(--muted);font-size:13px}
 .sw{position:relative;flex:none;width:46px;height:28px;border-radius:20px;background:rgba(170,195,255,.2);transition:background .3s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .4s var(--ease)}
-.sw[aria-checked=true]{background:var(--blue)}
+.sw[aria-checked=true]{background:rgba(255,255,255,.24)}
 .sw[aria-checked=true]::after{transform:translateX(18px)}
 .me{display:flex;align-items:center;gap:16px;margin-bottom:8px}
 .account-avatar{width:68px;height:68px;border-radius:22px;object-fit:cover;border:1px solid var(--line)}
@@ -140,7 +143,10 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .account-form[hidden],.account-profile[hidden],.install-progress[hidden]{display:none}
 .account-feedback,.install-feedback{color:var(--muted);font-size:14px}
 .account-feedback:empty,.install-feedback:empty{display:none}
-.install-progress{display:block;width:min(250px,100%);height:8px;margin-top:12px;accent-color:var(--blue)}
+.install-progress{appearance:none;position:absolute;inset:auto 18px 8px;display:block;width:calc(100% - 36px);height:3px;border:0;border-radius:4px;overflow:hidden;background:#ffffff38;pointer-events:none}
+.install-progress::-webkit-progress-bar{background:transparent}
+.install-progress::-webkit-progress-value{background:linear-gradient(90deg,#b7c3d0,#f6fbff);border-radius:4px}
+.install-progress::-moz-progress-bar{background:linear-gradient(90deg,#b7c3d0,#f6fbff);border-radius:4px}
 .install-feedback{margin-top:8px}
 .me b{font-weight:600;font-size:18px;display:block}
 .me small{color:var(--muted)}
@@ -230,15 +236,28 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 @media(prefers-reduced-motion:reduce){.aura-shade,.aura-world,.aura-readout,#aura-close{transition:none!important;transform:none!important;filter:none!important}}
 @media(max-width:520px){.aura-balance{padding:0 3px;gap:3px}.aura-balance img{width:30px;height:30px}.aura-balance strong{font-size:16px}}
 
-/* Keep the clear surface visible until the refraction renderer is ready. */
-button[data-glass-host],#aura-close[data-glass-host]{
-  background:rgba(195,218,255,.10);border-color:rgba(205,224,255,.24);box-shadow:none;
+/* Liquid Glass follows the shape of the existing controls. */
+button[data-glass-host],summary[data-glass-host]{
+  background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.24);box-shadow:none;
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
 }
-button[data-glass-host]:hover,#aura-close[data-glass-host]:hover{
-  background:rgba(195,218,255,.16);border-color:rgba(205,224,255,.42);
+button[data-glass-host]:hover,summary[data-glass-host]:hover{
+  background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.42);
 }
-#bAura[data-glass-host]{border-radius:14px}
+.ib[data-glass-host],#aura-close[data-glass-host]{border-radius:50%}
+:is(.aura-balance,.pill,.play)[data-glass-host]{border-radius:999px}
+.cont[data-glass-host]{border-radius:24px}
+.tile[data-glass-host]{border-radius:26px;backdrop-filter:none;-webkit-backdrop-filter:none}
+.tile[data-glass-host] .card{inset:2px;border-radius:24px}
+.dots button,.sw{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.dots button.on[data-glass-ready]::after{content:"";position:absolute;inset:2px 3px;border-radius:inherit;background:#f1f6ff;pointer-events:none}
+.sw[aria-checked=true][data-glass-ready]::before{content:"";position:absolute;inset:1px;border-radius:inherit;background:#ffffff24;pointer-events:none}
+#drawer .row,#drawer .membership,#drawer input:not([type=range]){background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18)}
+.membership summary[data-glass-host]{border-radius:19px}
+#drawer .membership-status{color:#f3f5fa}
+#drawer .membership-body li{background:#ffffff12}
+#drawer input[type=range]{accent-color:#e9e9e9}
+#aura-close[data-glass-host]{background:#ffffff16}
 </style>
 </head>
 <body>
@@ -288,8 +307,8 @@ button[data-glass-host]:hover,#aura-close[data-glass-host]:hover{
         <button class="play" id="play" data-glass-host>
           <svg class="i f i-play" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg>
           <span id="lbl">Играть</span>
+          <progress class="install-progress" id="install-progress" max="100" value="0" aria-hidden="true" hidden></progress>
         </button>
-        <progress class="install-progress" id="install-progress" aria-label="Скачивание игры" max="100" value="0" hidden></progress>
         <p class="install-feedback" id="install-feedback" role="status"></p>
       </div>
     </div>
@@ -297,36 +316,38 @@ button[data-glass-host]:hover,#aura-close[data-glass-host]:hover{
 </section>
 
 <div class="scrim" id="scrim"></div>
-<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" inert>
-  <div class="dh"><h3 id="dTitle"></h3><button class="ib" id="dClose" data-glass-host aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div class="panel" id="p-set">
-    <div class="row"><div><b>Анимации</b><small>Плавные переходы в интерфейсе</small></div><button class="sw" role="switch" data-k="anim" aria-label="Анимации"></button></div>
-    <div class="row"><div><b>Подсветка фона</b><small>Цвет выбранной игры на фоне</small></div><button class="sw" role="switch" data-k="glow" aria-label="Подсветка фона"></button></div>
-    <div class="row"><div><b>Звуки интерфейса</b><small>Тихий щелчок при выборе игры</small></div><button class="sw" role="switch" data-k="snd" aria-label="Звуки интерфейса"></button></div>
-    <div class="row"><div><b>Фоновая музыка</b><small>Digital Rain — Masquerade</small></div><button class="sw" role="switch" data-k="music" aria-label="Фоновая музыка"></button></div>
-    <div class="music-controls"><label for="music-volume">Громкость музыки</label><input id="music-volume" type="range" min="0" max="100" step="1" value="18"><p id="music-feedback" role="status"></p></div>
-  </div>
-  <div class="panel" id="p-acc">
-    <form class="account-form" id="account-form">
-      <label>Логин<input id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
-      <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required></label>
-      <button class="pill" id="sign-in" data-glass-host type="submit">Войти</button>
-    </form>
-    <div class="account-profile" id="account-profile" hidden>
-      <div class="me"><img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="68" height="68" hidden><div><b id="profile-name"></b><small>Профиль Blue Launcher</small></div></div>
-      <div class="playtime-profile" id="playtime-profile"></div>
-      <button class="pill" id="sign-out" data-glass-host type="button">Выйти из аккаунта</button>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" inert data-glass-host>
+  <div class="drawer-content" id="drawer-content">
+    <div class="dh"><h3 id="dTitle"></h3><button class="ib" id="dClose" data-glass-host aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="panel" id="p-set">
+      <div class="row"><div><b>Анимации</b><small>Плавные переходы в интерфейсе</small></div><button class="sw" data-glass-host role="switch" data-k="anim" aria-label="Анимации"></button></div>
+      <div class="row"><div><b>Подсветка фона</b><small>Цвет выбранной игры на фоне</small></div><button class="sw" data-glass-host role="switch" data-k="glow" aria-label="Подсветка фона"></button></div>
+      <div class="row"><div><b>Звуки интерфейса</b><small>Тихий щелчок при выборе игры</small></div><button class="sw" data-glass-host role="switch" data-k="snd" aria-label="Звуки интерфейса"></button></div>
+      <div class="row"><div><b>Фоновая музыка</b><small>Digital Rain — Masquerade</small></div><button class="sw" data-glass-host role="switch" data-k="music" aria-label="Фоновая музыка"></button></div>
+      <div class="music-controls"><label for="music-volume">Громкость музыки</label><input id="music-volume" type="range" min="0" max="100" step="1" value="18"><p id="music-feedback" role="status"></p></div>
     </div>
-    <p class="account-feedback" id="account-feedback" role="status"></p>
-    <details class="membership" data-plan="pass">
-      <summary>
-        <img src="assets/library/blue-pass.png" alt="" width="60" height="60" decoding="async">
-        <span><strong>BLUE PASS</strong><small class="membership-status">Активирован</small></span>
-      </summary>
-      <div class="membership-body">
-        <ul><li>Knopik Tap</li><li>Knopik GO</li><li>Irbis Game</li><li>Оттиск</li><li>Blue Game</li></ul>
+    <div class="panel" id="p-acc">
+      <form class="account-form" id="account-form">
+        <label>Логин<input id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
+        <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+        <button class="pill" id="sign-in" data-glass-host type="submit">Войти</button>
+      </form>
+      <div class="account-profile" id="account-profile" hidden>
+        <div class="me"><img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="68" height="68" hidden><div><b id="profile-name"></b><small>Профиль Blue Launcher</small></div></div>
+        <div class="playtime-profile" id="playtime-profile"></div>
+        <button class="pill" id="sign-out" data-glass-host type="button">Выйти из аккаунта</button>
       </div>
-    </details>
+      <p class="account-feedback" id="account-feedback" role="status"></p>
+      <details class="membership" data-plan="pass">
+        <summary data-glass-host>
+          <img src="assets/library/blue-pass.png" alt="" width="60" height="60" decoding="async">
+          <span><strong>BLUE PASS</strong><small class="membership-status">Активирован</small></span>
+        </summary>
+        <div class="membership-body">
+          <ul><li>Knopik Tap</li><li>Knopik GO</li><li>Irbis Game</li><li>Оттиск</li><li>Blue Game</li></ul>
+        </div>
+      </details>
+    </div>
   </div>
 </aside>
 
@@ -360,9 +381,9 @@ const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=n
 const artworkPath=g=>'assets/library/'+g.art;
 stage.innerHTML=G.map((g,k)=>{
   const image=g.art?`<img class="cover-art" src="${artworkPath(g)}" alt="" decoding="async">`:'';
-  return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}"><span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
+  return `<button class="tile" data-glass-host type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}"><span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
 }).join('');
-dots.innerHTML=G.map(g=>`<button aria-label="${g.n}"></button>`).join('');
+dots.innerHTML=G.map(g=>`<button data-glass-host aria-label="${g.n}"></button>`).join('');
 const tiles=[...stage.children];
 
 function layout(){
@@ -446,10 +467,11 @@ function syncFocus(){
 }
 function resetPlay(){
   const {id}=G[i], build=builds[id], downloading=installing.has(id);
-  const percent=downloading?Math.min(99,Math.floor(installing.get(id)*100/build.bytes)):0;
+  const percent=downloading?Math.min(100,Math.floor(installing.get(id)*100/build.bytes)):0;
   play.disabled=!build||downloading||launching.has(id)||!authReady||Boolean(user&&!hasAccess(id));
+  play.toggleAttribute('data-installing',downloading);
   lbl.textContent=!build?'Недоступно':!authReady?'Проверяем профиль…':!user?'Войти':!hasAccess(id)?
-    'Закрытый доступ':downloading?(checkingFiles.has(id)?'Проверяем файлы…':`${updates.has(id)?'Обновляем':'Скачиваем'} ${percent}%`):
+    'Закрытый доступ':downloading?`${checkingFiles.has(id)?'Проверяем файлы':updates.has(id)?'Обновляем':'Скачиваем'} ${percent}%`:
     launching.has(id)?'Проверяем…':updates.has(id)?'Обновить':installed.has(id)?'Играть':'Установить';
   q('#install-progress').hidden=!downloading;
   q('#install-progress').value=percent;
@@ -590,7 +612,7 @@ q('#back').onclick=closeDetail;
 function openDrawer(k){
   q('#p-set').classList.toggle('on',k==='set');q('#p-acc').classList.toggle('on',k==='acc');
   q('#dTitle').textContent={set:'Настройки',acc:'Профиль'}[k];
-  q('#drawer').scrollTop=0;
+  q('#drawer-content').scrollTop=0;
   drawerFocus=document.activeElement;
   root.classList.add('drawer-open');
   syncFocus();
