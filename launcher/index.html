@@ -49,8 +49,6 @@ svg.f{fill:currentColor}
 .ib:hover,.pill:hover,.btn:hover{background:var(--surf2);border-color:rgba(170,195,255,.28)}
 .ib:active,.pill:active,.btn:active{transform:scale(.97)}
 .ib{width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
-.ava{padding:0;overflow:hidden;background:#162346}
-.ava img{display:block;width:100%;height:100%;object-fit:cover}
 .archive-icon{width:21px;height:21px;object-fit:contain}
 .pill{height:40px;padding:0 16px 0 12px;border-radius:12px;display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px}
 .btn{height:48px;border-radius:14px;font-weight:500;width:100%}
@@ -216,7 +214,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .playtime-profile{display:grid;margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
 .profile-game{width:100%;min-height:53px;display:grid;grid-template-columns:32px minmax(0,1fr) max-content;gap:9px;align-items:center;text-align:left;padding:6px;border:0;border-bottom:1px solid var(--line);background:transparent;color:#fff;font:inherit;cursor:pointer}
 .profile-game[hidden]{display:none}
-.profile-game-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:#eef3ff;background:color-mix(in srgb,var(--game-color) 20%,#263349);font-size:11px;font-weight:700}
+.profile-game-mark{position:relative;overflow:hidden;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:#eef3ff;background:color-mix(in srgb,var(--game-color) 20%,#263349);font-size:11px;font-weight:700}
+.profile-game-mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .profile-game b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:550}
 .profile-game small{display:block;color:var(--muted);margin-top:3px;font-size:12px}
 .profile-game small[data-update]{color:#a7c5ff}
@@ -281,7 +280,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   <div class="tools">
     <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">—</strong></button>
     <button class="ib" id="bSet" aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
-    <button class="ib ava" id="bAcc" aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
+    <button class="ib" id="bAcc" aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
   </div>
 </header>
 
@@ -496,6 +495,12 @@ function profileEntry(g,index){
     name=document.createElement('b'),status=document.createElement('small'),time=document.createElement('time');
   button.type='button';button.className='profile-game';mark.className='profile-game-mark';
   mark.style.setProperty('--game-color',g.c);mark.setAttribute('aria-hidden','true');mark.textContent=g.m;
+  if(g.art){
+    const icon=document.createElement('img');
+    icon.alt='';icon.width=32;icon.height=32;icon.loading='lazy';icon.decoding='async';
+    icon.addEventListener('error',()=>icon.remove(),{once:true});
+    icon.src=artworkPath(g);mark.append(icon);
+  }
   name.textContent=g.n;text.append(name,status);button.append(mark,text,time);li.append(button);
   button.onclick=()=>profileOpenGame(index);q('#playtime-profile').append(li);
   const entry={button,status,time};profileRows.set(g.id,entry);return entry;
