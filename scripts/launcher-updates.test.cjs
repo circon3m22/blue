@@ -150,16 +150,13 @@ test('a different cache key cannot stand in for a missing required file', async 
   assert.equal((await f.request('status')).installed,false);
 });
 test('launcher exposes a manual update action and does not auto-download or auto-launch',()=>{
-  const path = require('node:path');
-  const library=readFileSync(path.join(__dirname,'launcher-glass/library.ts'),'utf8');
-  const view=readFileSync(path.join(__dirname,'launcher-glass/entry.tsx'),'utf8');
-  const sync=library.slice(library.indexOf('async function syncInstalled()'),library.indexOf('function refreshLocal()'));
-  const launch=library.slice(library.indexOf('export async function launchGame(id: GameId)'));
-  assert.match(sync,/platform.request\('status', id\)/);
-  assert.doesNotMatch(sync,/request\('install'|location.assign/);
-  assert.match(view,/status\?\.updateAvailable\) \{ label = 'Обновить'/);
-  assert.match(launch,/request\('install'[\s\S]*?return;\s*}\s*update\(\{ last: id }\)/);
-  assert.match(view,/Проверяем файлы/);
+  const html=readFileSync(require('node:path').join(__dirname,'../launcher/index.html'),'utf8');
+  const sync=html.slice(html.indexOf('function syncInstalled()'),html.indexOf('async function checkUpdates()'));
+  const launch=html.slice(html.indexOf('async function launch(id)'),html.indexOf('play.onclick='));
+  assert.doesNotMatch(sync,/downloadGame\(/);
+  assert.match(html,/updates\.has\(id\)\?'Обновить'/);
+  assert.match(launch,/await downloadGame\(id\);\s*return;/);
+  assert.match(html,/Проверяем файлы/);
 });
 
 test('playtime tracks only focused visible gameplay, survives exit and uses per-account keys',()=>{
