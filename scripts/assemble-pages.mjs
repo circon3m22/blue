@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { optimizeLauncherArt } from './optimize-launcher-art.mjs';
+import { optimizeIrbisAudio } from './optimize-irbis-audio.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const target = join(root, '_site');
@@ -40,6 +42,7 @@ for (const [id, game] of Object.entries(games)) {
 
 await rm(target, { recursive: true, force: true });
 await cp(join(root, 'launcher'), target, { recursive: true });
+await optimizeLauncherArt(target);
 const cachedSupabase = join(root, '.blue-build/supabase.js');
 const supabaseBundle = (await stat(cachedSupabase, { throwIfNoEntry: false }))?.isFile()
   ? cachedSupabase
@@ -51,6 +54,10 @@ const packs = {};
 for (const [id, build] of Object.entries(builds)) {
   const destination = join(target, 'games', id);
   await cp(build.source, destination, { recursive: true });
+  if (id === 'irbis-game') {
+    const { tracks, bytesSaved } = await optimizeIrbisAudio(destination, join(root, '.blue-build/irbis-audio'));
+    console.log(`Optimized Irbis audio: ${tracks} tracks, ${bytesSaved} bytes saved`);
+  }
   const entries = [];
   for (const file of await files(destination)) {
     if (file.endsWith('.html')) {
@@ -83,13 +90,32 @@ await writeFile(join(target, 'game-builds.js'), `window.BLUE_GAME_BUILDS = ${JSO
 await writeFile(join(target, 'auth-config.js'),
   `window.BLUE_AUTH = ${JSON.stringify({ url: authUrl, key: authKey, storageKey: authStorageKey })};\n`);
 await writeFile(join(target, '.nojekyll'), '');
-const shell = (await files(target)).map(sitePath).filter(file =>
-  !file.startsWith('games/') && !file.startsWith('.') && file !== 'sw.js');
-const shellDigests = await Promise.all(shell.map(async file =>
-  digest(await readFile(join(target, decodeURIComponent(file))))));
-const shellVersion = digest(JSON.stringify(shellDigests)).slice(0, 20);
+// Keep the versioned app shell independent of game-only releases and optional media.
+const catalogPath = 'game-builds.js';
+const shell = [
+  'index.html', 'auth-config.js', 'supabase.js', 'platform.js', 'music.js', 'aura.js',
+  'aura-icon.svg', 'manifest.webmanifest', 'assets/icon-32.png', 'assets/icon-180.png',
+  'assets/icon-192.png', 'assets/icon-512.png',
+  ...(await files(join(target, 'assets', 'fonts'))).map(sitePath)
+    .filter(path => /\.(?:css|woff2?)$/.test(path)),
+];
+const hasThree = (await stat(join(target, 'three.min.js'), { throwIfNoEntry: false }))?.isFile();
+const optional = [
+  ...(await files(join(target, 'assets', 'library'))).map(sitePath)
+    .filter(path => /\.(?:webp|jpg)$/.test(path)),
+  'frog-orb.html', ...(hasThree ? ['three.min.js'] : []),
+];
+const shellVersion = await versionFor(shell);
+const mediaVersion = await versionFor(optional);
+const catalogVersion = await versionFor([catalogPath]);
 await writeFile(join(target, 'blue-manifest.js'),
-  `self.BLUE_MANIFEST = ${JSON.stringify({ shell, shellVersion, packs })};\n`);
+  `self.BLUE_MANIFEST = ${JSON.stringify({ shell, shellVersion, catalogPath, catalogVersion, optional, mediaVersion, packs })};\n`);
+
+async function versionFor(paths) {
+  const digests = await Promise.all(paths.map(async path =>
+    [path, digest(await readFile(join(target, decodeURIComponent(path))))]));
+  return digest(JSON.stringify(digests)).slice(0, 20);
+}
 console.log(`Prepared ${Object.keys(builds).length} games in ${target}`);
 
 function digest(value) {

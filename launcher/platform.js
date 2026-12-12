@@ -37,6 +37,12 @@
   }
 
   async function worker() {
+    // STATUS/launch must not require fetching sw.js when the site is offline.
+    if (!navigator.onLine && navigator.serviceWorker) {
+      const current = await navigator.serviceWorker.getRegistration(home.href);
+      if (current?.active) return current.active;
+      throw new Error('Для подготовки установки нужен интернет.');
+    }
     registration ??= connectInstaller().catch(error => {
       registration = undefined;
       throw error;

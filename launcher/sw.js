@@ -2,10 +2,13 @@
 
 importScripts('blue-manifest.js');
 
-const { shell, shellVersion, packs } = self.BLUE_MANIFEST;
+const { shell, shellVersion, catalogPath, catalogVersion, optional = [], mediaVersion, packs } = self.BLUE_MANIFEST;
 const home = new URL(self.registration.scope);
 const scopeKey = `blue:${home.pathname}:`;
 const shellCache = `${scopeKey}shell:${shellVersion}`;
+const catalogCache = `${scopeKey}catalog:${catalogVersion}`;
+const mediaCache = `${scopeKey}media:${mediaVersion}`;
+const optionalPaths = new Set(optional);
 const urlFor = path => new URL(path, home).href;
 const marker = urlFor('blue-install-complete');
 const packPrefix = id => `${scopeKey}game:${id}:`;
@@ -37,22 +40,49 @@ async function pinPack(id, clientId, pack) {
   sessionMemo.set(key, pack.release);
 }
 
+async function precache(name, paths) {
+  const cache = await caches.open(name);
+  // A new game catalogue must not cause another download of the same app shell.
+  const missing = (await Promise.all(paths.map(async path =>
+    await cache.match(urlFor(path)) ? null : path))).filter(Boolean);
+  if (missing.length) {
+    await cache.addAll(missing.map(path => new Request(urlFor(path), { cache: 'reload' })));
+  }
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(shellCache);
-    await cache.addAll(shell.map(path => new Request(urlFor(path), { cache: 'reload' })));
+    await precache(shellCache, shell);
+    if (catalogPath) await precache(catalogCache, [catalogPath]);
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
+    const current = new Set([shellCache, catalogCache, mediaCache]);
     for (const name of await caches.keys()) {
-      if (name.startsWith(scopeKey + 'shell:') && name !== shellCache) await caches.delete(name);
+      if (['shell:', 'catalog:', 'media:'].some(kind => name.startsWith(scopeKey + kind)) &&
+          !current.has(name)) await caches.delete(name);
     }
     await self.clients.claim();
   })());
 });
+
+async function fetchOptional(request, cacheKey) {
+  let cache;
+  try {
+    cache = await caches.open(mediaCache);
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  } catch { /* Optional artwork must still work when browser storage is unavailable. */ }
+  const response = await fetch(request);
+  if (response.ok && response.status !== 206 && cache) {
+    try { await cache.put(cacheKey, response.clone()); }
+    catch { /* A full cache must not prevent artwork from displaying. */ }
+  }
+  return response;
+}
 
 async function installed(id, verify = true) {
   const name = packName(id);
@@ -282,7 +312,13 @@ self.addEventListener('fetch', event => {
     })());
   } else {
     const file = path || 'index.html';
-    if (shell.includes(file)) event.respondWith((async () =>
-      await (await caches.open(shellCache)).match(urlFor(file)) ?? fetch(request))());
+    if (shell.includes(file) || file === catalogPath) {
+      const name = file === catalogPath ? catalogCache : shellCache;
+      event.respondWith((async () =>
+        await (await caches.open(name)).match(urlFor(file)) ?? fetch(request))());
+    } else if (optionalPaths.has(file) && !request.headers.has('range') &&
+        (!url.search || (file === 'frog-orb.html' && ['?mode=icon', '?mode=wallet'].includes(url.search)))) {
+      event.respondWith(fetchOptional(request, urlFor(file) + url.search));
+    }
   }
 });

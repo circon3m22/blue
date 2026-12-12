@@ -114,6 +114,10 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .play:active{transform:scale(.97)}
 .play:disabled{opacity:.55;cursor:default;transform:none;filter:none}
 .play[data-installing]{opacity:1;cursor:progress}
+.game-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.update-game{min-height:44px}
+.update-game[hidden]{display:none}
+.update-game:disabled{opacity:.55;cursor:default;transform:none}
 .play:disabled svg,.cont[hidden],.meta[hidden]{display:none}
 
 /* боковая панель: настройки и аккаунт */
@@ -276,15 +280,18 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <h2 id="dName" style="--k:1"></h2>
       <p id="dDesc" style="--k:2"></p>
       <div class="meta" id="game-meta" style="--k:3">
-        <div><small>Версия</small><b id="mV"></b></div>
+        <div><small id="mV-label">Версия</small><b id="mV"></b></div>
         <div><small>Наиграно</small><b id="mTime">0 мин</b></div>
       </div>
       <div style="--k:4">
-        <button class="play" id="play">
-          <svg class="i f i-play" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg>
-          <span id="lbl">Играть</span>
-          <progress class="install-progress" id="install-progress" max="100" value="0" aria-hidden="true" hidden></progress>
-        </button>
+        <div class="game-actions">
+          <button class="play" id="play" type="button" aria-describedby="install-feedback">
+            <svg class="i f i-play" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+            <span id="lbl">Играть</span>
+            <progress class="install-progress" id="install-progress" max="100" value="0" aria-hidden="true" hidden></progress>
+          </button>
+          <button class="pill update-game" id="update-game" type="button" aria-describedby="install-feedback" hidden>Обновить</button>
+        </div>
         <p class="install-feedback" id="install-feedback" role="status"></p>
       </div>
     </div>
@@ -315,7 +322,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     <p class="account-feedback" id="account-feedback" role="status"></p>
     <details class="membership" data-plan="pass">
       <summary>
-        <img src="assets/library/blue-pass.png" alt="" width="60" height="60" decoding="async">
+        <img src="assets/library/blue-pass.webp" alt="" width="60" height="60" decoding="async" loading="lazy">
         <span><strong>BLUE PASS</strong><small class="membership-status">Активирован</small></span>
       </summary>
       <div class="membership-body">
@@ -334,11 +341,11 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="aura.js"></script>
 <script>
 const G=[
- {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.png',wallpaper:'knopik-tap-wallpaper.png',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапы, ультратап и сейф',d:'Нажимай на Кнопика или удерживай кнопку, чтобы зарядить ультратап. Переводи монеты в сейф, выполняй задания и открывай предметы и мини-игры.'},
- {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.png',wallpaper:'knopik-go-wallpaper.png',fullArt:true,c:'#bd624e',g:'Приключение',t:'Квартира, квартал и подземелья',d:'Исследуй город и подземелья, открывай оружие и играй вдвоём онлайн. Дома можно запустить тапалку и мини-игры на компьютере Кнопика. На улице ждёт отдельный раннер.'},
- {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.png',wallpaper:'irbis-game-wallpaper.png',wallpaperShade:'#080e1d99',fullArt:true,c:'#efb51f',g:'Аркада на точность',t:'Пройди коридор без столкновений',d:'Проведи курсор или палец до финиша мимо стен и движущихся препятствий. В LITE уровни доступны сразу, в BASE открываются по порядку, а в HARD ошибка завершает забег.'},
- {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.png',wallpaper:'ottisk-wallpaper.png',wallpaperShade:'#080e1da0',fullArt:true,c:'#60636b',g:'Головоломка',t:'Побег из печатного станка',d:'Проведи живую каплю через печатный станок. Меняй её размер, управляй противовесами и роликами, освобождай других капель и доведи их до края листа.'},
- {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.png',wallpaper:'blue-game-wallpaper.png',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',t:'Сила-ину против такс',d:'Пройди десять арен, используй укрытия и взрывай бочки. Начни с пистолета, открой дробовик и гранатомёт по ходу кампании и загляни в Дом между вылазками.'}
+ {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.webp',wallpaper:'knopik-tap-wallpaper.webp',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапы, ультратап и сейф',d:'Нажимай на Кнопика или удерживай кнопку, чтобы зарядить ультратап. Переводи монеты в сейф, выполняй задания и открывай предметы и мини-игры.'},
+ {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.webp',wallpaper:'knopik-go-wallpaper.webp',fullArt:true,c:'#bd624e',g:'Приключение',t:'Квартира, квартал и подземелья',d:'Исследуй город и подземелья, открывай оружие и играй вдвоём онлайн. Дома можно запустить тапалку и мини-игры на компьютере Кнопика. На улице ждёт отдельный раннер.'},
+ {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.webp',wallpaper:'irbis-game-wallpaper.webp',wallpaperShade:'#080e1d99',fullArt:true,c:'#efb51f',g:'Аркада на точность',t:'Пройди коридор без столкновений',d:'Проведи курсор или палец до финиша мимо стен и движущихся препятствий. В LITE уровни доступны сразу, в BASE открываются по порядку, а в HARD ошибка завершает забег.'},
+ {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.webp',wallpaper:'ottisk-wallpaper.webp',wallpaperShade:'#080e1da0',fullArt:true,c:'#60636b',g:'Головоломка',t:'Побег из печатного станка',d:'Проведи живую каплю через печатный станок. Меняй её размер, управляй противовесами и роликами, освобождай других капель и доведи их до края листа.'},
+ {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.webp',wallpaper:'blue-game-wallpaper.webp',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',t:'Сила-ину против такс',d:'Пройди десять арен, используй укрытия и взрывай бочки. Начни с пистолета, открой дробовик и гранатомёт по ходу кампании и загляни в Дом между вылазками.'}
 ];
 const builds=window.BLUE_GAME_BUILDS??{};
 const q=s=>document.querySelector(s),root=document.documentElement;
@@ -353,7 +360,7 @@ const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=n
 
 const artworkPath=g=>'assets/library/'+g.art;
 stage.innerHTML=G.map((g,k)=>{
-  const image=g.art?`<img class="cover-art" src="${artworkPath(g)}" alt="" decoding="async">`:'';
+  const image=g.art?`<img class="cover-art" alt="" decoding="async">`:'';
   return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}"><span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
 }).join('');
 dots.innerHTML=G.map(g=>`<button aria-label="${g.n}"></button>`).join('');
@@ -368,6 +375,8 @@ function layout(){
     t.style.opacity=[1,.55,.32,.18,.1][a];
     t.style.zIndex=9-a;
     t.classList.toggle('on',!o);
+    const cover=t.querySelector('.cover-art');
+    if(cover&&!cover.hasAttribute('src')&&a<=(innerWidth>=1200?2:1))cover.src=artworkPath(G[j]);
   });
 }
 let wallpaperTimer,wallpaperRequest=0;
@@ -377,11 +386,11 @@ function scheduleWallpaper(game){
   wallpaper.classList.remove('on');
   const request=++wallpaperRequest;
   if(!game.wallpaper)return;
-  const image=new Image();
-  image.src='assets/library/'+game.wallpaper;
-  const ready=image.decode().then(()=>true,()=>false);
   wallpaperTimer=setTimeout(async()=>{
-    if(!await ready || request!==wallpaperRequest)return;
+    const image=new Image();
+    image.src='assets/library/'+game.wallpaper;
+    try{await image.decode()}catch{return}
+    if(request!==wallpaperRequest)return;
     wallpaper.style.setProperty('--wallpaper',`url("${image.src}")`);
     if(game.wallpaperShade)wallpaper.style.setProperty('--wallpaper-shade',game.wallpaperShade);
     else wallpaper.style.removeProperty('--wallpaper-shade');
@@ -439,21 +448,29 @@ function syncFocus(){
   q('#drawer').inert=!drawerOpen;
 }
 function resetPlay(){
-  const {id}=G[i], build=builds[id], downloading=installing.has(id);
+  const {id}=G[i], build=builds[id], downloading=installing.has(id), updating=updates.has(id);
+  const available=installed.has(id), online=navigator.onLine, busy=downloading||launching.has(id);
+  const allowed=Boolean(build&&authReady&&user&&hasAccess(id));
   const percent=downloading?Math.min(100,Math.floor(installing.get(id)*100/build.bytes)):0;
-  play.disabled=!build||downloading||launching.has(id)||!authReady||Boolean(user&&!hasAccess(id));
+  play.disabled=!build||busy||!authReady||Boolean(user&&(!allowed||(!available&&!online)));
+  const update=q('#update-game');
+  update.hidden=!(allowed&&updating&&available);
+  update.disabled=busy||!online;
+  q('#mV-label').textContent=updating?'Доступная версия':'Версия';
   play.toggleAttribute('data-installing',downloading);
   lbl.textContent=!build?'Недоступно':!authReady?'Проверяем профиль…':!user?'Войти':!hasAccess(id)?
-    'Закрытый доступ':downloading?`${checkingFiles.has(id)?'Проверяем файлы':updates.has(id)?'Обновляем':'Скачиваем'} ${percent}%`:
-    launching.has(id)?'Проверяем…':updates.has(id)?'Обновить':installed.has(id)?'Играть':'Установить';
+    'Закрытый доступ':downloading?`${checkingFiles.has(id)?'Проверяем файлы':updating?'Обновляем':'Скачиваем'} ${percent}%`:
+    launching.has(id)?'Проверяем…':available?(updating?'Играть без обновления':'Играть'):'Установить';
   q('#install-progress').hidden=!downloading;
   q('#install-progress').value=percent;
-  q('#install-feedback').textContent=installErrors.get(id)||
-    (downloading&&checkingFiles.has(id)?'Проверка всех файлов по контрольным суммам SHA-256':
-    downloading&&updates.has(id)?'Обновление файлов · сохранения не затрагиваются':
-    updates.has(id)&&!downloading?'Доступно обновление · нажмите «Обновить»':
-    user&&build&&!downloading&&!installed.has(id)&&hasAccess(id)?
-      `${(build.bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ для установки`:'');
+  q('#install-feedback').textContent=allowed?(
+    downloading&&checkingFiles.has(id)?'Проверка всех файлов по контрольным суммам SHA-256':
+    downloading&&updating?'Обновление файлов · сохранения не затрагиваются':
+    installErrors.get(id)||(updating?(online?'Доступно обновление. Установленная версия по-прежнему доступна.':
+      'Обновление требует подключения. В установленную версию можно играть без сети.'):
+    !available&&!online?'Для установки игры нужен интернет.':
+    !downloading&&!available?`${(build.bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ для установки`:'')
+  ):'';
 }
 function hasAccess(id){return !builds[id]?.allowedUsers||builds[id].allowedUsers.includes(user?.id)}
 function badges(){
@@ -475,7 +492,7 @@ function renderCont(){
   q('#cont').hidden=!g;
   if(!g)return;
   q('#cont').disabled=installing.has(g.id)||launching.has(g.id);
-  const continueLabel=installing.has(g.id)?(checkingFiles.has(g.id)?'Проверяем файлы…':'Обновляем…'):updates.has(g.id)?'Обновить':'Продолжить';
+  const continueLabel=installing.has(g.id)?(checkingFiles.has(g.id)?'Проверяем файлы…':'Обновляем…'):'Продолжить';
   q('#cont').querySelector('small').textContent=continueLabel;
   q('#cont').setAttribute('aria-label',continueLabel+' · '+g.n);
   q('#cont').style.setProperty('--c',g.c);q('#cMono').textContent=g.m;q('#cName').textContent=g.n;
@@ -527,6 +544,7 @@ async function downloadGame(id){
     return true;
   }catch(error){
     installErrors.set(id,error.message+' Повторите попытку. Сохранения не затронуты.');
+    try{applyStatus(id,await BluePlatform.request('status',id))}catch{}
     return false;
   }finally{installing.delete(id);checkingFiles.delete(id);refreshLibrary()}
 }
@@ -552,33 +570,50 @@ async function checkUpdates(){
   void BluePlatform.checkForUpdates();
   await syncInstalled();
 }
-async function launch(id){
+function revealContinueError(id,fromContinue){
+  // The library shortcuts have no inline feedback; reveal it on the game page.
+  if(!fromContinue||root.classList.contains('detail-open')||root.classList.contains('drawer-open'))return;
+  i=G.findIndex(game=>game.id===id);
+  layout();show();openDetail();
+}
+async function launch(id,action,fromContinue=false){
   if(!builds[id]||installing.has(id)||launching.has(id)||!authReady)return;
   if(!user){openDrawer('acc');return}
   if(!hasAccess(id))return;
+  const owner=user.id;
   installErrors.delete(id);
   launching.add(id);
   refreshLibrary();
   try{
-    await BluePlatform.checkForUpdates();
+    if(action!=='play'&&navigator.onLine)await BluePlatform.checkForUpdates();
     const status=await BluePlatform.request('status',id);
     applyStatus(id,status);
-    if(!user||!hasAccess(id))return;
-    if(!status.installed||status.updateAvailable){
-      if(!navigator.onLine){
-        installErrors.set(id,'Для скачивания файлов нужен интернет.');
+    if(user?.id!==owner||!hasAccess(id))return;
+    if(action==='play'){
+      if(!status.installed){
+        installErrors.set(id,'Установленные файлы недоступны. Установите игру заново, чтобы продолжить.');
+        revealContinueError(id,fromContinue);
         return;
       }
-      await downloadGame(id);
-      return; // After verification, show Play. Never launch automatically.
+      last=id;
+      try{localStorage.setItem('bluelauncher.lastGame.'+owner,id)}catch{}
+      location.assign(`./games/${id}/`);
+      return;
     }
-    last=id;
-    localStorage.setItem('bluelauncher.lastGame.'+user.id,id);
-    location.assign(`./games/${id}/`);
-  }catch(error){installErrors.set(id,error.message)}
-  finally{launching.delete(id);refreshLibrary()}
+    // A stale install/update button must not silently download a different package.
+    const expected=action==='update'?status.installed&&status.updateAvailable:!status.installed;
+    if(!expected)return;
+    if(!navigator.onLine){
+      installErrors.set(id,'Для скачивания файлов нужен интернет.');
+      return;
+    }
+    await downloadGame(id);
+  }catch(error){
+    if(user?.id===owner){installErrors.set(id,error.message);revealContinueError(id,fromContinue)}
+  }finally{launching.delete(id);refreshLibrary()}
 }
-play.onclick=()=>launch(G[i].id);
+play.onclick=()=>{const {id}=G[i];return launch(id,installed.has(id)?'play':'install')};
+q('#update-game').onclick=()=>launch(G[i].id,'update');
 q('#back').onclick=closeDetail;
 
 /* панели */
@@ -651,7 +686,7 @@ stage.addEventListener('click',e=>{
   const t=e.target.closest('.tile');if(!t)return;
   const k=+t.dataset.k;k===i?openDetail():go(k);
 });
-q('#cont').onclick=()=>launch(last);
+q('#cont').onclick=()=>launch(last,'play',true);
 
 /* геймпад */
 const keys=q('#keys'),K0=keys.innerHTML,held={};let rep=0,polling=false;
@@ -777,7 +812,8 @@ q('#sign-out').onclick=async()=>{
 };
 if(window.BluePlatform){
   BluePlatform.auth.onAuthStateChange((_event,session)=>showSession(session));
-  addEventListener('online',checkUpdates);
+  addEventListener('online',()=>{refreshLibrary();void checkUpdates()});
+  addEventListener('offline',refreshLibrary);
   addEventListener('focus',checkUpdates);
   addEventListener('pageshow',checkUpdates);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkUpdates()});

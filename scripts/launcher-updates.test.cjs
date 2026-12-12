@@ -152,10 +152,8 @@ test('a different cache key cannot stand in for a missing required file', async 
 test('launcher exposes a manual update action and does not auto-download or auto-launch',()=>{
   const html=readFileSync(require('node:path').join(__dirname,'../launcher/index.html'),'utf8');
   const sync=html.slice(html.indexOf('function syncInstalled()'),html.indexOf('async function checkUpdates()'));
-  const launch=html.slice(html.indexOf('async function launch(id)'),html.indexOf('play.onclick='));
   assert.doesNotMatch(sync,/downloadGame\(/);
-  assert.match(html,/updates\.has\(id\)\?'Обновить'/);
-  assert.match(launch,/await downloadGame\(id\);\s*return;/);
+  assert.match(html,/<button\b[^>]*\bid="update-game"[^>]*>Обновить<\/button>/);
   assert.match(html,/Проверяем файлы/);
   assert.match(html,/<button\b[^>]*\bid="play"[^>]*>(?:(?!<\/button>)[\s\S])*<progress\b[^>]*\bid="install-progress"/);
 });
@@ -214,4 +212,121 @@ test('AURA rewards use a fixed two-second bottom-edge effect, regardless of awar
   assert.doesNotMatch(source,/createElement\('canvas'\)|getContext\('webgl/);
   const effect=source.slice(source.indexOf('const REWARD_DURATION'));
   assert.doesNotMatch(effect,/createElement\('iframe'\)|createElement\('img'\)|textContent='\+'/);
+});
+
+function launcherView({online=true, old=true, requiresUpdate=true}={}) {
+  const html=readFileSync(require('node:path').join(__dirname, '../launcher/index.html'),'utf8');
+  const get=(start,end)=>{
+    const from=html.indexOf(start), to=html.indexOf(end,from);
+    assert.ok(from>=0&&to>=0);
+    return html.slice(from,to);
+  };
+  const id='blue-game', controls=new Map(), actions=[], navigations=[];
+  const q=selector=>{
+    if(!controls.has(selector))controls.set(selector,{style:{setProperty(){}},toggleAttribute(){},
+      querySelector:()=>q('#continue-caption'),setAttribute(){}});
+    return controls.get(selector);
+  };
+  const navigator={onLine:online};
+  let status={installed:old,updateAvailable:old&&requiresUpdate}, failInstall=false, beforeStatus;
+  const sandbox={G:[{id,n:'Blue Game'}],i:0,builds:{[id]:{bytes:1000}},q,play:q('#play'),lbl:q('#lbl'),
+    installed:new Set(old?[id]:[]), updates:new Set(old&&requiresUpdate?[id]:[]),
+    installing:new Map(),checkingFiles:new Set(),installErrors:new Map(),launching:new Set(),
+    authReady:true, user:{id:'guest-test'},last:id,navigator,
+    root:{classList:{contains:()=>true}}, setArtwork(){}, localStorage:{setItem(){}},
+    refreshLibrary(){vm.runInContext('resetPlay();renderCont()', sandbox)},
+    location:{assign:target=>navigations.push(target)},
+    BluePlatform:{checkForUpdates:async()=>{actions.push('check')},request:async action=>{
+      actions.push(action);
+      if(action==='status') beforeStatus?.();
+      if(action==='install'){
+        if(failInstall)throw Error('Сеть недоступна.');
+        status={installed:true,updateAvailable:false};
+      }
+      return status;
+    }}};
+  vm.createContext(sandbox);
+  vm.runInContext(get('function resetPlay(){','function badges(){')+
+    get('function renderCont(){','function openDetail(){')+
+    get('function applyStatus(id,status){','let syncing;')+
+    get('function revealContinueError(id,fromContinue){',"q('#back').onclick=closeDetail;")+
+    get("q('#cont').onclick=","/* геймпад */"),sandbox);
+  sandbox.refreshLibrary();
+  return {q,actions,navigations,fail:()=>{failInstall=true},setStatus:value=>{status=value},
+    switchAccountOnStatus:()=>{beforeStatus=()=>{sandbox.user={id:'someone-else'}}}};
+}
+
+test('library and details play a verified old version offline without attempting update', async ()=>{
+  const f=launcherView({online:false});
+  assert.equal(f.q('#lbl').textContent,'Играть без обновления');
+  assert.equal(f.q('#update-game').hidden,false);
+  assert.equal(f.q('#update-game').disabled,true);
+  assert.equal(f.q('#continue-caption').textContent,'Продолжить');
+  await f.q('#cont').onclick();
+  await f.q('#play').onclick();
+  assert.deepEqual(f.actions,['status','status']);
+  assert.deepEqual(f.navigations,['./games/blue-game/','./games/blue-game/']);
+});
+
+test('failed explicit update preserves Play; successful update never launches automatically', async ()=>{
+  const f=launcherView();
+  assert.equal(f.q('#update-game').disabled,false);
+  await f.q('#update-game').onclick();
+  assert.deepEqual(f.actions,['check','status','install']);
+  assert.deepEqual(f.navigations,[]);
+  assert.equal(f.q('#update-game').hidden,true);
+  assert.equal(f.q('#lbl').textContent,'Играть');
+  const broken=launcherView();
+  broken.fail();
+  await broken.q('#update-game').onclick();
+  assert.match(broken.q('#install-feedback').textContent,/Сеть недоступна/);
+  assert.equal(broken.q('#lbl').textContent,'Играть без обновления');
+  await broken.q('#play').onclick();
+  assert.deepEqual(broken.actions,['check','status','install','status','status']);
+  assert.deepEqual(broken.navigations,['./games/blue-game/']);
+});
+
+test('stale installation or account switch cannot trigger implicit install or launch', async ()=>{
+  const missing=launcherView();
+  missing.setStatus({installed:false,updateAvailable:false});
+  await missing.q('#play').onclick();
+  assert.deepEqual(missing.actions,['status']);
+  assert.deepEqual(missing.navigations,[]);
+  assert.equal(missing.q('#lbl').textContent,'Установить');
+  const changed=launcherView();
+  changed.switchAccountOnStatus();
+  await changed.q('#cont').onclick();
+  assert.deepEqual(changed.actions,['status']);
+  assert.deepEqual(changed.navigations,[]);
+});
+
+test('platform requests status from the existing offline service worker without registering or downloading', async ()=>{
+  const platform=readFileSync(require('node:path').join(__dirname,'../launcher/platform.js'),'utf8');
+  const calls=[], markers=new Map();
+  class LocalChannel {
+    constructor(){
+      this.port1={close(){}};
+      this.port2={respond:value=>this.port1.onmessage({data:value})};
+    }
+  }
+  const opts={window:{BLUE_AUTH:{},supabase:{createClient:()=>({auth:{}})},BLUE_GAME_BUILDS:{[id]:{release:'new'}}},
+    navigator:{onLine:false,serviceWorker:{
+      addEventListener(){},
+      register(){assert.fail('offline launch must not register the worker')},
+      async getRegistration(scope){
+        assert.equal(scope,home);
+        return {active:{postMessage(request,[port]){
+          calls.push(request.action);
+          port.respond({type:'status',installed:true,release:'old',updateAvailable:true});
+        }}};
+      },
+    }},
+    MessageChannel:LocalChannel, URL, location:{href:home},
+    localStorage:{setItem:(key,value)=>markers.set(key,value)},setInterval(){},setTimeout,clearTimeout};
+  vm.runInNewContext(platform,opts);
+  const state=await opts.window.BluePlatform.request('status',id);
+  assert.equal(state.release,'old');
+  assert.equal(state.updateAvailable,true);
+  assert.deepEqual(calls,['status']);
+  assert.equal(markers.get('blue:installed:/blue/:blue-game'),'old');
 });

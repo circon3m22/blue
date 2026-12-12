@@ -29,8 +29,24 @@ jobs:
           cache-dependency-path: |
             games/knopik-tap/package-lock.json
             games/knopik-go/package-lock.json
-      - name: Test launcher updates
-        run: node --test scripts/launcher-updates.test.cjs
+      - name: Check media tooling
+        id: media
+        shell: bash
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version > "$RUNNER_TEMP/blue-ffmpeg-version"
+          ffprobe -version > /dev/null
+          echo "version=$(sha256sum "$RUNNER_TEMP/blue-ffmpeg-version" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Restore optimized Irbis tracks
+        uses: actions/cache@v4
+        with:
+          path: .blue-build/irbis-audio
+          key: blue-irbis-audio-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.media.outputs.version }}-${{ hashFiles('games/irbis-game/assets/*.mp3', 'scripts/optimize-irbis-audio.mjs') }}
+      - name: Test launcher updates and Irbis audio
+        run: node --test scripts/*.test.cjs scripts/*.test.mjs
       - name: Compute content-addressed game build keys
         id: keys
         shell: bash
