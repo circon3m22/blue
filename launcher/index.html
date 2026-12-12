@@ -288,7 +288,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     Blue Launcher
   </div>
   <div class="tools">
-    <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">—</strong></button>
+    <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.png" alt=""><strong id="aura-total">—</strong></button>
     <button class="ib" id="bSet" aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
     <button class="ib" id="bAcc" aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
   </div>
@@ -1148,24 +1148,8 @@ function refreshAura(){
   const frame=auraWorld.querySelector('iframe');
   frame?.contentWindow?.postMessage({type:'blue-aura-balance',balance:amount??0},location.origin);
 }
-const auraDialog=q('#aura-dialog'),auraIcon=q('#bAura img'),auraWorld=q('#aura-world');
+const auraDialog=q('#aura-dialog'),auraWorld=q('#aura-world');
 let auraEpoch=0;
-const iconCache='blue:aura:icon:r2';
-try{const cached=sessionStorage.getItem(iconCache);if(cached?.startsWith('data:image/png;base64,'))auraIcon.src=cached}catch{}
-function loadAuraIcon(){
-  const probe=document.createElement('iframe');
-  probe.title='';probe.setAttribute('aria-hidden','true');probe.style.cssText='position:fixed;left:-200px;top:0;width:128px;height:128px;opacity:0;pointer-events:none;border:0';
-  const cleanup=()=>{removeEventListener('message',receive);probe.remove()};
-  const receive=e=>{
-    if(e.origin!==location.origin||e.source!==probe.contentWindow||e.data?.type!=='blue-aura-icon'||typeof e.data.image!=='string'||!e.data.image.startsWith('data:image/png;base64,'))return;
-    auraIcon.src=e.data.image;
-    try{sessionStorage.setItem(iconCache,e.data.image)}catch{}
-    cleanup();
-  };
-  addEventListener('message',receive);probe.src='frog-orb.html?mode=icon';document.body.append(probe);
-  setTimeout(cleanup,5000);
-}
-if(!auraIcon.src.startsWith('data:'))setTimeout(loadAuraIcon,300);
 q('#bAura').onclick=async()=>{
   if(!user){openDrawer('acc');return;}
   if(auraDialog.open)return;
