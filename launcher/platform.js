@@ -92,7 +92,8 @@
             if (data.installed) localStorage.setItem(markerKey(id), data.release || release);
             else localStorage.removeItem(markerKey(id));
             resolve({ installed: data.installed, release: data.release ?? (data.installed ? release : null),
-              updateAvailable: Boolean(data.updateAvailable), auraUpgradeRequired:Boolean(data.auraUpgradeRequired) });
+              updateAvailable: Boolean(data.updateAvailable), auraUpgradeRequired:Boolean(data.auraUpgradeRequired),
+              damaged:Boolean(data.damaged), partial:Boolean(data.partial), removable:Boolean(data.removable) });
           } catch {
             reject(new Error('Разрешите браузеру сохранять данные сайта.'));
           }

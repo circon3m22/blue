@@ -15,7 +15,7 @@ function fixture(){
   const installed=new Set(['two']),updates=new Set(['two']),profileChecked=new Set(['one','two','three']);
   const builds={one:{},two:{},three:{}};
   const context={document:{createElement:element},q,G,user:{id:'only-user'},installed,updates,profileChecked,builds,profileRows,
-    artworkPath:g=>'assets/library/'+g.art,hasAccess:id=>id!=='three',playedMs:id=>id==='two'?7200001:0,playedLabel:ms=>Math.floor(ms/60000)+' мин',
+    artworkPath:g=>'assets/library/'+g.art,damagedPacks:new Set(),partialPacks:new Set(),hasAccess:id=>id!=='three',playedMs:id=>id==='two'?7200001:0,playedLabel:ms=>Math.floor(ms/60000)+' мин',
     closeDrawer:()=>route.push('close'),go:i=>route.push(i),openDetail:()=>route.push('details')};
   vm.createContext(context);
   vm.runInContext(clip('function profileOpenGame(index){','function show(first){'),context);

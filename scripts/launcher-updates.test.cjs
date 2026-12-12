@@ -35,7 +35,7 @@ async function fixture({auraProtocol,oldAuraProtocol}={}) {
   const old = await caches.open(prefix + 'old');
   await old.put(home + stable, new Response('same'));
   await old.put(home + changed, new Response('old'));
-  await old.put(marker, new Response(oldAuraProtocol ? JSON.stringify({auraProtocol:oldAuraProtocol}) : 'ready'));
+  await old.put(marker, new Response(JSON.stringify({release:'old',paths:[stable,changed],auraProtocol:oldAuraProtocol??0})));
   const self = {
     BLUE_MANIFEST: { shell: [], shellVersion: 'new', packs: { [id]: { release: 'new', auraProtocol, entries: [entry(stable,'same'), entry(changed,'new')] } } },
     registration: { scope: home },
@@ -91,6 +91,7 @@ test('in-game status verifies a pinned prior release instead of claiming the new
   f.clients.push(client);
   const old=await f.caches.open(prefix+'old');
   await f.page('',client.id);
+  await old.put(marker, new Response('ready'));
   assert.equal((await f.request('offline-status',client)).ready,false,'legacy marker is not a full manifest');
   await old.put(marker, new Response(JSON.stringify({release:'old',paths:['games/blue-game/stable.js',f.changed]})));
   assert.equal((await f.request('offline-status',client)).ready,true);
@@ -120,7 +121,8 @@ test('failed download does not delete previous game', async () => {
   assert.equal((await f.request('install')).type,'error');
   assert.equal((await f.request('status')).release,'old');
   assert.equal(await f.page(),'old');
-  assert.equal(await f.caches.has(prefix+'new'),false);
+  assert.equal((await f.request('status')).partial,true);
+  assert.equal(await (await f.caches.open(prefix+'new')).match(marker),undefined);
 });
 test('an existing game client never blocks updates and keeps its own release', async () => {
   const f=await fixture();
@@ -142,9 +144,10 @@ test('a stale client from browser history cannot prevent installation', async ()
 test('serving game resources does not enumerate every cached file', async () => {
   const f=await fixture();
   await f.request('install');
+  await f.page('','playing');
   const before=f.enumerations();
-  assert.equal(await f.page(),'new');
-  assert.equal(await f.page(),'new');
+  assert.equal(await f.page('playing','','same-origin'),'new');
+  assert.equal(await f.page('playing','','same-origin'),'new');
   assert.equal(f.enumerations(),before);
 });
 
@@ -160,7 +163,7 @@ test('verification reads the saved bytes and rejects corrupted cache writes', as
   const result=await f.request('install');
   assert.equal(result.type,'error');
   assert.match(result.message,/Проверка файлов не пройдена/);
-  assert.equal(await f.caches.has(prefix+'new'),false);
+  assert.equal(await (await f.caches.open(prefix+'new')).match(marker),undefined);
   assert.equal((await f.request('status')).release,'old');
   assert.equal(await f.page(),'old');
 });
@@ -305,6 +308,7 @@ function launcherView({online=true, old=true, requiresUpdate=true, mandatory=fal
   const progressViews=[];
   const sandbox={G:[{id,n:'Blue Game'}],i:0,builds:{[id]:{bytes:1000}},q,play:q('#play'),lbl:q('#lbl'),
     installed:new Set(old?[id]:[]), updates:new Set(old&&requiresUpdate?[id]:[]),
+    damagedPacks:new Set(),partialPacks:new Set(),removablePacks:new Set(),confirm:()=>true,
     profileChecked:new Set(),auraUpgradeRequired:new Set(mandatory?[id]:[]),installing:new Map(),checkingFiles:new Set(),installErrors:new Map(),launching:new Map(),
     authReady:true, user:{id:'guest-test'},last:id,navigator,
     root:{classList:{contains:()=>true}}, setArtwork(){}, localStorage:{setItem(){}},
@@ -314,6 +318,7 @@ function launcherView({online=true, old=true, requiresUpdate=true, mandatory=fal
     BluePlatform:{checkForUpdates:async()=>{actions.push('check')},request:async (action,id,progress)=>{
       actions.push(action);
       if(action==='status') beforeStatus?.();
+      if(action==='remove')status={installed:false};
       if(action==='install'){
         progress?.(250);
         progressViews.push({
@@ -335,6 +340,7 @@ function launcherView({online=true, old=true, requiresUpdate=true, mandatory=fal
     get("q('#cont').onclick=","/* геймпад */"),sandbox);
   sandbox.refreshLibrary();
   return {q,actions,navigations,progressViews,fail:()=>{failInstall=true},setStatus:value=>{status=value},
+    refreshStatus:()=>{sandbox.applyStatus(id,status);sandbox.refreshLibrary();},
     switchAccountOnStatus:()=>{beforeStatus=()=>{sandbox.user={id:'someone-else'}}}};
 }
 
@@ -478,4 +484,84 @@ test('Play waits for the brief shader, but skips it for reduced motion and unava
   missing.setStatus({installed:false});
   await missing.q('#play').onclick();
   assert.deepEqual(missing.navigations,[]);
+});
+
+
+test('a prior release with a missing file is not installed and opens the repair card', async ()=>{
+  const f=await fixture({auraProtocol:2,oldAuraProtocol:2});
+  const old=await f.caches.open(prefix+'old');
+  await old.delete(home+f.changed);
+  const state=await f.request('status');
+  assert.equal(state.installed,false);
+  assert.equal(state.damaged,true);
+  assert.equal(state.removable,true);
+  assert.equal(await f.page(),home+'?game=blue-game&repair=1');
+  assert.equal((await f.request('install')).installed,true);
+  assert.equal(await f.page(),'new');
+});
+
+test('retry resumes verified files after an interruption without marking a partial game installed', async ()=>{
+  const f=await fixture();
+  await f.caches.delete(prefix+'old');
+  const stable=home+'games/blue-game/stable.js';
+  f.network.delete(home+f.changed);
+  assert.equal((await f.request('install')).type,'error');
+  const state=await f.request('status');
+  assert.equal(state.partial,true);
+  assert.equal(state.installed,false);
+  assert.equal(await f.page(),home+'?game=blue-game');
+  f.network.set(home+f.changed,'new');
+  assert.equal((await f.request('install')).installed,true);
+  assert.equal(f.fetched.filter(url=>url===stable).length,1);
+});
+
+test('removing a game only deletes its packs and is refused while that game is open',async()=>{
+  const f=await fixture();
+  const another='blue:/blue/:game:knopik-go:other';
+  const shell='blue:/blue/:shell:new';
+  await f.caches.open(another);await f.caches.open(shell);
+  await f.caches.open(prefix+'interrupted');
+  f.clients.push({id:'playing',url:home+'games/blue-game/'});
+  assert.equal((await f.request('remove')).type,'error');
+  assert.equal((await f.request('status')).installed,true);
+  f.clients.length=0;
+  const state=await f.request('remove');
+  assert.equal(state.installed,false);
+  assert.equal(state.removable,false);
+  assert.equal((await f.caches.keys()).some(name=>name.startsWith(prefix)),false);
+  assert.equal(await f.caches.has(another),true);
+  assert.equal(await f.caches.has(shell),true);
+});
+
+test('repair, partial and removal are distinct actions on the game card', async ()=>{
+  const f=launcherView({old:false});
+  f.setStatus({installed:false,damaged:true,removable:true});f.refreshStatus();
+  assert.equal(f.q('#lbl').textContent,'Восстановить');
+  assert.match(f.q('#install-feedback').textContent,/Не все файлы/);
+  assert.equal(f.q('#remove-game').hidden,false);
+  f.setStatus({installed:false,partial:true,removable:true});f.refreshStatus();
+  assert.equal(f.q('#lbl').textContent,'Продолжить загрузку');
+  assert.equal(f.q('#install-feedback').textContent,'');
+  await f.q('#remove-game').onclick();
+  assert.deepEqual(f.actions,['remove']);
+  assert.equal(f.q('#remove-game').hidden,true);
+  assert.equal(f.q('#lbl').textContent,'Установить');
+});
+
+test('repair reuses matching files without trusting a damaged previous package', async ()=>{
+  const f=await fixture({auraProtocol:2,oldAuraProtocol:2});
+  const old=await f.caches.open(prefix+'old');
+  await old.delete(home+f.changed);
+  assert.equal((await f.request('status')).damaged,true);
+  assert.equal((await f.request('install')).installed,true);
+  assert.deepEqual(f.fetched,[home+f.changed]);
+});
+
+test('reloading a pinned game with a missing file opens the repair card instead of half a game',async()=>{
+  const f=await fixture({auraProtocol:2,oldAuraProtocol:2});
+  await f.request('install');
+  assert.equal(await f.page('','playing'),'new');
+  const current=await f.caches.open(prefix+'new');
+  await current.delete(home+'games/blue-game/stable.js');
+  assert.equal(await f.page('playing','playing-reloaded'),home+'?game=blue-game&repair=1');
 });

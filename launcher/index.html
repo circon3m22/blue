@@ -147,11 +147,18 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .account-form[hidden],.account-profile[hidden],.install-progress[hidden]{display:none}
 .account-feedback{color:var(--muted);font-size:14px}
 .account-feedback:empty{display:none}
+.auth-startup-feedback{margin:0 0 8px;color:#d9bce2;font-size:13px;line-height:1.45}
+.auth-retry[hidden],.auth-startup-feedback[hidden],.auth-unavailable .game-actions #play{display:none}
+#account-auth-retry{min-height:44px;align-self:flex-start}
 .install-progress{appearance:none;position:absolute;inset:auto 18px 8px;display:block;width:calc(100% - 36px);height:3px;border:0;border-radius:4px;overflow:hidden;background:#ffffff38;pointer-events:none}
 .install-progress::-webkit-progress-bar{background:transparent}
 .install-progress::-webkit-progress-value{background:linear-gradient(90deg,#b7c3d0,#f6fbff);border-radius:4px}
 .install-progress::-moz-progress-bar{background:linear-gradient(90deg,#b7c3d0,#f6fbff);border-radius:4px}
 .install-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.install-status[data-visible]{position:static;display:block;width:auto;height:auto;clip-path:none;white-space:normal;overflow:visible;margin:0 0 10px;color:#f4d2c3;font-size:13px;line-height:1.35}
+.remove-game{flex:none}
+.remove-game[hidden]{display:none}
+.remove-game:disabled{opacity:.5;cursor:default}
 .me b{font-weight:600;font-size:18px;display:block}
 .me small{color:var(--muted)}
 .panel-caption{font-size:13px;color:var(--muted);margin:7px 0 2px}
@@ -314,8 +321,10 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
         <div class="meta-size"><small>Размер</small><b id="mSize">—</b></div>
       </div>
       <div style="--k:4">
+        <p class="auth-startup-feedback" id="auth-startup-feedback" role="status" hidden></p>
         <span class="install-status" id="install-feedback" role="status"></span>
         <div class="game-actions">
+          <button class="play auth-retry" id="game-auth-retry" type="button" aria-describedby="auth-startup-feedback" hidden>Повторить проверку</button>
           <button class="play update-game" id="update-game" type="button" aria-describedby="install-feedback" hidden>
             <span id="update-label">Обновить</span>
             <progress class="install-progress" id="update-progress" max="100" value="0" aria-hidden="true" hidden></progress>
@@ -324,6 +333,9 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
             <svg class="i f i-play" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
             <span id="lbl">Играть</span>
             <progress class="install-progress" id="install-progress" max="100" value="0" aria-hidden="true" hidden></progress>
+          </button>
+          <button class="ib remove-game" id="remove-game" type="button" aria-label="Удалить файлы игры с устройства" title="Удалить файлы игры с устройства" aria-describedby="install-feedback" hidden>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"/></svg>
           </button>
         </div>
       </div>
@@ -368,7 +380,9 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     </div>
   </div>
   <div class="panel" id="p-acc">
-    <form class="account-form" id="account-form">
+    <p class="auth-startup-feedback" id="account-auth-startup" role="status" hidden></p>
+    <button class="pill auth-retry" id="account-auth-retry" type="button" aria-describedby="account-auth-startup" hidden>Повторить проверку</button>
+    <form class="account-form" id="account-form" hidden>
       <label>Логин<input id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
       <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required></label>
       <button class="pill" id="sign-in" type="submit">Войти</button>
@@ -422,6 +436,7 @@ try{
 }catch(e){}
 let last,user=null,authReady=false;
 const profileRows=new Map(), profileChecked=new Set();
+const damagedPacks=new Set(),partialPacks=new Set(),removablePacks=new Set();
 const installing=new Map(),installed=new Set(),updates=new Set(),auraUpgradeRequired=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Map();
 
 const artworkPath=g=>'assets/library/'+g.art;
@@ -514,7 +529,7 @@ function renderProfileLibrary(){
     const pending=updates.has(g.id);
     entry.button.disabled=!exists;
     entry.status.textContent=!exists?'Недоступно':!hasAccess(g.id)?'Закрытый доступ':
-      pending?'Есть обновление':installed.has(g.id)?'Установлено':profileChecked.has(g.id)?'Не установлено':'—';
+      pending?'Есть обновление':installed.has(g.id)?'Установлено':damagedPacks.has(g.id)?'Нужно восстановить':partialPacks.has(g.id)?'Не загружено до конца':profileChecked.has(g.id)?'Не установлено':'—';
     entry.status.toggleAttribute('data-update',pending&&hasAccess(g.id));
     entry.time.textContent=ms>0?playedLabel(ms):'';
     entry.time.hidden=!ms;
@@ -563,11 +578,16 @@ function resetPlay(){
   play.hidden=mandatory;
   if(mandatory)play.disabled=true;
   const action=launching.get(id), error=allowed?installErrors.get(id):undefined;
+  const repair=damagedPacks.has(id), partial=partialPacks.has(id);
+  const remove=q('#remove-game');
+  remove.hidden=!(allowed&&removablePacks.has(id));
+  remove.disabled=busy;
+  remove.setAttribute('aria-busy',String(action==='remove'));
   const updateError=showUpdate&&error?.action==='update', playError=error&&!updateError;
   const progressLabel=`${checkingFiles.has(id)?'Проверяем файлы':applyingUpdate?'Обновляем':'Скачиваем'} ${percent}%`;
   update.hidden=!showUpdate;
   update.disabled=busy||!online;
-  q('#update-label').textContent=applyingUpdate?progressLabel:action==='update'?'Проверяем…':updateError?'Повторить обновление':'Обновить';
+  q('#update-label').textContent=applyingUpdate?progressLabel:action==='update'?'Проверяем…':partial?'Продолжить обновление':updateError?'Повторить обновление':'Обновить';
   update.title=updateError?error.message:!online?'Для обновления нужен интернет.':mandatory?'Нужна новая версия для облачной AURA.':'';
   q('#update-progress').hidden=!applyingUpdate;
   q('#update-progress').value=percent;
@@ -578,19 +598,22 @@ function resetPlay(){
   update.toggleAttribute('data-installing',applyingUpdate);
   lbl.textContent=!build?'Недоступно':!authReady?'Проверяем профиль…':!user?'Войти':!hasAccess(id)?
     'Закрытый доступ':downloading&&!applyingUpdate?progressLabel:
-    action==='install'?'Проверяем…':available?(updating?'Играть без обновления':playError?'Повторить запуск':'Играть'):
-    playError&&error.action==='install'?'Повторить установку':'Установить';
+    action==='remove'?'Удаляем…':action==='install'?'Проверяем…':available?(updating?'Играть без обновления':playError&&error.action==='play'?'Повторить запуск':'Играть'):
+    repair?'Восстановить':partial?'Продолжить загрузку':playError&&error.action==='install'?'Повторить установку':'Установить';
   play.title=playError?error.message:allowed&&!available&&!online?'Для установки игры нужен интернет.':'';
   q('#install-progress').hidden=!downloading||applyingUpdate;
   q('#install-progress').value=percent;
-  q('#install-feedback').textContent=error?.message??'';
+  const notice=error?.message??(allowed&&repair?'Не все файлы игры на месте. '+(online?'Восстановите игру, чтобы продолжить.':'Подключитесь к интернету, чтобы восстановить игру.'):'');
+  const feedback=q('#install-feedback');
+  feedback.textContent=notice;
+  feedback.toggleAttribute('data-visible',Boolean(notice));
 }
 function hasAccess(id){return !builds[id]?.allowedUsers||builds[id].allowedUsers.includes(user?.id)}
 function badges(){
   tiles.forEach((tile,k)=>{
     const {id}=G[k];
     tile.querySelector('.bdg').textContent=!builds[id]?'Недоступно':
-      installing.has(id)?(updates.has(id)?'Обновление':'Скачивание'):updates.has(id)?'Есть обновление':installed.has(id)?'Установлено':'';
+      installing.has(id)?(updates.has(id)?'Обновление':'Скачивание'):updates.has(id)?'Есть обновление':installed.has(id)?'Установлено':damagedPacks.has(id)?'Нужно восстановить':partialPacks.has(id)?'Загрузка прервана':'';
   });
 }
 function setArtwork(image,g){
@@ -612,6 +635,8 @@ function renderCont(){
   setArtwork(q('#cArt'),g);
 }
 function primaryDetailAction(){
+  const retry=q('#game-auth-retry');
+  if(!retry.hidden)return retry;
   const update=q('#update-game');
   if(!update.hidden&&!update.disabled)return update;
   return play.disabled?q('#back'):play;
@@ -643,6 +668,11 @@ function applyStatus(id,status){
   if(status.installed)installed.add(id);else installed.delete(id);
   if(status.updateAvailable)updates.add(id);else updates.delete(id);
   if(status.auraUpgradeRequired)auraUpgradeRequired.add(id);else auraUpgradeRequired.delete(id);
+  for(const [key,set] of [['damaged',damagedPacks],['partial',partialPacks],['removable',removablePacks]]){
+    if(status[key])set.add(id);else set.delete(id);
+  }
+  // Another tab may already have repaired the local installation.
+  if(status.installed&&installErrors.get(id)?.action==='repair')installErrors.delete(id);
 }
 async function downloadGame(id,action){
   if(installing.has(id))return false;
@@ -668,6 +698,20 @@ async function downloadGame(id,action){
     return false;
   }finally{installing.delete(id);checkingFiles.delete(id);refreshLibrary()}
 }
+async function removeGameFiles(id){
+  if(!user||!hasAccess(id)||!removablePacks.has(id)||installing.has(id)||launching.has(id))return;
+  const game=G.find(game=>game.id===id);
+  if(!game||!confirm(`Удалить файлы «${game.n}» с этого устройства? Сохранения и AURA останутся.`))return;
+  const owner=user.id;
+  installErrors.delete(id);
+  launching.set(id,'remove');
+  refreshLibrary();
+  try{
+    applyStatus(id,await BluePlatform.request('remove',id));
+  }catch(error){if(user?.id===owner)installErrors.set(id,{action:'remove',message:error.message});}
+  finally{launching.delete(id);refreshLibrary();}
+}
+q('#remove-game').onclick=()=>removeGameFiles(G[i].id);
 let syncing;
 function syncInstalled(){
   if(!window.BluePlatform||!authReady||!user)return Promise.resolve();
@@ -732,7 +776,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
     if(action==='play'){
       if(status.auraUpgradeRequired){revealContinueError(id,fromContinue);return;}
       if(!status.installed){
-        installErrors.set(id,{action,message:'Установленные файлы недоступны. Установите игру заново, чтобы продолжить.'});
+        installErrors.set(id,{action:'repair',message:'Установленные файлы недоступны. Восстановите игру, чтобы продолжить.'});
         revealContinueError(id,fromContinue);
         return;
       }
@@ -786,7 +830,12 @@ function openDrawer(k){
   root.classList.add('drawer-open');
   syncFocus();
   if(k==='acc'&&user){renderProfileLibrary();void syncInstalled();}
-  setTimeout(()=>{if(!q('#drawer').inert)(k==='acc'&&!user?q('#login'):q('#dClose')).focus({preventScroll:true})},calm?0:300);
+  setTimeout(()=>{
+    if(q('#drawer').inert)return;
+    const retry=q('#account-auth-retry');
+    const control=k==='acc'&&!retry.hidden?retry:k==='acc'&&authReady&&!user?q('#login'):q('#dClose');
+    control.focus({preventScroll:true});
+  },calm?0:300);
 }
 function closeDrawer(){
   root.classList.remove('drawer-open');
@@ -1003,7 +1052,7 @@ function showSession(session){
   if((user?.id??null)!==auraAccount){
     auraWallet?.close();
     auraAccount=user?.id??null;
-    auraWallet=auraAccount?window.BlueAura.create(auraAccount,BluePlatform.client):null;
+    auraWallet=auraAccount?window.BlueAura?.create(auraAccount,BluePlatform.client)??null:null;
   }
   refreshAura();
   authReady=true;
@@ -1025,6 +1074,7 @@ function showSession(session){
 }
 q('#account-form').onsubmit=async event=>{
   event.preventDefault();
+  if(!authReady||!window.BluePlatform)return;
   const submit=q('#sign-in'),feedback=q('#account-feedback');
   submit.disabled=true;
   feedback.textContent='Входим…';
@@ -1051,22 +1101,111 @@ q('#sign-out').onclick=async()=>{
   }catch{feedback.textContent='Не удалось выйти. Попробуйте снова.'}
   finally{button.disabled=false}
 };
+// A failed auth request is not the same thing as a successfully resolved guest state.
+let authStartupPending=false,authStartupTimer=0,authStartupEpoch=0;
+const authStartupMessages={
+  missing:'Профиль не загрузился. Повторите проверку, чтобы перезагрузить лаунчер.',
+  unavailable:'Не удалось проверить профиль. Проверьте подключение и повторите.',
+  timeout:'Проверка профиля заняла слишком много времени. Повторите, чтобы перезагрузить лаунчер.'
+};
+function renderAuthStartupError(message=''){
+  root.classList.toggle('auth-unavailable',Boolean(message));
+  for(const [feedback,retry] of [['#auth-startup-feedback','#game-auth-retry'],['#account-auth-startup','#account-auth-retry']]){
+    q(feedback).hidden=!message;
+    q(feedback).textContent=message;
+    q(retry).hidden=!message;
+  }
+}
+function completeAuthStartup(session){
+  authStartupEpoch++;
+  authStartupPending=false;
+  clearTimeout(authStartupTimer);
+  const focused=document.activeElement;
+  renderAuthStartupError();
+  showSession(session);
+  if(focused===q('#game-auth-retry')&&!detail.inert)primaryDetailAction().focus({preventScroll:true});
+  if(focused===q('#account-auth-retry')&&!q('#drawer').inert)(session?q('#dClose'):q('#login')).focus({preventScroll:true});
+}
+async function startAuthStartup(){
+  if(authReady||authStartupPending)return;
+  const auth=window.BluePlatform?.auth;
+  if(typeof auth?.getSession!=='function'){
+    renderAuthStartupError(authStartupMessages.missing);
+    return;
+  }
+  const epoch=++authStartupEpoch;
+  authStartupPending=true;
+  renderAuthStartupError();
+  authStartupTimer=setTimeout(()=>{
+    if(epoch===authStartupEpoch&&!authReady)renderAuthStartupError(authStartupMessages.timeout);
+  },8000);
+  try{
+    const reply=await auth.getSession();
+    if(epoch!==authStartupEpoch||authReady)return;
+    if(reply?.error||!reply?.data||!Object.hasOwn(reply.data,'session')||
+        (reply.data.session!==null&&!reply.data.session?.user)){
+      renderAuthStartupError(authStartupMessages.unavailable);
+      return;
+    }
+    completeAuthStartup(reply.data.session);
+  }catch{
+    if(epoch===authStartupEpoch&&!authReady)renderAuthStartupError(authStartupMessages.unavailable);
+  }finally{
+    if(epoch===authStartupEpoch){
+      authStartupPending=false;
+      clearTimeout(authStartupTimer);
+    }
+  }
+}
+function retryAuthStartup(){
+  if(authReady)return;
+  if(authStartupPending||typeof window.BluePlatform?.auth?.getSession!=='function'){
+    // Reload stuck/missing scripts without dropping a game, co-op code, or other URL state.
+    if(root.classList.contains('detail-open')){
+      const url=new URL(location.href);
+      if(!url.searchParams.has('coop')||!url.searchParams.has('game'))url.searchParams.set('game',G[i].id);
+      try{history.replaceState(history.state,'',url)}catch{}
+    }
+    location.reload();
+    return;
+  }
+  const inDrawer=!q('#drawer').inert;
+  (inDrawer?q('#dClose'):q('#back')).focus({preventScroll:true});
+  void startAuthStartup();
+}
+q('#game-auth-retry').onclick=q('#account-auth-retry').onclick=retryAuthStartup;
 if(window.BluePlatform){
-  BluePlatform.auth.onAuthStateChange((_event,session)=>showSession(session));
+  try{
+    BluePlatform.auth?.onAuthStateChange?.((event,session)=>{
+      // INITIAL_SESSION can report null after a failed recovery; getSession handles startup explicitly.
+      if(event==='INITIAL_SESSION')return;
+      if(authReady)showSession(session);
+      else if(session?.user)completeAuthStartup(session);
+    });
+  }catch{/* Explicit session lookup still runs if dispatch subscription is not ready. */}
   addEventListener('online',()=>{refreshLibrary();void checkUpdates()});
   addEventListener('offline',refreshLibrary);
   addEventListener('focus',checkUpdates);
   addEventListener('pageshow',checkUpdates);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkUpdates()});
   setInterval(()=>{if(!document.hidden)void checkUpdates()},60000);
-}else{
-  q('#account-feedback').textContent='Не удалось загрузить вход. Обновите страницу.';
-  q('#sign-in').disabled=true;
 }
-const requestedGame=G.findIndex(game=>game.id===new URLSearchParams(location.search).get('game'));
-if(requestedGame>=0)i=requestedGame;
+const requestedParams=new URLSearchParams(location.search);
+const requestedGame=G.findIndex(game=>game.id===requestedParams.get('game'));
+if(requestedGame>=0){
+  i=requestedGame;
+  if(requestedParams.get('repair')==='1'){
+    const id=G[i].id;
+    damagedPacks.add(id);
+    installErrors.set(id,{action:'repair',message:'Не все файлы игры на месте. Восстановите игру, чтобы продолжить.'});
+    const clean=new URL(location.href);
+    clean.searchParams.delete('repair');
+    history.replaceState(history.state,'',clean);
+  }
+}
 apply();layout();show(true);refreshLibrary();
 if(requestedGame>=0)openDetail();
+void startAuthStartup();
 requestAnimationFrame(()=>requestAnimationFrame(()=>stage.classList.add('ready')));
 </script>
 </body>

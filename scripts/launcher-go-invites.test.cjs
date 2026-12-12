@@ -26,17 +26,19 @@ function fromGameGate(id, query) {
 async function fromWorker(id, query, installed = false) {
   const events = new Map();
   const marker = home + 'blue-install-complete';
+  const pack = game => ({release:'r',entries:[['games/'+game+'/index.html']]});
   const sw = {
     registration: { scope: home },
-    BLUE_MANIFEST: { shell: [], packs: { [go]: { release: 'r' }, [other]: { release: 'r' } } },
+    BLUE_MANIFEST: { shell: [], packs: { [go]: pack(go), [other]: pack(other) } },
     addEventListener: (event, fn) => events.set(event, fn),
   };
   vm.runInNewContext(launcherWorker, {
     self: sw, URL, Response, Headers, importScripts() {},
     caches: {
-      has: async () => installed, keys: async () => [],
+      has: async () => installed, keys: async () => installed?['blue:/blue/:game:'+id+':r']:[],
       open: async () => ({
         put: async () => {},
+        keys: async () => [marker,home+'games/'+id+'/index.html'],
         match: async path => path === marker ? new Response('ready') :
           path === home + 'games/' + id + '/index.html' ? new Response('game html') : undefined,
       }),

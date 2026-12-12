@@ -14,6 +14,7 @@ const marker = urlFor('blue-install-complete');
 const packPrefix = id => `${scopeKey}game:${id}:`;
 const packName = id => packPrefix(id) + packs[id].release;
 const jobs = new Map();
+const removals = new Set();
 const sessionCache = scopeKey + 'game-sessions';
 const sessionMemo = new Map();
 const sessionKey = (id, clientId) => urlFor('blue-session/' + id + '/' + encodeURIComponent(clientId));
@@ -102,14 +103,45 @@ async function installed(id, verify = true) {
   return hasPackEntries(cache, packs[id].entries.map(([path]) => path));
 }
 
-// A complete old release remains playable offline until its replacement is verified.
-async function availablePack(id, verify = true) {
-  if (await installed(id, verify)) return { name: packName(id), release: packs[id].release };
-  for (const name of (await caches.keys()).reverse()) {
-    if (!name.startsWith(packPrefix(id)) || name === packName(id)) continue;
-    if (await (await caches.open(name)).match(marker)) {
-      return { name, release: name.slice(packPrefix(id).length) };
+async function recordedPaths(id, release, proof) {
+  try {
+    const record = await proof.json();
+    const prefix = 'games/' + id + '/';
+    if (record.release === release && Array.isArray(record.paths) &&
+        record.paths.includes(prefix + 'index.html') &&
+        record.paths.every(path => typeof path === 'string' && path.startsWith(prefix))) return record.paths;
+  } catch { /* Legacy markers don't prove that the package is complete. */ }
+  return null;
+}
+
+// A verified old release remains playable until its replacement is complete.
+async function availablePack(id, verify = true, state = {}) {
+  const name = packName(id), release = packs[id].release;
+  const names = await caches.keys();
+  if (names.includes(name)) {
+    const cache = await caches.open(name), proof = await cache.match(marker);
+    if (proof) {
+      if (!verify || await hasPackEntries(cache, packs[id].entries.map(([path]) => path))) return { name, release };
+      state.damaged = true;
+    } else if (verify && (await cache.keys()).length) state.partial = true;
+  }
+  for (const oldName of names.reverse()) {
+    if (!oldName.startsWith(packPrefix(id)) || oldName === name) continue;
+    const cache = await caches.open(oldName), proof = await cache.match(marker);
+    if (!proof) {
+      if (verify && (await cache.keys()).length) {
+        state.hasOldPartial = true;
+        state.reusableName ??= oldName;
+      }
+      continue;
     }
+    const oldRelease = oldName.slice(packPrefix(id).length);
+    // Previous releases are checked even on navigation. Pinned resources use
+    // pinnedPack instead and do not rescan the cache on each request.
+    const paths = await recordedPaths(id, oldRelease, proof);
+    if (paths && await hasPackEntries(cache, paths)) return { name: oldName, release: oldRelease };
+    state.damaged = true;
+    state.reusableName ??= oldName;
   }
   return null;
 }
@@ -145,35 +177,25 @@ async function needsAuraUpgrade(id, pack){
   }catch{return true;}
 }
 async function status(id) {
-  const pack = await availablePack(id);
+  const state = {};
+  const pack = await availablePack(id, true, state);
   return { type: 'status', installed: Boolean(pack), release: pack?.release ?? null,
     updateAvailable: Boolean(pack && pack.release !== packs[id].release),
-    auraUpgradeRequired: await needsAuraUpgrade(id,pack) };
+    auraUpgradeRequired: await needsAuraUpgrade(id,pack),
+    damaged: !pack && Boolean(state.damaged),
+    partial: Boolean(state.partial || (!pack && state.hasOldPartial)),
+    removable: Boolean(pack || state.damaged || state.partial || state.hasOldPartial) };
 }
 
-// The in-game view must describe the exact release serving this tab, not a
-// different complete build or an optimistic localStorage installation marker.
+// The in-game view must describe the exact release serving this tab.
 async function offlineStatus(id, clientId) {
   const pinned = await pinnedRelease(id, clientId);
   const pack = pinned ? { name: packPrefix(id) + pinned, release: pinned } : await availablePack(id);
   if (!pack || !await caches.has(pack.name)) return { type: 'offline-status', ready: false };
-  const cache = await caches.open(pack.name);
-  const done = await cache.match(marker);
-  if (!done) return { type: 'offline-status', ready: false };
-  let paths;
-  if (pack.release === packs[id].release) {
-    paths = packs[id].entries.map(([path]) => path);
-  } else {
-    try {
-      const record = await done.json();
-      const gamePrefix = 'games/' + id + '/';
-      if (record.release === pack.release && Array.isArray(record.paths) &&
-          record.paths.includes(gamePrefix + 'index.html') &&
-          record.paths.every(path => typeof path === 'string' && path.startsWith(gamePrefix))) {
-        paths = record.paths;
-      }
-    } catch { /* Older releases have only a plain-text marker. Do not promise offline readiness. */ }
-  }
+  const cache = await caches.open(pack.name), proof = await cache.match(marker);
+  if (!proof) return { type: 'offline-status', ready: false };
+  const paths = pack.release === packs[id].release ? packs[id].entries.map(([path]) => path) :
+    await recordedPaths(id, pack.release, proof);
   return { type: 'offline-status', ready: Boolean(paths && await hasPackEntries(cache, paths)) };
 }
 
@@ -204,12 +226,15 @@ async function verifyPack(cache, entries, notify) {
 
 async function download(id, notify) {
   if (await installed(id)) return;
-  const previous = await availablePack(id);
+  const state = {};
+  const previous = await availablePack(id, true, state);
   if (previous) await preserveSessions(id, previous);
-  const previousCache = previous ? await caches.open(previous.name) : null;
+  const reusableName = previous?.name ?? state.reusableName;
+  const previousCache = reusableName ? await caches.open(reusableName) : null;
   const name = packName(id);
-  await caches.delete(name);
   const cache = await caches.open(name);
+  // A partial download is resumable but must never be treated as installed.
+  await cache.delete(marker);
   const entries = packs[id].entries;
   let next = 0;
   let bytes = 0;
@@ -219,16 +244,18 @@ async function download(id, notify) {
       const [path, size, hash] = entries[next++];
       try {
         const url = urlFor(path);
-        let response = previousCache ? await previousCache.match(url) : null;
-        // Reuse unchanged resources, including large audio and image files.
-        if (!await matches(response, size, hash)) {
-          response = await fetch(url, { cache: 'no-store' });
-          if (!response.ok) {
-            throw new Error(`Не удалось скачать ${decodeURIComponent(path.split('/').at(-1))} (HTTP ${response.status}).`);
+        // Retry only files that are still missing or no longer match their hash.
+        if (!await matches(await cache.match(url), size, hash)) {
+          let response = previousCache ? await previousCache.match(url) : null;
+          if (!await matches(response, size, hash)) {
+            response = await fetch(url, { cache: 'no-store' });
+            if (!response.ok) {
+              throw new Error(`Не удалось скачать ${decodeURIComponent(path.split('/').at(-1))} (HTTP ${response.status}).`);
+            }
+            if (!await matches(response, size, hash)) throw new Error('Вышла новая сборка. Повторите обновление позже.');
           }
-          if (!await matches(response, size, hash)) throw new Error('Вышла новая сборка. Повторите обновление позже.');
+          await cache.put(url, response);
         }
-        await cache.put(url, response);
         bytes += size;
         notify({ type: 'progress', bytes, phase: 'download' });
       } catch (failure) {
@@ -237,7 +264,6 @@ async function download(id, notify) {
     }
   }));
   if (error) {
-    await caches.delete(name);
     if (error.name === 'QuotaExceededError') throw new Error('В браузере не хватает места для игры.');
     throw error;
   }
@@ -252,12 +278,24 @@ async function download(id, notify) {
     })));
     if (!await installed(id)) throw new Error('Не все файлы игры сохранены.');
   } catch (failure) {
-    await caches.delete(name);
+    await cache.delete(marker);
     throw failure;
   }
   for (const key of await caches.keys()) {
     if (key.startsWith(packPrefix(id)) && key !== name && !keep.has(key)) await caches.delete(key);
   }
+}
+
+async function removeGame(id) {
+  if (jobs.has(id) || removals.has(id)) throw new Error('Дождитесь окончания операции с игрой.');
+  removals.add(id);
+  try {
+    if ((await gameClients(id)).length) throw new Error('Закройте игру в других вкладках и повторите.');
+    for (const name of await caches.keys()) {
+      if (name.startsWith(packPrefix(id))) await caches.delete(name);
+    }
+    return await status(id);
+  } finally { removals.delete(id); }
 }
 
 self.addEventListener('message', event => {
@@ -283,7 +321,10 @@ self.addEventListener('message', event => {
     try {
       if (action === 'status') {
         reply(await status(id));
+      } else if (action === 'remove') {
+        reply(await removeGame(id));
       } else if (action === 'install') {
+        if (removals.has(id)) throw new Error('Дождитесь удаления игры.');
         let job = jobs.get(id);
         if (!job) {
           const listeners = new Set();
@@ -345,7 +386,16 @@ self.addEventListener('fetch', event => {
       if (request.mode === 'navigate' && jobs.has(id)) {
         try { await jobs.get(id).promise; } catch { /* use the old release */ }
       }
-      const pack = await pinnedPack(id, event.clientId) || await availablePack(id, false);
+      if (request.mode === 'navigate' && removals.has(id)) return Response.redirect(fallback.href,302);
+      const state = {};
+      // Fresh navigations check all current files. Subresources from the
+      // already-pinned release keep the fast path.
+      let pinned = await pinnedPack(id, event.clientId);
+      if (pinned && request.mode === 'navigate' && !(await offlineStatus(id, event.clientId)).ready) {
+        state.damaged = true;
+        pinned = null;
+      }
+      const pack = pinned || await availablePack(id, request.mode === 'navigate', state);
       if (request.mode === 'navigate' && await needsAuraUpgrade(id,pack)) return Response.redirect(fallback.href,302);
       if (pack) {
         const cache = await caches.open(pack.name);
@@ -364,6 +414,7 @@ self.addEventListener('fetch', event => {
           }
         }
       }
+      if (request.mode === 'navigate' && (state.damaged || pack)) fallback.searchParams.set('repair','1');
       return request.mode === 'navigate' ? Response.redirect(fallback.href, 302) :
         new Response('Game resource missing from installation', { status: 404 });
     })());
