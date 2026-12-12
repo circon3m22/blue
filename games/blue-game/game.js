@@ -223,7 +223,7 @@ function titleArt(){
 function noise(x,y) {
   return ((Math.imul(x+431,374761393)^Math.imul(y+31,668265263))>>>0)%997/997;
 }
-let world, mode="menu", level=0, selected=0, action, frameTime=0;
+let world, mode="menu", level=0, selected=0, action, frameTime=null, pendingFrame=null;
 let mouse=null, pointerHeld=false, sound=true, audio;
 let stickPointer=null, touchVector=null, firePointer=null;
 const keys=new Set();
@@ -435,6 +435,7 @@ function loadLevel(index) {
   loadScene(MAPS[index]);
 }
 function loadScene(def) {
+  stopFrames();
   const inHouse=!!def.resident,stealth=!inHouse&&level<STEALTH_LEVELS;
   const dims=dimensions(def);
   selected=stealth?KNIFE:0;
@@ -481,6 +482,7 @@ function loadScene(def) {
   arena.focus();
   sizeArena();
   render();
+  queueFrame();
 }
 function syncHud(){
   $("objective").textContent=world.cleared?"К выходу":"Таксы: "+world.left;
@@ -952,6 +954,7 @@ function render() {
 }
 function showOverlay(next,title,info,label,fn) {
   mode=next;
+  stopFrames();
   resetInput();
   $("notice").innerHTML="";
   $("overlay-title").textContent=title;
@@ -965,6 +968,7 @@ function resumeScene(){
   mode="play";
   $("overlay").hidden=true;
   arena.focus();
+  queueFrame();
 }
 function pause() {
   if(mode==="play")showOverlay("pause","Пауза",world.def.name,"Продолжить",resumeScene);
@@ -972,6 +976,7 @@ function pause() {
 }
 function showMenu(openLevels=false) {
   mode="menu";
+  stopFrames();
   resetInput();
   pointer=mouse=null;
   document.body.classList.remove("playing","in-house","stealth");
@@ -1101,7 +1106,15 @@ function setup(){
   arena.addEventListener("pointerleave",()=>{pointer=mouse=null;pointerHeld=false;});
   window.addEventListener("pointerup",()=>pointerHeld=false);
   window.addEventListener("pointercancel",()=>pointerHeld=false);
-  window.addEventListener("blur",()=>{resetInput();if(mode==="play")pause();});
+  function suspendPlay(){
+    resetInput();
+    if(mode==="play")pause();
+  }
+  window.addEventListener("blur",suspendPlay);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)suspendPlay();
+    else queueFrame();
+  });
   document.addEventListener("keydown",e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
     const k=e.code;
@@ -1140,11 +1153,21 @@ function setup(){
   });
   document.addEventListener("keyup",e=>keys.delete(e.code));
 }
+function queueFrame() {
+  if(pendingFrame===null && mode==="play" && !document.hidden)
+    pendingFrame=requestAnimationFrame(frame);
+}
+function stopFrames() {
+  if(pendingFrame!==null)cancelAnimationFrame(pendingFrame);
+  pendingFrame=frameTime=null;
+}
 function frame(t) {
-  const dt=Math.min(.034,(t-frameTime)/1000);
+  pendingFrame=null;
+  if(mode!=="play" || document.hidden){frameTime=null;return;}
+  const dt=frameTime===null ? 0 : Math.min(.034,Math.max(0,(t-frameTime)/1000));
   frameTime=t;
-  if(mode==="play"){tick(dt);render();}
-  requestAnimationFrame(frame);
+  tick(dt);
+  render();
+  queueFrame();
 }
 setup();
-requestAnimationFrame(frame);
