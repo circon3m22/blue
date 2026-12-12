@@ -1,8 +1,30 @@
-import type {CSSProperties} from "react";
-import {CoinArtwork,AuraCoinArtwork} from "./collectible-artwork";
-export function ShopBalances({vault,aura}:{vault:number;aura:number}) {
- return <div className="shop-balances" aria-label="Баланс магазина">{([{kind:"kc",amount:vault,label:"Сейф · Кнопик Коин"},{kind:"aura",amount:aura,label:"AURA"}] as const).map(item=>{
-  const value=item.amount.toLocaleString("ru-RU");
-  return <div key={item.kind} className={`shop-balance shop-balance-${item.kind}`}><span className="shop-balance-label">{item.kind==="kc"?<CoinArtwork/>:<AuraCoinArtwork/>}<small>{item.label}</small></span><strong title={value} style={{"--balance-em":Math.max(4,value.length*.56)} as CSSProperties}>{value}</strong></div>;
- })}</div>;
+import type { CSSProperties } from "react";
+import { CoinArtwork, AuraCoinArtwork } from "./collectible-artwork";
+
+export function ShopBalances({ vault, aura }: { vault: number; aura: number }) {
+  const values = [vault, aura].map(amount => amount.toLocaleString("ru-RU"));
+  const longest = Math.max(...values.map(value => value.length));
+  return <div
+    className="shop-balances"
+    role="group"
+    aria-label="Баланс магазина"
+    style={{ "--shop-balance-fit": Math.max(4, longest * .65) } as CSSProperties}
+  >
+    {values.map((value, index) => {
+      const isVault = index === 0;
+      return <div
+        key={isVault ? "kc" : "aura"}
+        className={`shop-balance shop-balance-${isVault ? "kc" : "aura"}`}
+        role="group"
+        aria-label={isVault ? "Сейф · Кнопик Коин" : "AURA"}
+        style={{ "--balance-em": Math.max(4, value.length * .56) } as CSSProperties}
+      >
+        <span className="shop-balance-label" aria-hidden="true">
+          {isVault ? <CoinArtwork /> : <AuraCoinArtwork />}
+          <small>{isVault ? "Кнопик Коин" : "AURA"}</small>
+        </span>
+        <strong title={value}>{value}</strong>
+      </div>;
+    })}
+  </div>;
 }
