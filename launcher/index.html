@@ -488,6 +488,7 @@ function layout(){
     t.style.opacity=[1,.55,.32,.18,.1,.06][a]??.06;
     t.style.zIndex=9-a;
     t.classList.toggle('on',!o);
+    t.tabIndex=o?-1:0;
     const cover=t.querySelector('.cover-art');
     if(cover&&!cover.hasAttribute('src')&&a<=(innerWidth>=1200?2:1))cover.src=artworkPath(G[j]);
   });
@@ -579,11 +580,24 @@ function show(first){
   bg.style.setProperty('--ac',g.c);
   q('#nm').textContent=g.n;q('#tag').textContent=g.t;renderPlaytime();
   if(!calm&&!first)cap.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:450,easing:'cubic-bezier(.22,.8,.24,1)'});
-  [...dots.children].forEach((d,j)=>d.classList.toggle('on',j===i));
+  [...dots.children].forEach((d,j)=>{
+    d.classList.toggle('on',j===i);
+    if(j===i)d.setAttribute('aria-current','true');
+    else d.removeAttribute('aria-current');
+  });
   prev.disabled=!i;next.disabled=i===G.length-1;
 }
 function tick(){window.BlueSounds?.play('step',(i-2)*.14,.91+i*.04)}
-function go(n){n=Math.max(0,Math.min(G.length-1,n));if(n===i)return;i=n;layout();show();tick()}
+function go(n){
+  n=Math.max(0,Math.min(G.length-1,n));
+  if(n===i)return;
+  const focused=document.activeElement;
+  // Keep the keyboard in the carousel as the active tile changes, including
+  // when the navigation button that had focus becomes disabled at an edge.
+  const follow=tiles.includes(focused)||focused===prev&&n===0||focused===next&&n===G.length-1;
+  i=n;layout();show();tick();
+  if(follow)tiles[i].focus({preventScroll:true});
+}
 
 /* страница игры */
 let detailFocus,drawerFocus;
@@ -707,7 +721,13 @@ function openDetail(){
   detail.scrollTop=0;
   root.classList.add('detail-open');
   syncFocus();
-  setTimeout(()=>{if(!detail.inert)primaryDetailAction().focus({preventScroll:true})},calm?0:450);
+  const focusAction=()=>{
+    if(!detail.inert&&document.activeElement===document.body)
+      primaryDetailAction().focus({preventScroll:true});
+  };
+  requestAnimationFrame(focusAction);
+  // A visibility transition may still prevent the first focus attempt.
+  setTimeout(focusAction,calm?100:520);
 }
 function closeDetail(){
   globalThis.BlueSounds?.play('back');
@@ -1022,8 +1042,7 @@ addEventListener('keydown',e=>{
     }
   }
   if(dr||de)return;
-  if(e.key==='ArrowRight')go(i+1);
-  else if(e.key==='ArrowLeft')go(i-1);
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(i+(e.key==='ArrowRight'?1:-1));}
   else if(e.key==='Enter'&&!e.target.closest('button'))openDetail();
 });
 let lock=0;
