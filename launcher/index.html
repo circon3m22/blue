@@ -201,6 +201,21 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .d-wrap{flex-direction:column;align-items:flex-start;gap:28px}
   .d-cover{--cw:150px}
 }
+
+/* BLUE ONE on mobile: one scroll container, no animated long content layer.
+   Mobile WebKit can lose text/background paints in tall transitioning layers. */
+@media(max-width:760px){
+  .detail[data-one]{inset:88px 0 0;display:block;padding:0 clamp(20px,6vw,48px) max(32px,env(safe-area-inset-bottom));overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;transition:none}
+  .detail[data-one]::before{display:none}
+  .detail[data-one] .back{position:relative;inset:auto;margin:8px 0 24px}
+  .detail[data-one] .d-wrap{display:block;width:100%;margin:0 auto}
+  .detail[data-one] .d-cover{margin-bottom:24px}
+  .detail[data-one] .d-info{display:block;width:100%;min-width:0}
+  .detail-open .detail[data-one] .d-cover,
+  .detail-open .detail[data-one] .d-info>*{opacity:1;transform:none;transition:none}
+  .detail[data-one] .one-list{max-height:none;overflow:visible}
+}
+
 .library-stats{font-size:13px!important;color:var(--muted);margin-top:5px!important;font-variant-numeric:tabular-nums}
 .profile-identity{display:flex;align-items:center;gap:12px;min-width:0}
 .profile-identity b{font-size:19px;line-height:1.2;overflow-wrap:anywhere}
