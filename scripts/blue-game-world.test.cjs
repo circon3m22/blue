@@ -142,3 +142,28 @@ test("every guard on the first three levels walks a clear route both ways and pa
       `level ${stage+1}: ${JSON.stringify(report)}`);
   }
 });
+
+test("guard cones reuse stationary geometry and update on motion, turning and destroyed cover",()=>{
+  const {run}=game();
+  const result=run(`(() => {
+    loadLevel(0);
+    world.grid.fill(0);
+    world.barrels=[{x:124,y:100,live:true},{x:147,y:100,live:true}];
+    const guard={x:100,y:100,dir:0,hp:1};
+    const initial=guardCone(guard,86);
+    const still=guardCone(guard,86)===initial;
+    const clipped=initial[9][0]<130;
+    guard.y=101;
+    const moved=guardCone(guard,86)!==initial;
+    guard.dir=1;
+    const turned=guardCone(guard,86)[9][1]>170;
+    guard.y=100;guard.dir=0;
+    const preBlast=guardCone(guard,86);
+    bulletTick({x:118,y:100,dir:0,range:80,speed:30},.1);
+    const exposed=guardCone(guard,86);
+    return still&&clipped&&moved&&turned&&preBlast!==exposed&&exposed[9][0]===186&&
+      world.coverRevision===2&&world.barrels.every(b=>!b.live)&&
+      visible(guard,{x:180,y:100});
+  })()`);
+  assert.equal(result,true);
+});

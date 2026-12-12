@@ -457,6 +457,7 @@ function loadScene(def) {
       }:null;
       return {...home,home,dir,patrol,hp:i%4===3&&level>=2?2:1,phase:i*.9,shot:.5+i%3*.16,search:0,retry:0,watch:1.05+i*.13,walk:0};
     }),
+    coverRevision:0,
     barrels:def.barrels.map(([x,y])=>({...pos(x,y),live:true})),
     bullets:[], explosions:[], particles:[],
     left:def.dogs.length, cleared:false
@@ -650,6 +651,7 @@ function explode(x,y,radius){
   for(const b of world.barrels){
     if(b.live && length(b.x-x,b.y-y)<radius && visible(origin,b,false)){
       b.live=false;
+      world.coverRevision++;
       explode(b.x,b.y,42);
     }
   }
@@ -746,6 +748,7 @@ function bulletTick(b,dt){
     const barrel=world.barrels.find(v=>v.live&&length(b.x-v.x,b.y-v.y)<6);
     if(barrel){
       barrel.live=false;
+      world.coverRevision++;
       explode(barrel.x,barrel.y,42);
       if(b.grenade)explode(b.x,b.y,58);
       return false;
@@ -822,6 +825,21 @@ function tick(dt){
 
 function walkFrame(actor){return actor.stepFrameUntil>world.time?1+Math.floor(actor.walk/5)%2:0;}
 
+// Only the visual cone is cached. Enemy detection still checks line of sight every tick.
+function guardCone(e,range){
+  const {x,y,dir}=e, revision=world.coverRevision;
+  const cached=e.renderCone;
+  if(cached&&cached.x===x&&cached.y===y&&cached.dir===dir&&
+    cached.range===range&&cached.revision===revision)return cached.points;
+  const a=dir*Math.PI/2,points=[[x,y]];
+  for(let i=0;i<=16;i++){
+    const angle=a-HALF_CONE+i*HALF_CONE/8,d=ray(x,y,angle,range);
+    points.push([Math.round(x+Math.cos(angle)*d),Math.round(y+Math.sin(angle)*d)]);
+  }
+  e.renderCone={x,y,dir,range,revision,points};
+  return points;
+}
+
 function render() {
   const g=ctx, p=world.player;
   frameView=viewFor(world,arena.width,arena.height);
@@ -863,12 +881,7 @@ function render() {
       sprite(g,e.x,e.y,e.dir,false,1,0,0,true);
       continue;
     }
-    const a=e.dir*Math.PI/2, active=e.search>0, range=guardRange(world,level);
-    const points=[[e.x,e.y]];
-    for(let i=0;i<=16;i++){
-      const angle=a-HALF_CONE+i*HALF_CONE/8,d=ray(e.x,e.y,angle,range);
-      points.push([Math.round(e.x+Math.cos(angle)*d),Math.round(e.y+Math.sin(angle)*d)]);
-    }
+    const active=e.search>0,points=guardCone(e,guardRange(world,level));
     if (e.warning > 0) {
       const dx = Math.cos(e.aim), dy = Math.sin(e.aim);
       const reach = ray(e.x,e.y,e.aim,150);
