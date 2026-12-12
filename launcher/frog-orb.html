@@ -24,10 +24,12 @@ body{position:relative;height:100%;margin:0;background:radial-gradient(120% 90% 
 <script src="three.min.js"></script>
 <script>
 (function(){
-const mode=new URLSearchParams(location.search).get('mode');
+const params=new URLSearchParams(location.search),mode=params.get('mode');
+const walletMode=mode==='wallet', motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+const walletReduced=()=>walletMode&&(params.get('motion')==='off'||motionPreference.matches);
 const rewardMode=mode==='reward',iconMode=mode==='icon',compact=rewardMode||iconMode;
 document.documentElement.classList.add('reward-mode');
-if(mode==='wallet')document.documentElement.classList.add('wallet-mode');
+if(walletMode)document.documentElement.classList.add('wallet-mode');
 const el=document.getElementById('orb');
 if(typeof THREE==='undefined'){document.body.classList.add('nogl');parent.postMessage({type:'blue-aura-ready',fallback:true},location.origin);return;}
 let renderer;
@@ -204,7 +206,7 @@ void main(){
 const haloOff=new THREE.Vector3((GW/2-cxT)*CW,-(GH/2-cyT)*CW,-.5);scene.add(halo);
 
 /* ---------- частицы: гравитация, орбиты, отталкивание курсором ---------- */
-const NP=iconMode?0:rewardMode?24:240,P=new Float32Array(NP*3),Vl=new Float32Array(NP*3),G=3.2;
+const NP=iconMode?0:rewardMode?24:walletMode?100:240,P=new Float32Array(NP*3),Vl=new Float32Array(NP*3),G=3.2;
 const axis=new THREE.Vector3(.55,1,.45).normalize();
 const U=new THREE.Vector3().crossVectors(axis,new THREE.Vector3(0,0,1)).normalize();
 const W=new THREE.Vector3().crossVectors(axis,U);
@@ -230,6 +232,81 @@ gl_FragColor=vec4(pal(.5+.5*sin(vS*20.+uTime*.3))*1.4,a*vA);}`
 });
 const points=new THREE.Points(pg,pMat);points.frustumCulled=false;scene.add(points);
 
+/* ---------- AURA: one luminous bead per unit, in the fullscreen wallet ---------- */
+const MAX_AURA_BEADS=2048, TAU=2*Math.PI;
+let auraBeads=null;
+if(walletMode){
+  const pos=new Float32Array(MAX_AURA_BEADS*3), seeds=new Float32Array(MAX_AURA_BEADS);
+  const orbit=Array.from({length:MAX_AURA_BEADS},(_,i)=>{
+    const fract=x=>x-Math.floor(x);
+    const seed=fract(.173+i*.754877666);seeds[i]=seed;
+    const angle=TAU*fract(i*.569840291),pitch=(seed-.5)*1.25;
+    return {
+      phase:TAU*fract(.34+i*.618033989),
+      ca:Math.cos(angle),sa:Math.sin(angle),cp:Math.cos(pitch),sp:Math.sin(pitch),
+      radius:1.75+fract(.47+i*.414213562)*.94,
+      speed:(i%4===0?-1:1)*(.31+fract(.6+i*.732050808)*.57),
+    };
+  });
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('aSeed',new THREE.BufferAttribute(seeds,1));
+  geometry.setDrawRange(0,0);
+  const material=new THREE.ShaderMaterial({
+    uniforms:{uTime:orbMat.uniforms.uTime,uSize:{value:12*PR},uDensity:{value:1},uCamZ:{value:6.4}},
+    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`attribute float aSeed;uniform float uTime,uSize,uDensity,uCamZ;varying float vSeed,vLight;
+void main(){
+  vec4 mv=modelViewMatrix*vec4(position,1.);
+  gl_Position=projectionMatrix*mv;
+  vSeed=aSeed;vLight=(.82+.18*sin(uTime*2.7+aSeed*32.))*uDensity;
+  gl_PointSize=clamp(uSize*(.86+.36*aSeed)*uCamZ/max(.2,-mv.z),3.,32.);
+}`,
+    fragmentShader:COMMON+`
+uniform float uTime;varying float vSeed,vLight;
+void main(){
+  vec2 p=(gl_PointCoord-.5)*2.;
+  float r=length(p);
+  float veil=(1.-smoothstep(.15,1.,r))*.48;
+  float lens=(1.-smoothstep(.24,.56,r))*.62;
+  float rim=(1.-smoothstep(.035,.18,abs(r-.5)))*.26;
+  float glint=(1.-smoothstep(.08,.30,length(p+vec2(.16,.18))))*.74;
+  vec3 c=pal(.5+.5*sin(p.x*3.-p.y*2.+vSeed*16.+uTime*.62));
+  c=mix(c,vec3(1.,.86,.8),glint*.78);
+  gl_FragColor=vec4(c,(veil+lens+rim+glint)*vLight);
+}`
+  });
+  const mesh=new THREE.Points(geometry,material);
+  mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
+  auraBeads={count:0,pos,orbit,mesh,spread:0,velocity:0,q:new THREE.Quaternion(),tmp:new THREE.Vector3()};
+}
+function setAuraBeads(balance){
+  if(!auraBeads||!Number.isSafeInteger(balance)||balance<0)return;
+  const count=Math.min(balance,MAX_AURA_BEADS);
+  if(count===auraBeads.count)return;
+  auraBeads.count=count;
+  auraBeads.mesh.geometry.setDrawRange(0,count);
+  auraBeads.mesh.visible=count>0;
+  auraBeads.mesh.material.uniforms.uDensity.value=Math.min(1,Math.sqrt(100/Math.max(1,count)));
+  if(walletReduced())frame();
+}
+function updateAuraBeads(dt,t){
+  const a=auraBeads;if(!a?.count)return;
+  a.q.slerp(orb.quaternion,dt===0?1:1-Math.exp(-dt*5.5));
+  a.velocity+=(-25*a.spread-9*a.velocity)*dt;
+  a.spread+=a.velocity*dt;
+  const spread=Math.max(0,a.spread);
+  for(let i=0;i<a.count;i++){
+    const o=a.orbit[i],phase=o.phase+t*o.speed;
+    const r=o.radius+spread*(.55+(.45*i/a.count));
+    const x=r*Math.cos(phase), y=r*Math.sin(phase)*.91;
+    a.tmp.set(x*o.ca-y*o.cp*o.sa,(x*o.sa+y*o.cp*o.ca)*.72,y*o.sp)
+      .applyQuaternion(a.q).add(orb.position).toArray(a.pos,i*3);
+  }
+  const position=a.mesh.geometry.attributes.position;
+  position.updateRange.offset=0;position.updateRange.count=a.count*3;position.needsUpdate=true;
+}
+
 /* ---------- физика ---------- */
 const body={x:0,y:0,vx:0,vy:0},rot={x:0,y:0,vx:0,vy:0};
 const imp=Array.from({length:6},()=>({p:new THREE.Vector3(),x:0,v:0}));let ii=0;
@@ -250,29 +327,45 @@ function pick(){
     if(h>0&&Math.abs(z)<=h+.02)return new THREE.Vector3(x,y,z);}
   return null;}
 el.addEventListener('pointermove',e=>{
+  if(walletReduced())return;
   setPtr(e);ptr.tgt=1;
   const now=performance.now(),dt=Math.max(now-ptr.pt,8)/1000,sp=Math.hypot(ptr.x-ptr.px,ptr.y-ptr.py)/dt;
   ptr.px=ptr.x;ptr.py=ptr.y;
   if(now-ptr.pt>70){const p=pick();if(p)hit(p,Math.min(1.4,.3+sp*.45));ptr.pt=now;}
 });
 el.addEventListener('pointerleave',()=>{ptr.tgt=0;});
-el.addEventListener('pointerdown',e=>{setPtr(e);ptr.tgt=1;const p=pick();if(p)hit(p,2.2);shock();rot.vy+=(Math.random()<.5?-1:1)*2.5;
-  orbMat.uniforms.uEnergy.value=Math.min(1.6,orbMat.uniforms.uEnergy.value+.5);});
+el.addEventListener('pointerdown',e=>{
+  if(walletReduced()||!e.isPrimary||e.button!==0)return;
+  setPtr(e);ptr.tgt=1;const p=pick();
+  if(p){
+    hit(p,2.2);
+    if(auraBeads?.count)auraBeads.velocity=Math.min(4.5,auraBeads.velocity+3.1);
+  }
+  if(walletMode&&!p)return;
+  shock();rot.vy+=(Math.random()<.5?-1:1)*2.5;
+  orbMat.uniforms.uEnergy.value=Math.min(1.6,orbMat.uniforms.uEnergy.value+.5);
+});
 
 function resize(){
   const w=el.clientWidth||innerWidth,h=el.clientHeight||innerHeight,asp=w/h;
   renderer.setSize(w,h,false);camera.aspect=asp;
   camera.position.z=compact?Math.max(4.5,4.7/asp):Math.max(6.4,9/asp);pMat.uniforms.uCamZ.value=camera.position.z;
+  if(auraBeads){
+    auraBeads.mesh.material.uniforms.uCamZ.value=camera.position.z;
+    auraBeads.mesh.material.uniforms.uSize.value=Math.min(17,Math.max(9,Math.min(w,h)*.023))*PR;
+  }
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
 }
-new ResizeObserver(resize).observe(el);resize();
+const resizer=new ResizeObserver(()=>{resize();if(walletReduced())frame()});resizer.observe(el);
+resize();
 
 /* ---------- цикл ---------- */
-let last=performance.now()/1000,T=0,nextAuto=1.2;
+let last=performance.now()/1000,T=0,nextAuto=1.2,raf=0;
 const K=60,C=3.2,sv=new THREE.Vector3();
 function frame(){
-  if(!iconMode)requestAnimationFrame(frame);
-  const now=performance.now()/1000,dt=Math.min(now-last,.033);last=now;T+=dt;
+  const reduced=walletReduced();
+  raf=iconMode||reduced?0:requestAnimationFrame(frame);
+  const now=performance.now()/1000,dt=reduced?0:Math.min(now-last,.033);last=now;T+=dt;
   const u=orbMat.uniforms;u.uTime.value=T;
   ptr.act+=(ptr.tgt-ptr.act)*Math.min(1,dt*6);
   ray.setFromCamera(ndc,camera);ray.ray.intersectPlane(plane,pw);
@@ -306,14 +399,23 @@ function frame(){
     const sp=Math.hypot(Vl[k],Vl[k+1],Vl[k+2]);if(sp>8){const s=8/sp;Vl[k]*=s;Vl[k+1]*=s;Vl[k+2]*=s;}
     P[k]+=Vl[k]*dt;P[k+1]+=Vl[k+1]*dt;P[k+2]+=Vl[k+2]*dt;
   }
-  pg.attributes.position.needsUpdate=true;
+  if(NP&&!reduced)pg.attributes.position.needsUpdate=true;
+  updateAuraBeads(dt,T);
   u.uEnergy.value*=Math.exp(-dt*2.2);
   renderer.render(scene,camera);
 }
 addEventListener('message',e=>{
-  if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='blue-aura-pulse')return;
+  if(e.origin!==location.origin||parent===window||e.source!==parent)return;
+  if(e.data?.type==='blue-aura-balance'){setAuraBeads(e.data.balance);return;}
+  if(e.data?.type!=='blue-aura-pulse'||walletReduced())return;
   const r=ins[(Math.random()*ins.length)|0];if(r)hit(new THREE.Vector3(r[0],r[1],r[2]),rewardMode?.65:2.2);
   if(!rewardMode)shock();orbMat.uniforms.uEnergy.value=Math.min(1.6,orbMat.uniforms.uEnergy.value+(rewardMode?.22:.5));
+});
+if(walletMode)motionPreference.addEventListener('change',()=>{
+  if(raf)cancelAnimationFrame(raf);
+  last=performance.now()/1000;
+  if(walletReduced()){ptr.act=ptr.tgt=0;if(auraBeads)auraBeads.spread=auraBeads.velocity=0;}
+  frame();
 });
 frame();
 if(iconMode){

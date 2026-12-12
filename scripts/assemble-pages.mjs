@@ -70,8 +70,8 @@ for (const [id, build] of Object.entries(builds)) {
     if (file.endsWith('.html')) {
       const body = await readFile(file, 'utf8');
       const launcher = relative(join(file, '..'), target).split(sep).join('/') + '/';
-      const config = JSON.stringify({ id, launcher, authStorageKey });
-      const injected = `<script>${aura}\nconst blueGameConfig=${config};\n${gate}\n</script>`;
+      const config = JSON.stringify({ id, launcher, authStorageKey, authUrl, authKey }).replaceAll('<', '\\u003c');
+      const injected = `<script src="${launcher}supabase.js"></script><script>${aura}\nconst blueGameConfig=${config};\n${gate}\n</script>`;
       // Ottisk has an implicit head; inject before its first game script too.
       const html = /<head\b[^>]*>/i.test(body)
         ? body.replace(/<head\b[^>]*>/i, head => head + injected)
@@ -89,7 +89,7 @@ for (const [id, build] of Object.entries(builds)) {
     bytes: entries.reduce((sum, entry) => sum + entry[1], 0),
     ...(id === 'knopik-go' && { allowedUsers: goUsers }),
   };
-  packs[id] = { release, entries };
+  packs[id] = { release, entries, auraProtocol: 2 };
 }
 const musicPath = 'assets/library/launcher-music.mp3';
 const hasMusic = (await stat(join(target, musicPath), { throwIfNoEntry: false }))?.isFile() ?? false;

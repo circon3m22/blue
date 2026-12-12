@@ -44,7 +44,9 @@ test("dedicated exchange modal charges 1000 active KC per AURA, without touching
  assert.ok(game.includes('homePanel==="vault"&&<VaultRoom'));
  assert.ok(ui.includes('disabled={wallet<1000}'));
  assert.ok(game.includes('walletCoins:v.walletCoins-1000'));
- assert.ok(game.includes('updateAuraCoins(v=>Math.min(Number.MAX_SAFE_INTEGER,v+1))'));
+ const exchange=game.split("const exchangeAura=useCallback(")[1].split("},[updateCoins")[0];
+ assert.match(exchange,/if\(c\.walletCoins<1000\)return;.*if\(!earnAura\("go_exchange",1\)\).*return;.*walletCoins:v\.walletCoins-1000/);
+ assert.doesNotMatch(exchange,/setVaultCoins|vaultCoinsRef/);
 });
 
 test("the machine and safe have separate nearest actions and the sprite sorts at its real feet",()=>{

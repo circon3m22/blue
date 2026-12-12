@@ -136,10 +136,19 @@ async function preserveSessions(id, previous) {
   return keep;
 }
 
+async function needsAuraUpgrade(id, pack){
+  const min=packs[id].auraProtocol;
+  if(!min||!pack||pack.release===packs[id].release)return false;
+  try{
+    const proof=await (await caches.open(pack.name)).match(marker);
+    return ((await proof?.json())?.auraProtocol??0)<min;
+  }catch{return true;}
+}
 async function status(id) {
   const pack = await availablePack(id);
   return { type: 'status', installed: Boolean(pack), release: pack?.release ?? null,
-    updateAvailable: Boolean(pack && pack.release !== packs[id].release) };
+    updateAvailable: Boolean(pack && pack.release !== packs[id].release),
+    auraUpgradeRequired: await needsAuraUpgrade(id,pack) };
 }
 
 // The in-game view must describe the exact release serving this tab, not a
@@ -239,7 +248,7 @@ async function download(id, notify) {
     if (previous) keep = await preserveSessions(id, previous);
     await cache.put(marker, new Response(JSON.stringify({
       release: packs[id].release,
-      paths: entries.map(([path]) => path),
+      paths: entries.map(([path]) => path), auraProtocol:packs[id].auraProtocol??0,
     })));
     if (!await installed(id)) throw new Error('Не все файлы игры сохранены.');
   } catch (failure) {
@@ -337,6 +346,7 @@ self.addEventListener('fetch', event => {
         try { await jobs.get(id).promise; } catch { /* use the old release */ }
       }
       const pack = await pinnedPack(id, event.clientId) || await availablePack(id, false);
+      if (request.mode === 'navigate' && await needsAuraUpgrade(id,pack)) return Response.redirect(fallback.href,302);
       if (pack) {
         const cache = await caches.open(pack.name);
         if (await cache.match(marker)) {
@@ -364,7 +374,7 @@ self.addEventListener('fetch', event => {
       event.respondWith((async () =>
         await (await caches.open(name)).match(urlFor(file)) ?? fetch(request))());
     } else if (optionalPaths.has(file) && !request.headers.has('range') &&
-        (!url.search || (file === 'frog-orb.html' && ['?mode=icon', '?mode=wallet'].includes(url.search)))) {
+        (!url.search || (file === 'frog-orb.html' && ['?mode=icon', '?mode=wallet', '?mode=wallet&motion=off'].includes(url.search)))) {
       event.respondWith(fetchOptional(request, urlFor(file) + url.search));
     }
   }

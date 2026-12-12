@@ -1,47 +1,130 @@
 'use strict';
-/* One browser wallet per BLUE account. Game-specific claims prevent repeat farming. */
+/* Supabase is authoritative. Only unconfirmed positive operations are queued locally. */
 (() => {
   const valid = value => Number.isSafeInteger(value) && value >= 0;
-  function create(userId,home,gameId='launcher'){
-    const key='blue:aura:v1:'+userId;
-    const read=()=>{
-      try{
-        const data=JSON.parse(localStorage.getItem(key)||'{}');
-        return {balance:valid(data.balance)?data.balance:0,goImported:data.goImported===true,
-          claims:data.claims&&typeof data.claims==='object'&&!Array.isArray(data.claims)?data.claims:{}};
-      }catch{return {balance:0,goImported:false,claims:{}};}
+  const legacyPrefix = 'blue:aura:v1:';
+  function clearLegacy(){
+    try{
+      for(let i=localStorage.length-1;i>=0;i--){
+        const key=localStorage.key(i);
+        if(key?.startsWith(legacyPrefix))localStorage.removeItem(key);
+      }
+    }catch{/* Other saves and settings are never touched. */}
+  }
+  clearLegacy();
+  function validReward(action,units,key){
+    if(!Number.isSafeInteger(units)||units<=0||typeof key!=='string')return false;
+    switch(action){
+      case 'tap_exchange': case 'go_exchange': case 'go_adventure': case 'go_case': return units===1&&key==='';
+      case 'irbis_level': return /^(base|lite|hard):([1-9]|1[0-9]|2[0-5])$/.test(key)&&units<=({base:4,lite:1,hard:15})[key.split(':')[0]];
+      case 'blue_level': return units===1&&/^level:[0-9]$/.test(key);
+      case 'ottisk_chapter': return units===1&&/^chapter:(1|2|3|7|9|10|11|12|13|15|16)$/.test(key);
+      default: return false;
+    }
+  }
+  function create(userId,client,gameId='launcher'){
+    const prefix='blue:aura:pending:v2:'+userId+':';
+    let balance=null,active=true,busy=null,io=Promise.resolve();
+    const queue=new Map(),settled=new Map();
+    const update=(value,delta=0)=>{
+      if(!active||!valid(value))return;
+      if(value===balance&&!delta)return;
+      balance=value;
+      window.dispatchEvent(new CustomEvent('blue:aura',{detail:{userId,balance,delta}}));
+      if(delta>0&&gameId!=='launcher')celebrate();
     };
-    const emit=(balance,delta=0)=>window.dispatchEvent(new CustomEvent('blue:aura',{detail:{userId,balance,delta}}));
-    function write(data,delta=0,notify=false){
-      try{localStorage.setItem(key,JSON.stringify(data));}catch{return null;}
-      emit(data.balance,delta);
-      if(notify&&delta>0&&gameId!=='launcher')celebrate();
-      return data.balance;
+    function queued(){
+      try{
+        for(let i=0;i<localStorage.length;i++){
+          const key=localStorage.key(i);
+          if(!key?.startsWith(prefix))continue;
+          try{
+            const op=JSON.parse(localStorage.getItem(key)||'null');
+            if(op?.id===key.slice(prefix.length)&&validReward(op.action,op.units,op.key))queue.set(op.id,op);
+          }catch{/* Skip an invalid pending entry, not other rewards. */}
+        }
+      }catch{/* In-memory pending operations can still be submitted. */}
+      return queue;
     }
-    function change(delta){
-      if(!Number.isSafeInteger(delta))return null;
-      const data=read(),next=data.balance+delta;
-      if(!valid(next))return null;
-      if(!delta)return data.balance;
-      data.balance=next;
-      return write(data,delta,true);
+    function remove(id){
+      queue.delete(id);
+      try{localStorage.removeItem(prefix+id);}catch{}
     }
-    function importGo(amount){
-      const data=read();
-      if(data.goImported)return data.balance;
-      if(!valid(amount)||!valid(data.balance+amount))return data.balance;
-      data.goImported=true;data.balance+=amount;
-      return write(data)||0;
+    async function apply(op){
+      if(!active||!client)return null;
+      try{
+        const {data,error}=await client.rpc('blue_aura_apply',{
+          p_account:userId,p_id:op.id,p_action:op.action,p_key:op.key,p_units:op.units
+        });
+        if(error||!data||!valid(data.balance))return null;
+        update(data.balance,data.fresh&&data.delta>0?data.delta:0);
+        return data;
+      }catch{return null;}
     }
-    function claim(levelKey,amount,limit=1){
-      if(!valid(amount)||!amount||!Number.isSafeInteger(limit)||limit<1)return 0;
-      const data=read(),claimKey=gameId+':'+String(levelKey);
-      const n=valid(data.claims[claimKey])?data.claims[claimKey]:0;
-      if(n>=limit||!valid(data.balance+amount))return 0;
-      data.claims[claimKey]=n+1;data.balance+=amount;
-      return write(data,amount,true)===null?0:amount;
+    function serialize(fn){
+      const operation=io.then(fn);
+      io=operation.catch(()=>{});
+      return operation;
     }
-    return {balance:()=>read().balance,change,importGo,claim};
+    function refresh(){
+      if(busy)return busy;
+      if(!active||!client||navigator.onLine===false)return Promise.resolve();
+      busy=serialize(async()=>{
+        for(const [id,op] of queued()){
+          if(!active)return;
+          const result=await apply(op);
+          if(!result)break;
+          if(settled.has(id))settled.set(id,result.fresh?result.delta:0);
+          remove(id);
+        }
+        if(!active)return;
+        try{
+          const {data,error}=await client.rpc('blue_aura_wallet',{p_account:userId});
+          if(!error)update(data);
+        }catch{/* Keep the last confirmed value while disconnected. */}
+      }).finally(()=>{busy=null;});
+      return busy;
+    }
+    function defer(action,units,key=''){
+      if(!active||!client||!validReward(action,units,key))return null;
+      const op={id:crypto.randomUUID(),action,key,units};
+      try{localStorage.setItem(prefix+op.id,JSON.stringify(op));}catch{return null;}
+      queue.set(op.id,op);
+      void refresh();
+      return op;
+    }
+    function buySkin(key){
+      const op={id:crypto.randomUUID(),action:'go_skin',key,units:0};
+      return serialize(async()=>{
+        if(navigator.onLine===false)return null;
+        return apply(op);
+      });
+    }
+    const wake=()=>{void refresh();};
+    const shown=()=>{if(!document.hidden)wake();};
+    ['online','focus','pageshow'].forEach(event=>addEventListener(event,wake));
+    document.addEventListener('visibilitychange',shown);
+    const interval=setInterval(shown,15000);
+    // Supabase auth callbacks run under its session lock.
+    setTimeout(wake,0);
+    return {
+      balance:()=>balance,refresh,
+      earn:(action,units)=>Boolean(defer(action,units)),
+      claim:(key,units)=>{
+        const action=({ 'irbis-game':'irbis_level','blue-game':'blue_level',ottisk:'ottisk_chapter' })[gameId];
+        if(!action)return Promise.resolve(0);
+        const op=defer(action,units,key);
+        if(!op||navigator.onLine===false)return Promise.resolve(0);
+        settled.set(op.id,0);
+        return refresh().then(()=>{const amount=settled.get(op.id)||0;settled.delete(op.id);return amount;});
+      },
+      buySkin,
+      close(){
+        active=false;clearInterval(interval);
+        ['online','focus','pageshow'].forEach(event=>removeEventListener(event,wake));
+        document.removeEventListener('visibilitychange',shown);
+      }
+    };
   }
   // One short bottom-edge effect, independent of the awarded amount.
   const REWARD_DURATION=2000;

@@ -122,7 +122,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .update-game:not([hidden]),.update-game:not([hidden]) + .play{flex:1 1 0;min-width:0;padding:0 clamp(8px,2vw,22px);font-size:clamp(13px,3.8vw,17px);line-height:1.15;text-align:center}
 .update-game:not([hidden]) + .play{background:#1c2b49;box-shadow:inset 0 0 0 1px var(--line);gap:clamp(4px,1vw,10px)}
 .update-game:not([hidden]) + .play .i-play{flex:none;width:16px;height:16px}
-.play:disabled svg,.cont[hidden],.meta[hidden]{display:none}
+.play[hidden],.play:disabled svg,.cont[hidden],.meta[hidden]{display:none}
 
 /* боковая панель: настройки и аккаунт */
 .scrim{position:fixed;inset:0;z-index:19;background:rgba(4,8,20,.55);opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
@@ -252,7 +252,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     Blue Launcher
   </div>
   <div class="tools">
-    <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">0</strong></button>
+    <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">—</strong></button>
     <button class="ib" id="bSet" aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
     <button class="ib ava" id="bAcc" aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
   </div>
@@ -343,7 +343,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="auth-config.js"></script>
 <script src="supabase.js"></script>
 <script src="platform.js"></script>
-<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong></div></dialog>
+<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">—</strong></div></dialog>
 <script src="music.js"></script>
 <script src="aura.js"></script>
 <script>
@@ -363,7 +363,7 @@ try{
   for(const key of Object.keys(S))if(typeof saved?.[key]==='boolean')S[key]=saved[key];
 }catch(e){}
 let last,user=null,authReady=false;
-const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Map();
+const installing=new Map(),installed=new Set(),updates=new Set(),auraUpgradeRequired=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Map();
 
 const artworkPath=g=>'assets/library/'+g.art;
 stage.innerHTML=G.map((g,k)=>{
@@ -462,13 +462,16 @@ function resetPlay(){
   play.disabled=!build||busy||!authReady||Boolean(user&&(!allowed||(!available&&!online)));
   const update=q('#update-game');
   const showUpdate=allowed&&updating&&available, applyingUpdate=downloading&&showUpdate;
+  const mandatory=showUpdate&&auraUpgradeRequired.has(id);
+  play.hidden=mandatory;
+  if(mandatory)play.disabled=true;
   const action=launching.get(id), error=allowed?installErrors.get(id):undefined;
   const updateError=showUpdate&&error?.action==='update', playError=error&&!updateError;
   const progressLabel=`${checkingFiles.has(id)?'Проверяем файлы':applyingUpdate?'Обновляем':'Скачиваем'} ${percent}%`;
   update.hidden=!showUpdate;
   update.disabled=busy||!online;
   q('#update-label').textContent=applyingUpdate?progressLabel:action==='update'?'Проверяем…':updateError?'Повторить обновление':'Обновить';
-  update.title=updateError?error.message:!online?'Для обновления нужен интернет.':'';
+  update.title=updateError?error.message:!online?'Для обновления нужен интернет.':mandatory?'Нужна новая версия для облачной AURA.':'';
   q('#update-progress').hidden=!applyingUpdate;
   q('#update-progress').value=percent;
   q('#mSize').textContent=typeof build?.bytes==='number'?`${(build.bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ`:'—';
@@ -501,7 +504,7 @@ function setArtwork(image,g){
 }
 function renderCont(){
   const g=user&&G.find(game=>game.id===last&&installed.has(game.id)&&hasAccess(game.id));
-  q('#cont').hidden=!g;
+  q('#cont').hidden=!g||auraUpgradeRequired.has(g.id);
   if(!g)return;
   q('#cont').disabled=installing.has(g.id)||launching.has(g.id);
   const continueLabel=installing.has(g.id)?(checkingFiles.has(g.id)?'Проверяем файлы…':'Обновляем…'):'Продолжить';
@@ -540,6 +543,7 @@ function refreshLibrary(){resetPlay();badges();renderCont();renderPlaytime()}
 function applyStatus(id,status){
   if(status.installed)installed.add(id);else installed.delete(id);
   if(status.updateAvailable)updates.add(id);else updates.delete(id);
+  if(status.auraUpgradeRequired)auraUpgradeRequired.add(id);else auraUpgradeRequired.delete(id);
 }
 async function downloadGame(id,action){
   if(installing.has(id))return false;
@@ -607,6 +611,7 @@ async function launch(id,action,fromContinue=false){
     applyStatus(id,status);
     if(user?.id!==owner||!hasAccess(id))return;
     if(action==='play'){
+      if(status.auraUpgradeRequired){revealContinueError(id,fromContinue);return;}
       if(!status.installed){
         installErrors.set(id,{action,message:'Установленные файлы недоступны. Установите игру заново, чтобы продолжить.'});
         revealContinueError(id,fromContinue);
@@ -753,9 +758,12 @@ addEventListener('storage',event=>{if(event.key?.startsWith('blue:playtime:'))re
 addEventListener('pageshow',renderPlaytime);
 addEventListener('focus',renderPlaytime);
 
+let auraWallet=null,auraAccount=null;
 function refreshAura(){
-  const amount=user?window.BlueAura.create(user.id,location.href).balance():0;
-  q('#aura-total').textContent=amount.toLocaleString('ru-RU');q('#aura-menu-total').textContent=amount.toLocaleString('ru-RU');
+  const amount=auraWallet?.balance();
+  q('#aura-total').textContent=q('#aura-menu-total').textContent=amount?.toLocaleString('ru-RU')??'—';
+  const frame=auraWorld.querySelector('iframe');
+  frame?.contentWindow?.postMessage({type:'blue-aura-balance',balance:amount??0},location.origin);
 }
 const auraDialog=q('#aura-dialog'),auraIcon=q('#bAura img'),auraWorld=q('#aura-world');
 let auraEpoch=0;
@@ -783,9 +791,9 @@ q('#bAura').onclick=async()=>{
   auraDialog.classList.toggle('is-reduced',reduced);
   const frame=document.createElement('iframe');frame.title='Интерактивная AURA';
   let resolveReady;const ready=new Promise(r=>resolveReady=r);
-  const onReady=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==='blue-aura-ready')resolveReady()};
+  const onReady=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==='blue-aura-ready'){refreshAura();resolveReady()}};
   addEventListener('message',onReady);
-  frame.src='frog-orb.html?mode=wallet';auraWorld.replaceChildren(frame);
+  frame.src='frog-orb.html?mode=wallet'+(calm?'&motion=off':'');auraWorld.replaceChildren(frame);
   auraDialog.showModal();
   // Commit the initial transparent state before starting the background fade.
   auraDialog.getBoundingClientRect();
@@ -799,10 +807,14 @@ q('#bAura').onclick=async()=>{
 };
 q('#aura-close').onclick=()=>auraDialog.close();
 auraDialog.addEventListener('close',()=>{auraEpoch++;auraDialog.classList.remove('is-open','is-live','is-reduced');auraWorld.replaceChildren();q('#bAura').focus({preventScroll:true})});
-addEventListener('storage',e=>{if(e.key?.startsWith('blue:aura:v1:'))refreshAura()});
 addEventListener('blue:aura',refreshAura);addEventListener('focus',refreshAura);addEventListener('pageshow',refreshAura);
 function showSession(session){
   user=session?.user??null;
+  if((user?.id??null)!==auraAccount){
+    auraWallet?.close();
+    auraAccount=user?.id??null;
+    auraWallet=auraAccount?window.BlueAura.create(auraAccount,BluePlatform.client):null;
+  }
   refreshAura();
   authReady=true;
   const name=user?.user_metadata?.username||user?.email?.split('@')[0]||'';

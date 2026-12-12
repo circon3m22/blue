@@ -21,6 +21,8 @@ export const supabasePublishableKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? DEFAULT_PUBLISHABLE_KEY;
 
 export function getSupabaseClient() {
+  const shared = typeof window !== "undefined" ? (window as Window & { BLUE_SUPABASE?: SupabaseClient }).BLUE_SUPABASE : undefined;
+  if (shared) return shared;
   browserClient ??= createClient(supabaseUrl, supabasePublishableKey, {
     global: {
       fetch: supabaseFetch,

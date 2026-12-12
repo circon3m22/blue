@@ -29,7 +29,7 @@ window.createIrbisProfile = () => {
   const validLevel=value=>Number.isInteger(value) && value>=1 && value<=25;
   let wallet={},walletInMemory=false;
   function coinBalance(){
-    if(window.BLUE_AURA)return window.BLUE_AURA.balance();
+    if(window.BLUE_AURA)return window.BLUE_AURA.balance()??0;
     if(!walletInMemory){
       try {wallet=JSON.parse(read(walletKey))??{};}
       catch {wallet={};}
@@ -59,8 +59,7 @@ window.createIrbisProfile = () => {
       return Promise.resolve(0);
     }
     if(window.BLUE_AURA){
-      const deposit=()=>window.BLUE_AURA.claim(mode+':'+level,amount,rewardLimit);
-      return window.navigator?.locks?window.navigator.locks.request('blue:aura:'+window.BLUE_PLATFORM_ACCOUNT,deposit):Promise.resolve(deposit());
+      return window.BLUE_AURA.claim(mode+':'+level,amount);
     }
     const deposit=()=>{
       coinBalance();

@@ -15,6 +15,7 @@ const launcher = source('../launcher/index.html');
 function fromGameGate(id, query) {
   let target;
   vm.runInNewContext(gameGate, {
+    window:{},
     blueGameConfig: { id, launcher: '../../', authStorageKey: 'auth' },
     location: { href: home + 'games/' + id + '/' + query, replace: value => { target = value; } },
     localStorage: { getItem: () => null }, document: { documentElement: { style: {} } }, URL,

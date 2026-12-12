@@ -10,7 +10,7 @@ const prefix = 'blue:/blue/:game:blue-game:';
 const marker = home + 'blue-install-complete';
 const entry = (path, body) => [path, Buffer.byteLength(body), createHash('sha256').update(body).digest('hex')];
 
-async function fixture() {
+async function fixture({auraProtocol,oldAuraProtocol}={}) {
   const stable = 'games/blue-game/stable.js', changed = 'games/blue-game/index.html';
   const network = new Map([[home + stable, 'same'], [home + changed, 'new']]);
   const stores = new Map(), events = new Map(), fetched = [], clients = [];
@@ -35,9 +35,9 @@ async function fixture() {
   const old = await caches.open(prefix + 'old');
   await old.put(home + stable, new Response('same'));
   await old.put(home + changed, new Response('old'));
-  await old.put(marker, new Response('ready'));
+  await old.put(marker, new Response(oldAuraProtocol ? JSON.stringify({auraProtocol:oldAuraProtocol}) : 'ready'));
   const self = {
-    BLUE_MANIFEST: { shell: [], shellVersion: 'new', packs: { [id]: { release: 'new', entries: [entry(stable,'same'), entry(changed,'new')] } } },
+    BLUE_MANIFEST: { shell: [], shellVersion: 'new', packs: { [id]: { release: 'new', auraProtocol, entries: [entry(stable,'same'), entry(changed,'new')] } } },
     registration: { scope: home },
     clients: { matchAll: async () => clients, claim: async () => {} },
     addEventListener: (name, handler) => events.set(name, handler)
@@ -64,7 +64,8 @@ async function fixture() {
     let pending;
     events.get('fetch')({ clientId, resultingClientId, request: { method:'GET', url:home+'games/blue-game/'+(mode==='navigate'?'':'index.html'), mode, headers:new Headers() },
       respondWith: promise=>{pending=promise;} });
-    return (await pending).text();
+    const response=await pending;
+    return response.status===302?response.headers.get('Location'):response.text();
   }
   return {request, page, caches, fetched, network, clients, changed, progress, corrupt:()=>{corruptWrites=true}, enumerations:()=>enumerations};
 }
@@ -212,39 +213,81 @@ test('all catalog games have declared versions',()=>{
 });
 
 
-test('shared AURA imports GO only once, accumulates all games, prevents duplicate claims and negative spending',()=>{
- const source=readFileSync(require('node:path').join(__dirname,'../launcher/aura.js'),'utf8');
- const values=new Map();
- const window={dispatchEvent(){}};
- vm.runInNewContext(source,{window,URL,location:{href:home,origin:new URL(home).origin},localStorage:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)},CustomEvent:class{},addEventListener(){},setTimeout(){return 1},clearTimeout(){}});
- const go=window.BlueAura.create('user',home,'knopik-go'),tap=window.BlueAura.create('user',home,'knopik-tap'),irbis=window.BlueAura.create('user',home,'irbis-game');
- assert.equal(go.importGo(12),12);assert.equal(go.importGo(12),12);
- assert.equal(tap.change(1),13);assert.equal(irbis.claim('base:1',4),4);assert.equal(irbis.claim('base:1',4),0);
- assert.equal(go.balance(),17);assert.equal(go.change(-18),null);assert.equal(go.change(-10),7);assert.equal(tap.balance(),7);
- assert.equal(window.BlueAura.create('other',home).balance(),0);
-});
+const auraSource=readFileSync(require('node:path').join(__dirname,'../launcher/aura.js'),'utf8');
+function auraBrowser({values=new Map(), id='account', game, client, online=true}={}){
+  const events=[], timers=[];
+  const nav={onLine:online};
+  const window={dispatchEvent:e=>events.push(e.detail)};
+  const document={addEventListener(){},removeEventListener(){}};
+  const context={window,document,navigator:nav,crypto:webcrypto,
+    localStorage:{get length(){return values.size},key:i=>[...values.keys()][i]??null,
+      removeItem:k=>values.delete(k),getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)},
+    CustomEvent:class{constructor(_,init){this.detail=init.detail}},
+    addEventListener(){},removeEventListener(){},setInterval(){},clearInterval(){},
+    setTimeout(fn,ms){timers.push({fn,ms});return 1},clearTimeout(){}};
+  vm.runInNewContext(auraSource,context);
+  return {wallet:window.BlueAura.create(id,client,game), nav, events,timers,values};
+}
 
-test('AURA rewards use a fixed two-second bottom-edge effect, regardless of award size',()=>{
-  const source=readFileSync(require('node:path').join(__dirname,'../launcher/aura.js'),'utf8');
-  const pending=[],values=new Map();
-  const window={dispatchEvent(){}};
-  vm.runInNewContext(source,{window,URL,location:{href:home,origin:new URL(home).origin},localStorage:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)},CustomEvent:class{},setTimeout(fn,ms){pending.push({fn,ms});return 1},clearTimeout(){}});
-  const wallet=window.BlueAura.create('user',home,'knopik-tap');
-  assert.equal(wallet.change(1),1);
-  assert.equal(wallet.change(15),16);
-  assert.equal(pending.length,1);
-  assert.equal(wallet.change(-1),15);
-  assert.equal(pending.length,1);
-  assert.match(source,/REWARD_DURATION=2000/);
-  assert.match(source,/inset:auto 0 0 0/);
-  assert.match(source,/@keyframes blue-aura-rise/);
-  assert.match(source,/radial-gradient/);
-  assert.doesNotMatch(source,/createElement\('canvas'\)|getContext\('webgl/);
-  const effect=source.slice(source.indexOf('const REWARD_DURATION'));
+function auraService(){
+  const balances=new Map(), ids=new Set();
+  let loseNext=false;
+  return {loseReply(){loseNext=true}, async rpc(method,args){
+    const id=args.p_account,balance=balances.get(id)??0;
+    if(method==='blue_aura_wallet')return {data:balance};
+    const fresh=!ids.has(args.p_id);
+    const delta=args.p_units;
+    if(fresh){balances.set(id,balance+delta);ids.add(args.p_id)}
+    if(loseNext){loseNext=false;return {error:Error('connection lost')}}
+    return {data:{balance:balances.get(id),delta,fresh,status:'applied'}};
+  }};
+}
+test('legacy wallets are removed but saved game data and new cloud balance remain independent',async()=>{
+  const client=auraService(), values=new Map([['blue:aura:v1:account','{"balance":83}'],['blue:aura:v1:other','{"balance":22}'],
+    ['blue:save:account:knopik-go:progress','keep']]);
+  const game=auraBrowser({values,client,game:'knopik-go'});
+  const phone=auraBrowser({client});
+  assert.equal(game.wallet.balance(),null);
+  await phone.wallet.refresh();
+  assert.equal(phone.wallet.balance(),0);
+  assert.equal(game.wallet.earn('go_adventure',1),true);
+  assert.equal(game.wallet.balance(),null);
+  await game.wallet.refresh();
+  assert.equal(game.wallet.balance(),1);
+  await phone.wallet.refresh();
+  assert.equal(phone.wallet.balance(),1);
+  const other=auraBrowser({id:'other',client});
+  await other.wallet.refresh();assert.equal(other.wallet.balance(),0);
+  assert.deepEqual([...values],[['blue:save:account:knopik-go:progress','keep']]);
+});
+test('offline reward survives reopening and a lost acknowledgment without counting twice',async()=>{
+  const client=auraService(), offline=auraBrowser({client,online:false,game:'knopik-tap'});
+  assert.equal(offline.wallet.earn('tap_exchange',1),true);
+  assert.equal(offline.wallet.balance(),null);
+  assert.equal(await offline.wallet.buySkin('hunter'),null);
+  offline.wallet.close();
+  const resumed=auraBrowser({client,values:offline.values});
+  client.loseReply();
+  await resumed.wallet.refresh();
+  assert.equal(resumed.wallet.balance(),1);
+  assert.equal(resumed.values.size,1);
+  await resumed.wallet.refresh();
+  assert.equal(resumed.wallet.balance(),1);
+  assert.equal(resumed.values.size,0);
+});
+test('each level reward is submitted to the matching game rule and only server confirmation lights it up',async()=>{
+  const client=auraService();
+  for(const [game,key,delta] of [['irbis-game','hard:1',15],['blue-game','level:0',1],['ottisk','chapter:16',1]]){
+    const browser=auraBrowser({client,game});
+    assert.equal(await browser.wallet.claim(key,delta),delta);
+    assert.deepEqual(browser.timers.map(x=>x.ms),[0,60]);
+  }
+  assert.match(auraSource,/REWARD_DURATION=2000/);
+  const effect=auraSource.slice(auraSource.indexOf('const REWARD_DURATION'));
   assert.doesNotMatch(effect,/createElement\('iframe'\)|createElement\('img'\)|textContent='\+'/);
 });
 
-function launcherView({online=true, old=true, requiresUpdate=true}={}) {
+function launcherView({online=true, old=true, requiresUpdate=true, mandatory=false}={}) {
   const html=readFileSync(require('node:path').join(__dirname, '../launcher/index.html'),'utf8');
   const get=(start,end)=>{
     const from=html.indexOf(start), to=html.indexOf(end,from);
@@ -258,11 +301,11 @@ function launcherView({online=true, old=true, requiresUpdate=true}={}) {
     return controls.get(selector);
   };
   const navigator={onLine:online};
-  let status={installed:old,updateAvailable:old&&requiresUpdate}, failInstall=false, beforeStatus;
+  let status={installed:old,updateAvailable:old&&requiresUpdate,auraUpgradeRequired:mandatory}, failInstall=false, beforeStatus;
   const progressViews=[];
   const sandbox={G:[{id,n:'Blue Game'}],i:0,builds:{[id]:{bytes:1000}},q,play:q('#play'),lbl:q('#lbl'),
     installed:new Set(old?[id]:[]), updates:new Set(old&&requiresUpdate?[id]:[]),
-    installing:new Map(),checkingFiles:new Set(),installErrors:new Map(),launching:new Map(),
+    auraUpgradeRequired:new Set(mandatory?[id]:[]),installing:new Map(),checkingFiles:new Set(),installErrors:new Map(),launching:new Map(),
     authReady:true, user:{id:'guest-test'},last:id,navigator,
     root:{classList:{contains:()=>true}}, setArtwork(){}, localStorage:{setItem(){}},
     refreshLibrary(){vm.runInContext('resetPlay();renderCont()', sandbox)},
@@ -386,4 +429,31 @@ test('platform requests status from the existing offline service worker without 
   assert.equal(state.updateAvailable,true);
   assert.deepEqual(calls,['status']);
   assert.equal(markers.get('blue:installed:/blue/:blue-game'),'old');
+});
+
+test('only legacy AURA requires an update; an older compatible install is still playable',async()=>{
+  const legacy=launcherView({mandatory:true});
+  assert.equal(legacy.q('#play').hidden,true);
+  assert.equal(legacy.q('#cont').hidden,true);
+  assert.equal(legacy.q('#update-game').hidden,false);
+  await legacy.q('#play').onclick();
+  assert.deepEqual(legacy.navigations,[]);
+  await legacy.q('#update-game').onclick();
+  assert.equal(legacy.q('#play').hidden,false);
+  await legacy.q('#play').onclick();
+  assert.deepEqual(legacy.navigations,['./games/blue-game/']);
+});
+
+test('service worker redirects legacy AURA navigations and records the new compatibility marker',async()=>{
+  const legacy=await fixture({auraProtocol:2});
+  assert.equal((await legacy.request('status')).auraUpgradeRequired,true);
+  assert.equal(await legacy.page(),home+'?game=blue-game');
+  assert.equal((await legacy.request('install')).auraUpgradeRequired,false);
+  const proof=await (await legacy.caches.open(prefix+'new')).match(marker);
+  assert.equal((await proof.json()).auraProtocol,2);
+  assert.equal(await legacy.page(),'new');
+
+  const compatible=await fixture({auraProtocol:2,oldAuraProtocol:2});
+  assert.equal((await compatible.request('status')).auraUpgradeRequired,false);
+  assert.equal(await compatible.page(),'old');
 });

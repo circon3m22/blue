@@ -226,21 +226,20 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     });
     const [vaultCoins, setVaultCoins] = useState(0);
     const [auraCoins,setAuraCoins]=useState(0);
-    const legacyAuraRef=useRef(0);
     const auraCoinsRef=useRef(0);
-    const wallet=()=>typeof window==="undefined"?undefined:(window as Window & {BLUE_AURA?:{balance:()=>number;change:(n:number)=>number|null;importGo:(n:number)=>number}}).BLUE_AURA;
+    const wallet=()=>typeof window==="undefined"?undefined:(window as Window & {BLUE_AURA?:{balance:()=>number|null;earn:(action:"go_case"|"go_exchange"|"go_adventure",units:number)=>boolean;buySkin:(key:string)=>Promise<{balance:number;status:string}|null>}}).BLUE_AURA;
     const syncAura=useCallback((next:number)=>{auraCoinsRef.current=next;setAuraCoins(next);},[]);
-    const updateAuraCoins=useCallback((value:number|((current:number)=>number))=>{
-        const shared=wallet(),current=shared?shared.balance():auraCoinsRef.current;
-        const next=typeof value==="function"?value(current):value;
-        const result=shared?shared.change(next-current):next;
-        if(result===null)return false;
-        syncAura(result);return true;
+    const earnAura=useCallback((action:"go_case"|"go_exchange"|"go_adventure",amount:number)=>{
+        const shared=wallet();
+        if(shared)return shared.earn(action,amount);
+        syncAura(Math.min(Number.MAX_SAFE_INTEGER,auraCoinsRef.current+amount));
+        return true;
     },[syncAura]);
+    const buyingSkin=useRef(false);
     useEffect(()=>{
-        const refresh=()=>{const shared=wallet();if(shared)syncAura(shared.balance());};
-        window.addEventListener("blue:aura",refresh);window.addEventListener("storage",refresh);
-        return ()=>{window.removeEventListener("blue:aura",refresh);window.removeEventListener("storage",refresh);};
+        const refresh=()=>{const shared=wallet();if(shared)syncAura(shared.balance()??0);};
+        refresh();window.addEventListener("blue:aura",refresh);
+        return ()=>window.removeEventListener("blue:aura",refresh);
     },[syncAura]);
     const [ownedSkins,setOwnedSkins]=useState<KnopikSkin[]>(["classic"]),[activeSkin,setActiveSkin]=useState<KnopikSkin>("classic");
     const ownedSkinsRef=useRef<KnopikSkin[]>(["classic"]);
@@ -616,7 +615,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             dogStateRef.current = activeFatigue > Date.now() ? "tired" : "calm";
             setCoins(loadedCoins);
             setVaultCoins(saved.vaultCoins);
-            legacyAuraRef.current=saved.auraCoins;syncAura(wallet()?.importGo(saved.auraCoins)??saved.auraCoins);ownedSkinsRef.current=saved.ownedSkins;setOwnedSkins(saved.ownedSkins);setActiveSkin(saved.activeSkin);
+            syncAura(wallet()?(wallet()?.balance()??0):saved.auraCoins);ownedSkinsRef.current=saved.ownedSkins;setOwnedSkins(saved.ownedSkins);setActiveSkin(saved.activeSkin);
             vaultCoinsRef.current = saved.vaultCoins;
             setOwnedCosmetics(saved.ownedCosmetics);
             cosmeticOwnedRef.current = saved.ownedCosmetics;
@@ -761,7 +760,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         storyWeaponTier,
         weaponUpgrades,seenSahurs,
         vaultCoins,
-        auraCoins:wallet()?legacyAuraRef.current:auraCoins,ownedSkins,activeSkin,
+        auraCoins:wallet()?0:auraCoins,ownedSkins,activeSkin,
         ownedCosmetics,
         equippedCosmetic,
         cosmeticLevels,
@@ -2058,7 +2057,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     }, [registerTap]);
     const applyCaseRewards = useCallback((rewards: CaseReward[]) => {
         const auraReward=rewards.filter(r=>r.type==="aura").length;
-        if(auraReward)updateAuraCoins(v=>Math.min(Number.MAX_SAFE_INTEGER,v+auraReward));
+        if(auraReward&&!earnAura("go_case",auraReward))setShopMessage("Не удалось сохранить награду AURA");
         const coinReward = rewards
             .filter((reward): reward is Extract<CaseReward, {
             type: "coins";
@@ -2086,7 +2085,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         const mohawkUpgrades = rewards.filter(reward => (reward.type === "upgrade" || reward.type === "item") && reward.kind === "mohawk").length;
         if (hatUpgrades > 0) setHatUpgradeTokens(current => Math.min(99, current + hatUpgrades));
         if (mohawkUpgrades > 0) setMohawkUpgradeTokens(current => Math.min(99, current + mohawkUpgrades));
-    }, [updateCoins,updateAuraCoins]);
+    }, [updateCoins,earnAura]);
     const claimLevelReward = useCallback((level: number,silent=false): string | null => {
         if (level > levelStateRef.current.level || level < 1 || claimedRewardsRef.current.includes(level)) return null;
         const reward = progressReward(level);
@@ -2252,14 +2251,29 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         weaponUpgradesRef.current=result.upgrades;setWeaponUpgrades(result.upgrades);
         updateCoins(current=>({...current,walletCoins:result.wallet,streakCoins:Math.max(0,current.streakCoins-result.price)}));getSound().purchase();return true;
     },[homePanel,adventureOpen,storyWeaponTier,updateCoins,getSound]);
-    const buyOrSelectSkin=useCallback((skin:KnopikSkin)=>{
-        const balance=wallet()?.balance()??auraCoinsRef.current;
-        const result=purchaseKnopikSkin(ownedSkinsRef.current,balance,skin);
-        if(!result){setShopMessage("Нужно 49 AURA для покупки скина");return;}
-        if(!updateAuraCoins(result.auraCoins))return;
-        ownedSkinsRef.current=result.ownedSkins;setOwnedSkins(result.ownedSkins);setActiveSkin(result.activeSkin);
+    const buyOrSelectSkin=useCallback(async(skin:KnopikSkin)=>{
+        if(buyingSkin.current)return;
+        const shared=wallet();
+        if(!ownedSkinsRef.current.includes(skin)){
+            if(shared){
+                buyingSkin.current=true;
+                try{
+                    const result=await shared.buySkin(skin);
+                    if(!result){setShopMessage("Не удалось подтвердить покупку. Проверьте соединение и повторите.");return;}
+                    if(result.status!=="applied"&&result.status!=="owned"){
+                        setShopMessage("Нужно "+KNOPIK_SKINS[skin].price+" AURA для покупки скина");return;
+                    }
+                    ownedSkinsRef.current=[...new Set([...ownedSkinsRef.current,skin])];
+                }finally{buyingSkin.current=false;}
+            }else{
+                const result=purchaseKnopikSkin(ownedSkinsRef.current,auraCoinsRef.current,skin);
+                if(!result){setShopMessage("Нужно "+KNOPIK_SKINS[skin].price+" AURA для покупки скина");return;}
+                syncAura(result.auraCoins);ownedSkinsRef.current=result.ownedSkins;
+            }
+        }
+        setOwnedSkins(ownedSkinsRef.current);setActiveSkin(skin);
         setShopMessage(KNOPIK_SKINS[skin].name+" · скин выбран");getSound().purchase();
-    },[getSound,updateAuraCoins]);
+    },[getSound,syncAura]);
     const buyOrToggleCosmetic = useCallback((kind: CosmeticId) => {
         if (!cosmeticOwnedRef.current.includes(kind)) {
             if (levelStateRef.current.level < COSMETICS[kind].unlockLevel) return;
@@ -2470,7 +2484,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         fatigueUntilRef.current = 0;
         setCoins(resetCoins);
         setVaultCoins(0);
-        if(!wallet())updateAuraCoins(0);ownedSkinsRef.current=["classic"];setOwnedSkins(["classic"]);setActiveSkin("classic");
+        if(!wallet())syncAura(0);ownedSkinsRef.current=["classic"];setOwnedSkins(["classic"]);setActiveSkin("classic");
         vaultCoinsRef.current = 0;
         setOwnedCosmetics([]);
         cosmeticLevelsRef.current = {'sky-boots':1,'ranger-hood':1,'hunter-armor':1,'raven-mask':1,'hunter-cloak':1,bandana:1,charm:1,goggles:1,cape:1};
@@ -2567,7 +2581,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         void onRetrySave(); // Submit reset to the current account without waiting for debounce.
     }, [
         onSave,
-        updateAuraCoins,
+        syncAura,
         onRetrySave,
         clearRoundTimers,
         resetSeries,
@@ -2582,7 +2596,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             (dogState === "recovering" && fatigueUntil > clock));
     const isDogResting = !settings.yellow && fatigueUntil > clock;
     const canFeedDog = isDogTired && foodCount > 0;
-    const exchangeAura=useCallback(()=>{const c=coinsRef.current;if(c.walletCoins<1000)return;if(!updateAuraCoins(v=>Math.min(Number.MAX_SAFE_INTEGER,v+1)))return;updateCoins(v=>({...v,walletCoins:v.walletCoins-1000}));getSound().purchase();},[updateCoins,getSound,updateAuraCoins]);
+    const exchangeAura=useCallback(()=>{const c=coinsRef.current;if(c.walletCoins<1000)return;if(!earnAura("go_exchange",1)){setShopMessage("Не удалось сохранить обмен AURA");return;}updateCoins(v=>({...v,walletCoins:v.walletCoins-1000}));getSound().purchase();},[updateCoins,getSound,earnAura]);
     const canSave = !vaultLocked && coins.walletCoins >= 2;
     const saveAmount = Math.floor(coins.walletCoins / 2);
     const hatLocked = !hatOwned && levelState.level < CLOTHING_UNLOCK_LEVELS.hat;
@@ -2986,7 +3000,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
       </div>
 
       </RunnerBackdrop>
-      {hydrated && adventureOpen && <ModeBoundary onExit={()=>{setAdventureOpen(false);selectNavigation(1);}}><AdventureGame seenSahurs={seenSahurs} onDiscoverSahur={discoverSahur} onCoop={()=>{getSound().unlock();setCoopOpen(true);}} key={worldResetEpoch} endlessProgress={endless} onEndlessProgress={setEndless} combatTraining={combatTraining} onTrainingStep={progressCombatTraining} onTrainingKit={giveCombatKit} suspended={apartmentBarOpen||homePanel!==null||miniGame!==null||drinkGame!==null||casinoGame!==null||riskMode} fromStreet={homeFromStreet} fromComputer={fromComputer} vaultBalance={vaultCoins} barDrinks={barDrinks} brewing={!!laboratory.job} onHomePanel={setHomePanel} onLaboratoryChest={collectLabChest} onLaboratoryIngredient={collectDungeonIngredient} claimedIngredients={laboratory.chests} worldGraphics={graphicsModes(settings.graphicsQuality).world} fpsLimit={settings.fpsLimit} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} keepsakes={neighborhood} theme={activeTheme} immortal={settings.suliman} completedLevel={storyCompletedLevel} weaponTier={storyWeaponTier} onLevelComplete={level=>setStoryCompletedLevel(current=>Math.max(current,level))} onUnlockWeapon={tier=>setStoryWeaponTier(current=>Math.max(current,tier))} onCollect={collectRunnerCoins} onLootBuff={collectAdventureBuff} onAura={amount=>updateAuraCoins(v=>Math.min(Number.MAX_SAFE_INTEGER,v+amount))} checkpoint={storyCheckpoint} balance={coins.walletCoins} onDeath={burnAdventureWallet} healCount={healCount} shieldCount={vitaPowerCount} shieldActive={vitaPowerShield} surgeCount={drinkCount} onConsumeSurge={consumeAdventureSurge} onConsumeHeal={consumeAdventureHeal} onActivateShield={activateVitaPower} onShieldUsed={consumeActiveShield} onCheckpoint={value => { setStoryCheckpoint(current => Math.max(current, value)); if (value >= 3) setTutorialSeen(true); }} onClose={() => { setAdventureOpen(false); selectNavigation(1); }} onShop={() => { setAdventureOpen(false); selectNavigation(0); }} onComputer={openComputer} onRun={() => { setFromComputer(false);setAdventureOpen(false); setNeighborhoodOpen(true); }} onBar={() => { stopHoldVisual("cancel");setApartmentBarOpen(true); }} onSound={kind => getSound().adventure(kind)} /></ModeBoundary>}
+      {hydrated && adventureOpen && <ModeBoundary onExit={()=>{setAdventureOpen(false);selectNavigation(1);}}><AdventureGame seenSahurs={seenSahurs} onDiscoverSahur={discoverSahur} onCoop={()=>{getSound().unlock();setCoopOpen(true);}} key={worldResetEpoch} endlessProgress={endless} onEndlessProgress={setEndless} combatTraining={combatTraining} onTrainingStep={progressCombatTraining} onTrainingKit={giveCombatKit} suspended={apartmentBarOpen||homePanel!==null||miniGame!==null||drinkGame!==null||casinoGame!==null||riskMode} fromStreet={homeFromStreet} fromComputer={fromComputer} vaultBalance={vaultCoins} barDrinks={barDrinks} brewing={!!laboratory.job} onHomePanel={setHomePanel} onLaboratoryChest={collectLabChest} onLaboratoryIngredient={collectDungeonIngredient} claimedIngredients={laboratory.chests} worldGraphics={graphicsModes(settings.graphicsQuality).world} fpsLimit={settings.fpsLimit} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} keepsakes={neighborhood} theme={activeTheme} immortal={settings.suliman} completedLevel={storyCompletedLevel} weaponTier={storyWeaponTier} onLevelComplete={level=>setStoryCompletedLevel(current=>Math.max(current,level))} onUnlockWeapon={tier=>setStoryWeaponTier(current=>Math.max(current,tier))} onCollect={collectRunnerCoins} onLootBuff={collectAdventureBuff} onAura={amount=>{if(!earnAura("go_adventure",amount))setShopMessage("Не удалось сохранить награду AURA");}} checkpoint={storyCheckpoint} balance={coins.walletCoins} onDeath={burnAdventureWallet} healCount={healCount} shieldCount={vitaPowerCount} shieldActive={vitaPowerShield} surgeCount={drinkCount} onConsumeSurge={consumeAdventureSurge} onConsumeHeal={consumeAdventureHeal} onActivateShield={activateVitaPower} onShieldUsed={consumeActiveShield} onCheckpoint={value => { setStoryCheckpoint(current => Math.max(current, value)); if (value >= 3) setTutorialSeen(true); }} onClose={() => { setAdventureOpen(false); selectNavigation(1); }} onShop={() => { setAdventureOpen(false); selectNavigation(0); }} onComputer={openComputer} onRun={() => { setFromComputer(false);setAdventureOpen(false); setNeighborhoodOpen(true); }} onBar={() => { stopHoldVisual("cancel");setApartmentBarOpen(true); }} onSound={kind => getSound().adventure(kind)} /></ModeBoundary>}
       {apartmentBarOpen && miniGame === null && drinkGame === null && casinoGame === null && !riskMode && <GameModal className={`adventure-bar pixel-game theme-${activeTheme}`} style={{"--bar-row-count":Math.ceil(barDrinks.length/3)} as CSSProperties} label="Бар Кнопика" onDismiss={returnToApartment}><header className="apartment-bar-header"><h2>Бар</h2><ActiveBalance amount={coins.walletCoins}/><button className="bar-close" type="button" aria-label="Закрыть бар и вернуться в комнату" onClick={returnToApartment}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4h4v4H8V8H4Zm12 0h4v4h-4v4h-4V8h4ZM8 12h4v4H8v4H4v-4h4Zm4 0h4v4h4v4h-4v-4h-4Z" fill="currentColor"/></svg></button>{riskMessage&&<p className="bar-feedback" role="status">{riskMessage}</p>}</header>{apartmentShelf}</GameModal>}
       {riskMode && <ModeBoundary onExit={()=>{if(riskPhaseRef.current!=="selecting")return;if(!riskCommittedRef.current){shelfStockRef.current.pitbull++;setPitbullCount(shelfStockRef.current.pitbull);}transitionRisk("normal");setRiskRotation(0);setRiskResult(null);setRiskMessage("");}}><PitbullGame skin={activeSkin} phase={riskPhase} chance={riskChance} bet={riskBetAmount} balance={coins.walletCoins} multiplier={selectedRiskMultiplier} payout={riskPayout} result={riskResult} rotation={riskRotation} spinNonce={riskSpinNonce} duration={RISK_SPIN_MS} canChooseBet={mohawkEquipped} message={riskMessage} onChance={chance => { setRiskChance(chance); getSound().riskTick(); vibrate(8, settingsRef.current.vibration); }} onBet={setRiskBetAmount} onSpin={startRiskSpin} onClose={() => { if (riskPhaseRef.current !== "selecting") return; transitionRisk("normal"); setRiskRotation(0); setRiskResult(null); setRiskMessage(""); }} /></ModeBoundary>}
       {homePanel==="armory"&&<ArmoryRoom theme={activeTheme} skin={activeSkin} wallet={coins.walletCoins} weaponTier={storyWeaponTier} upgrades={weaponUpgrades} onUpgrade={buyWeaponUpgrade} onClose={returnToApartment}/>}

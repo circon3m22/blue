@@ -294,7 +294,7 @@ function KnopikGame({
   });
   const [vaultCoins, setVaultCoins] = useState(0);
   const [sharedAura,setSharedAura]=useState(0);
-  const sharedWallet=()=>typeof window==="undefined"?undefined:(window as Window & {BLUE_AURA?:{balance:()=>number;change:(n:number)=>number|null}}).BLUE_AURA;
+  const sharedWallet=()=>typeof window==="undefined"?undefined:(window as Window & {BLUE_AURA?:{balance:()=>number|null;earn:(action:"tap_exchange",units:number)=>boolean}}).BLUE_AURA;
   useEffect(()=>{
     const refresh=()=>setSharedAura(sharedWallet()?.balance()??0);
     refresh();window.addEventListener("blue:aura",refresh);window.addEventListener("storage",refresh);
@@ -572,13 +572,12 @@ function KnopikGame({
   const buyAura=()=>{
     const wallet=sharedWallet(),current=coinsRef.current;
     if(!wallet||current.walletCoins<1000)return;
-    const next=wallet.change(1);
-    if(next===null)return;
+    if(!wallet.earn("tap_exchange",1)){setShopMessage("Не удалось сохранить обмен AURA");return;}
     // Update the ref immediately to prevent repeated clicks spending the same KC.
     const updated={...current,walletCoins:current.walletCoins-1000};
     coinsRef.current=updated;setCoins(updated);
     difficultyRef.current=difficultyWithBalancePenalty(configuredDifficultyRef.current,updated.walletCoins);
-    setSharedAura(next);setShopMessage("");
+    setShopMessage("");
   };
   const updateStats = useCallback(
     (updater: (current: GameStats) => GameStats) => {

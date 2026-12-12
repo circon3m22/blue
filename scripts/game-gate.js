@@ -15,6 +15,7 @@
   }
   catch { /* The launcher can report that storage is unavailable. */ }
   const returnToLauncher = (keepInvite = false) => {
+    window.BLUE_AURA?.close();
     document.documentElement.style.display = 'none';
     const target = new URL(home);
     target.searchParams.set('game', id);
@@ -30,7 +31,22 @@
   }
   window.BLUE_PLATFORM_ACCOUNT = userId;
   window.BLUE_PLATFORM_HOME = home.href;
-  if(window.BlueAura)window.BLUE_AURA=window.BlueAura.create(userId,home,id);
+  if(window.BlueAura){
+    const client=window.supabase?.createClient(blueGameConfig.authUrl,blueGameConfig.authKey,{
+      global:{fetch:async (input,init)=>{
+        const controller=new AbortController();
+        const abort=()=>controller.abort();
+        if(init?.signal?.aborted)abort();
+        else init?.signal?.addEventListener('abort',abort,{once:true});
+        const timer=setTimeout(abort,8000);
+        try{return await fetch(input,{...init,signal:controller.signal});}
+        finally{clearTimeout(timer);init?.signal?.removeEventListener('abort',abort);}
+      }},
+      auth:{storageKey:authStorageKey,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
+    });
+    window.BLUE_SUPABASE=client;
+    window.BLUE_AURA=window.BlueAura.create(userId,client,id);
+  }
   // Track foreground game time independently of game builds and save files.
   (() => {
     const key = 'blue:playtime:' + userId + ':' + id + ':ms';

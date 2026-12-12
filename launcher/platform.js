@@ -2,9 +2,10 @@
 
 (() => {
   const { url, key, storageKey } = window.BLUE_AUTH;
-  const auth = window.supabase.createClient(url, key, {
+  const client = window.supabase.createClient(url, key, {
     auth: { storageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
-  }).auth;
+  });
+  const {auth}=client;
   const home = new URL('./', location.href);
   const markerKey = id => `blue:installed:${home.pathname}:${id}`;
   let registration;
@@ -90,7 +91,7 @@
             if (data.installed) localStorage.setItem(markerKey(id), data.release || release);
             else localStorage.removeItem(markerKey(id));
             resolve({ installed: data.installed, release: data.release ?? (data.installed ? release : null),
-              updateAvailable: Boolean(data.updateAvailable) });
+              updateAvailable: Boolean(data.updateAvailable), auraUpgradeRequired:Boolean(data.auraUpgradeRequired) });
           } catch {
             reject(new Error('Разрешите браузеру сохранять данные сайта.'));
           }
@@ -107,7 +108,7 @@
     return auth.signInWithPassword({ email: `${name}@knopik.local`, password });
   }
 
-  window.BluePlatform = { auth, request, signIn, checkForUpdates };
+  window.BluePlatform = { auth, client, request, signIn, checkForUpdates };
   void checkForUpdates(true);
   setInterval(() => { if (!document.hidden) void checkForUpdates(); }, 60000);
 })();
