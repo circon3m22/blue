@@ -105,3 +105,31 @@ test('sewer camera follows both expanded wings smoothly and clamps to the new wo
   e.player.x=room.x+room.w-35;for(let i=0;i<100;i++)r.paint(e);const right=Number(svg.getAttribute('viewBox').split(' ')[0]);assert.ok(right>left&&right+480<=e.levelData.bounds.x+e.levelData.bounds.w);
   assert.equal(svg.querySelectorAll('[data-room-scenery]').length,e.levelData.rooms.length);assert.equal(svg.querySelectorAll('[data-cover-kind]').length,e.levelData.solids.length);setGraphicsQuality('medium');
 });
+
+test('offscreen water does not animate, returns when approached, and stays off when drained',()=>{
+  const e=new AdventureEngine(3,events,{completedLevel:16});
+  assert.equal(e.selectLevel(17),true);
+  while(e.phase==='dialogue')e.nextDialogue();
+  const svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:'sewer',level:17,layout:e.levelData})));
+  const renderer=new AdventureRenderer(svg,false);
+  renderer.resize(390,640);
+  const currents=svg.querySelectorAll('[data-current-bed]');
+  const frame=(x,y)=>{e.player.x=x;e.player.y=y;renderer.paint(e,true);};
+  const start=e.levelData.rooms[0];
+  frame(start.x+start.w/2,start.y+start.h/2);
+  assert.equal(currents.length,6);
+  assert.ok(currents.some(n=>n.getAttribute('display')==='inline'));
+  assert.ok(currents.some(n=>n.getAttribute('display')==='none'));
+  for(const [i,c] of e.levelData.currents.entries()){
+    if(currents[i].getAttribute('display')!=='none'||c.disabledBy===undefined)continue;
+    const task=e.dungeon.tasks[c.disabledBy];
+    assert.equal(task.done,false);
+    frame(c.x+c.w/2,c.y+c.h/2);
+    assert.equal(currents[i].getAttribute('display'),'inline');
+    task.done=true;
+    renderer.paint(e,true);
+    assert.equal(currents[i].getAttribute('display'),'none');
+    return;
+  }
+  assert.fail('Fixture needs an offscreen drainable current');
+});

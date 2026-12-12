@@ -16,6 +16,7 @@ export class DungeonRenderer{
   private window=new DungeonWindow();
   private floors:Element[];
   private coverVisible:boolean[]=[];
+  private currentVisible:boolean[]=[];
   private exitLabel:Element|null;
   private energy: DungeonEnergyRenderer;
   private aim:Element|null=null;private aimRays:Element[]=[];private aimImpact:Element|null=null;private aimBlast:Element|null=null;
@@ -58,6 +59,9 @@ export class DungeonRenderer{
       if(this.window.update(camera,aspect)){
         this.floors.forEach((node,i)=>this.poolVisibility.set(node,!!level.floors[i]&&this.window.intersects(level.floors[i])));
         this.covers.forEach((_,i)=>{this.coverVisible[i]=!!level.solids[i]&&this.window.intersects(level.solids[i]);});
+        // Hidden SVG groups stop their looping water animations. The dungeon
+        // engine still simulates every current and updates task state.
+        this.currents.forEach((_,i)=>{this.currentVisible[i]=!!level.currents[i]&&this.window.intersects(level.currents[i]);});
         this.hazards.forEach((n,i)=>{
           n.visible=!!level.hazards[i]&&this.window.intersects(level.hazards[i]);
           this.poolVisibility.set(n.node,n.visible);
@@ -95,7 +99,7 @@ export class DungeonRenderer{
       });
       this.covers.forEach((n,i)=>this.poolVisibility.set(n,this.coverVisible[i]&&!runtime.destroyed[i]));
       this.kits.forEach((n,i)=>this.poolVisibility.set(n,runtime.medkits[i]));
-      this.currents.forEach((n,i)=>{const c=level.currents[i];this.poolVisibility.set(n,c.disabledBy===undefined||!runtime.tasks[c.disabledBy].done);});
+      this.currents.forEach((n,i)=>{const c=level.currents[i];this.poolVisibility.set(n,this.currentVisible[i]&&(c.disabledBy===undefined||!runtime.tasks[c.disabledBy].done));});
       show(this.exitReady,finished);show(this.goals,engine.area==="sewer");const goal=engine.dungeonGoal;set(this.goals,"transform",`translate(${goal.x} ${projectAdventureY(goal.y)})`);
     }else show(this.goals,false);
     show(this.exitPointer,finished&&engine.phase==="playing");
