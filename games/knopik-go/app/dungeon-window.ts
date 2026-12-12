@@ -21,6 +21,10 @@ export class DungeonWindow {
    return true;
  }
 
+ intersectsProjectedEffect(x:number,y:number,extent:number){
+   return x+extent>=this.left&&x-extent<=this.right&&y+extent>=this.top&&y-extent<=this.bottom;
+ }
+
  intersects(r:LevelRect){
    return r.x<=this.right&&r.x+r.w>=this.left&&r.y*ADVENTURE_DEPTH<=this.bottom&&(r.y+r.h)*ADVENTURE_DEPTH>=this.top;
  }

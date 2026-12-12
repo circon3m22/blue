@@ -133,3 +133,31 @@ test('offscreen water does not animate, returns when approached, and stays off w
   }
   assert.fail('Fixture needs an offscreen drainable current');
 });
+
+test('dungeon effects outside the viewport skip SVG updates but keep their lifetime',()=>{
+  setGraphicsQuality('high');
+  try {
+    const e=new AdventureEngine(3,events,{completedLevel:16});
+    assert.equal(e.selectLevel(17),true);
+    while(e.phase==='dialogue')e.nextDialogue();
+    const svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:'sewer',level:17,layout:e.levelData})));
+    const renderer=new AdventureRenderer(svg,false);
+    renderer.resize(390,640);
+    renderer.paint(e,true);
+    const fx=svg.querySelector('[data-dungeon-effect="0"]');
+    const y=e.player.y;
+    Object.assign(e.effects.pool[0],{active:true,kind:'blast',x:e.player.x+2000,y,age:.2,radius:90});
+    renderer.paint(e,true);
+    assert.equal(fx.getAttribute('display'),'none');
+    assert.equal(fx.getAttribute('transform'),null);
+    e.effects.step(.05);
+    assert.equal(e.effects.pool[0].age,.25);
+    e.effects.pool[0].x=e.player.x;
+    renderer.paint(e,true);
+    assert.equal(fx.getAttribute('display'),'inline');
+    assert.equal(fx.getAttribute('transform'),`translate(${e.player.x} ${projectAdventureY(y)})`);
+    e.effects.step(1);
+    renderer.paint(e,true);
+    assert.equal(fx.getAttribute('display'),'none');
+  } finally {setGraphicsQuality('medium');}
+});

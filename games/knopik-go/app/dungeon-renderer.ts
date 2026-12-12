@@ -107,8 +107,11 @@ export class DungeonRenderer{
     this.ingredients.forEach((n,i)=>show(n,!!engine.ingredientPickups[i]&&!engine.ingredientPickups[i].collected));
     this.pickups.forEach((n,i)=>{const chest=engine.chests[i],d=chest?.drop;this.poolVisibility.set(n.node,!!d?.active);if(!d?.active)return;set(n.node,"transform",`translate(${d.x.toFixed(2)} ${(projectAdventureY(d.y)-d.z).toFixed(2)})`);show(n.coins,chest.loot.kind==="coins");show(n.auraToken,chest.loot.kind==="aura");for(const item of n.items)show(item,chest.loot.kind==="buff"&&item.getAttribute("data-loot-item")===chest.loot.buff);set(n.sparkles,"transform",this.reduced?"":"rotate("+(Math.sin(d.age*4)*15).toFixed(1)+")");set(n.aura,"opacity",this.reduced?".2":String(.13+Math.abs(Math.sin(d.age*4))*.15));});
     this.fx.forEach((n,i)=>{
-      const e=engine.effects.pool[i];this.poolVisibility.set(n.node,e.active);if(!e.active)return;
-      const age=e.age,r=e.radius/68;set(n.node,"transform",`translate(${e.x} ${projectAdventureY(e.y)})`);
+      const e=engine.effects.pool[i],y=projectAdventureY(e.y);
+      // Let the entire plume, smoke and debris cross the screen edge before culling.
+      const visible=e.active&&(!runtime||this.window.intersectsProjectedEffect(e.x,y,112+2*e.radius));
+      this.poolVisibility.set(n.node,visible);if(!visible)return;
+      const age=e.age,r=e.radius/68;set(n.node,"transform",`translate(${e.x} ${y})`);
       if(minimal){
         show(n.fire,e.kind==="blast");show(n.hit,e.kind==="hit"||e.kind==="spark");show(n.heal,e.kind==="heal");
         for(const optional of [n.smoke,n.ring,n.debris,n.dust,n.shell])show(optional,false);
