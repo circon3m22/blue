@@ -1,6 +1,6 @@
 import type {AdventureLevel} from './adventure-levels';
 import {ADVENTURE_DEPTH} from './adventure-projection';
-import {groundClipRect,groundTextureSize,type GroundRect} from './dungeon-gpu-math';
+import {groundClipRect,groundTextureSize,groundSurface,type GroundRect} from './dungeon-gpu-math';
 const NS='http://www.w3.org/2000/svg';
 const VERTEX='attribute vec2 p;uniform vec4 rect;varying vec2 uv;void main(){uv=p;gl_Position=vec4(rect.xy+p*rect.zw,0.0,1.0);}';
 const FRAGMENT='precision mediump float;uniform sampler2D ground;varying vec2 uv;void main(){gl_FragColor=texture2D(ground,uv);}';
@@ -25,6 +25,9 @@ export class DungeonGpuGround{
  private image:HTMLImageElement|null=null;
  private last='';
  private world:GroundRect;
+ private surface:GroundRect|null=null;
+ private viewport:GroundRect|null=null;
+ private observer:ResizeObserver|null=null;
  static create(svg:SVGSVGElement,level:AdventureLevel){
   if(typeof window==='undefined'||typeof SVGSVGElement==='undefined'||!(svg instanceof SVGSVGElement)||!svg.parentElement||!svg.querySelector('[data-dungeon-gpu-ground]'))return null;
   let result:DungeonGpuGround|null=null;
@@ -56,6 +59,11 @@ export class DungeonGpuGround{
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,1);
   this.canvas.addEventListener('webglcontextlost',this.lost);
   this.svg.parentElement!.insertBefore(this.canvas,this.svg);
+  this.measure();
+  if(typeof ResizeObserver!=='undefined'){
+   this.observer=new ResizeObserver(()=>this.measure());this.observer.observe(this.svg);this.observer.observe(this.svg.parentElement!);
+   const layout=this.svg.closest('.adventure-layout');if(layout)this.observer.observe(layout);
+  }
   const doc=this.svg.ownerDocument,root=doc.createElementNS(NS,'svg');
   const {x,y,w,h}=this.world,size=groundTextureSize(w,h,Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)));
   root.setAttribute('width',String(size.width));root.setAttribute('height',String(size.height));root.setAttribute('viewBox',`${x} ${y} ${w} ${h}`);
@@ -78,20 +86,30 @@ export class DungeonGpuGround{
   };
   image.onerror=()=>this.dispose();image.src=this.url;
  }
+ private measure(){
+  if(this.closed||!this.svg.parentElement)return;
+  const parent=this.svg.parentElement.getBoundingClientRect(),scene=this.svg.getBoundingClientRect(),layout=(this.svg.closest('.adventure-layout')??this.svg.parentElement).getBoundingClientRect();
+  if(scene.width<=0||scene.height<=0)return;
+  const view={x:scene.left-parent.left,y:scene.top-parent.top,w:scene.width,h:scene.height};
+  const surface=groundSurface(view,{x:layout.left-parent.left,y:layout.top-parent.top,w:layout.width,h:layout.height});
+  this.surface=surface;this.viewport={x:view.x-surface.x,y:view.y-surface.y,w:view.w,h:view.h};
+  Object.assign(this.canvas.style,{left:surface.x+'px',top:surface.y+'px',width:surface.w+'px',height:surface.h+'px'});
+ }
  private releaseImage(){if(this.image){this.image.onload=null;this.image.onerror=null;this.image=null;}if(this.url){URL.revokeObjectURL(this.url);this.url=null;}}
  paint(camera:GroundRect,width:number,height:number){
   const gl=this.gl;if(this.closed||!this.ready||!gl||width<=0||height<=0)return;
   // Match the exact two-decimal SVG camera, at a bounded mobile framebuffer size.
   const box={x:Number(camera.x.toFixed(2)),y:Number(camera.y.toFixed(2)),w:camera.w,h:Number(camera.h.toFixed(2))};
-  const dpr=Math.min(1.5,window.devicePixelRatio||1),scale=Math.min(dpr,Math.sqrt(2_000_000/(width*height)));
-  const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
-  const key=[box.x,box.y,box.w,box.h,width,height,w,h].join('/');if(key===this.last)return;
+  const surface=this.surface??{x:0,y:0,w:width,h:height},viewport=this.viewport??{x:0,y:0,w:width,h:height};
+  const dpr=Math.min(1.5,window.devicePixelRatio||1),scale=Math.min(dpr,Math.sqrt(2_000_000/(surface.w*surface.h)));
+  const w=Math.max(1,Math.round(surface.w*scale)),h=Math.max(1,Math.round(surface.h*scale));
+  const key=[box.x,box.y,box.w,box.h,surface.x,surface.y,surface.w,surface.h,viewport.x,viewport.y,viewport.w,viewport.h,w,h].join('/');if(key===this.last)return;
   try{
    if(gl.isContextLost())throw Error('ground context lost');
    if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;gl.viewport(0,0,w,h);}
    else gl.viewport(0,0,w,h);
    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-   gl.uniform4fv(this.rect,new Float32Array(groundClipRect(this.world,box,width,height)));
+   gl.uniform4fv(this.rect,new Float32Array(groundClipRect(this.world,box,surface.w,surface.h,viewport)));
    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
    if(!this.last&&gl.getError()!==gl.NO_ERROR)throw Error('ground paint');
    this.last=key;this.canvas.hidden=false;this.svg.setAttribute('data-dungeon-gpu','ready');
@@ -99,6 +117,7 @@ export class DungeonGpuGround{
  }
  dispose(){
   if(this.closed)return;this.closed=true;this.ready=false;
+  this.observer?.disconnect();this.observer=null;
   this.releaseImage();this.svg.removeAttribute('data-dungeon-gpu');
   this.canvas.removeEventListener('webglcontextlost',this.lost);this.canvas.remove();
   const gl=this.gl;if(gl){gl.deleteTexture(this.texture);gl.deleteBuffer(this.buffer);gl.deleteProgram(this.program);}
