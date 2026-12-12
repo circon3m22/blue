@@ -40,6 +40,7 @@
   const soundButton=document.getElementById("sound");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let scene, seq=0, serial=0, cursor=null, armed=false, lastHover=null, blockedUntil=0, framePending=false;
+  let refractionFramePending=false;
   const musicAudio=new Audio();
   musicAudio.preload="auto";
   let music, musicRequest=0, musicBlocked=false, muted=false;
@@ -356,6 +357,15 @@
     if(x<0 || y<0 || x>width || y>height){scene.refraction?.hide();return;}
     scene.refraction??=window.createIrbisRefraction(svg,scene.stage,scene.artwork,"cursor-"+scene.serial);
     scene.refraction?.show(x,y);
+  }
+  function queueRefraction() {
+    if(refractionFramePending || !protectedCursor || !profile.settings().refraction)return;
+    refractionFramePending=true;
+    // Keep every pointer sample for collision, but only draw the latest lens position.
+    requestAnimationFrame(()=>{
+      refractionFramePending=false;
+      drawRefraction();
+    });
   }
   function protect(active) {
     active=active && mode!=="hard";
@@ -688,7 +698,7 @@
     const last=cursor;
     cursor=point;
     if(event.pointerType==="mouse" && event.ctrlKey!==protectedCursor)protect(event.ctrlKey);
-    drawRefraction();
+    queueRefraction();
     if(last&&last.x===point.x&&last.y===point.y)return;
     if(!scene.data.hasHover)return;
     armed=true;
