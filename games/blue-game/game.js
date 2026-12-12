@@ -10,12 +10,12 @@ const weaponRequirements = [0, 2, 5];
 const weaponNames = ["Пистолет", "Дробовик", "Гранатомёт"];
 const DIR = [[1,0],[0,1],[-1,0],[0,-1]];
 const COLORS = [
-  ["#51554c","#56594f","#474c46","#70766a","#a0a393","#c58c50"],
-  ["#584b48","#615350","#4e4340","#82726a","#b69a88","#ca764e"],
-  ["#3c5050","#435757","#354646","#617675","#8f9a87","#c59657"],
-  ["#4c454d","#544c57","#443e47","#74647d","#a5909d","#c37b55"],
-  ["#54473a","#5b4e40","#4d4136","#826e53","#aa9170","#d3924b"],
-  ["#49535b","#515d62","#414950","#697779","#99a19b","#bd925c"],
+  ["#a87568","#ac796a","#a06d60","#bd8a75","#aa9d82","#e5a060"],
+  ["#95746b","#9a796e","#8b6a61","#aa8d7e","#b69a88","#ca764e"],
+  ["#666e68","#6d756e","#5c6863","#838a7e","#99a694","#c59657"],
+  ["#695b68","#71626f","#5d505e","#89778b","#a5909d","#c37b55"],
+  ["#8b7357","#91785e","#806a51","#aa8b69","#b49a7e","#d3924b"],
+  ["#637a7b","#697f7e","#5b6d70","#849597","#a4aba3","#bd925c"],
   ["#78473e","#845246","#633b35","#9d6350","#bd9071","#dbab6d"]
 ];
 const GUNS = [
@@ -40,80 +40,64 @@ function pixelSprite(g, rows, ink, x, y, s, mirror=false) {
     if (ink[ch]) box(g,x+(mirror?row.length-1-i:i)*s,y+j*s,s,s,ink[ch]);
   }));
 }
-const DOG_INK = {
-  x:"#17191d", o:"#bc6c36", h:"#dd934a", s:"#87452d", w:"#dfc99a",
-  z:"#eee2b8", b:"#35496a", l:"#71848a", r:"#9c4938", g:"#42503b", n:"#6e7850"
-};
-const SHIBA = [
-  [
-    "...................", "....xx.......x.....", "....xox.....xhx....", "...xhosx...xhhx....",
-    "...xhhoxxxxxohx....", "...xhhhhhhhhhox....", "..xohhhhhhhhhoox...", "..xhhxxhhohhhox...",
-    "..xhhxxhwwxhhox....", "...xwzzwxxxwwx.....", "...xwzwxxxzzwx.....", "....xxxwxwwxx..xx..",
-    "...xobxxxxxx..xwhx.", "...xoxlbblbxxxhhx..", "....xxblbbboooox...",
-    "....xohxxxoooxx....", "....xwwx..xox......", ".....xx....xx......"
-  ],
-  [
-    "...................", "....xx.......x.....", "....xox.....xhx....", "...xhosx...xhhx....",
-    "...xhhoxxxxxohx....", "...xhhhhhhhhhox....", "..xohhhhhhhhhoox...", "..xhhhhhhhoooox....",
-    "...xooohooosox.....", "....xxooosxxx......", "...xobxxxbbx...xx..", "...xoxllbbbx..xwhx.",
-    "...xoxbllbbxxxhhx..", "....xxblbbboooox...", "....xohxxxoooxx....",
-    "....xowx..xox......", ".....xx....xx......", "..................."
-  ],
-  [
-    "...................", "........xx.........", ".......xhox...x....", ".......xhsx..xhx...",
-    "......xhhhxxxxhx...", ".....xohhhhhhx.....", ".....xohhxxhoox....", "......xhhxowwwoxx..",
-    "......xwwwwzwwxxx..", ".......xwwxwwxwx...", "...xx..xrrxxxxxx...", "..xwhxxllbbbxox....",
-    "...xhhoxbbbbxox....", "....xoooxbbxx......", ".....xxhooxox......",
-    ".......xowxwx......", "........xx.xx......", "..................."
-  ]
-];
-const DACH = [
-  [
-    "...................", ".......xxxxx.......", "......xsoooox......", ".....xssooossx.....",
-    "....xssxooxsssx....", "....xssxssxsssx....", "....xssossxsssx....", "....xsssoosxssx....",
-    ".....xxsoosxxx.....", ".....xsoooox.......", "....xgxxoxxgx......", "....xgnnggngx......",
-    "...xosxgggxsox...x.", "...xosxgggxsox..xox", "....xxggggxxxxxosx.",
-    ".....xggggxsxxxsx..", ".....xsxxxssxxx....", "......x...x........"
-  ],
-  [
-    "...................", ".......xxxxx.......", "......xsoooox......", ".....xssooossx.....",
-    "....xsssooosssx....", "....xsssooosssx....", "....xssxooxsssx....", "....xssxxxxsssx....",
-    ".....xxsssxxxx.....", ".....xssoosx.......", "....xgxxsxxgx......", "....xgnnggngx......",
-    "...xosxgggxsox...x.", "...xosxgggxsox..xox", "....xxggggxxxxxosx.",
-    ".....xggggxsxxxsx..", ".....xsxxxssxxx....", "......x...x........"
-  ],
-  [
-    "...................", ".........xxxxx.....", "........xsoooox....", ".......xsooxoox....",
-    ".......xsssoosxxxx.", ".......xssxsosossx.", ".......xssxsosxxx..", ".......xssxssx.....",
-    ".......xssxxx......", ".x.....xsgggnx.....", "xox..xxgggnxox.....", ".xoxxsxggggxox.....",
-    "..xsssxggggxxx.....", "...xxxsggsx........", ".....xsxxsx........",
-    ".....xoxxox........", "......x..x.........", "..................."
-  ]
-];
-function sprite(g,x,y,dir,hero,s=1,stride=0,weapon=0,dead=false) {
-  const shape=hero?SHIBA:DACH;
-  const [dx,dy]=DIR[dir];
-  box(g,x-8*s,y+6*s,16*s,4*s,"#12182b70");
-  if(dead) {
-    g.save();
-    g.translate(Math.round(x),Math.round(y));
-    g.rotate(Math.PI/2);
-    pixelSprite(g,shape[2],DOG_INK,-9*s,-9*s,s);
-    g.restore();
-    return;
+const CHARACTER_W = 34, CHARACTER_H = 36;
+const characters = new Image();
+characters.addEventListener("load",()=>{ posterArt(); if(mode==="play")render(); });
+characters.src = "art/characters.png";
+
+const gunFrames = new Map();
+function gunArt(g,x,y,angle,hero,weapon,s){
+  const turn=(Math.round(angle/TAU*16)+16)%16;
+  const key=`${hero}:${weapon}:${turn}`;
+  if(!gunFrames.has(key)){
+    const art=document.createElement("canvas");
+    art.width=art.height=44;
+    drawGunPixels(art.getContext("2d"),22,22,turn*TAU/16,hero,weapon,1);
+    gunFrames.set(key,art);
   }
-  y+=stride;
-  const drawGun=()=>{
-    const len=(weapon===0?8:weapon===1?11:13)*s;
-    const gx=x+dx*5*s+(dy?5*s:0), gy=y+dy*4*s+(dx?3*s:0);
-    const ex=gx+dx*len, ey=gy+dy*len;
-    box(g,Math.min(gx,ex)-s,Math.min(gy,ey)-s,dx?len+3*s:4*s,dy?len+3*s:4*s,"#0b1425");
-    box(g,Math.min(gx,ex),Math.min(gy,ey),dx?len+s:2*s,dy?len+s:2*s,"#58758c");
-    box(g,ex,ey,2*s,2*s,weapon===2?"#f6994e":"#a2b9bc");
-  };
-  if(weapon!==null&&dir===3)drawGun();
-  pixelSprite(g,shape[dir===1?0:dir===3?1:2],DOG_INK,x-9*s,y-9*s,s,dir===2);
-  if(weapon!==null&&dir!==3)drawGun();
+  g.drawImage(gunFrames.get(key),Math.round(x)-22*s,Math.round(y)-22*s,44*s,44*s);
+}
+function drawGunPixels(g,x,y,angle,hero,weapon,s){
+  // Square pixels, even on a diagonal: no antialiased rotated rectangle.
+  const dx=Math.cos(angle),dy=Math.sin(angle),nx=-dy,ny=dx;
+  const length=hero?(weapon===0?10:weapon===1?16:16):14;
+  const wide=weapon===2?5:3;
+  const at=(d,w,shade)=>box(g,x+(dx*d+nx*w)*s,y+(dy*d+ny*w)*s,s,s,shade);
+  for(let d=-3;d<=length+1;d++){
+    const width=d<2?wide:wide-1;
+    for(let w=-width;w<=width;w++){
+      const outline=d===-3||d===length+1||Math.abs(w)===width;
+      at(d,w,outline?"#141820":w===-width+1?"#596674":w>0?"#232c39":"#354354");
+    }
+  }
+  for(let w=-wide;w<=wide;w++)at(length-1,w,Math.abs(w)===wide?"#141820":"#4e5e6f");
+  for(let w=wide-1;w<=wide+3;w++)at(1,w,"#171c24");
+  for(let w=wide;w<=wide+2;w++)at(2,w,"#25303c");
+  if(weapon===2)for(let w=-1;w<=1;w++)at(length,w,"#94654c");
+  for(let d=-1;d<=1;d++)for(let w=2;w<=3;w++)at(d,w,hero?(w===2?"#f58a26":"#b44c21"):(w===2?"#975033":"#68352a"));
+}
+
+function sprite(g,x,y,dir,hero,s=1,stride=0,weapon=0,dead=false,aim=dir*Math.PI/2) {
+  if(!characters.complete||!characters.naturalWidth)return;
+  g.imageSmoothingEnabled=false;
+  const row=(hero?0:3)+(dir===1?0:dir===3?1:2);
+  const ax=Math.round(x),ay=Math.round(y),back=dir===3,mirror=dir===2;
+  const dx=Math.cos(aim),dy=Math.sin(aim);
+  const drawGun=()=>gunArt(g,ax+(dx*7+(Math.abs(dy)>.3 ? .4 : 0))*s,ay+(dy*5+2)*s,aim,hero,weapon,s);
+  const body=(left,top)=>g.drawImage(characters,(dead?0:stride)*CHARACTER_W,
+    (dead?(hero?2:5):row)*CHARACTER_H,CHARACTER_W,CHARACTER_H,left,top,CHARACTER_W*s,CHARACTER_H*s);
+  if(dead){
+    g.save();g.translate(ax,ay);g.rotate(dir===0?Math.PI/2:-Math.PI/2);
+    body(-17*s,-18*s);g.restore();return;
+  }
+  box(g,ax-11*s,ay+9*s,22*s,4*s,"#28202a32");
+  box(g,ax-7*s,ay+11*s,14*s,3*s,"#21191e37");
+  if(weapon!==null&&back)drawGun();
+  g.save();
+  if(mirror){g.translate(ax,0);g.scale(-1,1);body(-17*s,ay-23*s);}
+  else body(ax-17*s,ay-23*s);
+  g.restore();
+  if(weapon!==null&&!back)drawGun();
 }
 const RESIDENT_INK = {
   x:"#252225", f:"#777772", g:"#9e9d8c", l:"#bfb9a0", w:"#dfd7af",
@@ -268,11 +252,11 @@ function posterArt() {
   for(const [x,y] of [[291,79],[301,85],[278,88],[192,91],[306,154],[168,161]])barrelArt(g,x,y);
   poly(g,[[207,78],[266,78],[290,153],[165,163]],"#ada17720");
   poly(g,[[214,83],[262,83],[271,141],[179,150]],"#c0ad7b13");
-  // The crude silhouettes are enlarged versions of the game sprites.
+  // The cover uses the same hand-drawn sprites as the actual game.
   sprite(g,285,112,2,false,2,0,1);
   sprite(g,284,159,2,false,2);
   sprite(g,167,119,0,false,2,0,0,true);
-  sprite(g,230,124,1,true,3,0,1);
+  sprite(g,227,144,3,true,2,0,1,false,-2.36);
   const flash=[[242,167],[247,164],[251,168],[249,170],[251,174],[246,172],[242,175]];
   poly(g,flash,"#e69950");
   box(g,244,167,5,3,"#eed68d");
@@ -375,22 +359,23 @@ function createMap(def) {
   backdrop.width=W; backdrop.height=H;
   const g=backdrop.getContext("2d");
   const [tile,lit,dark,rim,edge,orange]=COLORS[def.palette];
-  box(g,0,0,W,H,"#292e31");
+  box(g,0,0,W,H,def.palette===0?"#74534d":"#454144");
   eachTile([0,0,COLS,ROWS],(x,y)=>{
     const xx=x*T,yy=y*T,n=noise(x,y);
     const checkered=def.palette===3&&(x+y)%2===0;
-    box(g,xx,yy,19,19,checkered||n<.17?dark:n>.62?lit:tile);
-    box(g,xx,yy,19,1,rim+"66");
-    box(g,xx,yy+1,1,18,rim+"44");
-    for(let i=0;i<6;i++){
-      const dx=2+Math.floor(noise(x+i,y*7)*14);
-      const dy=2+Math.floor(noise(x*6,y+i)*15);
-      box(g,xx+dx,yy+dy,i%3+1,1,i%2?rim+"38":"#292a2b44");
+    box(g,xx,yy,19,19,checkered||n<.17?dark:n>.66?lit:tile);
+    box(g,xx+1,yy+1,18,1,rim+"66");
+    box(g,xx+1,yy+2,1,16,rim+"48");
+    box(g,xx+2,yy+18,17,1,"#49364038");
+    for(let i=0;i<11;i++){
+      const dx=2+Math.floor(noise(x*11+i,y*7)*15);
+      const dy=2+Math.floor(noise(x*6,y*13+i)*15);
+      box(g,xx+dx,yy+dy,i%4===0?2:1,1,i%2?rim+"74":"#563a4426");
     }
     if(n>.96){
-      box(g,xx+9,yy+9,4,1,dark);
-      box(g,xx+12,yy+10,1,4,dark);
-      box(g,xx+12,yy+13,5,1,dark);
+      box(g,xx+9,yy+9,4,1,"#65484c87");
+      box(g,xx+12,yy+10,1,3,"#65484c87");
+      box(g,xx+12,yy+13,5,1,"#65484c59");
     }
     if(def.palette===5&&(y===3||y===8))box(g,xx,yy+16,16,1,"#b19b5566");
   });
@@ -468,7 +453,7 @@ function loadScene(def) {
     enemies:def.dogs.map(([x,y,dir],i)=>({...pos(x,y), home:pos(x,y), dir, hp:i%4===3&&level>=2?2:1, phase:i*.9, shot:.5+i%3*.16, search:0, retry:0, watch:1.05+i*.13, walk:0})),
     barrels:def.barrels.map(([x,y])=>({...pos(x,y),live:true})),
     bullets:[], explosions:[], particles:[],
-    left:def.dogs.length, cleared:false, notice:!inHouse&&level===0?4.8:0
+    left:def.dogs.length, cleared:false
   };
   $("overlay").hidden=true;
   $("home").hidden=true;
@@ -483,7 +468,7 @@ function loadScene(def) {
   $("touch-action").textContent=inHouse?"Действие":"Огонь";
   dodgeButton.hidden=inHouse;
   dodgeButton.disabled=false;
-  $("notice").innerHTML=world.notice?"<span>Стены закрывают обзор. Красные бочки взрываются.</span>":"";
+  $("notice").textContent="";
   arena.setAttribute("aria-label",inHouse?"Дом. Подойди к Снюсоеду и нажми E, чтобы поговорить.":"Вид сверху. WASD или стрелки — движение, мышь или пробел — огонь.");
   if(inHouse)updateHousePrompt();
   else syncHud();
@@ -491,7 +476,7 @@ function loadScene(def) {
   render();
 }
 function syncHud(){
-  $("objective").textContent=world.cleared?"К выходу":"Такс осталось: "+world.left;
+  $("objective").textContent=world.cleared?"К выходу":"Таксы: "+world.left;
   $("health").textContent="♥".repeat(world.player.hp)+"♡".repeat(3-world.player.hp);
   $("health").setAttribute("aria-label","Здоровье: "+world.player.hp+" из 3");
   const progress = deepestClear();
@@ -499,7 +484,7 @@ function syncHud(){
     const unlocked = weaponAvailable(i, progress);
     button.disabled = !unlocked;
     button.setAttribute("aria-pressed", String(unlocked && i === selected));
-    button.querySelector("span").textContent = unlocked ? weaponNames[i] : `${weaponNames[i]} · после ${weaponRequirements[i]}`;
+    button.querySelector("span").textContent = weaponNames[i];
     button.title = unlocked ? weaponNames[i] : `${weaponNames[i]} откроется после уровня ${weaponRequirements[i]}`;
   });
 }
@@ -638,7 +623,7 @@ function moveActor(a,dx,dy) {
   if(!blocked(a.x+dx,a.y))a.x+=dx;
   if(!blocked(a.x,a.y+dy))a.y+=dy;
   const d=length(a.x-oldX,a.y-oldY);
-  if(d>.001)a.walk+=d;
+  if(d>.001){a.walk+=d;a.stepFrameUntil=world.time+.11;}
   return d;
 }
 function enemyTick(e,dt){
@@ -769,9 +754,10 @@ function tick(dt){
     v.x+=v.vx*dt; v.y+=v.vy*dt; v.vx*=.93;v.vy*=.93;
     return (v.life-=dt)>0;
   });
-  if(world.notice>0&&(world.notice-=dt)<=0)$("notice").innerHTML="";
   if(mode==="play"&&world.cleared&&length(p.x-world.exit.x,p.y-world.exit.y)<12)finishLevel();
 }
+
+function walkFrame(actor){return actor.stepFrameUntil>world.time?1+Math.floor(actor.walk/5)%2:0;}
 
 function render() {
   const g=ctx, p=world.player;
@@ -793,9 +779,9 @@ function render() {
   }
   if(world.resident){
     const npc=world.resident;
-    if(p.y<npc.y)sprite(g,p.x,p.y,p.dir,true,1,Math.floor(p.walk/5)%2,null);
+    if(p.y<npc.y)sprite(g,p.x,p.y,p.dir,true,1,walkFrame(p),null);
     residentArt(g,npc);
-    if(p.y>=npc.y)sprite(g,p.x,p.y,p.dir,true,1,Math.floor(p.walk/5)%2,null);
+    if(p.y>=npc.y)sprite(g,p.x,p.y,p.dir,true,1,walkFrame(p),null);
     if(houseTarget()==="resident")box(g,npc.x-2,npc.y-43,5,3,"#f1d98c");
     return;
   }
@@ -818,7 +804,7 @@ function render() {
       g.beginPath();g.moveTo(e.x,e.y);g.lineTo(e.x+dx*reach,e.y+dy*reach);
       g.strokeStyle="#ef987a9c";g.lineWidth=1;g.stroke();
     }
-    poly(g,points,active?"#c998572a":"#bec38e19");
+    poly(g,points,active?"#e9b87929":"#f2d4b019");
   }
   for(const b of world.barrels){
     if(b.live)barrelArt(g,b.x,b.y);
@@ -826,15 +812,18 @@ function render() {
   }
   [...world.enemies.filter(e=>e.hp>0),p].sort((a,b)=>a.y-b.y).forEach(e=>{
     const hero=e===p;
-    const stride=Math.floor(e.walk/5)%2;
+    const stride=walkFrame(e);
     if(!hero || world.hurt===0 || Math.ceil(world.hurt*17)%2){
-      sprite(g,e.x,e.y,e.dir,hero,1,stride,hero?selected:0);
+      const aim=hero&&world.flash>0?world.flashAngle:
+        !hero&&e.warning>0?e.aim:e.dir*Math.PI/2;
+      sprite(g,e.x,e.y,facing(Math.cos(aim),Math.sin(aim)),hero,1,stride,hero?selected:1,false,aim);
     }
-    if(!hero && e.search>0)box(g,e.x-1,e.y-13,3,2,e.hit>0?"#ffeac4":"#ff8b6a");
+    if(!hero && e.search>0)box(g,e.x-1,e.y-26,3,2,e.hit>0?"#ffeac4":"#ff8b6a");
   });
   if(world.flash>0){
-    const x=p.x+Math.cos(world.flashAngle)*14,y=p.y+Math.sin(world.flashAngle)*14;
-    box(g,x-3,y-3,7,7,"#ff9b4e");box(g,x-1,y-1,3,3,"#fff0ba");
+    const reach=selected===0?19:25;
+    const x=p.x+Math.cos(world.flashAngle)*reach,y=p.y+Math.sin(world.flashAngle)*reach+2;
+    box(g,x-3,y-2,7,5,"#f0782e");box(g,x-2,y-3,5,7,"#ffae43");box(g,x-1,y-1,3,3,"#fff0af");
   }
   for(const b of world.bullets){
     if(b.grenade){
