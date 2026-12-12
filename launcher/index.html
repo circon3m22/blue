@@ -600,7 +600,7 @@ function go(n){
 }
 
 /* страница игры */
-let detailFocus,drawerFocus;
+let detailFocus,drawerFocus,detailPlayEpoch=0;
 function syncFocus(){
   const drawerOpen=root.classList.contains('drawer-open'), detailOpen=root.classList.contains('detail-open');
   q('.top').inert=drawerOpen;
@@ -702,6 +702,7 @@ function primaryDetailAction(){
   return play.disabled?q('#back'):play;
 }
 function openDetail(){
+  detailPlayEpoch++;
   globalThis.BlueSounds?.play('open');
   const g=G[i];
   detail.style.setProperty('--c',g.c);
@@ -730,6 +731,7 @@ function openDetail(){
   setTimeout(focusAction,calm?100:520);
 }
 function closeDetail(){
+  detailPlayEpoch++;
   globalThis.BlueSounds?.play('back');
   unmountOne();
   root.classList.remove('detail-open');
@@ -840,6 +842,9 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
   if(!user){openDrawer('acc');return}
   if(!hasAccess(id))return;
   const owner=user.id;
+  const epoch=action==='play'&&!fromContinue?detailPlayEpoch:null;
+  // Leaving the card cancels only the pending navigation, not a download.
+  const stillWanted=()=>epoch===null||epoch===detailPlayEpoch;
   installErrors.delete(id);
   launching.set(id,action);
   refreshLibrary();
@@ -847,7 +852,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
     if(action!=='play'&&navigator.onLine)await BluePlatform.checkForUpdates();
     const status=await BluePlatform.request('status',id);
     applyStatus(id,status);
-    if(user?.id!==owner||!hasAccess(id))return;
+    if(!stillWanted()||user?.id!==owner||!hasAccess(id))return;
     if(action==='play'){
       if(status.auraUpgradeRequired){revealContinueError(id,fromContinue);return;}
       if(!status.installed){
@@ -867,7 +872,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
         }catch{/* An unavailable renderer must never block launch. */}
         finally{clearTimeout(effectTimeout);}
       }
-      if(user?.id!==owner||!hasAccess(id))return;
+      if(!stillWanted()||user?.id!==owner||!hasAccess(id))return;
       last=id;
       try{localStorage.setItem('bluelauncher.lastGame.'+owner,id)}catch{}
       const params = !fromContinue && id === 'knopik-go' && new URLSearchParams(location.search);
@@ -886,7 +891,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
     }
     await downloadGame(id,action);
   }catch(error){
-    if(user?.id===owner){installErrors.set(id,{action,message:error.message});revealContinueError(id,fromContinue)}
+    if(stillWanted()&&user?.id===owner){installErrors.set(id,{action,message:error.message});revealContinueError(id,fromContinue)}
   }finally{launching.delete(id);refreshLibrary()}
 }
 play.onclick=()=>{const {id}=G[i];return launch(id,installed.has(id)?'play':'install',false,play)};

@@ -310,7 +310,7 @@ function launcherView({online=true, old=true, requiresUpdate=true, mandatory=fal
     installed:new Set(old?[id]:[]), updates:new Set(old&&requiresUpdate?[id]:[]),
     damagedPacks:new Set(),partialPacks:new Set(),removablePacks:new Set(),confirm:()=>true,
     profileChecked:new Set(),auraUpgradeRequired:new Set(mandatory?[id]:[]),installing:new Map(),checkingFiles:new Set(),installErrors:new Map(),launching:new Map(),
-    authReady:true, user:{id:'guest-test'},last:id,navigator,
+    authReady:true, user:{id:'guest-test'},last:id,navigator,detailPlayEpoch:0,
     root:{classList:{contains:()=>true}}, setArtwork(){}, localStorage:{setItem(){}},
     calm:false, matchMedia:()=>({matches:reduced}), BluePlayFX:effect&&{pulse:effect}, setTimeout,clearTimeout,
     refreshLibrary(){vm.runInContext('resetPlay();renderCont()', sandbox)},
@@ -341,6 +341,7 @@ function launcherView({online=true, old=true, requiresUpdate=true, mandatory=fal
   sandbox.refreshLibrary();
   return {q,actions,navigations,progressViews,fail:()=>{failInstall=true},setStatus:value=>{status=value},
     refreshStatus:()=>{sandbox.applyStatus(id,status);sandbox.refreshLibrary();},
+    leaveDetail:()=>{sandbox.detailPlayEpoch++;},
     switchAccountOnStatus:()=>{beforeStatus=()=>{sandbox.user={id:'someone-else'}}}};
 }
 
@@ -564,4 +565,21 @@ test('reloading a pinned game with a missing file opens the repair card instead 
   const current=await f.caches.open(prefix+'new');
   await current.delete(home+'games/blue-game/stable.js');
   assert.equal(await f.page('playing','playing-reloaded'),home+'?game=blue-game&repair=1');
+});
+
+test('leaving a game card cancels deferred Play even if the same card is reopened', async ()=>{
+  let begin, finish;
+  const started=new Promise(resolve=>{begin=resolve});
+  const effect=new Promise(resolve=>{finish=resolve});
+  const f=launcherView({effect:()=>{begin();return effect}});
+  const first=f.q('#play').onclick();
+  await started;
+  f.leaveDetail(); // Close.
+  f.leaveDetail(); // Reopen the same card.
+  finish();
+  await first;
+  assert.deepEqual(f.navigations,[]);
+  assert.equal(f.q('#play').disabled,false);
+  await f.q('#play').onclick();
+  assert.deepEqual(f.navigations,['./games/blue-game/']);
 });
