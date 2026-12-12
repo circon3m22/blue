@@ -1,9 +1,8 @@
 .one-panel{margin-top:24px;color:var(--text);min-width:0}
 .one-panel [hidden],.one-panel[hidden],#game-controls[hidden]{display:none!important}
-.one-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.one-head{padding-bottom:12px;border-bottom:1px solid var(--line)}
 .one-total{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
 .one-total output{padding:2px 8px;border-radius:20px;background:var(--surf2);color:#e1ebff;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.one-head select{min-height:40px;max-width:100%;padding:0 10px;border:1px solid var(--line);border-radius:11px;background:#172238;color:var(--text);font:500 13px var(--ui)}
 .one-panel p.one-note{margin-top:8px;color:#b8c5df;font-size:13px}
 .one-list{max-height:min(350px,42dvh);padding:4px 5px 2px 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8399c165 transparent}
 .one-list h3{display:flex;align-items:center;gap:8px;margin:12px 0 7px;font:600 13px var(--ui)}
@@ -19,5 +18,5 @@
 .one-award small{display:block;margin-top:3px;color:#becae1;font-size:11px;line-height:1.35}
 .one-guest{margin-top:12px}
 @media(max-width:760px){.one-list{max-height:none;padding-right:0;overflow:visible}.one-panel{margin-top:20px}}
-@media(max-width:365px){.one-head{gap:7px}.one-total{gap:5px;font-size:14px}.one-head select{padding-inline:7px}}
+@media(max-width:365px){.one-total{gap:5px;font-size:14px}}
 @media(max-width:580px){.one-awards{grid-template-columns:1fr}}

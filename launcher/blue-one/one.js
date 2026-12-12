@@ -28,12 +28,11 @@
   }
   function mount(panel,{client,owner,ready,signIn}){
     const $=name=>panel.querySelector('[data-one-'+name+']');
-    const filter=$('filter'),list=$('list'),listeners=new AbortController();
+    const list=$('list'),listeners=new AbortController();
     const opts={signal:listeners.signal};
     let storage;
     try{storage=window.localStorage}catch{}
     let account,sync,debounce,epoch=0;
-    filter.replaceChildren(new Option('Все игры',''),...games.map(id=>new Option(BlueOne.games[id].name,id)));
     function note(message=''){
       $('note').textContent=message;
       $('note').hidden=!message;
@@ -56,7 +55,6 @@
         });
         const count=awards.filter(award=>award.earned).length;
         totalOpen+=count;totalAwards+=awards.length;
-        if(filter.value&&filter.value!==id)continue;
         const section=element('section');
         const title=element('h3');
         const image=element('img');image.src='assets/library/'+id+'.webp';image.alt='';image.loading='lazy';
@@ -85,7 +83,6 @@
       draw(result?.records);
     }
     function schedule(){clearTimeout(debounce);debounce=setTimeout(refresh,150)}
-    filter.addEventListener('change',()=>{list.scrollTop=0;draw(sync?.snapshot())},opts);
     $('login').addEventListener('click',signIn,opts);
     addEventListener('storage',event=>{
       if(!event.key||event.key.startsWith('blue:save:')||event.key.startsWith(BlueOneCloud.prefix)||

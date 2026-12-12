@@ -343,7 +343,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <section id="one-panel" class="one-panel" style="--k:4" aria-label="Достижения" hidden>
         <div class="one-head" data-one-head hidden>
           <div class="one-total"><strong>Достижения</strong><output data-one-total aria-label="Открытые достижения"></output></div>
-          <select data-one-filter aria-label="Фильтр по игре"><option value="">Все игры</option></select>
         </div>
         <p data-one-note class="one-note" role="status" hidden></p>
         <div data-one-list class="one-list" aria-label="Список достижений" tabindex="0" hidden></div>
@@ -661,7 +660,6 @@ function renderCont(){
 function primaryDetailAction(){
   if(G[i].app){
     const panel=q('#one-panel');
-    if(!panel.querySelector('[data-one-head]').hidden)return panel.querySelector('[data-one-filter]');
     if(!panel.querySelector('[data-one-guest]').hidden)return panel.querySelector('[data-one-login]');
     return q('#back');
   }
