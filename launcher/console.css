@@ -60,3 +60,19 @@
  #profile-one,.profile-signout{font-size:13px;padding:0 8px}
  .settings-footer{padding-bottom:24px}
 }
+
+/* Only settings use the compact right rail. */
+#drawer:has(#p-set.on){inset:12px 12px 12px auto;margin:auto 0;width:min(404px,calc(100vw - 24px));height:max-content;max-height:calc(100dvh - 24px);padding:22px;border-radius:22px;gap:15px;transform:translateX(calc(100% + 24px));background:#0d1832ee}
+.drawer-open #drawer:has(#p-set.on){transform:none}
+#drawer:has(#p-set.on) .dh h3{font-size:22px}
+#drawer #p-set.on{display:flex;gap:12px;align-items:stretch}
+#p-set .system-nav{display:flex;gap:5px;padding:4px;overflow:auto;scrollbar-width:none}
+#p-set .system-link{justify-content:center;flex:1;min-height:39px;font-size:13px;padding:0 10px;border-radius:11px}
+#p-set .settings-group h4{display:none}
+#p-set .settings-switch{min-height:47px}
+#p-set .settings-switch strong,#p-set .settings-volume label,#p-set .settings-volume output{font-size:14px}
+#p-set .settings-footer{margin-top:14px;padding:0;gap:7px;flex-direction:column;align-items:flex-start}
+#p-set .settings-note{font-size:12px}
+#p-set .settings-reset{min-height:40px;font-size:13px}
+body:has(#p-set.on) .scrim{backdrop-filter:blur(5px);background:#04091675}
+@media(max-width:760px){.detail[data-one] .d-info>.one-panel{transition-property:opacity;transform:none}.detail[data-one] .d-wrap{align-items:flex-start}}

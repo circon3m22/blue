@@ -520,9 +520,17 @@ class MarginMechanism extends PrintMechanisms {
   beginEpilogue(){
     if(this.epilogueTime>=0)return;
     this.epilogueTime=0;
-    document.querySelector('#skip-ending')?.classList?.remove('hidden');
     document.querySelector('main')?.classList?.add('ending');
-    sound.play('lastPage');
+    const illustratedEnding=()=>{
+      document.querySelector('#skip-ending')?.classList?.remove('hidden');
+      sound.play('lastPage');
+    };
+    if(!window.OttiskCinema){illustratedEnding();return;}
+    sound.silence();
+    OttiskCinema.show('finale',()=>this.finishEpilogue(),()=>{
+      illustratedEnding();
+      requestFrame();
+    });
   }
   advanceEpilogue(seconds){
     if(this.epilogueFinished)return;

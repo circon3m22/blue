@@ -699,6 +699,7 @@ function frame(time){
   prev=time;
   while(lag>=stepTime){update();lag-=stepTime;}
   if(flowing)advanceFlow(seconds);
+  if(window.OttiskCinema?.active)return;
   if(mechanisms?.epilogueTime>=0)mechanisms.advanceEpilogue(seconds);
   sound.rolling(flowTime===null?(Math.abs(weight.speed)+Math.abs(spool?.speed||0)*.35)/150:0);
   if(!solved)sound.score?.(playUI?.cue);

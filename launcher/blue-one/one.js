@@ -25,6 +25,12 @@
       $('note').hidden=!message;
     }
     const art=award=>{
+      if(!award.earned){
+        const lock=element('span','one-unrevealed');
+        lock.setAttribute('aria-hidden','true');
+        lock.innerHTML=icons.locked;
+        return lock;
+      }
       const img=element('img');
       img.alt='';
       img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(BlueOneArt[award.key]);
@@ -55,9 +61,9 @@
         button.setAttribute('aria-label',[name,a.title,a.description,...(account?[a.earned?'Открыто':'Не открыто']:[])].join('. '));
         const mark=element('span','one-mark'),badge=element('i');
         mark.setAttribute('aria-hidden','true');
-        badge.innerHTML=a.earned?icons.earned:icons.locked;
+        badge.innerHTML=icons.earned;
         mark.append(art(a));
-        if(account)mark.append(badge);
+        if(a.earned)mark.append(badge);
         button.append(mark,element('strong',null,a.title),element('small',null,selected?a.description:name));
         button.onclick=()=>inspect(a);
         item.append(button);return item;
@@ -111,7 +117,13 @@
     }
     $('close').onclick=dismiss;
     view.onclick=e=>{if(e.target===view)dismiss();};
-    view.onclose=()=>{window.BlueSounds?.play('back');buttons().find(b=>b.dataset.award===preview)?.focus({preventScroll:true})};
+    view.onclose=()=>{
+      if(view.open)return;
+      window.BlueSounds?.play('back');
+      $('preview').replaceChildren();
+      buttons().find(b=>b.dataset.award===preview)?.focus({preventScroll:true});
+      preview=null;
+    };
     function move(dx,dy){
       const active=document.activeElement;
       const navItems=Array.from(nav.children),filters=navItems.indexOf(active);
@@ -172,7 +184,7 @@
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()},opts);
     void refresh();
     return {refresh,move,dismiss,activate,destroy(){
-      view.onclose=null;dismiss();nav.replaceChildren();listeners.abort();clearTimeout(debounce);sync?.stop();
+      view.onclose=null;dismiss();$('preview').replaceChildren();nav.replaceChildren();listeners.abort();clearTimeout(debounce);sync?.stop();
       list.replaceChildren();list.hidden=$('head').hidden=$('guest').hidden=true;note();
     }};
   }

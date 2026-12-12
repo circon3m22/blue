@@ -202,23 +202,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .d-cover{--cw:150px}
 }
 
-/* BLUE ONE on mobile: one scroll container, no animated long content layer.
-   Mobile WebKit can lose text/background paints in tall transitioning layers. */
-@media(max-width:760px){
-  #detail[data-one]{inset:0;display:block;padding:90px 4vw max(32px,env(safe-area-inset-bottom));overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;transition:none}
-  .detail[data-one]::before{display:none}
-  #detail[data-one] .back{position:fixed;top:24px;margin:0}
-  .detail[data-one] .d-wrap{display:block;width:100%;margin:0 auto}
-  .detail[data-one] .d-cover{margin-bottom:24px}
-  .detail[data-one] .d-info{display:block;width:100%;min-width:0}
-  .detail-open .detail[data-one] .d-cover,
-  .detail-open .detail[data-one] .d-info>*{opacity:1;transform:none;transition:none}
-  .detail[data-one] .one-list{max-height:none;overflow:visible}
-  #detail[data-one] .one-panel{height:auto;position:relative}
-  #detail[data-one] .one-body{flex:none}
-  .detail-open:has(#detail[data-one]) .top{background:#0b1730}
-}
-
 .library-stats{font-size:13px!important;color:var(--muted);margin-top:5px!important;font-variant-numeric:tabular-nums}
 .profile-identity{display:flex;align-items:center;gap:12px;min-width:0}
 .profile-identity b{font-size:19px;line-height:1.2;overflow-wrap:anywhere}
@@ -361,7 +344,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       </div>
       <section id="one-panel" class="one-panel" style="--k:4" aria-label="Достижения" hidden>
         <div class="one-head" data-one-head hidden>
-          <div><small>BLUE ONE</small><h2>Достижения</h2></div>
+          <h3>Достижения</h3>
           <div data-one-total class="one-total">
             <output data-one-count aria-label="Открытые достижения"></output>
             <progress data-one-meter aria-label="Прогресс достижений"></progress>

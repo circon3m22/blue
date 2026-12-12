@@ -23,7 +23,7 @@ function createPlayUI({onWake,onSuspend,onReplay,onSound,isReady}){
   finish.classList.add('paper-dialog');
   if(levelNumber!==16)finish.querySelector('.completion-actions').insertAdjacentHTML('beforeend','<a href="index.html" target="_top">Меню</a>');
   let status='',inkLevel=0;
-  const blocked=()=>!isReady()||panel.open||finish.open||document.hidden;
+  const blocked=()=>!isReady()||panel.open||finish.open||document.hidden||Boolean(window.OttiskCinema?.active);
   const gesture=paperGesture(room,{
     blocked:()=>blocked()||flowTime!==null||solved,
     start:onSound,

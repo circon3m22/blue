@@ -128,6 +128,7 @@ window.addEventListener('pointermove',e=>{
 function refresh(){
   const p=campaignProgress(),ch=chapters[p.unlocked],end=p.completed.length===chapters.length;
   const start=$('start');
+  $('ending').hidden=!p.completed.includes(16);
 
   start.href=end?chapters[0].url:ch.url;
   $('exit').href=window.BLUE_PLATFORM_HOME||'../../';
@@ -161,14 +162,9 @@ for(const [id,key,on,initial] of [['effects','muted','0','0'],['music','music','
   el.checked=readPreference(key,initial)===on;
   el.onchange=()=>writePreference(key,el.checked?on:on==='1'?'0':'1');
 }
-const film=$('film'),cinema=$('cinema');
-function fullscreen(){
-  if(document.fullscreenEnabled&&!document.fullscreenElement)
-    document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
-}
 function enterLevel(url){
   if($('ottisk-stage'))return;
-  if(!document.fullscreenElement)fullscreen();
+  OttiskCinema.fullscreen();
   if($('book').open)$('book').close();
   if($('settings').open)$('settings').close();
   // Keep the fullscreen document alive between sheets, including after the film.
@@ -186,39 +182,13 @@ $('list').addEventListener('click',e=>{
   if(!a||e.ctrlKey||e.metaKey||e.shiftKey)return;
   e.preventDefault();enterLevel(a.href);
 });
-let duration=90,firstRun=false,splashTimer;
-function soundLabel(){
-  $('voice').textContent=film.muted?'Включить звук':'Выключить звук';
+let splashTimer;
+function showFilm(name){
+  OttiskCinema.show(name);
+  OttiskCinema.fullscreen();
 }
-function showFilm(n=90){
-  duration=n;
-  $('error').textContent='';
-  $('switch').hidden=firstRun;
-  $('switch').textContent=n===90?'Версия 1:00':'Версия 1:30';
-  if(!cinema.open)cinema.showModal();
-  film.src='media/motion/opening-'+n+'.mp4';
-  film.muted=readPreference('muted','0')==='1';
-  soundLabel();
-  film.play().catch(async()=>{
-    if(!cinema.open||!film.paused)return;
-    film.muted=true;soundLabel();
-    try{await film.play();}catch{film.controls=true;}
-  });
-}
-function finish(){
-  if(!cinema.open)return;
-  film.pause();cinema.close();
-  if(firstRun)writePreference('opening-v2','1');
-  firstRun=false;
-}
-film.onended=finish;
-film.onerror=()=>{if(cinema.open)$('error').textContent='Видео недоступно';};
-film.onclick=()=>film.paused?film.play().catch(()=>{}):film.pause();
-$('voice').onclick=()=>{film.muted=!film.muted;soundLabel();if(film.paused)film.play().catch(()=>{});};
-$('films').onclick=()=>showFilm();
-$('switch').onclick=()=>showFilm(duration===90?60:90);
-$('skip').onclick=finish;
-cinema.oncancel=e=>{e.preventDefault();finish();};
+$('films').onclick=()=>showFilm('prologue');
+$('ending').onclick=()=>showFilm('finale');
 $('start').onclick=e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey)return;
   e.preventDefault();enterLevel($('start').href);
@@ -229,13 +199,14 @@ function stock(){
   paper.width=innerWidth;paper.height=innerHeight;
   g.fillStyle=g.createPattern(paperStock,'repeat');g.fillRect(0,0,paper.width,paper.height);
 }
-function prologue(){
+function prologue(event){
   clearTimeout(splashTimer);
   if(!splash.open)return;
-  splash.close();showFilm();
+  splash.close();
+  OttiskCinema.show('prologue',()=>writePreference('opening-v3','1'),()=>{});
+  if(event?.type==='click')OttiskCinema.fullscreen();
 }
-if(readPreference('opening-v2','0')!=='1'){
-  firstRun=true;
+if(readPreference('opening-v3','0')!=='1'){
   splash.showModal();stock();
   splashTimer=setTimeout(prologue,2300);
   splash.onclick=prologue;
