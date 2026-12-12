@@ -47,7 +47,7 @@ export function DungeonInteractiveProps({level}:{level:AdventureLevel}){
   </>;
 }
 
-export function DungeonEffectsArtwork(){const quality=useGraphicsQuality(),minimal=quality==="low"||quality==="medium";return <g aria-hidden="true">
+export function DungeonEffectsArtwork(){const quality=useGraphicsQuality(),minimal=quality==="low";return <g aria-hidden="true">
   {Array.from({length:12},(_,i)=><g key={`arc-${i}`} data-dungeon-arc={i} display="none"><path data-arc-outer="" fill="none" stroke="#88c9d1" strokeWidth="7" opacity=".6"/><path data-arc-inner="" fill="none" stroke="#fff1d1" strokeWidth="2"/></g>)}
   {Array.from({length:36},(_,i)=><g key={i} data-dungeon-effect={i} display="none">
     {!minimal&&<g data-fx-smoke="" display="none"><path d="M-33-29h22v-13h24v11h23v18h12v27H31v17H10v9H-14V28h-24V10h-10v-22h15Z" fill="#283342"/><path d="M-23-21h17v-10h16v8h15V-7h11V11H18v10H-5v-7h-24V-6h6Z" fill="#67707a" opacity=".8"/></g>}

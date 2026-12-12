@@ -5,7 +5,7 @@ export type FpsPosition='bottom'|'top';
  * player-facing High preset selects that complete pipeline. */
 export const GRAPHICS_QUALITIES=[
  {id:'low',title:'Низкая',tag:'Скорость',detail:'Минимум деталей и эффектов. Максимальная скорость.'},
- {id:'medium',title:'Средняя',tag:'Баланс',detail:'Чёткая пиксельная графика и лёгкие эффекты.'},
+ {id:'medium',title:'Средняя',tag:'Баланс',detail:'Полная детализация окружения и предметов, без объёмного света и отражений.'},
  {id:'ultra',title:'Высокая',tag:'Максимум',detail:'Объёмный свет, туман, отражения и полная детализация.'},
 ] as const;
 export type GraphicsPreset=typeof GRAPHICS_QUALITIES[number]['id'];
@@ -23,14 +23,12 @@ export function graphicsModes(quality:GraphicsQuality){
 }
 export const VISUAL_PROFILES={
  low:{detail:0,particles:.15,lighting:false,premium:false,runnerDistance:330,pixelRatio:.65},
- medium:{detail:1,particles:.25,lighting:false,premium:false,runnerDistance:440,pixelRatio:1},
+ medium:{detail:4,particles:1,lighting:false,premium:false,runnerDistance:650,pixelRatio:1},
  high:{detail:2,particles:1,lighting:true,premium:false,runnerDistance:600,pixelRatio:3},
  'very-high':{detail:3,particles:1,lighting:true,premium:true,runnerDistance:600,pixelRatio:3.5},
  ultra:{detail:4,particles:1,lighting:true,premium:true,runnerDistance:650,pixelRatio:4},
 } as const;
 let current:GraphicsQuality='medium';
-let requested:GraphicsQuality='medium';
-const qualityCaps=new Map<symbol,'medium'|'low'>();
 let fpsLimit:30|45|60|120=60;
 export const getVisualFpsLimit=()=>fpsLimit;
 export function setVisualFpsLimit(value:30|45|60|120){fpsLimit=value===30||value===45||value===120?value:60;}
@@ -38,21 +36,10 @@ const listeners=new Set<()=>void>();
 export const getGraphicsQuality=()=>current;
 export const getVisualProfile=()=>VISUAL_PROFILES[current];
 export const subscribeGraphicsQuality=(change:()=>void)=>{listeners.add(change);return()=>{listeners.delete(change);};};
-function publishGraphicsQuality(){
- let next=requested;
- for(const cap of qualityCaps.values()){
-  if(cap==='low')next='low';
-  else if(next!=='low')next='medium';
- }
-
+/** Only an explicit preference change may change the graphics preset. */
+export function setGraphicsQuality(value:GraphicsQuality){
+ const next=sanitizeGraphicsQuality(value);
  if(typeof document!=='undefined')document.documentElement.dataset.knopikGraphics=next;
  if(next===current)return;
  current=next;for(const change of listeners)change();
-}
-
-/** A temporary scene budget never writes the user's saved preference. */
-export function setGraphicsQuality(value:GraphicsQuality){requested=sanitizeGraphicsQuality(value);publishGraphicsQuality();}
-export function setSceneQualityCap(owner:symbol,cap:'medium'|'low'|null){
- if(cap===null)qualityCaps.delete(owner);else qualityCaps.set(owner,cap);
- publishGraphicsQuality();
 }

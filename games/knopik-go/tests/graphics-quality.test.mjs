@@ -34,7 +34,7 @@ test('low emits substantially fewer actual world nodes; High selects full Ultra 
   if(quality==='ultra')for(const html of [apartment,dungeon,street]){assert.ok(html.includes('data-ultra-haze-patch'));assert.ok(html.includes('source-bound-2'));}
  }
  for(const scene of ['apartment','dungeon','street']){assert.ok(counts.low[scene]<counts.medium[scene],JSON.stringify(counts));assert.ok(counts.ultra[scene]>counts.medium[scene]);}
- assert.ok(counts.medium.dungeon<counts.ultra.dungeon*.9);
+ assert.ok(counts.medium.dungeon<counts.ultra.dungeon);
  }finally{setGraphicsQuality('medium');}
 });
 test('every tier retains gate/hazard pools and world collision geometry',()=>{
@@ -68,3 +68,13 @@ test('Run changes only presentation and reuses its very-high shadow pool across 
   resetSvgMetrics();for(let i=0;i<5;i++)renderer.render(engine);assert.equal(svgMetrics.created,0,'no per-frame shadow allocation');
  }finally{globalThis.document=previous;setGraphicsQuality('medium');}
 });
+
+ test('medium keeps full environment and combat art without Ultra lighting',()=>{
+ try{
+ const renderDungeon=quality=>{setGraphicsQuality(quality);return render(h(AdventureScene,{area:'sewer',level:8}));};
+ const low=renderDungeon('low'),medium=renderDungeon('medium'),high=renderDungeon('ultra');
+ for(const marker of ['data-fx-smoke','data-fx-debris','data-room-title']){assert.ok(medium.includes(marker),marker);assert.ok(high.includes(marker),marker);assert.ok(!low.includes(marker),marker);}
+ assert.ok(!medium.includes('source-bound-2'));assert.ok(!medium.includes('data-ultra-haze-patch'));
+ assert.equal(VISUAL_PROFILES.medium.detail,VISUAL_PROFILES.ultra.detail);assert.equal(VISUAL_PROFILES.medium.lighting,false);
+ }finally{setGraphicsQuality('medium');}
+ });

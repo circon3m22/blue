@@ -5,7 +5,7 @@ import type {StreetPalette} from './neighborhood-props';
 export function CityGroundVignettes({p}:{p:StreetPalette}){
  const detail=getVisualProfile().detail;if(detail===0)return null;
  return <g data-city-vignettes="">
-  {p.night&&detail>=3&&NEIGHBORHOOD_BUILDINGS.map(o=>{const x=o.x+o.w!/2,y=o.y;return <g key={o.id} data-city-door-light={o.id} data-ground-chunk="" data-x={x-70} data-y={y} data-w="140" data-h="60" transform={`translate(${x} ${y})`}>
+  {p.night&&getVisualProfile().lighting&&detail>=3&&NEIGHBORHOOD_BUILDINGS.map(o=>{const x=o.x+o.w!/2,y=o.y;return <g key={o.id} data-city-door-light={o.id} data-ground-chunk="" data-x={x-70} data-y={y} data-w="140" data-h="60" transform={`translate(${x} ${y})`}>
    <path d="M-32 0h64v12h12v14h13v17h13v12H-70V43h13V26h13V12h12Z" fill="#f1d2a6" opacity=".035"/><path d="M-25 1h50v12h10v14h12v13H-47V27h12V13h10Z" fill="#f4d9b0" opacity=".055"/><path d="M-21 2h42v13h9v10h-60V15h9Z" fill="#ffe4bb" opacity=".065"/>
   </g>;})}
 

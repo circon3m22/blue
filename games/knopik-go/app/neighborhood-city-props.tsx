@@ -1,3 +1,4 @@
+import {getVisualProfile} from './graphics-quality';
 import type {NeighborhoodObject} from './neighborhood-map';
 import type {StreetPalette} from './neighborhood-props';
 import {NEIGHBORHOOD_LAMPS} from './neighborhood-map';
@@ -32,7 +33,7 @@ export function CityBuilding({object:o,p,detail}:{object:NeighborhoodObject;p:St
  for(let row=0;row<3;row++)for(let col=0;col<3;col++){
   if(row===2&&col===1)continue;windows++;
   const x=Math.round(26+col*(w-104)/2),y=-328+row*107,ww=52,wh=66,k=cityWindowKey(seed,row,col),lit=p.night&&k%5!==0;
-  if(detail===4&&lit)windowGlows.push({x:x+ww/2,y:y+wh/2});
+  if(detail===4&&lit&&getVisualProfile().lighting)windowGlows.push({x:x+ww/2,y:y+wh/2});
   a.layer(10);a.box(shadow,x-6,y-5,ww+13,wh+14);a.layer(11);a.box(stone,x-3,y-3,ww+6,wh+6);a.layer(12);a.box(p.ink,x,y,ww,wh);
   a.layer(13);a.box(lit?['#edc58b','#dfaf7f','#f4d9a7'][k%3]:p.night?'#354f66':'#92b8ba',x+3,y+3,ww-6,wh-6);
   if(detail>0){a.layer(14);const curtain=lit?'#c39276':p.night?'#66778a':'#d9d0b5',gap=4+k%5;a.box(curtain,x+3,y+3,gap,wh-7);a.box(curtain,x+ww-gap-4,y+3,gap+1,wh-7);a.layer(15);a.box(lit?'#fff0c3':p.night?'#879caa':'#d8ece3',x+5,y+5,ww-10,2);a.box(lit?'#ffe3b0':'#c0d8d2',x+12,y+9,2,15);}
@@ -91,10 +92,10 @@ export function CityTree({p,variant=0,detail,position}:{p:StreetPalette;variant?
   b.layer(6);for(let i=0;i<9;i++){const yy=-h+10+i*9,limit=widthAt(yy),xx=Math.max(-limit+3,Math.min(limit-17,-30+i*13%47));b.add(p.night?'#799785':'#b7c798',`M${xx} ${yy}h9v-2h5v4h-5v3h-9Z`);}
   b.layer(7);for(let i=0;i<6;i++){const yy=-h+58+i*10,xx=widthAt(yy)-19;b.add(p.night?'#263e43':'#426a58',`M${xx} ${yy}h10v4h-3v5h-10v-4h3Z`);}
  }
- const lamp=detail===4&&p.night&&position?NEIGHBORHOOD_LAMPS.reduce<typeof NEIGHBORHOOD_LAMPS[number]|undefined>((best,l)=>Math.hypot(l.x-position.x,l.y-position.y)<220&&(!best||Math.hypot(l.x-position.x,l.y-position.y)<Math.hypot(best.x-position.x,best.y-position.y))?l:best,undefined):undefined;
+ const lamp=detail===4&&getVisualProfile().lighting&&p.night&&position?NEIGHBORHOOD_LAMPS.reduce<typeof NEIGHBORHOOD_LAMPS[number]|undefined>((best,l)=>Math.hypot(l.x-position.x,l.y-position.y)<220&&(!best||Math.hypot(l.x-position.x,l.y-position.y)<Math.hypot(best.x-position.x,best.y-position.y))?l:best,undefined):undefined;
  const side=lamp&&position&&lamp.x>position.x?1:-1;
  const rim=(direction:number)=>[1,2,3,4].map(i=>{const xx=direction>0?widths[i]-10:-widths[i]+5,yy=-h+levels[i]+2;return `M${xx} ${yy}h5v${Math.max(3,levels[i+1]-levels[i]-5)}h-5Z`;}).join('');
- return <g data-city-material="tree" data-tree-style={v}>{a.art()}<g data-tree-crown="">{b.art()}{detail===4&&<path data-ultra-foliage-sky="radiant-4" d={rim(-1)} fill={p.night?'#9ec6d3':'#e0dba7'} opacity={p.night?'.23':'.35'}/>}{lamp&&position&&<g data-ultra-lamp-receiver={lamp.id} opacity={((1-Math.hypot(lamp.x-position.x,lamp.y-position.y)/220)*.7).toFixed(3)}><path d={rim(side)} fill="#ffd08e"/><path d={`M${side<0?-25:17} ${-h+48}h9v3h-9Zm${side<0?-11:5} 21h10v2h-10Z`} fill="#ffe7a9"/></g>}</g></g>;
+ return <g data-city-material="tree" data-tree-style={v}>{a.art()}<g data-tree-crown="">{b.art()}{detail===4&&getVisualProfile().lighting&&<path data-ultra-foliage-sky="radiant-4" d={rim(-1)} fill={p.night?'#9ec6d3':'#e0dba7'} opacity={p.night?'.23':'.35'}/>}{lamp&&position&&<g data-ultra-lamp-receiver={lamp.id} opacity={((1-Math.hypot(lamp.x-position.x,lamp.y-position.y)/220)*.7).toFixed(3)}><path d={rim(side)} fill="#ffd08e"/><path d={`M${side<0?-25:17} ${-h+48}h9v3h-9Zm${side<0?-11:5} 21h10v2h-10Z`} fill="#ffe7a9"/></g>}</g></g>;
 }
 export function CityLamp({p,variant=0,detail}:{p:StreetPalette;variant?:number;detail:number}){
  const a=paint(),short=variant===2,h=short?55:164;

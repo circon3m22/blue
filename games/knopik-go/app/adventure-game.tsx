@@ -6,7 +6,6 @@ import {refreshControlBackdrops} from "./game-control-backdrop";
 import {ignoreGameKey} from "./game-input-guard";
 import {useGraphicsQuality} from "./use-graphics-quality";
 import {graphicsModes} from "./graphics-quality";
-import {useDungeonFrameBudget} from "./use-dungeon-frame-budget";
 import type { KnopikEquipment } from "./knopik-equipment";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { GameModal } from "./game-modal";
@@ -71,7 +70,6 @@ export function AdventureGame(props: Props) {
   const [menuZone,setMenuZone]=useState(Math.max(1,Math.min(7,Math.floor(props.completedLevel/5)+1)));
   const weaponsRef=useRef<HTMLDivElement>(null);
   const [view, setView] = useState<AdventureView>(() => new AdventureEngine(props.checkpoint, silentEvents, { shield: props.shieldActive, immortal: props.immortal, completedLevel: props.completedLevel, weaponTier: props.weaponTier,endlessProgress:props.endlessProgress,claimedIngredients:props.claimedIngredients }).view());
-  const frameBudget=useDungeonFrameBudget(view.area==="sewer",desktop);
   const layout=useMemo(()=>view.arcade?generateArcadeDungeon(view.arcadeSeed,view.arcadeSegment):view.endlessFloor?generateEndlessDungeon(view.endlessSeed,view.endlessFloor):adventureLevel(view.level),[view.arcade,view.arcadeSeed,view.arcadeSegment,view.endlessFloor,view.endlessSeed,view.level]);
   useEffect(() => { propsRef.current = props; }, [props]);
   useEffect(()=>{mapOpenRef.current=mapOpen;},[mapOpen]);
@@ -151,15 +149,13 @@ export function AdventureGame(props: Props) {
           renderer.paint(engine);refreshControlBackdrops(svg);cooldowns.paint(engine,attackButton.current,energyButton.current);
           lastPaintPhase=engine.phase;lastPaintRevision=engine.viewRevision;lastEquipment=engine.equipment;
           runnerFramePainted(now,performance.now()-before);
-          if(engine.area==="sewer"&&engine.phase==="playing")frameBudget.current.sample(now,propsRef.current.fpsLimit??60);else frameBudget.current.reset();
         }
       }
-      if(engine.phase!=="playing"||preferencesRef.current||propsRef.current.suspended)frameBudget.current.reset();
       previous = now;
     };
-    const stopFrames=startVisibleFrameLoop(tick,()=>{previous=0;paintLimiter.reset();frameBudget.current.reset();});
+    const stopFrames=startVisibleFrameLoop(tick,()=>{previous=0;paintLimiter.reset();});
     return () => { stopFrames(); renderer.dispose();observer.disconnect(); motion.removeEventListener("change", changeMotion); runnerFrameRateActive(false,frameRateOwner); };
-  }, [view.area, view.level, view.endlessSeed,view.arcadeSegment, props.theme,graphicsQuality,desktop,pcUltra,frameBudget]);
+  }, [view.area, view.level, view.endlessSeed,view.arcadeSegment, props.theme,graphicsQuality,desktop,pcUltra]);
   useEffect(() => { if (view.phase !== "playing") clearInput(); }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const movement = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);

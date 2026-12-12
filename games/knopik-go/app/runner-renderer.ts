@@ -292,8 +292,8 @@ export class RunnerRenderer {
       this.paintQuads(path,...(index%3===0?[[x-8,x+8,z,z+1.2],[x-5,x-3,z+1.3,z+2],[x+3,x+5,z+1.3,z+2]]:[[x-2,x+2,z,z+2.5],[x+2,x+9,z+2,z+2.5]]) as [number,number,number,number][]);
     }
     for(let i=0;i<this.reflections.length;i++){
-      const node=this.reflections[i];setRunnerAttribute(node,"opacity",profile.detail===4?String(.05+atmosphere.night*.13+atmosphere.rain*.12):"0");
-      if(profile.detail!==4)continue;
+      const node=this.reflections[i];setRunnerAttribute(node,"opacity",profile.lighting&&profile.detail===4?String(.05+atmosphere.night*.13+atmosphere.rain*.12):"0");
+      if(!profile.lighting||profile.detail!==4)continue;
       const z=12+i*13-engine.distance%13,x=(i%2?1:-1)*(65+i%3*8);
       this.paintQuads(node,[x-10,x+8,z,z+1.5],[x-6,x+5,z+2,z+2.6]);
       setRunnerAttribute(node,"fill",i%3===0?"#f0d7a2":"#9cd8ec");

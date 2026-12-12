@@ -18,7 +18,7 @@ export function GraphicsQualityPreview({quality}:{quality:GraphicsPreset}){
   <path d="M119 46h32v25h-32Z" fill="#253c41"/><path d="M121 48h28v20h-28Z" fill="#9b8b61"/><path d="M121 48h28v4h-28Z" fill="#c4b88b"/>
   {!low&&<path d="M125 52h2v14h-2Zm17 0h2v14h-2Zm-15 7h15v2h-15Z" fill="#6f694c"/>}
   <path d="M117 16h28v8h-28Z" fill="#213640"/><path d="M120 18h22v3h-22Z" fill="#e9ddaa"/>
-  {high&&<><path d="M121 21h20v1h-20ZM12 29h3v73h-3Zm39 72h35v1H51Zm54-23h15v1h-15Zm30 20h20v1h-20Z" fill="#bdceaf" opacity=".55"/><path d="M10 104h26v1H10Zm44-23h10v1H54Zm62 17h9v1h-9Z" fill="#a0c2bd" opacity=".5"/></>}
+  {!low&&<><path d="M121 21h20v1h-20ZM12 29h3v73h-3Zm39 72h35v1H51Zm54-23h15v1h-15Zm30 20h20v1h-20Z" fill="#bdceaf" opacity=".55"/><path d="M10 104h26v1H10Zm44-23h10v1H54Zm62 17h9v1h-9Z" fill="#a0c2bd" opacity=".5"/></>}
   <g transform="translate(83 101) scale(.4)">
    <path d="M-26-3h52v6h-52Z" fill="#22353b" opacity=".5"/><path d="M-25-52h-12v7h-8v18h8v8h17v-7h-13v-10h9Z" fill="#eee0bd"/>
    <path d="M-18-30h13V0h-18v-7h5Zm25 0h13v23h6v7H7Z" fill="#715439"/><path d="M-15-27h7v22h-12v-2h5Zm25 0h7v20h6v2H10Z" fill="#e4cfac"/>

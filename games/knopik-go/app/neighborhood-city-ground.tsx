@@ -23,7 +23,7 @@ export function CityEastTerrain({p,prefix}:{p:StreetPalette;prefix:string}){
 export function CityGroundMaterials({p}:{p:StreetPalette}){
  const detail=getVisualProfile().detail;if(detail<2)return null;
  const size=400,rows=4,columns=12;
- return <g data-city-material-pass="" data-premium-world={detail>=3?'street':undefined} data-ultra-world={detail===4?'street':undefined}>{Array.from({length:rows*columns},(_,index)=>{
+ return <g data-city-material-pass="" data-premium-world={detail>=3?'street':undefined} data-ultra-world={detail===4&&getVisualProfile().lighting?'street':undefined}>{Array.from({length:rows*columns},(_,index)=>{
   const x=index%columns*size,y=180+Math.floor(index/columns)*size,light:string[]=[],dark:string[]=[],leaves:string[]=[],shadows:string[]=[];
   let left=x,right=x+size;
   for(let i=0;i<(detail===4?95:detail===3?50:25);i++){
@@ -41,18 +41,18 @@ export function CityGroundMaterials({p}:{p:StreetPalette}){
    else if(o.kind==='house')shadows.push(`M${o.x+6} ${o.y-3}h${o.w!-12}v8h20v8h18v8H${o.x+34}v-8h-14v-8H${o.x+6}Z`);
   }
   return <g key={index} data-ground-chunk="" data-material-chunk={index} data-x={left} data-y={y} data-w={right-left} data-h={size}>
-   <path d={shadows.join('')} fill={p.shadow} opacity={detail===4?'0':p.night?'.22':'.18'}/><path d={light.join('')} fill={p.trim} opacity=".55"/><path d={dark.join('')} fill={p.wood} opacity=".18"/><path d={leaves.join('')} fill={p.leafLight} opacity=".65"/>
+   <path d={shadows.join('')} fill={p.shadow} opacity={detail===4&&getVisualProfile().lighting?'0':p.night?'.22':'.18'}/><path d={light.join('')} fill={p.trim} opacity=".55"/><path d={dark.join('')} fill={p.wood} opacity=".18"/><path d={leaves.join('')} fill={p.leafLight} opacity=".65"/>
   </g>;
  })}</g>;
 }
 export function CityStreetLighting({p,prefix}:{p:StreetPalette;prefix:string}){
- const detail=getVisualProfile().detail;if(detail===4)return <><UltraCityLighting p={p} prefix={prefix}/><UltraRiverRadiance p={p} prefix={prefix}/></>;
+ const profile=getVisualProfile(),detail=profile.detail;if(detail===4&&profile.lighting)return <><UltraCityLighting p={p} prefix={prefix}/><UltraRiverRadiance p={p} prefix={prefix}/></>;
  if(!p.night||detail===0)return null;
  return <g data-ground-lights=""><defs><radialGradient id={`${prefix}-city-lamp`}><stop stopColor="#ffe4ac" stopOpacity={detail>=3?'.33':'.23'}/><stop offset=".48" stopColor="#efc581" stopOpacity=".12"/><stop offset="1" stopColor="#efc581" stopOpacity="0"/></radialGradient></defs>
   {NEIGHBORHOOD_LAMPS.map(l=><g key={l.id} data-ground-chunk="" data-x={l.x-155} data-y={l.y-110} data-w="310" data-h="245">
-   <g data-lamp-glow={l.id}><ellipse cx={l.x} cy={l.y-18} rx="150" ry="94" fill={`url(#${prefix}-city-lamp)`}/>{detail>=3&&<><path d={`M${l.x-9} ${l.y-110}h18v24h7v24h8v24h10v20h15v13h-80v-13h15v-20h10v-24h7Z`} fill="#ffe9b8" opacity=".07"/><path d={`M${l.x-28} ${l.y+16}h56v1h-56Zm9 5h38v1h-38Z`} fill="#f6d6a4" opacity=".4"/></>}</g>
+   <g data-lamp-glow={l.id}><ellipse cx={l.x} cy={l.y-18} rx="150" ry="94" fill={`url(#${prefix}-city-lamp)`}/>{profile.lighting&&detail>=3&&<><path d={`M${l.x-9} ${l.y-110}h18v24h7v24h8v24h10v20h15v13h-80v-13h15v-20h10v-24h7Z`} fill="#ffe9b8" opacity=".07"/><path d={`M${l.x-28} ${l.y+16}h56v1h-56Zm9 5h38v1h-38Z`} fill="#f6d6a4" opacity=".4"/></>}</g>
   </g>)}
   <path d="M385 570h50l42 92H344Z" fill="#f0d39a" opacity=".14"/>
-  {detail>=3&&<g data-city-river-reflections="">{[650,1150,1750,2150,2820,3250,3650,4220,4700].map((x,i)=><g key={x} data-ground-chunk="" data-x={x-80} data-y="1720" data-w="160" data-h="200"><path d={Array.from({length:9},(_,n)=>{const w=12+(n*7+i*3)%40;return `M${x-Math.floor(w/2)+(n%3-1)*4} ${1725+n*9}h${w}v${n%3===0?2:1}h-${w}Z`;}).join('')} fill="#dec79d" opacity=".28"/></g>)}</g>}
+  {profile.lighting&&detail>=3&&<g data-city-river-reflections="">{[650,1150,1750,2150,2820,3250,3650,4220,4700].map((x,i)=><g key={x} data-ground-chunk="" data-x={x-80} data-y="1720" data-w="160" data-h="200"><path d={Array.from({length:9},(_,n)=>{const w=12+(n*7+i*3)%40;return `M${x-Math.floor(w/2)+(n%3-1)*4} ${1725+n*9}h${w}v${n%3===0?2:1}h-${w}Z`;}).join('')} fill="#dec79d" opacity=".28"/></g>)}</g>}
  </g>;
 }

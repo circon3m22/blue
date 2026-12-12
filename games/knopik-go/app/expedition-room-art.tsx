@@ -3,15 +3,15 @@ import type {GraphicsQuality} from './graphics-quality';
 /** Static material runs, not animated objects or invisible collision bodies.
  * Five room uses and seven materials share a bounded number of paint nodes. */
 export function ExpeditionRoomArt({level,room,quality}:{level:AdventureLevel;room:number;quality:GraphicsQuality}){
- const r=level.rooms[room],p=level.palette,role=(level.id+room*3)%5,low=quality==='low',medium=quality==='medium',detail=quality==='ultra'?16:quality==='very-high'?12:8;
+ const r=level.rooms[room],p=level.palette,role=(level.id+room*3)%5,low=quality==='low',detail=quality==='ultra'||quality==='medium'?16:quality==='very-high'?12:8;
  const edge=(n:number)=>n%2?r.x+r.w-43:r.x+33;
  const floor=`M${r.x+37} ${r.y+r.h-41}h${r.w-74}v3h-${r.w-74}ZM${r.x+r.w/2-28} ${r.y+r.h-55}h56v3h-56Z`;
  const inlays=role===0?`M${r.x+42} ${r.y+190}h${r.w-84}v2h-${r.w-84}ZM${r.x+42} ${r.y+r.h-100}h${r.w-84}v2h-${r.w-84}Z`:role===1?`M${r.x+210} ${r.y+80}h4v70h-4ZM${r.x+r.w-214} ${r.y+r.h-150}h4v70h-4Z`:role===2?`M${r.x+42} ${r.y+75}h64v3h-61v65h-3ZM${r.x+r.w-106} ${r.y+r.h-78}h61v-65h3v68h-64Z`:role===3?`M${r.x+42} ${r.y+r.h-102}h96v5h-96ZM${r.x+r.w-138} ${r.y+96}h96v5h-96Z`:`M${r.x+r.w/2-98} ${r.y+82}h196v3h-196ZM${r.x+r.w/2-98} ${r.y+r.h-84}h196v3h-196Z`;
  let material='',glints='',objects='',trim='';
- if(!low&&!medium)for(let i=0;i<detail;i++){
+ if(!low)for(let i=0;i<detail;i++){
   const x=edge(i)+(i%3-1)*5,y=r.y+90+Math.floor(i/2)*(r.h-170)/Math.ceil(detail/2);
   material+=level.zone===1?`M${x} ${y}h18v4h-18Zm6 6h24v3h-24Z`:level.zone===2?`M${x} ${y}h8v22h-8Zm-3 7h14v4h-14Z`:level.zone===3?`M${x} ${y}h20v10h-20Zm3 12h14v3h-14Z`:level.zone===4?`M${x} ${y}h22v3h-22Zm9 7h17v2h-17Z`:level.zone===5?`M${x} ${y}h4v20h15v3h-19Zm8 5h12v2h-12Z`:level.zone===6?`M${x} ${y}h9v4h9v5h-18Zm4 11h16v3h-16Z`:`M${x} ${y}h22v4h-22Zm4 7h14v8h-14Z`;
-  if(quality==='ultra'||quality==='very-high')glints+=`M${x+2} ${y+1}h10v1h-10Zm2 3h4v1h-4Z`;
+  if(quality==='ultra'||quality==='medium'||quality==='very-high')glints+=`M${x+2} ${y+1}h10v1h-10Zm2 3h4v1h-4Z`;
  }
  if(!low)for(let n=0;n<3;n++){
   const x=Math.round(r.x+72+n*(r.w-144)/2),y=r.y+r.h-25;
