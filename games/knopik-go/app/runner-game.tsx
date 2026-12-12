@@ -168,7 +168,7 @@ export function RunnerGame(props: Props) {
       // on 144Hz screens and could skip the final frame when a phase changed.
       if ((advanced||propsRef.current.fpsLimit===120) && (budget.due(now,propsRef.current.fpsLimit??60) || !["intro", "running", "caught"].includes(engine.phase))) {
         const began = performance.now(); const painted=paintEngine(propsRef.current.fpsLimit===120?interpolation.view(engine,accumulator*60):engine); const cost=performance.now()-began;
-        if(painted!==false){budget.painted(now,cost);runnerFramePainted(now,cost);}
+        if(painted!==false)runnerFramePainted(now,cost);
       }
       if (now - hudTime > 100) { hud(); hudTime = now; }
       if (["intro", "running", "caught"].includes(engine.phase)) frame = requestAnimationFrame(tick);
