@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
   appendVisualParticle,
   shouldEmitFeedback,
@@ -51,4 +52,16 @@ test("bounded particle pool does not mutate previous React state", () => {
   assert.deepEqual(old, [{ id: 1 }, { id: 2 }, { id: 3 }]);
   assert.deepEqual(next, [{ id: 2 }, { id: 3 }, { id: 4 }]);
   assert.deepEqual(appendVisualParticle(old, { id: 4 }, 1), [{ id: 4 }]);
+});
+
+
+test("pause both decorative shield layers only when covered or backgrounded", () => {
+  const css = readFileSync(new URL("../app/mobile-performance.css", import.meta.url), "utf8");
+  const shieldRule = css.split("/* The opaque case screen")[1];
+  assert.ok(shieldRule);
+  const scope = ':is(html[data-knopik-visible="false"] .game-shell, .game-shell:has(> .case-opening)) ';
+  assert.ok(shieldRule.includes(scope + ".vita-shield-ring,"));
+  assert.ok(shieldRule.includes(scope + ".dog-button.has-vita-shield::before {"));
+  assert.match(shieldRule, /animation-play-state: paused !important/);
+  assert.doesNotMatch(shieldRule, /animation:\s*none|display:\s*none/);
 });

@@ -91,3 +91,11 @@ html[data-knopik-visible="false"] .risk-ear-arrow,
 html[data-knopik-visible="false"] .quick-buy-ready {
   animation-play-state: paused !important;
 }
+
+
+/* The opaque case screen covers the portrait completely. Freeze the shield
+ * only when covered or backgrounded; keep its original look and animation. */
+:is(html[data-knopik-visible="false"] .game-shell, .game-shell:has(> .case-opening)) .vita-shield-ring,
+:is(html[data-knopik-visible="false"] .game-shell, .game-shell:has(> .case-opening)) .dog-button.has-vita-shield::before {
+  animation-play-state: paused !important;
+}
