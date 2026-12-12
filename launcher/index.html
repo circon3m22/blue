@@ -118,9 +118,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 
 /* боковая панель: настройки и аккаунт */
 .scrim{position:fixed;inset:0;z-index:19;background:rgba(4,8,20,.55);opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
-.drawer{position:fixed;z-index:20;top:12px;right:12px;bottom:12px;width:min(400px,calc(100vw - 24px));border-radius:26px;background:rgba(20,20,20,.36);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid var(--line);overflow:hidden;transform:translateX(calc(100% + 24px));visibility:hidden;transition:transform .6s var(--ease),visibility 0s .6s}
-.drawer-content{height:100%;padding:24px;display:flex;flex-direction:column;gap:22px;overflow:auto}
-.drawer-content>.dh,.drawer-content>.panel{flex:none}
+.drawer{position:fixed;z-index:20;top:12px;right:12px;bottom:12px;width:min(400px,calc(100vw - 24px));border-radius:26px;background:rgba(16,26,52,.92);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border:1px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:22px;overflow:auto;transform:translateX(calc(100% + 24px));visibility:hidden;transition:transform .6s var(--ease),visibility 0s .6s}
 .drawer-open .drawer{transform:none;visibility:visible;transition-delay:0s}
 .drawer-open .scrim{opacity:1;visibility:visible;transition-delay:0s}
 .dh{display:flex;justify-content:space-between;align-items:center}
@@ -132,7 +130,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .row small{color:var(--muted);font-size:13px}
 .sw{position:relative;flex:none;width:46px;height:28px;border-radius:20px;background:rgba(170,195,255,.2);transition:background .3s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .4s var(--ease)}
-.sw[aria-checked=true]{background:rgba(255,255,255,.24)}
+.sw[aria-checked=true]{background:var(--blue)}
 .sw[aria-checked=true]::after{transform:translateX(18px)}
 .me{display:flex;align-items:center;gap:16px;margin-bottom:8px}
 .account-avatar{width:68px;height:68px;border-radius:22px;object-fit:cover;border:1px solid var(--line)}
@@ -236,28 +234,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 @media(prefers-reduced-motion:reduce){.aura-shade,.aura-world,.aura-readout,#aura-close{transition:none!important;transform:none!important;filter:none!important}}
 @media(max-width:520px){.aura-balance{padding:0 3px;gap:3px}.aura-balance img{width:30px;height:30px}.aura-balance strong{font-size:16px}}
 
-/* Liquid Glass follows the shape of the existing controls. */
-button[data-glass-host],summary[data-glass-host]{
-  background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.24);box-shadow:none;
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
-}
-button[data-glass-host]:hover,summary[data-glass-host]:hover{
-  background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.42);
-}
-.ib[data-glass-host],#aura-close[data-glass-host]{border-radius:50%}
-:is(.aura-balance,.pill,.play)[data-glass-host]{border-radius:999px}
-.cont[data-glass-host]{border-radius:24px}
-.tile[data-glass-host]{border-radius:26px;backdrop-filter:none;-webkit-backdrop-filter:none}
-.tile[data-glass-host] .card{inset:2px;border-radius:24px}
-.dots button,.sw{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.dots button.on[data-glass-ready]::after{content:"";position:absolute;inset:2px 3px;border-radius:inherit;background:#f1f6ff;pointer-events:none}
-.sw[aria-checked=true][data-glass-ready]::before{content:"";position:absolute;inset:1px;border-radius:inherit;background:#ffffff24;pointer-events:none}
-#drawer .row,#drawer .membership,#drawer input:not([type=range]){background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18)}
-.membership summary[data-glass-host]{border-radius:19px}
-#drawer .membership-status{color:#f3f5fa}
-#drawer .membership-body li{background:#ffffff12}
-#drawer input[type=range]{accent-color:#e9e9e9}
-#aura-close[data-glass-host]{background:#ffffff16}
 </style>
 </head>
 <body>
@@ -269,17 +245,17 @@ button[data-glass-host]:hover,summary[data-glass-host]:hover{
     Blue Launcher
   </div>
   <div class="tools">
-    <button class="aura-balance" id="bAura" data-glass-host type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">0</strong></button>
-    <button class="ib" id="bSet" data-glass-host aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
-    <button class="ib ava" id="bAcc" data-glass-host aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
+    <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.svg" alt=""><strong id="aura-total">0</strong></button>
+    <button class="ib" id="bSet" aria-label="Настройки" title="Настройки"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+    <button class="ib ava" id="bAcc" aria-label="Профиль" title="Профиль"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button>
   </div>
 </header>
 
 <main id="main">
   <div class="rail">
-    <button class="ib nav prev" id="prev" data-glass-host aria-label="Предыдущая игра"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+    <button class="ib nav prev" id="prev" aria-label="Предыдущая игра"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
     <div class="stage" id="stage"></div>
-    <button class="ib nav next" id="next" data-glass-host aria-label="Следующая игра"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button class="ib nav next" id="next" aria-label="Следующая игра"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
   <div class="info">
     <div id="cap"><h1 id="nm"></h1><p id="tag"></p><p id="library-stats" class="library-stats"></p></div>
@@ -287,12 +263,12 @@ button[data-glass-host]:hover,summary[data-glass-host]:hover{
   </div>
 </main>
 
-<button class="cont" id="cont" data-glass-host aria-label="Продолжить игру" hidden><span class="cv" id="cCover"><img class="cover-art" id="cArt" alt="" hidden><span class="mono" id="cMono"></span></span><span><small>Продолжить</small><b id="cName"></b></span><svg class="i f" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+<button class="cont" id="cont" aria-label="Продолжить игру" hidden><span class="cv" id="cCover"><img class="cover-art" id="cArt" alt="" hidden><span class="mono" id="cMono"></span></span><span><small>Продолжить</small><b id="cName"></b></span><svg class="i f" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg></button>
 
 <div class="keys" id="keys"><span><kbd>←</kbd><kbd>→</kbd>Выбор</span><span><kbd>Enter</kbd>Открыть</span><span><kbd>Esc</kbd>Назад</span></div>
 
 <section class="detail" id="detail" aria-label="Игра" inert>
-  <button class="pill back" id="back" data-glass-host><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Библиотека</button>
+  <button class="pill back" id="back"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Библиотека</button>
   <div class="d-wrap">
     <div class="cv d-cover"><img class="cover-art" id="dArt" alt="" hidden><span class="mono" id="dMono"></span></div>
     <div class="d-info">
@@ -304,7 +280,7 @@ button[data-glass-host]:hover,summary[data-glass-host]:hover{
         <div><small>Наиграно</small><b id="mTime">0 мин</b></div>
       </div>
       <div style="--k:4">
-        <button class="play" id="play" data-glass-host>
+        <button class="play" id="play">
           <svg class="i f i-play" viewBox="0 0 24 24" stroke-width="2"><path d="M8 5.5v13l11-6.5z"/></svg>
           <span id="lbl">Играть</span>
           <progress class="install-progress" id="install-progress" max="100" value="0" aria-hidden="true" hidden></progress>
@@ -316,38 +292,36 @@ button[data-glass-host]:hover,summary[data-glass-host]:hover{
 </section>
 
 <div class="scrim" id="scrim"></div>
-<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" inert data-glass-host>
-  <div class="drawer-content" id="drawer-content">
-    <div class="dh"><h3 id="dTitle"></h3><button class="ib" id="dClose" data-glass-host aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-    <div class="panel" id="p-set">
-      <div class="row"><div><b>Анимации</b><small>Плавные переходы в интерфейсе</small></div><button class="sw" data-glass-host role="switch" data-k="anim" aria-label="Анимации"></button></div>
-      <div class="row"><div><b>Подсветка фона</b><small>Цвет выбранной игры на фоне</small></div><button class="sw" data-glass-host role="switch" data-k="glow" aria-label="Подсветка фона"></button></div>
-      <div class="row"><div><b>Звуки интерфейса</b><small>Тихий щелчок при выборе игры</small></div><button class="sw" data-glass-host role="switch" data-k="snd" aria-label="Звуки интерфейса"></button></div>
-      <div class="row"><div><b>Фоновая музыка</b><small>Digital Rain — Masquerade</small></div><button class="sw" data-glass-host role="switch" data-k="music" aria-label="Фоновая музыка"></button></div>
-      <div class="music-controls"><label for="music-volume">Громкость музыки</label><input id="music-volume" type="range" min="0" max="100" step="1" value="18"><p id="music-feedback" role="status"></p></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" inert>
+  <div class="dh"><h3 id="dTitle"></h3><button class="ib" id="dClose" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="panel" id="p-set">
+    <div class="row"><div><b>Анимации</b><small>Плавные переходы в интерфейсе</small></div><button class="sw" role="switch" data-k="anim" aria-label="Анимации"></button></div>
+    <div class="row"><div><b>Подсветка фона</b><small>Цвет выбранной игры на фоне</small></div><button class="sw" role="switch" data-k="glow" aria-label="Подсветка фона"></button></div>
+    <div class="row"><div><b>Звуки интерфейса</b><small>Тихий щелчок при выборе игры</small></div><button class="sw" role="switch" data-k="snd" aria-label="Звуки интерфейса"></button></div>
+    <div class="row"><div><b>Фоновая музыка</b><small>Digital Rain — Masquerade</small></div><button class="sw" role="switch" data-k="music" aria-label="Фоновая музыка"></button></div>
+    <div class="music-controls"><label for="music-volume">Громкость музыки</label><input id="music-volume" type="range" min="0" max="100" step="1" value="18"><p id="music-feedback" role="status"></p></div>
+  </div>
+  <div class="panel" id="p-acc">
+    <form class="account-form" id="account-form">
+      <label>Логин<input id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
+      <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+      <button class="pill" id="sign-in" type="submit">Войти</button>
+    </form>
+    <div class="account-profile" id="account-profile" hidden>
+      <div class="me"><img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="68" height="68" hidden><div><b id="profile-name"></b><small>Профиль Blue Launcher</small></div></div>
+      <div class="playtime-profile" id="playtime-profile"></div>
+      <button class="pill" id="sign-out" type="button">Выйти из аккаунта</button>
     </div>
-    <div class="panel" id="p-acc">
-      <form class="account-form" id="account-form">
-        <label>Логин<input id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
-        <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required></label>
-        <button class="pill" id="sign-in" data-glass-host type="submit">Войти</button>
-      </form>
-      <div class="account-profile" id="account-profile" hidden>
-        <div class="me"><img class="account-avatar" id="profile-avatar" src="assets/library/proclick.jpg" alt="" width="68" height="68" hidden><div><b id="profile-name"></b><small>Профиль Blue Launcher</small></div></div>
-        <div class="playtime-profile" id="playtime-profile"></div>
-        <button class="pill" id="sign-out" data-glass-host type="button">Выйти из аккаунта</button>
+    <p class="account-feedback" id="account-feedback" role="status"></p>
+    <details class="membership" data-plan="pass">
+      <summary>
+        <img src="assets/library/blue-pass.png" alt="" width="60" height="60" decoding="async">
+        <span><strong>BLUE PASS</strong><small class="membership-status">Активирован</small></span>
+      </summary>
+      <div class="membership-body">
+        <ul><li>Knopik Tap</li><li>Knopik GO</li><li>Irbis Game</li><li>Оттиск</li><li>Blue Game</li></ul>
       </div>
-      <p class="account-feedback" id="account-feedback" role="status"></p>
-      <details class="membership" data-plan="pass">
-        <summary data-glass-host>
-          <img src="assets/library/blue-pass.png" alt="" width="60" height="60" decoding="async">
-          <span><strong>BLUE PASS</strong><small class="membership-status">Активирован</small></span>
-        </summary>
-        <div class="membership-body">
-          <ul><li>Knopik Tap</li><li>Knopik GO</li><li>Irbis Game</li><li>Оттиск</li><li>Blue Game</li></ul>
-        </div>
-      </details>
-    </div>
+    </details>
   </div>
 </aside>
 
@@ -355,10 +329,9 @@ button[data-glass-host]:hover,summary[data-glass-host]:hover{
 <script src="auth-config.js"></script>
 <script src="supabase.js"></script>
 <script src="platform.js"></script>
-<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" data-glass-host class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong></div></dialog>
+<dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">0</strong></div></dialog>
 <script src="music.js"></script>
 <script src="aura.js"></script>
-<script defer src="launcher-glass.js"></script>
 <script>
 const G=[
  {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.png',wallpaper:'knopik-tap-wallpaper.png',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапы, ультратап и сейф',d:'Нажимай на Кнопика или удерживай кнопку, чтобы зарядить ультратап. Переводи монеты в сейф, выполняй задания и открывай предметы и мини-игры.'},
@@ -381,9 +354,9 @@ const installing=new Map(),installed=new Set(),updates=new Set(),installErrors=n
 const artworkPath=g=>'assets/library/'+g.art;
 stage.innerHTML=G.map((g,k)=>{
   const image=g.art?`<img class="cover-art" src="${artworkPath(g)}" alt="" decoding="async">`:'';
-  return `<button class="tile" data-glass-host type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}"><span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
+  return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}"><span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
 }).join('');
-dots.innerHTML=G.map(g=>`<button data-glass-host aria-label="${g.n}"></button>`).join('');
+dots.innerHTML=G.map(g=>`<button aria-label="${g.n}"></button>`).join('');
 const tiles=[...stage.children];
 
 function layout(){
@@ -612,7 +585,7 @@ q('#back').onclick=closeDetail;
 function openDrawer(k){
   q('#p-set').classList.toggle('on',k==='set');q('#p-acc').classList.toggle('on',k==='acc');
   q('#dTitle').textContent={set:'Настройки',acc:'Профиль'}[k];
-  q('#drawer-content').scrollTop=0;
+  q('#drawer').scrollTop=0;
   drawerFocus=document.activeElement;
   root.classList.add('drawer-open');
   syncFocus();
