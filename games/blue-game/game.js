@@ -48,7 +48,7 @@ function pixelSprite(g, rows, ink, x, y, s, mirror=false) {
 }
 const CHARACTER_W = 34, CHARACTER_H = 36;
 const characters = new Image();
-characters.addEventListener("load",()=>{ posterArt(); if(mode==="play")render(); });
+characters.addEventListener("load",()=>{ if(mode==="play")render(); });
 characters.src = "art/characters.png";
 
 const gunFrames = new Map();
@@ -222,75 +222,6 @@ function titleArt(){
 }
 function noise(x,y) {
   return ((Math.imul(x+431,374761393)^Math.imul(y+31,668265263))>>>0)%997/997;
-}
-function posterArt() {
-  const g=$("art").getContext("2d");
-  box(g,0,0,320,184,"#1b2533");
-  for(let y=0;y<184;y+=2)for(let x=0;x<320;x+=2){
-    const n=noise(x,y);
-    if(n>.7)box(g,x,y,1,1,x>150?"#2d3741":"#25303b");
-    else if(n<.08)box(g,x,y,1,1,"#151e29");
-  }
-  // Pavement, the loading dock and its cast shadow.
-  poly(g,[[169,69],[308,56],[320,73],[320,184],[97,184]],"#3a413e");
-  poly(g,[[215,69],[308,57],[320,74],[320,110],[175,128]],"#2c3537");
-  for(let y=81;y<184;y+=9){
-    const left=165-(y-81)*.63;
-    box(g,left,y,320-left,1,"#2c3536");
-    for(let x=Math.ceil(left/16)*16;x<320;x+=16){
-      const offset=(y%2)*8;
-      if(x+offset>=320)continue;
-      box(g,x+offset,y,1,9,"#313737");
-      if(noise(x,y)>.4)box(g,x+offset+3,y+3,4,1,"#4c4d43");
-    }
-  }
-  for(const [x,y,w] of [[152,151,23],[275,148,19],[285,176,26],[183,176,31],[207,112,17]]){
-    box(g,x,y,w,1,"#615c48");
-    box(g,x+5,y+1,w-7,1,"#505044");
-  }
-  poly(g,[[186,24],[319,24],[319,72],[167,87],[167,37]],"#4c514d");
-  poly(g,[[166,32],[184,21],[320,18],[320,27],[186,31],[166,42]],"#252d34");
-  poly(g,[[167,38],[185,30],[185,78],[167,87]],"#343e40");
-  for(let y=34;y<74;y+=7){
-    const end=319-(y>65?(y-65)*4:0);
-    box(g,186,y,end-186,1,"#343c3e");
-    box(g,186,y+1,end-186,1,"#626358");
-    for(let x=186+(y%2)*7;x<end;x+=14)box(g,x,y,1,6,"#343c3e");
-  }
-  box(g,213,34,63,45,"#272f36");
-  box(g,216,36,57,43,"#181f2a");
-  box(g,220,38,49,39,"#4e585a");
-  for(let y=40;y<75;y+=5){
-    box(g,221,y,47,1,"#333e46");
-    box(g,221,y+1,47,1,"#68716c");
-  }
-  box(g,218,76,53,3,"#a18e62");
-  box(g,219,33,51,2,"#838174");
-  box(g,238,30,11,3,"#c7aa67");
-  box(g,240,31,7,1,"#f1cb83");
-  box(g,278,37,4,39,"#202a33");
-  box(g,279,37,1,36,"#9f774b");
-  box(g,289,38,14,9,"#a79765");
-  box(g,290,39,12,7,"#655c46");
-  for(let x=292;x<301;x+=3)box(g,x,41,1,3,"#d9b866");
-  for(const [x,y] of [[291,79],[301,85],[278,88],[192,91],[306,154],[168,161]])barrelArt(g,x,y);
-  poly(g,[[207,78],[266,78],[290,153],[165,163]],"#ada17720");
-  poly(g,[[214,83],[262,83],[271,141],[179,150]],"#c0ad7b13");
-  // The cover uses the same hand-drawn sprites as the actual game.
-  sprite(g,285,112,2,false,2,0,1);
-  sprite(g,284,159,2,false,2);
-  sprite(g,167,119,0,false,2,0,0,true);
-  sprite(g,227,144,3,true,2,0,1,false,-2.36);
-  const flash=[[242,167],[247,164],[251,168],[249,170],[251,174],[246,172],[242,175]];
-  poly(g,flash,"#e69950");
-  box(g,244,167,5,3,"#eed68d");
-  for(const [x,y,w] of [[252,176,3],[255,179,2],[178,136,3],[190,140,4],[199,142,2],[270,97,2]]){
-    box(g,x,y,w,1,"#d29755");
-  }
-  poly(g,[[0,169],[99,169],[115,184],[0,184]],"#222c35");
-  box(g,0,169,99,1,"#39454a");
-  box(g,0,180,320,4,"#151c25");
-  for(let x=0;x<320;x+=8)if(noise(x,181)>.35)box(g,x,181,4,1,"#21292e");
 }
 let world, mode="menu", level=0, selected=0, action, frameTime=0;
 let mouse=null, pointerHeld=false, sound=true, audio;
@@ -1090,7 +1021,7 @@ function setupTouchControls(){
   });
 }
 function setup(){
-  titleArt(); posterArt();
+  titleArt();
   MAPS.forEach((map,i)=>{
     const b=document.createElement("button"),num=document.createElement("span");
     num.textContent=String(i+1).padStart(2,"0");
