@@ -51,3 +51,75 @@
   .save-flight i { animation-duration: 160ms; animation-delay: 0ms !important; }
   .save-flight strong { animation-duration: 200ms; }
 }
+
+/* The wallet exchange is a shop action, not a product-grid button. */
+.shop-sheet > .tap-aura-exchange {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 8px;
+  border: 1px solid #dcd1ee;
+  border-radius: 14px;
+  background: #f5effc;
+  color: #38244d;
+}
+
+.tap-aura-balance {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-inline: 4px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tap-aura-balance > span { color: #695178; font-size: 11px; font-weight: 750; letter-spacing: .04em; }
+.tap-aura-balance > strong { font-size: 18px; }
+
+.tap-aura-exchange > .tap-aura-buy {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 46px;
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #673ba7;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.15;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tap-aura-buy .tap-aura-price {
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: #fff3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .tap-aura-exchange > .tap-aura-buy:hover:not(:disabled) { background: #572f92; }
+}
+
+.tap-aura-exchange > .tap-aura-buy:focus-visible { outline: 2px solid #673ba7; outline-offset: 2px; }
+.tap-aura-exchange > .tap-aura-buy:active:not(:disabled) { background: #48247f; }
+.tap-aura-exchange > .tap-aura-buy:disabled { border-color: #d6c6e4; background: #e6d9ef; color: #5b4868; cursor: default; }
+
+@media (max-width: 360px) {
+  .shop-sheet > .tap-aura-exchange { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .tap-aura-balance { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
+}

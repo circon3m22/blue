@@ -3681,10 +3681,18 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
               </div>
             </div>
 
-            {process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true"&&<div className="tap-aura-exchange" style={{display:"grid",gap:10,padding:12,margin:"0 0 12px",border:"1px solid currentColor",borderRadius:12}}>
-              <strong> AURA · {sharedAura.toLocaleString("ru-RU")}</strong>
-              <button type="button" className="shop-buy-button" style={{position:"relative",width:"100%",minHeight:44}} disabled={coins.walletCoins<1000} onClick={buyAura}>Купить 1 AURA · 1 000 KC</button>
-            </div>}
+            {process.env.NEXT_PUBLIC_BLUE_LAUNCHER === "true" && (
+              <div className="tap-aura-exchange">
+                <div className="tap-aura-balance">
+                  <span>AURA</span>
+                  <strong>{sharedAura.toLocaleString("ru-RU")}</strong>
+                </div>
+                <button type="button" className="tap-aura-buy" disabled={coins.walletCoins < 1000} onClick={buyAura}>
+                  <span>Купить 1 AURA</span>
+                  <span className="tap-aura-price">1 000 KC</span>
+                </button>
+              </div>
+            )}
             <div className="shop-categories" role="tablist" aria-label="Разделы магазина">
               <button
                 className={shopCategory === "food" ? "active" : ""}
