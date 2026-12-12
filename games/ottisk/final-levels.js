@@ -8,13 +8,8 @@ function drawRoller(x,y,width,depth,lift=0){
   const raised=y-lift;
   ctx.save();
   ctx.globalAlpha=.18;
-  oval(ctx,x+12,y+depth*.7,width*.53,depth*.6,'#473e3b');
   ctx.globalAlpha=1;
-  const finish=ctx.createLinearGradient(0,raised-depth,0,raised+depth);
-  finish.addColorStop(0,'#524b45');
-  finish.addColorStop(.27,'#ac9e85');
-  finish.addColorStop(.52,'#c3b397');
-  finish.addColorStop(1,'#5d5348');
+  const finish='#c2b596';
   ctx.fillStyle=finish;ctx.beginPath();
   ctx.roundRect(x-width/2,raised-depth,width,depth*2,depth*.6);ctx.fill();
   ctx.lineWidth=1;ctx.strokeStyle='rgba(69,61,51,.42)';
@@ -105,7 +100,7 @@ class LayerMechanism extends PrintMechanisms {
     }else{
       chapterTrace([topoLayout.underside.gate.points],this.topLoad>=topoLayout.cupRequired||this.latched?'#56857c':'#83999c',2);
       chapterContact(topoLayout.underLatch,this.latched,Number(this.latched),32);
-      ctx.save();ctx.filter='blur(9px)';
+      ctx.save();
       const friend=this.companion;
       oval(ctx,friend.x,friend.y,22,17,'rgba(56,68,67,.34)');
       ctx.restore();
@@ -113,7 +108,6 @@ class LayerMechanism extends PrintMechanisms {
     for(const hatch of topoLayout.hatches){
       if(heightMap.sample(hatch.x,hatch.y)>0)continue;
       const {x,y}=hatch;
-      oval(ctx,x+2,y+4,45,38,'rgba(33,52,48,.18)');
       oval(ctx,x,y,41,35,this.layer==='under'?'#d0dccc':'#618177');
       oval(ctx,x,y-1,32,26,this.layer==='under'?'#eceddb':'#263c35');
       ring(x,y,38,'#8ea193',1.7);ring(x,y,49,'rgba(91,121,109,.45)',1);
@@ -178,11 +172,6 @@ class FeedMechanism extends PrintMechanisms {
     const offset=sheetOffset();
     drawRoller(700,1120-offset,565,21,weight.seated?48:0);
     drawRoller(710,1890-offset,750,28,this.running?8:0);
-    const y=2350-offset;
-    const light=ctx.createLinearGradient(0,y-220,0,y+60);
-    light.addColorStop(0,'rgba(255,250,219,0)');
-    light.addColorStop(1,'rgba(255,253,224,.77)');
-    ctx.fillStyle=light;ctx.fillRect(-850,y-220,3200,280);
   }
 }
 
@@ -304,7 +293,6 @@ class FlushMechanism extends PrintMechanisms {
   }
 }
 
-
 class WhiteBandMechanism extends PrintMechanisms {
   constructor(){
     super();
@@ -369,9 +357,7 @@ class WhiteBandMechanism extends PrintMechanisms {
   drawOverlay(){
     const alpha=clamp((drop.y-1880)/530,0,.26);
     if(alpha<=0)return;
-    const g=ctx.createLinearGradient(1170,0,1520,0);
-    g.addColorStop(0,'rgba(96,73,60,0)');
-    g.addColorStop(1,'rgba(96,73,60,'+alpha+')');
+    const g='#72554217';
     ctx.save();
     ctx.fillStyle=g;
     ctx.beginPath();ctx.moveTo(1700,1940);
@@ -453,11 +439,6 @@ class MisprintMechanism extends PrintMechanisms {
   drawOverlay(){
     const lift=clamp(this.wakeTime/.9,0,1);
     drawRoller(660,1220,690,31,104*lift);
-    const shade=ctx.createLinearGradient(0,1110,0,1340);
-    shade.addColorStop(0,'rgba(60,34,48,0)');
-    shade.addColorStop(.47,'rgba(60,34,48,'+(.17-.13*lift)+')');
-    shade.addColorStop(1,'rgba(60,34,48,0)');
-    ctx.fillStyle=shade;ctx.fillRect(-850,1110,3300,230);
   }
 }
 
@@ -531,22 +512,10 @@ class MarginMechanism extends PrintMechanisms {
   drawExit(){
     const t=opening*opening*(3-2*opening);
     const size=8+30*t;
-    const glow=ctx.createRadialGradient(well.x,well.y,1,well.x,well.y,90);
-    glow.addColorStop(0,'rgba(255,253,232,.8)');
-    glow.addColorStop(1,'rgba(255,253,232,0)');
-    oval(ctx,well.x,well.y,90,79,glow);
     oval(ctx,well.x,well.y,43,37,'#afaa84');
     oval(ctx,well.x,well.y,39,33,'#ded5ad');
     oval(ctx,well.x,well.y,size,size*.85,'#fffdeb');
     for(let i=0;i<4;i++)ring(well.x,well.y,42+i*5,'rgba(142,130,80,'+(.37-i*.065)+')',1.2);
-  }
-  drawOverlay(){
-    const y=2370-clamp(this.feedTime/3.4,0,1)*415;
-    const sunlight=ctx.createLinearGradient(0,y-110,0,y+270);
-    sunlight.addColorStop(0,'rgba(255,250,216,0)');
-    sunlight.addColorStop(.28,'rgba(255,246,199,.26)');
-    sunlight.addColorStop(1,'rgba(255,253,237,.76)');
-    ctx.fillStyle=sunlight;ctx.fillRect(-850,y-110,3250,2100);
   }
   beginEpilogue(){
     if(this.epilogueTime>=0)return;

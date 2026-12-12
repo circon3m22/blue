@@ -1,80 +1,52 @@
 <!doctype html>
 <html lang="ru">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#161f21">
-<meta name="description" content="Оттиск — рисованная головоломка BLUE о живой капле чернил.">
+<meta name="theme-color" content="#f6edd6">
 <title>Оттиск · BLUE</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
-<body class="menu-page">
-<main class="menu">
-  <section class="menu-intro">
-    <div class="menu-title">
-      <h1>Оттиск</h1>
-      <p>Помогите капле выбраться из печатного станка.</p>
-    </div>
-    <nav class="menu-actions" aria-label="Главное меню">
-      <a id="start" class="primary-action" href="level1.html">Играть</a>
-      <button id="show-chapters" type="button">Главы</button>
-      <button id="show-settings" type="button" class="icon-button" aria-label="Настройки" title="Настройки">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-          <path d="M4 7h16M4 17h16"/>
-          <circle cx="9" cy="7" r="2.5" fill="#172124"/>
-          <circle cx="15" cy="17" r="2.5" fill="#172124"/>
-        </svg>
-      </button>
-      <a class="secondary-action launcher-exit" href="../../">В лаунчер</a>
-    </nav>
-    <p class="menu-progress" id="menu-progress"></p>
-  </section>
-  <figure class="menu-art">
-    <div id="menu-motion" class="ottisk-motion" aria-hidden="true"></div>
-  </figure>
-  <dialog id="prologue" class="paper-dialog prologue" aria-labelledby="prologue-title">
-    <div class="prologue-scene" aria-hidden="true">
-      <svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg">
-        <rect width="640" height="300" fill="#182a2d"/>
-        <path d="M0 64h640v90H0zM0 240h640v60H0z" fill="#263a3c"/>
-        <path d="M-20 240 90 170h515l55 70z" fill="#765445"/>
-        <path class="prologue-paper" d="M76 226l87-46h394l-45 46z" fill="#f2e6c6"/>
-        <path d="M0 36h640v29H0zM89 62h23v128H89zm439 0h23v128h-23z" fill="#465b5b"/>
-        <path d="M112 74h416v15H112z" fill="#9a795d"/>
-        <g class="prologue-roller">
-          <path d="M305 89h30v46h-30z" fill="#a17d62"/>
-          <rect x="226" y="126" width="188" height="52" rx="25" fill="#698281"/>
-          <path d="M245 137h147m-141 28h135" stroke="#b4a98d" stroke-width="5"/>
-          <circle cx="390" cy="152" r="24" fill="#3e5859"/><circle cx="390" cy="152" r="10" fill="#b58a67"/>
-        </g>
-        <g class="prologue-drop">
-          <ellipse cx="323" cy="218" rx="24" ry="6" fill="#78664e" opacity=".45"/>
-          <path d="M302 213c0-11 13-27 21-40 9 12 22 28 22 40 0 13-43 13-43 0z" fill="#203c47"/>
-          <circle class="prologue-eye" cx="326" cy="208" r="3" fill="#fbebbb"/>
-          <circle class="prologue-eye" cx="335" cy="208" r="3" fill="#fbebbb"/>
-        </g>
-      </svg>
-    </div>
-    <h2 id="prologue-title">Оттиск</h2>
-    <p>Печатник ушёл, оставив станок включённым. Когда ролик прошёл над листом, одна из капель открыла глаза.</p>
-    <div class="paper-controls"><a id="begin-campaign" class="primary-action" href="level1.html" autofocus>Начать игру</a><button type="button" class="close-dialog">Назад</button></div>
-  </dialog>
-  <dialog id="chapter-list" class="paper-dialog menu-dialog" aria-labelledby="chapters-title">
-    <div class="menu-dialog-title"><h2 id="chapters-title">Главы</h2><button class="close-dialog icon-button" type="button" aria-label="Закрыть">×</button></div>
-    <div id="chapter-groups"></div>
-  </dialog>
-  <dialog id="settings" class="paper-dialog menu-dialog" aria-labelledby="settings-title">
-    <div class="menu-dialog-title"><h2 id="settings-title">Настройки</h2><button class="close-dialog icon-button" type="button" aria-label="Закрыть">×</button></div>
-    <div class="settings-grid">
-      <label>Звуки <input id="audio-pref" type="checkbox"></label>
-      <label>Музыка <input id="music-pref" type="checkbox"></label>
-      <label>Меньше движения <input id="motion-pref" type="checkbox"></label>
-    </div>
-    <p class="menu-keys"><strong>Телефон</strong> Джойстик слева. Удерживайте «Чернила» справа, чтобы уменьшиться.</p>
-    <p class="menu-keys"><strong>Компьютер</strong> Курсор или стрелки для движения, ЛКМ или пробел для сброса чернил.</p>
-  </dialog>
+<link rel="stylesheet" href="press.css">
+</head>
+<body class="cover">
+<dialog id="splash"><canvas id="stock"></canvas><img src="blue-presents.svg" alt="BLUE PRESENTS"></dialog>
+<canvas id="paper" aria-hidden="true"></canvas>
+<canvas id="machine" width="1040" height="1040" aria-hidden="true"></canvas>
+<header class="top">
+  <button id="options" class="icon" title="Настройки" aria-label="Настройки"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
+</header>
+<main class="title">
+  <h1>Оттиск</h1>
+  <div class="actions">
+    <a class="primary" id="start" href="level1.html">Играть</a>
+    <a id="exit" href="../../" target="_top">Выйти</a>
+  </div>
 </main>
+<dialog id="settings">
+  <button class="icon close" aria-label="Закрыть">×</button>
+  <h2>Настройки</h2>
+  <label>Звук <input type="checkbox" id="effects"></label>
+  <label>Музыка <input type="checkbox" id="music"></label>
+  <label>Меньше движения <input type="checkbox" id="still"></label>
+  <div class="actions">
+    <button id="chapters">Главы</button>
+    <button id="films">Пролог</button>
+  </div>
+</dialog>
+<dialog id="book">
+  <button class="icon close" aria-label="Закрыть">×</button>
+  <h2>Главы</h2>
+  <div id="list"></div>
+</dialog>
+<dialog id="cinema">
+  <video id="film" playsinline preload="none"></video>
+  <div class="bar"><button id="switch"></button><button id="voice" aria-label="Звук"></button><button id="skip">Пропустить</button></div>
+  <p id="error" role="status"></p>
+</dialog>
 <script src="campaign.js"></script>
-<script src="motion.js"></script>
+<script src="paper.js"></script>
+<script src="terrain.js"></script>
+<script src="engraving.js"></script>
 <script src="menu.js"></script>
 </body>
 </html>

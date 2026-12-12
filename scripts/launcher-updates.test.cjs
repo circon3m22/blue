@@ -210,7 +210,7 @@ test('playtime tracks only focused visible gameplay, survives exit and uses per-
 });
 test('all catalog games have declared versions',()=>{
   const source=readFileSync(require('node:path').join(__dirname,'assemble-pages.mjs'),'utf8');
-  assert.match(source,/ottisk: \{ version: '0\.1\.0' \}/);
+  assert.match(source,/ottisk: \{ version: '0\.2\.0' \}/);
   assert.match(source,/'blue-game': \{ version: '0\.1\.0' \}/);
   assert.match(source,/Missing version for/);
 });

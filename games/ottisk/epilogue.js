@@ -67,8 +67,7 @@ function drawEpilogue(t){
 }
 
 function drawEndingDesk(pull,t){
-  const desk=ctx.createLinearGradient(0,180,0,720);
-  desk.addColorStop(0,'#635c4a');desk.addColorStop(.65,'#8e7759');desk.addColorStop(1,'#66533d');
+  const desk='#b5a682';
   ctx.fillStyle=desk;ctx.fillRect(0,0,1280,720);
   ctx.strokeStyle='rgba(56,45,33,.14)';ctx.lineWidth=1.2;
   for(let i=0;i<34;i++){
@@ -76,13 +75,7 @@ function drawEndingDesk(pull,t){
     ctx.beginPath();ctx.moveTo(0,y);
     ctx.bezierCurveTo(380,y+16*Math.sin(i),840,y-8*Math.cos(i),1280,y+11*Math.sin(i*.7));ctx.stroke();
   }
-  const lamp=ctx.createRadialGradient(645,390,13,640,370,564);
-  lamp.addColorStop(0,'rgba(255,216,140,.27)');
-  lamp.addColorStop(1,'rgba(255,216,140,0)');
-  ctx.fillStyle=lamp;ctx.fillRect(0,0,1280,720);
-  const housing=ctx.createLinearGradient(0,0,0,231);
-  housing.addColorStop(0,'#5b625a');housing.addColorStop(.76,'#363e37');housing.addColorStop(1,'#26312c');
-  ctx.fillStyle='rgba(21,27,21,.41)';ctx.beginPath();ctx.roundRect(231,-32,824,285,20);ctx.fill();
+  const housing='#536461';
   ctx.fillStyle=housing;ctx.beginPath();ctx.roundRect(220,-46,840,280,22);ctx.fill();
   ctx.strokeStyle='#838779';ctx.lineWidth=1.5;
   ctx.beginPath();ctx.moveTo(242,133);ctx.lineTo(1038,133);ctx.stroke();
@@ -97,15 +90,16 @@ function drawEndingDesk(pull,t){
 
 function drawEndingPage(x,y,w,h,t){
   ctx.save();
-  ctx.shadowColor='rgba(28,24,20,.41)';ctx.shadowBlur=16;ctx.shadowOffsetY=9;
-  const paper=ctx.createLinearGradient(x,y,x+490,y+360);
-  paper.addColorStop(0,'#e9e2c8');paper.addColorStop(.44,'#fcf4d8');paper.addColorStop(1,'#f0e5c9');
+
+  const paper='#f4efdc';
   ctx.fillStyle=paper;
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y+3);
   ctx.quadraticCurveTo(x+w-5,y+h*.68,x+w+2,y+h-5);
   ctx.quadraticCurveTo(x+w*.45,y+h+9,x-1,y+h);
   ctx.quadraticCurveTo(x+3,y+h*.45,x,y);ctx.closePath();ctx.fill();
-  ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.clip();
+  ctx.clip();
+  ctx.fillStyle=ctx.createPattern(paperStock,'repeat');
+  ctx.fillRect(x,y,w,h);
   const glyphs=['#','Ы','a','}','8','э','¤','?', 'г','ш','0','~'];
   for(let row=0;row<8;row++){
     for(let i=0;i<16;i++){
@@ -134,9 +128,8 @@ function drawEndingPage(x,y,w,h,t){
 
 function drawEndingHand(x,y){
   ctx.save();ctx.translate(x,y);ctx.rotate(-.11);
-  const skin=ctx.createLinearGradient(28,-40,85,78);
-  skin.addColorStop(0,'#dfb491');skin.addColorStop(.5,'#bd8b6c');skin.addColorStop(1,'#895640');
-  ctx.shadowColor='rgba(38,28,22,.36)';ctx.shadowBlur=17;ctx.shadowOffsetY=9;
+  const skin='#d3a784';
+
   ctx.fillStyle=skin;
   ctx.beginPath();ctx.moveTo(880,-133);
   ctx.bezierCurveTo(530,-89,322,-55,262,-36);
@@ -151,7 +144,7 @@ function drawEndingHand(x,y){
   ctx.bezierCurveTo(217,84,254,69,263,49);
   ctx.bezierCurveTo(318,59,455,32,880,35);
   ctx.closePath();ctx.fill();
-  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+
   ctx.strokeStyle='rgba(99,58,44,.37)';ctx.lineWidth=1.8;ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(68,-5);ctx.quadraticCurveTo(74,0,70,6);
   ctx.moveTo(145,1);ctx.quadraticCurveTo(157,6,159,16);
@@ -178,9 +171,8 @@ function drawEndingRoof(x,y,t){
 }
 function drawEndingPencil(x,y){
   ctx.save();ctx.translate(x,y);ctx.rotate(-Math.PI*.39);
-  ctx.shadowColor='rgba(49,38,22,.31)';ctx.shadowBlur=5;ctx.shadowOffsetY=4;
-  const hand=ctx.createLinearGradient(0,-23,0,36);
-  hand.addColorStop(0,'#d4a784');hand.addColorStop(1,'#95644f');
+
+  const hand='#c19372';
   ctx.fillStyle=hand;
   ctx.beginPath();ctx.moveTo(710,-62);
   ctx.bezierCurveTo(310,-64,159,-53,124,-36);
@@ -191,13 +183,12 @@ function drawEndingPencil(x,y){
   ctx.closePath();ctx.fill();
   ctx.fillStyle='#ad844c';ctx.fillRect(18,-4,118,8);
   ctx.fillStyle='#eae0bd';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(18,-4);ctx.lineTo(18,4);ctx.closePath();ctx.fill();
-  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+
   oval(ctx,76,-5,17,7,'#c89674');
   ctx.strokeStyle='#443f36';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(5,0);ctx.stroke();
   ctx.restore();
 }
 function drawEndingInk(x,y,r,eyes,awake){
-  oval(ctx,x+.5,y+1.5,r+1,r*.89,'rgba(48,49,37,.21)');
   oval(ctx,x,y,r,r*.84,'#22261f');
   if(awake){
     const spacing=eyes===2?3.8:0;

@@ -302,6 +302,15 @@ class Drop {
     });
     this.restArea=28*Math.sin(TAU/28)*radius*radius/2;
     this.tail=new Tail(this);
+    this.burst=this.cooldown=0;
+  }
+  surge(target){
+    if(this.cooldown>0)return false;
+    const dx=target.x-this.x,dy=target.y-this.y;
+    const angle=Math.hypot(dx,dy)>6?Math.atan2(dy,dx):this.heading;
+    this.burst=.17;this.cooldown=.88;
+    this.burstX=Math.cos(angle);this.burstY=Math.sin(angle);
+    return true;
   }
   center() {
     this.x=0;this.y=0;
@@ -337,7 +346,11 @@ class Drop {
     const drive=Math.min(5.2,maxSpeed/Math.max(1,dist))*(1+.26*this.effort*push);
     const steeringResponse=directSteering?(dist<2?26:13):8;
     const response=steeringResponse-2.8*this.ink;
-    const ax=(dx*drive-this.vx)*response,ay=(dy*drive-this.vy)*response;
+    this.cooldown=Math.max(0,this.cooldown-dt);
+    const thrust=760/(1+this.ink*.78);
+    const ax=this.burst>0?(this.burstX*thrust-this.vx)*24:(dx*drive-this.vx)*response;
+    const ay=this.burst>0?(this.burstY*thrust-this.vy)*24:(dy*drive-this.vy)*response;
+    this.burst=Math.max(0,this.burst-dt);
     if(speed>10){
       const diff=Math.atan2(this.vy,this.vx)-this.heading;
       this.heading+=Math.atan2(Math.sin(diff),Math.cos(diff))*.084;
@@ -348,7 +361,7 @@ class Drop {
     const effort=this.effort;
     const bend=-.56*Math.sin(turn)*effort;
     const sway=Math.sin(this.stride*.5)*.21*effort;
-    const stretch=1+.14*Math.min(1,speed/390)**1.5+.085*push*effort
+    const stretch=1+.14*Math.min(1,speed/390)**1.5+.085*push*effort+.2*Math.sin(Math.PI*this.burst/.17)
       +this.absorbing*.045*Math.sin(this.stride+this.ink*25)
       +(this.shedding?.04*Math.sin(this.ink*65):0);
     // The front reaches first. A compression wave crosses the flanks, then
@@ -438,6 +451,14 @@ class Drop {
       }
     }
     this.center();this.vx=(this.x-oldX)/dt;this.vy=(this.y-oldY)/dt;
+    if(this.impact?.speed>250 && this.burst>0){
+      // Rebound from the local normal, retaining momentum along a curved bank.
+      const {nx,ny}=this.impact,normal=this.burstX*nx+this.burstY*ny;
+      if(normal<0){
+        this.burstX-=1.4*normal*nx;this.burstY-=1.4*normal*ny;
+        this.burst=Math.min(this.burst,.075);
+      }
+    }
     for(const p of ns){p.vx=clamp((p.x-p.oldX)/dt,-800,800);p.vy=clamp((p.y-p.oldY)/dt,-800,800);}
     for(const object of weights)object.advance(this.ink);
     this.tail.advance(this,weight);

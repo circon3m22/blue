@@ -13,7 +13,6 @@ function ring(x,y,r,color,width=1.45,start=0,end=TAU){
 }
 function chapterContact(point,active,amount=Number(active),radius=29){
   const {x,y}=point;
-  oval(ctx,x+2,y+3,radius+2,radius*.88,'#8a907b');
   oval(ctx,x,y,radius,radius*.87,active?'#aaa58a':'#d5d0bd');
   ring(x,y,radius-4,active?rust:'#706f61');
   ring(x,y,radius-9,'#f0e4cd',1);
@@ -100,10 +99,7 @@ class BracketMechanism extends PrintMechanisms {
     if(this.printAge<0||this.printAge>2.1)return;
     const alpha=Math.sin(Math.PI*this.printAge/2.1)*.32;
     const y=reduced.matches?1850:1650+this.printAge*175;
-    const band=ctx.createLinearGradient(0,y-85,0,y+70);
-    band.addColorStop(0,'rgba(64,49,32,0)');
-    band.addColorStop(.56,'rgba(64,49,32,'+alpha+')');
-    band.addColorStop(1,'rgba(64,49,32,0)');
+    const band='#8b503514';
     ctx.fillStyle=band;ctx.fillRect(-850,y-85,3200,155);
   }
 }
@@ -210,8 +206,7 @@ class WetPaperMechanism extends PrintMechanisms {
     const {fragile:crack,dryer}=topoLayout;
     if(this.dryTime>0){
       const melt=clamp(this.dryTime/.8,0,1);
-      const heat=ctx.createLinearGradient(0,crack.top,0,crack.bottom);
-      heat.addColorStop(0,'#ffd985a0');heat.addColorStop(.7,'#ebac5080');heat.addColorStop(1,'#edb75a00');
+      const heat='#ca542849';
       ctx.save();
       ctx.globalAlpha=melt;
       ctx.lineWidth=44;
@@ -362,9 +357,7 @@ class OverprintMechanism extends PrintMechanisms {
     const phase=(this.time%4.5)/4.5;
     if(phase>.56)return;
     const y=reduced.matches?1180:290+phase*2880;
-    const g=ctx.createLinearGradient(0,y-65,0,y+66);
-    g.addColorStop(0,'rgba(39,49,67,0)');g.addColorStop(.45,'rgba(39,49,67,.15)');
-    g.addColorStop(.52,'rgba(39,49,67,.18)');g.addColorStop(1,'rgba(39,49,67,0)');
+    const g='#72554217';
     ctx.fillStyle=g;ctx.fillRect(-850,y-65,3240,131);
     ctx.fillStyle='rgba(54,66,83,.17)';ctx.fillRect(-850,y+4,3240,2);
   }
@@ -444,7 +437,6 @@ class PaperCompanion {
     const size=(1-fading)*this.radius, speed=Math.hypot(this.vx,this.vy);
     const stretch=1+Math.min(speed/600,.32)+this.flattened*.46;
     ctx.save();ctx.translate(x,y);ctx.rotate(this.direction);
-    oval(ctx,1,3,size*stretch,size*.88/stretch,'rgba(31,33,26,.17)');
     oval(ctx,0,-2,size*stretch,size/stretch,'#162119');
     if(this.awake>.02){
       const blink=.4+.6*clamp(Math.abs(Math.sin(elapsed*1.14)),0,1);
@@ -501,7 +493,6 @@ class StrangerMechanism extends PrintMechanisms {
     chapterContact(topoLayout.cups[0],inked,cupLoads[0]/topoLayout.cupRequired,44);
     chapterContact(plate,this.released,this.charge/.62,39);
     for(const [x,y,r] of [[382,950,34],[425,1005,24],[766,1040,26],[525,1190,42],[855,1250,28],[468,1300,17]]){
-      oval(ctx,x+3,y+2,r+3,r*.84,'rgba(60,52,41,.08)');
       oval(ctx,x,y,r,r*.83,'rgba(60,52,41,.25)');
       ring(x,y,r+7,'rgba(60,52,41,.16)',.8);
       ctx.strokeStyle='rgba(72,64,50,.2)';ctx.lineWidth=1;
@@ -513,7 +504,6 @@ class StrangerMechanism extends PrintMechanisms {
     const lift=this.released?gateOpening:0,dy=-lift*75;
     ctx.save();
     ctx.globalAlpha=1-.35*lift;
-    oval(ctx,p.x,p.y+20,59,21,'rgba(52,42,30,.18)');
     ctx.translate(p.x,p.y+dy);
     ctx.fillStyle='#7b6954';ctx.fillRect(-52,-27,104,18);
     ctx.fillStyle='#b1a18a';ctx.fillRect(-51,-30,102,10);
@@ -598,14 +588,6 @@ class TogetherMechanism extends PrintMechanisms {
       ring(point.x,point.y,38,'rgba(84,113,86,.36)',1);
       ring(point.x,point.y,45,'rgba(84,113,86,.2)',1);
     }
-  }
-  drawOverlay(){
-    if(!this.companion.hide)return;
-    const shade=ctx.createLinearGradient(0,580,0,930);
-    shade.addColorStop(0,'rgba(44,62,44,0)');
-    shade.addColorStop(.42,'rgba(44,62,44,.12)');
-    shade.addColorStop(1,'rgba(44,62,44,0)');
-    ctx.fillStyle=shade;ctx.fillRect(-850,580,3230,350);
   }
 }
 

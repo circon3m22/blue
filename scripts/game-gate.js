@@ -51,7 +51,9 @@
   (() => {
     const key = 'blue:playtime:' + userId + ':' + id + ':ms';
     let running = false, started = 0;
-    const eligible = () => document.visibilityState === 'visible' && document.hasFocus();
+    // The persistent fullscreen Ottisk menu already counts its child level.
+    const embeddedSheet = id === 'ottisk' && window.frameElement?.id === 'ottisk-stage';
+    const eligible = () => !embeddedSheet && document.visibilityState === 'visible' && document.hasFocus();
     function flush() {
       if (!running) return;
       const now = performance.now();

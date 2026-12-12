@@ -201,7 +201,7 @@ function drawCampaignFloor(){
     socketWire(ctx);ctx.strokeStyle=cupLoads[0]>=topoLayout.cupRequired?rust:'#ad9bad';ctx.lineWidth=1.25;ctx.stroke();
     topoLayout.cups.forEach((cup,i)=>{
       const ratio=i===0?clamp(cupLoads[0]/topoLayout.cupRequired,0,1):clamp(drop.ink/topoLayout.bodyRequired,0,1)*Number(Math.hypot(drop.x-cup.x,drop.y-cup.y)<44);
-      oval(ctx,cup.x+2,cup.y+3,50,44,'#c5b7c0');oval(ctx,cup.x,cup.y,47,41,'#9e899e');oval(ctx,cup.x,cup.y,41,35,'#dfd5d5');
+      oval(ctx,cup.x,cup.y,47,41,'#9e899e');oval(ctx,cup.x,cup.y,41,35,'#dfd5d5');
       for(const r of [42,50,56]){ctx.beginPath();ctx.ellipse(cup.x,cup.y,r,r*.87,0,0,TAU);ctx.strokeStyle='#8c738c';ctx.lineWidth=.75;ctx.stroke();}
       ctx.beginPath();ctx.ellipse(cup.x,cup.y,48,42,0,-Math.PI/2,-Math.PI/2+TAU*ratio);ctx.lineWidth=2.4;ctx.strokeStyle=ratio>=1?rust:'#ab795e';ctx.stroke();
       const imbalance=clamp((drop.ink-cupLoads[0])*3,-.9,.9);
@@ -239,12 +239,9 @@ function drawRollers(){
     ctx.save();ctx.translate(roller.x,roller.y);
     ctx.strokeStyle='#a99f80';ctx.lineWidth=.8;
     for(const side of [-1,1]){ctx.beginPath();ctx.moveTo(side*(roller.width/2+9),-55);ctx.lineTo(side*(roller.width/2+17),-55);ctx.lineTo(side*(roller.width/2+17),55);ctx.lineTo(side*(roller.width/2+9),55);ctx.stroke();}
-    if(warn>0){
-      const shade=ctx.createLinearGradient(0,-80,0,80);shade.addColorStop(0,'rgba(24,28,23,0)');shade.addColorStop(.4,'rgba(24,28,23,'+(.05+warn*.15)+')');shade.addColorStop(.7,'rgba(24,28,23,'+(.09+warn*.18)+')');shade.addColorStop(1,'rgba(24,28,23,0)');
-      ctx.fillStyle=shade;ctx.fillRect(-2000,-80,4000,160);
-    }
+    if(warn>0){ctx.strokeStyle=rust;ctx.lineWidth=1.5;ctx.strokeRect(-roller.width/2,-34,roller.width,68);}
     if(down){
-      const rubber=ctx.createLinearGradient(0,-35,0,35);rubber.addColorStop(0,'#696b56');rubber.addColorStop(.38,'#a3a38d');rubber.addColorStop(.75,'#666c58');rubber.addColorStop(1,'#3e493a');
+      const rubber='#87947f';
       ctx.fillStyle=rubber;ctx.globalAlpha=.86;ctx.fillRect(-roller.width/2,-34,roller.width,68);
       ctx.strokeStyle='rgba(35,45,34,.24)';ctx.lineWidth=.65;for(let y=-28;y<32;y+=5){ctx.beginPath();ctx.moveTo(-roller.width/2,y);ctx.lineTo(roller.width/2,y);ctx.stroke();}
     }ctx.restore();

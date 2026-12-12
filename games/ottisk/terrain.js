@@ -58,6 +58,20 @@ class TerrainWarp {
 class ContourField {
   constructor(layout=topoLayout,warp=null){
     this.layout=layout;
+    if(layout.relief){
+      this.left=this.top=-36;
+      this.step=4;
+      this.nx=Math.ceil((layout.worldSize.width+72)/this.step)+1;
+      this.ny=Math.ceil((layout.worldSize.height+72)/this.step)+1;
+      this.width=(this.nx-1)*this.step;this.height=(this.ny-1)*this.step;
+      this.warp=new TerrainWarp(this);
+      this.opening=this.secondaryOpening=0;
+      this.closed=new Float32Array(this.nx*this.ny);
+      this.delta=this.lowerDelta=new Float32Array(this.closed.length);
+      for(let j=0;j<this.ny;j++)for(let i=0;i<this.nx;i++)
+        this.closed[j*this.nx+i]=layout.relief(this.left+i*this.step,this.top+j*this.step);
+      return;
+    }
     this.step=6;this.left=-850;this.top=-850;
     this.nx=Math.ceil((layout.worldSize.width+1700)/this.step)+1;this.ny=Math.ceil((layout.worldSize.height+1700)/this.step)+1;
     this.width=(this.nx-1)*this.step;this.height=(this.ny-1)*this.step;
@@ -180,8 +194,8 @@ class ContourField {
     for(let i=1;i<count;i++){const t=i/count;if(this.sample(ax+(bx-ax)*t,ay+(by-ay)*t)>0)return true;}return false;
   }
 }
-const surfaceMap=new ContourField();
-const undersideMap=topoLayout.underside?new ContourField({...topoLayout,...topoLayout.underside},surfaceMap.warp):null;
+const surfaceMap=typeof topoLayout==='undefined'?null:new ContourField();
+const undersideMap=surfaceMap&&topoLayout.underside?new ContourField({...topoLayout,...topoLayout.underside},surfaceMap.warp):null;
 let heightMap=surfaceMap;
 
 class ContourPainting {
@@ -196,6 +210,7 @@ class ContourPainting {
   prepare(){
     const f=this.field;
     this.base=this.region(0,0,f.nx,f.ny,0);
+    if(f.layout.relief)return;
     const b=f.gateBounds;
     this.gx=Math.floor((b.left-f.left)/f.step);this.gy=Math.floor((b.top-f.top)/f.step);
     this.gw=Math.ceil(b.width/f.step)+2;this.gh=Math.ceil(b.height/f.step)+2;
@@ -207,13 +222,10 @@ class ContourPainting {
       for(let i=1;i<=terrainGateSteps;i++)this.lowerGates[i]=this.region(this.lx,this.ly,this.lw,this.lh,0,i/terrainGateSteps);
     }
   }
-  color(h,gx,gy){
-    const t=Math.max(0,Math.min(1,(h+8)/32)),green=t*t*(3-2*t);
-    const depth=Math.max(0,Math.min(1,-h/280)),high=Math.max(0,Math.min(1,h/140));
-    const floor=(this.field.layout.palette?.floor||[235,233,221]).map((v,i)=>v+depth*[8,7,12][i]);
-    const ridge=(this.field.layout.palette?.ridge||[205,213,187]).map((v,i)=>v-high*[20,18,16][i]);
-    const light=Math.max(-3,Math.min(3,(-gx*.55-gy*.8)*2.4));
-    return floor.map((v,i)=>Math.round(v+(ridge[i]-v)*green+light));
+  color(h){
+    // Two flat inks. Relief is carried by contour spacing alone.
+    const palette=this.field.layout.palette;
+    return h<0?[246,242,226]:(palette?.ridge||[218,226,204]);
   }
   region(i0,j0,nx,ny,opening,secondary=0){
     const f=this.field,step=f.step,values=new Float32Array(nx*ny);
@@ -223,10 +235,7 @@ class ContourPainting {
     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
       const source=(j+j0)*f.nx+i+i0,value=f.closed[source]+f.delta[source]*opening+f.lowerDelta[source]*secondary;
       values[j*nx+i]=value;min=Math.min(min,value);max=Math.max(max,value);
-      const x=f.left+(i+i0)*step,y=f.top+(j+j0)*step;
-      const gx=(f.samplePaper(x+3,y,opening,secondary)-f.samplePaper(x-3,y,opening,secondary))/6;
-      const gy=(f.samplePaper(x,y+3,opening,secondary)-f.samplePaper(x,y-3,opening,secondary))/6;
-      const c=this.color(value,gx,gy),q=(j*nx+i)*4;
+      const c=this.color(value),q=(j*nx+i)*4;
       pixels.data[q]=c[0];pixels.data[q+1]=c[1];pixels.data[q+2]=c[2];pixels.data[q+3]=255;
     }
     lowCtx.putImageData(pixels,0,0);
@@ -234,23 +243,20 @@ class ContourPainting {
     const canvas=document.createElement('canvas');canvas.width=w*this.textureScale;canvas.height=h*this.textureScale;
     const c=canvas.getContext('2d');
     c.scale(this.textureScale,this.textureScale);
-    c.drawImage(low,0,0,nx-1,ny-1,0,0,w,h);
+    c.drawImage(low,.5,.5,nx-1,ny-1,0,0,w,h);
     const ox=f.left+i0*step,oy=f.top+j0*step;
     c.save();c.translate(-ox,-oy);
-    // The same world-space paper fibres survive the opening of the seam.
-    for(let y=Math.floor(oy/14)*14;y<oy+h+14;y+=14)for(let x=Math.floor(ox/14)*14;x<ox+w+14;x+=14){
-      let v=(Math.imul(x,73856093)^Math.imul(y,19349663))>>>0;v=Math.imul(v^(v>>>13),1274126177)>>>0;
-      const px=x+(v&255)/18,py=y+((v>>>8)&255)/18;
-      c.fillStyle=v&1024?'rgba(61,72,54,.065)':'rgba(255,255,248,.25)';c.fillRect(px,py,.45+(v&3)*.3,.5);
-    }
+    c.fillStyle=c.createPattern(paperStock,'repeat');
+    c.fillRect(ox,oy,w,h);
     c.restore();
     const palette=f.layout.palette;
-    for(let level=-392,n=0;level<=192;level+=8,n++){
+    const interval=f.layout.relief?6:8;
+    for(let level=-interval*64,n=0;level<=192;level+=interval,n++){
       if(level<min||level>=max)continue;
       const path=this.contour(values,nx,ny,level);
       c.strokeStyle=palette?(level>=0?'rgba('+palette.line+','+(n%4===0?.7:.5)+')':'rgba('+palette.line+','+(n%4===0?.37:.25)+')'):level>=0?(n%4===0?'rgba(75,99,78,.77)':'rgba(96,117,93,.63)'):
         (n%4===0?'rgba(133,146,121,.48)':'rgba(153,162,138,.37)');
-      c.lineWidth=n%4===0?.95:.58;c.lineCap='round';c.lineJoin='round';c.stroke(path);
+      c.lineWidth=level===0?1.55:n%4===0?1:.73;c.lineCap='round';c.lineJoin='round';c.stroke(path);
     }
     return canvas;
   }
