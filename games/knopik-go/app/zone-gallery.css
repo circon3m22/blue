@@ -1,0 +1,96 @@
+/* A plate and its five stops share one spread. Keep the sky clear of text. */
+:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode] {
+ --navy:#0e1728; --edge:#384761; --milk:#fff2cf; --gold:#ffd183;
+ color:var(--milk); background:var(--navy);
+ & .expedition-header,& .expedition-footer{
+   display:flex;align-items:center;justify-content:space-between;gap:12px;
+   background:#182439;border-color:var(--edge);padding:12px max(3vw,calc((100vw - 1440px)/2));
+ }
+ & .expedition-heading{flex:1;flex-direction:row-reverse;justify-content:flex-end;gap:16px}
+ & .expedition-heading>span{font-size:clamp(22px,2.4vw,36px);color:var(--milk);letter-spacing:0}
+ & .expedition-top-actions{width:min(42%,360px)}
+ & button:not(.zone-level){color:var(--milk);background:#25344a;border:2px solid #495875;box-shadow:inset 0 2px #364965,0 3px #090f1b}
+ & .expedition-close{width:44px;height:44px}
+ & .expedition-close svg{margin:auto}
+ & .zone-slide{
+   display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);grid-template-rows:minmax(0,1fr);
+   padding:clamp(14px,4vh,60px) max(4vw,calc((100vw - 1440px)/2));align-items:center;
+   gap:clamp(20px,4vw,72px);background:var(--navy);
+   background-image:linear-gradient(115deg,color-mix(in srgb,var(--zone-dark) 58%,transparent),transparent 72%);
+ }
+ & .zone-print{display:grid;grid-template-rows:minmax(0,1fr) auto;max-height:100%;min-height:0;gap:clamp(14px,3vh,28px)}
+ & .zone-landscape{min-height:0;position:relative;aspect-ratio:16/9;width:100%;max-height:100%;overflow:hidden;
+   box-shadow:0 0 0 2px #080f1c,0 0 0 4px var(--zone-accent),0 0 0 7px #080f1c,0 11px #080f1c}
+ & .zone-heading{grid-area:auto;max-width:none;padding:0;background:none;border:0}
+ & .zone-heading small{font-size:clamp(15px,1.45vw,22px);letter-spacing:1px;color:var(--zone-accent)}
+ & .zone-heading small span{letter-spacing:0}
+ & .zone-heading h2{color:var(--milk);font-size:clamp(26px,3.8vw,64px);line-height:1;margin:10px 0;text-shadow:0 4px #060e19}
+ & .zone-heading p{font-size:clamp(16px,1.52vw,24px);color:#c3d3de;line-height:1.1}
+ & .zone-route{grid-area:1/2;position:relative;grid-template-rows:repeat(5,minmax(0,1fr));align-self:center;gap:clamp(8px,1.7vh,18px);height:min(64vh,42vw,650px);overflow:visible}
+ & .zone-route::before{content:"";position:absolute;inset:8% auto 8% 8%;border-left:4px dotted var(--zone-accent)}
+ & .zone-route .zone-level{
+   position:relative;min-height:0;grid-template-columns:16% minmax(0,1fr) 12%;gap:0;
+   padding:0;background:#202f43;color:#dae6df;border:2px solid #40526a;box-shadow:inset 0 3px #ffffff0b,0 4px #080f1c;
+ }
+ & .zone-level>b{color:inherit;font-size:clamp(22px,2.4vw,38px);height:65%;border-color:#90b3cb44}
+ & .zone-level>span{padding-left:clamp(10px,1.5vw,24px)}
+ & .zone-level strong{font-size:clamp(18px,1.85vw,32px);line-height:1}
+ & .zone-level small{font-size:clamp(14px,1.15vw,19px);margin-top:5px;color:#b5c7d7}
+ & .zone-level i svg{width:clamp(16px,1.7vw,28px);height:auto}
+ & .zone-level[data-route-state=done]{border-left:3px solid #77d7af!important}
+ & .zone-level[data-route-state=done] :is(i,small){color:#89e1ba}
+ & .zone-level[data-route-state=locked]{color:#a7b6c8;background:#182236;border-color:#303e56}
+ & .zone-level[data-route-state=locked] :is(i,small){color:#93a5bb}
+ & .zone-level[data-route-state=next]{color:#11192b;background:var(--gold);border-color:#ffecc1;box-shadow:inset 0 -4px #de9955,0 4px #090f1b}
+ & .zone-level[data-route-state=next] :is(i,small){color:#523121}
+ & .zone-level[data-route-state=next]>b{border-color:#ae7743}
+ & .expedition-footer{justify-content:center;gap:22px}
+ & .zone-pagination{display:flex;align-items:center;gap:18px}
+ & .zone-pagination>span{font-size:16px}
+ & .zone-pagination nav{gap:8px}
+ & .zone-pagination button{width:46px;height:44px;font-size:22px}
+ & .zone-pagination i{font-style:normal;width:auto;height:auto;background:none;box-shadow:none}
+ & button:is([aria-current=page],[aria-pressed=true]){color:var(--navy);background:var(--gold);border-color:#ffeac1;box-shadow:inset 0 -3px #be7746}
+ & button:disabled:not(.zone-level){opacity:.42}
+ & button:enabled:hover{border-color:#fff4be;filter:brightness(1.12)}
+ & button:enabled:active{scale:.96}
+ & button:focus-visible{outline:3px solid #70deff;outline-offset:2px}
+ @media(max-width:850px) and (orientation:portrait){
+   & .zone-slide{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(236px,1.04fr);gap:14px;padding:17px max(16px,calc((100vw - 550px)/2)) 13px}
+   & .zone-print{height:100%;gap:16px}
+   & .zone-landscape{aspect-ratio:auto;height:100%}
+   & .zone-heading h2{font-size:clamp(26px,7vw,38px);margin:5px 0}
+   & .zone-heading p{font-size:14px}
+   & .zone-route{grid-area:2/1;height:100%;gap:7px}
+ }
+ @media(max-width:740px),(max-height:560px){
+   & .expedition-heading{gap:8px}
+   & .expedition-heading>span{font-size:18px}
+   & .expedition-header,& .expedition-footer{padding:7px 10px 9px;min-height:0;gap:6px}
+   & .expedition-top-actions{width:auto;display:flex;gap:6px}
+   & .expedition-top-actions button{padding:4px 8px;font-size:15px}
+   & .expedition-close{width:38px;height:40px;padding:6px}
+   & .zone-pagination>span{display:none}
+   & .zone-pagination nav{gap:4px}
+   & .zone-pagination button,& :is(.zone-next,.zone-previous){width:min(9.3vw,42px);height:42px;padding:0}
+   & .zone-level strong{font-size:18px}
+   & .zone-level small{font-size:13px;margin-top:2px}
+ }
+ @media(max-height:660px) and (orientation:portrait){
+   & .zone-heading p{display:none}
+   & .zone-heading h2{font-size:23px;margin-bottom:0}
+   & .zone-slide{gap:8px}
+   & .zone-print{gap:12px}
+ }
+ @media(max-width:360px){& .expedition-heading>span{font-size:15px}& .expedition-top-actions button{padding:3px 4px;font-size:14px}}
+ @media(orientation:landscape) and (max-height:560px){
+   & .zone-slide{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);padding:12px 18px;gap:21px}
+   & .zone-route{height:100%;gap:6px}
+   & .zone-print{height:100%}
+   & .zone-landscape{aspect-ratio:auto;height:100%}
+   & .zone-heading p,& .zone-level:not([data-route-state=next]) small{display:none}
+   & .zone-heading h2{font-size:22px;margin:6px 0 0}
+   & .zone-level strong{font-size:15px}
+   & .zone-level small{font-size:11px;margin:0}
+ }
+}

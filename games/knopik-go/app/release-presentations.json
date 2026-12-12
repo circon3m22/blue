@@ -1,5 +1,24 @@
 [
   {
+    "id": "terminal-080",
+    "introducedIn": "0.8.0",
+    "edition": "0.8.0",
+    "title": "Семь зон",
+    "artwork": "/release-artwork/terminal-080.svg",
+    "portraitArtwork": "/release-artwork/terminal-080-portrait.svg",
+    "tagline": "Старый компьютер и семь дорог под городом.",
+    "hint": "Листай зоны стрелками или свайпом.",
+    "background": "#19213e",
+    "surface": "#ebdabc",
+    "accent": "#ffd183",
+    "highlight": "#88d3af",
+    "foreground": "#fff0ce",
+    "muted": "#c0cadc",
+    "buttonText": "#1b223b",
+    "border": "#71658e",
+    "alt": "На фоне вечернего города стоит старый компьютер. С экрана смотрит Кнопик."
+  },
+  {
     "id": "pc-070",
     "introducedIn": "0.7.0",
     "edition": "0.7.0",

@@ -1,3 +1,4 @@
+import {DungeonWindow} from "./dungeon-window";
 import {getVisualProfile} from "./graphics-quality";
 import {SvgPoolVisibility} from "./svg-attribute";
 import { isFirearm, FIREARMS, firearmTrajectory, firearmAim,firearmMuzzle } from "./dungeon-aim";
@@ -12,17 +13,23 @@ export class DungeonRenderer{
   private poolVisibility=new SvgPoolVisibility();
   private roomDetails:{node:Element;room:number}[]=[];
   private detailRoom=-1;
+  private window=new DungeonWindow();
+  private floors:Element[];
+  private coverVisible:boolean[]=[];
+  private exitLabel:Element|null;
   private energy: DungeonEnergyRenderer;
   private aim:Element|null=null;private aimRays:Element[]=[];private aimImpact:Element|null=null;private aimBlast:Element|null=null;
   private firstWater:Element[]=[];private firstPower:Element[]=[];private firstWarning:Element[]=[];private firstBlades:Element[]=[];
   private tasks;private hazards;private covers;private kits;private currents;private fx;private arcs;private goals;private exitReady;private warnings;private pickups;private ingredients:Element[]=[];private exitPointer;private exitPointerShape;
   constructor(private svg:SVGSVGElement,private reduced=false){
+    this.floors=all(svg,"[data-dungeon-floor]");
+    this.exitLabel=svg.querySelector("[data-exit-pointer-label]");
     this.roomDetails=all(svg,"[data-room-detail]").map(node=>({node,room:Number(node.getAttribute("data-room-detail"))}));
     this.energy=new DungeonEnergyRenderer(svg,reduced);
     this.aim=svg.querySelector("[data-firearm-aim]");this.aimRays=all(svg,"[data-aim-ray]");this.aimImpact=svg.querySelector("[data-aim-impact]");this.aimBlast=svg.querySelector("[data-aim-blast]");
     this.firstWater=all(svg,"[data-first-water]");this.firstPower=all(svg,"[data-first-power]");this.firstWarning=all(svg,"[data-first-warning]");this.firstBlades=all(svg,"[data-first-pump-blade]");
-    this.tasks=all(svg,"[data-dungeon-task]").map(node=>({node,ready:node.querySelector("[data-task-ready]"),done:node.querySelector("[data-task-done]"),running:node.querySelector("[data-task-running]"),progress:node.querySelector("[data-task-progress]"),danger:node.querySelector("[data-charge-danger]")}));
-    this.hazards=all(svg,"[data-dungeon-hazard]").map(node=>({node,body:node.querySelector("[data-hazard-body]"),warning:node.querySelector("[data-hazard-warning]"),active:node.querySelector("[data-hazard-active]")}));
+    this.tasks=all(svg,"[data-dungeon-task]").map(node=>({node,flags:-1,progress:NaN,ready:node.querySelector("[data-task-ready]"),done:node.querySelector("[data-task-done]"),running:node.querySelector("[data-task-running]"),progressNode:node.querySelector("[data-task-progress]"),danger:node.querySelector("[data-charge-danger]")}));
+    this.hazards=all(svg,"[data-dungeon-hazard]").map(node=>({node,visible:true,flags:-1,body:node.querySelector("[data-hazard-body]"),warning:node.querySelector("[data-hazard-warning]"),active:node.querySelector("[data-hazard-active]")}));
     this.covers=all(svg,"[data-dungeon-cover]");this.kits=all(svg,"[data-dungeon-medkit]");this.currents=all(svg,"[data-current-bed]");
     this.fx=all(svg,"[data-dungeon-effect]").map(node=>({node,fire:node.querySelector("[data-fx-fire]"),smoke:node.querySelector("[data-fx-smoke]"),ring:node.querySelector("[data-fx-ring]"),debris:node.querySelector("[data-fx-debris]"),fragments:all(node,"[data-fx-fragment]"),hit:node.querySelector("[data-fx-hit]"),dust:node.querySelector("[data-fx-dust]"),heal:node.querySelector("[data-fx-heal]"),shell:node.querySelector("[data-fx-shell]")}));
     this.arcs=all(svg,"[data-dungeon-arc]").map(node=>({node,outer:node.querySelector("[data-arc-outer]"),inner:node.querySelector("[data-arc-inner]")}));
@@ -31,7 +38,7 @@ export class DungeonRenderer{
     this.ingredients=all(svg,"[data-dungeon-ingredient]");
     this.exitPointer=svg.querySelector("[data-exit-pointer]");this.exitPointerShape=svg.querySelector("[data-exit-pointer-shape]");
   }
-  paint(engine:AdventureEngine,camera:CameraRect,sharedAim?:number){
+  paint(engine:AdventureEngine,camera:CameraRect,sharedAim?:number,aspect=camera.w/camera.h){
     if(engine.area==="sewer"&&this.detailRoom!==engine.room){this.detailRoom=engine.room;const visible=new Set([engine.room]);for(const gate of engine.levelData.gates){if(gate.from===engine.room)visible.add(gate.to);if(gate.to===engine.room)visible.add(gate.from);}for(const detail of this.roomDetails)show(detail.node,visible.has(detail.room));}
     const minimal=getVisualProfile().detail<=1;
     this.energy.paint(engine);
@@ -44,18 +51,55 @@ export class DungeonRenderer{
       this.aimRays.forEach((node,i)=>{show(node,i<spread.length);if(i>=spread.length)return;const ray=firearmTrajectory(engine,spread[i],aimAngle,muzzle);if(spread[i]===0)central=ray;set(node,"d",`M${ray.startX.toFixed(1)} ${projectAdventureY(ray.startY).toFixed(1)}L${ray.x.toFixed(1)} ${projectAdventureY(ray.y).toFixed(1)}`);});
       const ray=central??firearmTrajectory(engine,0,aimAngle,muzzle);const end=`translate(${ray.x.toFixed(1)} ${projectAdventureY(ray.y).toFixed(1)})`;set(this.aimImpact,"transform",end);set(this.aimBlast,"transform",end);show(this.aimBlast,engine.weapon==="launcher");set(this.aim,"opacity",engine.punchCooldown>0?".4":".85");
     }
+    const finished=engine.levelGoalsDone;
     if(runtime){
+      const level=engine.levelData;
+      // Only presentation is culled. Physics, task state and timers stay live.
+      if(this.window.update(camera,aspect)){
+        this.floors.forEach((node,i)=>this.poolVisibility.set(node,!!level.floors[i]&&this.window.intersects(level.floors[i])));
+        this.covers.forEach((_,i)=>{this.coverVisible[i]=!!level.solids[i]&&this.window.intersects(level.solids[i]);});
+        this.hazards.forEach((n,i)=>{
+          n.visible=!!level.hazards[i]&&this.window.intersects(level.hazards[i]);
+          this.poolVisibility.set(n.node,n.visible);
+        });
+      }
       if(engine.level===1){const dry=!!runtime.tasks[1]?.done,powered=!!runtime.tasks[2]?.done,running=powered||!!runtime.tasks[2]?.active;
         this.firstWater.forEach(n=>set(n,"opacity",dry?".12":".8"));this.firstPower.forEach(n=>show(n,powered));this.firstWarning.forEach(n=>show(n,!powered));
         this.firstBlades.forEach(n=>set(n,"transform",running&&!this.reduced?`rotate(${(engine.time*220%360).toFixed(1)})`:""));
       }
-      this.tasks.forEach((n,i)=>{const state=runtime.tasks[i],task=engine.levelData.tasks[i];if(!state)return;show(n.node,!((task.kind==="key"||task.kind==="charge")&&state.done));show(n.ready,runtime.available(i));show(n.done,state.done);show(n.running,state.active&&(task.kind==="hold"||task.kind==="repair"||task.kind==="survey"));show(n.danger,state.active&&task.kind==="charge");set(n.progress,"stroke-dasharray",`${Math.min(214,214*state.progress/(task.duration??12)).toFixed(1)} 214`);});
-      this.hazards.forEach((n,i)=>{const state=runtime.hazardPhase(i,engine.time),h=engine.levelData.hazards[i];show(n.warning,state==="warning");show(n.active,state==="active");show(n.body,!(h.kind==="mine"&&(runtime.mines[i].spent||h.disabledBy!==undefined&&runtime.tasks[h.disabledBy].done)));});
-      this.covers.forEach((n,i)=>show(n,!runtime.destroyed[i]));this.kits.forEach((n,i)=>show(n,runtime.medkits[i]));this.currents.forEach((n,i)=>{const c=engine.levelData.currents[i];show(n,c.disabledBy===undefined||!runtime.tasks[c.disabledBy].done);});
-      show(this.exitReady,engine.levelGoalsDone);show(this.goals,engine.area==="sewer");const goal=engine.dungeonGoal;set(this.goals,"transform",`translate(${goal.x} ${projectAdventureY(goal.y)})`);
+      this.tasks.forEach((n,i)=>{
+        const state=runtime.tasks[i],task=level.tasks[i];
+        if(!state)return;
+        const ready=runtime.available(i);
+        const flags=Number(ready)+2*Number(state.done)+4*Number(state.active);
+        if(n.flags!==flags){
+          n.flags=flags;
+          show(n.node,!((task.kind==="key"||task.kind==="charge")&&state.done));
+          show(n.ready,ready);show(n.done,state.done);
+          show(n.running,state.active&&(task.kind==="hold"||task.kind==="repair"||task.kind==="survey"));
+          show(n.danger,state.active&&task.kind==="charge");
+        }
+        if(n.progress!==state.progress){
+          n.progress=state.progress;
+          set(n.progressNode,"stroke-dasharray",`${Math.min(214,214*state.progress/(task.duration??12)).toFixed(1)} 214`);
+        }
+      });
+      this.hazards.forEach((n,i)=>{
+        if(!n.visible)return;
+        const state=runtime.hazardPhase(i,engine.time),h=level.hazards[i];
+        const gone=h.kind==="mine"&&(runtime.mines[i].spent||h.disabledBy!==undefined&&runtime.tasks[h.disabledBy].done);
+        const flags=(state==="warning"?1:state==="active"?2:0)+(gone?4:0);
+        if(flags===n.flags)return;
+        n.flags=flags;
+        show(n.warning,state==="warning");show(n.active,state==="active");show(n.body,!gone);
+      });
+      this.covers.forEach((n,i)=>this.poolVisibility.set(n,this.coverVisible[i]&&!runtime.destroyed[i]));
+      this.kits.forEach((n,i)=>this.poolVisibility.set(n,runtime.medkits[i]));
+      this.currents.forEach((n,i)=>{const c=level.currents[i];this.poolVisibility.set(n,c.disabledBy===undefined||!runtime.tasks[c.disabledBy].done);});
+      show(this.exitReady,finished);show(this.goals,engine.area==="sewer");const goal=engine.dungeonGoal;set(this.goals,"transform",`translate(${goal.x} ${projectAdventureY(goal.y)})`);
     }else show(this.goals,false);
-    show(this.exitPointer,engine.levelGoalsDone&&engine.phase==="playing");
-    if(engine.levelGoalsDone){const pose=exitPointerPose(camera,engine.player,dungeonExitTarget(engine));set(this.exitPointer,"transform",`translate(${pose.x.toFixed(2)} ${pose.y.toFixed(2)})`);set(this.exitPointerShape,"transform",`rotate(${pose.angle.toFixed(2)})`);set(this.exitPointer?.querySelector("[data-exit-pointer-label]")??null,"y",pose.y>camera.y+camera.h-150?"-39":"42");}
+    show(this.exitPointer,finished&&engine.phase==="playing");
+    if(finished){const pose=exitPointerPose(camera,engine.player,dungeonExitTarget(engine));set(this.exitPointer,"transform",`translate(${pose.x.toFixed(2)} ${pose.y.toFixed(2)})`);set(this.exitPointerShape,"transform",`rotate(${pose.angle.toFixed(2)})`);set(this.exitLabel,"y",pose.y>camera.y+camera.h-150?"-39":"42");}
     this.ingredients.forEach((n,i)=>show(n,!!engine.ingredientPickups[i]&&!engine.ingredientPickups[i].collected));
     this.pickups.forEach((n,i)=>{const chest=engine.chests[i],d=chest?.drop;this.poolVisibility.set(n.node,!!d?.active);if(!d?.active)return;set(n.node,"transform",`translate(${d.x.toFixed(2)} ${(projectAdventureY(d.y)-d.z).toFixed(2)})`);show(n.coins,chest.loot.kind==="coins");show(n.auraToken,chest.loot.kind==="aura");for(const item of n.items)show(item,chest.loot.kind==="buff"&&item.getAttribute("data-loot-item")===chest.loot.buff);set(n.sparkles,"transform",this.reduced?"":"rotate("+(Math.sin(d.age*4)*15).toFixed(1)+")");set(n.aura,"opacity",this.reduced?".2":String(.13+Math.abs(Math.sin(d.age*4))*.15));});
     this.fx.forEach((n,i)=>{

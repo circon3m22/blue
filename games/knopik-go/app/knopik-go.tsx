@@ -50,9 +50,11 @@ import {defaultCombatTraining,grantCombatTrainingKit,advanceCombatTraining,type 
 import { BuffShelfItem } from "./buff-shelf-item";
 import { BUFF_CATALOG, buffStockLimit, emptyBuffStock, purchaseShelfBuff } from "./buff-shelf-engine";
 import { LIME_MAX_SCORE, MEMORY_ROUNDS, BRAINROT_KINDS, createBrainrotInventory, createBrainrotStats, isBrainrotKind, commitDrinkRound, settleDrinkRound, type DrinkGameKind, type DrinkRoundLedger } from "./drink-game-engine";
+import { ComputerWallpaper } from "./computer-wallpaper";
 import { PixelComputerContext, ComputerBezel } from "./pixel-computer";
 import { GameModal } from "./game-modal";
 import {resolveSkillWager,skillWagerPayout} from "./skill-wager-engine";
+import { SettingsDesk } from "./settings-desk";
 import { GameSettingsAccess, ExitGameButton } from "./game-settings-access";
 import {graphicsModes,setGraphicsQuality,setVisualFpsLimit} from "./graphics-quality";
 import {setFrameRatePosition,setFrameRateVisible} from "./frame-rate-visibility";
@@ -2754,7 +2756,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
           <div className="settings-page-layout">
           <section className="sheet settings-sheet go-settings-sheet" aria-label="Параметры игры">
             <header className="go-panel-heading"><h2>Настройки</h2><button type="button" onClick={closeSettings}>{inGameSettings?"Вернуться к паузе":"Закрыть"}</button></header>
-            <div className="settings-workspace">
+            <SettingsDesk>
             <div className="settings-profile-column">
             <div className="account-settings">
               <div className="account-summary">
@@ -2864,7 +2866,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             <p className="settings-section-title">Статистика</p>
             <div className="stats-line"><span>ЛУЧШАЯ СЕРИЯ <strong>{stats.bestStreak}</strong></span><span>ТАПОВ <strong>{stats.totalTaps}</strong></span><span>УКУСОВ <strong>{stats.totalBites}</strong></span></div>
             </div>
-            </div>
+            </SettingsDesk>
           </section>
           {launchStarted && !inGameSettings && <BottomNavigation computer={computerOpen} activeIndex={-1} onSelect={navigateSettings} />}
           </div>
@@ -2909,6 +2911,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     const tapScenePaused=!hydrated||settingsOpen||shopOpen||progressOpen||runnerOpen||adventureOpen||neighborhoodOpen||apartmentBarOpen||arcadeOpen||homePanel!==null||casinoGame!==null||miniGame!==null||drinkGame!==null||riskMode||coopOpen||Boolean(caseSequence)||tutorialOpen;
     return (<GameSettingsAccess.Provider value={settingsAccess}><PixelComputerContext.Provider value={computerOpen}><ArcadeEconomyContext.Provider value={{wealth:coins.walletCoins+vaultCoins,profit:arcadeProfit}}><main className={`game-shell pixel-game ${computerOpen?"go-computer-screen":""} theme-${activeTheme} state-${dogState} ${fatigueRatio > 0 ? "has-fatigue" : ""} ${holding ? "is-holding" : ""} ${ultraActive ? "ultra-active" : ""} ${biteFlash ? "bite-flash" : ""} ${paleCalm ? "pale-calm" : ""} ${dogState === "calm" && joyFrame > 0 ? "is-happy" : ""} ${isEmotionShifting ? "is-emotion-shifting" : ""} ${riskMode ? `risk-mode risk-${riskPhase}` : ""} ${riskPhase === "transition" && riskResult ? "risk-returning" : ""} ${riskShake > 0 ? `risk-shake-${riskShake % 2}` : ""}`} data-tap-scene-paused={tapScenePaused?"true":undefined} data-world-active={runnerOpen||adventureOpen||neighborhoodOpen?"true":undefined} data-runner-open={runnerOpen ? "true" : undefined} data-state={dogState} data-hydrated={hydrated} data-theme-mood={backgroundMood} style={gameStyle} onPointerDownCapture={handleInterfacePress}>
       {computerOpen&&<ComputerBezel/>}
+      {!adventureOpen&&!neighborhoodOpen&&<ComputerWallpaper theme={activeTheme}/>}
       <RunnerBackdrop frozen={runnerOpen || adventureOpen || neighborhoodOpen || apartmentBarOpen || arcadeOpen || casinoGame!==null || homePanel!==null}><div className="theme-decor" aria-hidden="true">
         <PixelScene theme={activeTheme} mood={backgroundMood} animate/><span className="skyline-tempo-tint" style={{opacity:backgroundBlue}}/>
       </div>
@@ -3147,7 +3150,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
                     const owned = ownedThemes.includes(kind);
                     const locked = !owned && levelState.level < theme.unlockLevel;
                     return <article key={kind} className={"theme-shop-card theme-preview-" + kind + (locked ? " is-locked" : "")}>
-                <div className="theme-preview-art" aria-hidden="true"><PixelScene theme={kind}/><KnopikPortrait />{locked && <span className="theme-level-lock"><svg viewBox="0 0 24 24" shapeRendering="crispEdges"><path d="M8 2h8v3h3v6h3v11H2V11h3V5h3Zm2 3v3H8v3h8V8h-2V5ZM4 13v7h16v-7Z" fill="currentColor"/><path d="M10 14h4v5h-4Z" fill="currentColor"/></svg></span>}</div>
+                <div className="theme-preview-art" aria-hidden="true"><PixelScene theme={kind}/><ComputerWallpaper theme={kind}/><KnopikPortrait />{locked && <span className="theme-level-lock"><svg viewBox="0 0 24 24" shapeRendering="crispEdges"><path d="M8 2h8v3h3v6h3v11H2V11h3V5h3Zm2 3v3H8v3h8V8h-2V5ZM4 13v7h16v-7Z" fill="currentColor"/><path d="M10 14h4v5h-4Z" fill="currentColor"/></svg></span>}</div>
                 <div><h3>{theme.name}</h3></div>
                 <button type="button" disabled={locked || activeTheme === kind || (!owned && vaultCoins < theme.price)} onClick={() => buyOrSelectTheme(kind)}>
                   {locked ? `LVL ${theme.unlockLevel} · ${theme.price.toLocaleString("ru-RU")}` : activeTheme === kind ? "Выбрано" : owned ? "Выбрать" : "Купить · " + theme.price.toLocaleString("ru-RU")}

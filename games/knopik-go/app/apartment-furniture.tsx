@@ -149,33 +149,29 @@ export function ApartmentRug({ p, spa = false }: FurnitureProps & { spa?: boolea
   </g>;
 }
 
-/** Detailed 8-bit desk computer on the original coffee table.
- * Static paths only: no animation loops or bitmap blur shaders. */
+/** Same warm case, tricolour badge and green power lamp as the full-screen CRT. */
 export function ApartmentDeskComputer(){
  return <g data-home-computer="interactive" shapeRendering="crispEdges">
-   <path d="M257 305h66v47h-66Z" fill="#222b3a"/>
-   <path d="M260 308h60v39h-60Z" fill="#89969c"/>
-   <path d="M263 311h54v33h-54Z" fill="#1c293e"/>
-   <path d="M266 314h48v27h-48Z" fill="#19364f"/>
-   <path d="M266 314h48v7h-48Z" fill="#345c72"/>
-   <path d="M269 317h15v2h-15Zm18 0h10v2h-10Zm13 0h11v2h-11Z" fill="#7ce8d7"/>
-   <path d="M269 324h17v14h-17Z" fill="#284a63"/>
-   <path d="M272 327h11v2h-11Zm0 4h7v2h-7Zm0 4h9v1h-9Z" fill="#88d3c1"/>
-   <path d="M290 324h21v9h-21Z" fill="#7d3479"/>
-   <path d="M293 327h9v2h-9Zm11 0h4v2h-4Z" fill="#ffabd8"/>
-   <path d="M291 336h19v2h-19Z" fill="#e9bf75"/>
-   <path d="M260 308h60v2h-60Zm0 2h2v36h-2Zm60 0h2v36h-2Z" fill="#d0d7c8"/>
-   <path d="M267 346h47v2h-47Z" fill="#586672"/>
-   <path d="M288 350h5v8h-5Zm-9 8h23v3h-23Z" fill="#b8b7a2"/>
-   <path d="M275 363h40v11h-40Z" fill="#1a2436"/>
-   <path d="M278 365h34v7h-34Z" fill="#cbd1c1"/>
-   {Array.from({length:8},(_,i)=><path key={i} d={`M${280+i*4} 367h2v1h-2Z`} fill={i%2?"#417c8c":"#8a71bd"}/>)}
-   <path d="M315 367h10v8h-10Z" fill="#28394a"/><path d="M317 369h6v4h-6Z" fill="#94b7ca"/>
-   <path d="M316 354h3v12h-3Zm-3-2h2v6h-2Z" fill="#303749"/>
-   <path d="M264 314h2v27h-2Zm0 0h16v1h-16Z" fill="#deffff" opacity=".45"/>
-   <path d="M259 347h64v3h-64Z" fill="#262f3e"/>
-   <path d="M269 342h2v3h-2Zm5 0h2v3h-2Zm5 0h2v3h-2Z" fill="#8bd7b7"/>
-   <path d="M321 378h7v4h-7Z" fill="#38465b"/>
-   <path d="M322 378h3v1h-3Z" fill="#ffcf8f"/>
+   <path fill="#212033" d="M259 301h58v3h5v47h-4v3h-7v4h-43v-4h-8v-3h-4v-47h3Z"/>
+   <path fill="#8f7764" d="M259 305h60v45h-60zM271 352h37v4h-37z"/>
+   <path fill="#dfc89f" d="M260 304h56v44h-56z"/>
+   <path fill="#fff1cb" d="M260 304h56v2h-56zM259 306h2v41h-2z"/>
+   <path fill="#765e54" d="M263 308h50v32h-50z"/>
+   <path fill="#fff3d4" d="M263 339h50v2h-50z"/>
+   <path fill="#262036" d="M265 310h47v28h-47z"/>
+   <path fill="#364678" d="M267 312h43v24h-43z"/>
+   <path fill="#b76281" d="M267 326h43v7h-43z"/>
+   <path fill="#1a213f" d="M267 331h5v-2h3v3h26v-4h4v3h5v5h-43z"/>
+   <path fill="#ffd385" d="M282 316h12v2h3v12h-3v2h-12v-2h-3v-12h3z"/>
+   <path fill="#975133" d="M282 317h2v2h8v-2h2v11h-12z"/>
+   <path fill="#f3a761" d="M283 320h10v7h-10z"/>
+   <path fill="#fff1cb" d="M284 325h8v4h-8zM270 314h4v1h-4zM302 318h2v1h-2z"/>
+   <path fill="#242136" d="M284 322h2v2h-2zm6 0h2v2h-2zm-3 3h2v2h-2zM277 343h14v2h-14zM303 342h8v4h-8z"/>
+   <path fill="#a84935" d="M264 343h4v3h-4z"/><path fill="#4a7369" d="M268 343h4v3h-4z"/>
+   <path fill="#7afa99" d="M304 343h2v2h-2z"/>
+   <path fill="#302b3a" d="M262 359h50v13h-50zM314 364h3v-9h-5v-2h7v11h6v10h-11z"/>
+   <path fill="#baa384" d="M264 360h46v10h-46zM316 365h7v7h-7z"/>
+   <path fill="#fff1cb" d="M316 365h3v3h-3zM275 367h19v2h-19z"/>
+   {Array.from({length:11},(_,i)=><path key={i} d={`M${266+i*4} 361h3v2h-3zm0 3h3v2h-3Z`} fill={i===10?"#ad503b":"#fbebc3"}/>)}
  </g>;
 }

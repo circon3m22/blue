@@ -5,7 +5,8 @@ import { GAME_VERSION } from "./game-release";
 import { retryOfflinePack, useOfflinePack } from "./offline-support";
 import { installSnapshot, installServerSnapshot, requestGameInstall, subscribeInstall } from "./game-install";
 import { ExitGameButton } from "./game-settings-access";
-import { PixelLogo, PixelDog } from "./pixel-artwork";
+import { ReleasePoster } from "./release-poster";
+import { PixelLogo } from "./pixel-artwork";
 
 type LaunchProps = { onPlay: () => void; onCoop: () => void; onSettings: () => void };
 
@@ -16,7 +17,7 @@ export function GoMenuLayout({ children, busy }: { children: ReactNode; busy?: b
       {children}
       <small>Версия {GAME_VERSION}</small>
     </section>
-    <div className="go-menu-illustration" aria-hidden="true"><PixelDog ears /></div>
+    <div className="go-menu-illustration" aria-hidden="true"><ReleasePoster /></div>
   </main>;
 }
 

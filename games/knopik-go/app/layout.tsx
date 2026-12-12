@@ -63,6 +63,10 @@ import "./desktop.css";
 import "./mobile-runtime.css";
 import "./desktop-workspace.css";
 import "./go-menu-computer.css";
+import "./zone-gallery.css";
+import "./tap-cabinet.css";
+import "./console-menus.css";
+import "./computer-themes.css";
 import {DesktopExperience} from "./desktop-experience";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH?.replace(/\/$/, "") ?? "";

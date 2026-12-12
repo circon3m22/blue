@@ -1,0 +1,41 @@
+/* Case plastics, phosphor, medallion and bevels follow the equipped theme.
+ * Unlabelled nested game dialogs inherit their machine's variables. */
+.pixel-game.theme-soda{--plastic:#97c5d6;--phosphor:#295371;--rim:#7cdcf4;--glow:#d6faff}
+.pixel-game.theme-mint{--plastic:#98bfb1;--phosphor:#254d46;--rim:#70c8a9;--glow:#daf9c7}
+.pixel-game.theme-night{--plastic:#515675;--phosphor:#162343;--rim:#949ce4;--glow:#dedcfb}
+.pixel-game.theme-bath{--plastic:#c37e5c;--phosphor:#753d37;--rim:#fe9760;--glow:#ffe6ae}
+.pixel-game.theme-emerald{--plastic:#397361;--phosphor:#10332e;--rim:#47d894;--glow:#d1ffb1}
+.pixel-game.theme-skyline{--plastic:#c0d8dd;--phosphor:#214b6c;--rim:#86c9ee;--glow:#e8fcff}
+.pixel-game.theme-observatory{--plastic:#ac8151;--phosphor:#102841;--rim:#f1bf65;--glow:#a2e3dd}
+:root body .pixel-game.game-shell:not(.theme-classic){
+ & .dog-orbit::after{background:linear-gradient(var(--glow) 0 16%,var(--rim) 16% 73%,color-mix(in srgb,var(--rim) 72%,var(--phosphor)) 73% 89%,var(--phosphor) 89%)}
+ & .dog-button>.portrait-surface{background:linear-gradient(var(--glow) 0 55%,color-mix(in srgb,var(--glow) 60%,var(--rim)) 55% 78%,var(--rim) 78%)!important}
+}
+:root body .game-native-dialog.settings-backdrop.pixel-game[open]:not(.theme-classic) .go-settings-sheet .go-panel-heading{
+ background:var(--phosphor);box-shadow:inset 0 3px var(--rim),0 3px #161629;
+}
+@media(min-width:761px){
+ :root body[data-desktop="true"] :is(main.game-shell.pixel-game,dialog.game-native-dialog).go-computer-screen:not(.theme-classic){
+   --light:color-mix(in srgb,var(--plastic) 60%,white);
+   --shadow:color-mix(in srgb,var(--plastic) 63%,#151325);
+   --lip:color-mix(in srgb,var(--plastic) 35%,#151325);
+   border-color:var(--light) var(--shadow) var(--plastic) var(--plastic);
+   &>.go-computer-bezel{
+     border-color:var(--light) var(--lip) var(--lip) var(--light);
+     box-shadow:inset 0 0 0 3px var(--shadow),inset 0 6px var(--light),inset 0 -7px var(--shadow);
+   }
+   & .crt-glass{box-shadow:0 -10px var(--shadow),0 10px var(--light),-10px 0 var(--shadow),10px 0 var(--light),inset 0 0 0 3px var(--lip),inset 0 6px #0002}
+   & .crt-badge{background:var(--phosphor);color:var(--glow);box-shadow:-2px -2px var(--shadow),2px 2px var(--light)}
+   & .crt-badge b{color:var(--rim)}
+   & .crt-speaker{background:repeating-linear-gradient(90deg,var(--shadow) 0 3px,#171629 3px 5px,var(--light) 5px 7px,transparent 7px 11px)}
+ }
+ :root body[data-desktop="true"] .pixel-game.game-shell:not([data-world-active]):not(.theme-classic){
+   & .tap-balances>.tap-balance{background:var(--phosphor);color:#fffce3;border-color:var(--rim)}
+   & .game-data>.vault-swipe{background:var(--glow)!important;color:var(--phosphor)!important;opacity:1}
+   & .brand-lockup{background:var(--phosphor);padding:5px 9px;box-shadow:0 3px #16162a}
+   & .brand-lockup .pixel-logo{color:#fff3cb!important}
+ }
+ :root body[data-desktop="true"] .game-shell>.crt-sky~.theme-decor>.pixel-scene{display:none}
+ :root body[data-desktop="true"] .pixel-game .theme-preview-art>.crt-sky{position:absolute;inset:0;display:block;width:100%;height:100%}
+}
+

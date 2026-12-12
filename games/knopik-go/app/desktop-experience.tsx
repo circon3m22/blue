@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {useGraphicsQuality} from "./use-graphics-quality";
 import {DESKTOP_QUERY} from "./desktop-layout";
 
@@ -51,5 +51,3 @@ export function DesktopControlGuide({aim=true}:{aim?:boolean}={}){
     {open&&<div className="desktop-key-panel"><span><kbd>W A S D</kbd> Движение</span>{aim&&<span><kbd>МЫШЬ</kbd> Прицел · ЛКМ / J — атака</span>}<span><kbd>ПРОБЕЛ</kbd> Кувырок</span><span><kbd>E</kbd> Действие</span>{aim&&<><span><kbd>1–8</kbd> Оружие</span><span><kbd>H / L / Q</kbd> Предметы</span></>}<span><kbd>M</kbd> Карта</span><span><kbd>ESC</kbd> Пауза</span></div>}
   </aside>;
 }
-export function DesktopQualitySummary({quality,title}:{quality:string;title?:string}){const {desktop,ultra}=useDesktopMode();return <>{desktop&&ultra&&quality==='ultra'?'Ultra · ПК':title}</>;}
-export function DesktopGraphicsSettings({children}:{children:ReactNode}){const {desktop}=useDesktopMode();return <details className="settings-fold graphics-settings" open={desktop}>{children}</details>;}

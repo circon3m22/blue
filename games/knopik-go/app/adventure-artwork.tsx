@@ -136,6 +136,8 @@ export class AdventureRenderer {
   private depthItems:{node:Element|null;y:number;kind:'player'|'companion'|'enemy'|'chest'|'prop';index:number;order:number}[]=[];
   private sahurPoses = new WeakMap<Element, { facing: AdventureFacing; viewBox: string }>();
   private chestNodes: Element[];
+  private chestStates:number[]=[];
+  private gates:Element[];
   private knopik: KnopikAnimator;
   private dungeon: DungeonRenderer;
   private air:UltraAtmosphereRenderer;
@@ -167,6 +169,7 @@ export class AdventureRenderer {
     for(const node of this.propNodes)this.propDepth.set(node,Number(node.getAttribute('data-dungeon-prop-y')??node.getAttribute('data-home-prop-y')));
     this.enemies = Array.from(svg.querySelectorAll<SVGGElement>("[data-enemy]")).sort((a,b)=>Number(a.getAttribute("data-enemy"))-Number(b.getAttribute("data-enemy"))); this.bulletNodes = Array.from(svg.querySelectorAll("[data-bullet]"));
     this.coinNodes = Array.from(svg.querySelectorAll("[data-coin]"));
+    this.gates = Array.from(svg.querySelectorAll("[data-gate]"));
     this.chestNodes = Array.from(svg.querySelectorAll("[data-chest]")).sort((a,b)=>Number(a.getAttribute("data-chest"))-Number(b.getAttribute("data-chest")));
     const add=(node:Element|null,kind:typeof this.depthItems[number]['kind'],index=0)=>{if(node)this.depthItems.push({node,kind,index,y:0,order:this.depthItems.length});};
     add(this.companionNode,'companion');this.enemies.forEach((n,i)=>add(n,'enemy',i));this.chestNodes.forEach((n,i)=>add(n,'chest',i));this.propNodes.forEach((n,i)=>add(n,'prop',i));add(this.player,'player');
@@ -270,6 +273,10 @@ export class AdventureRenderer {
     engine.coins.forEach((coin, i) => { const node = this.coinNodes[i]; this.poolVisibility.set(node,coin.active); if (coin.active) { const bounce = this.reducedMotion ? 0 : Math.sin(Math.min(1, coin.age / .28) * Math.PI) * 12; setSvgAttribute(node, "transform", `translate(${coin.x} ${projectAdventureY(coin.y) - bounce})`); setSvgAttribute(this.one(node,"[data-coin-pose]"), "transform", `scale(${this.reducedMotion ? 1 : .55 + Math.abs(Math.cos(coin.age * 4)) * .45} 1)`); } });
     engine.chests.forEach((chest, i) => {
       const node = this.chestNodes[i], age = engine.time - chest.openedAt;
+      // Only a moving lid or fading glow needs a new frame between state changes.
+      const state=(engine.cleared[chest.room]?1:0)+(chest.opened?age<.85?2:4:0);
+      if(!snap&&this.chestStates[i]===state&&!(state&2))return;
+      this.chestStates[i]=state;
       setSvgAttribute(this.one(node,"[data-chest-lock]"), "display", engine.cleared[chest.room] ? "none" : "inline");
       setSvgAttribute(this.one(node,"[data-chest-ready]"), "display", engine.cleared[chest.room] && !chest.opened ? "inline" : "none");
       setSvgAttribute(this.one(node,"[data-chest-interior]"), "display", chest.opened ? "inline" : "none");
@@ -277,10 +284,15 @@ export class AdventureRenderer {
       setSvgAttribute(this.one(node,"[data-chest-lid]"), "transform", `translate(0 ${-rise})`);
       const glow = this.one(node,"[data-chest-glow]"); setSvgAttribute(glow, "display", chest.opened && age < .85 ? "inline" : "none"); setSvgAttribute(glow, "opacity", String(this.reducedMotion ? 1 : Math.max(0,1-age/.85)));
     });
-    for(const item of this.depthItems){item.y=item.kind==='player'?engine.player.y:item.kind==='companion'?companion?.player.y??-1:item.kind==='enemy'?engine.enemies[item.index]?.y??-1:item.kind==='chest'?engine.chests[item.index]?.y??-1:item.node?this.propDepth.get(item.node)??0:0;}
-    this.depthItems.sort((a,b)=>a.y-b.y||a.order-b.order);
+    let sorted=true,previousY=-Infinity,previousOrder=-1;
+    for(const item of this.depthItems){
+      item.y=item.kind==='player'?engine.player.y:item.kind==='companion'?companion?.player.y??-1:item.kind==='enemy'?engine.enemies[item.index]?.y??-1:item.kind==='chest'?engine.chests[item.index]?.y??-1:item.node?this.propDepth.get(item.node)??0:0;
+      if(item.y<previousY||(item.y===previousY&&item.order<previousOrder))sorted=false;
+      previousY=item.y;previousOrder=item.order;
+    }
+    if(!sorted)this.depthItems.sort((a,b)=>a.y-b.y||a.order-b.order);
     if(this.depthItems.some((item,i)=>item.node!==this.depthOrder[i])){const actors=this.one(this.svg,'[data-actors]');this.depthOrder=this.depthItems.map(item=>item.node);if(actors)reorderSvgChildren(actors,this.depthOrder.filter((node):node is Element=>node!==null));}
-    for (const gate of this.all(this.svg,"[data-gate]")) setSvgAttribute(gate, "display", engine.gateOpen(Number(gate.getAttribute("data-gate"))) ? "none" : "inline");
+    for (let i=0;i<this.gates.length;i++)this.poolVisibility.set(this.gates[i],!engine.gateOpen(i));
     for (const jet of this.all(this.svg,"[data-jet]")) { const phase=engine.jetPhase(Number(jet.getAttribute("data-jet"))); setSvgAttribute(jet, "display", phase==="off"?"none":"inline"); setSvgAttribute(this.one(jet,"[data-jet-steam]"), "display", phase==="active"?"inline":"none"); }
     engine.barrels.forEach((barrel,i)=> { setSvgAttribute(this.one(this.svg,`[data-barrel="${i}"]`), "display", barrel.active?"inline":"none"); const blast=this.one(this.svg,`[data-explosion="${i}"]`); setSvgAttribute(blast, "display", barrel.explosion>0?"inline":"none"); setSvgAttribute(blast, "opacity", String(barrel.explosion/.45)); });
     setSvgAttribute(this.one(this.svg,"[data-door-opening]"), "display", engine.tutorialOpened ? "inline" : "none");
@@ -288,6 +300,6 @@ export class AdventureRenderer {
     this.eventLights.paint(engine,aimAngle,this.reducedMotion);
     if(this.actorLight.enabled)this.actorLight.paintAdventure(engine,aimAngle,this.reducedMotion,companion);
     if(this.air.enabled)this.air.paint(engine.time,{x:this.cameraX,y:this.cameraY,w:width,h:this.worldHeight},this.reducedMotion);
-    this.dungeon.paint(engine,{x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight},aimAngle);
+    this.dungeon.paint(engine,{x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight},aimAngle,1/this.viewportRatio);
   }
 }

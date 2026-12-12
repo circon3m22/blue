@@ -1,0 +1,98 @@
+/* A single portrait, with usable hit areas independent of the illustrated rim. */
+:root body .pixel-game.game-shell {
+ --case-ink:#282137;
+ & .dog-orbit::before,& .dog-orbit::after{
+   content:"";position:absolute;inset:-6%;clip-path:var(--tap-circle);
+   background:var(--case-ink);pointer-events:none;z-index:-1;
+ }
+ & .dog-orbit::after{inset:-4.3%;background:linear-gradient(#fff0b0 0 16%,#ffc567 16% 73%,#d87b42 73% 89%,#a84f38 89%)}
+ & .dog-orbit{isolation:isolate}
+ & .dog-button>.portrait-surface{background:linear-gradient(#ffe69f 0 55%,#ffd486 55% 78%,#f0a059 78%)!important}
+ & .tap-buff,& .tap-header-tools>button,& .tap-quick-actions>.progress-compact{
+   border:2px solid var(--case-ink);box-shadow:inset 0 2px #ffffff42,0 3px var(--case-ink)!important;
+ }
+ & .tap-buff>.tap-buff-buy{border-top:2px solid var(--case-ink)}
+ & .tap-buff:not(.is-active)>.tap-buff-use{box-shadow:inset 0 3px #ffffff45!important}
+ & .tap-buff>button:enabled:hover,& .tap-header-tools>button:hover,& .progress-compact:hover{filter:brightness(1.09)}
+ & .tap-buff>button:enabled:active{translate:0 1px}
+ & .tap-buff>button:disabled{opacity:1}
+ & .tap-header-tools{gap:8px}
+ & .tap-balance-label>small{font-size:13px}
+ @media(max-width:760px){& .dog-stage{align-items:center}& .dog-orbit{width:min(310px,80cqw,82cqh)}}
+
+ & .tap-buffs{gap:8px}
+ & .tap-quick-actions>.progress-compact{background:var(--menu-selected)!important}
+ & .progress-compact :is(.tap-quick-icon,.tap-quick-title,.tap-quick-detail,small,strong,strong span){color:var(--menu-on-selected)!important}
+ & .tap-header-tools>button{width:44px;height:44px}
+ & .tap-buff{grid-template-rows:46px 38px}
+ @media(max-width:359px){& .tap-buffs{gap:4px}& .tap-buff-name{font-size:10px}}
+ @media(max-height:700px){
+   & .tap-quick-actions>.progress-compact{height:46px;min-height:46px;padding:2px 6px}
+   & .progress-compact-title>strong{font-size:21px}
+   & .tap-buff{grid-template-rows:42px 32px}
+   & .tap-center{gap:6px}
+ }
+}
+:root body .pixel-game.go-computer-screen .bottom-bar{
+  border:2px solid #282137;box-shadow:0 4px #282137!important;
+}
+@media(min-width:761px){
+ :root body[data-desktop="true"] .pixel-game.game-shell:not([data-world-active]){
+  --supply:clamp(146px,16vw,225px);
+  --game-nav-height:clamp(52px,7.6dvh,74px);
+  padding:clamp(14px,2.4dvh,36px) clamp(24px,4vw,86px);
+  & .crt-sky{position:absolute;inset:0;display:block;width:100%;height:100%;z-index:1;pointer-events:none}
+  & .game-motion-layer{
+    position:relative;z-index:2;min-height:410px;max-width:1440px;
+    grid-template-columns:1fr;grid-template-rows:56px minmax(0,1fr) var(--game-nav-height);
+    row-gap:clamp(10px,1.8dvh,22px);
+  }
+  & .game-motion-layer>.app-header{grid-area:1/1;position:static;align-self:stretch;display:grid;grid-template-rows:100%;grid-template-columns:100%;gap:0;align-items:center}
+  & .top-bar,& .tap-quick-actions{grid-area:1/1}
+  & .top-bar{padding:0 0 0 12px}
+  & .top-bar>.brand-lockup{width:min(17vw,224px)}
+  & .tap-header-tools>button{width:46px;height:46px}
+  & .tap-header-tools>.tap-exit-game{width:auto;padding-inline:12px}
+  & .tap-quick-actions{width:clamp(200px,24vw,310px);margin:0;justify-self:center;z-index:2}
+  & .tap-quick-actions>.progress-compact{height:52px;min-height:52px;padding:4px 12px;gap:8px;grid-template-columns:26px minmax(0,1fr) 24px}
+  & .progress-compact-title{display:flex;gap:10px;align-items:center;justify-self:center}
+  & .progress-compact-title>strong{font-size:25px;white-space:nowrap}
+  & .progress-compact-title>small{font-size:12px}
+  & .tap-buffs{
+    position:absolute;inset:48% 0 auto;translate:0 -50%;grid-template-columns:repeat(2,var(--supply));
+    gap:clamp(16px,4dvh,52px) 0;justify-content:space-between;pointer-events:none;
+  }
+  & .tap-buff{pointer-events:auto;grid-template-rows:clamp(72px,11dvh,120px) clamp(38px,5dvh,52px);border-width:3px;box-shadow:0 5px #171528!important}
+  & .tap-buff-use{padding:6px 10px;grid-template-columns:37% 1fr;grid-template-rows:auto auto;gap:0 5px}
+  & .tap-buff-use>b{align-self:end;font-size:clamp(24px,2.4vw,42px)}
+  & .tap-buff-name{align-self:start;font-size:clamp(16px,1.5vw,25px)}
+  & .tap-buff-art,& .tap-buff-art>svg{width:100%;height:min(8vh,80px)}
+  & .tap-buff-buy{font-size:clamp(17px,1.45vw,22px);gap:8px}
+  & .tap-buff-buy>svg{width:18px;height:18px}
+  & .game-motion-layer>.game-stage{grid-area:2/1;width:min(760px,100% - 2 * var(--supply) - 48px);height:100%;gap:8px}
+  & .tap-center{grid-template-rows:auto minmax(0,1fr);height:100%;gap:6px}
+  & .tap-center>.tap-balances{grid-area:1/1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;justify-self:center;width:min(100%,520px)}
+  & .tap-balances>.tap-balance{min-height:36px;color:#fff4d3;background:#171b36;border:2px solid #676290;box-shadow:0 3px #141429}
+  & .tap-balance-label>svg{width:23px;height:23px}
+  & .tap-balance>strong{font-size:clamp(8px,calc((100cqw - 64px) / var(--balance-em)),30px);text-shadow:none}
+  & .dog-stage{grid-area:2/1;align-items:center}
+  & .dog-orbit{width:min(560px,85cqw,82cqh)}
+  & .game-motion-layer>.bottom-bar{grid-area:3/1;justify-self:center}
+  & .game-data>.vault-swipe:disabled{opacity:1}
+  & .tap-balance-label{gap:6px}
+  & .tap-balance-label>small{position:static;width:auto;height:auto;clip-path:none;white-space:nowrap}
+  & .tap-balance-kc small{font-size:0}
+  & .tap-balance-kc small::after{content:"KC";font-size:13px}
+  & .tap-balance>strong{font-size:clamp(8px,calc((100cqw - 85px) / var(--balance-em)),30px)}
+  @media(max-width:1100px){& .tap-balance-label>small{display:none}& .tap-balance>strong{font-size:clamp(8px,calc((100cqw - 52px) / var(--balance-em)),28px)}}
+  &.theme-classic {
+    --menu-card-rgb:255 240 203;--menu-inset:#edc894;--menu-muted:#6b473d;--menu-selected:#27736a;--menu-on-selected:#fff7d9;
+    & .brand-lockup .pixel-logo{color:#fff3cb!important}
+    & .game-data>.vault-swipe{background:#ffedc8!important;color:#32273b!important;opacity:1}
+  }
+ }
+}
+@media(min-width:761px) and (max-width:1240px){
+  :root body[data-desktop="true"] .game-shell.pixel-game:not([data-world-active]) .progress-compact-title>small{display:none}
+}
+
