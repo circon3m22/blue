@@ -111,3 +111,34 @@ test("the first three stages only offer the knife and a rear strike takes the ta
   assert.equal(run("selected"),0);
   assert.equal(slots[1].hidden,false);
 });
+
+test("every guard on the first three levels walks a clear route both ways and pauses",()=>{
+  const {run}=game();
+  for(let stage=0;stage<3;stage++){
+    run(`loadLevel(${stage})`);
+    const report=JSON.parse(run(`JSON.stringify(world.enemies.map(guard=>{
+      const route=guard.patrol;
+      if(!route)return {missing:true};
+      const [a,b]=route.stops;
+      const tiled=length(b.x-a.x,b.y-a.y);
+      let clear=true;
+      for(let d=0;d<=tiled;d+=2){
+        const x=a.x+(b.x-a.x)*d/tiled,y=a.y+(b.y-a.y)*d/tiled;
+        if(collision(x,y)||world.barrels.some(barrel=>length(x-barrel.x,y-barrel.y)<8))clear=false;
+      }
+      const initialPause=route.wait;
+      // No player in this patrol-only simulation.
+      let moved=false,reached=false,reversed=false,paused=false;
+      for(let f=0;f<500;f++){
+        world.time+=.034;
+        walkPatrol(guard,.034);
+        if(length(a.x-guard.x,a.y-guard.y)>8)moved=true;
+        if(length(b.x-guard.x,b.y-guard.y)<1&&route.index===0){reached=true;paused ||= route.wait>1;}
+        if(reached&&length(a.x-guard.x,a.y-guard.y)<1&&route.index===1){reversed=true;break;}
+      }
+      return {clear,tiled,initialPause,moved,reached,reversed,paused};
+    }))`));
+    assert.ok(report.every(x=>x.clear&&x.tiled>=20&&x.initialPause>2&&x.moved&&x.reached&&x.reversed&&x.paused),
+      `level ${stage+1}: ${JSON.stringify(report)}`);
+  }
+});

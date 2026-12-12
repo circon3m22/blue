@@ -449,7 +449,13 @@ function loadScene(def) {
     dodgeTime:0, dodgeCooldown:0, dodgeVector:[0,0],
     grid, def, backdrop:createMap(def), exit:pos(...def.exit), resident:inHouse?pos(...def.resident):null, time:0, cooldown:0, flash:0, shake:0, hurt:0,
     player:{...pos(...def.start),dir:3,hp:3,walk:0},
-    enemies:def.dogs.map(([x,y,dir],i)=>({...pos(x,y), home:pos(x,y), dir, hp:i%4===3&&level>=2?2:1, phase:i*.9, shot:.5+i%3*.16, search:0, retry:0, watch:1.05+i*.13, walk:0})),
+    enemies:def.dogs.map(([x,y,dir,endX,endY],i)=>{
+      const home=pos(x,y);
+      const patrol=Number.isInteger(endX)&&Number.isInteger(endY)?{
+        stops:[home,pos(endX,endY)],index:1,wait:2.6+(i%3)*.45,pause:1.7+(i%3)*.35
+      }:null;
+      return {...home,home,dir,patrol,hp:i%4===3&&level>=2?2:1,phase:i*.9,shot:.5+i%3*.16,search:0,retry:0,watch:1.05+i*.13,walk:0};
+    }),
     barrels:def.barrels.map(([x,y])=>({...pos(x,y),live:true})),
     bullets:[], explosions:[], particles:[],
     left:def.dogs.length, cleared:false
@@ -656,6 +662,24 @@ function moveActor(a,dx,dy) {
   return d;
 }
 function guardRange(scene,stage){return scene.stealth?86+stage*5:101+stage*3;}
+function walkPatrol(e,dt){
+  const patrol=e.patrol;
+  if(patrol.wait>0){patrol.wait=Math.max(0,patrol.wait-dt);return;}
+  const stop=patrol.stops[patrol.index];
+  const distance=length(stop.x-e.x,stop.y-e.y);
+  if(distance<.8){
+    patrol.index=1-patrol.index;
+    patrol.wait=patrol.pause;
+    return;
+  }
+  const next=visible(e,stop,false)?stop:pathTo(e.x,e.y,stop);
+  if(!next)return;
+  const dx=next.x-e.x,dy=next.y-e.y,len=length(dx,dy);
+  if(len<.1)return;
+  const step=Math.min(len,(25+level*2)*dt);
+  e.dir=facing(dx,dy);
+  moveActor(e,dx/len*step,dy/len*step);
+}
 function enemyTick(e,dt){
   if(e.hp<=0)return;
   e.hit=Math.max(0,(e.hit||0)-dt);
@@ -686,9 +710,8 @@ function enemyTick(e,dt){
       e.retry=.19;
     }
   } else {
-    if(world.stealth){
-      // Set-piece watch posts: guards hold their facing until the player is spotted.
-      e.step=null;
+    if(e.patrol){
+      walkPatrol(e,dt);
       return;
     }
     e.watch-=dt;
