@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { unlink } from 'node:fs/promises';
+import { readFile, unlink, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 
 const ids = ['knopik-tap', 'knopik-go', 'irbis-game', 'ottisk', 'blue-game'];
 
@@ -21,4 +22,19 @@ export async function optimizeLauncherArt(target) {
     ], { stdio: 'inherit' });
     await unlink(source);
   }
+}
+
+// The cover previously shared a long-lived URL with a different picture.
+export async function versionBlueTile(target) {
+  const library = join(target, 'assets', 'library');
+  const bytes = await readFile(join(library,'blue-game.webp'));
+  const suffix = createHash('sha256').update(bytes).digest('hex').slice(0,12);
+  const filename = `blue-game-tile-${suffix}.webp`;
+  const launcher = join(target,'index.html');
+  const html = await readFile(launcher,'utf8');
+  const tag = "art:'blue-game.webp'";
+  if (html.split(tag).length !== 2) throw new Error('Expected one Blue Game cover in the launcher catalog');
+  await writeFile(join(library,filename),bytes);
+  await writeFile(launcher,html.replace(tag,`art:'${filename}'`));
+  return filename;
 }

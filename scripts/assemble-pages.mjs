@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { optimizeLauncherArt } from './optimize-launcher-art.mjs';
+import { optimizeLauncherArt, versionBlueTile } from './optimize-launcher-art.mjs';
 import { optimizeIrbisAudio, optimizeKnopikGoAudio } from './optimize-irbis-audio.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -43,6 +43,7 @@ for (const [id, game] of Object.entries(games)) {
 await rm(target, { recursive: true, force: true });
 await cp(join(root, 'launcher'), target, { recursive: true });
 await optimizeLauncherArt(target);
+await versionBlueTile(target);
 const cachedSupabase = join(root, '.blue-build/supabase.js');
 const supabaseBundle = (await stat(cachedSupabase, { throwIfNoEntry: false }))?.isFile()
   ? cachedSupabase
