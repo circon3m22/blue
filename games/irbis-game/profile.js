@@ -99,10 +99,28 @@ window.createIrbisProfile = () => {
     if(!write(progressKey+level,"1"))preserveUrl(level);
     return unlocked;
   }
+  const achievements=()=>window.BLUE_PLATFORM_ACCOUNT?window.BlueOne:null;
+  function award(id){
+    const gameStore=window.BLUE_GAME_STORAGE;
+    return achievements()?.unlock?.("irbis-game",gameStore,id)??false;
+  }
+  const liteKey=level=>"irbis.lite.cleared.v1."+level;
+  function recordLiteWin(level){
+    if(!achievements()||!validLevel(level))return;
+    if(read(liteKey(level))!=="1")write(liteKey(level),"1");
+    for(let n=1;n<=25;n++)if(read(liteKey(n))!=="1")return;
+    award("lite-complete");
+  }
   if(unlocked>1)write(progressKey+unlocked,"1");
   refresh();
   return {
     unlocked:refresh,
+    recordBaseWin(level){
+      const ids={1:"base-1",10:"base-10",20:"base-20",25:"base-complete"};
+      if(Object.hasOwn(ids,level))award(ids[level]);
+    },
+    recordLiteWin,
+    recordHardWin:()=>award("hard-complete"),
     reach,
     complete(){return write(progressKey+"complete","1");},
     completed:()=>read(progressKey+"complete")==="1",

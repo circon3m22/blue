@@ -20,7 +20,7 @@ if (!goUsers.length) throw new Error('Missing Knopik GO access list');
 const games = {
   'knopik-tap': { exportDir: 'out' },
   'knopik-go': { exportDir: 'out' },
-  'irbis-game': { version: '3.1.2 BETA' },
+  'irbis-game': { version: '3.1.3 BETA' },
   ottisk: { version: '0.1.0' },
   'blue-game': { version: '0.1.0' },
 };
@@ -63,6 +63,7 @@ for (const [id, build] of Object.entries(builds)) {
     console.log(`Optimized Knopik GO audio: ${tracks} tracks, ${bytesSaved} bytes saved`);
   }
   if (id === 'irbis-game') {
+    await cp(join(target, 'blue-one/achievements.js'), join(destination, 'blue-achievements.js'));
     const { tracks, bytesSaved } = await optimizeIrbisAudio(destination, join(root, '.blue-build/irbis-audio'));
     console.log(`Optimized Irbis audio: ${tracks} tracks, ${bytesSaved} bytes saved`);
   }
@@ -102,6 +103,7 @@ await writeFile(join(target, '.nojekyll'), '');
 const catalogPath = 'game-builds.js';
 const shell = [
   'index.html', 'auth-config.js', 'supabase.js', 'platform.js', 'music.js', 'aura.js', 'play-shader.js',
+  'blue-one/index.html', 'blue-one/achievements.js', 'blue-one/one.js', 'blue-one/style.css',
   'aura-icon.svg', 'manifest.webmanifest', 'assets/icon-32.png', 'assets/icon-180.png',
   'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png',
   ...(await files(join(target, 'assets', 'fonts'))).map(sitePath)

@@ -79,6 +79,8 @@ window.createIrbisShell = (profile,actions) => {
   byId("exit-game").addEventListener("click",actions.exit);
   byId("exit-ending").addEventListener("click",actions.exit);
   resume.addEventListener("click",actions.resume);
+  byId("achievements").hidden=!window.BLUE_PLATFORM_ACCOUNT;
+  byId("achievements").addEventListener("click",actions.achievements);
   retry.addEventListener("click",actions.retry);
   for(const button of document.querySelectorAll(".go-home"))button.addEventListener("click",actions.home);
   byId("open-settings").addEventListener("click",actions.settings);

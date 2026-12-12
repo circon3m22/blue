@@ -1,0 +1,30 @@
+:root{color-scheme:dark;font:16px Onest,system-ui,sans-serif;background:#0b1019;color:#f5f7fb}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 75% 0%,#1a2c46 0%,transparent 55%)}
+main{width:min(960px,100%);margin:auto;padding:clamp(16px,4vw,36px) clamp(14px,4vw,32px) 48px}
+a{color:inherit;text-decoration:none}
+a:focus-visible{outline:2px solid #9cc8ff;outline-offset:4px}
+.back,.game-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid #ffffff24;border-radius:12px;background:#ffffff0b}
+.back svg{width:18px;height:18px}
+.hero{margin:18px 0 30px;padding:clamp(18px,5vw,46px);min-height:clamp(160px,35vw,270px);display:flex;align-items:end;justify-content:space-between;gap:8px;border:1px solid #ffffff20;border-radius:22px;background-color:#142236;background-image:linear-gradient(90deg,#080d18eb,#0c131d45 78%),url('../assets/library/blue-one-wallpaper.webp');background-size:cover;background-position:center}
+.hero p,.section-title p{margin:0;color:#c1cada}
+.hero h1{margin:.16em 0 0;font:700 clamp(29px,6.6vw,65px)/1 Unbounded,Onest,system-ui,sans-serif;letter-spacing:-.05em}
+.hero output{padding:9px 13px;border-radius:12px;background:#080e1ad9;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#collection section+section{margin-top:30px}
+.section-title{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.section-title img{border-radius:11px;object-fit:cover}
+.section-title h2{margin:0 0 3px;font-size:21px}
+.section-title p{font-size:13px}
+.game-link{margin-left:auto;white-space:nowrap;font-size:14px}
+.state{color:#c1cada;border:1px solid #ffffff24;border-radius:14px;padding:18px}
+.awards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:0}
+.award{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:11px;border:1px solid #ffffff20;border-radius:14px;background:#131b29;padding:13px;min-height:94px}
+.award[data-earned]{background:linear-gradient(110deg,#22394d,#151e2f);border-color:#8ec5ee58}
+.award .mark{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;background:#ffffff0b;color:#a6aec1}
+.award[data-earned] .mark{background:#a7d6ff23;color:#b1e3ff}
+.mark svg{width:23px;height:23px}
+.award h3{margin:0;font-size:15px;overflow-wrap:anywhere}
+.award p{margin:4px 0;color:#c1cada;font-size:13px}
+.award small{color:#a7b3c8;font-size:11px}
+@media(max-width:590px){.awards{grid-template-columns:1fr}.hero{border-radius:16px}.section-title{gap:9px}.game-link{padding-inline:9px}}

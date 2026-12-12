@@ -419,7 +419,7 @@ self.addEventListener('fetch', event => {
         new Response('Game resource missing from installation', { status: 404 });
     })());
   } else {
-    const file = path || 'index.html';
+    const file = !path || path.endsWith('/') ? path + 'index.html' : path;
     if (shell.includes(file) || file === catalogPath) {
       const name = file === catalogPath ? catalogCache : shellCache;
       event.respondWith((async () =>

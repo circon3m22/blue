@@ -50,7 +50,7 @@
   let hardWon=false;
   const shell=window.createIrbisShell(profile,{
     choose:switchMode,play:playSelected,resume:()=>openLevel(profile.unlocked()),
-    openLevel,achievements:()=>show(2),home:()=>openHome(),retry:startHard,settingsChanged:refreshSettings,
+    openLevel,achievements:()=>exitGame("blue-one/"),home:()=>openHome(),retry:startHard,settingsChanged:refreshSettings,
     exit:exitGame,settings:()=>{pendingPlay=false;shell.show("settings");playMenuMusic();}
   });
 
@@ -417,6 +417,7 @@
     recordTransition(next);
     if(mode==="hard" && next===4)hardRun=true;
     if(mode==="hard" && hardRun && next===71){
+      profile.recordHardWin();
       hardRun=false;
       hardWon=true;
     }
@@ -501,7 +502,7 @@
     if(mode==="hard")startHard();
     else openLevels();
   }
-  function exitGame() {
+  function exitGame(destination) {
     pendingPlay=false;
     hardRun=false;
     hardWon=false;
@@ -509,7 +510,8 @@
     stopMusic();
     clearEffects();
     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
-    location.replace(window.BLUE_PLATFORM_HOME || new URL("../../",location.href).href);
+    const home=window.BLUE_PLATFORM_HOME || new URL("../../",location.href).href;
+    location.replace(typeof destination==="string"?new URL(destination,home).href:home);
   }
   function defeat(sound) {
     hardRun=false;
@@ -539,8 +541,11 @@
     const wonFinal=current===25 && next===finales[mode].credits;
     if(current && ((entrance??board)===current+1 || wonFinal)){
       if(mode==="base"){
+        profile.recordBaseWin(current);
         if(wonFinal)profile.complete();
         else profile.reach(current+1);
+      }else if(mode==="lite"){
+        profile.recordLiteWin(current);
       }
       if(attempt?.level===current && attempt.started!==null && !attempt.usedCtrl){
         profile.earnCoins(mode,current,coinAmount(attempt)).then(shell.rewardCoins);

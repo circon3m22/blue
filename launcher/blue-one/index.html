@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1019">
+  <title>BLUE ONE · Достижения</title>
+  <link rel="icon" href="../assets/icon-32.png">
+  <link rel="stylesheet" href="../assets/fonts/fonts.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../auth-config.js"></script>
+  <script defer src="achievements.js"></script>
+  <script defer src="one.js"></script>
+</head>
+<body>
+  <main>
+    <a class="back" href="../?game=blue-one"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Библиотека</a>
+    <header class="hero">
+      <div><p>Достижения</p><h1>BLUE ONE</h1></div>
+      <output id="total" hidden aria-label="Открытые достижения"></output>
+    </header>
+    <div id="state" class="state" role="status" hidden></div>
+    <div id="collection" hidden></div>
+    <template id="game-section">
+      <section>
+        <div class="section-title">
+          <img width="46" height="46" alt="">
+          <div><h2></h2><p></p></div>
+          <a class="game-link">К игре <span aria-hidden="true">↗</span></a>
+        </div>
+        <ul class="awards"></ul>
+      </section>
+    </template>
+  </main>
+</body>
+</html>

@@ -206,22 +206,20 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; }
 #game[data-mode="lite"] #levels-title { color: #fff; }
 #achievements {
   position: absolute;
-  top: 0;
-  right: 1.55%;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: .16cqw;
-  height: 8%;
-  font-size: 2.05cqw;
-  font-variant-numeric: tabular-nums;
+  z-index: 1;
+  top: 3%;
+  right: 3%;
+  width: clamp(40px, 5cqw, 70px);
+  height: clamp(40px, 5cqw, 70px);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #ffffff50;
+  background: #101927e8;
+  color: #d3e8ff;
 }
-#achievements img {
-  display: block;
-  width: 4.45cqw;
-  height: 4.45cqw;
-  object-fit: contain;
-}
+#achievements[hidden] { display: none; }
+#achievements svg { width: 52%; height: 52%; }
 .coin-overlay {
   position: absolute;
   width: min(100vw, 100dvh * 16 / 9);

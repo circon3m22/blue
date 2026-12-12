@@ -423,7 +423,8 @@ const G=[
  {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.webp',wallpaper:'knopik-go-wallpaper.webp',fullArt:true,c:'#bd624e',g:'Приключение',t:'Квартира, квартал и подземелья',d:'Исследуй город и подземелья, открывай оружие и играй вдвоём онлайн. Дома можно запустить тапалку и мини-игры на компьютере Кнопика. На улице ждёт отдельный раннер.'},
  {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.webp',wallpaper:'irbis-game-wallpaper.webp',wallpaperShade:'#080e1d99',fullArt:true,c:'#efb51f',g:'Аркада на точность',t:'Пройди коридор без столкновений',d:'Проведи курсор или палец до финиша мимо стен и движущихся препятствий. В LITE уровни доступны сразу, в BASE открываются по порядку, а в HARD ошибка завершает забег.'},
  {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.webp',wallpaper:'ottisk-wallpaper.webp',wallpaperShade:'#080e1da0',fullArt:true,c:'#60636b',g:'Головоломка',t:'Побег из печатного станка',d:'Проведи живую каплю через печатный станок. Меняй её размер, управляй противовесами и роликами, освобождай других капель и доведи их до края листа.'},
- {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.webp',wallpaper:'blue-game-wallpaper.webp',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',t:'Сила-ину против такс',d:'Пройди десять арен. На первых трёх подкрадывайся с ножом, дальше используй огнестрельное оружие, укрытия и взрывные бочки.'}
+ {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.webp',wallpaper:'blue-game-wallpaper.webp',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',t:'Сила-ину против такс',d:'Пройди десять арен. На первых трёх подкрадывайся с ножом, дальше используй огнестрельное оружие, укрытия и взрывные бочки.'},
+ {id:'blue-one',app:true,n:'BLUE ONE',m:'ONE',art:'blue-one.webp',wallpaper:'blue-one-wallpaper.webp',wallpaperShade:'#080e1d66',fullArt:true,c:'#638bb5',g:'Программа',t:'Достижения',d:'Коллекция достижений из игр BLUE. Посмотри, что уже открыто и какие испытания ещё впереди.'}
 ];
 const builds=window.BLUE_GAME_BUILDS??{};
 const q=s=>document.querySelector(s),root=document.documentElement;
@@ -453,7 +454,7 @@ function layout(){
     const o=j-i,a=Math.abs(o);
     const x=o?Math.sign(o)*(w*(1+k)/2+gap+(a-1)*(w*k+gap)):0;
     t.style.transform=`translateX(${x}px) scale(${o?k:1})`;
-    t.style.opacity=[1,.55,.32,.18,.1][a];
+    t.style.opacity=[1,.55,.32,.18,.1,.06][a]??.06;
     t.style.zIndex=9-a;
     t.classList.toggle('on',!o);
     const cover=t.querySelector('.cover-art');
@@ -494,7 +495,7 @@ function playedLabel(ms){
 function renderPlaytime(){
   const game=G[i],version=builds[game.id]?.version;
   q('#mTime').textContent=user?playedLabel(playedMs(game.id)):'—';
-  q('#library-stats').textContent=[version?'v'+version:null,user?'Наиграно: '+playedLabel(playedMs(game.id)):null].filter(Boolean).join(' · ');
+  q('#library-stats').textContent=game.app?'':[version?'v'+version:null,user?'Наиграно: '+playedLabel(playedMs(game.id)):null].filter(Boolean).join(' · ');
   renderProfileLibrary();
 }
 function profileOpenGame(index){
@@ -524,6 +525,7 @@ function renderProfileLibrary(){
   if(!user)return;
   let total=0,available=0,count=0;
   G.forEach((g,index)=>{
+    if(g.app)return;
     const entry=profileEntry(g,index), ms=playedMs(g.id),exists=Boolean(builds[g.id]);
     total+=ms;available+=exists?1:0;count+=exists&&installed.has(g.id)?1:0;
     const pending=updates.has(g.id);
@@ -567,6 +569,18 @@ function syncFocus(){
   q('#drawer').inert=!drawerOpen;
 }
 function resetPlay(){
+  if(G[i].app){
+    play.hidden=false;
+    play.disabled=!authReady;
+    play.title='';
+    play.removeAttribute('data-playing');
+    play.removeAttribute('data-installing');
+    for(const id of ['#update-game','#remove-game','#install-progress','#update-progress'])q(id).hidden=true;
+    q('#install-feedback').textContent='';
+    q('#install-feedback').removeAttribute('data-visible');
+    lbl.textContent=!authReady?'Проверяем профиль…':user?'Открыть':'Войти';
+    return;
+  }
   const {id}=G[i], build=builds[id], downloading=installing.has(id), updating=updates.has(id);
   const available=installed.has(id), online=navigator.onLine, busy=downloading||launching.has(id);
   const allowed=Boolean(build&&authReady&&user&&hasAccess(id));
@@ -611,8 +625,8 @@ function resetPlay(){
 function hasAccess(id){return !builds[id]?.allowedUsers||builds[id].allowedUsers.includes(user?.id)}
 function badges(){
   tiles.forEach((tile,k)=>{
-    const {id}=G[k];
-    tile.querySelector('.bdg').textContent=!builds[id]?'Недоступно':
+    const {id,app}=G[k];
+    tile.querySelector('.bdg').textContent=app?'Программа':!builds[id]?'Недоступно':
       installing.has(id)?(updates.has(id)?'Обновление':'Скачивание'):updates.has(id)?'Есть обновление':installed.has(id)?'Установлено':damagedPacks.has(id)?'Нужно восстановить':partialPacks.has(id)?'Загрузка прервана':'';
   });
 }
@@ -644,10 +658,11 @@ function primaryDetailAction(){
 function openDetail(){
   const g=G[i];
   detail.style.setProperty('--c',g.c);
+  detail.setAttribute('aria-label',g.app?'Программа':'Игра');
   setArtwork(q('#dArt'),g);
   q('#dMono').textContent=g.m;q('#dGenre').textContent=g.g;q('#dName').textContent=g.n;q('#dDesc').textContent=g.d;
   const version=builds[g.id]?.version;
-  q('#game-meta').hidden=false;q('#mV').textContent=version??'—';
+  q('#game-meta').hidden=Boolean(g.app);q('#mV').textContent=version??'—';
   q('#mV').title=builds[g.id]?.release?'Сборка '+builds[g.id].release:'';
   renderPlaytime();
   resetPlay();
@@ -813,7 +828,15 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
     if(user?.id===owner){installErrors.set(id,{action,message:error.message});revealContinueError(id,fromContinue)}
   }finally{launching.delete(id);refreshLibrary()}
 }
-play.onclick=()=>{const {id}=G[i];return launch(id,installed.has(id)?'play':'install',false,play)};
+play.onclick=()=>{
+  const {id,app}=G[i];
+  if(app){
+    if(!authReady)return;
+    if(!user)return openDrawer('acc');
+    return location.assign('./blue-one/');
+  }
+  return launch(id,installed.has(id)?'play':'install',false,play);
+};
 q('#update-game').onclick=()=>launch(G[i].id,'update');
 q('#back').onclick=closeDetail;
 
@@ -1194,7 +1217,7 @@ const requestedParams=new URLSearchParams(location.search);
 const requestedGame=G.findIndex(game=>game.id===requestedParams.get('game'));
 if(requestedGame>=0){
   i=requestedGame;
-  if(requestedParams.get('repair')==='1'){
+  if(!G[i].app&&requestedParams.get('repair')==='1'){
     const id=G[i].id;
     damagedPacks.add(id);
     installErrors.set(id,{action:'repair',message:'Не все файлы игры на месте. Восстановите игру, чтобы продолжить.'});
