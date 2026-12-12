@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <title>BLUE Launcher — Prism Frog</title>
+  <desc>The BLUE frog in hand-drawn refractive glass on black.</desc>
+  <defs>
+    <path id="frog" d="M25.1033 15.895C27.5365 15.2292 29.6402 13.4583 29.6402 12.286 29.6402 10.625 25.4115 9.29688 25.4115 9.29688L25.1458 9.23667C25.0573 7.08333 21.8698 6.02083 20.0175 8.33708L19.3092 8.5 19.3092 8.5C12.0806 9.76437 5.45771 15.2292 4.49792 22.479 4.35398 23.583 4.96379 24.6477 5.98896 25.0821L8.00062 25.9321 7.72437 26.2862C7.41561 26.6854 7.48885 27.2593 7.88804 27.5681 7.96188 27.6252 8.04405 27.6707 8.13167 27.7029L8.13167 27.7029C9.72807 28.1228 11.372 28.3347 13.0227 28.3333L18.3352 28.3333 16.5644 26.9167 18.3352 25.5 14.0994 25.5C15.9576 24.066 16.3015 21.3971 14.8675 19.5389 14.0667 18.5012 12.8318 17.891 11.521 17.8854 11.1501 17.8779 10.78 17.9256 10.4231 18.0271 10.1395 18.0955 9.85408 17.9211 9.78562 17.6375 9.71716 17.3539 9.89159 17.0685 10.1752 17 10.6274 16.8889 11.0908 16.8295 11.5565 16.8229 14.4905 16.8229 16.869 19.2014 16.869 22.1354 16.8631 22.7668 16.7432 23.392 16.5148 23.9806 17.7353 23.053 18.8169 21.9558 19.7271 20.7223L19.7271 21.9583C19.7272 22.1393 19.7735 22.3173 19.8617 22.4754L21.6325 25.6629C21.8231 26.0051 22.1865 26.2147 22.5781 26.2083L27.5365 26.2083 26.474 25.1458 27.5365 24.0833 23.205 24.0833 21.8698 21.6821 21.8698 18.4167C22.5232 17.1405 23.7065 16.2178 25.1033 15.895Z"/>
+    <clipPath id="inside" clipPathUnits="userSpaceOnUse"><use xlink:href="#frog"/></clipPath>
+    <linearGradient id="glass" x1="5" y1="8" x2="26" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#527bc0"/>
+      <stop offset=".18" stop-color="#d5faff"/>
+      <stop offset=".36" stop-color="#82daf5"/>
+      <stop offset=".55" stop-color="#5088bc"/>
+      <stop offset=".72" stop-color="#273876"/>
+      <stop offset=".87" stop-color="#6867bd"/>
+      <stop offset="1" stop-color="#a8adff"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="8" y1="8" x2="27" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#52c2ff"/>
+      <stop offset=".21" stop-color="#f8ffff"/>
+      <stop offset=".40" stop-color="#a6eaff"/>
+      <stop offset=".59" stop-color="#5a88c7"/>
+      <stop offset=".74" stop-color="#6368ed"/>
+      <stop offset=".91" stop-color="#f1c2ff"/>
+      <stop offset="1" stop-color="#8982ff"/>
+    </linearGradient>
+    <linearGradient id="face" x1="17" y1="7" x2="28" y2="18" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#eaffff" stop-opacity=".88"/>
+      <stop offset=".39" stop-color="#67c6ef" stop-opacity=".48"/>
+      <stop offset=".68" stop-color="#273667" stop-opacity=".12"/>
+      <stop offset=".89" stop-color="#090e36" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#a8afff" stop-opacity=".12"/>
+    </linearGradient>
+    <linearGradient id="depth" x1="11" y1="12" x2="14" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#03275a" stop-opacity="0"/>
+      <stop offset=".61" stop-color="#061732" stop-opacity=".73"/>
+      <stop offset=".86" stop-color="#1b2671" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#516cf5" stop-opacity=".10"/>
+    </linearGradient>
+    <linearGradient id="refraction" x1="8" y1="15" x2="28.5" y2="13" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#589bff" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#9eeeff" stop-opacity=".72"/>
+      <stop offset=".39" stop-color="#f2ffff" stop-opacity=".95"/>
+      <stop offset=".55" stop-color="#b2efff" stop-opacity=".58"/>
+      <stop offset=".73" stop-color="#b9bbff" stop-opacity=".24"/>
+      <stop offset=".88" stop-color="#f8f6ff" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#ac95ff" stop-opacity=".4"/>
+    </linearGradient>
+    <linearGradient id="base-light" x1="5" y1="24" x2="28" y2="24" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#41cfff" stop-opacity=".45"/>
+      <stop offset=".25" stop-color="#8eecff" stop-opacity=".7"/>
+      <stop offset=".54" stop-color="#5a89ff" stop-opacity=".24"/>
+      <stop offset=".80" stop-color="#ab86ff" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#eeafff" stop-opacity=".89"/>
+    </linearGradient>
+    <linearGradient id="white-belt" x1="6" y1="19" x2="27" y2="11" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6dc9ff" stop-opacity="0"/>
+      <stop offset=".30" stop-color="#b1efff" stop-opacity=".72"/>
+      <stop offset=".56" stop-color="#f5ffff" stop-opacity=".94"/>
+      <stop offset=".83" stop-color="#c1b2ff" stop-opacity=".29"/>
+      <stop offset="1" stop-color="#816eff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="prism" x1="22.5" y1="17.3" x2="29" y2="13.8" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9ac8fc" stop-opacity="0"/>
+      <stop offset=".38" stop-color="#918aff" stop-opacity=".6"/>
+      <stop offset=".68" stop-color="#f1a4f5" stop-opacity=".9"/>
+      <stop offset=".87" stop-color="#ffc2a3" stop-opacity=".94"/>
+      <stop offset="1" stop-color="#ffeac8" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="specular" x1="7" y1="20" x2="22" y2="7.5" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#92e7ff" stop-opacity=".05"/>
+      <stop offset=".45" stop-color="#eeffff" stop-opacity=".95"/>
+      <stop offset=".73" stop-color="#fff" stop-opacity=".83"/>
+      <stop offset="1" stop-color="#f0fcff" stop-opacity=".3"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#000"/>
+  <g transform="translate(27 18) scale(13.45)" stroke-linejoin="round" stroke-linecap="round">
+    <use xlink:href="#frog" fill="url(#glass)" stroke="#487ed5" stroke-width=".58" stroke-opacity=".22"/>
+    <g clip-path="url(#inside)">
+      <path d="M3 25 Q6 11 18.5 9.7 C22.1 8.5 24.7 11 30 10 L31 17 C26 17.4 24.2 19.5 22.8 23.9 L29 28.8 L3 30Z" fill="url(#depth)"/>
+      <path d="M17 8 C21 4.8 29 7 30.8 11.6 C29.4 15.6 23.2 13.5 21.3 18 C20.3 16.8 18.2 14.2 16.2 13.3 C16.2 11.5 16.5 9.7 17 8Z" fill="url(#face)"/>
+      <path d="M4.6 22 C9.15 15.5 12.15 12.8 17.5 11.7 C21.14 10.96 22.5 12.05 24.58 12.37 C26.47 12.66 28.2 12.26 30.7 10.44 C28.74 14.3 25.13 15.01 22.98 14.05 C20.53 12.96 18.86 12.88 16.34 13.52 C10.98 14.88 8.12 19.63 4.6 22Z" fill="url(#refraction)"/>
+      <path d="M4.1 22.9 C8.03 21.57 9.77 19.53 11.43 16.11 C14.18 13.02 16.7 13.88 19.4 15.8 C16.82 14.89 14.27 14.97 12.11 17.45 C10.97 18.77 10.54 22.47 6.61 25.55Z" fill="url(#white-belt)" opacity=".74"/>
+      <path d="M5.05 24.7 C7.65 25.46 10.55 26.27 12.92 25.48 C15.8 24.52 17.33 22.91 19.25 21.52 C17.73 23.58 17.21 25.02 14.76 26.39 C11.2 28.22 9.22 28.7 6.2 28.77Z" fill="url(#base-light)" opacity=".82"/>
+      <path d="M20.55 19.41 Q21.25 18.56 22.65 16.95 C24.94 14.9 27.42 15.37 29.5 12.3 L30 13.5 C28.35 16.62 25.29 16.32 23.31 17.66 Q21.54 18.77 20.55 19.41Z" fill="url(#prism)"/>
+      <path d="M19.13 23.15 C21.42 23.93 23.78 25.91 29.1 24.56 L28 26.4 C23.52 27.9 20.48 25.81 19.13 23.15Z" fill="url(#base-light)"/>
+      <path d="M7.5 26.73 C9.88 27.47 12.86 27.52 16.72 27.46 M21.97 25.6 C23.52 25.9 25.47 25.8 27.3 25.26" fill="none" stroke="url(#base-light)" stroke-width=".26"/>
+      <path d="M7.3 17.17 C10.31 12.93 14.15 10.74 19.4 9.47 C20.16 9.28 20.47 9.1 20.86 8.64 C21.55 7.87 23.11 7.43 24.14 8.06" fill="none" stroke="url(#specular)" stroke-width=".28"/>
+      <path d="M22.99 9.86 C25.32 9.74 27.1 10.28 28.29 11.26" fill="none" stroke="#f8fbff" stroke-opacity=".65" stroke-width=".19"/>
+      <path d="M7.27 23.42 C8.51 24.77 10.45 25.37 12.36 25.31" fill="none" stroke="#bceeff" stroke-opacity=".70" stroke-width=".23"/>
+      <path d="M14.11 19.13 C15.69 20.54 16.12 22.6 15.12 24.2" fill="none" stroke="#d7efff" stroke-opacity=".53" stroke-width=".19"/>
+    </g>
+    <use xlink:href="#frog" fill="none" stroke="url(#edge)" stroke-width=".205"/>
+    <path d="M5.31 20.55 C6.93 15.97 12.85 10.72 19 9.42 M21.05 8.08 Q22.27 7.1 23.44 7.68" stroke="url(#specular)" fill="none" stroke-width=".26"/>
+    <path d="M25.2 15.67 Q27.62 14.84 28.76 13.63 M22.13 25.61 Q24.12 26.06 26.7 25.8" stroke="url(#prism)" fill="none" stroke-width=".21"/>
+  </g>
+</svg>
