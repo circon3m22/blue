@@ -11,7 +11,11 @@
   let registration;
   let controller = navigator.serviceWorker?.controller;
   navigator.serviceWorker?.addEventListener('controllerchange', () => {
-    if (controller && navigator.serviceWorker.controller !== controller) location.reload();
+    if (controller && navigator.serviceWorker.controller !== controller) {
+      // Preserve the open card before swapping the shell underneath it.
+      window.dispatchEvent(new Event('blue:before-shell-reload'));
+      location.reload();
+    }
     controller = navigator.serviceWorker.controller;
   });
 

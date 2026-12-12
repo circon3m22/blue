@@ -345,8 +345,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
           <div class="one-total"><strong>Достижения</strong><output data-one-total aria-label="Открытые достижения"></output></div>
         </div>
         <p data-one-note class="one-note" role="status" hidden></p>
-        <div data-one-list class="one-list" aria-label="Список достижений" tabindex="0" hidden></div>
         <div data-one-guest class="one-guest" hidden><button type="button" class="play" data-one-login>Войти</button></div>
+        <div data-one-list class="one-list" aria-label="Список достижений" tabindex="0" hidden></div>
       </section>
     </div>
   </div>
@@ -1223,15 +1223,22 @@ async function startAuthStartup(){
     }
   }
 }
+function preserveDetailForReload(){
+  if(!root.classList.contains('detail-open'))return;
+  const url=new URL(location.href),id=G[i].id;
+  // A co-op code belongs to its original game; never carry it to another card.
+  if(url.searchParams.get('game')!==id){
+    url.searchParams.set('game',id);
+    url.searchParams.delete('coop');
+    url.searchParams.delete('repair');
+  }
+  try{history.replaceState(history.state,'',url)}catch{}
+}
+addEventListener('blue:before-shell-reload',preserveDetailForReload);
 function retryAuthStartup(){
   if(authReady)return;
   if(authStartupPending||typeof window.BluePlatform?.auth?.getSession!=='function'){
-    // Reload stuck/missing scripts without dropping a game, co-op code, or other URL state.
-    if(root.classList.contains('detail-open')){
-      const url=new URL(location.href);
-      if(!url.searchParams.has('coop')||!url.searchParams.has('game'))url.searchParams.set('game',G[i].id);
-      try{history.replaceState(history.state,'',url)}catch{}
-    }
+    preserveDetailForReload();
     location.reload();
     return;
   }

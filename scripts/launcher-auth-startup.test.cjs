@@ -7,8 +7,8 @@ const html=readFileSync(join(__dirname,'../launcher/index.html'),'utf8');
 const flow=html.slice(html.indexOf('let authStartupPending='),html.indexOf('const requestedParams='));
 assert(flow.includes('getSession'));
 const tick=async()=>{await Promise.resolve();await Promise.resolve();};
-function fixture({auth=true,url='https://test.example/blue/',inDetail=true}={}){
-  const flags=new Set(inDetail?['detail-open']:[]), nodes=new Map(), timers=new Map(), results=[], requests=[], reloads=[];
+function fixture({auth=true,gameId='knopik-go',url='https://test.example/blue/',inDetail=true}={}){
+  const flags=new Set(inDetail?['detail-open']:[]), nodes=new Map(), timers=new Map(), results=[], requests=[], reloads=[], listeners=new Map();
   let timer=0, emit;
   const q=(id)=>{
     if(!nodes.has(id))nodes.set(id,{hidden:true,inert:id==='#drawer',textContent:'',focus(){}});
@@ -26,13 +26,13 @@ function fixture({auth=true,url='https://test.example/blue/',inDetail=true}={}){
   const sandbox=vm.createContext({
     q, window, BluePlatform:window.BluePlatform,document:doc,detail:{inert:!inDetail},
     showSession(session){results.push(session);sandbox.authReady=true},
-    URL,location,history,authReady:false,i:0,G:[{id:'knopik-go'}],
+    URL,location,history,authReady:false,i:0,G:[{id:gameId}],
     root:{classList:{contains:(k)=>flags.has(k),toggle:(k,on)=>on?flags.add(k):flags.delete(k)}},
-    refreshLibrary(){},checkUpdates(){},renderPlaytime(){},primaryDetailAction:()=>q('#play'),setInterval(){},addEventListener(){},
+    refreshLibrary(){},checkUpdates(){},renderPlaytime(){},primaryDetailAction:()=>q('#play'),setInterval(){},addEventListener:(name,fn)=>listeners.set(name,fn),
     setTimeout(cb,ms){timers.set(++timer,{cb,ms});return timer},clearTimeout:id=>timers.delete(id),
   });
   vm.runInContext(flow+'\nvoid startAuthStartup();',sandbox);
-  return {q,flags,results,requests,timers,reloads,send:(event,session)=>emit(event,session),
+  return {q,flags,results,requests,timers,reloads,location,shellReload:()=>listeners.get('blue:before-shell-reload')(),send:(event,session)=>emit(event,session),
     runDeadline(){assert.equal(timers.size,1);const [row]=timers.values();assert.equal(row.ms,8000);row.cb()},
     click:()=>q('#game-auth-retry').onclick()};
 }
@@ -94,4 +94,13 @@ test('an actual sign-in event wins over a stale pending lookup',async()=>{
   assert.deepEqual(f.results,[{user:{id:'player'}}]);
   f.send('SIGNED_OUT',null);
   assert.deepEqual(f.results,[{user:{id:'player'}},null]);
+});
+
+test('shell replacement keeps the card open without attaching stale co-op or repair state',()=>{
+  const active=fixture({gameId:'blue-one',url:'https://test.example/blue/?game=knopik-go&coop=ABCDEF&repair=1&other=stay#focus'});
+  active.shellReload();
+  assert.equal(active.location.href,'https://test.example/blue/?game=blue-one&other=stay#focus');
+  const inactive=fixture({gameId:'blue-one',inDetail:false,url:'https://test.example/blue/?other=stay#focus'});
+  inactive.shellReload();
+  assert.equal(inactive.location.href,'https://test.example/blue/?other=stay#focus');
 });

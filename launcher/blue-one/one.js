@@ -15,7 +15,7 @@
   }
   function awardItem(award){
     const item=element('li','one-award');
-    item.toggleAttribute('data-earned',award.earned);
+    item.toggleAttribute('data-earned',Boolean(award.earned));
     item.setAttribute('aria-label',award.title+(award.earned?' · Открыто':' · Не открыто'));
     if(award.at)item.title='Открыто · '+date.format(award.at);
     const mark=element('span','one-mark');
@@ -38,18 +38,16 @@
       $('note').hidden=!message;
     }
     function draw(records={}){
-      $('head').hidden=list.hidden=!account;
+      $('head').hidden=list.hidden=false;
+      $('total').hidden=!account;
       $('guest').hidden=Boolean(account)||!ready();
-      if(!account){
-        $('total').textContent='';
-        list.replaceChildren();
-        return;
-      }
+      if(!account)records={};
       const nodes=[];
       let totalOpen=0,totalAwards=0;
       for(const id of games){
         const game=BlueOne.games[id];
-        const awards=BlueOne.earned(id,BlueOne.accountStorage(storage,account,id)).map(award=>{
+        const local=account?BlueOne.earned(id,BlueOne.accountStorage(storage,account,id)):game.awards;
+        const awards=local.map(award=>{
           const key=id+'/'+award.id;
           return Object.hasOwn(records,key)?{...award,earned:true,at:records[key]??award.at}:award;
         });
@@ -58,12 +56,13 @@
         const section=element('section');
         const title=element('h3');
         const image=element('img');image.src='assets/library/'+id+'.webp';image.alt='';image.loading='lazy';
-        title.append(image,element('span',null,game.name),element('small',null,count+' / '+awards.length));
+        title.append(image,element('span',null,game.name));
+        if(account)title.append(element('small',null,count+' / '+awards.length));
         const items=element('ul','one-awards');
         items.append(...awards.map(awardItem));
         section.append(title,items);nodes.push(section);
       }
-      $('total').textContent=totalOpen+' / '+totalAwards;
+      $('total').textContent=account?totalOpen+' / '+totalAwards:'';
       list.replaceChildren(...nodes);
     }
     async function refresh(){
