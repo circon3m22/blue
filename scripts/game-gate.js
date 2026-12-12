@@ -14,14 +14,18 @@
     installRelease = localStorage.getItem(installKey);
   }
   catch { /* The launcher can report that storage is unavailable. */ }
-  const returnToLauncher = () => {
+  const returnToLauncher = (keepInvite = false) => {
     document.documentElement.style.display = 'none';
-    home.searchParams.set('game', id);
-    location.replace(home.href);
+    const target = new URL(home);
+    target.searchParams.set('game', id);
+    // Hand off only an actual GO invitation, never arbitrary destination parameters.
+    const code = keepInvite && id === 'knopik-go' && new URL(location.href).searchParams.get('coop');
+    if (code && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)) target.searchParams.set('coop', code);
+    location.replace(target.href);
   };
   if (!userId || navigator.serviceWorker?.controller?.scriptURL !== expectedWorker ||
       !installRelease) {
-    returnToLauncher();
+    returnToLauncher(true);
     return;
   }
   window.BLUE_PLATFORM_ACCOUNT = userId;

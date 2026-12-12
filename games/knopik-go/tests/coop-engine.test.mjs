@@ -84,6 +84,9 @@ test('input packets reject stale sequences, normalize movement, and never replay
  assert.equal(inbox.accept(2,controls({x:NaN}),120),false);assert.equal(inbox.fresh(1900),false);
  assert.equal(readCoopControls({...controls(),weapon:'laser'}),null);assert.equal(readCoopControls({...controls(),dodge:-1}),null);
  assert.equal(normalizeCoopCode(' ab-c2 34 '),'ABC234');assert.equal(coopInvite('ABC234','https://example.com','/knopik-go'),'https://example.com/knopik-go/?coop=ABC234');assert.equal(readCoopRoom({code:'BAD'}),null);
+ assert.equal(coopInvite('ABC234','https://example.com','/blue/games/knopik-go/',true),'https://example.com/blue/?game=knopik-go&coop=ABC234');
+ assert.equal(coopInvite('ABC234','https://example.com','/games/knopik-go',true),'https://example.com/?game=knopik-go&coop=ABC234');
+ assert.equal(coopInvite('ABC234','https://example.com','/knopik-go',true),'https://example.com/knopik-go/?coop=ABC234');
 });
 
 test('wire snapshots omit inactive pools, preserve active bullets and shrink initial state by more than half',async()=>{

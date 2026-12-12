@@ -9,6 +9,34 @@ export type PendingProgress = {
 
 export type RecoveryDecision = "cloud" | "pending" | "conflict";
 
+export function writeSaveRecord(
+  getStorage: () => Pick<Storage, "setItem">,
+  key: string,
+  record: PendingProgress | SaveData,
+): boolean {
+  try {
+    getStorage().setItem(key, JSON.stringify(record));
+    return true;
+  } catch {
+    // Access to localStorage itself may throw, in addition to setItem.
+    return false;
+  }
+}
+
+export function chooseVisibleSaveState<T extends string>(cloudState: T, localWriteFailed: boolean): T | "unsaved" {
+  return localWriteFailed && cloudState !== "saved" && cloudState !== "conflict" ? "unsaved" : cloudState;
+}
+
+export function serializeSaveBackup(
+  latestSave: SaveData | null,
+  baseRevision: number,
+  conflict: PendingProgress | null,
+  now = Date.now(),
+): string | null {
+  const snapshot = conflict ?? (latestSave ? { save: latestSave, baseRevision, savedAt: now } : null);
+  return snapshot ? JSON.stringify(snapshot, null, 2) : null;
+}
+
 export function hasUnsupportedSaveVersion(save: unknown): boolean {
   if (!save || typeof save !== "object" || Array.isArray(save)) return true;
   const value = (save as { version?: unknown }).version;

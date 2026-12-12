@@ -18,7 +18,7 @@ const sessionCache = scopeKey + 'game-sessions';
 const sessionMemo = new Map();
 const sessionKey = (id, clientId) => urlFor('blue-session/' + id + '/' + encodeURIComponent(clientId));
 
-async function pinnedPack(id, clientId) {
+async function pinnedRelease(id, clientId) {
   if (!clientId) return null;
   const key = sessionKey(id, clientId);
   if (!sessionMemo.has(key)) {
@@ -26,7 +26,11 @@ async function pinnedPack(id, clientId) {
     const response = await cache.match(key);
     sessionMemo.set(key, response ? await response.text() : null);
   }
-  const release = sessionMemo.get(key);
+  return sessionMemo.get(key);
+}
+
+async function pinnedPack(id, clientId) {
+  const release = await pinnedRelease(id, clientId);
   if (!release) return null;
   const name = packPrefix(id) + release;
   if (!await caches.has(name) || !await (await caches.open(name)).match(marker)) return null;
@@ -84,14 +88,18 @@ async function fetchOptional(request, cacheKey) {
   return response;
 }
 
+async function hasPackEntries(cache, paths) {
+  const keys = new Set((await cache.keys()).map(key => typeof key === 'string' ? key : key.url));
+  return keys.has(marker) && paths.every(path => keys.has(urlFor(path)));
+}
+
 async function installed(id, verify = true) {
   const name = packName(id);
   if (!await caches.has(name)) return false;
   const cache = await caches.open(name);
   if (!await cache.match(marker)) return false;
   if (!verify) return true;
-  const keys = new Set((await cache.keys()).map(key => typeof key === 'string' ? key : key.url));
-  return keys.has(marker) && packs[id].entries.every(([path]) => keys.has(urlFor(path)));
+  return hasPackEntries(cache, packs[id].entries.map(([path]) => path));
 }
 
 // A complete old release remains playable offline until its replacement is verified.
@@ -132,6 +140,32 @@ async function status(id) {
   const pack = await availablePack(id);
   return { type: 'status', installed: Boolean(pack), release: pack?.release ?? null,
     updateAvailable: Boolean(pack && pack.release !== packs[id].release) };
+}
+
+// The in-game view must describe the exact release serving this tab, not a
+// different complete build or an optimistic localStorage installation marker.
+async function offlineStatus(id, clientId) {
+  const pinned = await pinnedRelease(id, clientId);
+  const pack = pinned ? { name: packPrefix(id) + pinned, release: pinned } : await availablePack(id);
+  if (!pack || !await caches.has(pack.name)) return { type: 'offline-status', ready: false };
+  const cache = await caches.open(pack.name);
+  const done = await cache.match(marker);
+  if (!done) return { type: 'offline-status', ready: false };
+  let paths;
+  if (pack.release === packs[id].release) {
+    paths = packs[id].entries.map(([path]) => path);
+  } else {
+    try {
+      const record = await done.json();
+      const gamePrefix = 'games/' + id + '/';
+      if (record.release === pack.release && Array.isArray(record.paths) &&
+          record.paths.includes(gamePrefix + 'index.html') &&
+          record.paths.every(path => typeof path === 'string' && path.startsWith(gamePrefix))) {
+        paths = record.paths;
+      }
+    } catch { /* Older releases have only a plain-text marker. Do not promise offline readiness. */ }
+  }
+  return { type: 'offline-status', ready: Boolean(paths && await hasPackEntries(cache, paths)) };
 }
 
 async function matches(response, size, hash) {
@@ -203,7 +237,10 @@ async function download(id, notify) {
   try {
     await verifyPack(cache, entries, notify);
     if (previous) keep = await preserveSessions(id, previous);
-    await cache.put(marker, new Response('ready'));
+    await cache.put(marker, new Response(JSON.stringify({
+      release: packs[id].release,
+      paths: entries.map(([path]) => path),
+    })));
     if (!await installed(id)) throw new Error('Не все файлы игры сохранены.');
   } catch (failure) {
     await caches.delete(name);
@@ -219,9 +256,16 @@ self.addEventListener('message', event => {
   const port = event.ports[0];
   if (!port || !Object.hasOwn(packs, id) || !event.source?.url) return;
   const source = new URL(event.source.url);
-  if (source.origin !== home.origin ||
-      ![home.pathname, home.pathname + 'index.html'].includes(source.pathname)) return;
+  if (source.origin !== home.origin) return;
   const reply = data => port.postMessage(data);
+  if (action === 'offline-status') {
+    const prefix = home.pathname + 'games/' + id;
+    if (source.pathname !== prefix && !source.pathname.startsWith(prefix + '/')) return;
+    event.waitUntil(offlineStatus(id, event.source.id)
+      .then(reply, () => reply({ type: 'offline-status', ready: false })));
+    return;
+  }
+  if (![home.pathname, home.pathname + 'index.html'].includes(source.pathname)) return;
   event.waitUntil((async () => {
     if (release !== packs[id].release) {
       reply({ type: 'error', message: 'Обновите страницу лаунчера.' });
@@ -283,6 +327,9 @@ self.addEventListener('fetch', event => {
   if (id && Object.hasOwn(packs, id)) {
     const fallback = new URL(home);
     fallback.searchParams.set('game', id);
+    // When the game isn't installed yet, the worker redirects before its gate runs.
+    const code = id === 'knopik-go' && url.searchParams.get('coop');
+    if (code && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)) fallback.searchParams.set('coop', code);
     event.respondWith((async () => {
       // A new navigation waits for any atomic replacement. Existing game
       // resources continue to come from the complete installed version.

@@ -1,5 +1,6 @@
 "use client";
 
+import saveWarningStyles from "./save-warning.module.css";
 import { ExitGameButton } from "./game-settings-access";
 import {loginFailureMessage} from './login-error';
 import { deviceIsOffline, readOfflineAccount, rememberOfflineAccount, forgetOfflineAccount } from "./offline-account";
@@ -23,6 +24,9 @@ import {
   acknowledgedSave,
   chooseRecovery,
   hasUnsupportedSaveVersion,
+  writeSaveRecord,
+  chooseVisibleSaveState,
+  serializeSaveBackup,
   sameSave,
   type PendingProgress,
 } from "./save-synchronization";
@@ -64,7 +68,7 @@ export type CloudAccount = {
   isAdmin: boolean;
 };
 
-export type CloudSyncState = "saved" | "saving" | "offline" | "error" | "conflict";
+export type CloudSyncState = "saved" | "saving" | "offline" | "error" | "conflict" | "unsaved";
 
 export type PromoCode = {
   id: string;
@@ -89,6 +93,7 @@ export type CloudGameSession = {
   promoCodes: PromoCode[];
   saveProgress: (save: SaveData) => void;
   retrySave: () => Promise<boolean>;
+  downloadSave: () => void;
   refreshPromoCodes: () => Promise<void>;
   updateDifficulty: (difficulty: number) => Promise<string>;
   createPromoCode: (code: string, amount: number) => Promise<string>;
@@ -149,12 +154,8 @@ function readPendingProgress(userId: string): PendingProgress | null {
   }
 }
 
-function rememberPendingProgress(userId: string, pending: PendingProgress): void {
-  try {
-    localStorage.setItem(pendingProgressKey(userId), JSON.stringify(pending));
-  } catch {
-    // Browser storage may be unavailable; the UI still reports sync failure.
-  }
+function rememberPendingProgress(userId: string, pending: PendingProgress): boolean {
+  return writeSaveRecord(() => window.localStorage, pendingProgressKey(userId), pending);
 }
 
 function keepConflictBackup(userId: string) {
@@ -173,11 +174,7 @@ function forgetPendingProgress(userId: string) {
 }
 
 function writeLocalSave(userId: string, save: SaveData) {
-  try {
-    localStorage.setItem(localSaveKey(userId), JSON.stringify(save));
-  } catch {
-    // Keep the in-memory copy; retrying cloud writes is handled separately.
-  }
+  return writeSaveRecord(() => window.localStorage, localSaveKey(userId), save);
 }
 
 function normalizePromoCode(code: string) {
@@ -208,6 +205,17 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   const [recoveryError, setRecoveryError] = useState("");
   const [conflictComparison, setConflictComparison] = useState<{ cloud: SaveData; local: SaveData } | null>(null);
   const [syncState, setSyncState] = useState<CloudSyncState>("saved");
+  const [localWriteFailed, setLocalWriteFailed] = useState(false);
+  const conflictPendingRef = useRef<PendingProgress | null>(null);
+  const storePending = useCallback((userId: string, pending: PendingProgress) => {
+    setLocalWriteFailed(!rememberPendingProgress(userId, pending));
+  }, []);
+  const checkpointCloudSave = useCallback((userId: string, save: SaveData) => {
+    const saved = writeLocalSave(userId, save);
+    if (saved) forgetPendingProgress(userId);
+    const pending = saved ? null : readPendingProgress(userId);
+    setLocalWriteFailed(!saved && (!pending || !sameSave(pending.save, save)));
+  }, []);
   const [difficulty, setDifficulty] = useState(DEFAULT_DIFFICULTY);
   const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
   const attemptRef = useRef<PendingProgress["attempt"]>(undefined);
@@ -230,6 +238,13 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   const rewardWriteLockRef = useRef(false);
   const flushProgressRef = useRef<(rewardFlush?: boolean) => Promise<boolean>>(async () => false);
 
+  useEffect(() => {
+    if (!localWriteFailed || syncState === "saved") return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [localWriteFailed, syncState]);
+
   const refreshPromoCodes = useCallback(async () => {
     if (!accountRef.current?.isAdmin) return;
     const { data, error } = await getSupabaseClient()
@@ -247,7 +262,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
 
     const restoreIdentity = () => {
       const cached = readOfflineAccount();
-      if (!active || !cached || !readLocalSave(cached.userId)) return false;
+      if (!active || !cached || (!readPendingProgress(cached.userId) && !readLocalSave(cached.userId))) return false;
       offlineBootRef.current = true;
       reconnectRequiredRef.current = true;
       setUser(current => current?.id === cached.userId ? current : {id:cached.userId} as User);
@@ -285,6 +300,8 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         retryTimerRef.current = null;
         accountRef.current = null;
         latestSaveRef.current = null;
+        conflictPendingRef.current = null;
+        setLocalWriteFailed(false);
         setAccount(null);
         setInitialSave(null);
         setConflictComparison(null);
@@ -308,12 +325,15 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
 
     function restoreCachedGame() {
       const cached = readOfflineAccount();
-      const local = readLocalSave(userId);
-      if (!cached || cached.userId !== userId || !local) return false;
+      if (!cached || cached.userId !== userId) return false;
       const pending = readPendingProgress(userId);
+      const local = pending?.save ?? readLocalSave(userId);
+      if (!local) return false;
       const nextAccount = {userId,username:cached.username,isAdmin:cached.isAdmin};
       accountRef.current = nextAccount;
-      latestSaveRef.current = pending?.save ?? local;
+      latestSaveRef.current = local;
+      setLocalWriteFailed(false);
+      conflictPendingRef.current = null;
       attemptRef.current = pending?.attempt;
       cloudRevisionRef.current = pending?.baseRevision ?? cached.revision;
       difficultyRef.current = cached.difficulty;
@@ -321,7 +341,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       flushedVersionRef.current = 0;
       conflictRef.current = false;
       reconnectRequiredRef.current = true;
-      setAccount(nextAccount);setInitialSave(pending?.save ?? local);
+      setAccount(nextAccount);setInitialSave(local);
       setGameRevision(v=>v+1);setDifficulty(cached.difficulty);
       setSyncState(deviceIsOffline()?"offline":"saving");setAuthLoading(false);
       setLoginError("");
@@ -348,6 +368,8 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       if (!canAccessKnopikGo(profile.id)) {
         accountRef.current = null;
         latestSaveRef.current = null;
+        conflictPendingRef.current = null;
+        setLocalWriteFailed(false);
         setAccount(null);
         setInitialSave(null);
         setLoginError(GO_ACCESS_DENIED);
@@ -406,14 +428,13 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
             baseRevision: serverRevision + 1,
             savedAt: Date.now(),
           };
-          rememberPendingProgress(userId, pending);
+          storePending(userId, pending);
         }
       }
       const choice = chooseRecovery(serverSave, serverRevision, pending, cloudSave.source_id);
-      if (pending && choice === "cloud") forgetPendingProgress(userId);
       const loadedSave = choice === "pending" && pending ? pending.save : serverSave;
       attemptRef.current = undefined;
-      if (choice === "pending" && pending) rememberPendingProgress(userId,{...pending,baseRevision:serverRevision,attempt:undefined});
+      if (choice === "pending" && pending) storePending(userId,{...pending,baseRevision:serverRevision,attempt:undefined});
       const nextAccount: CloudAccount = {
         userId: profile.id,
         username: profile.username,
@@ -426,10 +447,11 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       flushedVersionRef.current = 0;
       retryAttemptRef.current = 0;
       conflictRef.current = choice === "conflict";
+      conflictPendingRef.current = choice === "conflict" ? pending : null;
       setConflictComparison(choice === "conflict" && pending
         ? { cloud: serverSave, local: pending.save }
         : null);
-      writeLocalSave(userId, loadedSave);
+      if (choice === "cloud") checkpointCloudSave(userId, loadedSave);
       setAccount(nextAccount);
       setInitialSave(loadedSave);
       setGameRevision(current => current + 1);
@@ -459,10 +481,10 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
 
     void loadCloudAccount().catch(() => {
       if (!active || restoreCachedGame()) return;
-      setLoginError("Не удалось загрузить данные. Локальный прогресс сохранён.");setAuthLoading(false);
+      setLoginError("Не удалось загрузить данные. Проверь подключение и повтори попытку.");setAuthLoading(false);
     });
     return () => { active = false; };
-  }, [user]);
+  }, [user, storePending, checkpointCloudSave]);
 
   const scheduleRetry = useCallback(() => {
     if (reauthNeededRef.current || deviceIsOffline() || conflictRef.current || retryTimerRef.current || !accountRef.current) return;
@@ -496,22 +518,23 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     const choice = chooseRecovery(row.save,Number(row.revision),pending,row.source_id);
     if (choice === "conflict") {
       conflictRef.current=true;
+      conflictPendingRef.current=pending;
       setConflictComparison({cloud:sanitizeSave(row.save),local:pending!.save});setSyncState("conflict");
       return false;
     }
     cloudRevisionRef.current=Number(row.revision);
     attemptRef.current=undefined;
-    if(choice==="pending"&&pending)rememberPendingProgress(account.userId,{...pending,baseRevision:cloudRevisionRef.current,attempt:undefined});
+    if(choice==="pending"&&pending)storePending(account.userId,{...pending,baseRevision:cloudRevisionRef.current,attempt:undefined});
     if (choice === "cloud") {
       const save=sanitizeSave(row.save);
       if (!sameSave(latestSaveRef.current,save)) {setInitialSave(save);setGameRevision(v=>v+1);}
       latestSaveRef.current=save;flushedVersionRef.current=saveVersionRef.current;
-      writeLocalSave(account.userId,save);forgetPendingProgress(account.userId);
+      checkpointCloudSave(account.userId,save);
     }
     rememberOfflineAccount(account,cloudRevisionRef.current,difficultyRef.current);
     reconnectRequiredRef.current=false;offlineBootRef.current=false;
     return true;
-  }, []);
+  }, [storePending, checkpointCloudSave]);
 
   // Keep normal runner writes paced even when the game changes every frame.
   // Reward operations request an immediate complete flush before their RPC.
@@ -543,7 +566,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
 
         setSyncState("saving");
         attemptRef.current={save:latestSave,revision:expectedRevision,sourceId:CLOUD_SOURCE_ID};
-        rememberPendingProgress(currentAccount.userId,{save:latestSave,baseRevision:expectedRevision,savedAt:Date.now(),attempt:attemptRef.current});
+        storePending(currentAccount.userId,{save:latestSave,baseRevision:expectedRevision,savedAt:Date.now(),attempt:attemptRef.current});
         try {
           const { data, error } = await getSupabaseClient().rpc("save_knopik_go_progress", {
             new_save: latestSave,
@@ -560,6 +583,10 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
           const response = data as GameSaveRow;
           if (!acknowledgedSave(response, expectedRevision, CLOUD_SOURCE_ID, latestSave)) {
             conflictRef.current = true;
+            conflictPendingRef.current = {
+              save: latestSaveRef.current ?? latestSave,
+              baseRevision: expectedRevision, savedAt: Date.now(), attempt: attemptRef.current,
+            };
             if (!hasUnsupportedSaveVersion(response.save)) {
               setConflictComparison({ cloud: sanitizeSave(response.save), local: latestSaveRef.current ?? latestSave });
             }
@@ -575,9 +602,9 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
           if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
           retryTimerRef.current = null;
           if (version === saveVersionRef.current) {
-            forgetPendingProgress(currentAccount.userId);
+            checkpointCloudSave(currentAccount.userId, latestSave);
           } else if (latestSaveRef.current) {
-            rememberPendingProgress(currentAccount.userId, {
+            storePending(currentAccount.userId, {
               save: latestSaveRef.current,
               baseRevision: cloudRevisionRef.current,
               savedAt: Date.now(),
@@ -606,9 +633,20 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     } finally {
       if (flushInFlightRef.current === operation) flushInFlightRef.current = null;
     }
-  }, [scheduleRetry, reconcileDevice]);
+  }, [scheduleRetry, reconcileDevice, storePending, checkpointCloudSave]);
 
   flushProgressRef.current = flushProgress;
+
+  const retrySave = useCallback(() => {
+    reauthNeededRef.current = false;
+    const account = accountRef.current, save = latestSaveRef.current;
+    if (!conflictRef.current && account && save && saveVersionRef.current > flushedVersionRef.current) {
+      storePending(account.userId, {
+        save, baseRevision: cloudRevisionRef.current, savedAt: Date.now(), attempt: attemptRef.current,
+      });
+    }
+    return flushProgress();
+  }, [flushProgress, storePending]);
 
   const saveProgress = useCallback((save: SaveData) => {
     if (conflictRef.current) return;
@@ -617,8 +655,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     const nextSave = sanitizeSave(save);
     if (latestSaveRef.current && sameSave(latestSaveRef.current, nextSave)) return;
     latestSaveRef.current = nextSave;
-    writeLocalSave(currentAccount.userId, nextSave);
-    rememberPendingProgress(currentAccount.userId, {
+    storePending(currentAccount.userId, {
       save: nextSave,
       baseRevision: cloudRevisionRef.current,
       savedAt: Date.now(),
@@ -630,35 +667,38 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     saveTimerRef.current = setTimeout(() => {
       void flushProgress();
     }, SAVE_DELAY_MS);
-  }, [flushProgress]);
+  }, [flushProgress, storePending]);
 
   const downloadPendingCopy = useCallback(() => {
     const current = accountRef.current;
     if (!current) return;
-    const pending = readPendingProgress(current.userId);
-    if (!pending) return;
-    const blob = new Blob([JSON.stringify(pending, null, 2)], { type: "application/json" });
+    const content = serializeSaveBackup(latestSaveRef.current, cloudRevisionRef.current, conflictPendingRef.current);
+    if (!content) return;
+    const blob = new Blob([content], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = `knopik-go-${current.username}-local-backup.json`;
+    document.body.appendChild(anchor);
     anchor.click();
-    URL.revokeObjectURL(url);
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }, []);
 
   const useCloudCopy = useCallback(() => {
     const current = accountRef.current;
     if (!current) return;
+    if (localWriteFailed && !window.confirm("Продолжить с облачной копией? Несохранённые изменения пропадут. Сначала можно скачать их.")) return;
     keepConflictBackup(current.userId);
     forgetPendingProgress(current.userId);
     window.location.reload();
-  }, []);
+  }, [localWriteFailed]);
 
   const [restoringSave, setRestoringSave] = useState(false);
   const restoreLocalCopy = useCallback(async () => {
     const current = accountRef.current;
     if (!current || restoringSave) return;
-    const pending = readPendingProgress(current.userId);
+    const pending = conflictPendingRef.current;
     if (!pending) {
       setRecoveryError("Локальная копия не найдена.");
       return;
@@ -776,22 +816,20 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       const combined = sanitizeSave({ ...local, walletCoins: nextSave.walletCoins });
       latestSaveRef.current = combined;
       saveVersionRef.current += 1;
-      writeLocalSave(currentAccount.userId, combined);
-      rememberPendingProgress(currentAccount.userId, {
+      storePending(currentAccount.userId, {
         save: combined, baseRevision: cloudRevisionRef.current, savedAt: Date.now(),
       });
       setSyncState("saving");
       void flushProgressRef.current();
     } else {
       latestSaveRef.current = nextSave;
-      writeLocalSave(currentAccount.userId, nextSave);
+      checkpointCloudSave(currentAccount.userId, nextSave);
       saveVersionRef.current += 1;
       flushedVersionRef.current = saveVersionRef.current;
-      forgetPendingProgress(currentAccount.userId);
       setSyncState("saved");
     }
     return { amount, message: `Начислено ${amount.toLocaleString("ru-RU")} монет.` };
-  }, [flushProgress]);
+  }, [flushProgress, storePending, checkpointCloudSave]);
 
   const getDailyCase = useCallback(async () => {
     const { parseDailyCase } = await import("./daily-case");
@@ -827,17 +865,15 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
           const combined = sanitizeSave({ ...local, commonCases: nextSave.commonCases });
           latestSaveRef.current = combined;
           saveVersionRef.current += 1;
-          writeLocalSave(currentAccount.userId, combined);
-          rememberPendingProgress(currentAccount.userId, {
+          storePending(currentAccount.userId, {
             save: combined, baseRevision: cloudRevisionRef.current, savedAt: Date.now(),
           });
           setSyncState("saving");
         } else {
           latestSaveRef.current = nextSave;
-          writeLocalSave(currentAccount.userId, nextSave);
+          checkpointCloudSave(currentAccount.userId, nextSave);
           saveVersionRef.current += 1;
           flushedVersionRef.current = saveVersionRef.current;
-          forgetPendingProgress(currentAccount.userId);
           setSyncState("saved");
         }
       }
@@ -848,7 +884,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         void flushProgressRef.current();
       }
     }
-  }, [flushProgress, saveProgress]);
+  }, [flushProgress, saveProgress, storePending, checkpointCloudSave]);
 
   useEffect(() => {
     const handleVisibility = () => {
@@ -917,7 +953,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
           <p className="auth-kicker" aria-label="Knopik GO"><PixelLogo /></p>
           <h1>Обнаружены разные сохранения</h1>
           <p>В Supabase находится другая версия прогресса GO. Автоматическая перезапись отключена.</p>
-          <p>Локальная копия сохранена на этом устройстве. Сначала рекомендуется скачать её.</p>
+          <p>{localWriteFailed ? "Не удалось записать последние изменения. Скачай копию до выхода из игры." : "Сначала скачай копию прогресса с этого устройства."}</p>
           {conflictComparison && (
             <div className="go-compare-saves">
               <p><strong>Supabase:</strong> {conflictComparison.cloud.walletCoins.toLocaleString("ru-RU")} KC, {conflictComparison.cloud.totalTaps.toLocaleString("ru-RU")} тапов, глава {conflictComparison.cloud.storyCheckpoint}, рекорд бега {conflictComparison.cloud.runnerBest} м</p>
@@ -961,6 +997,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
             <h1>Вход в Knopik GO</h1>
             <p>{loginError || "Откройте игру из своего аккаунта в BLUE Launcher."}</p>
             <a href={`${base}/?game=knopik-go`}>В BLUE Launcher</a>
+            {sessionExpired && localWriteFailed && <SaveWarning onDownload={downloadPendingCopy}/>}
             {sessionExpired && <button type="button" onClick={() => setSessionExpired(false)}>Пока играть без синхронизации</button>}
           </section>
         </main>
@@ -971,7 +1008,8 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         <form className="auth-card" onSubmit={submitLogin}>
           <p className="auth-kicker" aria-label="Knopik GO"><PixelLogo /></p>
           <h1>{sessionExpired?"Подтверди вход":"Кнопик ждёт."}</h1>
-          {sessionExpired&&<p>Прогресс сохранён на телефоне. Войди снова, чтобы синхронизировать его.</p>}
+          {sessionExpired&&<p>Войди снова, чтобы синхронизировать прогресс.</p>}
+          {sessionExpired&&localWriteFailed&&<SaveWarning onDownload={downloadPendingCopy}/>}
           <p>{GO_ACCESS_DENIED}</p>
           <label>
             <span>Логин</span>
@@ -1006,15 +1044,19 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   }
 
   // The render prop receives callbacks; none of their refs are read while rendering.
-  return children({
+  const visibleSyncState = chooseVisibleSaveState(syncState, localWriteFailed);
+  return <>
+    {visibleSyncState === "unsaved" && <SaveWarning onDownload={downloadPendingCopy} floating/>}
+    {children({
     account,
     initialSave,
     gameKey: `${account.userId}:${gameRevision}`,
-    syncState,
+    syncState: visibleSyncState,
+    downloadSave: downloadPendingCopy,
     difficulty,
     promoCodes,
     saveProgress,
-    retrySave: () => {reauthNeededRef.current=false;return flushProgress();},
+    retrySave,
     refreshPromoCodes,
     updateDifficulty,
     createPromoCode,
@@ -1022,5 +1064,13 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     getDailyCase,
     claimDailyCase,
     signOut,
-  });
+    })}
+  </>;
+}
+
+function SaveWarning({onDownload,floating=false}: {onDownload: () => void;floating?:boolean}) {
+  return <section className={floating ? `${saveWarningStyles.warning} ${saveWarningStyles.floating}` : saveWarningStyles.warning}>
+    <span role="alert">Не удалось сохранить прогресс на устройстве. Скачай копию до выхода.</span>
+    <button type="button" onClick={onDownload}>Скачать копию</button>
+  </section>;
 }

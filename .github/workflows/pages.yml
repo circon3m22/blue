@@ -45,7 +45,7 @@ jobs:
         with:
           path: .blue-build/irbis-audio
           key: blue-irbis-audio-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.media.outputs.version }}-${{ hashFiles('games/irbis-game/assets/*.mp3', 'scripts/optimize-irbis-audio.mjs') }}
-      - name: Test launcher updates and Irbis audio
+      - name: Test launcher updates and game audio
         run: node --test scripts/*.test.cjs scripts/*.test.mjs
       - name: Compute content-addressed game build keys
         id: keys
@@ -86,6 +86,7 @@ jobs:
             export NEXT_PUBLIC_BASE_PATH="/${GITHUB_REPOSITORY#*/}/games/$game"
             export NEXT_PUBLIC_SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io${NEXT_PUBLIC_BASE_PATH}"
             npm ci
+            if [[ "$game" == "knopik-go" ]]; then npm test; fi
             npm run build:pages
             test -s out/index.html
             if [[ "$game" == "knopik-tap" ]]; then

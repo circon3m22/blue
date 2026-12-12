@@ -4,7 +4,7 @@ test("settings reuses the shared navigation without marking the new Games tab as
  const src=await read("knopik-go.tsx"),css=await read("game-settings.css");
  assert.match(src,/<div className="settings-page-layout">[\s\S]*?<BottomNavigation computer=\{computerOpen\} activeIndex=\{-1\}/);
  assert.match(src,/className="tap-settings-button" aria-label="Настройки и аккаунт"/);
- assert.match(src, /<h2>Настройки<\/h2><button[^\n]+>Закрыть<\/button>/);
+ assert.ok(src.includes('onClick={closeSettings}>{inGameSettings?"Вернуться к паузе":"Закрыть"}</button>'));
  assert.ok(!src.includes('<h2 id="settings-title">'));
  assert.ok(css.includes("grid-template-rows:minmax(0,1fr) max-content"));
  assert.ok(css.includes(".settings-page-layout>.bottom-bar"));
@@ -14,4 +14,13 @@ test("the requested earlier stepped blue shield and its stylesheet are restored"
  assert.ok(game.includes('<TapPixelShield/>'));
  assert.ok(css.includes('shield-pixel-body'));
  assert.ok(css.includes('has-vita-shield::before'));
+});
+test("pause settings close without navigating away or replacing the current scene",async()=>{
+ const src=await read("knopik-go.tsx");
+ assert.ok(src.includes("const inGameSettings=adventureOpen||neighborhoodOpen||runnerOpen;"));
+ assert.match(src,/const navigateSettings=\(index:number\)=>\{\s*if\(inGameSettings\)return;/);
+ assert.ok(src.includes("{launchStarted && !inGameSettings && <BottomNavigation"));
+ assert.ok(src.includes('{!inGameSettings&&<ExitGameButton className="settings-action"/>'));
+ assert.ok(src.includes("const closeSettings=()=>setSettingsOpen(false);"));
+ assert.ok(src.includes('label="Настройки" onDismiss={closeSettings}'));
 });

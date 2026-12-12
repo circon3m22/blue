@@ -51,10 +51,10 @@ async function fixture() {
       return new Response(network.get(url));
     }
   });
-  async function request(action) {
+  async function request(action, source = {url:home}) {
     let pending, answer;
     events.get('message')({ data: { action, id, release:'new' },
-      source: { url: home }, ports: [{ postMessage: value => { if(value.type!=='progress')answer=value;else progress.push(value); } }],
+      source, ports: [{ postMessage: value => { if(value.type!=='progress')answer=value;else progress.push(value); } }],
       waitUntil: promise => { pending=promise; }
     });
     await pending;
@@ -68,6 +68,36 @@ async function fixture() {
   }
   return {request, page, caches, fetched, network, clients, changed, progress, corrupt:()=>{corruptWrites=true}, enumerations:()=>enumerations};
 }
+
+test('GO-style in-game status checks actual offline files and cannot install', async () => {
+  const f = await fixture();
+  const client = {id:'game-tab',url:home+'games/blue-game/'};
+  assert.equal(await f.request('install',client),undefined);
+  assert.equal(await f.request('offline-status',{id:'other',url:home+'games/other/'}),undefined);
+  assert.equal(await f.request('offline-status',{id:'other',url:home}),undefined);
+  await f.request('install');
+  await f.page('',client.id);
+  f.fetched.length=0;
+  assert.equal((await f.request('offline-status',client)).ready,true);
+  await (await f.caches.open(prefix+'new')).delete(home+f.changed);
+  assert.equal((await f.request('offline-status',client)).ready,false);
+  assert.deepEqual(f.fetched,[]);
+});
+
+test('in-game status verifies a pinned prior release instead of claiming the new install', async () => {
+  const f = await fixture();
+  const client={id:'old-tab',url:home+'games/blue-game/'};
+  f.clients.push(client);
+  const old=await f.caches.open(prefix+'old');
+  await f.page('',client.id);
+  assert.equal((await f.request('offline-status',client)).ready,false,'legacy marker is not a full manifest');
+  await old.put(marker, new Response(JSON.stringify({release:'old',paths:['games/blue-game/stable.js',f.changed]})));
+  assert.equal((await f.request('offline-status',client)).ready,true);
+  await f.request('install');
+  assert.equal((await f.request('offline-status',client)).ready,true,'old tab still has an intact install');
+  await f.caches.delete(prefix+'old');
+  assert.equal((await f.request('offline-status',client)).ready,false,'another install does not stand in for the missing pinned build');
+});
 
 test('old installed release plays offline and only changed file downloads', async () => {
   const f = await fixture();

@@ -8,7 +8,7 @@ const exec = promisify(execFile);
 const minimumDuration = 60;
 const minimumBitrate = 180_000;
 const maxDurationDifference = 0.06; // At most a couple of MP3 frames.
-const lameArgs = ['-map', '0:a:0', '-map_metadata', '0', '-c:a', 'libmp3lame', '-q:a', '4',
+const lameArgs = quality => ['-map', '0:a:0', '-map_metadata', '0', '-c:a', 'libmp3lame', ...quality,
   '-write_xing', '1', '-threads', '1'];
 
 async function run(command, args) {
@@ -30,13 +30,26 @@ async function probe(path) {
  * Optimize only long, high-bitrate MP3 tracks in the copied site. Keep their game URLs,
  * codec, sample rate, channels and playable duration; leave effects and other formats intact.
  */
-export async function optimizeIrbisAudio(destination, cacheDir) {
-  const assets = join(destination, 'assets');
-  const files = (await readdir(assets, { withFileTypes: true }))
+export function optimizeIrbisAudio(destination, cacheDir) {
+  return optimizeAudio(join(destination, 'assets'), cacheDir, 'Irbis');
+}
+
+export async function optimizeKnopikGoAudio(destination, cacheDir) {
+  const audio = join(destination, 'audio');
+  const track = 'sahur-chase.mp3';
+  if (!(await stat(join(audio, track), { throwIfNoEntry: false }))?.isFile()) {
+    throw new Error('Knopik GO export is missing its chase music');
+  }
+  return optimizeAudio(audio, cacheDir, 'Knopik GO', [track], ['-b:a', '112k']);
+}
+
+async function optimizeAudio(assets, cacheDir, game, selection, quality = ['-q:a', '4']) {
+  const files = selection ?? (await readdir(assets, { withFileTypes: true }))
     .filter(file => file.isFile() && file.name.endsWith('.mp3')).map(file => file.name).sort();
+  const args = lameArgs(quality);
   if (!files.length) return { tracks: 0, bytesSaved: 0 };
   const ffmpegVersion = await run('ffmpeg', ['-version']);
-  const recipe = JSON.stringify([ffmpegVersion, lameArgs]);
+  const recipe = JSON.stringify([ffmpegVersion, args]);
   await mkdir(cacheDir, { recursive: true });
   const result = { tracks: 0, bytesSaved: 0 };
   let next = 0;
@@ -55,7 +68,7 @@ export async function optimizeIrbisAudio(destination, cacheDir) {
         const encoded = join(temp, 'track.mp3');
         try {
           await run('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', path,
-            ...lameArgs, encoded]);
+            ...args, encoded]);
           await rename(encoded, cached);
         } finally {
           await rm(temp, { recursive: true, force: true });
@@ -67,7 +80,7 @@ export async function optimizeIrbisAudio(destination, cacheDir) {
       if (optimized.codec_name !== old.codec_name || optimized.channels !== old.channels ||
           optimized.sample_rate !== old.sample_rate || !Number.isFinite(Number(optimized.duration)) ||
           Math.abs(Number(optimized.duration) - Number(old.duration)) > maxDurationDifference) {
-        throw new Error(`Irbis audio optimization changed the playback format or duration: ${file}`);
+        throw new Error(`${game} audio optimization changed the playback format or duration: ${file}`);
       }
       await copyFile(cached, path);
       result.tracks++;

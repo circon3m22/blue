@@ -1,0 +1,31 @@
+.warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem .8rem;
+  padding: .5rem .75rem;
+  color: #fff;
+  background: #651e26;
+  border: 2px solid #ffd69a;
+  border-radius: .4rem;
+  font: 600 .875rem/1.35 system-ui, sans-serif;
+}
+.warning button {
+  min-height: 36px;
+  padding: .35rem .65rem;
+  border: 1px solid currentColor;
+  border-radius: .25rem;
+  color: #271500;
+  background: #ffd69a;
+  font: inherit;
+  cursor: pointer;
+}
+.floating {
+  position: fixed;
+  z-index: 9999;
+  inset: max(.5rem, env(safe-area-inset-top)) .5rem auto;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  margin-inline: auto;
+}

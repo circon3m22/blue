@@ -597,7 +597,11 @@ async function launch(id,action,fromContinue=false){
       }
       last=id;
       try{localStorage.setItem('bluelauncher.lastGame.'+owner,id)}catch{}
-      location.assign(`./games/${id}/`);
+      const params = id === 'knopik-go' && new URLSearchParams(location.search);
+      const code = params && params.get('game') === id && params.get('coop');
+      const invite = code && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)
+        ? `?coop=${encodeURIComponent(code)}` : '';
+      location.assign(`./games/${id}/${invite}`);
       return;
     }
     // A stale install/update button must not silently download a different package.

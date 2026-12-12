@@ -5,7 +5,7 @@ import { KnopikGoGame } from "./knopik-go";
 
 export default function Home() {
   return <CloudAccountGate>{session => <KnopikGoGame key={session.gameKey}
-    account={session.account} initialSave={session.initialSave} syncState={session.syncState}
+    account={session.account} initialSave={session.initialSave} syncState={session.syncState} onDownloadSave={session.downloadSave}
     difficulty={session.difficulty} promoCodes={session.promoCodes} onSave={session.saveProgress} onRetrySave={session.retrySave}
     onRefreshPromoCodes={session.refreshPromoCodes} onUpdateDifficulty={session.updateDifficulty}
     onCreatePromoCode={session.createPromoCode} onRedeemPromoCode={session.redeemPromoCode}

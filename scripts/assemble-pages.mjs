@@ -3,7 +3,7 @@ import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promi
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { optimizeLauncherArt } from './optimize-launcher-art.mjs';
-import { optimizeIrbisAudio } from './optimize-irbis-audio.mjs';
+import { optimizeIrbisAudio, optimizeKnopikGoAudio } from './optimize-irbis-audio.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const target = join(root, '_site');
@@ -54,6 +54,13 @@ const packs = {};
 for (const [id, build] of Object.entries(builds)) {
   const destination = join(target, 'games', id);
   await cp(build.source, destination, { recursive: true });
+  if (id === 'knopik-go') {
+    // BLUE owns the offline pack here. The standalone worker and its pre-gate
+    // HTML hashes do not describe the final launcher-managed export.
+    await Promise.all(['sw.js', 'offline-pack.json'].map(file => rm(join(destination, file), { force: true })));
+    const { tracks, bytesSaved } = await optimizeKnopikGoAudio(destination, join(root, '.blue-build/knopik-go-audio'));
+    console.log(`Optimized Knopik GO audio: ${tracks} tracks, ${bytesSaved} bytes saved`);
+  }
   if (id === 'irbis-game') {
     const { tracks, bytesSaved } = await optimizeIrbisAudio(destination, join(root, '.blue-build/irbis-audio'));
     console.log(`Optimized Irbis audio: ${tracks} tracks, ${bytesSaved} bytes saved`);

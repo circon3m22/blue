@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SAVE_VERSION } from "../app/game-logic.ts";
-import { acknowledgedSave, chooseRecovery, hasUnsupportedSaveVersion, sameSave } from "../app/save-synchronization.ts";
+import { acknowledgedSave, chooseRecovery, hasUnsupportedSaveVersion, sameSave, chooseVisibleSaveState, serializeSaveBackup, writeSaveRecord } from "../app/save-synchronization.ts";
 
 const cloud = { version: SAVE_VERSION, totalTaps: 1865, walletCoins: 1130, runnerBest: 6715, storyCheckpoint: 3, ownedThemes: ["classic"] };
 const unsent = { ...cloud, walletCoins: 2240, totalTaps: 1900, storyCheckpoint: 4 };
@@ -39,4 +39,33 @@ test("save schema that is newer than the client is rejected, not reset", () => {
 
 test("lost RPC response can be checked against its committed revision", () => {
   assert.equal(acknowledgedSave({ revision: 9, source_id: "device-1", save: unsent }, 8, "device-1", unsent), true);
+});
+
+
+test("denied or full browser storage never presents in-memory-only progress as locally saved", () => {
+  const pending = { save: unsent, baseRevision: 3, savedAt: 4 };
+  const rejectsAccess = () => { throw new DOMException("Storage denied", "SecurityError"); };
+  const fullStorage = () => ({ setItem() { throw new DOMException("Storage full", "QuotaExceededError"); } });
+  for (const storage of [rejectsAccess, fullStorage]) {
+    const wrote = writeSaveRecord(storage, "knopik-go:pending:player", pending);
+    assert.equal(wrote, false);
+    for (const state of ["offline", "error", "saving"]) assert.equal(chooseVisibleSaveState(state, !wrote), "unsaved");
+  }
+  assert.equal(chooseVisibleSaveState("saved", true), "saved"); // Server ACK still protects data.
+  assert.equal(chooseVisibleSaveState("conflict", true), "conflict"); // Conflict screen remains actionable.
+});
+
+test("successful local retry persists the complete save and restores the offline status", () => {
+  const records = new Map(), pending = { save: unsent, baseRevision: 3, savedAt: 4 };
+  const wrote = writeSaveRecord(() => ({ setItem: (key, value) => records.set(key, value) }), "pending", pending);
+  assert.equal(wrote, true);
+  assert.deepEqual(JSON.parse(records.get("pending")), pending);
+  assert.equal(chooseVisibleSaveState("offline", !wrote), "offline");
+});
+
+test("backup uses newest in-memory progress without local storage and chooses the actual conflict copy", () => {
+  assert.deepEqual(JSON.parse(serializeSaveBackup(unsent, 3, null, 4)), { save: unsent, baseRevision: 3, savedAt: 4 });
+  const conflict = { save: unsent, baseRevision: 3, savedAt: 4 };
+  assert.deepEqual(JSON.parse(serializeSaveBackup(cloud, 5, conflict, 6)), conflict);
+  assert.equal(serializeSaveBackup(null, 3, null, 4), null);
 });

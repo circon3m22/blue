@@ -13,7 +13,7 @@ import { defaultEndlessProgress } from "./endless-progress";
 import type { NeighborhoodEngine } from "./neighborhood-engine";
 /* eslint-disable react-hooks/set-state-in-effect -- Restoring a save and resetting sprite timelines intentionally synchronize state with external snapshots. */
 import { Component, lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, } from "react";
-import { SAVE_KEY, SAVE_VERSION, createDefaultSave, sanitizeSave, type CoinState, type DogState, type GameSettings, type GameStats, type SaveData, } from "./game-logic";
+import { SAVE_VERSION, createDefaultSave, sanitizeSave, type CoinState, type DogState, type GameSettings, type GameStats, type SaveData, } from "./game-logic";
 import { FATIGUE_DURATION_MS, ULTRA_TAP_MIN_HOLD_MS, appendTapInterval, calculateFatigueRatio, calculateTapLimit, calculateTempoRatio, calculateUltraTapCoins, chooseUltraTapOverheatDeadline, chooseUltraTapTwoSecondReward, chooseFatigueDuration, isUltraTapOverheated, rollingAverageTapInterval, } from "./tempo-engine";
 import { createSoundEngine, type KnopikSoundEngine, type UltraStopResult, } from "./sound-engine";
 import { addLevelCoins, levelMultiplier, levelProgressDetails, sanitizeLevelState, type LevelState, } from "./level-engine";
@@ -47,7 +47,6 @@ import { LaboratoryRoom } from "./laboratory-panel";
 import { defaultLaboratory,LAB_RECIPES,canBuyLabDrink,unlockAllLabRecipes,startLaboratoryBrew,careForBrew,claimLaboratoryBrew,harvestLaboratory,canHarvest,collectLaboratoryChest,collectLaboratoryIngredient,type LabMaterial,type LaboratoryProgress,type LabRecipeId,type LabSourceId } from "./laboratory-engine";
 import type { KnopikEquipment } from "./knopik-equipment-state";
 import {defaultCombatTraining,grantCombatTrainingKit,advanceCombatTraining,type CombatTraining} from "./adventure-training";
-import { SAHUR_ATLAS_URL, SAHUR_GUN_ATLAS_URL } from "./sahur-sprite";
 import { BuffShelfItem } from "./buff-shelf-item";
 import { BUFF_CATALOG, buffStockLimit, emptyBuffStock, purchaseShelfBuff } from "./buff-shelf-engine";
 import { LIME_MAX_SCORE, MEMORY_ROUNDS, BRAINROT_KINDS, createBrainrotInventory, createBrainrotStats, isBrainrotKind, commitDrinkRound, settleDrinkRound, type DrinkGameKind, type DrinkRoundLedger } from "./drink-game-engine";
@@ -201,6 +200,7 @@ type KnopikGoGameProps = {
     account: CloudAccount;
     initialSave: SaveData;
     syncState: CloudSyncState;
+    onDownloadSave: () => void;
     difficulty: number;
     promoCodes: PromoCode[];
     onSave: (save: SaveData) => void;
@@ -216,7 +216,7 @@ type KnopikGoGameProps = {
     onClaimDailyCase: (save: SaveData) => Promise<DailyCaseStatus>;
     onSignOut: () => Promise<void>;
 };
-export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncState, difficulty, promoCodes, onSave, onRetrySave, onRefreshPromoCodes, onUpdateDifficulty, onCreatePromoCode, onRedeemPromoCode, onGetDailyCase, onClaimDailyCase, onSignOut, }: KnopikGoGameProps) {
+export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncState, onDownloadSave, difficulty, promoCodes, onSave, onRetrySave, onRefreshPromoCodes, onUpdateDifficulty, onCreatePromoCode, onRedeemPromoCode, onGetDailyCase, onClaimDailyCase, onSignOut, }: KnopikGoGameProps) {
     const restoredSaveRef = useRef<SaveData | null>(null);
     const [dogState, setDogState] = useState<DogState>("calm");
     const [recoveryReason, setRecoveryReason] = useState<RecoveryReason>("rest");
@@ -700,7 +700,6 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             setAdventureOpen(true);
         }
         catch {
-            localStorage.removeItem(SAVE_KEY);
             setTutorialOpen(false);
             setStoryCheckpoint(0);
             setAdventureOpen(true);
@@ -2564,7 +2563,6 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         transitionTo("calm");
         // Save the complete reset immediately; otherwise a stale cloud snapshot
         // or street visit may revive progress on the next app launch.
-        localStorage.setItem(SAVE_KEY,JSON.stringify(defaults));
         onSave(defaults);
         void onRetrySave(); // Submit reset to the current account without waiting for debounce.
     }, [
@@ -2730,16 +2728,18 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     const barDrinks=useMemo<ArcadeDrink[]>(()=>ARCADE_DRINKS,[ ]);
     const inGameSettings=adventureOpen||neighborhoodOpen||runnerOpen;
     const navigateSettings=(index:number)=>{
+      if(inGameSettings)return;
       if(holdingRef.current)stopHoldVisual("cancel");
       setSettingsOpen(false);setShopOpen(index===0);setArcadeOpen(computerOpen&&index===2);
       setAdventureOpen(!computerOpen&&index===2);setNeighborhoodOpen(false);setRunnerOpen(false);
       setHomePanel(null);setApartmentBarOpen(false);setResetConfirmOpen(false);
       window.history.replaceState(null,"",(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/");
     };
-    const settingsDialog=settingsOpen?<GameModal className={`modal-backdrop settings-backdrop pixel-game theme-${activeTheme}`} label="Настройки" onDismiss={() => setSettingsOpen(false)}>
+    const closeSettings=()=>setSettingsOpen(false);
+    const settingsDialog=settingsOpen?<GameModal className={`modal-backdrop settings-backdrop pixel-game theme-${activeTheme}`} label="Настройки" onDismiss={closeSettings}>
           <div className="settings-page-layout">
           <section className="sheet settings-sheet go-settings-sheet" aria-label="Параметры игры">
-            <header className="go-panel-heading"><h2>Настройки</h2><button type="button" onClick={() => setSettingsOpen(false)}>Закрыть</button></header>
+            <header className="go-panel-heading"><h2>Настройки</h2><button type="button" onClick={closeSettings}>{inGameSettings?"Вернуться к паузе":"Закрыть"}</button></header>
             <div className="settings-workspace">
             <div className="settings-profile-column">
             <div className="account-settings">
@@ -2747,14 +2747,15 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
                 <span className="account-avatar" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
                 <div>
                   <strong>{account.username}{account.isAdmin && <small className="settings-admin-badge">АДМИН</small>}</strong>
-                  <span>{syncState === "saved" ? "Прогресс сохранён" : syncState === "saving" ? "Сохранение в облако…" : syncState === "offline" ? "Сохранено на телефоне · без сети" : syncState === "conflict" ? "Конфликт версий" : "Сохранено на устройстве · синхронизация позже"}</span>
-                  {syncState === "error" && <button className="settings-sync-retry" type="button" onClick={() => void onRetrySave()}>Повторить синхронизацию</button>}
+                  <span>{syncState === "unsaved" ? "Не сохранено · скачай копию перед выходом" : syncState === "saved" ? "Прогресс сохранён" : syncState === "saving" ? "Сохранение в облако…" : syncState === "offline" ? "Сохранено на телефоне · без сети" : syncState === "conflict" ? "Конфликт версий" : "Сохранено на устройстве · синхронизация позже"}</span>
+                  {(syncState === "error" || syncState === "unsaved") && <button className="settings-sync-retry" type="button" onClick={() => void onRetrySave()}>Повторить сохранение</button>}
+                  {syncState === "unsaved" && <button className="settings-sync-retry" type="button" onClick={onDownloadSave}>Скачать копию</button>}
                 </div>
               </div>
               {process.env.NEXT_PUBLIC_BLUE_LAUNCHER !== "true" && <button className="settings-sign-out" type="button" disabled={accountPending} onClick={() => void signOutAccount()}>Выйти из аккаунта</button>}
             </div>
             {!inGameSettings&&<button type="button" className="settings-action" onClick={()=>{getSound().unlock();setSettingsOpen(false);setCoopOpen(true);}}>Играть вдвоём <span>ОНЛАЙН</span></button>}
-            <ExitGameButton className="settings-action"/>
+            {!inGameSettings&&<ExitGameButton className="settings-action"/>}
             <OfflineDownloadStatus/>
             </div>
             <div className="settings-preferences-column"><GamePreferences settings={settings} onChange={setSettings}/></div>
@@ -2848,11 +2849,10 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             </details>}
             <p className="settings-section-title">Статистика</p>
             <div className="stats-line"><span>ЛУЧШАЯ СЕРИЯ <strong>{stats.bestStreak}</strong></span><span>ТАПОВ <strong>{stats.totalTaps}</strong></span><span>УКУСОВ <strong>{stats.totalBites}</strong></span></div>
-            {inGameSettings&&<button className="preferences-done" type="button" onClick={()=>setSettingsOpen(false)}>Вернуться к паузе</button>}
             </div>
             </div>
           </section>
-          {launchStarted && <BottomNavigation computer={computerOpen} activeIndex={-1} onSelect={navigateSettings} />}
+          {launchStarted && !inGameSettings && <BottomNavigation computer={computerOpen} activeIndex={-1} onSelect={navigateSettings} />}
           </div>
         </GameModal>:null;
     const settingsAccess=useMemo(()=>({active:settingsOpen,open:()=>setSettingsOpen(true)}),[settingsOpen]);
@@ -2895,7 +2895,6 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     const tapScenePaused=!hydrated||settingsOpen||shopOpen||progressOpen||runnerOpen||adventureOpen||neighborhoodOpen||apartmentBarOpen||arcadeOpen||homePanel!==null||casinoGame!==null||miniGame!==null||drinkGame!==null||riskMode||coopOpen||Boolean(caseSequence)||tutorialOpen;
     return (<GameSettingsAccess.Provider value={settingsAccess}><PixelComputerContext.Provider value={computerOpen}><ArcadeEconomyContext.Provider value={{wealth:coins.walletCoins+vaultCoins,profit:arcadeProfit}}><main className={`game-shell pixel-game ${computerOpen?"go-computer-screen":""} theme-${activeTheme} state-${dogState} ${fatigueRatio > 0 ? "has-fatigue" : ""} ${holding ? "is-holding" : ""} ${ultraActive ? "ultra-active" : ""} ${biteFlash ? "bite-flash" : ""} ${paleCalm ? "pale-calm" : ""} ${dogState === "calm" && joyFrame > 0 ? "is-happy" : ""} ${isEmotionShifting ? "is-emotion-shifting" : ""} ${riskMode ? `risk-mode risk-${riskPhase}` : ""} ${riskPhase === "transition" && riskResult ? "risk-returning" : ""} ${riskShake > 0 ? `risk-shake-${riskShake % 2}` : ""}`} data-tap-scene-paused={tapScenePaused?"true":undefined} data-world-active={runnerOpen||adventureOpen||neighborhoodOpen?"true":undefined} data-runner-open={runnerOpen ? "true" : undefined} data-state={dogState} data-hydrated={hydrated} data-theme-mood={backgroundMood} style={gameStyle} onPointerDownCapture={handleInterfacePress}>
       {computerOpen&&<ComputerBezel/>}
-      <link rel="preload" as="image" href={SAHUR_ATLAS_URL}/><link rel="preload" as="image" href={SAHUR_GUN_ATLAS_URL}/>
       <RunnerBackdrop frozen={runnerOpen || adventureOpen || neighborhoodOpen || apartmentBarOpen || arcadeOpen || casinoGame!==null || homePanel!==null}><div className="theme-decor" aria-hidden="true">
         <PixelScene theme={activeTheme} mood={backgroundMood} animate/><span className="skyline-tempo-tint" style={{opacity:backgroundBlue}}/>
       </div>

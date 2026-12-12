@@ -14,7 +14,13 @@ export type CoopSlot = 0 | 1;
 export type CoopControls = AdventureInput & { aim?:number; dodge: number; energy: number; action:number; interact: boolean; weapon: AdventureWeapon; paused: boolean };
 export const idleCoopControls = (): CoopControls => ({x:0,y:0,attack:false,dodge:0,energy:0,action:0,interact:false,weapon:"pistol",paused:false});
 export function normalizeCoopCode(value: string) { return value.toUpperCase().replace(/[\s-]/g, ""); }
-export function coopInvite(code: string, origin: string, basePath: string) { return `${origin}${basePath.replace(/\/$/, "")}/?coop=${encodeURIComponent(code)}`; }
+export function coopInvite(code: string, origin: string, basePath: string, inBlueLauncher = false) {
+  const path = basePath.replace(/\/$/, "");
+  const launcherBase = inBlueLauncher ? /^(.*)\/games\/knopik-go$/.exec(path) : null;
+  // Link to the launcher first so login/install are available in a fresh tab.
+  if (launcherBase) return `${origin}${launcherBase[1]}/?game=knopik-go&coop=${encodeURIComponent(code)}`;
+  return `${origin}${path}/?coop=${encodeURIComponent(code)}`;
+}
 export function readCoopControls(value: unknown): CoopControls | null {
   if (!value || typeof value !== "object") return null;
   const p = value as Record<string,unknown>;

@@ -11,6 +11,7 @@ import {AdventureWeaponArt} from "./adventure-level-art";
 import {DungeonMap} from "./dungeon-menu";
 import {GameModal} from "./game-modal";
 import {GameControlSurface} from "./game-control-surface";
+import {SAHUR_ATLAS_URL, SAHUR_GUN_ATLAS_URL} from "./sahur-sprite";
 import {GamePlayHud} from "./game-play-hud";
 import {CoopGameControls} from "./coop-controls";
 import {CoopEngine,readCoopSnapshot,type CoopSnapshot} from "./coop-engine";
@@ -176,6 +177,8 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
  },[terminal,leaving]);
  const quit=()=>{leavingRef.current=true;setLeaving(true);pause();};
  return <GameModal className={`adventure-game coop-game pixel-game theme-${theme} ${desktop?"is-desktop":""}`} label="Кооператив на двоих" hideFrameRate={chromeHidden} onDismiss={map||paused?resume:pause}>
+  <link rel="preload" as="image" href={SAHUR_ATLAS_URL}/>
+  <link rel="preload" as="image" href={SAHUR_GUN_ATLAS_URL}/>
   <DamagePulse surfaceRef={damageRef} concealed={paused||map||leaving||hud.waiting||Boolean(status)}/>
   <div className="adventure-layout coop-layout" data-world-chrome-hidden={chromeHidden?"true":"false"} data-world-graphics={worldGraphics}>
    <GamePlayHud place={engine.levelData.name} eyebrow="ВЫЛАЗКА ВДВОЁМ" hp={hud.hp} balance={balance} partner={{name:names[other],hp:hud.otherHp}} concealed={chromeHidden} onMap={()=>{pause();setMap(true);mapRef.current=true;}} onPause={pause} mapDisabled={terminal} pauseDisabled={terminal} mapLabel="Карта вылазки"/>
