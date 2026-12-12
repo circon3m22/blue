@@ -2,11 +2,15 @@
   "name": "blue-launcher-glass",
   "private": true,
   "scripts": {
-    "build": "esbuild entry.tsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\"'production'\" --target=es2022 --legal-comments=inline --outfile=../../_site/launcher-glass.js"
+    "build": "esbuild entry.tsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\"'production'\" --target=es2022 --legal-comments=inline --outfile=../../_site/launcher-glass.js && tailwindcss -i launcher.tw.css --minify -o ../../_site/launcher-glass.css"
   },
   "dependencies": {
+    "@tailwindcss/cli": "4.2.1",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
     "esbuild": "0.28.0",
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "tailwindcss": "4.2.1"
   }
 }

@@ -1,0 +1,7 @@
+@import "tailwindcss" source(none);
+@source "./entry.tsx";
+@source "./panels.tsx";
+@source "./vendor/glass-button.tsx";
+@source "./vendor/glass-button-group.tsx";
+@source "./vendor/glass-layer.tsx";
+@custom-variant dark (&:where(.dark, .dark *));
