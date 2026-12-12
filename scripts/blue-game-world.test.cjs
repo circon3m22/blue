@@ -24,8 +24,8 @@ function game(){
   weapons.querySelectorAll=()=>slots;
   const sandbox=vm.createContext({document:doc,window:{},matchMedia:()=>({matches:false}),
     localStorage:{getItem:()=>null},Image:class {addEventListener(){}},
-    requestAnimationFrame(){},screen});
-  const source=read("game.js").replace(/setup\(\);\s*requestAnimationFrame\(frame\);\s*$/,"");
+    requestAnimationFrame(){return 1;},cancelAnimationFrame(){},screen});
+  const source=read("game.js").replace(/setup\(\);\s*$/,"");
   vm.runInContext(read("maps.js")+source,sandbox);
   return {screen,nodes,slots,run:expr=>vm.runInContext(expr,sandbox)};
 }
