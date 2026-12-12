@@ -621,6 +621,14 @@ function drawFeedMarks(){
   for(let x=-1500;x<2900;x+=36)ctx.fillRect(x,116,10,28);
   ctx.restore();
 }
+function refractionViewport(ox,oy,w,h,aspect,padding){
+  // Measure the nearest and furthest visible pixels in the ellipse's coordinates.
+  const nearX=Math.max(0,-padding-ox,ox-w-padding);
+  const nearY=Math.max(0,-padding-oy,oy-h-padding)/aspect;
+  const farX=Math.max(Math.abs(ox+padding),Math.abs(w+padding-ox));
+  const farY=Math.max(Math.abs(oy+padding),Math.abs(h+padding-oy))/aspect;
+  return {near:Math.hypot(nearX,nearY),far:Math.hypot(farX,farY)};
+}
 function draw(){
   if(mechanisms?.epilogueTime>=0){ctx=screenCtx;drawEpilogue(mechanisms.epilogueTime);return;}
   const shake=!reduced.matches&&activationAge>=0&&activationAge<2.4?7*Math.exp(-activationAge*4.2):0;
@@ -671,8 +679,11 @@ function draw(){
     const ox=width/2+(socket.x-camera.x)*s,oy=height/2+(socket.y-camera.y)*s*tilt;
     const radius=activationAge*720*s,amplitude=6.8*(1-activationAge/2.35);
     const bands=mobileView.matches?2:5;
+    // The full scene stays visible, but an entirely offscreen ring needs no extra canvas copy.
+    const {near,far}=refractionViewport(ox+dx,oy+dy,width,height,tilt,2/dpr);
     for(let band=-bands;band<=bands;band++){
-      const mid=radius+band*6,inner=Math.max(.1,mid-4),outer=mid+4;if(outer<1)continue;
+      const mid=radius+band*6,inner=Math.max(.1,mid-4),outer=mid+4;
+      if(outer<1||outer<near||inner>far)continue;
       const displacement=Math.sin(band*.65)*Math.exp(-band*band/13)*amplitude;
       ctx.save();ctx.beginPath();ctx.ellipse(ox,oy,outer,outer*tilt,0,0,TAU);ctx.ellipse(ox,oy,inner,inner*tilt,0,0,TAU);ctx.clip('evenodd');
       const stretch=1+displacement/Math.max(10,mid);ctx.translate(ox,oy);ctx.scale(stretch,stretch);ctx.translate(-ox,-oy);
