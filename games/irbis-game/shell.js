@@ -5,6 +5,11 @@ window.createIrbisShell = (profile,actions) => {
   const game=byId("game");
   const sections={home:byId("launcher"),levels:byId("levels"),settings:byId("settings"),game:byId("viewport"),ending:byId("ending")};
   const modeButtons=byId("game-mode").querySelectorAll("button");
+  const modeArtwork=new Map();
+  for(const image of sections.home.querySelectorAll("img[data-mode-art][data-src]")){
+    modeArtwork.set(image.dataset.modeArt,image);
+    image.addEventListener("error",()=>image.removeAttribute("src"));
+  }
   const play=byId("play");
   const resume=byId("continue");
   const fullscreen=byId("fullscreen");
@@ -53,6 +58,8 @@ window.createIrbisShell = (profile,actions) => {
   }
   function setMode(next){
     mode=next;
+    const image=modeArtwork.get(next);
+    if(image && !image.hasAttribute("src"))image.src=image.dataset.src;
     game.dataset.mode=next;
     update();
   }
