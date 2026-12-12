@@ -1,0 +1,152 @@
+/* One pixel settings panel, including dialogs opened over a paused game. */
+.game-native-dialog.settings-backdrop.pixel-game {
+  --settings-paper: #ece3ca; --settings-surface: #f7edd5; --settings-inset: #dfd1b2;
+  --settings-line: #c3af88; --settings-muted: #80715b; --settings-ink: #343041;
+  position: fixed; padding: max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));
+  background: #191d2de6; overflow: hidden; color: var(--settings-ink);
+}
+.game-native-dialog.settings-backdrop.pixel-game[open] { display: grid; place-items: center; }
+.settings-backdrop.pixel-game.theme-night {
+  --settings-paper: #292d3b; --settings-surface: #343948; --settings-inset: #222633;
+  --settings-line: #515462; --settings-muted: #b7b0a0; --settings-ink: #fff1d1;
+}
+.game-native-dialog.settings-backdrop .go-settings-sheet {
+  width: min(100%,440px); max-width: 440px; height: auto; max-height: 100%; min-height: 0;
+  display: flex; gap: 0; padding: 0 16px 16px; border: 3px solid #343041;
+  color: var(--settings-ink) !important; background: var(--settings-paper) !important;
+  box-shadow: 5px 5px 0 #111622, inset 2px 2px 0 #fff1d133 !important;
+  overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #9e8b6d transparent;
+  font-size: 18px; line-height: 1.2; animation: none; isolation: isolate;
+}
+.settings-backdrop.pixel-game .go-settings-sheet > * { flex-shrink: 0; min-width: 0; }
+.settings-backdrop.pixel-game .go-settings-sheet :is(button,input,summary) { touch-action: manipulation; }
+.settings-backdrop.pixel-game .go-settings-sheet button { cursor: pointer; letter-spacing: 0; }
+.settings-backdrop.pixel-game .go-settings-sheet :is(button,input,summary):focus-visible { outline: 3px solid #d28c55; outline-offset: 3px; }
+.settings-backdrop.pixel-game .go-settings-sheet button:disabled { cursor: default; opacity: .5; }
+.settings-backdrop.pixel-game .go-settings-sheet .sheet-heading {
+  position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 42px minmax(0,1fr) 44px;
+  align-items: center; gap: 12px; min-height: 83px; padding: 14px 0 12px; margin: 0 0 14px;
+  border-bottom: 2px solid var(--settings-line); background: var(--settings-paper);
+}
+.settings-backdrop.pixel-game .settings-title-icon { display: grid; place-items: center; width: 42px; height: 42px; background: #537d75; color: #fff1d1; box-shadow: 3px 3px #343041; }
+.settings-backdrop.pixel-game .settings-title-icon svg { width: 27px; height: 27px; }
+.settings-backdrop.pixel-game .go-settings-sheet .sheet-heading h2 { margin: 1px 0 0; color: var(--settings-ink); font-size: 32px; font-weight: 400; line-height: 1; letter-spacing: 0; }
+.settings-backdrop.pixel-game .go-settings-sheet .sheet-kicker { margin: 0; color: var(--settings-muted); font-size: 13px; letter-spacing: .1em; }
+.settings-backdrop.pixel-game .go-settings-sheet .sheet-heading .icon-button { position: static; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; border: 2px solid var(--settings-line); color: var(--settings-ink); background: var(--settings-inset); font-size: 30px; box-shadow: none; }
+.settings-backdrop.pixel-game .go-settings-sheet .account-settings { display: flex; gap: 8px; align-items: center; margin: 0 0 16px; padding: 8px; border: 2px solid var(--settings-line); color: var(--settings-ink); background: var(--settings-inset); box-shadow: none; }
+.settings-backdrop.pixel-game .go-settings-sheet .account-summary { display: flex; flex: 1; align-items: center; gap: 9px; min-height: 44px; min-width: 0; }
+.settings-backdrop.pixel-game .go-settings-sheet .account-avatar { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; color: #fff1d1; background: #537d75; font-size: 24px; }
+.settings-backdrop.pixel-game .go-settings-sheet .account-summary strong { color: var(--settings-ink); font-size: 22px; font-weight: 400; }
+.settings-backdrop.pixel-game .go-settings-sheet .account-summary > div > span { margin-top: 3px; color: var(--settings-muted); font-size: 13px; }
+.settings-backdrop.pixel-game .go-settings-sheet .account-summary .settings-sync-retry { display: block; min-height: 32px; margin-top: 3px; padding: 4px 0; border: 0; background: transparent; color: var(--settings-muted); box-shadow: none; font: inherit; font-size: 14px; line-height: 1.2; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.settings-backdrop.pixel-game .go-settings-sheet .settings-sign-out { min-width: 50px; min-height: 44px; padding: 6px; border: 0; background: transparent; color: #bd7860; font-size: 17px; box-shadow: none; }
+.game-preferences { display: grid; gap: 16px; margin-bottom: 6px; }
+.preferences-section { min-width: 0; }
+.settings-backdrop.pixel-game .go-settings-sheet .preferences-section h3 { margin: 0 0 8px; font-size: 17px; font-weight: 400; letter-spacing: .035em; color: var(--settings-muted); }
+.preferences-toggle { display: flex; align-items: center; gap: 10px; min-height: 67px; border: 2px solid var(--settings-line); padding: 8px 10px; background: var(--settings-surface); }
+.preferences-toggle + .preferences-toggle { border-top: 0; }
+.preferences-icon { display: grid; place-items: center; flex: 0 0 30px; color: #7d9b7a; }
+.preferences-icon svg { width: 26px; height: 26px; }
+.preferences-toggle > div { flex: 1; min-width: 0; }
+.settings-backdrop.pixel-game .preferences-toggle strong { display: block; font-size: 23px; font-weight: 400; color: var(--settings-ink); }
+.preferences-toggle small { display: block; margin-top: 3px; color: var(--settings-muted); font-size: 14px; line-height: 1.1; }
+.preferences-toggle button { position: relative; flex: 0 0 64px; display: flex; align-items: center; gap: 4px; width: 64px; min-height: 44px; margin: 0; padding: 4px; border: 2px solid #8d826d; background: #b5aa93; color: #4d4744; box-shadow: inset 0 -3px #00000014; }
+.preferences-toggle button > span { width: 18px; height: 28px; background: #fff1d1; box-shadow: 2px 2px #665b4b; }
+.preferences-toggle button b { font-size: 11px; font-weight: 400; }
+.preferences-toggle button[aria-checked="true"] { flex-direction: row-reverse; border-color: #436357; background: #6d936d; color: #fff1d1; }
+.preferences-section-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.preferences-section-heading > svg { width: 30px; height: 30px; flex-shrink: 0; color: #7d9b7a; }
+.settings-backdrop.pixel-game .preferences-section-heading h3 { margin: 0 0 3px; color: var(--settings-ink); font-size: 23px; letter-spacing: 0; }
+.preferences-section-heading p { margin: 0; font-size: 14px; color: var(--settings-muted); }
+.preferences-graphics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.preferences-graphics button { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; min-height: 52px; padding: 8px; border: 2px solid var(--settings-line); color: var(--settings-muted); background: var(--settings-inset); box-shadow: inset 0 -3px #00000010; }
+.preferences-graphics button strong { font-size: 20px; font-weight: 400; }
+.preferences-graphics button span { font-size: 18px; }
+.preferences-graphics button[aria-pressed="true"] { border-color: #537d75; background: #537d75; color: #fff1d1; box-shadow: inset 2px 2px #a1b68a88, inset -2px -3px #324d49; }
+.preferences-mode-description { margin: 8px 0 0; min-height: 32px; color: var(--settings-muted); font-size: 14px; line-height: 1.15; }
+.settings-backdrop.pixel-game .go-settings-sheet .settings-fold { margin: 8px 0 0; border: 2px solid var(--settings-line); background: var(--settings-surface); }
+.settings-backdrop.pixel-game .go-settings-sheet .settings-fold > summary { min-height: 48px; padding: 10px; color: var(--settings-ink); font-size: 19px; }
+.settings-backdrop.pixel-game .settings-fold[open] > summary { background: var(--settings-inset); border-bottom: 2px solid var(--settings-line); }
+.settings-backdrop.pixel-game .go-settings-sheet :is(.promo-panel,.difficulty-panel,.cheat-row,.admin-cheat-content) { color: var(--settings-ink); background: transparent; }
+.settings-backdrop.pixel-game .go-settings-sheet input { min-width: 0; color: var(--settings-ink); background: var(--settings-inset); border-color: var(--settings-line); box-shadow: none; }
+.settings-backdrop.pixel-game .go-settings-sheet .settings-section-title { margin: 18px 0 8px; padding: 0; color: var(--settings-muted); font-size: 14px; font-weight: 400; }
+.settings-backdrop.pixel-game .go-settings-sheet .stats-line { margin: 0; border: 2px solid var(--settings-line); background: var(--settings-inset); box-shadow: none; }
+.settings-backdrop.pixel-game .go-settings-sheet .stats-line span { color: var(--settings-muted); font-size: 11px; }
+.settings-backdrop.pixel-game .go-settings-sheet .stats-line strong { color: var(--settings-ink); font-size: 22px; font-weight: 400; }
+.settings-backdrop.pixel-game .go-settings-sheet .preferences-done { position: sticky; bottom: -1px; z-index: 2; width: 100%; min-height: 50px; margin: 16px 0 0; padding: 10px; border: 2px solid #343041; background: #b76253; color: #fff1d1; font-size: 23px; font-weight: 400; box-shadow: 0 0 0 8px var(--settings-paper),inset 2px 2px #df9f7d,inset -2px -3px #914b48; }
+.pause-settings-button { display: flex; justify-content: center; align-items: center; gap: 9px; }
+.pause-settings-button svg { width: 22px; height: 22px; flex: 0 0 22px; }
+.adventure-game .adventure-pause-card > button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; margin: 10px 0 0; padding: 10px 12px; font-size: 21px; line-height: 1.2; border-radius: 0; }
+.neighborhood-game .neighborhood-pause-card > button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 10px 12px; font-size: 21px; line-height: 1.2; border-radius: 0; }
+.pixel-game .runner-game .runner-pause-screen > button { display: flex; align-items: center; justify-content: center; width: min(100%,240px); min-width: 0; min-height: 52px; padding: 10px 14px; border: 2px solid #bca989; border-radius: 0; background: #354353; color: #fff1d1; box-shadow: inset 0 2px #fff1,3px 3px #172132; font-size: 22px; line-height: 1.2; text-shadow: none; }
+.pixel-game .runner-game .runner-pause-screen > .runner-primary { background: #ffdb83; color: #383145; border-color: #e2b773; }
+.pixel-game .runner-game .runner-pause-screen > .pause-settings-button > span { margin: 0; font-size: inherit; }
+@media (max-width: 350px) {
+  .game-native-dialog.settings-backdrop.pixel-game { padding-inline: 10px; }
+  .game-native-dialog.settings-backdrop .go-settings-sheet { padding-inline: 10px; }
+  .preferences-toggle { gap: 6px; padding-inline: 6px; }
+  .preferences-toggle small { font-size: 13px; }
+  .preferences-graphics button { padding-inline: 6px; }
+  .preferences-graphics button strong { font-size: 18px; }
+}
+@media (max-height: 500px) {
+  .game-native-dialog.settings-backdrop.pixel-game { padding-block: 8px; }
+  .settings-backdrop.pixel-game .go-settings-sheet .sheet-heading { min-height: 64px; padding-block: 8px; }
+}
+
+.offline-download { display: grid; gap: 6px; padding: 12px; margin: 10px 0; border: 2px solid #80978a; background: #273e48; color: #f4e7c7; font-size: 14px; text-align: left; }
+.offline-download strong { font-weight: 400; font-size: 18px; }
+.offline-download small { color: #becdc0; line-height: 1.25; }
+.offline-download progress { width: 100%; height: 8px; accent-color: #a9ce8d; }
+
+/* Edge-to-edge sheets; content remains scrollable above the iPhone home indicator. */
+.game-native-dialog.settings-backdrop.pixel-game{inset:0;width:100vw;height:100dvh;max-height:none;margin:0;padding:0;background:var(--settings-paper);overflow:hidden}
+.game-native-dialog.settings-backdrop.pixel-game[open]{display:block}
+.game-native-dialog.settings-backdrop .go-settings-sheet{box-sizing:border-box;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:max(8px,env(safe-area-inset-top)) clamp(12px,4vw,36px) max(16px,env(safe-area-inset-bottom));border:0;box-shadow:none!important;overflow-y:auto;overscroll-behavior:contain}
+.settings-backdrop.pixel-game .go-settings-sheet .sheet-heading{padding-top:10px}
+.game-manual-update{display:grid;gap:11px;padding:14px;border:2px solid var(--settings-line);background:var(--settings-surface)}
+.game-manual-update-heading{display:flex;align-items:center;gap:11px}
+.game-manual-update-heading>span{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border:2px solid var(--settings-line);background:var(--settings-inset);color:#537d75;font-size:32px}
+.game-manual-update-heading>div{display:grid;gap:4px}
+.game-manual-update-heading strong{font-size:23px;font-weight:400}
+.game-manual-update-heading small{font-size:14px;color:var(--settings-muted)}
+.settings-backdrop.pixel-game .go-settings-sheet .game-manual-update>button{width:100%;min-height:52px;padding:10px;border:2px solid #343041;background:#537d75;color:#fff1d1;box-shadow:inset 2px 2px #a2c1b888,inset -2px -3px #34544f;font-size:clamp(17px,5vw,23px);line-height:1.2;text-align:center}
+.game-manual-update>button:disabled{opacity:.7}
+.game-manual-update p{margin:0;color:var(--settings-muted);font-size:14px;line-height:1.3}
+.graphics-settings{margin-top:4px}
+.graphics-settings>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.graphics-settings>summary::-webkit-details-marker{display:none}
+.graphics-settings>summary svg{width:24px;height:24px;color:#537d75}
+.graphics-settings>summary span{margin-left:auto}
+.graphics-settings[open]>summary span{transform:rotate(45deg)}
+.graphics-settings-body{display:grid;gap:18px;padding:16px 12px 4px}
+.graphics-choice-group h4{margin:0 0 8px;font-size:17px;font-weight:400;line-height:1.3}
+.graphics-choice-group .preferences-mode-description{min-height:0;margin:7px 0 0}
+@media(min-width:720px){.settings-backdrop.pixel-game .go-settings-sheet> *{width:min(100%,720px);margin-left:auto;margin-right:auto}}
+
+/* Settings is now a genuine full-screen tab: scrollable content above the
+   unchanged three-button navigation, not a modal sheet with a pinned title. */
+.game-native-dialog.settings-backdrop.pixel-game[open]{
+ display:block;
+}
+.settings-backdrop .settings-page-layout{
+ box-sizing:border-box;display:grid;grid-template-rows:minmax(0,1fr) max-content;
+ width:100%;height:100%;min-height:0;overflow:hidden;
+}
+.game-native-dialog.settings-backdrop .settings-page-layout>.go-settings-sheet{
+ box-sizing:border-box;grid-row:1;width:100%;height:100%;min-height:0;
+ padding:calc(max(16px,env(safe-area-inset-top))) clamp(12px,4vw,36px) 18px;
+ overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+ border:0;border-radius:0;box-shadow:none!important;
+}
+.settings-backdrop .settings-page-layout>.bottom-bar{
+ grid-row:2;position:relative;z-index:4;
+}
+.settings-backdrop .settings-page-layout>.go-settings-sheet>.sheet-heading{
+ display:none!important;
+}
+@media(min-width:720px){
+ .settings-backdrop .settings-page-layout>.go-settings-sheet>*{
+  width:min(100%,720px);margin-inline:auto;
+ }
+}

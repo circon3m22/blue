@@ -54,6 +54,8 @@ const supabaseBundle = (await stat(cachedSupabase, { throwIfNoEntry: false }))?.
   : join(root, 'games/knopik-tap/node_modules/@supabase/supabase-js/dist/umd/supabase.js');
 await cp(supabaseBundle, join(target, 'supabase.js'));
 await mkdir(join(target, 'games'), { recursive: true });
+// SNOW opens directly by URL, outside the launcher catalog and installation gate.
+await cp(join(root, 'games/snow/dist'), join(target, 'games/snow'), { recursive: true });
 const catalog = {};
 const packs = {};
 for (const [id, build] of Object.entries(builds)) {

@@ -1,0 +1,80 @@
+/* This artwork belongs only to in-world movement/actions, buffs and weapons.
+   Native SVG corners and ordinary CSS edge borders keep the contour independent
+   of backdrop compositing. No border-image, image tile or mask paints the rim. */
+.adventure-game.pixel-game{
+ --control-curve:polygon(12px 0,calc(100% - 12px) 0,calc(100% - 12px) 2px,calc(100% - 8px) 2px,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,calc(100% - 2px) 8px,calc(100% - 2px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 2px) calc(100% - 12px),calc(100% - 2px) calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) calc(100% - 2px),calc(100% - 12px) calc(100% - 2px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 2px),8px calc(100% - 2px),8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),2px calc(100% - 8px),2px calc(100% - 12px),0 calc(100% - 12px),0 12px,2px 12px,2px 8px,4px 8px,4px 4px,8px 4px,8px 2px,12px 2px);
+ --world-control-blur:none;--world-control-alpha:1;
+}
+:root dialog.game-native-dialog.adventure-game.pixel-game .adventure-layout button[data-game-control]{
+ --control-tint:34 54 64;
+ position:relative;z-index:0;isolation:auto!important;background:none!important;background-image:none!important;
+ border:0!important;box-shadow:none!important;clip-path:none!important;
+ overflow:visible!important;opacity:1!important;color:#f3f4de!important;
+}
+:root dialog.game-native-dialog.adventure-game.pixel-game .adventure-layout button[data-game-control="attack"]{--control-tint:119 65 58}
+:root dialog.game-native-dialog.adventure-game.pixel-game .adventure-layout button[data-game-control="finish"],
+:root dialog.game-native-dialog.adventure-game.pixel-game .adventure-layout button[data-game-control="weapon"][aria-pressed="true"]{--control-tint:44 98 79}
+:root dialog.game-native-dialog.adventure-game.pixel-game .adventure-layout button:is([data-game-control="energy"],[data-game-control="coop-energy"]){--control-tint:34 75 93}
+:root .adventure-game.pixel-game .adventure-layout .adventure-supply{background:none!important;border:0!important;box-shadow:none!important;opacity:1}
+.adventure-game [data-game-control]>.game-control-surface{position:absolute;inset:0;display:block;pointer-events:none;z-index:0}
+.adventure-game .game-control-glass{position:absolute;inset:0;background:rgb(var(--control-tint)/var(--world-control-alpha));clip-path:var(--control-curve);backdrop-filter:var(--world-control-blur)!important;-webkit-backdrop-filter:var(--world-control-blur)!important}
+/* Direct button child: the complete rim sits above the glass AND meter. */
+.adventure-game [data-game-control]>.game-control-rim{display:grid;grid-template-columns:12px minmax(0,1fr) 12px;grid-template-rows:12px minmax(0,1fr) 12px;opacity:1!important;visibility:inherit;position:absolute;inset:0;z-index:3;pointer-events:none;box-sizing:border-box;overflow:visible;border:0;background:none;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.adventure-game .game-control-rim>.game-control-corner{position:relative;display:block;width:12px;height:12px;min-width:0;min-height:0;pointer-events:none}
+.adventure-game .game-control-rim>.game-control-corner>svg{position:absolute;inset:0;display:block;width:12px!important;height:12px!important;min-width:0;min-height:0;max-width:none!important;max-height:none;margin:0!important;overflow:hidden;filter:none!important}
+.adventure-game .game-control-rim>.is-top-left{grid-area:1/1}
+.adventure-game .game-control-rim>.is-top-right{grid-area:1/3}
+.adventure-game .game-control-rim>.is-bottom-left{grid-area:3/1}
+.adventure-game .game-control-rim>.is-bottom-right{grid-area:3/3}
+.adventure-game .game-control-rim>.game-control-edge{display:block;box-sizing:border-box;min-width:0;min-height:0;border:0 solid #263d46;background:none;pointer-events:none}
+.adventure-game .game-control-rim>.is-top{grid-area:1/2;align-self:start;height:3px;border-top:1px solid #263d46;border-bottom:2px solid #657b75}
+.adventure-game .game-control-rim>.is-right{grid-area:2/3;justify-self:end;width:3px;border-right:1px solid #263d46;border-left:2px solid #657b75}
+.adventure-game .game-control-rim>.is-bottom{grid-area:3/2;align-self:end;height:3px;border-bottom:1px solid #263d46;border-top:2px solid #657b75}
+.adventure-game .game-control-rim>.is-left{grid-area:2/1;justify-self:start;width:3px;border-left:1px solid #263d46;border-right:2px solid #657b75}
+.adventure-game .game-control-meter{position:absolute;inset:0;overflow:hidden;clip-path:var(--control-curve)}
+.adventure-game .game-control-meter>[data-cooldown-fill]{opacity:.42;border:0}
+.adventure-game [data-game-control]>:not(:is(.game-control-surface,.game-control-rim)){position:relative;z-index:2}
+.adventure-game [data-game-control]>:is(.adventure-stick-nub,.adventure-weapon-key,[data-cooldown-time]){position:absolute}
+.adventure-game [data-game-control] small{text-shadow:0 1px #142c36}
+.adventure-game [data-game-control]:disabled>:not(:is(.game-control-surface,.game-control-rim)){opacity:.42}
+.adventure-game [data-game-control]:disabled{--control-tint:33 47 57}
+.adventure-game [data-game-control]:active:not(:disabled){--control-tint:48 78 85}
+.adventure-game .adventure-supply.is-armed [data-game-control]{--control-tint:44 98 79}
+.adventure-game [data-game-control="interact"],.adventure-game [data-game-control="coop-energy"]{padding-inline:12px!important;font-size:12px!important;line-height:1.05;overflow-wrap:anywhere}
+.adventure-game [data-game-control="stick"]>.adventure-stick-arrows{opacity:.45;color:#bad3c8}
+.adventure-game [data-game-control="weapon"][aria-pressed="true"]::after{content:"";position:absolute;z-index:2;bottom:3px;left:calc(50% - 4px);width:8px;height:2px;background:#c3e3b5;pointer-events:none}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ :root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .adventure-game.pixel-game{--world-control-alpha:.58}
+ /* Promote only the opaque rim, a sibling rather than an ancestor of glass. */
+ :root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .adventure-game [data-game-control]>.game-control-rim{transform:translateZ(0)}
+ /* Resolve the sample variable on the glass itself, not on its ancestor. */
+ :root:is([data-knopik-graphics="high"],[data-knopik-graphics="very-high"],[data-knopik-graphics="ultra"]) .adventure-game.pixel-game .game-control-glass{--world-control-blur:blur(calc(12px + var(--control-live-sample,0px))) saturate(115%)}
+}
+@media(prefers-reduced-transparency:reduce){.adventure-game.pixel-game,.adventure-game.pixel-game .game-control-glass{--world-control-blur:none!important;--world-control-alpha:1!important}}
+/* The header has no shared or individual plates. Vitals stay on the left. */
+:root .adventure-game.pixel-game .adventure-hud-primary{grid-template-columns:minmax(0,1fr) auto;padding:0;border:0;background:none!important;box-shadow:none!important;gap:10px}
+.adventure-game .adventure-hud-stats{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0}
+.adventure-game .adventure-hud-stats .active-balance{justify-content:flex-start;max-width:100%;color:#f5e1a9;gap:4px}
+.adventure-game .adventure-hud-stats .active-balance strong{font-size:23px;text-shadow:1px 1px #162b35,-1px -1px #162b35,1px -1px #162b35,-1px 1px #162b35}
+.adventure-game .adventure-hud-stats .active-balance>svg{width:20px;height:20px}
+.adventure-game .adventure-hud-stats .adventure-health svg{width:22px;height:22px}
+.adventure-game .adventure-hud-stats .adventure-partner-health svg{width:16px;height:16px}
+.adventure-game .adventure-hud-stats .adventure-partner-health small{text-shadow:1px 1px #162b35}
+:root .adventure-game.pixel-game .adventure-hud-primary .adventure-pause{background:none!important;border:0!important;box-shadow:none!important;min-height:44px;min-width:44px;padding:6px;color:#fffdf1!important}
+.adventure-game .adventure-hud-primary .adventure-pause svg{width:32px;height:32px}
+/* Inert/visibility keeps the same camera box and pointer grid while paused. */
+.adventure-game .adventure-layout[data-world-chrome-hidden="true"]>:is(.adventure-hud,.adventure-controls),
+.adventure-game .adventure-layout[data-world-chrome-hidden="true"] :is(.adventure-toolbelt,.coop-weapons,.dungeon-action-notice,.neighborhood-harvest-notice,.neighborhood-photo-flash,.street-context,.coop-down,.coop-revive,[data-exit-pointer]){visibility:hidden!important;pointer-events:none!important}
+/* The first Play action does not wait for the offline download. */
+.pixel-game.release-immersive .loading-quick-play{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:48px;margin:0 0 12px;padding:9px 12px;border:2px solid #d7f3eb;background:#a9d9ea!important;color:#163c59!important;font:25px/1.1 "Knopik Pixel",monospace;box-shadow:0 3px #102d45}
+.pixel-game.release-immersive .loading-quick-play:disabled{opacity:1;background:#d6ebdf!important;font-size:21px}
+/* Small racks use readable icons and counts; full item names remain in labels
+   and titles instead of spilling across the curved bottom edge. */
+.adventure-game [data-game-control="weapon"]{display:grid;place-items:center}
+.adventure-game [data-game-control="weapon"]>:is(small,.adventure-weapon-key),
+.adventure-game [data-game-control="supply"]>small,
+.adventure-game [data-game-control="energy"]>small{display:none}
+.adventure-game [data-game-control="weapon"]>svg{width:27px;height:27px}
+.adventure-game [data-game-control="energy"]{grid-template-columns:1fr;grid-template-rows:1fr;place-items:center}
+.adventure-game [data-game-control="energy"]>svg{grid-area:1/1!important;justify-self:center}
+.adventure-game [data-game-control="energy"]>[data-cooldown-time]{top:auto;right:auto;bottom:3px;left:50%;transform:translateX(-50%);padding:1px 3px}

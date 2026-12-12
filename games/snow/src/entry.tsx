@@ -1,0 +1,106 @@
+import {useEffect, useState} from "react";
+import {createRoot} from "react-dom/client";
+import {SnowGame} from "../go/app/snow-game";
+import {DesktopExperience} from "../go/app/desktop-experience";
+import {GameInputMode} from "../go/app/game-input-mode";
+import {GameModal} from "../go/app/game-modal";
+import {GameSettingsAccess} from "../go/app/game-settings-access";
+import {setGraphicsQuality, type GraphicsPreset} from "../go/app/graphics-quality";
+import {GraphicsQualityPicker} from "../go/app/graphics-quality-picker";
+import {setFrameRateVisible} from "../go/app/frame-rate-visibility";
+import type {FpsLimit} from "../go/app/render-preferences";
+import {saveSnowCheckpoint,testChapterStages,testPrologueStages,type SnowTestStage} from "./snow-story";
+import type {SnowWeather} from "./snow-atmosphere";
+import "./styles.css";
+
+type Preferences = SnowWeather & {quality:GraphicsPreset; sound:boolean; showFps:boolean; limit:FpsLimit};
+const storageKey = "knopik-snow-preferences";
+const introKey = "knopik-snow-intro-v1";
+function needsIntro(){
+  try{return localStorage.getItem(introKey)!=="completed";}catch{return true;}
+}
+function loadPreferences():Preferences {
+  const defaults:Preferences={quality:matchMedia("(pointer: coarse)").matches?"medium":"ultra",sound:true,showFps:false,limit:60,night:false,blizzard:true};
+  try {
+    const value=JSON.parse(localStorage.getItem(storageKey)??"null");
+    if(!value)return defaults;
+    return {
+      quality: ["medium","low","ultra"].includes(value.quality)?value.quality:defaults.quality,
+      sound: value.sound!==false, showFps: value.showFps===true,
+      limit: [30,45,60,120].includes(value.limit)?value.limit:defaults.limit,
+      night:value.night===true,blizzard:value.blizzard!==false,
+    };
+  } catch {return defaults;}
+}
+
+const initial=loadPreferences();
+setGraphicsQuality(initial.quality);
+setFrameRateVisible(initial.showFps);
+
+function App(){
+  const [preferences,setPreferences]=useState(initial);
+  const [settings,setSettings]=useState<"testing"|"preferences"|null>(null);
+  const [intro,setIntro]=useState(needsIntro);
+  const [run,setRun]=useState(0);
+  const [testStage,setTestStage]=useState<SnowTestStage|null>(null);
+  const [pickedStage,setPickedStage]=useState<SnowTestStage>("intro:approach");
+  const launchTest=()=>{
+    setTestStage(pickedStage);
+    setRun(value=>value+1);
+    setSettings(null);
+  };
+  const returnToSave=()=>{
+    setTestStage(null);
+    setIntro(needsIntro());
+    setRun(value=>value+1);
+    setSettings(null);
+  };
+  useEffect(()=>{
+    setGraphicsQuality(preferences.quality);
+    setFrameRateVisible(preferences.showFps);
+    try{localStorage.setItem(storageKey,JSON.stringify(preferences));}catch{/* Preferences still apply for this session. */}
+  },[preferences]);
+  const update=(patch:Partial<Preferences>)=>setPreferences(value=>({...value,...patch}));
+  return <GameSettingsAccess.Provider value={{active:settings!==null,open:()=>setSettings("testing")}}>
+    <DesktopExperience/><GameInputMode/>
+    <SnowGame key={run} intro={intro} testStage={testStage} onIntroComplete={()=>{
+      try{localStorage.setItem(introKey,"completed");}catch{/* The session stays playable. */}
+      setIntro(false);
+    }} onReplayIntro={()=>{
+      try{localStorage.removeItem(introKey);}catch{/* The new run starts in this session. */}
+      saveSnowCheckpoint("journal");
+      setIntro(true);
+      setRun(value=>value+1);
+    }} fpsLimit={preferences.limit} soundEnabled={preferences.sound} night={preferences.night}
+      blizzard={preferences.blizzard}
+      onWeatherChange={update}/>
+    {settings&&<GameModal className="settings-backdrop pixel-game theme-classic snow-settings" label="Настройки Knopik SNOW" onDismiss={()=>setSettings(null)} hideFrameRate>
+      <section className="go-settings-sheet">
+        <header className="sheet-heading"><span className="settings-title-icon" aria-hidden="true">⚙</span><h2>Настройки</h2><button className="icon-button" aria-label="Закрыть настройки" onClick={()=>setSettings(null)}>×</button></header>
+        <nav className="snow-settings-nav" aria-label="Разделы настроек">
+          <button type="button" aria-pressed={settings==="testing"} onClick={()=>setSettings("testing")}>Тестирование</button>
+          <button type="button" aria-pressed={settings==="preferences"} onClick={()=>setSettings("preferences")}>Графика и звук</button>
+        </nav>
+        {settings==="testing"?<div key="testing" className="snow-settings-panel snow-test-settings">
+          <label htmlFor="snow-test-stage">Этап игры</label>
+          <select id="snow-test-stage" value={pickedStage} onChange={event=>setPickedStage(event.target.value as SnowTestStage)}>
+            <optgroup label="Вступление">{testPrologueStages.map(([id,label])=><option key={id} value={`intro:${id}`}>{label}</option>)}</optgroup>
+            <optgroup label="Хижина и лыжи">{testChapterStages.map(([id,label])=><option key={id} value={`chapter:${id}`}>{label}</option>)}</optgroup>
+          </select>
+          <div className="snow-test-actions">
+            <button type="button" className="snow-test-launch" onClick={launchTest}>Запустить этап</button>
+            {testStage&&<button type="button" onClick={returnToSave}>Вернуться к сохранению</button>}
+          </div>
+        </div>:<div key="preferences" className="snow-settings-panel">
+          <GraphicsQualityPicker value={preferences.quality} onSelect={quality=>update({quality})}/>
+          <div className="snow-settings-controls">
+            <label><span>Частота кадров</span><select value={preferences.limit} onChange={event=>update({limit:Number(event.target.value) as FpsLimit})}>{[30,45,60,120].map(limit=><option key={limit} value={limit}>{limit} FPS</option>)}</select></label>
+            <label><span>Звуки игры</span><input type="checkbox" checked={preferences.sound} onChange={event=>update({sound:event.target.checked})}/></label>
+            <label><span>Показывать FPS</span><input type="checkbox" checked={preferences.showFps} onChange={event=>update({showFps:event.target.checked})}/></label>
+          </div>
+        </div>}
+      </section>
+    </GameModal>}
+  </GameSettingsAccess.Provider>;
+}
+createRoot(document.getElementById("root")!).render(<App/>);

@@ -10,6 +10,8 @@
 | Оттиск | `games/ottisk/` | ChatGPT Sites `46bfab3` |
 | Blue Game | `games/blue-game/` | ChatGPT Sites `a920802` |
 
+Knopik SNOW доступна [по прямой ссылке](https://circon3m22.github.io/blue/games/snow/) без входа в BLUE и установки через карусель. Для публикации изменений пересоберите [игру](games/snow/README.md) и включите в коммит обновлённый каталог `games/snow/dist/`.
+
 ## Сборка и публикация
 
 В GitHub Actions workflow **BLUE Launcher for GitHub Pages** собирает обе Next.js-игры и добавляет остальные три готовые игры. Публикация автоматически запускается после push в `main`; также доступен ручной запуск **Run workflow**. В **Settings → Pages → Build and deployment → Source** должен быть выбран **GitHub Actions**.
