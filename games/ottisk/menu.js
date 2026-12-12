@@ -72,11 +72,21 @@ function paintPaper(t){
   g.setTransform(p.width/innerWidth,0,0,p.height/innerHeight,0,0);
   engraving.draw(g);
 }
-let look={x:-.55,y:.28},last=0,turn=0,pressure=0;
-function animate(now=0){
-  requestAnimationFrame(animate);
-  if(document.hidden||$('splash').open||$('ottisk-stage')||$('cinema').open||now-last<32)return;
-  const dt=Math.min(.06,(now-last)/1000);
+let look={x:-.55,y:.28},last=null,turn=0,pressure=0,menuFrame=null;
+const menuVisible=()=>!document.hidden&&!$('splash').open&&!$('ottisk-stage')&&!$('cinema').open;
+function syncMenuFrames(){
+  if(menuVisible()){
+    if(menuFrame===null)menuFrame=requestAnimationFrame(animate);
+    return;
+  }
+  if(menuFrame!==null)cancelAnimationFrame(menuFrame);
+  menuFrame=last=null;
+}
+function animate(now){
+  menuFrame=null;
+  syncMenuFrames();
+  if(menuFrame===null||last!==null&&now-last<32)return;
+  const dt=last===null?0:Math.min(.06,(now-last)/1000);
   last=now;
   const quiet=still(),t=quiet?0:now/1000;
   const active=$('start').matches(':hover,:focus-visible');
@@ -175,6 +185,7 @@ function enterLevel(url){
   stage.allow='autoplay; fullscreen';
   stage.onload=()=>stage.contentWindow.focus();
   document.body.append(stage);
+  syncMenuFrames();
   for(const item of document.querySelectorAll('body > header,body > main,body > footer'))item.inert=true;
 }
 $('list').addEventListener('click',e=>{
@@ -185,6 +196,7 @@ $('list').addEventListener('click',e=>{
 let splashTimer;
 function showFilm(name){
   OttiskCinema.show(name);
+  syncMenuFrames();
   OttiskCinema.fullscreen();
 }
 $('films').onclick=()=>showFilm('prologue');
@@ -204,6 +216,7 @@ function prologue(event){
   if(!splash.open)return;
   splash.close();
   OttiskCinema.show('prologue',()=>writePreference('opening-v3','1'),()=>{});
+  syncMenuFrames();
   if(event?.type==='click')OttiskCinema.fullscreen();
 }
 if(readPreference('opening-v3','0')!=='1'){
@@ -212,6 +225,9 @@ if(readPreference('opening-v3','0')!=='1'){
   splash.onclick=prologue;
   splash.oncancel=e=>{e.preventDefault();prologue();};
 }
-window.addEventListener('pageshow',refresh);
+$('cinema').addEventListener('close',syncMenuFrames);
+splash.addEventListener('close',syncMenuFrames);
+document.addEventListener('visibilitychange',syncMenuFrames);
+window.addEventListener('pageshow',()=>{refresh();syncMenuFrames();});
 window.addEventListener('resize',()=>{if(splash.open)stock();if(!$('ottisk-stage'))background();});
-background();animate();refresh();
+background();syncMenuFrames();refresh();
