@@ -161,3 +161,16 @@ test('dungeon effects outside the viewport skip SVG updates but keep their lifet
     assert.equal(fx.getAttribute('display'),'none');
   } finally {setGraphicsQuality('medium');}
 });
+
+
+test("distant actors and projectiles stop painting until the camera returns",()=>{
+  const e=new AdventureEngine(3,events,{completedLevel:16});e.selectLevel(17);
+  const svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:"sewer",level:17,layout:e.levelData}))),r=new AdventureRenderer(svg,false);r.resize(390,640);
+  const start=e.levelData.rooms[0],far=e.levelData.rooms.find(room=>Math.abs(room.x-start.x)>1100);assert.ok(far);
+  const x=start.x+start.w/2,y=start.y+start.h/2,fx=far.x+far.w/2,fy=far.y+far.h/2;
+  Object.assign(e.player,{x,y});Object.assign(e.enemies[0],{x:fx,y:fy,awake:true,mode:"chase"});Object.assign(e.bullets[0],{active:true,x:fx,y:fy,vx:100,vy:0});Object.assign(e.coins[0],{active:true,x:fx,y:fy,age:0});
+  r.paint(e,true);const nodes=["enemy","bullet","coin"].map(kind=>svg.querySelector(`[data-${kind}="0"]`));
+  for(const n of nodes)assert.equal(n.getAttribute("display"),"none");
+  const transforms=nodes.map(n=>n.getAttribute("transform"));e.enemies[0].x+=12;e.bullets[0].x+=12;e.coins[0].x+=12;r.paint(e);assert.deepEqual(nodes.map(n=>n.getAttribute("transform")),transforms);
+  Object.assign(e.player,{x:fx,y:fy});r.paint(e,true);for(const n of nodes)assert.equal(n.getAttribute("display"),"inline");
+});

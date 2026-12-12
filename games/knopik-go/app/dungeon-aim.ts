@@ -56,9 +56,17 @@ export function firearmTrajectory(engine: AdventureEngine, spread = 0, aimAngle=
   if (!isFirearm(engine.weapon) || muzzle.blocked) return { ...muzzle, startX: engine.player.x, startY: engine.player.y };
   const gun = FIREARMS[engine.weapon], angle = aimAngle + spread, range = gun.speed * gun.life,dx=Math.cos(angle),dy=Math.sin(angle);
   let x = muzzle.x, y = muzzle.y;
+  // Membership does not change during this synchronous preview. Filter once
+  // instead of scanning all sleeping/dead actors for each three-unit sample.
+  const barrels=engine.barrels.filter(b=>b.active);
+  const enemies=engine.enemies.filter(e=>e.hp>0&&e.awake!==false&&e.room===engine.room);
   for (let d = 3; d <= range + 3; d += 3) {
     const distance = Math.min(d, range); x = muzzle.x + dx * distance; y = muzzle.y + dy * distance;
-    if (!engine.canStand(x, y, 2) || engine.barrels.some(b => b.active && Math.hypot(b.x-x,b.y-y) < 15) || engine.enemies.some(e => e.hp > 0 && e.awake !== false && e.room === engine.room && Math.hypot(e.x-x,e.y-y) < (e.boss ? 23 : 15))) return { x, y, startX: muzzle.x, startY: muzzle.y, blocked: true };
+    if (!engine.canStand(x, y, 2)) return { x, y, startX: muzzle.x, startY: muzzle.y, blocked: true };
+    let hit=false;
+    for(const barrel of barrels){const bx=barrel.x-x,by=barrel.y-y;if(bx*bx+by*by<225){hit=true;break;}}
+    if(!hit)for(const enemy of enemies){const ex=enemy.x-x,ey=enemy.y-y,r=enemy.boss?23:15;if(ex*ex+ey*ey<r*r){hit=true;break;}}
+    if(hit)return { x, y, startX: muzzle.x, startY: muzzle.y, blocked: true };
   }
   return { x, y, startX: muzzle.x, startY: muzzle.y, blocked: false };
 }

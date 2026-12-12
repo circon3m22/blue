@@ -46,6 +46,7 @@ import type { KnopikAnimationState } from "./knopik-adventure-animation";
 import { KnopikAnimator } from "./knopik-adventure-animation";
 import { DungeonInteractiveProps, DungeonEffectsArtwork, DungeonEnemyEquipment } from "./dungeon-combat-art";
 import { DungeonRenderer } from "./dungeon-renderer";
+import { DungeonWindow } from "./dungeon-window";
 import { DungeonEnergyArtwork,DungeonEnergyRenderer } from "./dungeon-energy-art";
 
 import {AdventureVerity} from "./verity-adventure-art";
@@ -145,6 +146,7 @@ export class AdventureRenderer {
   private eventLights:UltraEventLightRenderer;
   private propNodes: Element[];
   private poolVisibility=new SvgPoolVisibility();
+  private actorWindow=new DungeonWindow();
   private propDepth=new WeakMap<Element,number>();
   private enemyPaintKeys:string[]=[];
   private doorNodes: {leaf:Element;object:Element;shadow:Element|null;cap:Element|null;edge:Element|null;angle:number}[];
@@ -201,6 +203,9 @@ export class AdventureRenderer {
     this.cameraX = snap || this.reducedMotion ? targetX : this.cameraX+(targetX-this.cameraX)*.12;
     const blast=engine.effects.pool.find(e=>e.active&&e.kind==="blast"&&e.radius>60&&e.age<.24),shake=getVisualAccessibility().cameraShake&&!this.reducedMotion&&engine.phase==="playing"&&blast?(1-blast.age/.24)*Math.min(1.6,blast.radius/90):0;
     this.shakeX=Math.sin(engine.time*28)*shake;this.shakeY=Math.cos(engine.time*34)*shake;
+    const camera={x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight},aspect=1/this.viewportRatio;
+    const cull=engine.area==="sewer";
+    if(cull)this.actorWindow.update(camera,aspect);
     setSvgAttribute(this.svg, "viewBox", `${(this.cameraX+this.shakeX).toFixed(2)} ${(this.cameraY+this.shakeY).toFixed(2)} ${width} ${this.worldHeight.toFixed(2)}`);
     setSvgAttribute(this.player, "transform", `translate(${engine.player.x.toFixed(2)} ${projectAdventureY(engine.player.y).toFixed(2)})`);
     setSvgAttribute(this.playerBody, "transform", "translate(0 0)");
@@ -235,7 +240,11 @@ export class AdventureRenderer {
     setSvgAttribute(this.one(this.svg,"[data-sabre-range]"), "transform", `scale(1 ${ADVENTURE_DEPTH}) rotate(${engine.player.angle*180/Math.PI})`);
     for (let i = 0; i < this.enemies.length; i++) {
       const node = this.enemies[i], e = engine.enemies[i];
-      setSvgAttribute(node, "display", e&&e.awake!==false ? "inline" : "none"); if (!e||e.awake===false) continue;
+      // Preserve the longest marksman telegraph (270 * 2.23) near the screen edge.
+      // Only presentation is culled; enemy simulation and collision stay live.
+      const visible=!!e&&e.awake!==false&&(!cull||this.actorWindow.intersectsProjectedEffect(e.x,projectAdventureY(e.y),e.mode==="windup"?620:150));
+      setSvgAttribute(node, "display", visible ? "inline" : "none");
+      if (!e||e.awake===false||(!visible&&!snap)) continue;
       // Sleeping rooms and settled corpses keep the same exact sprite. Legacy
       // jointed feet still use their original clock even when an actor is idle.
       const feetClock=!this.reducedMotion&&e.mode==="chase"&&e.hp>0&&this.all(node,"[data-feet]").length?engine.time:0;
@@ -269,8 +278,8 @@ export class AdventureRenderer {
       for (const feet of this.all(node,"[data-feet]")) this.stepFeet(feet, !this.reducedMotion && e.mode === "chase" && e.hp > 0 ? Math.sin(engine.time * 14 + i) * 2 : 0);
       for (const weapon of this.all(node,"[data-weapon]")) setSvgAttribute(weapon, "transform", e.kind === "bat" && !this.reducedMotion && e.hp > 0 ? `rotate(${e.mode === "windup" ? -55 * (1 - Math.max(0, e.timer) / .6) : e.mode === "recover" && e.timer > .58 ? 45 : 0} ${weapon.getAttribute("data-grip-x") ?? 26} ${weapon.getAttribute("data-grip-y") ?? -37})` : "rotate(0)");
     }
-    engine.bullets.forEach((b, i) => { const node = this.bulletNodes[i]; this.poolVisibility.set(node,b.active); if (b.active){const lift=b.kind==="grenade"?Math.sin(Math.max(0,Math.min(1,1-b.life/(b.maxLife??.9)))*Math.PI)*45:0;setSvgAttribute(node, "transform", `translate(${b.x} ${projectAdventureY(b.y)-lift}) rotate(${Math.atan2(b.vy * ADVENTURE_DEPTH, b.vx) * 180 / Math.PI})`);setSvgAttribute(this.one(node,"[data-bullet-round]"), "display", b.kind==="grenade"?"none":"inline");setSvgAttribute(this.one(node,"[data-bullet-grenade]"), "display", b.kind==="grenade"?"inline":"none");} });
-    engine.coins.forEach((coin, i) => { const node = this.coinNodes[i]; this.poolVisibility.set(node,coin.active); if (coin.active) { const bounce = this.reducedMotion ? 0 : Math.sin(Math.min(1, coin.age / .28) * Math.PI) * 12; setSvgAttribute(node, "transform", `translate(${coin.x} ${projectAdventureY(coin.y) - bounce})`); setSvgAttribute(this.one(node,"[data-coin-pose]"), "transform", `scale(${this.reducedMotion ? 1 : .55 + Math.abs(Math.cos(coin.age * 4)) * .45} 1)`); } });
+    engine.bullets.forEach((b, i) => { const node = this.bulletNodes[i]; const visible=b.active&&(!cull||this.actorWindow.intersectsProjectedEffect(b.x,projectAdventureY(b.y),65));this.poolVisibility.set(node,visible); if (b.active&&(visible||snap)){const lift=b.kind==="grenade"?Math.sin(Math.max(0,Math.min(1,1-b.life/(b.maxLife??.9)))*Math.PI)*45:0;setSvgAttribute(node, "transform", `translate(${b.x} ${projectAdventureY(b.y)-lift}) rotate(${Math.atan2(b.vy * ADVENTURE_DEPTH, b.vx) * 180 / Math.PI})`);setSvgAttribute(this.one(node,"[data-bullet-round]"), "display", b.kind==="grenade"?"none":"inline");setSvgAttribute(this.one(node,"[data-bullet-grenade]"), "display", b.kind==="grenade"?"inline":"none");} });
+    engine.coins.forEach((coin, i) => { const node = this.coinNodes[i]; const visible=coin.active&&(!cull||this.actorWindow.intersectsProjectedEffect(coin.x,projectAdventureY(coin.y),24));this.poolVisibility.set(node,visible); if (coin.active&&(visible||snap)) { const bounce = this.reducedMotion ? 0 : Math.sin(Math.min(1, coin.age / .28) * Math.PI) * 12; setSvgAttribute(node, "transform", `translate(${coin.x} ${projectAdventureY(coin.y) - bounce})`); setSvgAttribute(this.one(node,"[data-coin-pose]"), "transform", `scale(${this.reducedMotion ? 1 : .55 + Math.abs(Math.cos(coin.age * 4)) * .45} 1)`); } });
     engine.chests.forEach((chest, i) => {
       const node = this.chestNodes[i], age = engine.time - chest.openedAt;
       // Only a moving lid or fading glow needs a new frame between state changes.
@@ -297,7 +306,6 @@ export class AdventureRenderer {
     engine.barrels.forEach((barrel,i)=> { setSvgAttribute(this.one(this.svg,`[data-barrel="${i}"]`), "display", barrel.active?"inline":"none"); const blast=this.one(this.svg,`[data-explosion="${i}"]`); setSvgAttribute(blast, "display", barrel.explosion>0?"inline":"none"); setSvgAttribute(blast, "opacity", String(barrel.explosion/.45)); });
     setSvgAttribute(this.one(this.svg,"[data-door-opening]"), "display", engine.tutorialOpened ? "inline" : "none");
     this.pcFx.paint(engine,this.reducedMotion);
-    const camera={x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight},aspect=1/this.viewportRatio;
     this.eventLights.paint(engine,aimAngle,this.reducedMotion,camera,aspect);
     if(this.actorLight.enabled)this.actorLight.paintAdventure(engine,aimAngle,this.reducedMotion,companion);
     if(this.air.enabled)this.air.paint(engine.time,{x:this.cameraX,y:this.cameraY,w:width,h:this.worldHeight},this.reducedMotion);
