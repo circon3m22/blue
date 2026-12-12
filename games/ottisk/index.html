@@ -15,12 +15,15 @@
 <header class="top">
   <button id="options" class="icon" title="Настройки" aria-label="Настройки"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 7h5m5 0h10M2 17h11m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
 </header>
-<main class="title">
-  <h1>Оттиск</h1>
-  <div class="actions">
-    <a class="primary" id="start" href="level1.html">Играть</a>
-    <a id="exit" href="../../" target="_top">Выйти</a>
-  </div>
+<main class="seal">
+  <h1 aria-label="Оттиск">
+    <svg viewBox="-520 -520 1040 1040" aria-hidden="true">
+      <path id="arc" fill="none" d="M-298 0A298 298 0 0 1 298 0"/>
+      <text text-anchor="middle" fill="currentColor"><textPath href="#arc" startOffset="50%">ОТТИСК</textPath></text>
+    </svg>
+  </h1>
+  <a id="start" href="level1.html">Играть</a>
+  <a id="exit" href="../../" target="_top">Выйти</a>
 </main>
 <dialog id="settings">
   <button class="icon close" aria-label="Закрыть">×</button>
