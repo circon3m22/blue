@@ -67,6 +67,7 @@ export class SnowTrees {
   private slopeWind:SkiWind|null=null;
   private nextWindShed=2.1;
   private lastBoughEvent=-Infinity;
+  private landings:{x:number;y:number;at:number;amount:number}[]=[];
   private powder:{x:number;y:number;at:number;height:number;wind:number;seed:number}[]=[];
 
   constructor(private sprites: SnowSpriteCache, private reduced: boolean) {
@@ -103,6 +104,12 @@ export class SnowTrees {
     this.storm=storm;
     this.slopeWind=engine.slopeWind;
     if(!previous||time<=previous.time)return;
+    for(let i=this.landings.length-1;i>=0;i--){
+      const fall=this.landings[i];
+      if(fall.at>time)continue;
+      this.landings.splice(i,1);
+      engine.field.deposit(fall.x,fall.y,18+fall.amount,13,fall.amount,true);
+    }
     this.changed=null;
     const dt=Math.min(.1,time-previous.time);
     const steps=Math.ceil(dt*90), step=dt/steps;
@@ -114,12 +121,14 @@ export class SnowTrees {
     }));
     const cell=Math.floor(x/CONTACT_CELL),row=Math.floor(y/CONTACT_CELL);
     for(const tree of this.active){
+      if(engine.felled.has(tree.prop)){this.active.delete(tree);continue;}
       if(cell<tree.leftCell||cell>tree.rightCell||row<tree.topCell||row>tree.bottomCell)this.stepTree(tree,movements,step,time);
     }
     const nearby=this.nearby.get(contactKey(cell,row));
     if(!nearby)return;
     for(const tree of nearby){
       const {prop}=tree;
+      if(engine.felled.has(prop))continue;
       if(tree.active||(Math.abs(x-prop.x)<=tree.reach&&Math.abs(y-prop.y)<=tree.nearDepth)){
         this.stepTree(tree,movements,step,time);
       }
@@ -132,7 +141,7 @@ export class SnowTrees {
     const start=Math.floor(time*7)%nearby.length;
     for(let i=0;i<nearby.length;i++){
       const tree=nearby[(start+i)%nearby.length],{prop}=tree;
-      if(tree.active||prop.kind==='shrub'||time-tree.lastShed<6||Math.abs(y-prop.y)>131||Math.abs(x-prop.x)>170)continue;
+      if(engine.felled.has(prop)||tree.active||prop.kind==='shrub'||time-tree.lastShed<6||Math.abs(y-prop.y)>131||Math.abs(x-prop.x)>170)continue;
       const limb=tree.limbs[(start+i)%tree.limbs.length];
       const strength=branchEvent?Math.max(.70,gust):Math.max(gust,this.slopeWind?.strength??0);
       const direction=(this.slopeWind?.x??1)<0?-1:1;
@@ -180,7 +189,10 @@ export class SnowTrees {
     const x=prop.x+(tip[0]+limb.x)*prop.scale;
     const y=projectAdventureY(prop.y+depth*prop.scale);
     const height=clamp((projectAdventureY(depth)-tip[1]-limb.y)*prop.scale,13,150);
-    this.powder.push({x,y,at:time,height,wind:this.storm+(this.slopeWind?.x??0)*.023,seed:prop.variant+prop.x*.01});
+    const wind=this.storm+(this.slopeWind?.x??0)*.023;
+    const flight=Math.sqrt(height/175)+.045;
+    this.landings.push({x:x+wind*13*flight,y:y/projection,at:time+flight,amount:clamp(limb.shape.radius*prop.scale*.29,1,4.5)});
+    this.powder.push({x,y,at:time,height,wind,seed:prop.variant+prop.x*.01});
     if(this.powder.length>8)this.powder.shift();
     tree.lastShed=time;
   }

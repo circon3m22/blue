@@ -11,7 +11,9 @@ import { GameModal } from "./game-modal";
 import { PauseSettingsButton, useGameSettingsAccess } from "./game-settings-access";
 import { SnowEngine, type SnowAction } from "../../src/snow-engine";
 import { defaultNeighborhoodProgress } from "./neighborhood-progress";
-import { KnopikSoundEngine } from "./sound-engine";
+import {ForestSound} from "../../lab/forest";
+import {WinterJourney} from "../../lab/journey";
+import {HUD} from "../../lab/hud";
 import {SnowScene, SnowRenderer} from "../../src/snow-scene";
 import {loadSnowCheckpoint,saveSnowCheckpoint,type SnowTestStage} from "../../src/snow-story";
 import type {SnowWeather} from "../../src/snow-atmosphere";
@@ -86,9 +88,10 @@ export function SnowGame(props:Props){
   const prefix=`snow-${useId().replaceAll(":","")}`;
   const [engine] = useState(() => props.testStage?SnowEngine.forTest(defaultNeighborhoodProgress(),silent,props.testStage):new SnowEngine(defaultNeighborhoodProgress(),silent,props.intro,undefined,loadSnowCheckpoint()));
   const engineRef = useRef(engine);
+  const winterWorld=useRef<WinterJourney["world"]|undefined>(undefined);
   const propsRef = useRef<Props & {manualWeather?:boolean}>(props);
   const [manualWeather,setManualWeather]=useState(false);
-  const [sound] = useState(() => new KnopikSoundEngine({enabled:props.soundEnabled}));
+  const [sound] = useState(() => new ForestSound({enabled:props.soundEnabled}));
   useEffect(()=>{
     preferencesRef.current=preferences.active;
     if(preferences.active)sound.snowAmbience(0,false,false);
@@ -125,7 +128,7 @@ export function SnowGame(props:Props){
     if(nubRef.current)nubRef.current.style.transform="translate(0,0)";
     if(id!==null&&stickRef.current?.hasPointerCapture(id))stickRef.current.releasePointerCapture(id);
   },[]);
-  const clear=useCallback(()=>{clearStick();engineRef.current?.clearInput();keys.current.clear();actionKeys.current={};},[clearStick]);
+  const clear=useCallback(()=>{engineRef.current?.journey?.clear();clearStick();engineRef.current?.clearInput();keys.current.clear();actionKeys.current={};},[clearStick]);
   useEffect(()=>{if(preferences.active)clear();},[preferences.active,clear]);
   useEffect(()=>{
     const stick=stickRef.current;
@@ -148,6 +151,9 @@ export function SnowGame(props:Props){
   const resume=useCallback(()=>{clear();engineRef.current?.resume();},[clear]);
   useEffect(()=>{
     const engine=engineRef.current,svg=svgRef.current;if(!engine||!svg)return;
+    const journey=engine.journey=new WinterJourney(engine,svg.parentElement!.querySelector<HTMLElement>('#world')!,
+      ()=>sound.unlock(),sound.layer.play,()=>preferencesRef.current,winterWorld.current);
+    winterWorld.current=journey.world;
     const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
     const makeRenderer=()=>new SnowRenderer(svg,motion.matches||graphicsQuality==="low",desktop,motion.matches);
     let renderer=makeRenderer();
@@ -170,7 +176,7 @@ export function SnowGame(props:Props){
     const tick=(now:number)=>{
       const before=performance.now();
       if(!document.hidden&&!preferencesRef.current){
-        engine.advance(previous?(now-previous)/1000:0);
+        journey.advance(previous?(now-previous)/1000:0);
         const settings=propsRef.current;
         const crossing=engine.riverRun;
         if(crossing!==activeRiver){activeRiver=crossing;riverCue=0;}
@@ -231,6 +237,7 @@ export function SnowGame(props:Props){
     };
     const stopFrames=startVisibleFrameLoop(tick,()=>{previous=0;lastPaint=-Infinity;lastMix=-Infinity;paintLimiter.reset();});
     return()=>{
+      journey.destroy();engine.journey=undefined;
       stopFrames();
       observer.disconnect();
       motion.removeEventListener("change",change);
@@ -243,10 +250,13 @@ export function SnowGame(props:Props){
     const actionFor=(code:string):SnowAction|undefined=>code==="Space"?"jump":
       ["ShiftLeft","ShiftRight"].includes(code)?"run":undefined;
     const down=(e:KeyboardEvent)=>{if(preferencesRef.current||e.ctrlKey||e.metaKey||e.altKey||(e.target as HTMLElement)?.matches("input,textarea,select"))return;const engine=engineRef.current;if(!engine)return;
+      if(e.code==="Digit1"){location.hash="beach";return;}
       if(e.code==="Escape")return;
+      if(engine.journey?.active&&e.code!=="KeyE")return;
       if(e.code==="Space"&&(e.target as Element)?.closest?.('[data-snow-toggle],[data-game-control="jump"],[data-game-control="run"]'))return;
       if(engine.paused||engine.cinematic||engine.talking)return;
       if(movements.has(e.code)){e.preventDefault();if(!e.repeat)sound.unlock();viewportRef.current?.focus({preventScroll:true});keys.current.add(e.code);update();}
+      if(e.code==="KeyQ"&&!e.repeat&&engine.dodge()){e.preventDefault();sound.unlock();return;}
       const action=actionFor(e.code);
       if(action){
         e.preventDefault();
@@ -283,7 +293,9 @@ export function SnowGame(props:Props){
   }}>
     <div onPointerDownCapture={e=>{if(e.pointerType==="mouse")sound.unlock();}}
       onPointerUpCapture={e=>{if(e.pointerType!=="mouse")sound.unlock();}} data-world-chrome-hidden={disabled?"true":"false"} data-world-graphics={graphicsQuality==="ultra"?"extreme":graphicsQuality==="low"?"fast":"soft"} className="neighborhood-layout adventure-layout" data-paused={view.paused?"true":"false"} data-snow-stage={view.stage}>
+      <HUD winter/>
       <div className="snow-journey-menu">
+
         {!intro&&!disabled&&!cinematic&&<button type="button" aria-label="Пауза" onClick={pause}><GameUiIcon kind="pause"/></button>}
         <PauseSettingsButton className="snow-quick-settings"/>
       </div>
@@ -293,7 +305,7 @@ export function SnowGame(props:Props){
         <strong role="status">{view.task}</strong>
         {view.meters>3&&<small>{view.meters} м</small>}
       </div>}
-      <div className="neighborhood-viewport" ref={viewportRef} tabIndex={0} aria-label={downhill?"Лыжный спуск. Влево и вправо — поворот, вверх — торможение, пробел — прыжок":"Северный перевал. WASD — движение, пробел — прыжок, Shift — бег, E — действие"}>
+      <div className="neighborhood-viewport" ref={viewportRef} tabIndex={0} aria-label={downhill?"Лыжный спуск. Влево и вправо — поворот, вверх — торможение, пробел — прыжок":"Северный перевал. WASD — движение, пробел — прыжок, Shift — бег, Q — кувырок, E — действие"}>
         <SnowScene ref={svgRef} prefix={prefix} night={props.night} blizzard={props.blizzard}/>
         <div className="snow-sleep" data-snow-sleep={view.chapter} aria-hidden="true">{view.chapter==="sleeping"?"Ночь":view.chapter==="waking"?"Утро":""}</div>
         {view.dialogue&&<section className="neighborhood-dialogue" aria-label={view.speaker}><small>{view.speaker}</small><p>{view.dialogue}</p><button type="button" className="neighborhood-primary" autoFocus onClick={()=>{clear();engineRef.current?.closeDialogue();}}>Хорошо</button></section>}
@@ -333,6 +345,13 @@ export function SnowGame(props:Props){
               {view.working&&<progress max={100} value={view.workProgress} aria-label={view.workLabel}/>}
             </button>}
             <div className="snow-jump-slot">
+              {engine.canRoll&&<button type="button" className="adventure-dodge snow-roll" aria-label="Кувырок · Q" title="Кувырок · Q"
+                aria-disabled={!view.dodgeReady} onClick={()=>engine.dodge()}>
+                <GameControlSurface/>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                  <path d="M21 13a9 9 0 1 1-3-7l3 3m0-7v7h-7 M15 14a3 3 0 1 1-3-4"/>
+                </svg><small>Кувырок</small>
+              </button>}
               <SnowActionButton engine={engine} action="jump" swimming={view.swimming} disabled={!view.jumpReady}/>
               {view.runVisible&&<SnowActionButton engine={engine} action="run" poles={view.onSkis} swimming={view.swimming} disabled={!view.runReady}/>}
             </div>

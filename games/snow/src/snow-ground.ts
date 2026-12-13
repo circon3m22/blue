@@ -206,7 +206,13 @@ export class SnowGroundPainter {
         const shade=materials[material][clamp(Math.round(score),0,63)];
         for(let row=Math.max(0,from);row<=Math.min(SIDE-1,to);row++){
           const index=row*SIDE+i;
-          surface[index]=shade;
+          // Break up the vertical faces of deep cuts with fixed, world-space
+          // grain and a thin sunlit rim. Their edges must not flicker on pan.
+          if(to>from+1&&depression>1&&material===0){
+            const noise=grain[((row+j0)&127)*128+grainX];
+            const face=(row-from)/(to-from);
+            surface[index]=ramp[clamp(Math.round(score+noise*.94+6-10*face),0,63)];
+          }else surface[index]=shade;
           tile.depth[index]=j+1;
         }
       }

@@ -1,0 +1,218 @@
+import {abs,clamp,cos,ease,floor,mix,noise,round,sin,TAU} from './math';
+
+// Mean high water, used both for the beach profile and the moving surf.
+export function shore(x:number){
+  return 44-82*sin(x*.005)-22*sin(x*.009)+6*sin(x*.023)+4*sin(.039*x);
+}
+export function swash(x:number,t:number){
+  return 10*sin(t*1.6+x*.012)+5*sin(t*2.35-x*.019)+2*sin(t*3.3+x*.058);
+}
+export function depth(x:number,y:number,t:number){
+  const d=y-shore(x);
+  return Math.max(0,d+swash(x,t)*ease(64,0,d))*.43;
+}
+export function swell(x:number,d:number,t:number){
+  return sin(d*.129+t*2.05+x*.012)*1.8+1.15*sin(d*.094+t*1.56-x*.022);
+}
+
+// Finite differences on a two-pixel grid. It follows the swimmer in blocks,
+// retaining the overlapping wave field. Damping at the edge absorbs reflections.
+const N=152,cell=2;
+export class Ripples {
+  x=-N;y=-N;
+  h=new Float32Array(N*N);
+  v=new Float32Array(N*N);
+  wet=new Float32Array(N*N);
+  private solid=new Uint8Array(N*N);
+  private mapped=false;
+  constructor(private reef:Reef){}
+  ticks=0;
+  center(x:number,y:number,t:number){
+    const left=round(x/48)*48-N,top=round(y/48)*48-N;
+    const dx=(left-this.x)/cell,dy=(top-this.y)/cell;
+    if(dx||dy){
+      for(const field of [this.h,this.v]){
+        const prev=field.slice();
+        for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+          field[i+j*N]=i+dx<0||i+dx>=N||j+dy<0||j+dy>=N?0:prev[i+dx+(j+dy)*N];
+        }
+      }
+      this.x=left; this.y=top;
+    }
+    if(!this.mapped||dx||dy){
+      // Rasterise the same submerged contours used for the visible whitewater.
+      // Rebuild only when the moving grid shifts, never per substep.
+      this.mapped=true;
+      this.solid.fill(0);
+      for(const p of this.reef.patches){
+        if(p.x>left+N*cell||p.x+p.size<left||p.y>top+N*cell||p.y+p.size<top)continue;
+        for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+          if(Reef.load(p,left+i*cell,top+j*cell)<0)this.solid[i+j*N]=1;
+        }
+      }
+    }
+    if(dx||dy||this.ticks++%5===0){
+      for(let i=0;i<N;i++){
+        const sx=left+i*cell,edge=shore(sx)-swash(sx,t);
+        for(let j=0;j<N;j++){
+          const d=top+j*cell-edge;
+          this.wet[i+j*N]=d>0&&!this.solid[i+j*N]?.11+.24*clamp(d/30):0;
+        }
+      }
+    }
+  }
+  impulse(x:number,y:number,energy:number){
+    const a=round((x-this.x)/cell),b=round((y-this.y)/cell);
+    if(a<3||a>=N-3||b<3||b>=N-3)return;
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)this.v[a+i+(b+j)*N]+=energy*(1-(i*i+j*j)*.22);
+  }
+  step(x:number,y:number,t:number){
+    this.center(x,y,t);
+    const {h,v,wet,solid}=this;
+    for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){
+      const k=j*N+i;
+      if(!wet[k]){h[k]=v[k]=0;continue}
+      // Zero normal velocity at rock faces reflects ripples into the water.
+      const laplace=(solid[k-1]?h[k]:h[k-1])+(solid[k+1]?h[k]:h[k+1])
+        +(solid[k-N]?h[k]:h[k-N])+(solid[k+N]?h[k]:h[k+N])-4*h[k];
+      const edge=i<8||j<8||i>N-9||j>N-9;
+      v[k]=(v[k]+wet[k]*laplace)*(edge?.74:.963);
+    }
+    for(let k=N;k<N*N-N;k++)h[k]=(h[k]+v[k])*.994;
+  }
+  at(x:number,y:number){
+    const i=floor((x-this.x)/cell),j=floor((y-this.y)/cell);
+    return i<1||j<1||i>=N-1||j>=N-1?0:this.h[i+j*N];
+  }
+}
+
+const size=512;
+const tile=new Float32Array(size*size),lace=new Float32Array(size*size);
+// Periodic, stretched cellular caustics. The smallest cells are flecks of foam.
+let causticsReady=false;
+function bakeCaustics(){
+ causticsReady=true;
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const k=i+j*size;
+  const x=i/16,y=j/8;
+  let a=10,b=10;
+  for(let m=floor(y)-1;m<=floor(y)+1;m++)for(let n=floor(x)-1;n<=floor(x)+1;n++){
+    const u=n+.1+.8*noise(n&31,m&63)-x,v=m+.1+.8*noise((n&31)+84,m&63)-y;
+    const d=u*u+v*v;
+    if(d<a){b=a;a=d}else if(d<b)b=d;
+  }
+  tile[k]=clamp(1-(b-a)*6)**2;
+  lace[k]=noise(i/6,j/3)*.65+noise(i/2,j/1.6)*.35;
+}
+}
+const rgb=(r:number,g:number,b:number)=>255<<24|clamp(b,0,255)<<16|clamp(g,0,255)<<8|clamp(r,0,255);
+const palette=[[0,207,236,211],[14,154,229,205],[33,77,215,200],[57,27,193,195],[92,14,164,188],[150,13,127,178],[228,19,86,149],[312,18,66,125],[1024,16,56,105]];
+const water=Array.from({length:1000},(_,i)=>{
+  let j=1;while(palette[j][0]<i)j++;
+  const b=palette[j],a=palette[j-1];
+  return a.map((n,k)=>mix(n,b[k],(i-a[0])/(b[0]-a[0])));
+});
+
+// The shore curls into irregular tongues. The breakers slow down in the
+// shallows and leave holes in the foam as the preceding wave recedes.
+export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,t:number,ripples:Ripples){
+  if(!causticsReady)bakeCaustics();
+  const u=round(t*4),v=round(t*7),phase=t*2.05,drift=round(t*2);
+  for(let i=0;i<w;i++){
+    const x=left+i,coast=shore(x),wash=swash(x,t);
+    const wiggle=sin(x*.068+t*1.36)*2+sin(x*.135+t*2.3);
+    const slope=coast-top-wash+wiggle;
+    const swellX=x*.012+phase+sin(x*.046+t)*.36;
+    const washX=sin(x*.016-t*.4);
+    for(let j=Math.max(0,floor(slope)-4);j<h;j++){
+      const y=top+j,k=i+j*w;
+      const n=lace[(x&511)+((y&511)<<9)];
+      const d=j-slope+(n-.5)*5;
+      if(d<0)continue;
+      const mean=y-coast;
+      const drag=ease(0,58,d);
+      const n2=lace[((x+u)&511)+(((y+v)&511)<<9)];
+      const r=ripples.at(x,y);
+      const a=sin(mean*.129+swellX+(n-.5)*.52+r*.13);
+      const cross=sin(mean*.094+t*1.56-x*.022+washX*.2);
+      const H=a*.64+cross*.36;
+      const seafloor=water[clamp(floor(mix(d,mean,drag)+H*7+6*n-3),0,999)];
+      const wx=x+round(a*4+cross*3+r),wy=y+round(cross*2+sin(x*.05+t)*2+r*.6);
+      const net=tile[((wx+drift)&511)+(((wy+u)&511)<<9)];
+      const sun=tile[((wx-u)&511)+(((wy-drift)&511)<<9)];
+      const caustic=(net+sun*.6)*ease(145,20,mean);
+      const peak=clamp((a-.74)*4.4)*ease(12,28,mean)*ease(96,34,mean);
+      const wind=sin(y*.76+x*.087+phase*1.66+n2*4);
+      const glitter=(wind*.5+.5)*(.5*n+.5*n2);
+      const bright=glitter>.76||glitter>.66&&H>.47;
+      let lum=H*9+(n-.5)*12+caustic*32+(wind>0?.5:0)*6+clamp(r,-4,4)*10;
+      let foam=clamp((3.5-d)*.37+(n2-.36)*1.8)
+        +clamp(1-d/17)*(.21+.86*net+n*n2)
+        +peak*(.48+n2*.71+net*.36)+clamp((abs(r)-.75)*.32);
+      if(mean>75&&a>.85&&n>.58)lum+=19;
+      if(bright)foam+=.28+(glitter-.66)*5;
+      if(foam>.84){pixels[k]=0xfffaffff;continue}
+      foam=foam>.55?.77:foam>.33?.45:foam*.3;
+      pixels[k]=rgb(mix(seafloor[1]+lum,248,foam),mix(seafloor[2]+lum*.77,255,foam),mix(seafloor[3]+lum*.58,254,foam));
+    }
+  }
+}
+
+// Cross-sections of partially submerged rock groups. The signed distance
+// and the wake (behind each cluster, looking against the swell) are static.
+export class Reef {
+  patches:{x:number;y:number;size:number;field:Float32Array;shadow:Float32Array}[]=[];
+  constructor(rocks:{x:number;y:number;scale:number}[]){
+    for(const rock of rocks){
+      if(rock.y<shore(rock.x)-40)continue;
+      let patch=this.patches.find(p=>abs(p.x+p.size/2-rock.x)<76&&abs(p.y+p.size/2-rock.y)<70);
+      if(!patch){
+        const size=256;
+        patch={x:round(rock.x)-128,y:round(rock.y)-128,size,
+          field:new Float32Array(size**2).fill(60),shadow:new Float32Array(size**2)};
+        this.patches.push(patch);
+      }
+      const {x,y,size,field,shadow}=patch;
+      for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+        const dx=x+i-rock.x,dy=y+j-rock.y;
+        const d=Math.hypot(dx,dy*1.95)-rock.scale*13;
+        const n=j*size+i;
+        field[n]=Math.min(field[n],d);
+        if(dy<0)shadow[n]=Math.max(shadow[n],ease(0,-10,dy)*ease(-47,-8,dy)*ease(rock.scale*19,0,abs(dx-dy*.31)));
+      }
+    }
+  }
+  static load(p:{field:Float32Array;x:number;y:number;size:number},x:number,y:number){
+    const i=round(x-p.x),j=round(y-p.y);
+    return i<0||j<0||i>=p.size||j>=p.size?60:p.field[j*p.size+i];
+  }
+  distance(x:number,y:number){
+    let d=60;
+    for(const p of this.patches)d=Math.min(d,Reef.load(p,x,y));
+    return d;
+  }
+  breaks(pixels:Uint32Array,w:number,h:number,left:number,top:number,t:number){
+    for(const p of this.patches){
+      const x0=left-p.x,y0=top-p.y;
+      if(x0>=p.size||x0+w<=0||y0>=p.size||y0+h<=0)continue;
+      for(let i=Math.max(x0,0);i<Math.min(p.size,x0+w);i++){
+        const x=i+p.x,seaLevel=shore(x),wet=seaLevel-swash(x,t);
+        for(let j=Math.max(y0,0);j<Math.min(p.size,y0+h);j++){
+          const y=j+p.y,k=i+j*p.size,d=p.field[k],cover=p.shadow[k];
+          if(d>22&&!cover||y<wet+1||d< -4)continue;
+          const index=(j-y0)*w+i-x0,old=pixels[index];
+          const n=lace[((x+round(t*3))&511)+(((y-round(t*6))&511)<<9)];
+          const energy=sin((y-seaLevel-d*.6)*.129+t*2.05+x*.012);
+          const reflected=sin((y-seaLevel-d)*.129+t*2.05+x*.012-d*.42+n);
+          const froth=clamp(1-d/17);
+          const splash=clamp((energy+.2)*.75+.36)*froth;
+          const white=clamp((reflected*.52+.38+n-.44)*froth+splash*(n+.45)+ease(4,0,d));
+          const dark=ease(10,0,d)*.58+cover*.54;
+          const l=reflected*12*froth;
+          pixels[index]=rgb(mix(mix(old&255,10,dark)+l,255,white),
+            mix(mix(old>>8&255,123,dark)+l,255,white),mix(mix(old>>16&255,133,dark)+l,255,white));
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+.snow-session #world{position:absolute;inset:0;pointer-events:auto}
+.snow-session [data-snow-scene]{pointer-events:none}
+.snow-session [data-snow-landscape][data-expedition=true] [data-snow-character]{display:none}
+.snow-session [data-snow-landscape][data-expedition=true] [data-snow-world]{filter:saturate(1.16) brightness(1.04)}
+.snow-session #hud{z-index:6;isolation:isolate;position:absolute}
+.snow-session #hud :is(#maps,#hints),.snow-session .snow-journey-menu button{border-radius:10px!important}
+.snow-session #hud #maps button{border-radius:6px!important}
+.snow-session #hud #touch :is(button,i){border-radius:50%!important}
+.snow-session #hud #health,.snow-session #hud #tools,.snow-session #hud #help,
+#hud[data-mode=story] :is(#hints,#touch),#hud[data-blocked=true] :is(#touch,#hints){display:none}
+.snow-session .snow-task{top:calc(max(14px,env(safe-area-inset-top)) + 68px);left:max(var(--gap),env(safe-area-inset-left));max-width:calc(100vw - 120px)}
+.snow-session .snow-journey-menu{top:max(var(--gap),env(safe-area-inset-top));right:max(var(--gap),env(safe-area-inset-right))}
+.snow-session .snow-journey-menu button{color:var(--cream);background:var(--nav);border:3px solid #101d2f;border-radius:10px;width:44px;height:44px;box-shadow:0 3px #0e1929}
+:root .snow-session .snow-hearts{top:calc(max(var(--gap),env(safe-area-inset-top)) + 56px);left:max(var(--gap),env(safe-area-inset-left));right:auto}
+:root .snow-session .snow-task{top:calc(max(var(--gap),env(safe-area-inset-top)) + 97px)}
+:root .snow-session .adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) .adventure-controls :is(.adventure-stick-wrap,.snow-jump-slot){display:none!important}
+:root .snow-session .adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) .snow-action-column{position:absolute;right:24px;bottom:75px}
+@media (max-width:620px),(max-height:490px){
+  .snow-session .snow-journey-menu button{width:37px;height:38px}
+  :root .snow-session .snow-hearts{top:calc(max(var(--gap),env(safe-area-inset-top)) + 48px)}
+  :root .snow-session .snow-task{top:calc(max(var(--gap),env(safe-area-inset-top)) + 86px)}
+}
+@media (pointer:coarse),(max-width:620px){
+  :root .snow-session .adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) .snow-action-column{right:12px;bottom:210px}
+  :root .snow-session .snow-control-lesson{bottom:206px}
+}

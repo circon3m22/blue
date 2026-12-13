@@ -1,3 +1,5 @@
+import type {WinterJourney} from '../lab/journey';
+import type {Prop} from './snow-map';
 import {forestCover} from './snow-exposure';
 import {AVALANCHE_BANKS, AVALANCHE_TRIGGER} from './gorge-avalanche';
 import {projectAdventureY} from '../go/app/adventure-projection';
@@ -50,15 +52,19 @@ function untouched(x:number,y:number) {
   return forestWeight===0?h:h+(forestSnow(x,y)-h)*forestWeight;
 }
 const FIELD_TILE=24, FIELD_COLS=Math.ceil(COLS/FIELD_TILE);
-const MAX_PRESS_WIDTH=2*Math.ceil((24+22+CELL*2)/CELL)+2;
+const MAX_PRESS_WIDTH=2*Math.ceil(40*1.82/CELL)+3;
 export type DirtyRect={x:number;y:number;w:number;h:number};
-type SnowTile={base:Float32Array;current:Float32Array};
+type SnowTile={base:Float32Array;current:Float32Array;packed:Uint8Array};
 export class SnowField {
   private readonly tiles=new Map<number,SnowTile>();
   private recentId=-1;
   private recent!:SnowTile;
   private readonly bankCells=new Int32Array(MAX_PRESS_WIDTH*MAX_PRESS_WIDTH);
   private readonly bankWeights=new Float64Array(this.bankCells.length);
+  // Only the loose lips of new tracks can slide. Untouched terrain, avalanche
+  // banks and the floor of a compacted track keep their initial slope.
+  private sliding=new Set<number>();
+  private nextSlide=new Set<number>();
   private dirtyRegions:DirtyRect[]=[];
   version=0;
   get dirty(){return this.dirtyRegions.length>0;}
@@ -69,7 +75,7 @@ export class SnowField {
     let tile=this.tiles.get(id);
     if(!tile){
       const size=FIELD_TILE*FIELD_TILE;
-      tile={base:new Float32Array(size),current:new Float32Array(size)};
+      tile={base:new Float32Array(size),current:new Float32Array(size),packed:new Uint8Array(size)};
       for(let y=0;y<FIELD_TILE;y++)for(let x=0;x<FIELD_TILE;x++){
         tile.base[y*FIELD_TILE+x]=untouched((tx*FIELD_TILE+x)*CELL,(ty*FIELD_TILE+y)*CELL);
       }
@@ -81,7 +87,7 @@ export class SnowField {
     return tile;
   }
 
-  private read(x:number,y:number,original:boolean,output?:Float32Array){
+  private read(x:number,y:number,original:boolean,output?:Float32Array,packing=false){
     if(x<0||y<0||x>WORLD.w||y>WORLD.h){
       if(output)output[0]=output[1]=0;
       return 0;
@@ -93,6 +99,7 @@ export class SnowField {
     const nx=east?0:ix+1,ny=south?0:iy+1;
     const k=iy*FIELD_TILE+ix,k1=iy*FIELD_TILE+nx,k2=ny*FIELD_TILE+ix,k3=ny*FIELD_TILE+nx;
     const dx=gx-i,dy=gy-j,top=1-dy,left=1-dx;
+    if(packing)return ((a.packed[k]*left+b.packed[k1]*dx)*top+(c.packed[k2]*left+d.packed[k3]*dx)*dy)/255;
     if(output){
       output[0]=(a.current[k]*left+b.current[k1]*dx)*top+(c.current[k2]*left+d.current[k3]*dx)*dy;
       output[1]=(a.base[k]*left+b.base[k1]*dx)*top+(c.base[k2]*left+d.base[k3]*dx)*dy;
@@ -103,6 +110,7 @@ export class SnowField {
   }
   readHeight(x:number,y:number,output:Float32Array){this.read(x,y,false,output);}
   height(x:number,y:number){return this.read(x,y,false);}
+  firmness(x:number,y:number){return this.read(x,y,false,undefined,true);}
   original(x:number,y:number){return this.read(x,y,true);}
   takeDirty(){const regions=this.dirtyRegions;this.dirtyRegions=[];return regions;}
 
@@ -146,13 +154,14 @@ export class SnowField {
       const after=inside>0?Math.min(before,fresh-tread*inside):
         before>=fresh-.17?Math.max(before,fresh+Math.min(5,tread*(.43+.23*plow+.1*slip))*rim):before;
       if(Math.abs(before-after)<.045)continue;
+      if(before>after)tile.packed[k]=Math.min(255,tile.packed[k]+Math.ceil(192*inside*pressure));
       tile.current[k]=after;
       changed=true;
     }
     if(changed)this.markDirty(left,top,right,bottom);
   }
 
-  deposit(x:number,y:number,radiusX:number,radiusY:number,depth:number){
+  deposit(x:number,y:number,radiusX:number,radiusY:number,depth:number,powder=false){
     const skew=.17;
     const left=clamp(Math.floor((x-radiusX)/CELL),0,COLS-1),right=clamp(Math.ceil((x+radiusX)/CELL),0,COLS-1);
     const reach=radiusY+skew*radiusX;
@@ -164,16 +173,24 @@ export class SnowField {
       if(radius>=1)continue;
       const height=depth*(1-radius)**1.5*(.92+.08*Math.cos(i*.9+j*1.7));
       const tile=this.tile(i,j),k=(j%FIELD_TILE)*FIELD_TILE+i%FIELD_TILE;
-      tile.base[k]+=height;
-      tile.current[k]+=height;
+      // Windfall has a finite source. Repeated gusts cannot build a wall.
+      let added=height;
+      if(powder){
+        if(!tile.base[k])continue;
+        added=Math.min(height,Math.max(0,untouched(i*CELL,j*CELL)+6-tile.base[k]));
+      }
+      tile.packed[k]*=tile.current[k]/Math.max(.01,tile.current[k]+added*3);
+      tile.base[k]+=added;
+      tile.current[k]+=added;
     }
     this.markDirty(left,top,right,bottom);
   }
 
-  press(x:number,y:number,angle:number,wide:boolean,strength:number) {
+  press(x:number,y:number,angle:number,wide:boolean,strength:number,spread=0) {
     if(this.height(x,y)<.08||inShelter(x,y))return;
-    const c=Math.cos(angle),s=Math.sin(angle),across=wide?22:9,along=wide?24:12;
-    const reach=along+across+CELL*2;
+    const radial=spread>0;
+    const c=Math.cos(angle),s=Math.sin(angle),across=radial?Math.min(spread,40):wide?22:9,along=radial?across:wide?24:12;
+    const reach=along*1.82;
     const left=clamp(Math.floor((x-reach)/CELL),0,COLS-1),right=clamp(Math.ceil((x+reach)/CELL),0,COLS-1);
     const top=clamp(Math.floor((y-reach)/CELL),0,ROWS-1),bottom=clamp(Math.ceil((y+reach)/CELL),0,ROWS-1);
     let load=0,edgeWeight=0,bankCount=0;
@@ -184,11 +201,18 @@ export class SnowField {
       const ax=(dx*c+dy*s)/along,ay=(dy*c-dx*s)/across;
       const radius=ax*ax+ay*ay;
       if(radius<1){
-        const floor=tile.base[k]*.18;
-        const delta=Math.max(0,(tile.current[k]-floor)*(1-radius)*strength);
-        if(delta>.009){tile.current[k]-=delta;load+=delta;}
+        // The first pass collapses the air pockets. Packed snow supports
+        // subsequent steps and deflects less snow to the sides.
+        const packed=tile.packed[k]/255,pressure=(1-radius)*clamp(strength,0,1);
+        const floor=tile.base[k]*(.19+.13*packed);
+        const delta=Math.max(0,(tile.current[k]-floor)*pressure*(1-packed*.69));
+        if(delta>.009){
+          tile.current[k]-=delta;
+          tile.packed[k]=Math.min(255,tile.packed[k]+Math.ceil((255-tile.packed[k])*pressure*.89));
+          load+=delta*(.49-.21*packed);
+        }
       }else if(radius<3.3){
-        const weight=(1-Math.abs(Math.sqrt(radius)-1.4)/.45)*Math.abs(ay);
+        const weight=(1-Math.abs(Math.sqrt(radius)-1.4)/.45)*(radial?1:Math.abs(ay));
         if(weight>0){
           this.bankCells[bankCount]=j*COLS+i;
           this.bankWeights[bankCount++]=weight;
@@ -201,9 +225,47 @@ export class SnowField {
     for(let i=0;i<bankCount;i++){
       const pos=this.bankCells[i],col=pos%COLS,row=Math.floor(pos/COLS);
       const tile=this.tile(col,row),k=(row%FIELD_TILE)*FIELD_TILE+col%FIELD_TILE;
-      tile.current[k]=Math.min(tile.base[k]+15,tile.current[k]+load*.43*this.bankWeights[i]/edgeWeight);
+      const rise=Math.min(Math.max(0,tile.base[k]+15-tile.current[k]),load*this.bankWeights[i]/edgeWeight);
+      if(rise<.001)continue;
+      tile.current[k]+=rise;
+      tile.packed[k]*=1-Math.min(.62,rise*.14);
+      if(tile.current[k]-tile.base[k]>.35)this.sliding.add(pos);
     }
     this.markDirty(left,top,right,bottom);
+  }
+
+  settle(){
+    if(!this.sliding.size)return;
+    const next=this.nextSlide;
+    // Let loose grains tumble down the steepest face. Transfer only the
+    // heaped volume, never the underlying snow. Stop below the repose slope.
+    for(const pos of this.sliding){
+      const i=pos%COLS,j=Math.floor(pos/COLS);
+      if(!i||!j||i>=COLS-1||j>=ROWS-1)continue;
+      const tile=this.tile(i,j),k=(j%FIELD_TILE)*FIELD_TILE+i%FIELD_TILE;
+      const excess=tile.current[k]-tile.base[k];
+      if(excess<.15)continue;
+      let steep=0,toX=i,toY=j;
+      for(let d=0;d<4;d++){
+        const col=i+(d===0?1:d===1?-1:0),row=j+(d===2?1:d===3?-1:0);
+        const target=this.tile(col,row),idx=(row%FIELD_TILE)*FIELD_TILE+col%FIELD_TILE;
+        if(!target.base[idx])continue;
+        const slope=tile.current[k]-target.current[idx]-CELL*.79;
+        if(slope>steep){steep=slope;toX=col;toY=row}
+      }
+      const dst=this.tile(toX,toY),n=(toY%FIELD_TILE)*FIELD_TILE+toX%FIELD_TILE;
+      const amount=Math.min(excess*.38,steep*.24,15+dst.base[n]-dst.current[n]);
+      if(amount<.055)continue;
+      tile.current[k]-=amount;
+      dst.current[n]+=amount;
+      dst.packed[n]*=1-Math.min(.4,amount*.09);
+      next.add(pos);
+      if(dst.current[n]-dst.base[n]>.15)next.add(toY*COLS+toX);
+      this.markDirty(i-1,j-1,i+1,j+1);
+    }
+    this.sliding.clear();
+    this.nextSlide=this.sliding;
+    this.sliding=next;
   }
 
   private markDirty(left:number,top:number,right:number,bottom:number){
@@ -239,6 +301,13 @@ type ForestEvent={kind:'gust'|'bough';at:number};
 export class SnowEngine extends NeighborhoodEngine {
   player={...SPAWN,angle:Math.PI/2,hp:3};
   readonly field=new SnowField();
+  readonly felled=new Set<Prop>();
+  journey?:WinterJourney;
+  takeControl(){
+    // The opening walk can play by itself or yield immediately to the player.
+    if(this.stage==='approach'||this.stage==='reveal')this.enter('drift');
+    if(this.stage==='drift')this.jumpUnlocked=this.runUnlocked=true;
+  }
   readonly prints:SnowPrint[]=[];
   readonly wildlife:SnowWildlife;
   private readonly random:()=>number;
@@ -294,6 +363,8 @@ export class SnowEngine extends NeighborhoodEngine {
   private taughtCrest=false;
   private sprint=0;
   lastLanding:{x:number;y:number;time:number;depth:number}|null=null;
+  lastPlow:{x:number;y:number;angle:number;time:number;power:number}|null=null;
+  private nextSettle=0;
   private activeJump:SnowJump|null=null;
 
   constructor(progress:ConstructorParameters<typeof NeighborhoodEngine>[0],events:ConstructorParameters<typeof NeighborhoodEngine>[1],intro=false,seed=Math.floor(Math.random()*0x100000000),checkpoint:SnowCheckpoint='journal'){
@@ -478,7 +549,7 @@ export class SnowEngine extends NeighborhoodEngine {
   }
   get jumpVisible(){return this.jumpUnlocked;}
   private get actionReady(){return !this.cinematic&&!this.paused&&!this.talking&&!this.storyWork;}
-  get jumpReady(){return this.jumpUnlocked&&this.actionReady&&(this.riverRun?this.riverRun.canJump(this.player):this.skiMotion?this.skiRun!.canJump:!this.activeJump);}
+  get jumpReady(){return this.jumpUnlocked&&this.actionReady&&!this.dodgeTime&&(this.riverRun?this.riverRun.canJump(this.player):this.skiMotion?this.skiRun!.canJump:!this.activeJump);}
   get runReady(){return this.runUnlocked&&this.actionReady&&(this.riverRun?!this.riverRun.jumping&&!this.riverRun.down:this.skiMotion?this.skiRun!.canPole:true);}
   beginAction(action:SnowAction){
     if(action==='jump')return this.jump();
@@ -555,7 +626,13 @@ export class SnowEngine extends NeighborhoodEngine {
     this.notify();
     return true;
   }
-  dodge(){return false;}
+  get canRoll(){return this.runUnlocked&&!this.skiRun&&!this.riverRun&&!this.inside&&this.chapter!=='river';}
+  dodge(){
+    if(!this.canRoll||!this.actionReady||this.activeJump||!super.dodge())return false;
+    this.footfallType='roll';
+    this.footfall++;
+    return true;
+  }
   setInput(x:number,y:number){
     if(this.cinematic)return;
     if(!Number.isFinite(x)||!Number.isFinite(y)){
@@ -590,7 +667,7 @@ export class SnowEngine extends NeighborhoodEngine {
   get inside(){return inShelter(this.player.x,this.player.y);}
   canStand(x:number,y:number,r=13){
     if(this.riverRun)return this.riverRun.canStand(x,y);
-    if(!canStandOnMap(x,y,r))return false;
+    if(!canStandOnMap(x,y,r,this.felled)||this.journey&&!this.journey.canStand(x,y,r))return false;
     if(this.stage==='free')return true;
     const shelterWoods=(this.stage==='shelter'||this.stage==='arrival')&&inShelterForest(x,y,r);
     if(!shelterWoods){
@@ -639,7 +716,7 @@ export class SnowEngine extends NeighborhoodEngine {
     return {harvestNotice:'',point:null,paused:this.paused,dialogue:this.dialogue,speaker:this.speaker,
       seated:this.seated,photoSerial:this.photoSerial,goal,working:!!work,workProgress:Math.floor(this.workProgress*20)*5,
       workLabel:work?.kind==='look'?'Смотрит на ветроуказатель':work?.kind==='clean'?'Стряхивает снег':'Пишет в журнале',
-      dodgeReady:false,dodging:false,zone:run&&this.chapter!=='approach'?run.finished?'Ледяная река':'Восточный склон':this.inside?'Горный приют':'Северный перевал',
+      dodgeReady:this.canRoll&&!this.dodgeCooldown,dodging:this.dodgeTime>0,zone:run&&this.chapter!=='approach'?run.finished?'Ледяная река':'Восточный склон':this.inside?'Горный приют':'Северный перевал',
       interaction:this.interaction(),objective:task||'Осмотрись в приюте и прочитай журнал.',
       missions:[],badgeQuest:0,stage:this.stage,jumpVisible:this.jumpVisible,jumpReady:this.jumpReady,
       runVisible:this.runUnlocked,runReady:this.runReady,chapter:this.chapter,task,onSkis:this.wearingSkis,
@@ -826,7 +903,7 @@ export class SnowEngine extends NeighborhoodEngine {
     const amount=Math.hypot(input.x,input.y);
     if(amount<.54||this.inside||(Math.abs(x-HUT.x)<HUT.w/2+13&&y<HUT.front+22&&y>HUT.front-HUT.d-12))return;
     const dx=input.x/amount,dy=input.y/amount;
-    if(canStandOnMap(x+dx*14,y+dy*14)&&(this.moving||this.canTakeStep(x,y,dx,dy)))return;
+    if(canStandOnMap(x+dx*14,y+dy*14,13,this.felled)&&(this.moving||this.canTakeStep(x,y,dx,dy)))return;
     const lane=routePoint(routeAt(x,y).along);
     const preferred=this.time<this.detourUntil?this.detourSide:Math.sign(dx*(lane.y-y)-dy*(lane.x-x))||1;
     for(const side of [preferred,-preferred])for(const turn of SKIRT_TURNS){
@@ -855,7 +932,7 @@ export class SnowEngine extends NeighborhoodEngine {
         jump.landed=true;
         const {x,y,angle}=this.player;
         const depth=this.inside?0:this.field.height(x,y);
-        if(depth>0)this.field.press(x,y,angle,depth>15,.83);
+        if(depth>0)this.field.press(x,y,angle,true,.96,14+10*ease(4,44,depth));
         this.lastLanding={x,y,time:this.time,depth};
         this.footfallType='land';
         this.footfall++;
@@ -887,6 +964,10 @@ export class SnowEngine extends NeighborhoodEngine {
   }
 
   protected stepEnvironment(dt:number){
+    if(this.time>=this.nextSettle){
+      this.nextSettle=this.time+.05-1e-8;
+      this.field.settle();
+    }
     const {x,y}=this.player;
     if(this.chapter==='river'&&y>=riverEdge(x)-21)this.enterRiver();
     if(this.riverRun){
@@ -935,7 +1016,7 @@ export class SnowEngine extends NeighborhoodEngine {
     const route=routeAt(x,y);
     this.introDistance=Math.max(this.introDistance,route.along);
     if(this.stage==='approach'&&this.introDistance>=TRAIL_END-1)this.enter('reveal');
-    if(this.stage==='reveal'&&this.chapterTime-this.enteredAt>=REVEAL_SECONDS)this.enter('drift');
+    if(this.stage==='reveal'&&this.chapterTime-this.enteredAt>=REVEAL_SECONDS)this.takeControl();
     if(this.stage==='drift'&&this.introDistance>=GORGE_ENTRY-4)this.enter('gorge');
     if(!this.jumpUnlocked&&this.stage==='drift'&&this.introDistance>=TRAIL_END+88){
       this.jumpUnlocked=true;
@@ -999,9 +1080,13 @@ export class SnowEngine extends NeighborhoodEngine {
     if(this.inside){this.resistanceDepth=0;return 1+this.sprint*.38;}
     const {x,y,angle}=this.player;
     const under=this.field.height(x,y);
-    const ahead=this.field.height(x+Math.cos(angle)*9,y+Math.sin(angle)*9);
+    const probe=this.dodgeTime?15:9+this.sprint*3;
+    const aheadX=x+Math.cos(angle)*probe,aheadY=y+Math.sin(angle)*probe;
+    const ahead=this.field.height(aheadX,aheadY);
     const pace=this.stage==='free'?1.08:.66;
-    const depth=Math.max(under,ahead,this.snowDepth*.85);
+    const support=this.field.firmness(x,y);
+    const leadingSupport=this.field.firmness(aheadX,aheadY);
+    const depth=Math.max(Math.max(under,this.snowDepth*.85)*(1-.39*support),ahead*(1-.39*leadingSupport));
     this.resistanceDepth+=(depth-this.resistanceDepth)*(depth>this.resistanceDepth?.29:.20);
     return pace*(1+this.sprint*(.60-Math.min(.22,this.resistanceDepth*.004)))/(1+this.resistanceDepth*.031);
   }
@@ -1012,18 +1097,28 @@ export class SnowEngine extends NeighborhoodEngine {
     const c=Math.cos(angle),s=Math.sin(angle);
     const pressed=bare?0:this.field.height(x,y);
     const banks=bare?0:(this.field.height(x+18*s,y-18*c)+this.field.height(x-18*s,y+18*c))*.5;
-    const near=Math.max(pressed,banks*.84);
+    const firm=bare?0:this.field.firmness(x,y);
+    const near=Math.max(pressed,banks*(.84-.35*firm));
     const strideWeight=smooth(.08,.70,distance);
     this.gaitWeight+=(strideWeight-this.gaitWeight)*Math.min(1,dt*19);
     this.snowDepth=near;
     const load=ease(10,55,near)*strideWeight;
     this.gaitLoad+=(load-this.gaitLoad)*(1-Math.exp(-dt*(load>this.gaitLoad?13:8)));
-    this.sink+=(Math.min(32,near*.56)-this.sink)*Math.min(1,dt*11);
+    const settled=Math.min(32,near*(.56-.17*firm));
+    this.sink+=(settled-this.sink)*(1-Math.exp(-dt*(settled>this.sink?10:17)));
     this.pressureStep+=distance;
+    const previousDwell=this.dwell;
     if(distance<.08)this.dwell+=dt;else this.dwell=0;
-    if(!bare&&(this.pressureStep>=3.5||this.dwell>=.2)){
-      if(near>15||dodging)this.field.press(x,y,angle,true,dodging?.86:.40+.34*ease(15,35,near));
-      this.pressureStep=0;this.dwell=0;
+    // A stationary player settles once. Continuing to stand still must not
+    // pump fresh snow out of the trail or bury the last paw prints.
+    const resting=previousDwell<.2&&this.dwell>=.2;
+    if(!bare&&(this.pressureStep>=3.5||resting)){
+      if(near>15||dodging){
+        const strength=dodging?.86:resting?.34:.38+.28*ease(15,35,near)+.10*this.sprint;
+        this.field.press(x,y,angle,true,strength);
+        if(dodging&&distance>.1)this.lastPlow={x,y,angle,time:this.time,power:(1-firm*.72)*ease(1,38,near)};
+      }
+      this.pressureStep=0;
     }
     if(!dodging&&!this.activeJump){
       const prior=knopikPawContact(this.gaitDistance);
@@ -1035,7 +1130,7 @@ export class SnowEngine extends NeighborhoodEngine {
         const left=contact%2===0,side=left?-5:5,heading=this.groundTravelAngle;
         const px=x-Math.sin(heading)*side,py=y+Math.cos(heading)*side;
         if(!bare){
-          this.field.press(px,py,heading,false,.87);
+          this.field.press(px,py,heading,false,.78+this.sprint*.16);
           this.lastPaw={x:px,y:py,angle:heading,left,time:this.time};
           this.addPrint(this.lastPaw);
         }
@@ -1044,7 +1139,7 @@ export class SnowEngine extends NeighborhoodEngine {
     if(near>=17){
       this.waded=true;
       this.shakeTime=0;this.shake=0;this.shakeDelay=0;
-      const rubbing=(.08+distance*(dodging?.28:.12))*Math.min(1,near/43);
+      const rubbing=(distance*(dodging?.28:.12)+(resting?.35:0))*Math.min(1,near/43)*(1-.65*firm);
       this.coat=Math.min(1,this.coat+rubbing*.12);
     }else if(this.shakeTime>0){
       this.shakeTime=Math.max(0,this.shakeTime-dt);

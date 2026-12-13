@@ -1,3 +1,4 @@
+import {snowRandom} from './snow-random';
 /** The street artwork uses one path per material. Paint each sprite on a small
  * square grid first so boughs can overlap without accumulating SVG elements. */
 type Point = readonly [number, number];
@@ -114,6 +115,8 @@ const firProfiles = [
 function bough(grid: PixelGrid, root: Point, length: number, drop: number, thickness: number, load: number, phase: number, needles: typeof spruce) {
   const size = Math.max(3, Math.round(Math.abs(length)));
   const side = Math.sign(length);
+  const random=snowRandom(Math.floor(739*phase+size*133+root[1]*591+length*197));
+  const fringe:Point[]=[];
   for (let col = 0; col <= size; col++) {
     const t = col / size;
     const width = Math.sin(Math.PI * (.06 + t * .90)) ** .58;
@@ -131,6 +134,13 @@ function bough(grid: PixelGrid, root: Point, length: number, drop: number, thick
     if (bottom - seam > 3 && Math.sin(col * 1.1 + phase) > .3) {
       grid.span(x, seam + 1, bottom - 2, side < 0 ? needles.tips : needles.shadow);
     }
+    // Groups of little downward-growing sprays under the original whorl.
+    if(t>.12&&bottom>seam+1&&random()<.38){
+      const sprig=Math.min(5,Math.round(thickness*(.17+.38*random())));
+      fringe.push([x,bottom-1]);
+      grid.span(x,bottom-sprig,bottom-1,side<0?needles.shadow:needles.outline);
+      grid.dot(x,bottom-sprig,side<0?needles.tips:needles.pine);
+    }
     if (seam <= top || t > .96) continue;
     grid.span(x, top, seam, snow.lip);
     const mid = Math.max(top, seam - Math.max(1, Math.round(pillow * .45)));
@@ -140,8 +150,23 @@ function bough(grid: PixelGrid, root: Point, length: number, drop: number, thick
       grid.span(x, top, top + Math.max(0, Math.round((mid - top) * .54)), side < 0 ? snow.fresh : snow.light);
     }
     if (side < 0 && cut > .75 && top < mid) grid.dot(x, top, snow.sun);
+    if(seam-top>3){
+      const crest=top+Math.floor((mid-top)*(.38+.22*Math.sin(phase+t*25)));
+      if(Math.cos(phase+t*33)>.42)grid.dot(x,crest,side<0?snow.light:snow.fresh);
+      if(Math.sin(phase+t*22)>.29)grid.dot(x,seam-1,side<0?snow.blue:needles.frost);
+      if(random()>.88)grid.dot(x,top-1,side<0?snow.fresh:snow.light);
+    }
     if (t > .22 && t < .85 && cut < -1.15 && col % 7 < 2)
       grid.dot(x, seam, needles.frost);
+  }
+  for(const [x,y] of fringe){
+    const len=Math.max(1,Math.round(thickness*(.14+.35*random())));
+    for(let j=0;j<len;j++){
+      const xx=x+side*Math.floor(j*.65);
+      grid.dot(xx,y+j,needles.outline);
+      if(j+1<len)grid.dot(xx+side,y+j,side<0?needles.pine:needles.shadow);
+    }
+    if(random()<.37)grid.dot(x+side,y,needles.frost);
   }
 }
 
@@ -259,35 +284,109 @@ const bareProfiles=[
   {trunk:[[0,2],[4,-15],[8,-33],[16,-46],[27,-61],[32,-79]],width:7.3,tone:willow,limbs:[[-19,24,-20,52,-24,12],[-24,-17,-23,-37,-27,10],[-37,29,-39,53,-50,-3],[-46,-9,-51,-28,-64,-4],[-55,41,-62,56,-73,-10],[-63,20,-76,19,-89,3]]},
 ] as const;
 
-function makeBare(index:number):Crown {
-  const core=treeGrid(),top=treeGrid(),limbs:PaintedBranch[]=[];
-  const {trunk,width,tone,limbs:profile}=bareProfiles[index];
-  const trunkX=(y:number)=>{
-    const i=trunk.findIndex((point,index)=>index>0&&point[1]<=y);
-    const [x0,y0]=trunk[i-1],[x1,y1]=trunk[i];
-    return Math.round(x0+(x1-x0)*(y-y0)/(y1-y0));
+type BareProfile={
+  trunk:readonly Point[];width:number;tone:typeof bark;
+  limbs:readonly (readonly [number,number,number,number,number,number])[];
+};
+
+// Skeleton endpoints stay fixed so the animated layers still meet their hinges.
+// Intermediate bends, forks and bark are baked once, never during a frame.
+function leafless(profile:BareProfile,index:number,tall:boolean):Crown {
+  const {trunk,width,tone}=profile;
+  const grid=tall?canopyGrid:treeGrid,core=grid(),top=grid(),limbs:PaintedBranch[]=[];
+  const random=snowRandom(7431+index*493+(tall?137:0));
+  const high=trunk[trunk.length-1][1],slender=tone===birch;
+  const at=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const axis=(y:number)=>{
+    const i=trunk.findIndex((p,i)=>i>0&&p[1]<=y);
+    const a=trunk[i-1],b=trunk[i];
+    return at(a,b,(y-a[1])/(b[1]-a[1]))[0];
   };
-  roots(core,index,width+2);
-  wood(core,trunk,width,index,true,tone);
-  for(let y=-10;y>trunk[5][1]+14;y-=5+index%3){
-    const x=trunkX(y);
-    core.span(x-1,y,y+1,tone.edge);
-    core.dot(x+1,y,tone.shade);
-    if(tone===birch)core.dot(x-2,y+1,tone.wood);
+  function stroke(layer:PixelGrid,a:Point,b:Point,r0:number,r1:number,cap=false){
+    const dx=b[0]-a[0],dy=b[1]-a[1],steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy)));
+    const phase=random()*6.28,tilt=Math.abs(dx)/Math.max(1,Math.hypot(dx,dy));
+    const snowy=cap&&tilt>.55;
+    for(let i=0;i<=steps;i++){
+      const t=i/Math.max(1,steps),[x,y]=at(a,b,t);
+      const r=r0+(r1-r0)*t,thick=Math.max(0,Math.round(r-.35));
+      const xx=Math.round(x),yy=Math.round(y);
+      if(!thick){layer.dot(xx,yy,tone.edge);continue}
+      for(let j=-thick;j<=thick;j++){
+        const col=j===thick||j===-thick?tone.edge:j>0?tone.shade:j===-thick+1?tone.light:tone.wood;
+        if(Math.abs(dx)>Math.abs(dy))layer.dot(xx,yy+j,col);
+        else layer.dot(xx+j,yy,col);
+      }
+      if(snowy&&i>0&&Math.sin(t*5+phase)+.8>0){
+        const row=yy-thick;
+        layer.dot(xx,row,snow.blue);
+        if(r>1.3)layer.span(xx,row-Math.max(1,Math.round(r*.55+.6*Math.sin(i*.45))),row-1,snow.fresh);
+      }
+    }
   }
-  profile.forEach(([y,ex,ey,tx,ty,depth],i)=>{
-    const root:Point=[trunkX(y),y],elbow:Point=[ex,ey],tip:Point=[tx,ty];
-    const side=Math.sign(tx-root[0]);
-    const grid=i<3?treeGrid():top;
-    const phase=i*1.7+index*2.3;
-    const twig:Point=[ex-side*4,ey+1],fork:Point=[ex+side*5,ey-2];
-    wood(grid,[twig,[ex+side*2,ey-10],[ex+side*(6+index%5),ey-15-index%4]],1.8,phase,false,tone);
-    wood(grid,[fork,[ex+side*10,ey+4],[ex+side*15,ey+2]],1.35,phase,i%2===0,tone);
-    wood(grid,[root,elbow,[tx-side*5,ty+3],tip],Math.max(1.7,width*.62-i*.38),phase,true,tone);
-    if(i<3)limbs.push(branch(grid,root,tip,depth,6,166+i*19));
+  function twig(layer:PixelGrid,origin:Point,angle:number,len:number,r:number,level:number){
+    let pt=origin;
+    for(let j=0;j<3;j++){
+      angle+=(random()-.5)*.69;
+      const next:Point=[pt[0]+Math.cos(angle)*len/3,pt[1]+Math.sin(angle)*len/3];
+      stroke(layer,pt,next,r*(1-j/3),r*(1-(j+1)/3),j===0&&r>1.2);
+      if(level>0&&j<2&&len>6&&(j===0||random()>.29)){
+        const sign=j===0?-1:1;
+        twig(layer,next,angle+sign*(.44+random()*.74),len*(.29+random()*.29),r*.44,level-1);
+      }
+      pt=next;
+    }
+  }
+  // Shade the uninterrupted trunk by distance from its centre, keeping a
+  // light-facing ridge, streaks of exposed timber, knots and a flared foot.
+  roots(core,index,width+1);
+  for(let y=high;y<=0;y++){
+    const t=y/high;
+    const radius=width*(.76*(1-t)**.81+.42*Math.exp(y/9))+.16;
+    const x=axis(y)+Math.sin(y*.19+index)*.46;
+    const left=Math.round(x-radius),right=Math.round(x+radius);
+    for(let i=left;i<=right;i++){
+      const q=(i-x)/radius;
+      const grain=Math.sin(i*2.7+.56*Math.sin(y*.21)+index+y*.061);
+      let color=i===left||i===right?tone.edge:q>.28?tone.shade:q<-.32?tone.light:tone.wood;
+      if(radius>1.6&&i>left&&i<right&&grain>.68)color=q>.25?tone.edge:tone.shade;
+      if(slender&&i>left&&i<right&&y%11===0&&grain<-.12)color=tone.edge;
+      if(q<-.56&&i!==left&&Math.sin(y*.27+index)>.68)color=slender?snow.fresh:snow.blue;
+      core.dot(i,y,color);
+    }
+    if(radius>2&&random()<.11)core.span(x+radius*.17,y-1,y+1,tone.edge);
+  }
+  for(const s of [-1,1]){
+    stroke(core,[s*width*.4,-6],[s*width*1.72,1],width*.36,.2,true);
+    core.span(s*width*.66,0,1,snow.blue);
+  }
+  profile.limbs.forEach(([y,ex,ey,tx,ty,depth],i)=>{
+    const root:Point=[axis(y),y],elbow:Point=[ex,ey],tip:Point=[tx,ty];
+    const side=tx>root[0]?1:-1,low=i<(tall?4:3),layer=low?grid():top;
+    const scale=tall?1.85:1;
+    const r=width*(.47-.27*(y/high));
+    const skeleton:Point[]=[root,at(root,elbow,.51),elbow,at(elbow,tip,.50),tip];
+    const up=-Math.PI*.5,out=side>0?0:-Math.PI;
+    for(let j=1;j<=4;j++){
+      const p=skeleton[j];
+      if(j%2)skeleton[j]=[p[0]+(random()-.5)*3*scale,p[1]+(random()-.5)*4*scale];
+      const sprout=skeleton[j];
+      const sideways=j===3&&random()>.45;
+      const angle=sideways?out+side*(random()*.65-.23):up+side*(random()*.94-.31);
+      const len=(j===4?4+random()*7:7+random()*12)*scale*(slender?.74:1);
+      twig(layer,sprout,angle,len,r*(j===4?.23:.48),tall?2:1);
+      if(j===4||j===2)twig(layer,sprout,out-side*(.03+random()*.55),len*.79,r*.27,1);
+    }
+    for(let j=1;j<=4;j++)stroke(layer,skeleton[j-1],skeleton[j],r*(5-j)/4,r*(4-j)/4+.25,true);
+    if(low)limbs.push(branch(layer,root,tip,depth,tall?9:6,(tall?142:166)+i*18));
   });
+  const apex=trunk[trunk.length-1];
+  for(let i=0;i<4;i++){
+    const y=high+(tall?10:4)*i;
+    twig(top,i?[axis(y),y]:apex,-1.56+(i%2?1:-1)*(.2+.75*random()),(tall?20:7)*(1+random()*.51),1.2,2);
+  }
   return {core:core.materials(),limbs,top:top.materials()};
 }
+function makeBare(index:number):Crown {return leafless(bareProfiles[index],index,false);}
 
 const shrubProfiles=[
   {tone:alder,berry:false,twigs:[[-4,-16,-12,-21,-32,-24],[-3,-14,-15,-14,-26,-9],[0,-3,-3,-16,3,-32],[2,-4,17,-15,29,-18],[4,-2,18,-7,34,-9]]},
@@ -382,34 +481,7 @@ const oldGrowthTrees=[
       [-99,-46,-109,-79,-133,-4],[-115,-12,-155,-21,-225,-9],[-151,43,-173,81,-184,-3],
       [-171,-7,-204,-58,-247,-3],[-184,46,-212,73,-237,-12],[-209,16,-246,5,-284,0],[-225,46,-251,60,-287,6]]},
 ] as const;
-function makeTallTree(index:number):Crown{
-  const {trunk,tone,width,limbs:layout}=oldGrowthTrees[index];
-  const core=canopyGrid(),top=canopyGrid(),limbs:PaintedBranch[]=[];
-  const axis=(y:number)=>{
-    const i=trunk.findIndex((point,i)=>i>0&&point[1]<=y);
-    const [x0,y0]=trunk[i-1],[x1,y1]=trunk[i];
-    return Math.round(x0+(x1-x0)*(y-y0)/(y1-y0));
-  };
-  wood(core,[[0,-11],...trunk.slice(1)],width,index,true,tone);
-  roots(core,index,width);
-  for(let y=-12;y>trunk[6][1]+11;y-=6){
-    const x=axis(y),w=Math.ceil(width*.43*(1+y/trunk[6][1]*-.65));
-    core.span(x-w,y,y+2,tone.edge);
-    if(index===1)core.span(x-w-2,y-1,y,tone.shade);
-    if(Math.sin(y*.18)>-.16)core.span(x-w-3,y-3,y-1,snow.light);
-    core.dot(x+w,y+1,tone.shade);
-  }
-  layout.forEach(([y,ex,ey,tx,ty,depth],i)=>{
-    const root:Point=[axis(y),y],side=Math.sign(tx-root[0]),grid=i<4?canopyGrid():top;
-    const phase=i*2.3+index;
-    wood(grid,[[ex,ey],[ex+side*9,ey-16],[ex+side*6,ey-29-i%3*7]],3.1,phase,true,tone);
-    wood(grid,[[tx-side*14,ty+4],[tx-side*3,ty-13],[tx+side*5,ty-19]],1.8,phase+1,false,tone);
-    wood(grid,[[ex+side*2,ey],[ex+side*15,ey+5],[ex+side*23,ey-4]],2.6,phase+3,true,tone);
-    wood(grid,[root,[ex,ey],[tx-side*9,ty+4],[tx,ty]],Math.max(3.2,width*.64-i*.62),phase,true,tone);
-    if(i<4)limbs.push(branch(grid,root,[tx,ty],depth,9,142+i*18));
-  });
-  return {core:core.materials(),limbs,top:top.materials()};
-}
+function makeTallTree(index:number):Crown {return leafless(oldGrowthTrees[index],index,true);}
 
 const crowns = {
   tallFir:oldGrowthFirs.map((_,i)=>makeTallFir(i)),

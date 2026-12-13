@@ -1,7 +1,19 @@
 <!doctype html>
 <html lang="ru"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#50697d">
-<title>Knopik SNOW — Северный перевал</title>
-<link rel="stylesheet" href="./game.css?v=BVnzSQgyugs">
-</head><body><div id="root"></div><script defer src="./game.js?v=8gSXgbVBK1Y"></script></body></html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#17253c">
+<title>Knopik SNOW · Северный перевал и пляж</title>
+<link rel="icon" href="data:,">
+<script>
+const story=location.hash!=='#beach';
+addEventListener('hashchange',()=>{if(story!==(location.hash!=='#beach'))location.reload()});
+</script></head><body style="margin:0"><div id="root"></div><script>
+const [css,js]=story?["./story.css?v=7ZSCY9xYIWQ","./story.js?v=06GKUtV8GZw"]:["./game.css?v=rS4VXgc4llc","./game.js?v=cRNYuqw9CSo"];
+const sheet=document.createElement('link');
+sheet.rel='stylesheet';
+sheet.href=css;
+document.head.append(sheet);
+const game=document.createElement('script');
+game.src=js;
+document.body.append(game);
+</script></body></html>

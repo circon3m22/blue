@@ -1,0 +1,167 @@
+import {crabArt} from './crabs';
+import {firArt,fir,flurries} from './firs';
+import {Batch} from './batch';
+import {art,fabrics} from './art';
+import {Ground,box,line,oval,type Ctx} from './ground';
+import {Puppet} from './actor';
+import {World,type Prop} from './world';
+import {ACTOR,clamp,cos,ease,hypot,max,min,mix,PI,round,sin} from './math';
+import {shore} from './tide';
+export type SnowSurface={
+  x:number;y:number;height:number;lift:number;buried:number;
+  cover:{path:string;x:number;y:number}|null;
+};
+export class Scene{
+  ground=new Ground();batch:Batch;
+  back:Ctx;front:Ctx;actor:Puppet;
+  W=0;H=0;scale=0;
+  camX=0;camY=0;left=0;top=0;
+  constructor(public root:HTMLElement,public world:World){
+    this.back=root.querySelector<HTMLCanvasElement>('#base')!.getContext('2d',{alpha:world.winter})!;
+    this.front=root.querySelector<HTMLCanvasElement>('#front')!.getContext('2d')!;
+    this.batch=new Batch(root.querySelector('#props')!,this.front);
+    this.actor=new Puppet(root.querySelector('.actor')!);
+    this.reset(world);
+  }
+  reset(w:World){
+    this.world=w;this.ground.tiles.clear();this.batch.reset();art(this.batch.atlas,w.winter);if(w.winter){firArt(this.batch.atlas)}else crabArt(this.batch.atlas);
+    this.camX=w.x;this.camY=w.y;
+  }
+  resize(){
+    const width=this.root.clientWidth,height=this.root.clientHeight;
+    this.scale=clamp(min(width/390,height/288),1.85,4);
+    this.W=round(width/this.scale);this.H=round(height/this.scale);
+    for(const canvas of this.root.querySelectorAll('canvas')){canvas.width=this.W;canvas.height=this.H}
+    this.front.imageSmoothingEnabled=false;
+  }
+  props(p:Prop,front:boolean){
+    const w=this.world,t=w.time,b=this.batch,s=b.atlas.entries;
+    const {x,y,kind,variant:k,scale}=p;
+    const near=front?ease(7,28,Math.abs(w.x-x)+Math.abs(y-w.y-38)*.33):1;
+    const alpha=kind==='parasol'||kind==='palm'?mix(.36,1,near):1;
+    if(kind==='fir'){fir(b,w,p,front);return}
+    if(kind==='lamp')b.draw(s.get('glow')!,x,y-44,scale,.82+.09*sin(t*3),0,1,front);
+    b.draw(s.get(kind+k)!,x,y,scale,alpha,kind==='towel'?.22:kind==='board'?-.26:0,1,front);
+    if(kind==='palm'){
+      const xx=x+(k%2?27:-27)*scale,yy=y-(64+k*6)*scale;
+      for(let j=0;j<12;j++){
+        const side=j%2===0?1:-1;
+        b.draw(s.get('leaf'+(j%4))!,xx,yy,scale*(.77+.22*cos(j*2.7)),alpha,
+          side*(-.62+j*.132)+sin(t*1.63+j+p.phase)*.053*w.wind+p.bend*.025,side,front);
+      }
+      b.draw(s.get('coconut')!,xx,yy+4,scale,alpha,0,1,front);
+    }
+  }
+  paint(dt:number,view?:{x:number;y:number;w:number;h:number},snow?:SnowSurface){
+    if(view){
+      const width=round(view.w/2),height=round(view.h/2);
+      if(this.W!==width||this.H!==height){
+        this.W=width;this.H=height;
+        for(const canvas of this.root.querySelectorAll('canvas')){canvas.width=width;canvas.height=height}
+        this.front.imageSmoothingEnabled=false;
+      }
+    }
+    const {world:w,W,H,back:c,front:f,actor,batch}=this;
+    const t=w.time;
+    const smooth=1-Math.exp(-7*dt);
+    this.camX=mix(this.camX,w.x+w.vx*.085,smooth);
+    this.camY=mix(this.camY,w.y+w.vy*.065,smooth);
+    const x=this.left=round((view?view.x/2:this.camX-W*.5)+sin(t*112)*w.shakeCam);
+    const y=this.top=round((view?view.y/2:this.camY-H*.55)+cos(t*132)*w.shakeCam);
+    for(const ctx of [c,f])ctx.setTransform(1,0,0,1,-x,-y);
+    f.clearRect(x,y,W,H);
+    if(w.winter)c.clearRect(x,y,W,H);
+    else this.ground.paint(c,w,x,y,W,H);
+    w.bursts.ground(c,w);
+    batch.begin(x,y,w.x,w.y);
+    const items=w.objects.filter(p=>p.x>x-128&&p.x<x+W+128&&p.y>y-35&&p.y<y+H+223);
+    const shade=w.winter?'#30548645':'#82463338';
+    for(const p of items){
+      const {x:px,y:py,scale:s,kind}=p;
+      if(kind==='fir'){
+        batch.draw(batch.atlas.entries.get('fir-shadow')!,px,py,s,.22);
+        oval(c,shade,px,py,22*s,6*s);
+      }else if(kind==='palm'){
+        const side=p.variant%2?1:-1;
+        const xx=px+(kind==='palm'?side*22+27:32)*s,yy=py+22*s;
+        line(c,shade,px-2,py,xx-2,yy-2,5);
+        if(kind==='palm'){
+          for(let n=0;n<11;n++){
+            const angle=n*2.4;
+            const len=round(s*32);
+            for(let i=0;i<len;i++){
+              const fade=sin(i/len*PI),a=angle+fade*.29;
+              const aX=xx+cos(a)*i,aY=yy+sin(a)*i*.56;
+              if(i%4!==0)box(c,'#5e493619',aX-3*fade,aY-2*fade,1+6*fade,1+4*fade);
+            }
+          }
+        }else oval(c,shade,xx,yy,26*s,13*s);
+        oval(c,shade,px,py,12*s,4*s);
+      }else if(kind==='parasol')oval(c,shade,px+18,py+10,38,19);
+      else if(kind!=='towel')oval(c,shade,px+4,py+1,p.r+4,4*s);
+    }
+    const list:{y:number;paint:(over:boolean)=>void}[]=items.map(p=>({y:p.y,paint:over=>this.props(p,over)}));
+    for(const ch of w.chairs){
+      if(!ch.broken){
+        oval(c,shade,ch.x+4,ch.y,17,17);
+        list.push({y:ch.y+4,paint:over=>batch.draw(batch.atlas.entries.get('chair'+ch.tint)!,ch.x,ch.y,1,1,-.12*ch.dir,1,over)});
+      }else for(const part of ch.parts){
+        const {x:px,y:py,z,angle,width,height,kind}=part;
+        oval(c,shade,px+3,py,8,2);
+        c.save();c.translate(round(px),round(py-z));c.rotate(angle);
+        box(c,'#804031',-width/2,-height/2,width,height*.75+1);
+        box(c,kind==='canvas'?fabrics[ch.tint][1]:'#e7a05a',-width/2,-height/2,width,height*.75);
+        if(kind==='canvas')for(let j=-8;j<10;j+=8)box(c,'#ffeec7',j,-height/2,4,height*.75);
+        c.restore();
+      }
+    }
+    for(const e of w.crabs){
+      if(!e.hp||e.x<x-34||e.x>x+W+34||e.y<y-8||e.y>y+H+55)continue;
+      oval(c,shade,e.x+2,e.y,15,4);
+      list.push({y:e.y,paint:over=>e.draw(batch,f,over)});
+    }
+    for(const b of w.balls){
+      oval(c,shade,b.x+2,b.y,8,4);
+      list.push({y:b.y,paint:over=>batch.draw(batch.atlas.entries.get('ball')!,b.x,b.y-b.z,1,1,b.spin,1,over)});
+    }
+    const footX=snow?snow.x*.5:w.x,footY=snow?(snow.y-snow.height)*.5:w.y;
+    const lift=snow?snow.lift*.5:w.z;
+    if(!w.swimming)oval(c,snow?'#3054864d':'#553e5650',footX+3,footY+1,13-lift*.14,4-lift*.04);
+    list.sort((a,b)=>a.y-b.y);
+    for(const e of list)e.paint(e.y>w.y+2);
+    batch.flush();
+    actor.paint(w);
+    const sink=w.immersion;
+    const sy=footY-y-lift+(snow?snow.buried*.5:sink);
+    const s=ACTOR*(w.roll?1.13:1);
+    const svg=actor.svg,scale=this.root.clientWidth/W;
+    svg.style.opacity=w.revive?String(w.revive*.7):w.invulnerable&&sin(t*32)>0?'.48':'1';
+    svg.style.width=160*s*scale+'px';
+    svg.style.height=176*s*scale+'px';
+    svg.style.transform='translate3d('+((footX-x-80*s)*scale)+'px,'+(sy*this.root.clientHeight/H-136*s*scale)+'px,0)';
+    if(snow)actor.occlude(snow.cover,snow.height-snow.buried+snow.lift,s);
+    svg.style.clipPath=sink-w.z>1?'inset(0 0 '+clamp(40*s+sink-w.z-2,0,100)*scale+'px 0)':'none';
+    if(w.immersion>1&&!w.jump){
+      for(let j=-13;j<=13;j++){
+        const dy=sin(j*.37+t*4)+sin(j*.77-t*4);
+        box(f,j%3?'#efffff':'#9af8f6',w.x+j,w.y+dy*.58+2,1,2);
+        if(cos(j*.2+t)>0)box(f,'#fff9',w.x+j,w.y+dy+5);
+      }
+    }
+    for(const p of w.particles){
+      f.globalAlpha=ease(p.life,p.life*.6,p.age);
+      if(p.kind==='star'){
+        box(f,'#fff291',p.x-2,p.y-p.z,5,1);box(f,'#fffef1',p.x,p.y-p.z-2,1,5);continue;
+      }
+      box(f,p.kind==='leaf'?'#77ac46':p.kind==='cloth'?(p.seed<.5?'#fff8cd':'#ed584f'):p.kind==='chip'?(p.seed<.5?'#c88042':'#fcbd69'):p.kind==='sand'?'#d9b670':'#fff',p.x,p.y-p.z,p.kind==='chip'?4:1+p.seed*2,2);
+    }
+    f.globalAlpha=1;
+    w.bursts.paint(f,w);
+    if(w.winter&&w.wind>.41)flurries(f,w,x,y,W,H);
+    for(const q of w.shots){
+      const x0=q.x-cos(q.angle)*12,y0=q.y-sin(q.angle)*9-q.z;
+      line(f,'#ffb949',x0,y0,q.x,q.y-q.z,2);
+      line(f,'#fff8bd',x0,y0,q.x,q.y-q.z);
+    }
+  }
+}

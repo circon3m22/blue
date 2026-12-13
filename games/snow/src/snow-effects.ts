@@ -45,6 +45,7 @@ export class SnowEffects {
   private nextBreath=0;
   private lastLanding:SnowEngine['lastLanding']=null;
   private lastPaw:SnowPrint|null=null;
+  private lastPlow:SnowEngine['lastPlow']=null;
   private nearCloud:HTMLCanvasElement|null=null;
   private warmCloud:HTMLCanvasElement|null=null;
   private cabinGlow:HTMLCanvasElement|null=null;
@@ -71,12 +72,25 @@ export class SnowEffects {
     if(paw!==this.lastPaw){
       this.lastPaw=paw;
       if(paw&&engine.snowDepth>9&&t-paw.time<.14){
-        const power=Math.min(1,engine.snowDepth/44);
+        const power=Math.min(1,engine.snowDepth/44)*(1-.55*engine.field.firmness(paw.x,paw.y));
         const vx=-east*36+wind.x*.13,vy=-south*16+wind.y*.05;
         const surface=projectAdventureY(paw.y)-engine.field.height(paw.x,paw.y);
         this.spray.push({x:paw.x,y:surface,at:paw.time,vx,vy,power,seed:paw.x*.27+paw.y*.19});
         if(this.spray.length>4)this.spray.shift();
       }
+    }
+    const plow=engine.lastPlow;
+    if(plow&&plow!==this.lastPlow&&t-plow.time<.14&&plow.power>.04){
+      const {x,y,angle,power,time}=plow;
+      const c=Math.cos(angle),s=Math.sin(angle);
+      for(const side of [-1,1]){
+        const px=x-side*s*13,py=y+side*c*13;
+        this.spray.push({x:px,y:projectAdventureY(py)-engine.field.height(px,py),
+          at:time,vx:wind.x*.12-side*s*66*power-c*28,vy:wind.y*.09+side*c*42*power-s*20,
+          power,seed:px+side*3.1});
+      }
+      this.lastPlow=plow;
+      if(this.spray.length>12)this.spray.splice(0,this.spray.length-12);
     }
     const landing=engine.lastLanding;
     if(landing&&landing!==this.lastLanding&&t-landing.time<.14&&landing.depth>3){

@@ -3,7 +3,17 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "scripts": {"build": "node scripts/build.mjs"},
-  "dependencies": {"react": "19.2.6", "react-dom": "19.2.6"},
-  "devDependencies": {"esbuild": "0.25.12"}
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lab": "node scripts/lab.mjs",
+    "lab:offline": "node scripts/lab.mjs --offline",
+    "test": "node --test scripts/physics.test.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
 }

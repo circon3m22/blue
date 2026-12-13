@@ -278,19 +278,22 @@ const solids=[
   {x:HUT.x+HUT.doorHalf,y:HUT.y-4,w:exteriorHalf-HUT.doorHalf,h:8},
   ...CABIN_FURNITURE.map(({x,y,w,d})=>({x:x-w/2,y:y-d/2,w,h:d}))
 ];
+const collisionProps=new Map<number,Prop>();
 for(const prop of props){
   if(prop.kind==='shrub'||prop.kind==='log'||prop.kind==='grass'||prop.kind==='stump'||prop.kind==='cairn')continue;
   if(prop.kind==='rock'&&prop.scale<.85)continue;
   const r=prop.scale*(prop.kind==='wall'?33:prop.kind==='rock'?36:prop.kind==='bench'?56:prop.kind==='lamp'?5:prop.kind==='windsock'?4:prop.kind==='tallFir'||prop.kind==='tallTree'?12:8);
   const h=prop.scale*(prop.kind==='wall'?23:prop.kind==='rock'?18:prop.kind==='bench'?12:6);
+  collisionProps.set(solids.length,prop);
   solids.push({x:prop.x-r,y:prop.y-h,w:r*2,h:h*1.5});
 }
 const collision=new WorldCollisionIndex([],solids);
-export function canStand(x:number,y:number,r:number){
+export function canStand(x:number,y:number,r:number,felled?:Set<Prop>){
   if(!Number.isFinite(x+y+r)||r<0||x<r||x>WORLD.w-r||y>riverEdge(x)-r||(!inShelter(x,y)&&y<ridgeY(x)+r))return false;
   const cell=collision.at(x,y);
   if(!cell)return true;
-  return !cell.solids.some(({rect:s})=>{
+  return !cell.solids.some(({rect:s,index})=>{
+    if(felled?.has(collisionProps.get(index)!))return false;
     const dx=x-Math.max(s.x,Math.min(x,s.x+s.w));
     const dy=y-Math.max(s.y,Math.min(y,s.y+s.h));
     return dx*dx+dy*dy < r*r-1e-7;

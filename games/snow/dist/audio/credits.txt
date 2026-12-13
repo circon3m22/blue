@@ -1,0 +1,31 @@
+Knopik • источники звука
+
+Записи с Wikimedia Commons, обрезанные, с фильтрацией, нормализацией, затуханиями и перекодированием в MP3.
+Указанная лицензия распространяется и на соответствующие обработанные звуковые файлы.
+
+waves — Sea waves, Ganesh Mohan T, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Sea_waves.wav
+wind — Wind sounds 2020-05-10 1625, Robert EA Harvey, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Wind_sounds_2020-05-10_1625.mp3
+forest — Bourne woods windy 2020-05-05 0757, Robert EA Harvey, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Bourne_woods_windy_2020-05-05_0757.mp3
+splash — Bathtub water splashes, gradha, public domain
+https://commons.wikimedia.org/wiki/File:Bathtub_water_splashes.ogg
+gull — Gull 1 / Gull 2, avphillips, public domain
+https://commons.wikimedia.org/wiki/File:Gull_1.ogg
+https://commons.wikimedia.org/wiki/File:Gull_2.ogg
+
+Шаги и удары из Minetest Game, обработка громкости, фильтрация и перекодирование в MP3.
+https://github.com/luanti-org/minetest_game/tree/master/mods/default/sounds
+https://github.com/luanti-org/minetest_game/blob/master/mods/default/README.md
+sand — default_sand_footstep, worthahep88, CC0 1.0, https://freesound.org/people/worthahep88/sounds/319224/
+snow — default_snow_footstep, Ryding, CC0 1.0, https://freesound.org/people/Ryding/sounds/94337/
+water — default_water_footstep, AGFX, CC BY 3.0, https://freesound.org/people/AGFX/packs/1253/
+ice — default_ice_footstep, InspectorJ, CC BY 3.0, https://freesound.org/people/InspectorJ/sounds/416967/
+choppy — default_dig_choppy, Sheyvan, CC0 1.0, https://freesound.org/people/Sheyvan/sounds/476113/
+tool — default_tool_breaks, HerbertBoland / sofar, CC BY 3.0, https://freesound.org/people/HerbertBoland/sounds/33206/
+cracky — default_dig_cracky, Benboncan, CC BY 3.0, https://freesound.org/people/Benboncan/sounds/71823/
+
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/

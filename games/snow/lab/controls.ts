@@ -1,0 +1,141 @@
+import {clamp,DEPTH,hypot} from './math';
+import {input} from './world';
+import type {Scene} from './scene';
+
+export class Controls {
+  private life=new AbortController();
+  destroy(){this.life.abort();this.clear()}
+  value=input();
+  keys=new Set<string>();
+  private pointer:{x:number;y:number}|null=null;
+  private stickX=0;private stickY=0;
+  private aim:number|null=null;
+  private touchFire=false;
+  private pointerDown=false;
+  private gesture:{x:number;y:number}|null=null;
+  private tossing=false;
+  private release=false;
+  private focus=false;
+  private aimOn=false;
+  private touchMove=false;
+  clear(){
+    this.keys.clear();this.pointerDown=this.focus=this.touchFire=this.touchMove=this.aimOn=false;
+    this.tossing=this.release=false;this.gesture=null;this.aim=null;this.stickX=this.stickY=0;this.value=input();
+    for(const node of document.querySelectorAll<HTMLElement>('.pad'))node.style.removeProperty('--stick');
+  }
+  constructor(private scene:Scene,private command:(id:string)=>void,wake:()=>void,private enabled=()=>true,private canEquip=()=>true){
+    const target=scene.root;
+    const options={signal:this.life.signal};
+    window.addEventListener('keydown',e=>{
+      if(!this.enabled())return;
+      if(e.metaKey||e.altKey||e.ctrlKey)return;
+      wake();
+      const k=e.code;
+      if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
+      if(e.repeat)return;
+      this.keys.add(k);
+      if(k==='KeyG')this.tossing=true;
+      if(k==='KeyQ')this.value.roll=true;
+      if(k==='Space')this.value.jump=true;
+      if(k==='KeyF')this.value.punch=true;
+      if(k==='KeyE'&&this.canEquip())this.equip();
+      if(k==='Digit1')command('beach');if(k==='Digit2')command('snow');
+      if(k==='KeyR')command('reset');if(k==='KeyM')command('mute');
+      if(k==='Escape'||k==='KeyP')command('pause');
+    },options);
+    window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyG'&&this.tossing)this.release=true},options);
+    window.addEventListener('blur',()=>this.clear(),options);
+    window.addEventListener('pointerdown',wake,options);
+    target.addEventListener('contextmenu',e=>e.preventDefault(),options);
+    target.addEventListener('pointerdown',e=>{
+      if(e.pointerType==='touch'||!this.enabled())return;
+      target.setPointerCapture(e.pointerId);
+      this.pointer={x:e.clientX,y:e.clientY};this.aimOn=true;
+      if(e.button===0){this.pointerDown=true;this.value.fire=true}
+      if(e.button===2)this.focus=true;
+      if(e.button===1){e.preventDefault();this.tossing=true}
+    },options);
+    target.addEventListener('pointermove',e=>{
+      if(e.pointerType!=='touch'){this.pointer={x:e.clientX,y:e.clientY};this.aimOn=true}
+    },options);
+    const up=(e:PointerEvent)=>{
+      if(e.button===0)this.pointerDown=false;
+      if(e.button===2)this.focus=false;
+      if(e.button===1&&this.tossing)this.release=true;
+    };
+    target.addEventListener('pointerup',up,options);
+    target.addEventListener('pointercancel',()=>this.clear(),options);
+    const bind=(id:string,action:()=>void)=>{
+      document.getElementById(id)!.addEventListener('pointerdown',e=>{e.preventDefault();if(this.enabled())action()},options);
+    };
+    bind('roll',()=>this.value.roll=true);
+    bind('jump',()=>this.value.jump=true);
+    bind('melee',()=>this.value.punch=true);
+    const toss=document.getElementById('toss')!;
+    const drag=(e:PointerEvent)=>{
+      const rect=toss.getBoundingClientRect();
+      const x=e.clientX-rect.x-rect.width*.5,y=e.clientY-rect.y-rect.height*.5;
+      if(hypot(x,y)>6)this.gesture={x:x*1.22,y:y*1.22};
+    };
+    toss.onpointerdown=e=>{toss.setPointerCapture(e.pointerId);this.tossing=true;this.gesture=null};
+    toss.onpointermove=e=>{if(toss.hasPointerCapture(e.pointerId))drag(e)};
+    toss.onpointerup=()=>{if(this.tossing)this.release=true};
+    toss.onpointercancel=()=>{this.tossing=false;this.gesture=null};
+    this.pad('move',false);this.pad('fire',true);
+  }
+  equip(){
+    const w=this.scene.world;
+    if(w.armed||w.equip){w.equip=false;w.sinceShot=10}
+    else w.equip=true;
+  }
+  private pad(id:string,aiming:boolean){
+    const el=document.getElementById(id)!;
+    const options={signal:this.life.signal};
+    let active=-1;
+    const move=(e:PointerEvent)=>{
+      if(e.pointerId!==active)return;
+      const rect=el.getBoundingClientRect(),dx=e.clientX-rect.x-rect.width*.5,dy=e.clientY-rect.y-rect.height*.5;
+      const len=hypot(dx,dy),max=rect.width*.36;
+      const span=clamp(len/max),gx=len>5?dx/len*span:0,gy=len>5?dy/len*span:0;
+      el.style.setProperty('--stick','translate('+gx*max+'px,'+gy*max+'px)');
+      if(aiming){
+        if(len>6)this.aim=Math.atan2(gy/DEPTH,gx);
+        this.touchFire=true;
+      }else{this.stickX=gx;this.stickY=gy;this.touchMove=true}
+    };
+    el.addEventListener('pointerdown',e=>{
+      if(!this.enabled())return;
+      e.preventDefault();active=e.pointerId;el.setPointerCapture(active);move(e);
+      if(aiming)this.value.fire=true;
+    },options);
+    el.addEventListener('pointermove',move,options);
+    const stop=(e:PointerEvent)=>{
+      if(e.pointerId!==active)return;
+      active=-1;el.style.removeProperty('--stick');
+      if(aiming){this.aim=null;this.touchFire=false}
+      else{this.stickX=this.stickY=0;this.touchMove=false}
+    };
+    el.addEventListener('pointerup',stop,options);el.addEventListener('pointercancel',stop,options);
+  }
+  sample(){
+    const k=this.value,has=(a:string,b:string)=>+(this.keys.has(a)||this.keys.has(b));
+    k.x=has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+this.stickX;
+    k.y=has('KeyS','ArrowDown')-has('KeyW','ArrowUp')+this.stickY;
+    k.sprint=!!has('ShiftLeft','ShiftRight')||hypot(this.stickX,this.stickY)>.82;
+    k.fire=k.fire||this.pointerDown||this.touchFire||this.keys.has('KeyJ');
+    k.focus=this.focus;
+    const {W,H,left,top,world:w}=this.scene;
+    k.aim=this.aim;
+    if(!this.touchFire&&!this.touchMove&&this.aimOn&&this.pointer){
+      const x=this.pointer.x*W/innerWidth+left-w.x,y=this.pointer.y*H/innerHeight+top-w.y+15+w.z;
+      if(hypot(x,y)>3)k.aim=Math.atan2(y/DEPTH,x);
+    }
+    k.toss=null;k.release=false;
+    if(this.tossing){
+      const offset=this.pointer&&this.aimOn?{x:this.pointer.x*W/innerWidth+left-w.x,y:this.pointer.y*H/innerHeight+top-w.y}:null;
+      k.toss=this.gesture??offset??{x:Math.cos(w.angle)*83,y:Math.sin(w.angle)*83*DEPTH};
+      if(this.release){k.release=true;this.release=this.tossing=false;this.gesture=null}
+    }
+    return k;
+  }
+}

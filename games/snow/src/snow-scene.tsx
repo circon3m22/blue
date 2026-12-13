@@ -1,3 +1,4 @@
+import {Actor} from '../lab/actor';
 import { forwardRef, memo } from 'react';
 import { AnimatedAdventureKnopik } from '../go/app/knopik-adventure-art';
 import { snowKnopikArtwork } from './snow-knopik-art';
@@ -82,6 +83,7 @@ export const SnowScene=memo(forwardRef<SVGSVGElement,SnowWeather & {prefix:strin
      </svg>
      <canvas data-snow-front=""/>
      <svg data-shake-cloud="" width="1" height="1" shapeRendering="crispEdges"><path fill="#aac0cf"/><path fill="#f3f5ec"/></svg>
+     <div id="world" hidden><canvas id="base"/><canvas id="props"/><Actor/><canvas id="front"/></div>
      <canvas data-snow-weather=""/>
      <RiverFrost/>
      <div className="snow-river-hurt"/>
@@ -282,6 +284,7 @@ export class SnowRenderer {
     const coat=Math.min(1,engine.coat*1.38).toFixed(2);
     if(this.pose.style.getPropertyValue('--snow-coat')!==coat)this.pose.style.setProperty('--snow-coat',coat);
     this.paintBurst(engine,snowHeight,view,fit);
+    engine.journey?.paint(view,air.darkness,{x:playerX,y:projectedY,height:snowHeight,buried,lift:pose.lift,cover});
     this.weather.paint(engine,view,air,snap);
     // Both layers share the viewport origin and pixel grid. In particular,
     // a branch in front of Knopik is sampled once from tip to trunk.
