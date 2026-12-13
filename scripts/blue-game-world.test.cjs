@@ -167,3 +167,31 @@ test("guard cones reuse stationary geometry and update on motion, turning and de
   })()`);
   assert.equal(result,true);
 });
+
+test("dynamic effects are culled outside the canvas without dropping edge pixels or changing world state",()=>{
+  const {run}=game();
+  const result=JSON.parse(run(`JSON.stringify((()=>{
+    loadLevel(4);
+    arena.width=150; arena.height=150;
+    world.enemies=[]; world.barrels=[];
+    world.shake=.17; world.time=Math.PI/62;
+    const {x,y}=viewFor(world,arena.width,arena.height);
+    world.bullets=[{x:x-80,y:y+60,grenade:true,range:60},{x:x+153,y:y+60,dir:0}];
+    world.explosions=[{x:x-90,y:y+50,radius:42,life:.30},{x:x+158,y:y+50,radius:42,life:.30}];
+    world.particles=[{x:x-80,y:y+30,size:4,color:"outside"},{x:x-3,y:y+30,size:4,color:"edge"}];
+    const before=JSON.stringify([world.bullets,world.explosions,world.particles]);
+    const drawn=[];
+    const previousBox=box, previousPoly=poly;
+    box=(g,x,y,w,h,color)=>drawn.push(color);
+    poly=(g,points,color)=>drawn.push(color);
+    try {render();} finally {box=previousBox;poly=previousPoly;}
+    return {drawn,unchanged:before===JSON.stringify([world.bullets,world.explosions,world.particles])};
+  })())`));
+  assert.equal(result.unchanged,true);
+  assert.ok(result.drawn.includes("edge"));
+  assert.ok(result.drawn.includes("#fff2bf"),"a bullet trail reaches the canvas edge");
+  assert.ok(result.drawn.includes("#a3412d"),"a blast ring reaches the canvas edge");
+  assert.ok(!result.drawn.includes("outside"));
+  assert.ok(!result.drawn.includes("#fd985a"),"an offscreen grenade is not painted");
+  assert.equal(result.drawn.filter(c=>c==="#a3412d").length,1);
+});

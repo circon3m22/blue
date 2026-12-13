@@ -849,9 +849,9 @@ function render() {
   box(g,0,0,w,h,"#161a22");
   g.translate(-cameraX,-cameraY);
   if(pointer)mouse=toWorld(pointer,frameView);
-  if(world.shake>0&&mode==="play"&&!reducedMotion.matches){
-    g.translate(Math.round(Math.sin(world.time*31)*world.shake*8),0);
-  }
+  const shakeX=world.shake>0&&mode==="play"&&!reducedMotion.matches
+    ?Math.round(Math.sin(world.time*31)*world.shake*8):0;
+  if(shakeX)g.translate(shakeX,0);
   g.drawImage(world.backdrop,0,0);
   const x=world.exit.x,y=world.exit.y;
   const exitOpen=world.cleared||world.resident;
@@ -921,7 +921,12 @@ function render() {
     const x=p.x+Math.cos(world.flashAngle)*reach,y=p.y+Math.sin(world.flashAngle)*reach+2;
     box(g,x-3,y-2,7,5,"#f0782e");box(g,x-2,y-3,5,7,"#ffae43");box(g,x-1,y-1,3,3,"#fff0af");
   }
+  // Cull drawing only; projectiles, blasts and particles still update off screen.
+  const effectInFrame=(a,margin)=>
+    a.x+shakeX>=cameraX-margin&&a.y>=cameraY-margin&&
+    a.x+shakeX<=cameraX+w+margin&&a.y<=cameraY+h+margin;
   for(const b of world.bullets){
+    if(!effectInFrame(b,12))continue;
     if(b.grenade){
       const offset=Math.sin(b.range/GUNS[2].range*Math.PI)*9;
       box(g,b.x-2,b.y,6,2,"#151d31");
@@ -937,6 +942,7 @@ function render() {
   for(const e of world.explosions){
     const age=1-e.life/.40;
     const r=Math.max(3,Math.floor(e.radius*(.15+age*.63)/3)*3);
+    if(!effectInFrame(e,r+1))continue;
     const bright=e.life>.24;
     const steps=[
       [0,-5],[1,-3],[3,-4],[3,-2],[5,-1],[4,1],[5,2],[2,3],
@@ -952,7 +958,9 @@ function render() {
       draw(r*.27,"#f6df9e");
     }
   }
-  for(const v of world.particles)box(g,v.x,v.y,v.size,v.size,v.color);
+  for(const v of world.particles){
+    if(effectInFrame(v,v.size+1))box(g,v.x,v.y,v.size,v.size,v.color);
+  }
   if (mouse && mode === "play") {
     box(g, mouse.x - 4, mouse.y, 9, 1, "#fff0c4");
     box(g, mouse.x, mouse.y - 4, 1, 9, "#fff0c4");
