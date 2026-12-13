@@ -79,7 +79,7 @@ window.OttiskCinema=(()=>{
   dialog.onfocusin=controls;
   dialog.onkeydown=e=>{
     controls();
-    if(e.code==='Space'){
+    if(e.code==='Space'&&!e.defaultPrevented&&!e.target?.closest?.('button')){
       e.preventDefault();
       if(!e.repeat)film.paused?play():film.pause();
     }
