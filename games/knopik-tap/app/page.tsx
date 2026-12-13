@@ -354,6 +354,7 @@ function KnopikGame({
   const [shopCategory, setShopCategory] = useState<"food" | "clothes">("food");
   const spaceHold = useRef(false);
   const focusedHoldKey = useRef<string | null>(null);
+  const activeHoldPointer = useRef<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [releaseHistoryOpen, setReleaseHistoryOpen] = useState(false);
@@ -1073,6 +1074,7 @@ function KnopikGame({
       }
       holdingRef.current = false;
       focusedHoldKey.current = null;
+      activeHoldPointer.current = null;
       ultraActiveRef.current = false;
       setHolding(false);
       setUltraActive(false);
@@ -1756,7 +1758,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
 
   const handlePointerDown = useCallback(
     (event: PointerEvent<HTMLButtonElement>) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || holdingRef.current) return;
       event.preventDefault();
       if (riskPhaseRef.current === "selecting") {
         startRiskSpin();
@@ -1764,22 +1766,33 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
       }
       if (riskPhaseRef.current !== "normal") return;
       const rect = event.currentTarget.getBoundingClientRect();
-      event.currentTarget.setPointerCapture(event.pointerId);
       startHold(
         ((event.clientX - rect.left) / rect.width) * 100,
         ((event.clientY - rect.top) / rect.height) * 100,
       );
+      if (holdingRef.current) {
+        activeHoldPointer.current = event.pointerId;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
     },
     [startHold, startRiskSpin],
   );
 
   const handlePointerUp = useCallback(
     (event: PointerEvent<HTMLButtonElement>) => {
+      if (event.pointerId !== activeHoldPointer.current) return;
       event.preventDefault();
+      finishHold(false);
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
-      finishHold(false);
+    },
+    [finishHold],
+  );
+
+  const handlePointerCancel = useCallback(
+    (event: PointerEvent<HTMLButtonElement>) => {
+      if (event.pointerId === activeHoldPointer.current) finishHold(true);
     },
     [finishHold],
   );
@@ -3213,7 +3226,8 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
             disabled={dogDisabled}
             onPointerDown={handlePointerDown}
             onPointerUp={handlePointerUp}
-            onPointerCancel={() => finishHold(true)}
+            onPointerCancel={handlePointerCancel}
+            onLostPointerCapture={handlePointerCancel}
             onKeyDown={handleKeyDown}
             onKeyUp={handleKeyUp}
             onBlur={() => {
