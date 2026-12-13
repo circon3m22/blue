@@ -6,8 +6,7 @@ import { snowKnopikMotion } from './snow-knopik-motion';
 import { KnopikAnimator } from '../go/app/knopik-adventure-animation';
 import { desktopCamera } from '../go/app/desktop-layout';
 import { projectAdventureY } from '../go/app/adventure-projection';
-import { StreetProp, streetPalette } from '../go/app/neighborhood-props';
-import { HUT, props, ridgeY, WORLD, type Prop } from './snow-map';
+import { HUT, ridgeY, WORLD } from './snow-map';
 import { clamp, ease, LOG } from './snow-route';
 import { FallenSpruce } from './pass-features';
 import { drawWildlife } from './snow-life';
@@ -16,8 +15,6 @@ import { SnowAvalanchePainter } from './snow-avalanche';
 import { AVALANCHE_TRIGGER, GORGE_SLOPE } from './gorge-avalanche';
 import type { SnowEngine } from './snow-engine';
 import { BlizzardPainter } from './blizzard.js';
-import { WindsockArt } from './alpine-props';
-import { ShelterArt, shelterSprites, type ShelterLayer } from './shelter-art';
 import { SnowPanorama } from './snow-panorama';
 import { SnowTimberline } from './snow-timberline';
 import { SnowScenery } from './snow-scenery';
@@ -26,25 +23,6 @@ import { SnowGroundPainter } from './snow-ground';
 import { SnowAtmosphere, type SnowWeather } from './snow-atmosphere';
 
 const ACTOR_TOP=-270,ACTOR_HEIGHT=310;
-const winter = {...streetPalette(false),
-  seam:'#8797ad', trim:'#e3e3d8', shadow:'#677c92', wood:'#826652', wall:'#e3d1a7', night:true};
-type StreetKind=Extract<Prop['kind'],'lamp'|'bench'|'windsock'>;
-const streetProps=[...new Map(props.filter((p):p is Prop & {kind:StreetKind}=>p.kind==='lamp'||p.kind==='bench'||p.kind==='windsock').map(p=>[p.kind+'-'+p.variant,p])).values()];
-function StreetSprite({kind,variant,prefix}:{kind:StreetKind;variant:number;prefix:string}) {
-  if(kind==='windsock')return <WindsockArt/>;
-  return <>
-    {kind==='lamp'&&<>
-      <defs><radialGradient id={prefix+'-glow'}><stop stopColor="#ffde99" stopOpacity=".48"/><stop offset="1" stopColor="#ffd097" stopOpacity="0"/></radialGradient></defs>
-      <ellipse cy="2" rx="74" ry="16" fill={'url(#'+prefix+'-glow)'}/><circle cy="-116" r="52" fill={'url(#'+prefix+'-glow)'}/>
-    </>}
-    <g transform="scale(1 .82)">
-      <StreetProp p={winter} object={{id:kind,kind,x:0,y:0,variant}}/>
-      {kind==='bench'&&<path d="M-65-51h128v5h-36v2H4v-2h-63v2h-6ZM-57-19h111v4H17v2H-58Z" fill="#ecf1e9"/>}
-      {kind==='lamp'&&<path d="M-23-167h47v6H6v2h-28Z" fill="#eef2ea"/>}
-    </g>
-  </>;
-}
-
 const iceCrystals=Array.from({length:54},(_,i)=>{
   const side=i%4,track=(i*173%968)+16;
   const x=side<2?track:side===2?11:989,y=side>=2?track:side===0?13:987;
@@ -93,8 +71,6 @@ export const SnowScene=memo(forwardRef<SVGSVGElement,SnowWeather & {prefix:strin
    <svg data-sprite-templates="" width="0" height="0" aria-hidden="true">
      <defs>
        <g data-sprite="log-0" data-bounds="-145 -67 290 94"><FallenSpruce/></g>
-       {streetProps.map(({kind,variant})=><g key={kind+variant} data-sprite={kind+'-'+variant} data-bounds={kind==='lamp'?'-78 -178 156 203':'-80 -125 160 147'}><StreetSprite kind={kind} variant={variant} prefix={prefix}/></g>)}
-       {(Object.keys(shelterSprites) as ShelterLayer[]).map(layer=><g key={layer} data-sprite={layer} data-bounds={shelterSprites[layer].join(' ')}><ShelterArt layer={layer}/></g>)}
      </defs>
    </svg>
  </>;
@@ -179,12 +155,15 @@ export class SnowRenderer {
     camera.time=now;
     const riverView=this.reducedMotion?0:engine.riverFraming;
     const reveal=this.calm?0:river?.cameraReveal??0;
-    const zoom=engine.framing*(engine.inside?(this.desktop?.76:.81):1+riverView*.089+reveal*.093);
+    const porch=1-ease(178,424,Math.hypot(playerX-HUT.x,playerY-HUT.y));
+    const roomZoom=this.desktop?Math.max(.63,427/desktop.width,366/desktop.height):Math.max(.98,335/Math.min(880,480*screen.h/screen.w));
+    const portrait=!this.desktop&&screen.h>screen.w;
+    const zoom=engine.framing*(engine.inside?roomZoom:1+riverView*.089+reveal*.093+(portrait?porch*.20:0));
     const zoomStep=reset||this.reducedMotion?1:1-Math.exp(-elapsed*10.4);
     camera.zoom+=(zoom-camera.zoom)*zoomStep;
     const width=(this.desktop?desktop.width:480)*camera.zoom;
     const height=(this.desktop?desktop.height:Math.max(220,Math.min(880,480*screen.h/screen.w)))*camera.zoom;
-    const lead=.44+(clamp(camera.zoom,.72,1)-.72)*.06/.28;
+    const lead=engine.inside?.5:.44+(clamp(camera.zoom,.72,1)-.72)*.06/.28;
     const gorge=engine.gorgeFraming;
     const viewOfSlope=clamp((GORGE_SLOPE.x-96-playerX)*.58,-36,124)*gorge*ease(LOG.y+52,LOG.y+143,playerY);
     const skiing=run?.onSkis&&!run.finished;
@@ -192,8 +171,11 @@ export class SnowRenderer {
     const glanceX=skiing?clamp(run.vx*.22,-width*.13,width*.13):0;
     const glanceY=skiing?Math.min(height*.21,Math.max(0,run.vy)*.58):0;
     const follow=reset||this.reducedMotion?1:1-Math.exp(-elapsed*(10.3+(skiing?ease(145,450,run.speed)*4:0)));
-    camera.x+=(playerX+viewOfSlope+glanceX+iceShock-camera.x)*follow;
-    camera.y+=(projectedY+Math.max(glanceY,Math.min(height*.13,95)*riverView)+27*reveal+Math.abs(iceShock)*.52-camera.y)*follow;
+    const centerX=engine.inside?HUT.x+(playerX-HUT.x)*(portrait?.04:.14):playerX+(HUT.x-playerX)*porch*(portrait?.93:.55);
+    const centerY=engine.inside?projectAdventureY(HUT.y)-122+(playerY-HUT.y+88)*.10+height*.07:
+      projectedY-porch*Math.min(height*.21,portrait?72:111);
+    camera.x+=(centerX+viewOfSlope+glanceX+iceShock-camera.x)*follow;
+    camera.y+=(centerY+Math.max(glanceY,Math.min(height*.13,95)*riverView)+27*reveal+Math.abs(iceShock)*.52-camera.y)*follow;
     camera.leadY+=(.57+.065*gorge-camera.leadY)*follow;
     const box={x:clamp(camera.x-width*lead,-90,WORLD.w-width+90),
       y:clamp(camera.y-height*camera.leadY,-85,projectAdventureY(WORLD.h)-height+100),width,height};
@@ -284,6 +266,7 @@ export class SnowRenderer {
     const coat=Math.min(1,engine.coat*1.38).toFixed(2);
     if(this.pose.style.getPropertyValue('--snow-coat')!==coat)this.pose.style.setProperty('--snow-coat',coat);
     this.paintBurst(engine,snowHeight,view,fit);
+    if(engine.journey)engine.journey.world.wind=.13+.87*air.wind.strength;
     engine.journey?.paint(view,air.darkness,{x:playerX,y:projectedY,height:snowHeight,buried,lift:pose.lift,cover});
     this.weather.paint(engine,view,air,snap);
     // Both layers share the viewport origin and pixel grid. In particular,

@@ -38,11 +38,6 @@ export function firArt(a:Atlas){
       oval(c,'#2b5687',x,y,n*.66,n*.77);
     }
   });
-  a.add('glow',114,114,57,57,c=>{
-    const g=c.createRadialGradient(0,0,0,0,0,56);
-    g.addColorStop(0,'#ffec8ebf');g.addColorStop(.24,'#ffc05666');g.addColorStop(.56,'#ffa65424');g.addColorStop(1,'#ffac3600');
-    c.fillStyle=g;c.fillRect(-57,-57,114,114);
-  });
 }
 
 // The trunk drives the base of each loaded spring. A tip brushing the body
@@ -97,16 +92,4 @@ export function fir(b:Batch,w:World,p:Prop,over:boolean){
         p.y+(sin(tilt)-sin(a))*x+(cos(tilt)-cos(a))*y,a);
   }
   draw(id+'top');
-}
-export function flurries(c:Ctx,w:World,left:number,top:number,W:number,H:number){
-  const count=round(W*H*.0022);
-  for(let i=0;i<count;i++){
-    const layer=i%5,speed=11+layer*7;
-    const x=(i*173.35+(w.time*24-8*cos(w.time*1.3)+sin(i+w.time)*7)*speed*.034-left*(1+layer*.05))%(W+8);
-    const y=(i*67.7+w.time*speed-top*(1+layer*.05))%(H+8);
-    const len=layer===4?2:1;
-    c.globalAlpha=.48+.31*sin(i+w.time*1.5);
-    box(c,'#fff',left+(x+W+8)%(W+8)-4,top+(y+H+8)%(H+8)-4,len,len);
-  }
-  c.globalAlpha=1;
 }

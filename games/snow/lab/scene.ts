@@ -1,5 +1,5 @@
 import {crabArt} from './crabs';
-import {firArt,fir,flurries} from './firs';
+import {firArt,fir} from './firs';
 import {Batch} from './batch';
 import {art,fabrics} from './art';
 import {Ground,box,line,oval,type Ctx} from './ground';
@@ -40,7 +40,6 @@ export class Scene{
     const near=front?ease(7,28,Math.abs(w.x-x)+Math.abs(y-w.y-38)*.33):1;
     const alpha=kind==='parasol'||kind==='palm'?mix(.36,1,near):1;
     if(kind==='fir'){fir(b,w,p,front);return}
-    if(kind==='lamp')b.draw(s.get('glow')!,x,y-44,scale,.82+.09*sin(t*3),0,1,front);
     b.draw(s.get(kind+k)!,x,y,scale,alpha,kind==='towel'?.22:kind==='board'?-.26:0,1,front);
     if(kind==='palm'){
       const xx=x+(k%2?27:-27)*scale,yy=y-(64+k*6)*scale;
@@ -157,7 +156,6 @@ export class Scene{
     }
     f.globalAlpha=1;
     w.bursts.paint(f,w);
-    if(w.winter&&w.wind>.41)flurries(f,w,x,y,W,H);
     for(const q of w.shots){
       const x0=q.x-cos(q.angle)*12,y0=q.y-sin(q.angle)*9-q.z;
       line(f,'#ffb949',x0,y0,q.x,q.y-q.z,2);

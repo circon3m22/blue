@@ -1,12 +1,12 @@
 import {useEffect, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {SnowGame} from "../go/app/snow-game";
-import {DesktopExperience} from "../go/app/desktop-experience";
+import {DesktopExperience,selectDesktopUltra,useDesktopMode} from "../go/app/desktop-experience";
 import {GameInputMode} from "../go/app/game-input-mode";
 import {GameModal} from "../go/app/game-modal";
 import {GameSettingsAccess} from "../go/app/game-settings-access";
 import {setGraphicsQuality, type GraphicsPreset} from "../go/app/graphics-quality";
-import {GraphicsQualityPicker} from "../go/app/graphics-quality-picker";
+import {Icon} from "../lab/pixel-ui";
 import {setFrameRateVisible} from "../go/app/frame-rate-visibility";
 import type {FpsLimit} from "../go/app/render-preferences";
 import {saveSnowCheckpoint,testChapterStages,testPrologueStages,type SnowTestStage} from "./snow-story";
@@ -38,6 +38,7 @@ setGraphicsQuality(initial.quality);
 setFrameRateVisible(initial.showFps);
 
 function App(){
+  const {desktop,ultra}=useDesktopMode();
   const [preferences,setPreferences]=useState(initial);
   const [settings,setSettings]=useState<"testing"|"preferences"|null>(null);
   const [intro,setIntro]=useState(needsIntro);
@@ -75,10 +76,10 @@ function App(){
       blizzard={preferences.blizzard}
       onWeatherChange={update}/>
     {settings&&<GameModal className="settings-backdrop pixel-game theme-classic snow-settings" label="Настройки Knopik SNOW" onDismiss={()=>setSettings(null)} hideFrameRate>
-      <section className="go-settings-sheet">
-        <header className="sheet-heading"><span className="settings-title-icon" aria-hidden="true">⚙</span><h2>Настройки</h2><button className="icon-button" aria-label="Закрыть настройки" onClick={()=>setSettings(null)}>×</button></header>
+      <section className="sheet">
+        <header className="sheet-heading"><h2><Icon name="settings"/>Настройки</h2><button className="tool" aria-label="Закрыть настройки" onClick={()=>setSettings(null)}><Icon name="close"/></button></header>
         <nav className="snow-settings-nav" aria-label="Разделы настроек">
-          <button type="button" aria-pressed={settings==="testing"} onClick={()=>setSettings("testing")}>Тестирование</button>
+          <button type="button" aria-pressed={settings==="testing"} onClick={()=>setSettings("testing")}>Маршрут</button>
           <button type="button" aria-pressed={settings==="preferences"} onClick={()=>setSettings("preferences")}>Графика и звук</button>
         </nav>
         {settings==="testing"?<div key="testing" className="snow-settings-panel snow-test-settings">
@@ -88,16 +89,25 @@ function App(){
             <optgroup label="Хижина и лыжи">{testChapterStages.map(([id,label])=><option key={id} value={`chapter:${id}`}>{label}</option>)}</optgroup>
           </select>
           <div className="snow-test-actions">
-            <button type="button" className="snow-test-launch" onClick={launchTest}>Запустить этап</button>
+            <button type="button" className="snow-test-launch primary" onClick={launchTest}><Icon name="play"/>Запустить этап</button>
             {testStage&&<button type="button" onClick={returnToSave}>Вернуться к сохранению</button>}
           </div>
         </div>:<div key="preferences" className="snow-settings-panel">
-          <GraphicsQualityPicker value={preferences.quality} onSelect={quality=>update({quality})}/>
           <div className="snow-settings-controls">
+            <label><span>Графика</span><select value={desktop&&ultra&&preferences.quality==='ultra'?'pc':preferences.quality}
+              onChange={event=>{
+                const level=event.target.value;
+                if(desktop)selectDesktopUltra(level==='pc');
+                update({quality:level==='pc'?'ultra':level as GraphicsPreset});
+              }}>
+              <option value="low">Низкая</option><option value="medium">Средняя</option><option value="ultra">Высокая</option>
+              {desktop&&<option value="pc">Ультра</option>}
+            </select></label>
             <label><span>Частота кадров</span><select value={preferences.limit} onChange={event=>update({limit:Number(event.target.value) as FpsLimit})}>{[30,45,60,120].map(limit=><option key={limit} value={limit}>{limit} FPS</option>)}</select></label>
             <label><span>Звуки игры</span><input type="checkbox" checked={preferences.sound} onChange={event=>update({sound:event.target.checked})}/></label>
             <label><span>Показывать FPS</span><input type="checkbox" checked={preferences.showFps} onChange={event=>update({showFps:event.target.checked})}/></label>
           </div>
+          <button className="primary" onClick={()=>setSettings(null)}>Готово</button>
         </div>}
       </section>
     </GameModal>}

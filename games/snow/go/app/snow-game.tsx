@@ -3,17 +3,17 @@ import {startVisibleFrameLoop} from "./visible-frame-loop";
 import {useGraphicsQuality} from "./use-graphics-quality";
 import {EMPTY_EQUIPMENT} from "./knopik-equipment-state";
 import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
-import {GameControlSurface} from "./game-control-surface";
-import {GameUiIcon} from "./game-ui-icon";
+
+import {Icon} from "../../lab/pixel-ui";
 import { GameMovementStick } from "./game-movement-stick";
 import {observeJoystickRelease} from "./joystick-release";
 import { GameModal } from "./game-modal";
-import { PauseSettingsButton, useGameSettingsAccess } from "./game-settings-access";
+import { useGameSettingsAccess } from "./game-settings-access";
 import { SnowEngine, type SnowAction } from "../../src/snow-engine";
 import { defaultNeighborhoodProgress } from "./neighborhood-progress";
 import {ForestSound} from "../../lab/forest";
 import {WinterJourney} from "../../lab/journey";
-import {HUD} from "../../lab/hud";
+import {HUD,PausePanel} from "../../lab/hud";
 import {SnowScene, SnowRenderer} from "../../src/snow-scene";
 import {loadSnowCheckpoint,saveSnowCheckpoint,type SnowTestStage} from "../../src/snow-story";
 import type {SnowWeather} from "../../src/snow-atmosphere";
@@ -26,15 +26,6 @@ import {FramePaintLimiter,type FpsLimit} from "./render-preferences";
 type Props = SnowWeather & {fpsLimit: FpsLimit; soundEnabled: boolean; intro:boolean; testStage:SnowTestStage|null; onIntroComplete:()=>void; onReplayIntro:()=>void; onWeatherChange:(weather:SnowWeather)=>void};
 import {useDesktopMode} from "./desktop-experience";
 const silent={change(){},progress(){},home(){},run(){},sound(){}};
-function SnowHearts({hp}:{hp:number}){
-  return <div className="snow-hearts" role="meter" aria-label="Здоровье" aria-valuemin={0} aria-valuemax={3} aria-valuenow={hp}>
-    {[0,1,2].map(i=><svg key={i} viewBox="0 0 16 15" aria-hidden="true" shapeRendering="crispEdges" data-filled={i<hp}>
-      <path fill="#352b38" d="M1 2h2V1h4v2h2V1h4v1h2v7h-2v2h-2v2H9v2H7v-2H5v-2H3V9H1Z"/>
-      <path className="snow-heart-fill" d="M3 3h4v2h2V3h4v5h-2v2H9v2H7v-2H5V8H3Z"/>
-      <path className="snow-heart-glint" d="M4 4h2v2H4Z"/>
-    </svg>)}
-  </div>;
-}
 function SnowActionButton({engine,action,poles,swimming,disabled}:{engine:SnowEngine;action:SnowAction;poles?:boolean;swimming?:boolean;disabled:boolean}){
   const pointer=useRef<number|null>(null),keyboard=useRef(false);
   const jump=action==="jump";
@@ -70,7 +61,6 @@ function SnowActionButton({engine,action,poles,swimming,disabled}:{engine:SnowEn
     }}
     onBlur={()=>{if(keyboard.current){keyboard.current=false;engine.cancelAction(action);}}}
     onClick={event=>{if(!disabled&&event.detail===0&&engine.beginAction(action))engine.endAction(action);}}>
-    <GameControlSurface/>
     <svg viewBox="0 0 32 24" aria-hidden="true" shapeRendering="crispEdges">
       <path d={jump?"M14 1h4v4h4v4h4v4h-5v-3h-3v9h-4v-9h-3v3H6V9h4V5h4ZM5 20h22v3H5Z":
         poles?"M11 1h5v5h-2v5h-2v5h-2v5H6v-3h2v-5h2V8h2ZM24 1h5v5h-2v5h-2v5h-2v5h-4v-3h2v-5h2V8h2Z":
@@ -250,6 +240,7 @@ export function SnowGame(props:Props){
     const actionFor=(code:string):SnowAction|undefined=>code==="Space"?"jump":
       ["ShiftLeft","ShiftRight"].includes(code)?"run":undefined;
     const down=(e:KeyboardEvent)=>{if(preferencesRef.current||e.ctrlKey||e.metaKey||e.altKey||(e.target as HTMLElement)?.matches("input,textarea,select"))return;const engine=engineRef.current;if(!engine)return;
+      if(e.code==="KeyP"&&!e.repeat&&!engine.talking){if(engine.paused)resume();else pause();return;}
       if(e.code==="Digit1"){location.hash="beach";return;}
       if(e.code==="Escape")return;
       if(engine.journey?.active&&e.code!=="KeyE")return;
@@ -280,7 +271,7 @@ export function SnowGame(props:Props){
     const blur=()=>{if(!preferencesRef.current)pause();else clear();};const hidden=()=>{if(document.hidden)blur();};
     window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",blur);document.addEventListener("visibilitychange",hidden);
     return()=>{window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",blur);document.removeEventListener("visibilitychange",hidden);clear();};
-  },[clear,pause,sound]);
+  },[clear,pause,resume,sound]);
   const disabled=view.paused||!!view.dialogue;
   const controlsDisabled=disabled||cinematic;
   const move=(e:PointerEvent<HTMLButtonElement>)=>{if(pointer.current!==e.pointerId||controlsDisabled)return;stickLastActivity.current=Date.now();if(e.type==="pointermove"&&e.pointerType==="mouse"&&e.buttons===0){clearStick();return;}const r=stickBounds.current;if(!r)return;const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,n=Math.hypot(x,y),radius=Math.min(r.width*.3,(r.width-46)/2-4),f=Math.max(1,n/radius);engineRef.current?.setInput(n<5?0:x/f/radius,n<5?0:y/f/radius);if(nubRef.current)nubRef.current.style.transform=`translate(${x/f}px,${y/f}px)`;};
@@ -293,45 +284,45 @@ export function SnowGame(props:Props){
   }}>
     <div onPointerDownCapture={e=>{if(e.pointerType==="mouse")sound.unlock();}}
       onPointerUpCapture={e=>{if(e.pointerType!=="mouse")sound.unlock();}} data-world-chrome-hidden={disabled?"true":"false"} data-world-graphics={graphicsQuality==="ultra"?"extreme":graphicsQuality==="low"?"fast":"soft"} className="neighborhood-layout adventure-layout" data-paused={view.paused?"true":"false"} data-snow-stage={view.stage}>
-      <HUD winter/>
-      <div className="snow-journey-menu">
-
-        {!intro&&!disabled&&!cinematic&&<button type="button" aria-label="Пауза" onClick={pause}><GameUiIcon kind="pause"/></button>}
-        <PauseSettingsButton className="snow-quick-settings"/>
-      </div>
-      {!disabled&&!cinematic&&<SnowHearts hp={view.hp}/>}
-      {!intro&&view.task&&!disabled&&!cinematic&&<div key={view.task} className="snow-task" data-snow-done={view.chapter==="crossed"}>
-        <span className="snow-task-mark" aria-hidden="true"/>
+      <HUD winter hp={view.hp}/>
+      {!disabled&&<div className="snow-journey-menu">
+        <button type="button" className="tool snow-quick-settings" aria-label="Настройки" onClick={preferences.open}><Icon name="settings"/></button>
+        <button type="button" className="tool" aria-label="Пауза" title="Пауза · Esc" onClick={pause}><Icon name="pause"/></button>
+      </div>}
+      {!intro&&view.task&&!view.interaction&&!view.working&&!disabled&&!cinematic&&<div key={view.task} className="snow-task" data-snow-done={view.chapter==="crossed"}>
+        <Icon name="goal"/>
         <strong role="status">{view.task}</strong>
         {view.meters>3&&<small>{view.meters} м</small>}
       </div>}
       <div className="neighborhood-viewport" ref={viewportRef} tabIndex={0} aria-label={downhill?"Лыжный спуск. Влево и вправо — поворот, вверх — торможение, пробел — прыжок":"Северный перевал. WASD — движение, пробел — прыжок, Shift — бег, Q — кувырок, E — действие"}>
         <SnowScene ref={svgRef} prefix={prefix} night={props.night} blizzard={props.blizzard}/>
         <div className="snow-sleep" data-snow-sleep={view.chapter} aria-hidden="true">{view.chapter==="sleeping"?"Ночь":view.chapter==="waking"?"Утро":""}</div>
-        {view.dialogue&&<section className="neighborhood-dialogue" aria-label={view.speaker}><small>{view.speaker}</small><p>{view.dialogue}</p><button type="button" className="neighborhood-primary" autoFocus onClick={()=>{clear();engineRef.current?.closeDialogue();}}>Хорошо</button></section>}
+        {view.dialogue&&<div className="journal-overlay">
+          <section className="neighborhood-dialogue sheet" aria-label={view.speaker}>
+            <h2><Icon name="book"/>{view.speaker}</h2><p>{view.dialogue}</p>
+            <button type="button" className="primary" autoFocus onClick={()=>{clear();engineRef.current?.closeDialogue();}}>Дальше<Icon name="play"/></button>
+          </section>
+        </div>}
         {view.paused&&<div className="neighborhood-overlay" data-world-menu-overlay="">
-          <section className="neighborhood-card neighborhood-pause-card">
-            <small>KNOPIK SNOW · СЕВЕРНЫЙ ПЕРЕВАЛ</small><h2>Переведи дух</h2>
-            <button type="button" className="neighborhood-primary" autoFocus onClick={resume}>Продолжить прогулку</button>
-            <PauseSettingsButton/>
+          <PausePanel winter onResume={resume} onRestart={!intro&&!props.testStage?props.onReplayIntro:undefined}>
+            <button onClick={preferences.open}><Icon name="settings"/>Настройки</button>
             {view.chapter==="river"&&<div className="snow-final-weather" aria-label="Погода">
               <SnowWeatherSwitches night={manualWeather&&props.night} blizzard={manualWeather&&props.blizzard}
                 onToggleNight={()=>{props.onWeatherChange({night:!manualWeather||!props.night,blizzard:manualWeather&&props.blizzard});setManualWeather(true);}}
                 onToggleBlizzard={()=>{props.onWeatherChange({night:manualWeather&&props.night,blizzard:!manualWeather||!props.blizzard});setManualWeather(true);}}/>
             </div>}
-            {!intro&&!props.testStage&&<button type="button" onClick={props.onReplayIntro}>Начать историю заново</button>}
-          </section>
+          </PausePanel>
         </div>}
       </div>
       <footer aria-hidden={controlsDisabled||undefined} inert={controlsDisabled} data-snow-cinematic={controlsDisabled} className="adventure-controls neighborhood-controls" aria-label="Управление Кнопиком">
-        {view.hint&&!controlsDisabled&&<p className="snow-control-lesson" role="status">
-          {view.hint==="jump"?(desktop?"Пробел — прыжок.":"Нажми «Прыжок», чтобы подпрыгнуть."):
-            view.hint==="run"?(desktop?"Удерживай Shift во время движения, чтобы бежать.":"Удерживай «Бег» и двигай джойстик."):
-            view.hint==="ice"?"Перепрыгивай трещины. В воде удерживай «Плыть быстрее», а у кромки нажми «Залезть».":
-            view.hint==="crest"?(desktop?"Справа снежные гребни. Нажми пробел у вершины для длинного прыжка.":"Справа снежные гребни. Нажми «Прыжок» у вершины, чтобы пролететь дальше."):
-            view.hint==="ski"?(downhill?(desktop?"A / D — поворот, W — тормози плугом, S — пригнись. Пробел — прыжок, Shift — толчок палками.":"Влево и вправо — поворот. Вверх — тормози плугом, вниз — пригнись. Прыгай через препятствия и отталкивайся палками."):
-              (desktop?"Держись правее и нажимай Shift, чтобы отталкиваться палками. У флажков поверни вниз.":"Направляй лыжи вправо и нажимай «Толчок». У флажков поверни вниз и оттолкнись палками.")):
-              (desktop?"У ствола нажми пробел, чтобы перепрыгнуть.":"У ствола нажми «Прыжок», чтобы перепрыгнуть.")}
+        {view.hint&&!view.interaction&&!view.working&&!controlsDisabled&&<p className="snow-control-lesson" role="status">
+          {view.hint==="jump"?(desktop?<><kbd>Пробел</kbd> Прыжок</>:"Нажми стрелку для прыжка"):
+            view.hint==="run"?(desktop?<><kbd>Shift</kbd> Бег</>:"Сдвинь стик до края для бега"):
+            view.hint==="ice"?(desktop?<><kbd>Shift</kbd> Плыть быстрее <kbd>Пробел</kbd> На лёд</>:"Плыви к кромке и нажми «Залезть»"):
+            view.hint==="crest"?"Прыгни с гребня, чтобы пролететь дальше":
+            view.hint==="ski"?(downhill?(desktop?<><kbd>A D</kbd> Поворот <kbd>W</kbd> Тормоз <kbd>S</kbd> Пригнуться</>:"Вверх — тормози, вниз — пригнись"):
+              (desktop?<><kbd>Shift</kbd> Толчок. У красных ягод поверни вниз</>:"Двигайся вправо. У красных ягод поверни вниз")):
+              (desktop?<><kbd>Пробел</kbd> Перепрыгнуть ствол</>:"Перепрыгни поваленное дерево")}
         </p>}
         <div className="adventure-controller-row">
           <GameMovementStick stickRef={stickRef} nubRef={nubRef} disabled={controlsDisabled} onDown={e=>{if(controlsDisabled||e.button!==0)return;if(pointer.current!==null&&pointer.current!==e.pointerId)clearStick();if(pointer.current!==null)return;e.preventDefault();pointer.current=e.pointerId;stickBounds.current=e.currentTarget.getBoundingClientRect();stickLastActivity.current=Date.now();try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* Window release guard remains active. */}move(e);}} onMove={move} onRelease={release}/>
@@ -339,7 +330,6 @@ export function SnowGame(props:Props){
             {(view.interaction||view.working)&&<button data-game-control="interact" type="button" className="snow-interact"
               aria-label={view.working?view.workLabel:`Действие · ${view.interaction}`} disabled={view.working}
               onClick={()=>{if(engine.interact()){clear();sound.uiPress();}}}>
-              <GameControlSurface/>
               <span>{view.working?view.workLabel:view.interaction}</span>
               {desktop&&!view.working&&<kbd>E</kbd>}
               {view.working&&<progress max={100} value={view.workProgress} aria-label={view.workLabel}/>}
@@ -347,10 +337,7 @@ export function SnowGame(props:Props){
             <div className="snow-jump-slot">
               {engine.canRoll&&<button type="button" className="adventure-dodge snow-roll" aria-label="Кувырок · Q" title="Кувырок · Q"
                 aria-disabled={!view.dodgeReady} onClick={()=>engine.dodge()}>
-                <GameControlSurface/>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                  <path d="M21 13a9 9 0 1 1-3-7l3 3m0-7v7h-7 M15 14a3 3 0 1 1-3-4"/>
-                </svg><small>Кувырок</small>
+                <Icon name="roll"/><small>Кувырок</small>
               </button>}
               <SnowActionButton engine={engine} action="jump" swimming={view.swimming} disabled={!view.jumpReady}/>
               {view.runVisible&&<SnowActionButton engine={engine} action="run" poles={view.onSkis} swimming={view.swimming} disabled={!view.runReady}/>}

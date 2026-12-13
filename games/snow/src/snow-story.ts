@@ -14,7 +14,7 @@ export function saveSnowCheckpoint(chapter:SnowChapter){
   try{localStorage.setItem(key,next);}catch{/* Continue the current journey. */}
 }
 export const chapterTask:Record<SnowChapter,string>={
-  journal:'',wind:'Проверить ветер',record:'Вернуться в хижину и записать наблюдение',
+  journal:'',wind:'Проверить ветер у рябины к западу от хижины',record:'Вернуться в хижину и записать наблюдение',
   sleep:'Поспать до утра',sleeping:'',waking:'',clean:'Почистить лыжи',equip:'Надеть лыжи',
   approach:'Идти на восток к началу спуска',descent:'Спуститься к реке',river:'Перейти реку по льду',crossing:'Перейти реку по льду',crossed:'Переправа завершена',
 };
@@ -38,7 +38,7 @@ export const testChapterStages=[
   ['waking','Пробуждение и выход из хижины'],
   ['clean','Чистка лыж'],
   ['equip','Надевание лыж'],
-  ['approach','На лыжах к флажкам'],
+  ['approach','На лыжах к вершине'],
   ['descent','Начало спуска'],
   ['river','Берег ледяной реки'],
   ['crossing','На льду перед разломом'],

@@ -1,341 +1,466 @@
-import {projectAdventureY} from '../go/app/adventure-projection';
-import {CABIN_CHIMNEY,CABIN_FURNITURE,CABIN_WALL_HEIGHT,CABIN_WINDOWS,HUT} from './snow-map';
+import {pixels,type Pixels} from './winter-pixels';
+import type {CABIN_FURNITURE} from './snow-map';
 
-const edge='#382b30',dark='#573b39',red='#85514a',cedar='#a76e52',amber='#cd955f',lip='#ecc089';
-const slate='#476074',ice='#a2bbc9',snow='#ebf2ed',frost='#c9dce1';
-const metal='#3a4651',steel='#697d82';
-const width=HUT.w/2,back=-Math.round(projectAdventureY(HUT.d)),wall=back-CABIN_WALL_HEIGHT;
-const door=HUT.doorHalf;
 type FurnitureLayer=(typeof CABIN_FURNITURE)[number]['layer'];
 export type ShelterLayer='floor'|'exterior'|'front'|FurnitureLayer;
-
 export const shelterSprites:Record<ShelterLayer,readonly [number,number,number,number]>={
-  exterior:[-215,-328,463,365],floor:[-168,wall-13,336,-wall+23],front:[-166,-21,332,47],
-  bed:[-39,-74,78,120],stove:[-34,-131,68,155],desk:[-61,-106,122,136],
-  woodbox:[-32,-37,64,59],cupboard:[-24,-108,48,132],chair:[-20,-64,40,83],'coat-rack':[-29,-105,58,120],
+  exterior:[-238,-364,492,410],floor:[-182,-294,364,326],front:[-178,-28,356,64],
+  bed:[-46,-90,92,150],stove:[-42,-144,86,184],desk:[-70,-112,144,148],
+  woodbox:[-38,-54,76,80],cupboard:[-32,-122,68,156],chair:[-28,-76,56,104],'coat-rack':[-34,-120,68,144],
 };
+const ink='#281f30',shadow='#402432',mahogany='#673136',rust='#904031',cedar='#b7613a',oak='#d08a50',honey='#efb86d',cream='#ffe8a6';
+const slate='#415574',blue='#718fad',ice='#abc9dc',powder='#d7e9ef',snow='#fffef1';
+const metal='#313146',steel='#505467',tin='#86889a',sage='#427573',teal='#23435a',mint='#79a495';
+const red='#a43437',scarlet='#de5539',flame='#ff862c',sun='#ffce61';
 
-function TimberWindow({x,y,inside=false,narrow=false}:{x:number;y:number;inside?:boolean;narrow?:boolean}){
-  return <g transform={`translate(${x} ${y}) scale(${narrow?.78:1} 1)`}>
-    <path d="M-39-36h79v71H-40v-8h4v-56h-3Z" fill={edge}/>
-    <path d="M-33-32h68v62h-68Z" fill={inside?amber:'#a87556'}/>
-    <path d="M-28-27h57v52h-57Z" fill={inside?'#59768a':'#d18a53'}/>
-    {inside?<g>
-      <path d="M-27 4h6v-8h7v-5h7v8H7v5h5v-6h8v6h8v18H-27Z" fill="#9ebac2"/>
-      <path d="M-23 23V12h5V3h4v12h5v9H4v-7h4V8h4v8h7V8h4v14h5v4H-23Z" fill="#607e8e"/>
-      <path d="M-28-27h13v3h-6v8h-4v8h-3Zm51 0h6v20h-3v-6h-3Z" fill="#c1d5d9"/>
-    </g>:<g>
-      <path d="M-26-26h53v15h-7v10h-7v9h-10v9h-29Z" fill="#f3c27b"/>
-      <path d="M-26-25h20v7h-5v12h-7v17h-8Z" fill="#ffe1a0"/>
-      <path d="M8 11h7V8h6v4h5v10H8Z" fill="#a96c55"/>
-      <path d="M-26 20h15v4h-15Zm30-46h4v10H4Z" fill="#e9a76b"/>
-    </g>}
-    <path d="M-3-31h6v58h-6Zm-28 25h63v5h-63Z" fill={dark}/>
-    <path d="M-36-32h72v3h-72Zm-6 59h84v6h-84Z" fill={lip}/>
-    <path d="M-30-28h3v50h-3Zm59 2h3v49h-3Z" fill="#563f3c"/>
-    {!inside&&<path d="M-42-34h18v-3h14v3h22v-2h18v3h11v4h-83Zm0 58h20v-3h15v4h17v-2h24v4h10v4h-86Z" fill={snow}/>}
-  </g>;
-}
-
-function Exterior(){
-  return <>
-    <path d="M-194-5h334l59-28 28 11v17l-39 25H-183l-23-8Z" fill={slate} opacity=".53"/>
-    <path d="M-167-17h322l59-37v20L166 4H-171Z" fill="#46525c"/>
-    <path d="M-163-14h44v8h38v3h31v-9h38v6h35v-8h51v6h45v-8h37v13h-319Z" fill="#73818a"/>
-    <path d="M158-133l57-44v146l-57 26Z" fill="#744942"/>
-    {Array.from({length:10},(_,i)=><g key={i}>
-      <path d={`M157 ${-128+i*12}l57-40v4l-57 40Z`} fill="#49373b"/>
-      <path d={`M${171+i%3*3} ${-133+i*12}l${29-i%3*4}-20v2l-${29-i%3*4} 20Z`} fill="#a16450"/>
-    </g>)}
-    <path d="M188-115l22-16v47l-22 14Z" fill={edge}/>
-    <path d="M191-114l16-12v33l-16 12Z" fill="#c6835a"/>
-    <path d="M193-113l11-8v13l-11 8Z" fill="#efb976"/>
-    <path d="M188-118l22-15v5l-22 15Z" fill={frost}/>
-    <path d="M-164-138h327v123h-327Z" fill={red}/>
-    <path d="M-159-130h31v114h-31Zm280 0h37v113h-37Z" fill="#704744"/>
-    {Array.from({length:10},(_,i)=>{
-      const y=-132+i*11;
-      return <g key={i}>
-        <rect x="-163" y={y} width="325" height="3" fill="#583c3c"/>
-        <path d={`M${-151+i%3*5} ${y+5}h${41+i%4*13}v2h-${41+i%4*13}Zm101 2h49v2h-49Zm109-1h${66-i%3*9}v2h-${66-i%3*9}Z`} fill={i%3===0?'#b57b5c':'#9a6552'}/>
-        <path d={`M${i%2?-139:135} ${y+3}h9v5h-9Z`} fill="#be875f"/>
-      </g>;
-    })}
-    <path d="M-169-143h15v130h-15Zm318 0h17v129h-17ZM-167-25h332v8h-332Z" fill={dark}/>
-    <path d="M-168-137h4v116h-4Zm321 2h4v120h-4Z" fill={amber}/>
-    <path d="M-174-135h15v6h-15Zm0 27h15v6h-15Zm0 27h15v6h-15Zm0 27h15v6h-15Zm0 26h15v5h-15Z" fill={lip}/>
-    <TimberWindow x={CABIN_WINDOWS.left} y={CABIN_WINDOWS.y}/>
-    <TimberWindow x={CABIN_WINDOWS.right} y={CABIN_WINDOWS.y} narrow/>
-    <path d="M-43-13v-91h7v-9h73v9h6v91Z" fill={edge}/>
-    <path d="M-34-98h68v83h-68Z" fill="#6e4a42"/>
-    <path d="M-31-96h58v78h-58Z" fill="#a77458"/>
-    <path d="M-26-90h6v64h-6Zm14 0h4v64h-4Zm15 0h4v64H3Zm14 0h4v64h-4Z" fill="#c18a65"/>
-    <path d="M-32-82h62v7h-62Zm0 48h62v7h-62Z" fill="#725047"/>
-    <path d="M-31-81h60v2h-60Zm0 48h60v2h-60Z" fill={lip}/>
-    <path d="M18-64h9v15h-9Zm-6 5h12v4H12Z" fill="#573e3c"/>
-    <path d="M13-60h13v3H13Z" fill="#d3ba83"/>
-    <path d="M-8-98h16v13H-8Z" fill="#54474b"/>
-    <path d="M-6-96H6v9H-6Z" fill="#e6c690"/>
-    <path d="M-8-267 30-310 230-176v14l-56 34Z" fill={edge}/>
-    <path d="M-7-269 32-316l196 134v17l-51 28Z" fill={slate}/>
-    <path d="M20-291l19-16 185 128v7l-40 24Z" fill={ice}/>
-    <path d="M32-313h10l180 126v9l-39 24-13-6 9-7-31-15-16-3-14-14-12-2-29-24-15-5-17-19-19-4Z" fill="#dce8e7"/>
-    <path d="M58-284l34 19 13 13 9 2 6 8 24 11 7 9 32 19 7 7-14-4-39-26-12-4-14-11-7-1-18-17-30-20Z" fill="#b5ccd5"/>
-    <path d="M166-165l19-13h12v8l21-10-19 18-21 12h-11Z" fill={frost}/>
-    <path d="M-187-132h20v-16h20v-17h22v-17h20v-17h19v-15h20v-18h22v-17h19v-17H8v14h23v18h22v17h21v17h22v18h24v16h23v17h23v15h19v14h-372Z" fill={edge}/>
-    <path d="M-174-135h23v-18h24v-17h21v-17h21v-17h21v-16h19v-18h20v-17h34v11h21v15h21v17h21v17h24v18h23v17h24v16h24v10Z" fill="#754744"/>
-    {Array.from({length:6},(_,i)=>{
-      const y=-209+i*12,left=-56-i*14;
-      return <g key={i}>
-        <rect x={left} y={y} width={141+i*25} height="2" fill="#50363a"/>
-        <rect x={left+11+i*2} y={y+4} width={62+i*7} height="2" fill="#98604c"/>
-      </g>;
-    })}
-    <path d="M-22-217h44v36h-44Z" fill={edge}/>
-    <path d="M-17-213h34v29h-34Z" fill="#a16f55"/>
-    <path d="M-11-208h22v20h-22Z" fill="#4a4346"/>
-    <path d="M-11-201h22v3h-22Zm9-7h4v20h-4Z" fill="#77544a"/>
-    <path d="M-23-219h47v5h-47Z" fill={snow}/>
-    <path d="M-190-139h19v-16h20v-16h23v-18h20v-17h21v-17h21v-17h20v-18h22v-19H7v12h26v17h21v18h22v17h22v18h23v16h24v16h24v16h23v13h-28v-6h-20v-16h-25v-17H93v-17H72v-17H49v-17H27v-16H6v-13h-27v16h-22v18h-22v18h-22v15h-18v17h-21v17h-22v16h-21v11h-21Z" fill={ice}/>
-    <path d="M-188-145h16v-14h20v-17h23v-18h20v-18h21v-16h19v-17h22v-19h23v-17H7v11h25v18h24v17h21v17h22v18h23v16h24v17h26v16h19v11h-23v-9h-27v-19h-21v-13H95v-20H72v-13H50v-18H28v-16H5v-10h-26v17h-23v17h-22v17h-21v16h-18v20h-23v15h-21v17h-21v14h-18Z" fill={snow}/>
-    <path d="M98-160h5v8h-5Zm40 15h4v9h-4Zm39 5h4v10h-4Zm-310-10h5v10h-5Zm-32 6h5v13h-5Z" fill={frost}/>
-    <g transform={`translate(${CABIN_CHIMNEY.x} ${CABIN_CHIMNEY.y})`}>
-      <path d="M-27 8h45l12 10v53l-16 11-40-10Z" fill="#4d4a52"/>
-      <path d="M-21 10h34v64h-34Z" fill="#716660"/>
-      <path d="M14 11l14 7v52l-14 8Z" fill="#465565"/>
-      <path d="M-20 23h34v3h-34Zm0 14h34v3h-34Zm0 14h34v3h-34Zm0 13h34v3h-34Z" fill="#4a4145"/>
-      <path d="M-11 25h4v13h-4Zm12 13h4v13H1Zm-12 15h4v13h-4Z" fill="#555159"/>
-      <path d="M-27 3h47l12 7v9l-13 3-46-7Z" fill={slate}/>
-      <path d="M-28 2h13V-1H8v3h17l6 7-13 1h-46Z" fill={snow}/>
-      <path d="M-25 73h12v3h25v-3h9v-1h10v6l-12 7-47-5Z" fill={frost}/>
-    </g>
-    <path d="M-61-114h119l18 13v13H-77v-12Z" fill={edge}/>
-    <path d="M-61-115h119l16 16H-75Z" fill={ice}/>
-    <path d="M-62-117h30v-3h24v2h33v-3h15v3h18l15 13H-73Z" fill={snow}/>
-    <path d="M-66-94h132v7h-132Zm1 7h8v69h-8Zm121 0h9v69h-9Z" fill={dark}/>
-    <path d="M-65-85h3v65h-3Zm123 0h3v63h-3Z" fill={amber}/>
-    <path d="M-66-19H66v16H-66Zm-8 13H74v13H-74Zm-8 11H82v14H-82Z" fill={edge}/>
-    <path d="M-65-20H65v6H-65Zm-8 14H73v7H-73Zm-8 11H81v6H-81Z" fill={amber}/>
-    <path d="M-81 12h44v5h-44Zm128-1h34v5H47ZM-72-6h26v3h-26Zm117 0h27v4H45Z" fill={frost}/>
-    <path d="M-187-2h15v-7h14v-7h23v4h16v5h36v8h-104Zm278-1h24v-7h18v-4h30v-9h21v-10h25v-7h19v6h-4v10h-25v12h-21v9h-26v8H91Z" fill={ice}/>
-    <path d="M-187-5h15v-8h14v-5h23v5h15v6h33v5h-100Zm279-1h27v-8h17v-4h27v-9h23v-10h25v-7h17v5h-6v9h-24v13h-22v10h-26v5H92Z" fill={snow}/>
-  </>;
-}
-
-function Interior(){
-  return <>
-    <path d={`M${-width-4} ${wall}h${HUT.w+8}V7H${-width-4}Z`} fill={edge}/>
-    <path d={`M${-width+7} ${back}h${HUT.w-14}V0H${-width+7}Z`} fill="#76513f"/>
-    {Array.from({length:15},(_,i)=>{
-      const y=back+i*11,x=i%3*61-105;
-      return <g key={i}>
-        <rect x={-width+8} y={y} width={HUT.w-16} height="10" fill={['#9b6a51','#ae7958','#ac7958','#925f4d'][i%4]}/>
-        <path d={`M${x} ${y}v10h3V${y}Zm${123+i%4*12} 0v10h3V${y}Z`} fill="#6e493d"/>
-        <path d={`M-148 ${y+2}h${52+i%4*9}v1h-${52+i%4*9}Zm101 5h49v1h-49Zm90-3h${50+i%3*12}v1h-${50+i%3*12}Z`} fill="#c18c63"/>
-        {i%3===1&&<path d={`M${-88+i*9} ${y+4}h12v2h-12Zm2-1h8v4h-8Z`} fill="#805342"/>}
-      </g>;
-    })}
-    <path d={`M${-width+4} ${wall+4}h${HUT.w-8}v${CABIN_WALL_HEIGHT-2}h-${HUT.w-8}Z`} fill="#8a5a47"/>
-    {Array.from({length:8},(_,i)=>{
-      const y=wall+8+i*12;
-      return <g key={i}>
-        <path d={`M-159 ${y}h318v3h-318Z`} fill="#573a36"/>
-        <path d={`M-152 ${y+7}h${64+i%4*11}v2h-${64+i%4*11}Zm149 1h65v2h-65Zm88-2h32v1h-32Z`} fill="#b27857"/>
-        <rect x={i%2===0?-8:47} y={y+3} width="3" height="9" fill="#6c473c"/>
-      </g>;
-    })}
-    <path d={`M-163 ${wall+2}h326v9h-326Zm7 ${CABIN_WALL_HEIGHT-16}h312v8h-312Z`} fill={dark}/>
-    <path d={`M-157 ${wall+1}h314v3h-314Zm2 ${CABIN_WALL_HEIGHT-14}h310v2h-310Z`} fill={lip}/>
-    <path d={`M-162 ${wall+6}h11v${-wall-16}h-11Zm314 0h10v${-wall-16}h-10Z`} fill="#563f3a"/>
-    <path d={`M-159 ${wall+10}h3v${-wall-24}h-3Zm314 0h3v${-wall-24}h-3Z`} fill={amber}/>
-    <path d={`M-152 ${back+6}h20v14h-14v108h-6Zm284 0h20v122h-6V${back+20}h-14Z`} fill="#5c433d" opacity=".58"/>
-    <path d={`M-151 ${back+4}h302v5h-302Z`} fill="#543c38"/>
-    <TimberWindow x={79} y={wall+49} inside/>
-    <g transform={`translate(-108 ${wall+58})`}>
-      <path d="M-23-27h49v43h-49Z" fill={edge}/>
-      <path d="M-20-24h42v35h-42Z" fill="#d3bb90"/>
-      <path d="M-17 1h8v-6h7v-8h7v6h6v8h8v4H-17Z" fill="#738679"/>
-      <path d="M-17 6h8v-4h6v3h10v-4h8v4h4v2h-36Z" fill="#997a5b"/>
-      <path d="M-25 12h52v5h-52Z" fill={amber}/>
-    </g>
-    <g transform={`translate(8 ${wall+40})`}>
-      <path d="M-18 2h32v6h-4v4H6V7h-19v5h-4Z" fill={edge}/>
-      <path d="M-17 1h32v4h-32Z" fill={amber}/>
-      <path d="M-12-12h11v13h-11Zm17 2h8v11H5Z" fill="#8e9b90"/>
-      <path d="M-10-14h7v3h-7Zm16 3h7v3H6Z" fill="#c8c0a3"/>
-    </g>
-    <path d="M-42-104h70v4h23v7h8v56h-8v9h-99v-6h-14v-62h9v-4h11Z" fill="#735047"/>
-    <path d="M-49-95H46v7h6v49h-6v6h-99v-5h-4v-50h8Z" fill="#7e514a"/>
-    <path d="M-50-90H46v6h3v41h-3v6h-98v-5h-3v-43h5Z" fill="#b48263"/>
-    <path d="M-46-83h89v39h-89Z" fill="#72504c"/>
-    {[-36,-18,0,18,36].map(x=><path key={x} transform={`translate(${x} -64)`} d="M-8-2h5v-4h6v4h5v5H3v4h-6V3h-5Zm5 1v3h6v-3Z" fill="#d7a375" fillRule="evenodd"/>)}
-    <path d="M-47-84h89v2h-89Zm1 40h88v2h-88ZM-51-36h97v2h-97Z" fill="#dab88a"/>
-    <path d="M-39-15h78v17h-78Z" fill="#55453f"/>
-    <path d="M-35-14h70v12h-70Zm4 16h62v2h-62Z" fill="#84664e"/>
-    <path d="M-33-11h66v2h-66Zm0 5h66v2h-66Z" fill="#ad8861"/>
-    <path d="M-29-8h8v2h-8Zm16-1h6v2h-6Zm17 4h8v2H4Zm22-4h5v2h-5Z" fill={frost}/>
-  </>;
-}
-
-function Desk(){
-  return <>
-    <path d="M-55-3h112v17h-8v8h-97v-7h-9Z" fill="#634841" opacity=".63"/>
-    <path d="M-48-46h9v65h-9Zm85 1h10v64H37Z" fill={edge}/>
-    <path d="M-46-46h5v62h-5Zm85 1h5v62h-5Z" fill={amber}/>
-    <path d="M-43-21h82v6h-82Z" fill={dark}/>
-    <path d="M-47-46H48v27h-95Z" fill={cedar}/>
-    <path d="M-42-39h32v16h-32Zm36 0h49v16H-6Z" fill="#7d5140"/>
-    <path d="M-41-38h26v2h-26Zm36 0h46v2H-5Z" fill="#ad7652"/>
-    <path d="M-31-34h11v5h-11Zm41 0h14v5H10Z" fill={edge}/>
-    <path d="M-30-34h9v2h-9Zm41 0h12v2H11Z" fill={lip}/>
-    <path d="M-52-68h103l8 24v8H-59v-8Z" fill={edge}/>
-    <path d="M-51-66h101l7 21H-57Z" fill="#c78f61"/>
-    <path d="M-55-45h111v4H-55Z" fill={lip}/>
-    <path d="M-47-64h91v2h-91Zm-3 15h87v2h-87Zm15-7h27v1h-27Z" fill="#9f6b4c"/>
-    <path d="M-45-54h23v4h-23Zm6-25h6v25h-6Zm-10-16h24v17h-24Z" fill="#664d43"/>
-    <path d="M-48-95h20v12h-20Z" fill="#e6c182"/>
-    <path d="M-44-93h9v9h-9Z" fill="#fff1ba"/>
-    <path d="M-52-85h28v5h-28Zm4-11h22v3h-22Z" fill="#967057"/>
-    <path d="M-21-66H0l9 3 10-3h14l6 19H15l-6 3H4l-8-3h-22Z" fill="#5a4841"/>
-    <path d="M-20-67h17l10 4v17l-10-3h-22Zm29 4 9-4h14l5 17H16l-7 4Z" fill="#f0ddae"/>
-    <path d="M-19-66h15l9 4v13l-9-3h-20Z" fill="#fff0c8"/>
-    <path d="M7-62h3v15H7Z" fill="#a88565"/>
-    <path d="M-16-63h12v1h-12Zm-2 4h17v1h-17Zm-1 4h17v1h-17Zm34-6 3-2h12v1H19l-4 2Zm1 4h15v1H16Zm-2 4h16v1H14Z" fill="#9e7d60"/>
-    <path d="M32-61h8v2h-8Zm5-1 8-7h5v2l-11 8Z" fill="#e0e1c5"/>
-    <path d="M42-57h9v7h-9Zm1-3h7v4h-7Z" fill="#3c444b"/>
-    <path d="M43-55h2v4h-2Z" fill="#819095"/>
-  </>;
-}
-
-function Bed(){
-  return <>
-    <path d="M-36-38h72v76h-5v9h-62v-6h-5Z" fill="#583d39"/>
-    <path d="M-36-63h72v17h-72Zm0 86h72v16h-72Z" fill={edge}/>
-    <path d="M-33-67h65v18h-65Z" fill={cedar}/>
-    <path d="M-29-64h57v5h-57Zm4 6h3v9h-3Zm40 0h3v9h-3Z" fill={lip}/>
-    <path d="M-30-50h60v77h-60Z" fill="#d5c3a6"/>
-    <path d="M-27-48h54v63h-54Z" fill="#efe4cb"/>
-    <path d="M-26-47h52v17H-26Z" fill="#d4c8af"/>
-    <path d="M-23-45h44v5h5v10h-4v5h-45v-4h-4v-10h4Z" fill="#f3e5c7"/>
-    <path d="M-22-44h39v3h-39Zm-2 13h46v3h-46Z" fill="#fff0d3"/>
-    <path d="M-28-27h54v6h4v43h-60v-43h2Z" fill="#45655b"/>
-    <path d="M-25-24h50v6h-50Zm-1 8h54v3h-54Zm-1 31h55v4h-55Z" fill="#89a08b"/>
-    {[-17,-1,15].map(x=><path key={x} transform={`translate(${x} 0)`} d="M-7-3h4v-6h6v6h4v5H3v5h-6V2h-4Zm5 0v5h4v-5Z" fill="#d0aa81" fillRule="evenodd"/>)}
-    <path d="M-30 20h60v5h-60Zm-4 4h68v9h-68Z" fill={amber}/>
-    <path d="M-35-71h6v116h-6Zm63 0h7v116h-7Z" fill={dark}/>
-    <path d="M-35-71h3v106h-3Zm65 0h3v106h-3Z" fill={lip}/>
-  </>;
-}
-
-function Stove(){
-  return <>
-    <path d="M-31-15h62v30h-62Z" fill="#50484a"/>
-    <path d="M-29-14h57v24h-57Z" fill="#8c7b70"/>
-    <path d="M-28-6h55v2h-55Zm0 9h55v2h-55Zm13-16h2v9h-2Zm26 5h2v12h-2Z" fill="#514951"/>
-    <path d="M-7-127H8v66H-7Z" fill={metal}/>
-    <path d="M-6-126h4v63h-4Zm-3 16H9v4H-9Zm0 31H9v4H-9Z" fill={steel}/>
-    <path d="M-23-54h46v58h-46Z" fill="#303941"/>
-    <path d="M-25-60h50v9h-50Zm1 56h47v8h-47Z" fill={metal}/>
-    <path d="M-24-59h48v3h-48Zm3 17h42v4h-42Z" fill={steel}/>
-    <path d="M-16-33h33v23h-33Z" fill="#1e282e"/>
-    <path d="M-13-30h26v13h-26Z" fill="#885044"/>
-    <path d="M-12-23h24v5h-24Z" fill="#c26640"/>
-    <path d="M15-28h7v5h-7Zm-32 32h6v9h-6Zm28 0h6v9h-6Z" fill="#9a9790"/>
-    <path d="M-20-77h12v-8h11v8h8v3h4v12h-3v4h-32Z" fill="#3a4b52"/>
-    <path d="M-17-74h25v13h-25Z" fill="#617a7b"/>
-    <path d="M-15-75h17v3h-17Zm8-11h9v3h-9Z" fill="#abb5a7"/>
-    <path d="M10-73h8v-4h3v8h-6v4h-5Z" fill="#53686d"/>
-    <path d="M-20-76h-6v17h7v-3h-4v-11h3Z" fill={edge}/>
-  </>;
-}
-
-function WoodBox(){
-  return <>
-    <path d="M-30-5h59v23h-59Z" fill={edge}/>
-    <path d="M-28-30h55v34h-55Z" fill="#5c413a"/>
-    <path d="M-25-28h49v25h-49Z" fill="#392f30"/>
-    {[-18,-9,4,14].map((x,i)=><g key={x} transform={`translate(${x} ${-11-i%3*4}) rotate(${i%2===0?37:-31})`}>
-      <path d="M-4-13h9v23h-10Z" fill={cedar}/>
-      <path d="M-4-13h9v7h-9Z" fill="#c49267"/>
-      <path d="M-2-12h5v2h-5Z" fill="#ecc88e"/>
-      <path d="M2-6h2V8H2Z" fill="#694c41"/>
-    </g>)}
-    <path d="M-29-10h58v25h-58Z" fill="#aa7756"/>
-    <path d="M-28-8h56v3h-56Zm0 11h56v2h-56Zm0 9h56v3h-56Z" fill="#765043"/>
-    <path d="M-24-9h4v22h-4Zm43 0h4v22h-4Z" fill="#58494a"/>
-    <path d="M-23-6h2v2h-2Zm43 0h2v2h-2Z" fill="#ccac87"/>
-  </>;
-}
-
-function Cupboard(){
-  return <>
-    <path d="M-20-93h41V13H-20Z" fill={edge}/>
-    <path d="M-18-93h36v98h-36Z" fill="#92644c"/>
-    <path d="M-15-84h28v49h-28Z" fill="#533934"/>
-    <path d="M-18-64h34v5h-34Zm0 25h35v6h-35Z" fill={amber}/>
-    <path d="M-11-74h7v10h-7Zm11 3h9v7H0Zm-9 22H9v10H-9Z" fill="#dad5b3"/>
-    <path d="M-12-73h3v7h-3Zm16 2h7v5H4Z" fill="#a2a691"/>
-    <path d="M-6-43h12v2H-6Zm-2-3H9v2H-8Z" fill="#979b86"/>
-    <path d="M-17-30h34V5h-34Z" fill="#aa7958"/>
-    <path d="M-14-27h28V2h-28Z" fill="#835b46"/>
-    <path d="M-11-24h22v3h-22Zm0 20h22v2h-22ZM8-16h4v7H8Z" fill={lip}/>
-    <path d="M-21-97h42v6h-42Zm1 100h40v5h-40Z" fill={dark}/>
-    <path d="M-21-97h40v2h-40Z" fill={lip}/>
-  </>;
-}
-
-function Chair(){
-  return <>
-    <path d="M-17-45h5v53h-5Zm29 0h5v53h-5Z" fill={dark}/>
-    <path d="M-15-55h30v8h-30Zm2 9h4v20h-4Zm12 0h4v20h-4Zm12 0h4v20h-4Z" fill={cedar}/>
-    <path d="M-15-55h29v3h-29Z" fill={lip}/>
-    <path d="M-15-26h30l5 10v9h-40v-9Z" fill={edge}/>
-    <path d="M-14-24h27l4 9h-34Z" fill="#b98163"/>
-    <path d="M-13-23h26l2 5h-30Z" fill="#a06958"/>
-    <path d="M-16-9h6v24h-6Zm27 0h6v24h-6Z" fill={cedar}/>
-    <path d="M-13-9h26v4h-26Z" fill={lip}/>
-    <path d="M-11 3h23v4h-23Z" fill={dark}/>
-  </>;
-}
-
-function CoatRack(){
-  return <>
-    <path d="M-23 5h46v8h-46Z" fill="#654b42" opacity=".61"/>
-    <path d="M-21-85h6v91h-6Zm36 0h6v91h-6ZM-19-9h38v5h-38Z" fill={dark}/>
-    <path d="M-20-85h2v88h-2Zm36 0h2v88h-2Z" fill={amber}/>
-    <path d="M-24-88h48v10h-48Z" fill={dark}/>
-    <path d="M-22-87h44v4h-44Z" fill={amber}/>
-    <path d="M-16-84h4v13h-4Zm12 0h5v12h-5Zm16 0h4v13h-4Z" fill="#bca986"/>
-    <path d="M-18-76h13v5h8v17h-6v28h-20v-30h-3v-12Z" fill="#43635d"/>
-    <path d="M-17-73h9v8h-5v35h-7v-26h-4v-11h4Z" fill="#729186"/>
-    <path d="M-12-62h3v28h-3Zm-4 20h6v2h-6Z" fill="#a4aea0"/>
-    <path d="M11-76h9v6h6v15h-4v22H12v-9H8v-29h3Z" fill="#9d584b"/>
-    <path d="M13-75h6v17h3v19h-5v-19h-4Z" fill="#c98266"/>
-    <path d="M12-47h10v3H12Zm2 8h7v4h-7Z" fill="#e0a57b"/>
-  </>;
-}
-
-function Threshold(){
-  return <>
-    <path d={`M${-width-1}-18H${-door}v13H${door}v-13h${width-door+1}V1H${door+10}v9H${-door-10}V1H${-width-1}Z`} fill={edge}/>
-    <path d={`M${-width+3}-16h${width-door-3}v5h-${width-door-3}Zm${width+door-3} 0h${width-door-3}v5h-${width-door-3}Z`} fill={cedar}/>
-    <path d={`M${-door}-5h${door*2}v12h-${door*2}Z`} fill={amber}/>
-    <path d={`M${-door}-5h${door*2}v3h-${door*2}Z`} fill={lip}/>
-    <path d="M-141-13h28v2h-28Zm20 5h45v2h-45Zm181-4h34v2H60Zm53 5h31v2h-31Z" fill="#be855d"/>
-  </>;
-}
-
-export function ShelterArt({layer}:{layer:ShelterLayer}){
-  switch(layer){
-    case 'exterior':return <Exterior/>;
-    case 'floor':return <Interior/>;
-    case 'front':return <Threshold/>;
-    case 'desk':return <Desk/>;
-    case 'bed':return <Bed/>;
-    case 'stove':return <Stove/>;
-    case 'woodbox':return <WoodBox/>;
-    case 'cupboard':return <Cupboard/>;
-    case 'chair':return <Chair/>;
-    case 'coat-rack':return <CoatRack/>;
+function planks(p:Pixels,x:number,y:number,w:number,rows:number,h:number,light=false){
+  const {r,dice}=p;
+  for(let i=0;i<rows;i++){
+    const v=y+i*h;
+    r(ink,x,v,w,h);
+    r(light?rust:mahogany,x,v,w,h-1);
+    r(light?[cedar,'#ba603e','#c36d40'][dice(3)]:['#894035','#a34f36','#843e32'][dice(3)],x,v,w,h-2);
+    r(light?oak:cedar,x,v,w,1);
+    for(let j=0;j<w/5;j++){
+      const len=2+dice(10),xx=x+dice(w-len);
+      r(dice(2)?'#33192b48':'#ffd78827',xx,v+1+dice(h-3),len);
+    }
+    const knot=x+5+dice(w-11);
+    r(shadow,knot-1,v+2,3,2);r(oak,knot-2,v+4,4);
   }
+}
+function snowcap(p:Pixels,x:number,y:number,w:number,h=3){
+  const {r,dice}=p;
+  for(let dx=0;dx<w;){
+    const len=Math.min(3+dice(8),w-dx),top=y-dice(3);
+    r(blue,x+dx,top+2,len,h+2);r(ice,x+dx,top+1,len,h+1);
+    r(powder,x+dx,top,len,h);r(snow,x+dx,top,len,1);
+    dx+=len;
+  }
+}
+function logEnd(p:Pixels,x:number,y:number,size:number){
+  const {oval,r}=p;
+  oval(ink,x,y,size+1,size+1);
+  oval(cedar,x,y,size,size);
+  oval(oak,x-1,y-1,size-1,size-1);
+  r(mahogany,x-1,y,2);r(honey,x-1,y-size+1,2);
+}
+function porchWindow(p:Pixels,x:number,y:number){
+  const {r,bloom,oval}=p;
+  r(ink,x-19,y-19,39,39);r(cedar,x-17,y-18,35,34);r(honey,x-16,y-17,33);
+  for(const s of [-1,1]){
+    const u=s===-1?x-25:x+18;
+    r(ink,u-1,y-15,9,32);
+    r(sage,u,y-14,7,29);r(mint,u,y-14,1,29);
+    for(let j=0;j<6;j++)r(teal,u,y-12+j*5,7,2);
+    r(tin,u+3,y+11,2);
+  }
+  r(shadow,x-15,y-15,31,31);
+  for(let row=0;row<2;row++)for(let col=0;col<3;col++){
+    const u=x-14+col*10,v=y-14+row*15;
+    r(flame,u,v,8,13);r(sun,u+1,v+1,7,11);
+    r(row===0?'#fff5b4':cream,u+1,v+1,5,8);
+    r('#fffbd2',u+1,v+1,2,5);
+    r(oak,u-1,v+1,1,13);
+  }
+  for(const s of [-1,1]){
+    for(let j=0;j<27;j++)r(j%4===0?red:'#83322e',x+s*14-(s>0?Math.abs(14-j)>>1:0),y-13+j,1+(Math.abs(14-j)>>1));
+    r(honey,x+s*14-2,y,4,2);
+  }
+  r(ink,x-21,y+15,43,5);r(cedar,x-21,y+15,43,2);
+  snowcap(p,x-21,y+12,43,2);snowcap(p,x-20,y-20,41,2);
+  oval(rust,x+4,y+11,3,2);r(mahogany,x+4,y+5,1,7);
+  r(sage,x+2,y+5,2,3);r(sage,x+5,y+4,2,3);
+  bloom(x,y,32,'#ffb53146');
+}
+function roof(p:Pixels){
+  const {r,poly,dice,oval,line,bloom}=p;
+  // Snow-covered far slope and raised standing seams.
+  poly(ink,[0,-144],[21,-163],[116,-94],[93,-63],[-93,-63]);
+  poly(blue,[0,-142],[21,-161],[115,-96],[92,-70]);
+  poly(powder,[0,-142],[21,-161],[114,-98],[90,-76]);
+  for(let i=0;i<88;i++){
+    const u=7+i,v=-143+Math.round(.76*i);
+    const drift=Math.round(4+Math.sin(i*.18)*2+Math.cos(i*.33));
+    line(ice,u-2,v+2,u+drift,v-drift,2);
+    line(snow,u+14-drift,v-14+drift,u+14,v-14,2);
+    if(!dice(4))r('#f3f9f9',u+8,v-10,3+dice(4));
+    if(!dice(7))r('#c1dce7',u+6,v-8,3);
+  }
+  snowcap(p,16,-161,12,4);
+  // Stone chimney with a frost rim around the dark flue.
+  r(ink,48,-161,22,44);r('#635568',49,-159,19,40);
+  for(let j=0;j<7;j++)for(let i=0;i<2;i++){
+    const u=50+i*9,v=-158+j*5;
+    r([rust,'#8e5649','#b5664d'][dice(3)],u,v,8,4);
+    r('#d89563',u,v,7);
+    r('#512d3f',u+6,v+1,2,3);
+  }
+  r(ink,46,-163,26,6);r(slate,46,-162,26,3);
+  r(ink,52,-168,14,6);r(steel,54,-168,2,5);snowcap(p,45,-165,28,2);
+  snowcap(p,48,-126,24,3);
+
+  // The gable is assembled from short boards, then framed with carved beams.
+  poly(ink,[-95,-65],[0,-143],[96,-65],[85,-60],[-84,-60]);
+  for(let i=0;i<11;i++){
+    const half=7+i*7,y=-133+i*6;
+    r(mahogany,-half,y,half*2,6);r(i%2?rust:'#763437',-half,y,half*2,5);
+    for(let j=0;j<i+1;j++)r(cedar,dice(half*2-5)-half,y+1+dice(3),4);
+  }
+  for(const side of [-1,1]){
+    line(ink,side*52,-68,side*22,-107,5);
+    line(cedar,side*52,-69,side*22,-108,2);
+    line(ink,side*21,-94,side*21,-70,5);
+    line(oak,side*21-1,-94,side*21-1,-69);
+    line(ink,side*87,-67,0,-134,6);
+    line(oak,side*87,-67,0,-134,2);
+    for(let i=1;i<=88;i++){
+      const u=i*side,v=-142+Math.round(i*.77);
+      const dip=Math.round(1.6*Math.sin(i*.27)+1.2*Math.sin(i*.53+side));
+      const d=10+dip;
+      r(slate,u,v,1,d+4);r(ice,u,v-1,1,d+2);
+      r(powder,u,v-2,1,d+1);r(snow,u,v-3,1,5+dip);
+      if(!dice(6))r('#f4fbff',u,v+4,2);
+      if(!dice(8)){
+        const len=dice(9)+3;
+        r(blue,u,v+d,2,len);r(powder,u,v+d+1,1,len-2);
+      }
+    }
+    snowcap(p,side*87-6,-77,14,8);
+  }
+  snowcap(p,-8,-145,18,9);
+  r(ink,-86,-70,173,8);r(cedar,-85,-68,171,3);r(oak,-81,-68,163);
+  for(let j=-75;j<=75;j+=10){
+    r(shadow,j,-67,4,3);r(honey,j+1,-67,2,2);
+  }
+  oval(ink,0,-100,18,18);oval(cedar,0,-101,16,16);
+  oval(honey,0,-101,15,15);oval(shadow,0,-100,14,14);
+  oval(flame,0,-100,12,12);oval(sun,0,-101,11,11);oval(cream,-1,-104,9,7);
+  r(mahogany,-1,-114,3,28);r(mahogany,-13,-101,27,3);
+  r(cream,-1,-113,1,24);r(oak,-11,-100,23);
+  r(ink,-18,-87,37,5);snowcap(p,-18,-89,37,2);
+  bloom(0,-100,28,'#ffb91b50');
+}
+function exterior(p:Pixels){
+  const {r,line,oval,poly,dice,bloom}=p;
+  oval('#23365355',5,0,105,14);oval('#31365475',0,2,89,9);
+  poly(ink,[79,-64],[104,-88],[104,-23],[79,3]);
+  for(let j=0;j<10;j++){
+    const v=-62+j*6;
+    line('#522936',79,v,101,v-21,6);
+    line('#864338',80,v-2,101,v-23,2);
+  }
+  r(ink,-82,-70,164,72);planks(p,-80,-66,160,9,7);
+  r(shadow,-82,-10,164,12);
+  for(let i=0;i<15;i++){
+    const x=-81+i*11;
+    r(slate,x,-8,10,8);r('#847e81',x,-8,8,5);r(ice,x,-8,6,2);
+    r('#665966',x+2,-4,4);
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<8;i++)logEnd(p,79*s+(i%2)*s,-61+i*7,3);
+    porchWindow(p,s*51,-38);
+  }
+  roof(p);
+  // Recessed entrance, iron straps and a wreath of spruce.
+  r(ink,-23,-58,47,58);r('#4c2530',-20,-55,41,52);
+  for(let i=0;i<6;i++){
+    const u=-17+i*6;
+    r(i%2?rust:'#84412e',u,-52,5,50);r(cedar,u,-52,1,49);
+    for(let j=0;j<3;j++)r('#5e3030',u+2,-46+dice(33),1,3);
+  }
+  for(let i=0;i<3;i++){r(ink,-12+i*9,-48,8,11);r(sun,-11+i*9,-47,6,8);r(cream,-10+i*9,-46,3,6)}
+  for(const y of [-34,-11]){
+    r(ink,-17,y,12,3);r(steel,-16,y,10);r(tin,-14,y+1);
+  }
+  for(let i=0;i<28;i++){
+    const a=i/28*Math.PI*2,x=Math.cos(a)*7,y=-30+Math.sin(a)*8;
+    oval(i%2?'#203c3b':'#365940',x,y,3,2);
+    r(i%4?mint:scarlet,x-1,y-2,2,2);
+  }
+  r(red,-4,-38,9,4);r(scarlet,-3,-38,6,2);r(scarlet,1,-35,2,3);
+  r(ink,12,-25,4,10);oval(oak,13,-21,2,2);r(cream,12,-22,2);
+  for(const s of [-1,1]){
+    const x=s*24;
+    r(ink,x-3,-59,7,58);r(cedar,x-2,-57,5,54);r(oak,x-2,-54,1,48);
+    r(steel,x-3,-10,7,3);r('#b7b0a1',x-2,-10,2);
+    line(shadow,x,-47,x+s*9,-59,4);line(oak,x-1,-47,x+s*9,-59);
+  }
+  r(ink,-35,-64,71,7);r(cedar,-33,-62,67,3);snowcap(p,-35,-68,71,4);
+  for(let i=0;i<3;i++){
+    const x=-24-i*3,y=-3+i*5,w=1-2*x;
+    r(ink,x,y,w,6);r(cedar,x+1,y,w-2,4);r(oak,x+1,y,w-2,2);r(honey,x+2,y,9);
+    for(let j=0;j<5;j++)r(rust,x+2+dice(w-8),y+2,4);
+    for(const s of [-1,1])snowcap(p,s*(19+i*3)-5,y,9,1);
+  }
+  for(const s of [-1,1]){
+    oval(blue,s*60,2,28,5);oval(ice,s*61,0,28,6);
+    oval(powder,s*58,-2,25,5);oval(snow,s*59,-5,18,3);
+    for(let j=0;j<9;j++)r(ice,s*(44+dice(32)),dice(4),dice(4)+1);
+  }
+  for(let row=0;row<3;row++)for(let i=0;i<4-row;i++)logEnd(p,-82+i*8+row*4,4-row*6,3);
+  snowcap(p,-81,-13,23,3);
+  bloom(0,-44,27,'#f99e322b');
+}
+function diamond(p:Pixels,x:number,y:number,d:number,color:string){
+  for(let i=-d;i<=d;i++){
+    const w=d-Math.abs(i);
+    p.r(color,x-w,y+i,2*w+1);
+  }
+}
+
+function windowInside(p:Pixels){
+  const {r,line,oval,dice,bloom}=p;
+  r(ink,21,-131,50,45);r(rust,22,-130,48,42);
+  r(oak,23,-129,45,2);r('#203957',25,-126,42,37);
+  r('#487193',25,-122,42,31);r('#7199b3',25,-113,42,20);
+  oval(cream,54,-118,5,5);oval('#45658b',56,-120,4,4);
+  p.poly(ice,[25,-105],[36,-116],[43,-109],[48,-114],[66,-104],[66,-92],[25,-92]);
+  for(let i=0;i<8;i++){
+    const u=28+dice(35),v=-99-dice(12);
+    for(let j=0;j<4;j++){
+      r(j%2?teal:'#34516b',u-j,v+j*3,2*j+1,7);
+      r(powder,u-j,v+j*3,2+j,1);
+    }
+  }
+  r(ice,25,-95,42,4);r(powder,25,-95,23,2);
+  for(let i=0;i<23;i++)r(snow,26+dice(39),-124+dice(27));
+  for(const u of [38,52]){r(mahogany,u,-127,3,36);r(oak,u,-126,1,35)}
+  r(mahogany,24,-110,44,3);r(cedar,24,-108,44);
+  for(const s of [-1,1]){
+    for(let i=0;i<36;i++){
+      const len=4+Math.abs(i-25)*.37;
+      const x=s===-1?22:70-len;
+      r(red,x,-126+i,len);r(scarlet,x+1,-126+i,1);
+      r('#6f2d3e',x+3,-126+i,1);
+    }
+    const a=46+s*22;
+    r(honey,a-3,-103,7,2);r(oak,a,-101,1,4);
+  }
+  r(ink,19,-130,54,4);r(honey,19,-129,54);
+  r(ink,20,-90,53,5);r(cedar,21,-90,51,2);r(honey,21,-90,38);
+  bloom(47,-111,29,'#80cfff2b');
+}
+function jug(p:Pixels,x:number,y:number,color:string){
+  p.r(ink,x-3,y-5,7,6);p.r(color,x-2,y-5,5,5);
+  p.r(cream,x-2,y-5,1,3);p.r(tin,x-1,y-7,3,2);
+  p.r(color,x+3,y-4,2,3);
+}
+function interior(p:Pixels){
+  const {r,line,dice,oval,bloom}=p;
+  r('#1a1725bd',-87,-139,175,149);r(ink,-85,-141,171,147);
+  // Tongue-and-groove flooring with staggered end joints and nail heads.
+  for(let j=0;j<10;j++){
+    const y=-82+j*8;
+    for(let x=-80;x<80;){
+      const w=Math.min(80-x,23+dice(32));
+      r('#642f32',x,y,w,8);
+      r(['#884134','#975035','#a35736','#a25b3c'][dice(4)],x,y,w-1,7);
+      r('#c07a48',x+1,y,Math.max(1,w-2));
+      if(w>12){
+        for(let i=0;i<5;i++)r(i%2?'#49202c55':'#fdb97455',x+dice(w-8),y+1+dice(5),3+dice(5));
+        r(shadow,x+2,y+2);r(shadow,x+w-3,y+5);
+      }
+      x+=w;
+    }
+  }
+  planks(p,-81,-136,162,9,6,true);
+  r('#2c1729a8',-81,-136,162,5);r('#30172b7b',-81,-87,162,10);
+  // Stone stove surround and overhead beam.
+  r(shadow,-34,-133,30,51);
+  for(let j=0;j<10;j++)for(let i=0;i<3;i++){
+    const x=-33+i*9,y=-132+j*5;
+    r([steel,'#82635e','#79524e'][dice(3)],x,y,8,4);
+    r('#b8916b',x,y,7);
+    r('#45313a',x+6,y+3,2);
+  }
+  for(const x of [-80,-40,-4,73]){
+    r(shadow,x,-138,7,59);r(rust,x+1,-135,4,52);r(oak,x+1,-134,1,50);
+    r(ink,x,-88,7,3);r(honey,x+1,-87);
+  }
+  r(ink,-86,-142,172,10);r(mahogany,-84,-140,168,6);
+  r(cedar,-83,-140,165,3);r(honey,-82,-140,159);
+  for(const side of [-1,1]){
+    const x=side*81;
+    r(ink,x-4,-138,9,142);r(rust,x-3,-137,6,137);
+    r(cedar,x-2,-136,4,136);r(oak,x-2,-136,1,134);
+    for(let y=-127;y<0;y+=13){
+      r(mahogany,x-3,y,6,3);r(oak,x-2,y,4);
+    }
+    line(shadow,x,-111,x-side*21,-132,5);line(cedar,x,-112,x-side*20,-132,3);
+    logEnd(p,x,-136,5);
+  }
+  windowInside(p);
+  // Shelf of enamel mugs, a clock and a hand-drawn chart of the ridge.
+  r(ink,-75,-127,28,21);r(oak,-74,-126,26,19);r('#e8c486',-72,-124,22,15);
+  for(let i=0;i<20;i++){
+    const y=-116+Math.round(Math.sin(i*.56)*3);
+    r('#876643',-71+i,y,1,2);r('#c39460',-71+i,y+2,1,3);
+  }
+  line(red,-69,-113,-57,-122);r(red,-60,-122,5);r(red,-57,-123,1,4);
+  r(ink,-77,-101,35,4);r(oak,-76,-101,33);
+  for(let i=0;i<4;i++)jug(p,-72+8*i,-102,[mint,teal,scarlet,sage][i]);
+  oval(shadow,12,-118,8,9);oval(oak,12,-119,7,7);oval(cream,12,-119,5,5);
+  line(ink,12,-119,12,-123);line(ink,12,-119,15,-117);r(mahogany,11,-110,2,8);oval(honey,12,-102,2,2);
+  // Woven kilim.
+  r(shadow,-33,-56,73,43);
+  for(let y=-55;y<-14;y+=2)r('#efba87',-35,y,77);
+  r(ink,-32,-56,71,42);r(red,-31,-55,69,40);r(honey,-29,-53,65,36);
+  r(teal,-28,-52,63,34);r('#26535b',-26,-50,59,30);
+  for(let j=0;j<3;j++){
+    const u=-17+j*20;
+    diamond(p,u,-35,11,ink);diamond(p,u,-35,10,oak);diamond(p,u,-35,8,red);
+    diamond(p,u,-35,5,scarlet);diamond(p,u,-35,4,honey);diamond(p,u,-35,2,teal);
+  }
+  for(const y of [-49,-21])for(let x=-25;x<34;x+=5){
+    diamond(p,x,y,1,cream);r(sage,x+2,y,2);
+  }
+  for(let i=0;i<38;i++)r('#f3c99535',dice(56)-26,dice(32)-50,1+dice(4));
+  for(const [x,y,w,h] of [[-56,-31,22,29],[-56,-59,21,12],[37,-61,34,11],[65,-27,12,16],[42,-20,11,8],[-34,-7,15,6]]){
+    oval('#25172980',x,y,w,h);
+  }
+  r('#4d3037',-35,-73,34,23);r('#856357',-34,-71,32,19);
+  for(let i=0;i<3;i++)r('#453442',-34+i*11,-71,1,20);
+  bloom(-19,-56,57,'#ff912354');bloom(23,-69,46,'#ffc55446');
+}
+function bed(p:Pixels){
+  const {r,dice,oval}=p;
+  r(ink,-18,-35,37,61);r(rust,-16,-34,33,57);
+  r(cedar,-16,-34,33,5);r(oak,-14,-34,29);
+  for(const x of [-17,16]){
+    r(ink,x-1,-38,4,65);r(cedar,x,-36,2,61);r(oak,x,-34,1,57);
+    oval(shadow,x,-37,3,3);r(honey,x-1,-39,3,2);
+  }
+  r('#c79475',-15,-26,31,45);r('#f0d7b1',-14,-26,29,39);
+  r('#b28169',-13,-26,26,12);r('#fff1cf',-11,-27,23,11);
+  r('#ebc899',-10,-18,21,2);r('#ddad88',-6,-24,8);
+  r(teal,-16,-15,33,36);
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+    const x=-16+i*8,y=-14+j*8,odd=(i+j)%2;
+    r(odd?red:'#38586b',x,y,8,8);
+    diamond(p,x+4,y+4,3,odd?scarlet:sage);
+    diamond(p,x+4,y+4,1,odd?cream:ice);
+    r('#27153765',x+1,y+7,7);
+    r('#fff8d156',x+3,y,4);
+  }
+  r('#29404e',-17,-14,35,5);r('#638b84',-17,-15,35,4);r(mint,-16,-15,33);
+  for(let i=0;i<28;i++)r('#ffe8bc90',-15+dice(28),-15+dice(3));
+  r(shadow,-19,18,39,7);r(cedar,-18,18,37,4);r(oak,-17,18,35);
+  for(const x of [-17,16])logEnd(p,x,19,3);
+}
+function stove(p:Pixels){
+  const {r,oval,bloom}=p;
+  r(ink,-5,-69,10,47);r(steel,-4,-68,7,44);r('#9a8781',-3,-68,2,43);
+  for(const y of [-58,-39]){r(metal,-6,y,12,4);r(tin,-5,y,9)}
+  r(ink,-14,-30,29,35);r(metal,-13,-29,27,32);r(steel,-12,-28,25,28);
+  r(metal,-11,-24,23,24);r(ink,-16,-31,33,5);r(tin,-14,-30,28);
+  for(const x of [-12,9]){r(ink,x,3,4,5);r(tin,x,4)}
+  r(oak,-9,-18,19,11);r(ink,-8,-17,17,9);r('#a82d22',-7,-16,15,7);
+  r(flame,-6,-14,13,5);r(sun,-5,-12,11,3);r(honey,11,-16,3,3);
+  r('#b3734c',-9,-5,19,4);r(ink,-8,-4,17,2);r(honey,-2,-4,4);
+  for(const x of [-12,11])r('#fdab59',x,-25,2,19);
+  // Copper kettle and enamel cup.
+  oval(ink,-6,-41,5,5);oval('#87635b',-6,-41,3,4);
+  oval(ink,-6,-35,7,5);oval(cedar,-6,-35,6,4);r(oak,-10,-37,3,5);
+  r(ink,-10,-41,9,2);r(honey,-7,-43,3,2);r(oak,-14,-39,4,3);
+  jug(p,9,-32,mint);bloom(1,-13,28,'#ff87254d');
+}
+function desk(p:Pixels){
+  const {r,line,dice,oval,bloom}=p;
+  for(const x of [-25,22]){
+    r(ink,x,-18,5,28);r(cedar,x+1,-16,3,24);r(honey,x+1,-13,1,18);
+  }
+  r(ink,-27,-21,55,18);r(mahogany,-26,-20,53,15);
+  for(const x of [-24,1]){
+    r(rust,x,-15,23,9);r(cedar,x,-15,23,2);
+    r(shadow,x+8,-12,7,3);r(honey,x+9,-12,5,1);
+  }
+  r(ink,-29,-33,59,15);planks(p,-28,-33,57,3,5,true);
+  r(ink,-30,-19,61,4);r(oak,-29,-19,59,2);r(honey,-28,-19,31);
+  // Lit reading lamp, open journal, brass inkpot and feather.
+  r(ink,-25,-26,11,3);r(oak,-24,-27,9,2);r(honey,-21,-46,3,20);
+  r(shadow,-27,-44,15,9);r(sun,-26,-43,13,7);r(cream,-25,-42,10,5);
+  r(shadow,-24,-46,9,2);r(honey,-23,-46,6);bloom(-20,-39,26,'#ffb6479c');
+  r(shadow,-13,-35,31,16);r(red,-12,-34,29,14);
+  for(const x of [-11,3]){
+    r('#e9b473',x,-34,13,13);r('#ffe8b0',x,-35,12,12);
+    r('#fff5cc',x,-35,12,2);
+    for(let i=0;i<4;i++)r('#946451',x+2,-32+i*2,4+dice(6));
+  }
+  r(mahogany,1,-34,2,13);r(scarlet,3,-23,2,6);r(honey,3,-19,2);
+  oval(ink,23,-25,4,4);r(steel,21,-27,4,4);r(honey,21,-30,4,2);
+  line(cream,23,-29,29,-43);line(powder,26,-35,29,-42,3);
+  r(honey,26,-40,1,4);
+}
+function details(p:Pixels,layer:FurnitureLayer){
+  const {r,oval,line,dice}=p;
+  if(layer==='woodbox'){
+    r(ink,-16,-16,32,24);r(mahogany,-15,-15,30,22);
+    for(let j=0;j<3;j++)for(let i=0;i<4;i++)logEnd(p,-11+i*7,-5-j*6+dice(3),3);
+    r(shadow,-16,-6,32,11);r(cedar,-15,-5,30,5);r(oak,-14,-5,26,2);
+    for(const x of [-13,9]){r(metal,x,-7,4,13);r(tin,x+1,-4);r(tin,x+1,3)}
+  }else if(layer==='cupboard'){
+    r(ink,-12,-49,24,61);r(rust,-11,-48,22,57);r(shadow,-9,-45,18,42);
+    r(oak,-14,-50,28,2);r(cedar,-13,-48,26,2);
+    for(const y of [-32,-19,-6]){r(mahogany,-10,y,20,4);r(oak,-10,y,19,1)}
+    jug(p,-5,-33,sage);jug(p,4,-33,red);
+    for(let i=0;i<5;i++){
+      const u=-8+i*3;
+      r([cedar,teal,scarlet,sage,oak][i],u,-27-dice(3),3,8);r(honey,u,-25,2);
+    }
+    for(let j=0;j<3;j++)r(j%2?mint:ice,-7,-9-j*3,14,2);
+    r(cedar,-9,-1,18,8);r(honey,-3,1,6,2);
+    r(red,-5,-55,9,5);
+    for(let i=0;i<5;i++)line(sage,0,-55,i*4-7,-59+dice(4),2);
+  }else if(layer==='chair'){
+    for(const x of [-9,6]){
+      r(ink,x,-32,4,43);r(cedar,x+1,-31,2,40);
+      r(honey,x+1,-31,1,15);
+    }
+    r(ink,-11,-32,23,7);r(oak,-10,-31,21,3);
+    for(const x of [-4,0,4])r(mahogany,x,-25,2,13);
+    r(ink,-11,-16,23,14);r(rust,-10,-14,21,11);
+    r(red,-9,-16,19,9);r(scarlet,-8,-16,17,5);
+    r(honey,-8,-15,16);r(oak,-9,-6,19,2);
+  }else{
+    for(const x of [-12,11]){r(ink,x,-48,4,51);r(cedar,x+1,-45,2,46)}
+    r(ink,-15,-50,31,6);r(oak,-14,-49,29,3);
+    for(const [x,a,b] of [[-8,teal,sage],[6,red,scarlet]] as const){
+      r(ink,x-1,-47,2,7);
+      r(ink,x-6,-40,13,22);r(a,x-6,-39,13,20);
+      r(a,x-4,-35,9,26);r(b,x-3,-39,5,27);
+      r(cream,x-4,-41,8,4);r(shadow,x,-32,1,21);
+      r(honey,x+1,-28);r(honey,x+1,-23);
+      r(b,x-6,-38,2,16);r(cream,x-6,-21,3,2);
+    }
+    for(const x of [-7,5]){oval(shadow,x,0,5,3);r(rust,x-3,-8,6,8);r(oak,x-3,-9,6,2)}
+  }
+}
+function threshold(p:Pixels){
+  const {r}=p;
+  for(const x of [-84,21]){
+    r(ink,x,-9,63,18);r(mahogany,x+1,-7,61,13);r(cedar,x+1,-7,61,6);
+    r(oak,x+1,-7,61,2);r('#e39a60',x+1,-7,29);
+    logEnd(p,x+2,-4,4);logEnd(p,x+60,-4,4);
+  }
+  r(ink,-23,-3,46,16);r(cedar,-22,-2,44,12);
+  for(const y of [-2,3,8]){r(oak,-21,y,42,2);r(mahogany,-22,y+3,44)}
+  snowcap(p,-23,9,8,1);snowcap(p,15,9,8,1);
+}
+const painted=new Map<ShelterLayer,Pixels>();
+export function drawShelterLayer(c:CanvasRenderingContext2D,layer:ShelterLayer){
+  let picture=painted.get(layer);
+  if(!picture){
+    const [x,y,w,h]=shelterSprites[layer];
+    picture=pixels(w/2,h/2,-x/2,-y/2,125+layer.charCodeAt(1)*61);
+    if(layer==='exterior')exterior(picture);
+    else if(layer==='floor')interior(picture);
+    else if(layer==='front')threshold(picture);
+    else if(layer==='bed')bed(picture);
+    else if(layer==='stove')stove(picture);
+    else if(layer==='desk')desk(picture);
+    else details(picture,layer);
+    painted.set(layer,picture);
+  }
+  picture.draw(c);
 }

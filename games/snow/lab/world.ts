@@ -7,7 +7,7 @@ import {depth,Reef,Ripples,shore,swash,swell} from './tide';
 
 
 export type Placement=XY & {kind:PropKind;r:number;scale:number;variant:number};
-export type PropKind='fir'|'palm'|'stone'|'green'|'parasol'|'towel'|'cooler'|'lamp'|'stump'|'board'|'crate'|'fence';
+export type PropKind='fir'|'palm'|'stone'|'green'|'parasol'|'towel'|'cooler'|'stump'|'board';
 export type Limb={height:number;x:number;stiffness:number;sign:number;phase:number;offset:number;speed:number;snow:number;depth:number};
 export type Prop=XY & {kind:PropKind;variant:number;scale:number;r:number;limbs:Limb[];hp:number;fall:number;fallDir:number;bend:number;speed:number;phase:number};
 type Particle=XY & {z:number;vx:number;vy:number;vz:number;kind:string;life:number;age:number;seed:number};
@@ -53,7 +53,7 @@ export class World{
             phase:rngFir()*TAU,offset:0,speed:0,snow:.85+.15*rngFir(),stiffness:shape.stiffness});
         }
       }
-      const hp=kind==='fir'?(variant<9?6:4):kind==='crate'?2:kind==='fence'?2:kind==='lamp'?3:Infinity;
+      const hp=kind==='fir'?(variant<9?6:4):Infinity;
       this.objects.push({kind,x,y,r:r*scale,scale,variant,bend:0,speed:0,phase:R()*TAU,limbs,hp,fall:0,fallDir:1});
     };
     if(winter){
@@ -159,7 +159,7 @@ export class World{
       }else keys=input();
     }
     const t=this.time;
-    this.wind=.46+.23*sin(t*.71)+.14*sin(t*1.41)+.09*sin(t*3);
+    if(!this.winter)this.wind=.46+.23*sin(t*.71)+.14*sin(t*1.41)+.09*sin(t*3);
     const ox=this.x,oy=this.y;
     const length=hypot(keys.x,keys.y),dx=keys.x/max(1,length),dy=keys.y/max(1,length);
     this.water=this.winter?0:depth(ox,oy,t);

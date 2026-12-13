@@ -82,7 +82,7 @@ export class SnowSkiDetails {
     c.scale(fit,fit);
     c.translate(-view.x,-view.y);
     const {x,y}=SKIS,py=projectAdventureY(y)-engine.field.height(x,y);
-    if(engine.skisByCabin&&front===(y>engine.player.y)&&inView(x,py,view,90)){
+    if(!engine.inside&&engine.skisByCabin&&front===(y>engine.player.y)&&inView(x,py,view,90)){
       this.gear(c,x,py,-.28,true,engine.chapter==='equip'?0:1-engine.cleaningSkis);
       const clean=engine.cleaningSkis;
       if(clean>.03&&clean<1){
@@ -91,22 +91,6 @@ export class SnowSkiDetails {
           const t=(clean*2.7+i*.17)%1,s=Math.sin(i*12.7),d=Math.cos(i*13.8);
           c.fillRect(px(x+s*(13+t*44)),px(py-40+t*t*52+d*(t*20+7)),t<.75?4:2,2);
         }
-      }
-    }
-    const crest=projectAdventureY(SKI_START.y);
-    if(engine.stage==='free'&&inView(SKI_START.x,crest,view,130)){
-      for(const side of [-1,1]){
-        const endX=SKI_START.x+side*57,worldY=SKI_START.y+side*6;
-        if(front!==(worldY>engine.player.y))continue;
-        const top=px(projectAdventureY(worldY)-engine.field.height(endX,worldY));
-        const left=px(endX);
-        c.fillStyle='#7d92a054';c.fillRect(left-8,top-5,28,5);
-        c.fillStyle='#60514e';c.fillRect(left-3,top-65,6,65);
-        c.fillStyle='#c39870';c.fillRect(left-2,top-64,2,57);
-        c.fillStyle='#943e47';c.fillRect(left+2,top-62,28,15);
-        c.fillStyle='#cc6456';c.fillRect(left+3,top-61,27,5);
-        c.fillStyle='#e5c8a0';c.fillRect(left+5,top-55,14,2);
-        c.fillStyle='#e8f1ef';c.fillRect(left-4,top-66,8,2);
       }
     }
     const fall=run?.spill,parked=run?.parked;

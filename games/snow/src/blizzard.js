@@ -80,7 +80,7 @@ export class BlizzardPainter {
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
       return seed/4294967296;
     };
-    this.particles=Array.from({length:900},()=>({
+    this.particles=Array.from({length:1280},()=>({
       u:random(),v:random(),x:0,y:0,vx:0,vy:0,
       speed:.58+random()*.84,wave:random()*Math.PI*2,
     }));
@@ -126,8 +126,8 @@ export class BlizzardPainter {
     if(engine.inside){
       c.beginPath();
       c.rect(0,0,w,h);
-      const top=projectAdventureY(this.hut.y-this.hut.d)-CABIN_WALL_HEIGHT-y;
-      c.rect(this.hut.x-this.hut.w/2-x-2,top,this.hut.w+4,projectAdventureY(this.hut.d)+CABIN_WALL_HEIGHT+8);
+      const top=projectAdventureY(this.hut.y-this.hut.d)-CABIN_WALL_HEIGHT-y-16;
+      c.rect(this.hut.x-this.hut.w/2-x-12,top,this.hut.w+24,projectAdventureY(this.hut.d)+CABIN_WALL_HEIGHT+34);
       c.clip('evenodd');
     }
     const palette=this.palettes[Math.round(air.darkness*8)];
@@ -139,6 +139,11 @@ export class BlizzardPainter {
       palette.ribbon??=fogTexture(palette.ribbonColour,false);
       this.drawSpindrift(c,engine.field,view,air,time,palette.ribbon);
     }
+    if(engine.inside){
+      c.globalAlpha=.54;
+      c.fillStyle='#19273e';
+      c.fillRect(0,0,w,h);
+    }
     c.restore();
     this.previousView=view;
     this.lastDrawCost=performance.now()-now;
@@ -146,11 +151,13 @@ export class BlizzardPainter {
 
   paintFog(c,view,engine,palette,air) {
     const {x,y,w,h}=view,{storm,wind,whiteout=0}=air;
-    c.globalAlpha=.012+storm*(.075+.28*wind.strength*wind.strength);
+    const distance=Math.hypot(engine.player.x-this.hut.x,engine.player.y-this.hut.y);
+    const yard=engine.inside?0:Math.min(1,Math.max(0,(480-distance)/250));
+    c.globalAlpha=.012+storm*(.043+.15*wind.strength*wind.strength);
     c.fillStyle=palette.tint;
     c.fillRect(0,0,w,h);
     if(whiteout>.01){
-      c.globalAlpha=whiteout*.30;
+      c.globalAlpha=whiteout*.20*(1-.5*yard);
       c.fillStyle='#d3e2ed';
       c.fillRect(0,0,w,h);
     }
@@ -159,12 +166,12 @@ export class BlizzardPainter {
     // opacity steadily, leaving foreground silhouettes legible in a gust.
     const cx=Math.max(.24*w,Math.min(.76*w,engine.player.x-x));
     const cy=Math.max(.26*h,Math.min(.78*h,projectAdventureY(engine.player.y)-y-14));
-    c.globalAlpha=storm*(.64+.32*wind.strength);
+    c.globalAlpha=storm*(.56+.31*wind.strength)*(1-yard*.39);
     palette.halo??=fogTexture(palette.haloColour,true);
     c.drawImage(palette.halo,cx-w,cy-h*.86,w*2,h*1.72);
     if(whiteout>.01){
       this.whiteoutHalo??=fogTexture('216,231,241',true,true);
-      c.globalAlpha=whiteout*.91;
+      c.globalAlpha=whiteout*.75*(1-yard*.64);
       c.drawImage(this.whiteoutHalo,cx-w,cy-h,w*2,h*2);
     }
 
@@ -173,7 +180,7 @@ export class BlizzardPainter {
     palette.ribbon??=fogTexture(palette.ribbonColour,false);
     const spacing=this.reduced?215:143,period=1024,now=engine.time;
     const firstLane=Math.floor((y-112)/spacing),lastLane=Math.ceil((y+h+30)/spacing);
-    const density=storm*(.35+.63*wind.strength)*(1+whiteout*.39);
+    const density=storm*(.35+.63*wind.strength)*(1+whiteout*.39)*(1-.26*yard);
     for(let i=firstLane;i<=lastLane;i++){
       const seed=Math.imul(i+12047,19549663)>>>0;
       const span=610+seed%258;
@@ -187,21 +194,22 @@ export class BlizzardPainter {
         if(left+span>x)c.drawImage(palette.ribbon,left-x,top,span,112+seed%84);
       }
     }
-    const distance=Math.hypot(engine.player.x-this.hut.x,engine.player.y-this.hut.y);
-    if(whiteout>.1&&distance<255){
+    if(yard>0){
       this.beacon??=beaconTexture();
-      const bright=whiteout*(1-distance/255);
-      c.globalAlpha=bright*.66;
-      const front=projectAdventureY(this.hut.y)-y-78;
-      c.drawImage(this.beacon,this.hut.x-x-121,front,76,45);
-      c.drawImage(this.beacon,this.hut.x-x+40,front,76,45);
+      const front=projectAdventureY(this.hut.y)-y,center=this.hut.x-x;
+      c.globalAlpha=yard*storm*(.74+.05*Math.sin(now*3));
+      for(const s of [-1,1]){
+        c.drawImage(this.beacon,center+s*102-61,front-128,122,104);
+        c.drawImage(this.beacon,center+s*165-42,front-82,84,84);
+      }
+      c.drawImage(this.beacon,center-40,front-240,80,80);
     }
   }
 
   paintFlakes(c,view,previous,air,time,dt,reset,skiX,skiY) {
     const {x,y,w,h}=view,{storm,night,wind,whiteout=0}=air;
     const target=this.budget.count(w*h,storm,whiteout);
-    const count=Math.floor(target*(.80+.20*(1-storm+wind.strength)));
+    const count=Math.min(this.particles.length,Math.floor(target*(1.09+.32*(1-storm+wind.strength))));
     const step=Math.min(1,dt*4.8);
     const breeze=1-storm;
     const widthScale=reset?1:w/previous.w,heightScale=reset?1:h/previous.h;
@@ -211,9 +219,11 @@ export class BlizzardPainter {
     for(let layer=0;layer<layers.length;layer++){
       const profile=layers[layer];
       const {perspective}=profile;
-      const trail=((this.reduced?.008:.023)+layer*.008+whiteout*.005)*storm;
-      const fallTrail=trail+.017*breeze;
+      const trail=((this.reduced?.004:.010)+layer*.003+whiteout*.0025)*storm;
+      const fallTrail=trail+.009*breeze;
       const rush=(layer+1)*(.008+layer*.005),flowX=skiX*rush,flowY=skiY*rush*depth;
+      const color=night&&whiteout<.46?profile.night:(storm>.32?profile.storm:profile.snow);
+      c.fillStyle=color;
       c.beginPath();
       for(let i=layer;i<count;i+=layers.length){
         const p=this.particles[i];
@@ -228,9 +238,14 @@ export class BlizzardPainter {
         }
         const worldX=x+p.x, worldY=(y+p.y+10)/depth;
         const lee=nearHut&&storm>.12&&layer!==0?shelterWind(worldX,worldY,this.hut,wind):1;
-        const swirl=Math.sin(time*(.95+p.speed)+p.wave+worldX*.006);
-        const desiredX=(wind.x*lee+swirl*(4+storm*(10+27*(1-lee))))*perspective*p.speed;
-        const desiredY=(15+layer*11+wind.y*lee+swirl*(4+storm*(8+20*(1-lee))))*p.speed;
+        // A shared moving air current makes neighbouring crystals turn
+        // together. The smaller eddies lift snow at the edge of a gust.
+        const current=Math.sin(worldY*.031+Math.sin(worldX*.011-time*1.7)*1.8+time*.73);
+        const lift=Math.cos(worldX*.018-time*3.2+worldY*.013);
+        const flutter=Math.sin(time*(1.7+p.speed)+p.wave+worldX*.006);
+        const desiredX=(wind.x*lee*(1+current*.22)+flutter*(6+storm*(14+27*(1-lee))))*perspective*p.speed;
+        const desiredY=(16+layer*11+wind.y*lee+flutter*(6+storm*(11+24*(1-lee)))+
+          lift*current*(17+wind.strength*57))*p.speed;
         p.vx+=(desiredX-p.vx)*step;
         p.vy+=(desiredY-p.vy)*step;
         p.x+=p.vx*dt;
@@ -238,14 +253,25 @@ export class BlizzardPainter {
         p.x-=Math.floor(p.x/w)*w;
         p.y-=Math.floor(p.y/h)*h;
         const px=Math.floor(p.x),py=Math.floor(p.y);
-        const streakX=Math.round(p.vx*trail-flowX);
-        const streakY=Math.round(p.vy*fallTrail-flowY);
-        c.moveTo(px,py);
-        c.lineTo(px+streakX,py+(streakX||streakY?streakY:1));
+        const length=.33+p.v*.86;
+        const streakX=Math.round((p.vx*trail-flowX)*length);
+        const streakY=Math.round((p.vy*fallTrail-flowY)*length);
+        const size=profile.width*(.75+p.u*.48);
+        const glint=Math.sin(p.wave+time*(1.9+p.u));
+        c.globalAlpha=profile.alpha*(.72+glint*.21);
+        if(layer===2&&i%7===2&&glint>-.56&&!this.reduced){
+          c.fillRect(px-2,py,6,2);
+          c.fillRect(px,py-2,2,6);
+          if(glint>.44)c.fillRect(px+2,py-1,1,1);
+        }else c.fillRect(px,py,size,size);
+        if(streakX||streakY){
+          c.moveTo(px+size*.5,py+size*.5);
+          c.lineTo(px-streakX,py-streakY);
+        }
       }
-      c.lineWidth=profile.width+storm*layer*.17;
-      c.globalAlpha=profile.alpha;
-      c.strokeStyle=night&&whiteout<.46?profile.night:(storm>.32?profile.storm:profile.snow);
+      c.lineWidth=profile.width*.72;
+      c.globalAlpha=profile.alpha*(.39+wind.strength*.17);
+      c.strokeStyle=color;
       c.stroke();
     }
     this.lastCount=count;
@@ -276,7 +302,18 @@ export class BlizzardPainter {
       c.globalAlpha=envelope*Math.min(.53,loose/88)*pressure*spindrift*this.budget.scale;
       c.drawImage(texture,theX-length*.4,theY-9,length,12+age*16);
       c.fillStyle='#f7f7f2';
-      c.fillRect(Math.round(theX),Math.round(theY),Math.ceil(5+11*age),1);
+      // Loose powder travels in little braids across the ground. The
+      // launch point and the amount that lifts depend on the snow grid.
+      const grains=this.reduced?3:this.budget.compact?6:11;
+      const packed=field.firmness(x,y);
+      const alpha=envelope*pressure*spindrift*(1-packed*.72)*this.budget.scale;
+      for(let k=0;k<grains;k++){
+        const phase=(hash%97)*.47+k*2.39+age*7;
+        const wx=theX+(k/grains-.5)*length*.72;
+        const wy=theY+Math.sin(phase)*(2+age*9)+Math.cos(phase*.4)*3;
+        c.globalAlpha=alpha*(.22+.33*Math.abs(Math.cos(phase)));
+        c.fillRect(Math.round(wx),Math.round(wy),1+(k%4===0?4:1),1+(k%5===0?1:0));
+      }
     }
   }
 }

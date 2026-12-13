@@ -1,26 +1,94 @@
-.snow-session #world{position:absolute;inset:0;pointer-events:auto}
-.snow-session [data-snow-scene]{pointer-events:none}
-.snow-session [data-snow-landscape][data-expedition=true] [data-snow-character]{display:none}
-.snow-session [data-snow-landscape][data-expedition=true] [data-snow-world]{filter:saturate(1.16) brightness(1.04)}
-.snow-session #hud{z-index:6;isolation:isolate;position:absolute}
-.snow-session #hud :is(#maps,#hints),.snow-session .snow-journey-menu button{border-radius:10px!important}
-.snow-session #hud #maps button{border-radius:6px!important}
-.snow-session #hud #touch :is(button,i){border-radius:50%!important}
-.snow-session #hud #health,.snow-session #hud #tools,.snow-session #hud #help,
-#hud[data-mode=story] :is(#hints,#touch),#hud[data-blocked=true] :is(#touch,#hints){display:none}
-.snow-session .snow-task{top:calc(max(14px,env(safe-area-inset-top)) + 68px);left:max(var(--gap),env(safe-area-inset-left));max-width:calc(100vw - 120px)}
-.snow-session .snow-journey-menu{top:max(var(--gap),env(safe-area-inset-top));right:max(var(--gap),env(safe-area-inset-right))}
-.snow-session .snow-journey-menu button{color:var(--cream);background:var(--nav);border:3px solid #101d2f;border-radius:10px;width:44px;height:44px;box-shadow:0 3px #0e1929}
-:root .snow-session .snow-hearts{top:calc(max(var(--gap),env(safe-area-inset-top)) + 56px);left:max(var(--gap),env(safe-area-inset-left));right:auto}
-:root .snow-session .snow-task{top:calc(max(var(--gap),env(safe-area-inset-top)) + 97px)}
-:root .snow-session .adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) .adventure-controls :is(.adventure-stick-wrap,.snow-jump-slot){display:none!important}
-:root .snow-session .adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) .snow-action-column{position:absolute;right:24px;bottom:75px}
-@media (max-width:620px),(max-height:490px){
-  .snow-session .snow-journey-menu button{width:37px;height:38px}
-  :root .snow-session .snow-hearts{top:calc(max(var(--gap),env(safe-area-inset-top)) + 48px)}
-  :root .snow-session .snow-task{top:calc(max(var(--gap),env(safe-area-inset-top)) + 86px)}
+.snow-settings .sheet{width:min(436px,100%);gap:14px}
+.sheet-heading,.snow-settings-controls label,.snow-settings-panel>label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sheet-heading .tool{width:40px;height:40px;min-height:40px}
+.sheet-heading h2{padding-left:4px}
+.sheet-heading h2 svg,.snow-task svg{color:var(--gold)}
+.snow-settings-panel,.snow-test-actions,.snow-settings-controls{display:grid;gap:10px}
+.snow-settings-panel{font-size:19px}
+.snow-settings-panel select{background:#152037;box-shadow:none;border:2px solid #5f7393;min-width:0;width:100%;padding-right:8px;font-size:18px}
+.snow-settings-controls select{width:132px}
+.snow-settings-controls label{min-height:42px}
+.snow-settings-controls input{appearance:none;min-width:54px;height:30px;margin:0;padding:2px;background:#151c33;border:2px solid var(--line);border-radius:0}
+.snow-settings-controls input::before{content:'';display:block;width:20px;height:100%;background:#a4b8c5;box-shadow:var(--edge)}
+.snow-settings-controls input:checked{border-color:var(--gold)}
+.snow-settings-controls input:checked::before{margin-left:auto;background:var(--gold)}
+.snow-task,.snow-control-lesson{
+ position:absolute;display:flex;align-items:center;gap:10px;
+ background:#222c46eb;color:var(--cream);border:3px solid var(--night);box-shadow:var(--edge);
+ clip-path:var(--cut);font-size:18px;line-height:1.15;padding:8px 13px 10px;
+ width:max-content;max-width:calc(100% - var(--left) - var(--right));pointer-events:none;
 }
-@media (pointer:coarse),(max-width:620px){
-  :root .snow-session .adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) .snow-action-column{right:12px;bottom:210px}
-  :root .snow-session .snow-control-lesson{bottom:206px}
+.snow-task{z-index:5;left:var(--left);top:calc(var(--top) + 56px)}
+.snow-task small{flex:none;color:var(--gold);font-size:16px}
+.snow-task .glyph{width:16px;height:16px}
+.snow-task[data-snow-done=true] .glyph{color:#8edcad}
+.snow-control-lesson{left:50%;transform:translateX(-50%);bottom:var(--bottom)}
+.snow-interact{
+ position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);
+ width:max-content;max-width:90vw;min-height:48px;pointer-events:auto;
+ padding:8px 18px 11px;gap:12px;
+}
+.snow-interact kbd{order:-1;background:var(--night);color:var(--cream);box-shadow:inset 0 -3px #0005;font-size:18px}
+.snow-interact progress{appearance:none;position:absolute;bottom:3px;left:6px;width:calc(100% - 12px);height:5px;border:none;background:#d38246}
+.snow-interact progress::-webkit-progress-bar{background:#d38246}
+.snow-interact progress::-webkit-progress-value{background:var(--night)}
+.snow-interact progress::-moz-progress-bar{background:var(--night)}
+.adventure-controls{position:absolute;inset:0;z-index:6;pointer-events:none}
+.adventure-controls[data-snow-cinematic=true],.adventure-stick-wrap,.snow-jump-slot{display:none}
+.journal-overlay{align-items:end;background:#19162745}
+.neighborhood-dialogue.sheet{width:min(616px,100%);padding:22px 26px;gap:14px}
+.neighborhood-dialogue h2{font-size:25px;color:var(--gold)}
+.neighborhood-dialogue p{color:#fff5da;font-size:20px}
+.neighborhood-dialogue button.primary{align-self:flex-end;font-size:19px;min-height:42px}
+.neighborhood-dialogue button.primary .glyph{width:16px;height:16px}
+@media(any-pointer:coarse){
+ .adventure-stick-wrap,.snow-jump-slot{display:flex;position:absolute;bottom:calc(var(--bottom) + 10px);pointer-events:auto}
+ .adventure-stick-wrap{left:var(--left)}
+ .adventure-stick{position:relative}
+ .snow-jump-slot{right:var(--right);gap:8px}
+ .snow-jump-slot .adventure-dodge{position:relative;display:grid;justify-items:center;align-content:center;gap:3px;width:70px;height:66px}
+ .adventure-dodge svg{width:30px;height:24px}
+ .adventure-dodge small{font-size:16px}
+ .adventure-dodge[aria-disabled=true]{opacity:.60}
+ .adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) :is(.adventure-stick-wrap,.snow-jump-slot){display:none}
+ .snow-interact{bottom:calc(var(--bottom) + 96px);right:var(--right);left:auto;max-width:calc(100vw - 150px);transform:none;padding:7px 12px 10px}
+ .adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) .snow-interact{bottom:calc(var(--bottom) + 198px);max-width:90vw}
+ .snow-control-lesson{bottom:calc(var(--bottom) + 136px);font-size:16px}
+ .adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) .snow-control-lesson{bottom:calc(var(--bottom) + 195px)}
+ .game-frame-rate{bottom:auto;left:auto;top:calc(var(--top) + 48px);right:var(--right)}
+}
+@media(max-width:520px),(max-height:430px){
+ .snow-task,.snow-interact{font-size:17px}
+ .neighborhood-dialogue.sheet{padding:18px;gap:12px}
+ .neighborhood-dialogue p,.snow-settings-panel{font-size:18px}
+ .sheet :is(.snow-test-actions,.snow-settings-nav) button{font-size:17px;padding-inline:4px}
+ .snow-task{padding:6px 9px 8px;gap:8px}
+ .sheet h2{font-size:25px}
+}
+@media(any-pointer:coarse) and (max-height:470px){
+ .snow-control-lesson,.adventure-layout:has(#hud[data-mode=walk],#hud[data-mode=aim]) :is(.snow-interact,.snow-control-lesson),.snow-interact{
+   bottom:var(--bottom);left:47%;right:auto;transform:translateX(-50%);max-width:calc(100% - 360px);
+ }
+ .snow-task{font-size:16px;max-width:calc(100% - 300px);top:var(--top);left:51%;transform:translateX(-50%)}
+}
+body:has(.snow-settings) .snow-session :is(#hud,.snow-journey-menu,.snow-task,.adventure-controls,.neighborhood-overlay){visibility:hidden}
+.snow-settings-panel select{
+ appearance:none;padding-right:32px;
+ background:#152037 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4'%3E%3Cpath d='M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0Z' fill='%23ffca66'/%3E%3C/svg%3E") right 12px center/14px 8px no-repeat;
+}
+@supports (appearance:base-select){
+ .snow-settings-panel select,.snow-settings-panel select::picker(select){appearance:base-select}
+ .snow-settings-panel select::picker-icon{display:none}
+ .snow-settings-panel select::picker(select){font:18px/1.3 Tiny,monospace;background:var(--board);border:3px solid var(--night);color:var(--cream);scrollbar-width:thin;max-height:58dvh}
+ .snow-settings-panel optgroup{padding:0}
+ .snow-settings-panel optgroup::label{color:var(--light);padding:10px;font-size:16px}
+ .snow-settings-panel option{padding:8px 12px}
+ .snow-settings-panel option::checkmark{display:none}
+ .snow-settings-panel option:is(:focus,:hover){background:var(--slate)}
+ .snow-settings-panel option:checked{background:var(--gold);color:var(--night)}
+}
+@media (max-height:450px) and (min-width:610px){
+ .snow-settings .sheet{width:min(580px,100%);gap:10px}
+ .snow-settings-controls{grid-template-columns:1.6fr 1fr;grid-template-rows:auto auto;grid-auto-flow:column;column-gap:22px}
+ .pause-panel:has(.touch-copy){gap:2px}
 }

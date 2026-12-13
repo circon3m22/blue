@@ -1,3 +1,4 @@
+import {drawPlant} from './winter-plants';
 import {projectAdventureY} from '../go/app/adventure-projection';
 import {CABIN_FURNITURE, HUT, props, WORLD} from './snow-map';
 import {rockSprite,rockSpriteCount,forestDetailSprite,isSnowTree,gorgeWallSprite} from './alpine-props';
@@ -5,7 +6,7 @@ import {SnowTrees} from './snow-trees';
 import {SnowSpriteCache} from './snow-sprite-cache';
 import type {SnowEngine} from './snow-engine';
 import type {AtmosphereFrame} from './snow-atmosphere';
-import {shelterSprites,type ShelterLayer} from './shelter-art';
+import {drawShelterLayer,shelterSprites,type ShelterLayer} from './shelter-art';
 
 type View = {x:number;y:number;w:number;h:number};
 const CHUNK=64;
@@ -13,7 +14,7 @@ const spriteBounds = {
   tallFir:[218,719],tallTree:[239,686],fir:[114,235],tree:[146,237],rock:[93,104],
   shrub:[80,91],wall:[142,247],log:[229,70],
   stump:[66,86],grass:[54,78],cairn:[60,77],
-  lamp:[78,180],bench:[80,76],windsock:[82,131],
+  lamp:[64,136],rowan:[108,177],thicket:[66,106],
 } as const;
 function shelterEntry(layer:ShelterLayer,x:number,y:number,depth:number){
   const [left,top,w]=shelterSprites[layer];
@@ -94,7 +95,7 @@ export class SnowScenery {
     const tick=Math.floor(engine.time*(air.storm>.46||air.wind.strength>.36?12:8));
     // A cached foreground and its dirty rectangles must use the same depth
     // cut. Redraw both layers when a visible sprite crosses the character.
-    const visible=this.visible.filter(({prop})=>!prop||(!engine.felled.has(prop)&&
+    const visible=this.visible.filter(({prop})=>!prop||(!engine.felled.has(prop)&&!(engine.inside&&prop.kind==='lamp')&&
       !(engine.journey?.active&&(prop.kind==='tree'||prop.kind==='fir'))));
     const split=visible.findIndex(o=>o.depth>engine.player.y);
     const airborne=engine.jumpLift>19;
@@ -126,8 +127,7 @@ export class SnowScenery {
       const {x,screenY,wide,tall,prop,layer,depth}=object;
       if(x+wide<left||x-wide>right||screenY+28<top||screenY-tall>bottom)continue;
       if(layer){
-        const interior=layer!=='exterior'&&layer!=='front';
-        if((interior&&!engine.inside)||(layer==='exterior'&&engine.inside))continue;
+        if((layer!=='exterior')!==engine.inside)continue;
       }
       const c=depth>engine.player.y&&!(prop?.kind==='log'&&airborne)?this.front:this.back;
       c.save();
@@ -152,24 +152,26 @@ export class SnowScenery {
         }else if(prop.kind==='grass'||prop.kind==='stump'||prop.kind==='cairn'){
           this.sprites.draw(c,forestDetailSprite(prop.kind,prop.variant));
         }else{
-          this.sprites.drawVector(c,prop.kind+'-'+prop.variant);
-          if(prop.kind==='windsock'){
-            const skew=27*(1-air.storm)+Math.sin(engine.time*(4+air.wind.strength*2))*(1.3+air.wind.strength*3.5);
-            c.translate(2,-112);
-            c.transform(.66+.34*air.storm,Math.tan(skew*Math.PI/180),0,1,0,0);
-            this.sprites.drawVector(c,'cloth');
-          }
+          drawPlant(c,prop,engine,air);
         }
       }else if(layer){
-        this.sprites.drawVector(c,layer);
+        drawShelterLayer(c,layer);
       }
       c.restore();
     }
     if(shade>0){
       for(const brush of [this.back,this.front]){
         brush.globalCompositeOperation='source-atop';
-        brush.fillStyle='rgba(16,30,62,'+(.56*shade)+')';
+        brush.save();
+        if(engine.inside){
+          brush.beginPath();
+          brush.rect(sheet.x,sheet.y,sheet.w,sheet.h);
+          brush.rect(HUT.x-176,projectAdventureY(HUT.y)-289,352,317);
+          brush.clip('evenodd');
+        }
+        brush.fillStyle='rgba(16,30,62,'+(.49*shade)+')';
         brush.fillRect(left,top,right-left,bottom-top);
+        brush.restore();
         brush.globalCompositeOperation='source-over';
       }
     }
@@ -181,7 +183,7 @@ export class SnowScenery {
     c.beginPath();
     for(const object of objects){
       const p=object.prop;
-      if(!p||p.kind==='grass'||p.kind==='lamp'||p.kind==='windsock')continue;
+      if(!p||p.kind==='grass'||p.kind==='lamp'||p.kind==='thicket')continue;
       const cedar=isSnowTree(p.kind)&&p.kind!=='shrub';
       const reach=(cedar?Math.min(122,object.tall*.44):p.kind==='rock'?32:15)*direction;
       const width=(cedar?8:p.kind==='rock'?17:10)*p.scale;

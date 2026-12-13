@@ -1,17 +1,7 @@
-const paths={
- toss:'M9 4h6v4l4 4v7l-4 3H9l-4-3v-7l4-4z M6 13h12M6 17h12M12 9v12M14 4h4l3 5',
- sound:'M2 9h4l6-5v16l-6-5H2z M16 8q4 4 0 8 M19 5q7 7 0 14',
- mute:'M2 9h4l6-5v16l-6-5H2z M16 9l6 6m0-6-6 6',
- reset:'M4 5v6h6 M4 11a8 8 0 1 1 1 6',
- pause:'M6 4h3v16H6z M15 4h3v16h-3z',
- jump:'M12 17V3M5 10l7-7 7 7M5 21h14',
- roll:'M21 13a9 9 0 1 1-3-7l3 3m0-7v7h-7 M15 14a3 3 0 1 1-3-4',
- fire:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.2',
- melee:'M3 10V6h4v5-8h4v8-9h4v9-7h4v10l-2 2-1 5H7l-4-7zm5 3h7v4',
-};
-function Icon({name}:{name:keyof typeof paths}){
- return <svg className={name} viewBox="0 0 24 24" fill={name==='pause'?'currentColor':'none'} stroke="currentColor" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={paths[name]}/></svg>
-}
+import {useState,type ReactNode} from 'react';
+import {StickFace} from '../go/app/game-movement-stick';
+import {Icon,Vitality} from './pixel-ui';
+
 function Island({snow=false}){
   return <svg className="island" viewBox="0 0 26 24" shapeRendering="crispEdges" aria-hidden="true">
     {snow?<><path fill="#557cac" d="M1 21v-4h3v-4h3V9h3V5h2V2h3v4h2v4h3v4h2v3h3v4z"/>
@@ -26,45 +16,73 @@ function Island({snow=false}){
       <path fill="#4aab46" d="M2 7h5V5H5V3h3v2h2v2h3V6h3v2H9v2H6V8H2z"/></>}
   </svg>
 }
-const hints=[['WASD','Ходьба'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Пистолет'],['ЛКМ','Огонь'],['G','Бросок']];
+
+// Pixel panoramas use the same skyline at every screen size.
+function Skyline({winter}:{winter:boolean}){
+ return <svg className="skyline" aria-hidden="true" viewBox="0 0 200 34" preserveAspectRatio="none" shapeRendering="crispEdges">
+   <path fill={winter?'#486388':'#a35c77'} d="M0 0h200v34H0z"/>
+   <path fill={winter?'#749dc1':'#ec8561'} d="M0 9h43V7h18v3h52V8h22v3h65v23H0z"/>
+   <path fill={winter?'#e7af98':'#ffb362'} d="M0 20h61v-2h49v2h39v-3h51v17H0z"/>
+   <path fill="#fff0b0" d="M161 6h6v1h2v2h1v2h1v5h-1v2h-1v2h-2v1h-6v-1h-2v-2h-1v-2h-1v-5h1V9h1V7h2zM69 4h1v1h-1zM14 4h2v1h-2zM140 5h1v1h-1zM124 8h1v1h-1z"/>
+   <path fill="#f3d9bd" d="M9 10h12V9h6v2h4v1H9zM152 16h16v1h-16zM165 14h18v1h-18zM41 15h13v1H41z"/>
+   {winter?<>{[[21,3],[53,12],[113,16],[142,8],[182,11]].map(([x,y])=><g key={x} transform={'translate('+x+' '+y+')'}>
+    <path d="M0 28v-4h3v-4h5v-4h2v-3h3v-3h4V6h4V3h3V0h4v4h3v4h3v3h5v4h5v4h5v3h5v6z" fill="#435780"/>
+    <path d="M3 24v-4h5v-4h2v-3h3v-3h4V6h4V3h3V0h3v5h-2v3h-3v6h-3v-2h-2v4h-3v5H9v3z" fill="#a5c4d5"/>
+    <path d="M13 12v-2h4V6h4V3h3V0h4v4h3v5h-2V7h-3v3h-3V8h-3v4h-3v-2h-2v2z" fill="#fff7db"/>
+   </g>)}
+   <path fill="#263859" d="M0 20h27v4h21v3h24v2h65v-4h34v-4h29v13H0z"/>
+   {Array.from({length:34},(_,i)=><path key={i} fill="#18263e" transform={'translate('+i*6+' 34) scale(1 '+(.2+(((i*19+6)%13)/13)*Math.abs(i-17)/12)+')'} d="M-6 0v-3h2v-3h2v-1h-2v-2h2v-3h1v-4h2v4h1v3h2v2H2v1h2v3h2v3z"/>)}</>:
+   <><path d="M0 21h200v13H0z" fill="#347088"/><path d="M0 25h200v2H0zM0 30h200v4H0z" fill="#295170"/>
+    <path d="M150 22h25v1h-25zm5 2h13v2h-13zm-6 4h20v1h-20zm9 3h7v1h-7z" fill="#ffdb8d"/>
+    <path d="M0 26h19v1h7v2h8v2h9v3H0zM169 34v-2h9v-2h13v-2h9v6z" fill="#17283c"/>
+    {[0,1].map(side=><path key={side} fill="#15253a" transform={side?'translate(200 0) scale(-1 1)':''} d="M15 31v-9h2v-5h2v-4h-3v2h-4v3h-2v-5h3v-2h3V9h-5V8H6v-2h9v1h5V3h4v3h-1v3h6v1h3v2h-9v2h3v4h-2v-2h-3v4h-2v6h2v5z"/>)}</>}
+ </svg>
+}
+
+const hints=[['WASD','Движение'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Действие / пистолет'],['ЛКМ','Огонь'],['ПКМ','Прицел'],['G','Бросок'],['1 / 2','Смена карты']];
 const credits=window.knopikCredits?URL.createObjectURL(new Blob([window.knopikCredits],{type:'text/plain;charset=utf-8'})):'./audio/credits.txt';
-export function HUD({winter=false}:{winter?:boolean}={}){
+type PauseProps={winter?:boolean;onResume:()=>void;onRestart?:()=>void;children?:ReactNode};
+export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps){
+ const [page,setPage]=useState<'main'|'keys'|'restart'>('main');
+ const play=()=>{setPage('main');onResume()};
+ const choose=(snow:boolean)=>{if(snow===winter)play();else location.hash=snow?'snow':'beach'};
+ return <section className="sheet pause-panel">
+   <header className="vista"><Skyline winter={winter}/><h2>{page==='keys'?'Управление':page==='restart'?'Сначала?':'Пауза'}</h2></header>
+   {page==='main'?<>
+     <button id="resume" className="primary" autoFocus onClick={play}><Icon name="play"/>Продолжить</button>
+     <div id="maps" aria-label="Локации">
+       <button id="snow" aria-pressed={winter} onClick={()=>choose(true)}><Island snow/>Снег</button>
+       <button id="beach" aria-pressed={!winter} onClick={()=>choose(false)}><Island/>Пляж</button>
+     </div>
+     <button onClick={()=>setPage('keys')}><Icon name="pad"/>Управление</button>
+     {children}
+     {onRestart&&<button className="plain" id="reset" onClick={()=>setPage('restart')}><Icon name="reset"/>Начать заново</button>}
+   </>:<>
+     {page==='keys'?<>
+       <dl className="keyboard-list">{hints.map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
+       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Правым стиком можно целиться. Для броска потяни значок с гранатой и отпусти.</p>
+       {winter&&<p>На лыжах поворачивай влево и вправо. Вверх — тормозить, вниз — пригнуться.</p>}
+       <a href={credits} target="_blank" rel="noreferrer">Звуки и лицензии</a>
+     </>:<><p>{winter?'Начать путь с лесной тропы? Текущее сохранение будет заменено.':'Вернуться на берег и начать заново?'}</p><button onClick={()=>{setPage('main');onRestart?.()}}>Начать заново</button></>}
+     <button className="primary" autoFocus onClick={()=>setPage('main')}>Назад</button>
+   </>}
+ </section>
+}
+
+export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
  return <div id="hud" data-winter={winter}>
- <div id="maps"><button id="beach" aria-pressed={!winter}><Island/>Пляж</button><button id="snow" aria-pressed={winter}><Island snow/>Снег</button></div>
- <div id="health" role="meter" aria-label="Здоровье" aria-valuemin={0} aria-valuemax={3} aria-valuenow={3}>
-   {[1,2,3].map(n=><svg key={n} viewBox="0 0 15 13" shapeRendering="crispEdges">
-    <path d="M2 0H6V2H9V0H13V2H15V6H13V8H11V10H9V12H6V10H4V8H2V6H0V2H2Z" fill="currentColor"/>
-    <path d="M2 2H5V3H3V5H2Z" fill="#fff1cd"/>
-   </svg>)}
- </div>
- <div id="tools">
-   <button id="mute" title="Звук · M"><Icon name="sound"/><Icon name="mute"/></button>
-   <button id="reset" title="Начать заново · R" aria-label="Начать заново"><Icon name="reset"/></button>
-   <button id="pause" title="Пауза и управление · Esc" aria-label="Пауза и управление"><Icon name="pause"/></button>
- </div>
- <div id="hints">{hints.map(([key,label])=><span key={key}><kbd>{key}</kbd>{label}</span>)}</div>
+ <Vitality hp={hp}/>
+ {!winter&&<div id="tools">
+   <button id="mute" className="tool" title="Звук · M"><Icon name="sound"/><Icon name="mute"/></button>
+   <button id="pause" className="tool" title="Пауза · Esc" aria-label="Пауза"><Icon name="pause"/></button>
+ </div>}
  <div id="touch">
-   <button className="pad" id="move" aria-label="Движение"><i/></button>
-   <button className="pad" id="fire" aria-label="Направление огня"><i><Icon name="fire"/></i></button>
+   <button className="pad" id="move" aria-label="Движение"><StickFace/></button>
+   <button className="pad" id="fire" aria-label="Прицел"><i><Icon name="fire"/></i></button>
    <button id="toss" aria-label="Бросок"><Icon name="toss"/></button>
    <button id="melee" aria-label="Удар"><Icon name="melee"/></button>
    <button id="roll" aria-label="Кувырок"><Icon name="roll"/></button>
    <button id="jump" aria-label="Прыжок"><Icon name="jump"/></button>
- </div>
- <div id="help" hidden>
-   <section role="dialog" aria-modal="true" aria-label="Пауза">
-     <h1>Пауза</h1>
-     <div className="desktop">
-       {hints.map(([key,label])=><div key={key}>{label}<kbd>{key}</kbd></div>)}
-       <div>Прицеливание<kbd>ПКМ</kbd></div>
-       <div>Смена карты<kbd>1 / 2</kbd></div>
-     </div>
-     <p className="mobile">Левый стик управляет движением. Отклоняй его до края для бега. Чтобы стрелять на ходу, тяни правый прицел в нужную сторону. Потяни значок гранаты и отпусти для броска.</p>
-     <p className="desktop">Удерживай G и наведи мышь на точку броска. Отпусти G, чтобы бросить.</p>
-     <p>Кнопик плывёт сам, когда становится глубоко. На берегу попробуй ударить шезлонг или пнуть мяч. Краб поднимает клешни перед рывком. Увернись кувырком или перепрыгни его.</p>
-     <button id="resume">Продолжить</button>
-     <a href={credits} target="_blank" rel="noreferrer">Записи и лицензии</a>
-   </section>
  </div>
  </div>
 }

@@ -12,14 +12,11 @@ export class SnowSpriteCache {
       const [x,y,w,h]=node.dataset.bounds!.split(' ').map(Number);
       this.vectors.set(node.dataset.sprite!,this.vector(node,{x,y,w,h}));
     }
-    const cloth=templates.querySelector('[data-windsock-cloth]')!;
-    this.vectors.set('cloth',this.vector(cloth,{x:-1,y:-13,w:68,h:26}));
   }
 
   private vector(node:Element,bounds:Bounds):Texture {
     const {x,y,w,h}=bounds;
     const clone=node.cloneNode(true) as Element;
-    clone.querySelector('[data-windsock-cloth]')?.remove();
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+[x,y,w,h].join(' ')+'" shape-rendering="crispEdges">'+clone.outerHTML+'</svg>';
     const image=new Image();
     const texture:Texture={...bounds,image};

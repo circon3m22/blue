@@ -238,7 +238,7 @@ export class SnowSkiRun {
         }
         const clearance=prop.kind==='rock'?23+prop.scale*9:prop.kind==='shrub'?18:80;
         if(this.lift>clearance)continue;
-        const radius=(prop.kind==='rock'?32:prop.kind==='shrub'?24:prop.kind==='bench'?38:13)*prop.scale+9;
+        const radius=(prop.kind==='rock'?32:prop.kind==='shrub'?24:13)*prop.scale+9;
         if(Math.hypot(nx-prop.x,(ny-prop.y)*1.13)>=radius)continue;
         if(prop.kind==='shrub'){
           const hit=this.fallenShrubs.get(prop);

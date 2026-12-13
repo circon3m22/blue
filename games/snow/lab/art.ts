@@ -217,41 +217,6 @@ function small(c:Ctx,kind:PropKind,k:number){
     box(c,'#d7cbba',-9,-12,19,5);box(c,'#fffbe0',-9,-13,19,4);
     box(c,'#a94b2b',-5,-19,5,6);box(c,'#ff7839',-5,-18,4,5);box(c,'#fff8cd',-5,-19,5);box(c,'#c14b37',-3,-22,1,3);
   }
-  if(kind==='crate'){
-    box(c,'#37313c',-14,-23,29,25);
-    for(let i=0;i<5;i++){
-      const x=-12+i*5;
-      box(c,bark[1],x,-21,5,21);box(c,bark[2],x,-20,4,19);
-      box(c,bark[3],x,-19,1,13);
-    }
-    line(c,bark[0],-12,-3,9,-21,4);line(c,bark[3],-12,-4,9,-22,3);
-    for(const y of [-22,-4]){
-      box(c,bark[0],-13,y,27,5);box(c,bark[3],-13,y,26,3);
-      for(const x of [-11,10])box(c,'#4c454b',x,y,2,2);
-    }
-    oval(c,'#aac1db',0,-23,15,4);oval(c,'#e9f4f9',-1,-24,14,4);
-    box(c,'#fff',-10,-26,14,2);box(c,'#c7e4f6',-9,-22,4,5);
-  }
-  if(kind==='fence'){
-    for(const y of [-8,-16]){
-      box(c,bark[0],-18,y,37,5);box(c,bark[2],-18,y,37,3);
-      box(c,'#b3cde6',-18,y-2,37,3);box(c,'#f2fcff',-17,y-3,33,2);
-    }
-    for(const x of [-13,12]){
-      box(c,bark[0],x-3,-22,7,24);box(c,bark[2],x-2,-21,4,21);
-      box(c,bark[3],x-2,-19,1,19);oval(c,'#a4bddf',x,-22,5,3);
-      oval(c,'#fff',x-1,-23,4,2);
-      for(const y of [-15,-7])box(c,'#443440',x,y,2,2);
-    }
-  }
-  if(kind==='lamp'){
-    box(c,bark[0],-3,-47,6,48);box(c,bark[2],-3,-46,3,47);
-    box(c,'#394457',-8,-53,16,18);box(c,'#ffac4f',-6,-51,12,13);
-    box(c,'#fff49a',-5,-51,9,12);box(c,'#fffcee',-4,-48,5,8);
-    box(c,'#824536',1,-51,1,13);box(c,'#25314b',-10,-55,20,3);
-    for(let j=0;j<7;j++)box(c,'#dceeff',j-10,-55-j,20-j*2,1);
-    box(c,'#fff',-6,-61,10,3);box(c,'#e2eefc',-5,-2,10,4);
-  }
   if(kind==='stump'){
     box(c,bark[0],-10,-15,21,18);
     for(let i=-9;i<10;i+=3)box(c,bark[i%2?1:2],i,-15,2,16);
@@ -259,7 +224,7 @@ function small(c:Ctx,kind:PropKind,k:number){
   }
 }
 export function art(a:Atlas,winter:boolean){
-  const kinds:PropKind[]=winter?['stone','lamp','stump','crate','fence']:['stone','green','palm','parasol','towel','cooler','board'];
+  const kinds:PropKind[]=winter?['stump']:['stone','green','palm','parasol','towel','cooler','board'];
   if(!winter)for(let i=4;i<12;i++)a.add('green'+i,66,54,33,42,c=>bush(c,i));
   for(let k=0;k<4;k++){
     for(const kind of kinds){

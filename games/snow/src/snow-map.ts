@@ -1,20 +1,20 @@
 import {snowRandom} from './snow-random';
-import {EAST_WORLD_EDGE,RIVER_Y,SKI_START,riverEdge,riverFarBank,skiApproachY,slopeProps,nearFallLine} from './snow-ski-course';
+import {EAST_WORLD_EDGE,RIVER_Y,SKI_START,SKI_LENGTH,creekCenter,riverEdge,riverFarBank,skiApproachY,slopeProps,nearFallLine} from './snow-ski-course';
 import {GORGE_SLOPE} from './gorge-avalanche';
 import type { ForestDetail, TreeKind } from './alpine-props';
 import { WorldCollisionIndex } from '../go/app/world-collision-index.ts';
 
-import {LEGACY_X, LOG, TRAIL_END, routeAt, routePoint, ease} from './snow-route';
+import {LEGACY_X, LOG, TRAIL_END, ROUTE_LENGTH, routeAt, routePoint, ease} from './snow-route';
 
 export const PASS_HEIGHT=2180;
 export const WORLD={x:0,y:0,w:EAST_WORLD_EDGE,h:RIVER_Y+3820};
 export const HUT = { x: LEGACY_X+1488, y: 552, front: 552, w: 324, d: 198, doorHalf: 43 };
-export const CABIN_WINDOWS={left:-106,right:98,y:-78};
-export const CABIN_CHIMNEY={x:111,y:-281};
+export const CABIN_WINDOWS={left:-102,right:102,y:-76};
+export const CABIN_CHIMNEY={x:118,y:-336};
 export const CABIN_WALL_HEIGHT=108;
 export const SPAWN = { x: LEGACY_X+1280, y: 590 };
 export type Point = { x: number; y: number };
-export type Prop = Point & { kind: TreeKind|'rock'|'wall'|'log'|'lamp'|'bench'|'windsock'|ForestDetail; variant: number; scale: number };
+export type Prop = Point & { kind: TreeKind|'rock'|'wall'|'log'|'lamp'|'rowan'|'thicket'|ForestDetail; variant: number; scale: number };
 
 export function deepWoods(x:number){
   return ease(615,2630,x)*(1-ease(3430,4330,x));
@@ -35,8 +35,7 @@ export function inShelterForest(x:number,y:number,r=0){
   return ((x-HUT.x+40)/(610-r))**2+((y-HUT.y-129)/(402-r))**2<=1;
 }
 
-export const CABIN_BENCH={x:HUT.x+103,y:HUT.y+40};
-export const SKIS={x:CABIN_BENCH.x+28,y:CABIN_BENCH.y+9};
+export const SKIS={x:HUT.x+131,y:HUT.y+49};
 export const WIND = { x: LEGACY_X+720, y: 488 };
 export const CABIN_FURNITURE=[
   {layer:'bed',x:HUT.x-111,y:HUT.y-78,w:65,d:100},
@@ -124,11 +123,8 @@ function scatter() {
     place(kind,x,y,scale,variant);
   }
 
-  place('windsock',WIND.x,WIND.y,1);
-  place('bench',LEGACY_X+1685,603,.90);
-  place('bench',CABIN_BENCH.x,CABIN_BENCH.y,.67);
-  place('lamp',LEGACY_X+920,496,.66);
-  place('lamp',HUT.x+197,HUT.front-16,.72);
+  place('rowan',WIND.x,WIND.y,1);
+  for(const side of [-1,1])place('lamp',HUT.x+side*191,HUT.front+25,1,side<0?0:1);
   place('wall',LOG.x-250,1320,1.10,1);
   place('wall',GORGE_SLOPE.x,GORGE_SLOPE.y,GORGE_SLOPE.scale,4);
   place('wall',LOG.x-288,1141,1.23,2);
@@ -157,7 +153,8 @@ function scatter() {
       if(offset<(kind==='rock'?57:tree?47:23))return;
     }
     const hutX=x-HUT.x,hutY=y-HUT.y;
-    if(Math.abs(hutX)<HUT.w/2+44&&hutY>-HUT.d-17&&hutY<83)return;
+    if(Math.abs(hutX)<HUT.w/2+54&&hutY>-HUT.d-17&&hutY<104)return;
+    if(tree&&Math.abs(hutX)<230&&hutY>-HUT.d-90&&hutY<324)return;
     if((hutX/105)**2+((hutY-90)/104)**2<1&&(tree||kind==='rock'))return;
     if(!spaced(x,y,tree?43:kind==='rock'?49:28))return;
     const scale=tree?.68+rand()*.52:density<.35?.56+rand()*.44:.61+rand()*.47;
@@ -214,7 +211,7 @@ function scatter() {
   place('stump',224,1338,.78,0);
   place('grass',355,1252,.74,0);
   place('grass',411,1310,.91,1);
-  place('cairn',492,1223,.78,0);
+  place('grass',492,1223,.78,0);
   place('stump',660,1210,1.06,1);
   place('grass',741,1354,.82,2);
   place('grass',1176,1223,.82,0);
@@ -224,20 +221,20 @@ function scatter() {
   place('grass',2246,1380,.96,1);
   place('grass',2491,1458,.87,0);
   place('stump',2784,1513,.92,1);
-  place('cairn',3548,1433,.92,1);
+  place('grass',3548,1433,.92,1);
   place('grass',3609,1410,.74,2);
-  place('cairn',LOG.x-45,1264,.94,2);
+  place('grass',LOG.x-45,1264,.94,2);
   place('stump',LOG.x+67,1155,.94,2);
   place('grass',LOG.x-51,1007,.79,1);
-  place('cairn',LOG.x+55,756,.80,0);
+  place('grass',LOG.x+55,756,.80,0);
   place('grass',4583,830,.73,0);
   place('stump',4925,731,1.02,0);
   place('grass',5488,739,.94,2);
   place('stump',5763,793,1.08,2);
   place('grass',6240,818,.91,1);
-  place('cairn',7139,713,.87,2);
+  place('grass',7139,713,.87,2);
   place('grass',7496,757,.82,1);
-  place('cairn',7654,616,.86,1);
+  place('grass',7654,616,.86,1);
   place('stump',HUT.x+189,HUT.front+83,.94,1);
   for(const p of slopeProps()){
     if(spaced(p.x,p.y,51))place(p.kind,p.x,p.y,p.scale,p.variant);
@@ -248,6 +245,44 @@ function scatter() {
     const kind=i%5===0?'rock':i%3===0?'tree':'fir';
     place(kind,x,y,.54+rand()*.83,i%4);
   }
+  // Small plants grow in related patches. This pass never changes the
+  // random stream or collisions of the main forest and ski course.
+  const flora=snowRandom(71231);
+  const scatterPatch=(x:number,y:number,alpine:boolean)=>{
+    if(y<ridgeY(x)+12||y>riverEdge(x)-80)return;
+    const type=flora(),kind=type<.21?0:type<.41?1:type<.58?2:type<.72?3:type<.88?4:5;
+    const count=1+Math.floor(flora()*3.2);
+    for(let n=0;n<count;n++){
+      const dx=Math.round(x+(n?flora()-.5:0)*98),dy=Math.round(y+(n?flora()-.5:0)*73);
+      if(Math.abs(dx-HUT.x)<212&&dy>HUT.y-HUT.d-60&&dy<HUT.y+124)continue;
+      if(dy<ridgeY(dx)+14||dy>riverEdge(dx)-68||!spaced(dx,dy,n?19:28))continue;
+      if(alpine&&Math.abs(dy-creekCenter(dx))<55)continue;
+      const start=Math.abs(dx-SKI_START.x)<95&&Math.abs(dy-SKI_START.y)<210;
+      const lane=start||(alpine?nearFallLine(dx,dy):
+        dx>HUT.x?Math.abs(dy-skiApproachY(dx))<36:routeAt(dx,dy).distance<30);
+      let v=n&&flora()<.54?2:kind;
+      if(lane)v=2;
+      const scale=(.65+flora()*.51)*(n?.72:1)*(lane?.61:1);
+      place('thicket',dx,dy,scale,v+6*Math.floor(flora()*4));
+    }
+  };
+  // The red fruit marks the turn downhill without a gate across the pass.
+  place('thicket',SKI_START.x-86,SKI_START.y-26,1.31,7);
+  place('thicket',SKI_START.x+103,SKI_START.y+41,1.21,13);
+  for(let i=0;i<ROUTE_LENGTH;i+=27+flora()*36){
+    const p=routePoint(i),offset=(flora()<.5?-1:1)*(50+flora()*175);
+    scatterPatch(p.x-p.uy*offset,p.y+p.ux*offset,false);
+  }
+  for(let i=0;i<365;i++){
+    const x=HUT.x-1060+flora()*(SKI_START.x-HUT.x+1130);
+    scatterPatch(x,skiApproachY(x)+(flora()-.5)*675,false);
+  }
+  for(let distance=0;distance<SKI_LENGTH-70;distance+=33+flora()*38){
+    for(const side of [-1,1]){
+      const x=SKI_START.x+side*(91+flora()*354)+Math.sin(distance/467)*70;
+      scatterPatch(x,SKI_START.y+distance+flora()*46,true);
+    }
+  }
   return items;
 }
 export const props=scatter();
@@ -255,7 +290,7 @@ const skiContacts=new Map<number,Prop[]>();
 const SKI_CONTACT_CELL=136;
 const skiKey=(col:number,row:number)=>row*256+col;
 for(const p of props){
-  if(p.kind!=='rock'&&p.kind!=='shrub'&&p.kind!=='tree'&&p.kind!=='fir'&&p.kind!=='bench'&&p.kind!=='log')continue;
+  if(p.kind!=='rock'&&p.kind!=='shrub'&&p.kind!=='tree'&&p.kind!=='fir'&&p.kind!=='log')continue;
   const key=skiKey(Math.floor(p.x/SKI_CONTACT_CELL),Math.floor(p.y/SKI_CONTACT_CELL));
   const cell=skiContacts.get(key);
   if(cell)cell.push(p);else skiContacts.set(key,[p]);
@@ -280,10 +315,10 @@ const solids=[
 ];
 const collisionProps=new Map<number,Prop>();
 for(const prop of props){
-  if(prop.kind==='shrub'||prop.kind==='log'||prop.kind==='grass'||prop.kind==='stump'||prop.kind==='cairn')continue;
+  if(prop.kind==='thicket'||prop.kind==='shrub'||prop.kind==='log'||prop.kind==='grass'||prop.kind==='stump'||prop.kind==='cairn')continue;
   if(prop.kind==='rock'&&prop.scale<.85)continue;
-  const r=prop.scale*(prop.kind==='wall'?33:prop.kind==='rock'?36:prop.kind==='bench'?56:prop.kind==='lamp'?5:prop.kind==='windsock'?4:prop.kind==='tallFir'||prop.kind==='tallTree'?12:8);
-  const h=prop.scale*(prop.kind==='wall'?23:prop.kind==='rock'?18:prop.kind==='bench'?12:6);
+  const r=prop.scale*(prop.kind==='wall'?33:prop.kind==='rock'?36:prop.kind==='lamp'?5:prop.kind==='rowan'?6:prop.kind==='tallFir'||prop.kind==='tallTree'?12:8);
+  const h=prop.scale*(prop.kind==='wall'?23:prop.kind==='rock'?18:6);
   collisionProps.set(solids.length,prop);
   solids.push({x:prop.x-r,y:prop.y-h,w:r*2,h:h*1.5});
 }

@@ -150,6 +150,16 @@ export class SnowEffects {
       c.globalAlpha=.65;
       c.drawImage(this.cabinGlow,(desk.x-view.x-78)*fit,(projectAdventureY(desk.y)-view.y-126)*fit,81*fit,78*fit);
       this.firelight(c,stoveX,stoveY,fit,t);
+      if(!this.reduced){
+        // The small plume starts at the kettle spout above the firebox.
+        for(let i=0;i<8;i++){
+          const age=(i/8+t*.54)%1;
+          c.fillStyle='#fff3d3';c.globalAlpha=.45*(1-age);
+          c.fillRect(Math.round((stoveX-28-Math.sin(age*7+t)*3)*fit),Math.round((stoveY-81-age*34)*fit),
+            Math.ceil((2+age*7)*fit),Math.ceil((3+age*4)*fit));
+        }
+        c.globalAlpha=1;
+      }
       return;
     }
     const baseX=x+CABIN_CHIMNEY.x,baseY=y+CABIN_CHIMNEY.y;

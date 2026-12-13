@@ -8,10 +8,14 @@ const compiled=await build({
     export {SnowField,SnowEngine} from './src/snow-engine';
     export {World,input} from './lab/world';
     export {defaultNeighborhoodProgress} from './go/app/neighborhood-progress';
+    export {props,HUT,WIND,SKIS,LOGBOOK} from './src/snow-map';
+    export {SKI_START} from './src/snow-ski-course';
+    export {routeAt,routePoint,LOG} from './src/snow-route';
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {SnowField,SnowEngine,World,input,defaultNeighborhoodProgress}=await import(
+const {SnowField,SnowEngine,World,input,defaultNeighborhoodProgress,
+  props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
 const events={change(){},progress(){},home(){},run(){},sound(){}};
@@ -99,16 +103,71 @@ test('The same fixed terrain steps give the same result at 30 and 60 fps',()=>{
   assert.equal(a.sink,b.sink);
 });
 
-test('Winter props break and a burst deforms the same SnowField',()=>{
-  const w=new World(true,[{kind:'crate',x:20,y:0,r:12,scale:1,variant:0}]);
+test('A felled spruce leaves a stump and a burst deforms the same SnowField',()=>{
+  const w=new World(true,[{kind:'fir',x:20,y:0,r:5,scale:1,variant:0}]);
   const keys=input(),field=new SnowField();
   w.onSnow=(x,y,r)=>field.press(600+x,1278+y,0,true,.98,r*2);
-  keys.punch=true;
-  for(let i=0;i<60;i++)w.step(keys);
-  assert.equal(w.objects.length,0);
+  w.damage(w.objects[0],6,1);
+  for(let i=0;i<120;i++)w.step(keys);
+  assert.equal(w.objects[0].kind,'stump');
   w.bursts.release(w,{x:20,y:0});
   for(let i=0;i<90;i++)w.step(keys);
   assert.ok(field.firmness(620,1278)>.6);
+});
+
+test('Only the cabin has lanterns. The forest and ski slope have natural cover',()=>{
+  const wild=new Set(['fir','tree','tallFir','tallTree','shrub','rowan','thicket','grass','stump','wall','log','rock']);
+  const built=props.filter(p=>!wild.has(p.kind));
+  assert.deepEqual(built.map(p=>[p.kind,p.x-HUT.x,p.y-HUT.front]),[['lamp',-191,25],['lamp',191,25]]);
+  assert.ok(props.some(p=>p.kind==='rowan'&&p.x===WIND.x&&p.y===WIND.y));
+  for(const area of [p=>p.x<HUT.x,p=>p.y>SKI_START.y+300&&p.x>9500]){
+    const cover=props.filter(p=>p.kind==='thicket'&&area(p));
+    assert.equal(new Set(cover.map(p=>p.variant%6)).size,6);
+  }
+});
+
+test('Knopik can follow the whole prologue from the woods to the cabin',()=>{
+  const e=new SnowEngine(defaultNeighborhoodProgress(),events,true,31092);
+  e.takeControl();
+  e.beginAction('run');
+  const seen=new Set();
+  for(let frame=0;frame<10000&&e.stage!=='free';frame++){
+    seen.add(e.stage);
+    const {x,y}=e.player;
+    const pt=routePoint(routeAt(x,y).along+39);
+    const dx=pt.x-x,dy=pt.y-y,norm=Math.hypot(dx,dy)||1;
+    e.setInput(dx/norm,dy/norm);
+    if(e.stage==='gorge'&&y>LOG.y&&y<LOG.y+62&&e.jumpReady)e.jump();
+    if(!e.cinematic&&e.runReady)e.beginAction('run');
+    e.advance(1/60);
+  }
+  assert.deepEqual([...seen],['drift','gorge','whiteout','shelter','arrival']);
+  assert.equal(e.stage,'free');
+  assert.ok(e.inside);
+  assert.equal(e.chapter,'journal');
+});
+
+test('The rowan observation completes the cabin journal and skis still work',()=>{
+  const e=SnowEngine.forTest(defaultNeighborhoodProgress(),events,'chapter:journal');
+  assert.ok(e.interact());
+  assert.equal(e.chapter,'wind');
+  e.closeDialogue();
+  Object.assign(e.player,{x:WIND.x+36,y:WIND.y+27});
+  assert.ok(e.interact());
+  tick(e,90);
+  assert.equal(e.chapter,'record');
+  assert.match(e.view().dialogue,/Ветки/);
+  e.closeDialogue();
+  Object.assign(e.player,{x:LOGBOOK.x-22,y:LOGBOOK.y+32});
+  assert.ok(e.interact());
+  tick(e,75);
+  assert.equal(e.chapter,'sleep');
+  const morning=SnowEngine.forTest(defaultNeighborhoodProgress(),events,'chapter:clean');
+  assert.ok(Math.hypot(morning.player.x-SKIS.x,morning.player.y-SKIS.y)<65);
+  assert.ok(morning.interact());
+  tick(morning,80);
+  assert.ok(morning.interact()&&morning.wearingSkis);
+  assert.equal(morning.chapter,'approach');
 });
 
 test('The beach spawns enemies away from the player, with a clear path to swim',()=>{

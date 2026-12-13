@@ -41,7 +41,11 @@ export class Controls {
       if(k==='KeyE'&&this.canEquip())this.equip();
       if(k==='Digit1')command('beach');if(k==='Digit2')command('snow');
       if(k==='KeyR')command('reset');if(k==='KeyM')command('mute');
-      if(k==='Escape'||k==='KeyP')command('pause');
+      if(k==='Escape'||k==='KeyP'){
+        // A newly opened native dialog would also receive this same Escape.
+        if(!scene.world.winter)e.preventDefault();
+        command('pause');
+      }
     },options);
     window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyG'&&this.tossing)this.release=true},options);
     window.addEventListener('blur',()=>this.clear(),options);
