@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="blue-gated">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -298,6 +298,67 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 @media(prefers-reduced-motion:reduce){.aura-shade,.aura-world,.aura-readout,#aura-close{transition:none!important;transform:none!important;filter:none!important}}
 @media(max-width:520px){.aura-balance{padding:0 3px;gap:3px}.aura-balance img{width:30px;height:30px}.aura-balance strong{font-size:16px}}
 
+
+/* First-run experience: one real login form, then a short account-scoped tour. */
+.blue-gated body>header,.blue-gated body>main,.blue-gated body>.cont,.blue-gated body>.keys,.blue-gated body>.detail,.blue-gated body>.drawer,.blue-gated body>.scrim{visibility:hidden}
+#blue-welcome{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0a1226;color:var(--text);overflow:auto;overscroll-behavior:contain}
+#blue-welcome::backdrop{background:#0a1226}
+#blue-welcome:not([open]){display:none}
+.welcome-shell{min-height:100%;display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;padding:max(24px,env(safe-area-inset-top)) clamp(22px,6vw,88px) max(24px,env(safe-area-inset-bottom))}
+.welcome-shell::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 82% 25%,#244d9d65,transparent 52%),radial-gradient(ellipse at 12% 110%,#29377480,transparent 55%);pointer-events:none}
+.welcome-brand{display:flex;align-items:center;gap:12px;letter-spacing:-.025em;font:600 16px var(--disp);position:relative}
+.welcome-brand svg{width:34px;height:34px;flex:none}
+.welcome-layout{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center;gap:clamp(28px,6vw,96px);max-width:1260px;width:100%;margin:auto;padding:clamp(28px,6vh,72px) 0}
+.welcome-copy{min-width:0}
+.welcome-eyebrow{display:block;color:#a8c6ff;letter-spacing:.13em;text-transform:uppercase;font-size:11px;font-weight:650;margin-bottom:16px}
+.welcome-copy h1{font:600 clamp(29px,4.7vw,65px)/1.13 var(--disp);letter-spacing:-.055em;overflow-wrap:anywhere;max-width:15ch}
+.welcome-description{max-width:43ch;color:#acbad5;font-size:clamp(15px,1.65vw,19px);margin-top:20px;line-height:1.55}
+.welcome-auth{max-width:390px;margin-top:30px}
+.welcome-auth .account-form input{background:#b3c9ff0b;border-color:#acc8ff35;min-height:52px}
+.welcome-auth .account-form button{height:54px;background:#dce8ff;color:#14264b;font-weight:650;border:0}
+.welcome-auth .account-form button:hover{background:#fff}
+.welcome-auth .account-feedback{margin-top:12px;color:#ffcdc8}
+.welcome-loading{color:#a6b5d3;display:flex;align-items:center;gap:10px;font-size:14px}
+.welcome-loading[hidden]{display:none}
+.welcome-loading::before{content:"";width:18px;height:18px;border:2px solid #c9d9ff30;border-top-color:#c9d9ff;border-radius:50%;animation:welcome-spin 1s linear infinite}
+@keyframes welcome-spin{to{transform:rotate(360deg)}}
+.welcome-art{position:relative;min-width:0;min-height:clamp(240px,45vh,440px);display:grid;place-items:center;isolation:isolate}
+.welcome-art::before{content:"";position:absolute;width:76%;aspect-ratio:1;border:1px solid #b1c9ff19;border-radius:50%;box-shadow:0 0 0 35px #b1c9ff08,0 0 0 75px #b1c9ff05;z-index:-1}
+.welcome-visual{display:grid;place-items:center;width:100%;min-height:inherit;position:relative}
+.welcome-visual[data-art="library"]{perspective:900px}
+.welcome-cards{display:flex;justify-content:center;align-items:center;width:100%;height:100%;gap:0;transform:rotate(-5deg)}
+.welcome-card{width:32%;aspect-ratio:3/4;border-radius:clamp(10px,1.5vw,20px);overflow:hidden;background:linear-gradient(145deg,#324f78,#16233a);border:1px solid #c8d8ff3b;box-shadow:0 14px 40px #02071199;position:relative;transform:translateY(12%) rotate(-12deg);flex:none}
+.welcome-card:nth-child(2){z-index:2;transform:translateY(-5%) rotate(5deg) scale(1.16);margin:0 -4%}
+.welcome-card:nth-child(3){transform:translateY(10%) rotate(15deg)}
+.welcome-card img{width:100%;height:100%;object-fit:cover;display:block}
+.welcome-card b{position:absolute;inset:auto 0 0;padding:10px 8px;color:#fff;background:linear-gradient(transparent,#03091cbd);font-size:clamp(9px,1.1vw,13px)}
+.welcome-coin{width:clamp(120px,24vw,240px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 0 42px #f467ac55);animation:welcome-float 4s ease-in-out infinite}
+.welcome-visual[data-art="aura"]{background:radial-gradient(ellipse at center,#a13d6d40,transparent 67%)}
+.welcome-feature{width:min(310px,85%);background:linear-gradient(145deg,#23395e,#142440);border:1px solid #b6d2ff30;border-radius:25px;padding:24px;box-shadow:0 20px 70px #03071370;transform:rotate(-4deg);display:grid;gap:14px}
+.welcome-feature svg{width:58px;height:58px;color:#c2d6ff;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.welcome-feature strong{font:600 clamp(19px,3vw,30px) var(--disp);letter-spacing:-.04em}
+.welcome-feature span{color:#aebfdc;font-size:13px}
+.welcome-meter{height:5px;border-radius:99px;background:#ffffff16;overflow:hidden}
+.welcome-meter i{display:block;height:100%;width:72%;background:linear-gradient(90deg,#6498ff,#cbdfff);border-radius:inherit}
+.welcome-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:32px}
+.welcome-next{background:#dce8ff;color:#14264b;border-radius:14px;padding:15px 25px;min-height:52px;font-weight:650;transition:background .2s,transform .2s}
+.welcome-next:hover{background:#fff;transform:translateY(-2px)}
+.welcome-quiet{padding:10px 12px;color:#a9bad8;min-height:44px}
+.welcome-quiet:hover{color:#fff}
+.welcome-footer{display:flex;align-items:center;justify-content:space-between;gap:15px;color:#8495b5;font-size:12px}
+.welcome-steps{display:flex;gap:7px;align-items:center}
+.welcome-steps span{width:8px;height:8px;background:#a7c3ff30;border-radius:10px;transition:width .35s var(--ease),background .25s}
+.welcome-steps span.current{width:29px;background:#c1d5ff}
+.welcome-tour[hidden],.welcome-auth[hidden],.welcome-actions[hidden],.welcome-steps[hidden],.welcome-quiet[hidden]{display:none}
+.welcome-enter{animation:welcome-reveal .58s var(--ease) both}
+.welcome-art .welcome-enter{animation-delay:.06s}
+@keyframes welcome-reveal{from{opacity:0;transform:translateY(15px);filter:blur(4px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes welcome-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@media(max-width:720px){.welcome-layout{grid-template-columns:1fr;gap:20px;align-content:center;padding:24px 0}.welcome-copy h1{font-size:clamp(27px,7vw,44px)}.welcome-art{min-height:180px;max-height:28vh;order:-1}.welcome-visual{min-height:180px;max-height:28vh}.welcome-cards{max-width:290px}.welcome-card{width:29%}.welcome-description{margin-top:12px}.welcome-auth,.welcome-actions{margin-top:20px}.welcome-shell[data-phase="login"] .welcome-art,.welcome-shell[data-phase="loading"] .welcome-art{display:none}.welcome-shell{padding-inline:22px}.welcome-feature{padding:16px;gap:6px;max-width:240px}.welcome-feature svg{width:38px;height:38px}.welcome-coin{width:120px}.welcome-footer{font-size:11px}}
+@media(max-height:500px) and (min-width:721px){.welcome-layout{padding:18px 0;gap:24px}.welcome-art{min-height:190px}.welcome-copy h1{font-size:30px}.welcome-description{margin-top:8px}.welcome-auth,.welcome-actions{margin-top:14px}.welcome-shell{padding-block:14px}}
+@media(prefers-reduced-motion:reduce){.welcome-enter,.welcome-coin,.welcome-loading::before{animation:none!important}.welcome-steps span,.welcome-next{transition:none!important}}
+.calm .welcome-enter,.calm .welcome-coin{animation:none!important}
+
 </style>
 <link href="console.css" rel="stylesheet">
 </head>
@@ -459,6 +520,30 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     <p class="account-feedback" id="account-feedback" role="status"></p>
   </div>
 </aside>
+
+
+<dialog id="blue-welcome" aria-labelledby="welcome-title">
+  <div class="welcome-shell" data-phase="loading">
+    <div class="welcome-brand" id="welcome-brand"><span>Blue Launcher</span></div>
+    <div class="welcome-layout">
+      <div class="welcome-copy">
+        <div id="welcome-text">
+          <small class="welcome-eyebrow" id="welcome-eyebrow">BLUE / ACCOUNT</small>
+          <h1 id="welcome-title" tabindex="-1">Твои игры начинаются здесь.</h1>
+          <p class="welcome-description" id="welcome-description">Войди в свой аккаунт BLUE, чтобы открыть библиотеку игр.</p>
+        </div>
+        <div class="welcome-auth" id="welcome-auth"><p id="welcome-loading" class="welcome-loading" role="status">Проверяем аккаунт…</p></div>
+        <div class="welcome-actions" id="welcome-actions" hidden>
+          <button type="button" class="welcome-next" id="welcome-next">Далее →</button>
+          <button type="button" class="welcome-quiet" id="welcome-prev" hidden>Назад</button>
+          <button type="button" class="welcome-quiet" id="welcome-skip">Пропустить</button>
+        </div>
+      </div>
+      <div class="welcome-art" aria-hidden="true"><div class="welcome-visual" id="welcome-visual" data-art="library"></div></div>
+    </div>
+    <footer class="welcome-footer"><span>BLUE · Игровая платформа</span><div class="welcome-steps" id="welcome-steps" role="status" hidden></div></footer>
+  </div>
+</dialog>
 
 <script src="game-builds.js"></script>
 <script src="auth-config.js"></script>
@@ -1049,6 +1134,7 @@ q('#settings-reset').onclick=()=>{
 prev.onclick=()=>go(i-1);next.onclick=()=>go(i+1);
 dots.onclick=e=>{const k=[...dots.children].indexOf(e.target);if(k>-1)go(k)};
 addEventListener('keydown',e=>{
+  if(root.classList.contains('blue-gated'))return;
   const dr=root.classList.contains('drawer-open'),de=root.classList.contains('detail-open');
   if(e.key==='Escape'){back();return}
   if(dr&&['ArrowUp','ArrowDown'].includes(e.key)&&e.target.type!=='range'){
@@ -1100,12 +1186,14 @@ q('#cont').onclick=()=>launch(last,'play',true);
 const keys=q('#keys'),K0=keys.innerHTML,held={};let rep=0,drawerRepeat=0,polling=false;
 const busy=()=>q('#aura-dialog').open||root.classList.contains('drawer-open')||root.classList.contains('detail-open');
 function back(){
+  if(root.classList.contains('blue-gated'))return;
   if(q('#aura-dialog').open){q('#aura-dialog').close();return;}
   if(oneView?.dismiss())return;
   if(root.classList.contains('drawer-open'))closeDrawer();
   else if(root.classList.contains('detail-open'))closeDetail();
 }
 function poll(){
+  if(root.classList.contains('blue-gated')){requestAnimationFrame(poll);return;}
   const p=[...navigator.getGamepads()].find(Boolean);
   if(p){
     if(!keys.dataset.pad){keys.dataset.pad=1;keys.innerHTML='<span><kbd>◀</kbd><kbd>▶</kbd>Выбор</span><span><kbd>A</kbd>Открыть</span><span><kbd>B</kbd>Назад</span>'}
@@ -1200,6 +1288,95 @@ q('#bAura').onclick=async()=>{
 q('#aura-close').onclick=()=>auraDialog.close();
 auraDialog.addEventListener('close',()=>{window.BlueSounds?.play('back');auraEpoch++;auraDialog.classList.remove('is-open','is-live','is-reduced');auraWorld.replaceChildren();q('#bAura').focus({preventScroll:true})});
 addEventListener('blue:aura',refreshAura);addEventListener('focus',refreshAura);addEventListener('pageshow',refreshAura);
+
+/* Gate is modal from the first paint. Reuse the existing authentication flow. */
+const welcomeDialog=q('#blue-welcome'),welcomeAuth=q('#welcome-auth'),welcomeShell=welcomeDialog.querySelector('.welcome-shell');
+const welcomeFields=['#account-auth-startup','#account-auth-retry','#account-form','#account-feedback'].map(q);
+const welcomeOrigins=welcomeFields.map(node=>{const marker=document.createComment('account-field');node.before(marker);return marker});
+const welcomeSeen=new Set();
+let welcomeOwner=null,welcomeStep=0,welcomePhase='loading';
+const welcomeSlides=[
+  {label:'01 / Библиотека',title:'Пять игр. Один BLUE.',description:'Переключайся между приключениями, аркадами и головоломками. Устанавливай любимые игры прямо из своей библиотеки.',art:'library'},
+  {label:'02 / Общая валюта',title:'Зарабатывай AURA.',description:'Получай ауру в играх. Твой общий баланс привязан к аккаунту BLUE — его можно использовать для доступных покупок.',art:'aura'},
+  {label:'03 / BLUE ONE',title:'Каждый успех имеет значение.',description:'Открывай достижения, следи за игровым временем и возвращайся к любимым играм из своего профиля.',art:'one'},
+  {label:'04 / Твоя платформа',title:'Готов к игре?',description:'Управляй установками и обновлениями в одном месте. Настрой музыку, анимации и внешний вид под себя.',art:'ready'}
+];
+function welcomeKey(id){return 'blue:welcome:v1:'+id}
+function hasSeenWelcome(id){try{return welcomeSeen.has(id)||localStorage.getItem(welcomeKey(id))==='1'}catch{return welcomeSeen.has(id)}}
+function markWelcome(id){welcomeSeen.add(id);try{localStorage.setItem(welcomeKey(id),'1')}catch{}}
+function moveWelcomeFields(intoGate){
+  welcomeFields.forEach((node,index)=>{if(intoGate)welcomeAuth.append(node);else welcomeOrigins[index].after(node)});
+}
+function openWelcomeGate(){
+  root.classList.add('blue-gated');
+  if(!welcomeDialog.open)welcomeDialog.showModal();
+}
+function hideWelcomeGate(){
+  welcomePhase='ready';
+  moveWelcomeFields(false);
+  if(welcomeDialog.open)welcomeDialog.close();
+  root.classList.remove('blue-gated');
+  if(root.classList.contains('drawer-open'))closeDrawer();
+  requestAnimationFrame(()=>{if(!root.classList.contains('blue-gated'))(root.classList.contains('detail-open')?primaryDetailAction():tiles[i]).focus({preventScroll:true})});
+}
+function welcomeArtwork(art){
+  const visual=q('#welcome-visual');
+  visual.dataset.art=art;
+  if(art==='library'){
+    visual.innerHTML='<div class="welcome-cards">'+[G[1],G[2],G[4]].map(g=>'<div class="welcome-card"><img alt="" src="'+artworkPath(g)+'"><b>'+g.n+'</b></div>').join('')+'</div>';
+  }else if(art==='aura'){
+    visual.innerHTML='<img class="welcome-coin" src="aura-icon.png" alt="">';
+  }else{
+    const one=art==='one';
+    visual.innerHTML='<div class="welcome-feature"><svg viewBox="0 0 64 64" aria-hidden="true">'+(one?'<path d="M20 9h24v17a12 12 0 0 1-24 0zm0 5H9v8a11 11 0 0 0 13 10m22-18h11v8a11 11 0 0 1-13 10M32 38v13m-12 5h24M25 51h14"/>':'<rect x="10" y="12" width="44" height="36" rx="8"/><path d="M23 56h18M32 48v8M25 22l16 8-16 8z"/>')+'</svg><strong>'+(one?'BLUE ONE':'PLAY')+'</strong><span>'+(one?'Твои достижения':'Твоя игровая библиотека')+'</span><div class="welcome-meter"><i></i></div></div>';
+  }
+  visual.classList.remove('welcome-enter');void visual.offsetWidth;visual.classList.add('welcome-enter');
+}
+function welcomeText(label,title,description){
+  q('#welcome-eyebrow').textContent=label;q('#welcome-title').textContent=title;q('#welcome-description').textContent=description;
+  const node=q('#welcome-text');node.classList.remove('welcome-enter');void node.offsetWidth;node.classList.add('welcome-enter');
+}
+function renderWelcomeStep(focus=true){
+  const slide=welcomeSlides[welcomeStep];
+  welcomeText(slide.label,slide.title,slide.description);welcomeArtwork(slide.art);
+  q('#welcome-next').textContent=welcomeStep===welcomeSlides.length-1?'Открыть BLUE →':'Далее →';
+  q('#welcome-prev').hidden=welcomeStep===0;
+  q('#welcome-skip').hidden=welcomeStep===welcomeSlides.length-1;
+  q('#welcome-steps').innerHTML=welcomeSlides.map((_,n)=>'<span class="'+(n===welcomeStep?'current':'')+'"></span>').join('');
+  q('#welcome-steps').setAttribute('aria-label','Шаг '+(welcomeStep+1)+' из '+welcomeSlides.length);
+  if(focus)q('#welcome-title').focus({preventScroll:true});
+}
+function completeWelcome(){
+  if(!user||welcomeOwner!==user.id||welcomePhase!=='tour')return;
+  markWelcome(user.id);hideWelcomeGate();
+}
+function syncWelcome(){
+  if(!authReady||!user){
+    const wasLogin=welcomePhase==='login';
+    welcomeOwner=null;welcomeStep=0;welcomePhase=authReady?'login':'loading';
+    welcomeShell.dataset.phase=welcomePhase;
+    openWelcomeGate();moveWelcomeFields(true);
+    welcomeAuth.hidden=false;q('#welcome-actions').hidden=true;q('#welcome-steps').hidden=true;
+    q('#welcome-loading').hidden=authReady;
+    if(!wasLogin){welcomeText('BLUE / ACCOUNT','Твои игры начинаются здесь.','Войди в свой аккаунт BLUE, чтобы открыть библиотеку игр.');welcomeArtwork('library')}
+    if(authReady&&!wasLogin)q('#login').focus({preventScroll:true});
+    return;
+  }
+  if(hasSeenWelcome(user.id)){
+    if(welcomePhase!=='ready'||welcomeDialog.open)hideWelcomeGate();
+    return;
+  }
+  if(welcomePhase==='tour'&&welcomeOwner===user.id)return;
+  welcomeOwner=user.id;welcomeStep=0;welcomePhase='tour';welcomeShell.dataset.phase='tour';
+  openWelcomeGate();moveWelcomeFields(false);welcomeAuth.hidden=true;q('#welcome-actions').hidden=false;q('#welcome-steps').hidden=false;
+  renderWelcomeStep();
+}
+q('#welcome-next').onclick=()=>{if(welcomeStep===welcomeSlides.length-1)completeWelcome();else{welcomeStep++;renderWelcomeStep()}};
+q('#welcome-prev').onclick=()=>{if(welcomeStep>0){welcomeStep--;renderWelcomeStep()}};
+q('#welcome-skip').onclick=completeWelcome;
+welcomeDialog.addEventListener('cancel',event=>event.preventDefault());
+const welcomeLogo=q('.brand svg').cloneNode(true);q('#welcome-brand').prepend(welcomeLogo);
+
 function showSession(session){
   user=session?.user??null;
   const account=user?.id;
@@ -1246,6 +1423,7 @@ function showSession(session){
   refreshLibrary();
   if(user)void syncInstalled();
   oneView?.refresh();
+  syncWelcome();
 }
 q('#account-form').onsubmit=async event=>{
   event.preventDefault();
@@ -1387,6 +1565,7 @@ if(requestedGame>=0){
 }
 apply();layout();show(true);refreshLibrary();
 if(requestedGame>=0)openDetail();
+syncWelcome();
 void startAuthStartup();
 requestAnimationFrame(()=>requestAnimationFrame(()=>stage.classList.add('ready')));
 </script>
