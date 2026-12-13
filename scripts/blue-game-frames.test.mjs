@@ -8,9 +8,11 @@ const source = await readFile(new URL('../games/blue-game/game.js', import.meta.
 function harness() {
   const pending = new Map(), ids = new Map(), times = [];
   let serial = 0;
+  const portrait = { matches: false };
   const canvas = new Proxy({}, { get: () => () => {} });
   const node = () => ({
     events: new Map(), width: 480, height: 280, firstChild: {}, classList: { remove() {} }, style: {},
+    getBoundingClientRect: () => ({width: 480, height: 280}),
     getContext: () => canvas, querySelectorAll: () => [], setAttribute() {}, append() {}, focus() {},
     addEventListener(name, callback) { this.events.set(name, callback); },
   });
@@ -19,16 +21,16 @@ function harness() {
     getElementById(id) { if (!ids.has(id)) ids.set(id, node()); return ids.get(id); },
   });
   const context = createContext({
-    document, MAPS: [], window: node(), Image: function () { return node(); }, matchMedia: () => ({ matches: false }),
+    document, MAPS: [], window: node(), Image: function () { return node(); }, matchMedia: (query) => query.includes('orientation') ? portrait : { matches: false },
     requestAnimationFrame(callback) { pending.set(++serial, callback); return serial; },
     cancelAnimationFrame(id) { pending.delete(id); },
     times,
   });
   const evaluate = (js) => runInContext(js, context);
   evaluate(source);
-  evaluate('world={def:{name:"Test"}};tick=dt=>times.push(dt);render=()=>{};');
+  evaluate('world={def:{name:"Test"},player:{x:50,y:50},width:680,height:420};tick=dt=>times.push(dt);render=()=>{};');
   return {
-    evaluate, document, pending, times,
+    evaluate, document, pending, times, portrait,
     advance(at) {
       const queued = [...pending];
       pending.clear();
@@ -68,4 +70,42 @@ test('a hidden tab pauses play and returning does not restart without the player
   assert.equal(x.pending.size, 1);
   x.advance(900);
   assert.deepEqual(x.times, [0]);
+});
+
+test('touch portrait blocks gameplay without a clock jump when the same level resumes', () => {
+  const x = harness();
+  x.portrait.matches = true;
+  x.evaluate('resumeScene()');
+  assert.equal(x.evaluate('$("rotate-screen").hidden'), false);
+  assert.equal(x.evaluate('$("game").inert'), true);
+  assert.equal(x.pending.size, 0);
+  x.portrait.matches = false;
+  x.evaluate('syncOrientation()');
+  assert.equal(x.evaluate('$("rotate-screen").hidden'), true);
+  assert.equal(x.evaluate('$("game").inert'), false);
+  x.advance(1000);
+  x.advance(1016);
+  x.portrait.matches = true;
+  x.evaluate('syncOrientation()');
+  assert.equal(x.pending.size, 0);
+  x.portrait.matches = false;
+  x.evaluate('syncOrientation()');
+  x.advance(9000);
+  assert.deepEqual(x.times, [0, .016, 0]);
+});
+
+test('rotating an already paused game does not dismiss pause; backing out clears the prompt', () => {
+  const x = harness();
+  x.evaluate('resumeScene();pause()');
+  x.portrait.matches = true;
+  x.evaluate('syncOrientation()');
+  assert.equal(x.evaluate('$("rotate-screen").hidden'), false);
+  x.portrait.matches = false;
+  x.evaluate('syncOrientation()');
+  assert.equal(x.evaluate('mode'), 'pause');
+  assert.equal(x.pending.size, 0);
+  x.portrait.matches = true;
+  x.evaluate('syncOrientation();$("rotate-back").onclick()');
+  assert.equal(x.evaluate('mode'), 'menu');
+  assert.equal(x.evaluate('$("rotate-screen").hidden'), true);
 });

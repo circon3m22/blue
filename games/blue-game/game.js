@@ -12,6 +12,9 @@ let frameView = {x:0,y:0,w:arena.width,h:arena.height};
 let pointer = null, askedFullscreen = false;
 const TAU = Math.PI * 2;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const touchScreen = matchMedia("(pointer: coarse)");
+const portraitTouch = matchMedia("(pointer: coarse) and (orientation: portrait)");
+let rotationBlocked=false;
 const weaponRequirements = [0, 2, 5];
 const weaponNames = ["Пистолет", "Дробовик", "Гранатомёт"];
 const DIR = [[1,0],[0,1],[-1,0],[0,-1]];
@@ -293,7 +296,7 @@ function toWorld(point,view){
   return {x:view.x+point.u*view.w,y:view.y+point.v*view.h};
 }
 function requestPlayFullscreen(){
-  if(askedFullscreen||document.fullscreenElement)return;
+  if(askedFullscreen||document.fullscreenElement||portraitTouch.matches)return;
   askedFullscreen=true;
   const root=document.documentElement;
   if(!root.requestFullscreen||!document.fullscreenEnabled)return;
@@ -430,6 +433,23 @@ function resetInput() {
   firePointer=null;
   resetStick();
 }
+function syncOrientation() {
+  const blocked=mode!=="menu"&&portraitTouch.matches;
+  if(rotationBlocked===blocked)return;
+  rotationBlocked=blocked;
+  $("rotate-screen").hidden=!blocked;
+  $("game").inert=blocked;
+  if(blocked){
+    stopFrames();
+    resetInput();
+    pointer=mouse=null;
+    $("rotate-back").focus();
+  }else if(mode!=="menu"){
+    (mode==="play"?arena:$("action")).focus();
+    sizeArena();
+    queueFrame();
+  }
+}
 function loadLevel(index) {
   level=index;
   loadScene(MAPS[index]);
@@ -480,7 +500,8 @@ function loadScene(def) {
   arena.setAttribute("aria-label",inHouse?"Дом. Подойди к Снюсоеду и нажми E, чтобы поговорить.":stealth?"WASD или стрелки. Подкрадись сзади вне сектора обзора. Нож: щелчок или пробел.":"WASD или стрелки — движение. Щелчок или пробел — огонь.");
   if(inHouse)updateHousePrompt();
   else syncHud();
-  arena.focus();
+  syncOrientation();
+  if(!rotationBlocked)arena.focus();
   sizeArena();
   render();
   queueFrame();
@@ -507,7 +528,8 @@ function houseTarget() {
 }
 function updateHousePrompt() {
   const target=houseTarget();
-  const prompt=target==="resident"?"E — поговорить":target==="exit"?"E — выйти в меню":"Подойди к Снюсоеду";
+  const keyboard=touchScreen.matches?"":"E — ";
+  const prompt=target==="resident"?keyboard+"Поговорить":target==="exit"?keyboard+"Выйти в меню":"Подойди к Снюсоеду";
   if($("objective").textContent!==prompt){
     $("objective").textContent=prompt;
     $("touch-action").textContent=target==="resident"?"Поговорить":target==="exit"?"Выйти":"Действие";
@@ -988,7 +1010,8 @@ function showOverlay(next,title,info,label,fn) {
 function resumeScene(){
   mode="play";
   $("overlay").hidden=true;
-  arena.focus();
+  syncOrientation();
+  if(!rotationBlocked)arena.focus();
   queueFrame();
 }
 function pause() {
@@ -997,6 +1020,7 @@ function pause() {
 }
 function showMenu(openLevels=false) {
   mode="menu";
+  syncOrientation();
   stopFrames();
   resetInput();
   pointer=mouse=null;
@@ -1084,7 +1108,8 @@ function setup(){
   $("start").onclick=()=>{requestPlayFullscreen();loadLevel(recommendedLevel());};
   $("enter-house").onclick=()=>{requestPlayFullscreen();loadScene(HOUSE);};
   if(typeof ResizeObserver==="function")new ResizeObserver(sizeArena).observe(arena);
-  window.addEventListener("resize",sizeArena);
+  window.addEventListener("resize",()=>{syncOrientation();sizeArena();});
+  portraitTouch.addEventListener?.("change",syncOrientation);
   setupTouchControls();
   $("chapters").setAttribute("aria-controls","level-panel");
   $("chapters").setAttribute("aria-expanded","false");
@@ -1094,13 +1119,15 @@ function setup(){
   };
   $("brand").onclick=()=>showMenu();
   $("quit").onclick=()=>showMenu();
+  $("rotate-back").onclick=()=>showMenu();
   $("pause").onclick=pause;
   $("action").onclick=()=>action();
-  $("sound").onclick=()=>{
+  function toggleSound(){
     sound=!sound;
-    $("sound").setAttribute("aria-pressed",String(sound));
+    for(const id of ["sound","pause-sound"])$(id).setAttribute("aria-pressed",String(sound));
     if(sound)sfx("clear");
-  };
+  }
+  $("sound").onclick=$("pause-sound").onclick=toggleSound;
   weaponButtons.forEach((b,i)=>b.onclick=()=>{
     selectWeapon(i);
     if(mode==="play")arena.focus();
@@ -1129,7 +1156,7 @@ function setup(){
   window.addEventListener("pointercancel",()=>pointerHeld=false);
   function suspendPlay(){
     resetInput();
-    if(mode==="play")pause();
+    if(mode==="play"&&!rotationBlocked&&!portraitTouch.matches)pause();
   }
   window.addEventListener("blur",suspendPlay);
   document.addEventListener("visibilitychange",()=>{
@@ -1139,6 +1166,10 @@ function setup(){
   document.addEventListener("keydown",e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
     const k=e.code;
+    if(rotationBlocked||mode!=="menu"&&portraitTouch.matches){
+      if(k==="Escape"&&!e.repeat){e.preventDefault();showMenu();}
+      return;
+    }
     if(k==="Enter"&&!e.repeat&&mode==="menu"&&(e.target===document.body||e.target===arena)){
       e.preventDefault();requestPlayFullscreen();loadLevel(recommendedLevel());return;
     }
@@ -1175,7 +1206,7 @@ function setup(){
   document.addEventListener("keyup",e=>keys.delete(e.code));
 }
 function queueFrame() {
-  if(pendingFrame===null && mode==="play" && !document.hidden)
+  if(pendingFrame===null && mode==="play" && !document.hidden && !portraitTouch.matches)
     pendingFrame=requestAnimationFrame(frame);
 }
 function stopFrames() {
@@ -1184,7 +1215,7 @@ function stopFrames() {
 }
 function frame(t) {
   pendingFrame=null;
-  if(mode!=="play" || document.hidden){frameTime=null;return;}
+  if(mode!=="play" || document.hidden || portraitTouch.matches){frameTime=null;return;}
   const dt=frameTime===null ? 0 : Math.min(.034,Math.max(0,(t-frameTime)/1000));
   frameTime=t;
   tick(dt);

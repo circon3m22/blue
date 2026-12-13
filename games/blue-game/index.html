@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#151922">
   <title>Blue Game</title>
   <link rel="icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=firefight">
+  <link rel="stylesheet" href="style.css?v=landscape-hud">
   <script defer src="maps.js?v=large-maps"></script>
-  <script defer src="game.js?v=visible-effects"></script>
+  <script defer src="game.js?v=landscape-hud"></script>
 </head>
 <body>
   <div class="shell">
@@ -40,8 +40,10 @@
       </section>
       <section id="game" aria-label="Игровое поле" hidden>
         <div class="hud">
-          <div class="level"><span id="level-no"></span><strong id="level-name"></strong></div>
-          <div id="objective" aria-live="polite"></div>
+          <div class="hud-left">
+            <div class="level"><span id="level-no"></span><strong id="level-name"></strong></div>
+            <div id="objective" aria-live="polite"></div>
+          </div>
           <div class="hud-right"><span id="health" aria-label="Здоровье"></span><button id="pause" class="plain pause" aria-label="Пауза" title="Пауза (Esc)"><span aria-hidden="true"></span></button></div>
         </div>
         <div class="screen" id="screen">
@@ -52,6 +54,7 @@
               <h2 id="overlay-title"></h2>
               <p id="overlay-info"></p>
               <button id="action" class="primary"></button>
+              <button id="pause-sound" class="secondary sound" type="button" aria-pressed="true">Звук</button>
               <button id="quit" class="secondary">В меню</button>
               <a class="secondary launcher-exit" href="../../">В лаунчер</a>
             </div>
@@ -64,16 +67,28 @@
         </div>
         <div class="touch-controls" aria-label="Сенсорное управление">
           <div id="stick" class="stick" role="img" aria-label="Джойстик движения">
-            <span class="stick-up" aria-hidden="true">▲</span>
-            <span class="stick-left" aria-hidden="true">◀</span>
+            <span class="stick-up" aria-hidden="true"></span>
+            <span class="stick-left" aria-hidden="true"></span>
             <span id="stick-knob" class="stick-knob"></span>
-            <span class="stick-right" aria-hidden="true">▶</span>
-            <span class="stick-down" aria-hidden="true">▼</span>
+            <span class="stick-right" aria-hidden="true"></span>
+            <span class="stick-down" aria-hidden="true"></span>
           </div>
           <div class="touch-actions"><button id="touch-dodge" class="touch-action" type="button">Рывок</button><button id="touch-action" class="touch-action" type="button">Огонь</button></div>
         </div>
       </section>
     </main>
+    <section id="rotate-screen" class="rotate-screen" role="dialog" aria-modal="true" aria-labelledby="rotate-title" hidden>
+      <div class="rotate-content">
+        <svg width="86" height="70" viewBox="0 0 86 70" fill="none" aria-hidden="true">
+          <rect x="11" y="12" width="26" height="44" rx="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M21 51h6M47 13h8a11 11 0 0 1 11 11v4m-5-5 5 5 5-5" stroke="currentColor" stroke-width="2" stroke-linecap="square"/>
+          <rect x="41" y="36" width="38" height="23" rx="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M74 44v7" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <h2 id="rotate-title">Поверни телефон</h2>
+        <button id="rotate-back" class="secondary" type="button">В меню</button>
+      </div>
+    </section>
     <footer class="status">
       <div class="controls" aria-label="Управление">
         <div><kbd>WASD</kbd> <kbd>↑←↓→</kbd><span>движение</span></div>
