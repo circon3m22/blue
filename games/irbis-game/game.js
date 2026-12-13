@@ -446,12 +446,6 @@
     scene=current;
     svg("image",{href:type?.bg??data.bg,width,height,class:"visual"},artwork);
     for(const item of data.shapes)mount(item,artwork,current);
-    if(mode==="base" && next===entries.base.get(11)+1){
-      // The moving exit arrives behind an invisible click region on this
-      // board. Keep the trap active, but let the visible exit win the overlap.
-      const exit=current.items.get("2")?.root, trap=current.items.get("33")?.root;
-      if(exit && trap?.parentNode===exit.parentNode)exit.before(trap);
-    }
     schedule(data.effects,current,0);
     for(const frame of current.dynamic)render(frame,0);
     armed=false;
