@@ -104,3 +104,16 @@ test('shell replacement keeps the card open without attaching stale co-op or rep
   inactive.shellReload();
   assert.equal(inactive.location.href,'https://test.example/blue/?other=stay#focus');
 });
+
+test('Escape cannot strand the welcome gate on a hidden launcher',()=>{
+  assert.match(html,/<dialog id="blue-welcome"[^>]+closedby="none"/);
+  const start=html.indexOf("welcomeDialog.addEventListener('keydown'");
+  const end=html.indexOf('const welcomeLogo=',start);
+  assert.ok(start>=0&&end>start);
+  const listeners={};
+  vm.runInNewContext(html.slice(start,end),{welcomeDialog:{addEventListener:(name,fn)=>listeners[name]=fn}});
+  const prevented=[];
+  for(const key of ['Escape','Tab','Enter'])listeners.keydown({key,preventDefault:()=>prevented.push(key)});
+  listeners.cancel({preventDefault:()=>prevented.push('cancel')});
+  assert.deepEqual(prevented,['Escape','cancel']);
+});

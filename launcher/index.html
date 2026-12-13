@@ -514,7 +514,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 </aside>
 
 
-<dialog id="blue-welcome" aria-labelledby="welcome-title">
+<dialog id="blue-welcome" closedby="none" aria-labelledby="welcome-title">
   <div class="welcome-shell" data-phase="loading">
     <div class="welcome-brand" id="welcome-brand"><span>Blue Launcher</span></div>
     <div class="welcome-layout">
@@ -1306,7 +1306,13 @@ function hideWelcomeGate(){
   if(welcomeDialog.open)welcomeDialog.close();
   root.classList.remove('blue-gated');
   if(root.classList.contains('drawer-open'))closeDrawer();
-  requestAnimationFrame(()=>{if(!root.classList.contains('blue-gated'))(root.classList.contains('detail-open')?primaryDetailAction():tiles[i]).focus({preventScroll:true})});
+  const restoreFocus=()=>{
+    if(root.classList.contains('blue-gated')||root.classList.contains('drawer-open'))return;
+    if(document.activeElement!==document.body)return;
+    (root.classList.contains('detail-open')?q('#back'):tiles[i]).focus({preventScroll:true});
+  };
+  requestAnimationFrame(restoreFocus);
+  setTimeout(restoreFocus,calm?100:520);
 }
 function welcomeArtwork(art){
   const visual=q('#welcome-visual');
@@ -1359,6 +1365,8 @@ function syncWelcome(){
   renderWelcomeStep();
 }
 q('#welcome-next').onclick=()=>{if(welcomeStep===welcomeSlides.length-1)completeWelcome();else{welcomeStep++;renderWelcomeStep()}};
+// Some browsers make the first native cancel event non-cancelable before user interaction.
+welcomeDialog.addEventListener('keydown',event=>{if(event.key==='Escape')event.preventDefault()});
 welcomeDialog.addEventListener('cancel',event=>event.preventDefault());
 const welcomeLogo=q('.brand svg').cloneNode(true);q('#welcome-brand').prepend(welcomeLogo);
 
