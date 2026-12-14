@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react';
-import {GearPicker} from './gear';
+import {GearButton,GearPicker,payloads,Throwable} from './gear';
 import {StickFace} from '../go/app/game-movement-stick';
 import {Icon,Vitality} from './pixel-ui';
 
@@ -61,7 +61,7 @@ export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps
    </>:<>
      {page==='keys'?<>
        <dl className="keyboard-list">{hints.map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
-       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Правым стиком можно целиться. Для броска потяни значок с гранатой и отпусти.</p>
+       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. С лапой эта кнопка наносит удар. Для броска потяни гранату и отпусти.</p>
        {winter&&<p>На лыжах поворачивай влево и вправо. Вверх — тормозить, вниз — пригнуться.</p>}
        <a href={credits} target="_blank" rel="noreferrer">Звуки и лицензии</a>
      </>:<><p>{winter?'Начать путь с лесной тропы? Текущее сохранение будет заменено.':'Вернуться на берег и начать заново?'}</p><button onClick={()=>{setPage('main');onRestart?.()}}>Начать заново</button></>}
@@ -79,11 +79,10 @@ export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
  </div>}
  <GearPicker/>
  <div id="touch">
-   <button id="gear-open" aria-label="Выбор оружия"><Icon name="reset"/></button>
+   <GearButton/>
    <button className="pad" id="move" aria-label="Движение"><StickFace/></button>
-   <button className="pad" id="fire" aria-label="Прицел"><i><Icon name="fire"/></i></button>
-   <button id="toss" aria-label="Бросок"><Icon name="toss"/></button>
-   <button id="melee" aria-label="Удар"><Icon name="melee"/></button>
+   <button id="fire" aria-label="Стрелять"><Icon name="fire"/><Icon name="melee"/></button>
+   <button id="toss" aria-label="Бросок">{payloads.map(id=><Throwable id={id} key={id}/>)}</button>
    <button id="roll" aria-label="Кувырок"><Icon name="roll"/></button>
    <button id="jump" aria-label="Прыжок"><Icon name="jump"/></button>
  </div>

@@ -87,10 +87,9 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
  #move>*,.adventure-stick>*{grid-area:1/1}
  .adventure-stick-arrows{width:100%;height:100%;color:#fff8dfc9}
  #move .adventure-stick-nub{transform:var(--stick,none)}
- #touch i{width:46px;height:46px;display:grid;place-items:center;background:var(--cream);box-shadow:inset 0 -6px #c59d76,inset 0 4px #fffefa;transform:var(--stick,none);border:3px solid var(--night);clip-path:var(--cut);color:var(--night);font-style:normal}
- #touch #fire{width:80px;height:80px;left:auto;right:4px;bottom:5px}
- #touch #fire i{background:var(--gold);box-shadow:inset 0 -6px #d88842,inset 0 4px #ffeaa9}
- #touch #melee{right:97px;bottom:7px}
+ #touch #fire{width:78px;height:78px;right:4px;bottom:5px;color:var(--night);background:var(--gold);box-shadow:inset 0 -7px #d88842,inset 0 4px #ffeaa9}
+ #touch #fire svg{width:34px;height:34px}
+ #touch #fire:active{background:#ffdf89;box-shadow:inset 0 4px #de8545}
  #touch #roll{right:86px;bottom:66px}
  #touch #jump{right:9px;bottom:98px}
  #touch #toss{right:75px;bottom:125px}
@@ -99,7 +98,6 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 @media(max-height:430px),(max-width:355px){
  #touch .pad,.adventure-stick{width:90px;height:90px}
  #touch #fire{width:72px;height:72px}
- #touch #melee{right:85px}
 }
 .actor{overflow:visible}
 .actor[data-gear=glock] [data-item]:not([data-item=glock]),
@@ -109,13 +107,44 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 #gear{position:absolute;z-index:9;inset:0;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:14px;opacity:0;visibility:hidden;background:#10182c55;backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0);transition:opacity .2s,backdrop-filter .25s,visibility 0s .25s}
 #gear[aria-hidden=false]{visibility:visible;opacity:1;pointer-events:auto;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);transition-delay:0s}
 .gear-tray{display:flex;align-items:center;gap:clamp(4px,1vw,12px);padding:16px 0}
-#gear button{display:grid;justify-items:center;width:min(30vw,166px);gap:3px;padding:12px 3px;color:var(--light);background:#25314afa;transition:transform .14s;pointer-events:none}
+#gear button{display:grid;justify-items:center;width:min(23vw,166px);gap:3px;padding:12px 3px;color:var(--light);background:#25314afa;transition:transform .14s;pointer-events:none}
 #gear[aria-hidden=false] button{pointer-events:auto}
 #gear button[aria-pressed=true]{color:var(--gold);background:#3c4f6b;box-shadow:inset 0 0 0 3px var(--gold);transform:translateY(-9px)}
 .gear-tray svg{width:93%;max-width:136px;filter:drop-shadow(0 3px #11192d80)}
 .gear-caption{background:#161c32c9;padding:6px 12px;clip-path:var(--cut);display:flex;align-items:center;gap:9px;font-size:17px;text-shadow:1px 2px var(--night)}
 .gear-caption span{color:var(--gold)}.gear-caption kbd{margin-left:14px;text-shadow:none}
 #hud:has(#gear[aria-hidden=false]){z-index:10}
-#touch #gear-open{right:10px;bottom:156px;width:44px;height:44px}
+#touch #gear-open{right:9px;bottom:156px;width:50px;height:50px;background:#546883;border-color:#181e35}
+#gear-open svg{width:44px;filter:drop-shadow(0 2px #14193990)}
+#gear-open::after,#toss::after{content:'';position:absolute;right:4px;bottom:4px;width:4px;height:4px;background:var(--gold);box-shadow:-6px 0 var(--gold),-12px 0 var(--gold)}
+#toss svg{width:29px;height:29px}
+#touch button{-webkit-touch-callout:none}
+#hud:not([data-slot=paw]) #fire .melee,#hud[data-slot=paw] #fire .fire,
+#gear-open svg,#toss svg,#gear[data-group=gear] [data-group=toss],#gear[data-group=toss] [data-group=gear],.gear-hub{display:none}
+#hud[data-slot=glock] #gear-open [data-slot=glock],#hud[data-slot=ak] #gear-open [data-slot=ak],
+#hud[data-slot=scatter] #gear-open [data-slot=scatter],#hud[data-slot=paw] #gear-open [data-slot=paw],
+#hud[data-payload=lemon] #toss [data-payload=lemon],#hud[data-payload=fire] #toss [data-payload=fire],
+#hud[data-payload=smoke] #toss [data-payload=smoke]{display:block}
+#gear [data-group=toss] svg{width:55px}
+#gear[data-fan=true] .gear-tray{position:absolute;inset:0;pointer-events:none}
+#gear[data-fan=true] .gear-caption{display:none}
+#gear[data-fan=true] button,#gear[data-fan=true] .gear-hub{
+ position:absolute;left:var(--cx);top:var(--cy);transform:translate(-50%,-50%);
+}
+#gear[data-fan=true] .gear-hub{
+ display:grid;place-items:center;clip-path:var(--cut);width:48px;height:48px;
+ font-size:32px;background:var(--board);border:3px solid var(--night);color:var(--cream);
+}
+#gear[data-fan=true] button{
+ width:92px;height:64px;font-size:15px;line-height:1;gap:0;padding:2px 3px 5px;
+ left:calc(var(--cx) + var(--dx));top:calc(var(--cy) + var(--dy));color:var(--cream);
+}
+#gear[data-fan=true] button svg{height:36px;width:100%}
+#gear[data-fan=true][data-neutral=false] button[aria-pressed=true]{
+ color:var(--gold);transform:translate(-50%,-50%) scale(1.09);
+}
+#gear[data-fan=true][data-neutral=true] button[aria-pressed=true]{box-shadow:var(--edge);background:#25314afa}
+@media(max-height:360px){#touch #gear-open{bottom:134px;right:10px}#touch #jump{bottom:80px}}
+
 @media(any-pointer:coarse){.gear-caption{display:none}#gear button{font-size:clamp(14px,4vw,20px)}}
 @media(prefers-reduced-motion:reduce){#gear,#gear button{transition:none}}

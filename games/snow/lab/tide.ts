@@ -1,3 +1,4 @@
+import type {WaterSplash} from './splash';
 import {abs,clamp,cos,ease,floor,mix,noise,round,sin,TAU} from './math';
 
 // Mean high water, used both for the beach profile and the moving surf.
@@ -154,6 +155,42 @@ export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,
       if(foam>.84){pixels[k]=0xfffaffff;continue}
       foam=foam>.55?.77:foam>.33?.45:foam*.3;
       pixels[k]=rgb(mix(seafloor[1]+lum,248,foam),mix(seafloor[2]+lum*.77,255,foam),mix(seafloor[3]+lum*.58,254,foam));
+    }
+  }
+}
+
+// Two broken crests, one from the displacement and one from falling water.
+// Use the surf's foam texture, shore mask and wet sand boundary.
+export function wake(pixels:Uint32Array,w:number,h:number,left:number,top:number,time:number,s:WaterSplash){
+  const t=s.age,returning=Math.max(0,t-s.collapse);
+  const reach=92+28*s.scale;
+  const radius=reach*(1-Math.exp(-t*2.7)),extent=radius+13;
+  const second=returning?16+returning*49:0;
+  const fade=ease(1.65,.36,t),tail=ease(2.35,.96,t);
+  const cx=s.x-left,cy=s.y-top,scroll=round(t*10);
+  const y0=Math.max(0,floor(cy-extent*.62)),y1=Math.min(h,cy+extent*.62);
+  for(let i=Math.max(0,floor(cx-extent));i<Math.min(w,cx+extent);i++){
+    const x=left+i,dx=i-cx,waterline=shore(x)-swash(x,time)-top+
+      sin(x*.068+time*1.36)*2+sin(x*.135+time*2.3);
+    for(let j=Math.max(y0,floor(waterline));j<y1;j++){
+      const y=top+j,dy=(j-cy)/.57;
+      const grain=lace[(x&511)+((y&511)<<9)];
+      if(j-waterline+(grain-.5)*5<0)continue;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      if(d>extent)continue;
+      const k=((x+scroll)&511)+(((y-scroll)&511)<<9);
+      const n=lace[k],bubbles=tile[k],rough=(n-.5)*7+(grain-.5)*5;
+      const crest=radius-d+rough+3*(bubbles-.3);
+      const initial=fade*ease(-2,1,crest)*ease(9+12*grain,1,crest);
+      const backwash=second?ease(0,.14,returning)*ease(9,1,abs(second-d-rough)):0;
+      const churn=ease(9,35,radius)*ease(44+18*t,8,d+rough)*ease(radius+7,radius,d);
+      const froth=initial+tail*(churn+.82*backwash);
+      const edge=fade*ease(7,1,abs(crest+3))*(.5+n);
+      if(froth+edge<.02)continue;
+      const texture=froth*(.06+grain*.72+n*.61+bubbles*.95);
+      const a=texture>.79?1:texture>.52?.76:texture>.23?.42:texture*.54;
+      const index=i+j*w,old=pixels[index],shade=1-edge*.22;
+      pixels[index]=rgb(mix((old&255)*shade,248,a),mix((old>>8&255)*shade,255,a),mix((old>>16&255)*shade,254,a));
     }
   }
 }

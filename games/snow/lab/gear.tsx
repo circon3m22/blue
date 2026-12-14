@@ -1,5 +1,6 @@
 import type {KnopikRigDirection} from '../go/app/knopik-adventure-art';
 import type {Gun} from './world';
+import type {Payload} from './burst';
 
 function LongArt({auto}:{auto:boolean}){
  return <g>
@@ -50,23 +51,63 @@ export function Equipped({view,pistol}:{view:KnopikRigDirection;pistol:React.Rea
  </g>)}
  </>
 }
-const labels:Record<Gun,string>={glock:'Glock',ak:'Калашников',scatter:'Дробовик'};
-export const slots=Object.keys(labels) as Gun[];
-export function GearPicker(){
- return <div id="gear" role="group" aria-label="Выбор оружия" aria-hidden="true">
-   <div className="gear-tray">
-    {slots.map(id=><button key={id} data-choice={id} type="button" aria-pressed="false" tabIndex={-1}>
-     <svg viewBox="-48 -37 125 64" aria-hidden="true" shapeRendering="crispEdges">
-       {id==='glock'?<g transform="translate(-6 2) scale(1.44)">
+type Slot=Gun|'paw';
+const labels:Record<Slot|Payload,string>={glock:'Glock',ak:'Калашников',scatter:'Дробовик',paw:'Лапа',lemon:'Лимонка',fire:'Молотов',smoke:'Дымовая'};
+export const slots:Slot[]=['glock','ak','scatter','paw'];
+export const payloads:Payload[]=['lemon','fire','smoke'];
+
+export function Throwable({id}:{id:Payload}){
+  return <svg viewBox="0 0 24 24" data-payload={id} shapeRendering="crispEdges" aria-hidden="true">
+   {id==='lemon'?<>
+    <path d="M9 1h7v3h3v2h-4v3h3v3h2v8h-3v2H6v-2H4v-9h2V8h4V6H7V3h2z" fill="#121929"/>
+    <path d="M10 3h6v2h-3v4h-3z" fill="#c8d3d5"/>
+    <path d="M8 9h7v2h3v8h-3v2H8v-2H6v-8h2z" fill="#8d9f4d"/>
+    <path d="M8 10h5v2h-3v7H7v-7h1z" fill="#c9db63"/>
+    <path d="M5 13h14v3H5z" fill="#ffd753"/>
+   </>:id==='fire'?<>
+    <path d="M10 5h6v6h3v10h-2v2H8v-2H6V11h4z" fill="#161c2e"/>
+    <path d="M11 6h4v6h2v9H8v-9h3z" fill="#c44829"/>
+    <path d="M9 13h7v5H9z" fill="#ffc863"/><path d="M10 2h3v2h-3v3H6V5h2V1h2z" fill="#ff8335"/>
+    <path d="M11 7h2v5h-2zM9 13h2v5H9zM8 4h2v2H8z" fill="#fff3bc"/>
+   </>:<>
+    <path d="M8 2h8v3h3v3h-2v1h2v13H5V9h3z" fill="#151a2e"/>
+    <path d="M10 4h4v4h-4zM7 10h10v10H7z" fill="#8397b3"/>
+    <path d="M8 10h3v10H8z" fill="#cfe2e7"/><path d="M7 13h10v4H7z" fill="#f3f5e6"/>
+    <path d="M3 9H1V6h2V3h3v4H5v2zM4 1h2v1H4z" fill="#fff"/>
+   </>}
+  </svg>
+}
+
+function ItemIcon({id}:{id:Slot}){
+ return <svg data-slot={id} viewBox="-48 -37 125 64" aria-hidden="true" shapeRendering="crispEdges">
+       {id==='paw'?<g transform="translate(-13 -34) scale(4.5)">
+         <path fill="#19182a" d="M1 3h2V1h2V0h5v2h2v1h1v5h-2v3H9v1H4v-1H2V8H0V4h1z"/>
+         <path fill="#ffa860" d="M1 4h2v3H1zM4 2h2v3H4zM7 1h2v4H7zM10 4h2v3h-2zM5 6h3v1h1v1h1v2H3V8h1V7h1z"/>
+         <path fill="#ffe5ae" d="M4 2h2v1H4zM7 1h2v1H7zM5 6h3v1H5zM4 7h3v1H4z"/>
+       </g>:id==='glock'?<g transform="translate(-6 2) scale(1.44)">
         <path fill="#18182c" d="M-11-20h51v15H23v9H9v11H-7v-7h2V-5h-6z"/>
         <path fill="#575970" d="M-9-18h47v9H-9zM-2-6H8L5 12H-4z"/>
         <path fill="#a5b1c8" d="M-9-18h47v4H-9z"/>
         <path fill="#212437" d="M-6-16h2v6h-2zm4 0h2v6h-2zm4 0h2v6H2z"/>
         <path fill="#ffcd5c" d="M27-18h5v3h-5z"/></g>:<LongArt auto={id==='ak'}/>}
-     </svg>
-     {labels[id]}
+     </svg>;
+}
+export function GearButton(){
+ return <button id="gear-open" aria-label="Выбор оружия" aria-controls="gear" aria-expanded="false">
+  {slots.map(id=><ItemIcon key={id} id={id}/>)}
+ </button>
+}
+export function GearPicker(){
+ return <div id="gear" role="group" aria-label="Выбор оружия" aria-hidden="true">
+   <div className="gear-tray">
+    {slots.map(id=><button key={id} data-group="gear" data-choice={id} type="button" aria-pressed="false" tabIndex={-1}>
+     <ItemIcon id={id}/>{labels[id]}
+    </button>)}
+    {payloads.map(id=><button key={id} data-group="toss" data-choice={id} type="button" aria-pressed="false" tabIndex={-1}>
+     <Throwable id={id}/>{labels[id]}
     </button>)}
    </div>
+   <div className="gear-hub" aria-hidden="true">×</div>
    <div className="gear-caption"><span>Колесо мыши</span>Выбор <kbd>Esc</kbd> Отмена</div>
  </div>
 }

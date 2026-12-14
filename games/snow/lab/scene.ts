@@ -5,7 +5,7 @@ import {Batch} from './batch';
 import {art,fabrics} from './art';
 import {Ground,box,line,oval,type Ctx} from './ground';
 import {Puppet} from './actor';
-import {World,type Prop} from './world';
+import {World,spreadAngles,type Prop} from './world';
 import {ACTOR,clamp,cos,ease,hypot,max,min,mix,PI,round,sin} from './math';
 import {shore} from './tide';
 export type SnowSurface={
@@ -15,7 +15,7 @@ export type SnowSurface={
 export class Scene{
   ground=new Ground();batch:Batch;
   back:Ctx;front:Ctx;actor:Puppet;
-  W=0;H=0;scale=0;
+  W=0;H=0;scale=0;touch=false;
   camX=0;camY=0;left=0;top=0;
   constructor(public root:HTMLElement,public world:World){
     this.back=root.querySelector<HTMLCanvasElement>('#base')!.getContext('2d',{alpha:world.winter})!;
@@ -71,6 +71,28 @@ export class Scene{
           turn+side*(-.62+j*.132)+sin(t*1.63+j+p.phase)*.053*w.wind+p.bend*.012,side,front);
       }
       b.draw(s.get('coconut')!,xx-4*sin(turn),yy+4*cos(turn),scale,alpha,turn,1,front);
+    }
+  }
+  // Touch input only. These marks share the same world direction as the shot.
+  private guide(c:Ctx){
+    const w=this.world,fan=w.gun==='scatter',rapid=w.gun==='ak';
+    const color=fan?'#ffb561':rapid?'#ffe179':'#fff7dd';
+    const distance=fan?76:rapid?124:96;
+    const mark=(x:number,y:number,n:number)=>{
+      box(c,'#22243bba',x-1,y-1,n+2,n+2);
+      box(c,color,x,y,n,n);
+    };
+    for(const delta of fan?spreadAngles:[0]){
+      const a=w.angle+delta,dx=cos(a),dy=sin(a)*.72;
+      const x=w.x,y=w.y-w.z-15;
+      const side=fan&&Math.abs(delta)<.24&&delta!==0;
+      for(let d=side?distance:rapid?34:27;d<=distance;d+=rapid?14:9){
+        const u=x+dx*d,v=y+dy*d;
+        if(rapid){
+          line(c,'#29223a99',u-1,v-1,u+dx*7-1,v+dy*7-1,4);
+          line(c,color,u,v,u+dx*7,v+dy*7,2);
+        }else mark(u,v,fan&&delta!==0?1:2);
+      }
     }
   }
   paint(dt:number,view?:{x:number;y:number;w:number;h:number},snow?:SnowSurface){
@@ -172,6 +194,7 @@ export class Scene{
         if(cos(j*.2+t)>0)box(f,'#fff9',w.x+j,w.y+dy+5);
       }
     }
+    if(this.touch&&w.armed&&!w.roll&&!w.punch&&!w.bursts.preview)this.guide(f);
     for(const p of w.particles){
       f.globalAlpha=ease(p.life,p.life*.6,p.age);
       if(p.kind==='star'){

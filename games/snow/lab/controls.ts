@@ -1,5 +1,5 @@
 import {clamp,DEPTH,hypot} from './math';
-import {slots} from './gear';
+import {payloads,slots} from './gear';
 import {input} from './world';
 import type {Scene} from './scene';
 
@@ -10,7 +10,6 @@ export class Controls {
   keys=new Set<string>();
   private pointer:{x:number;y:number}|null=null;
   private stickX=0;private stickY=0;
-  private aim:number|null=null;
   private touchFire=false;
   private pointerDown=false;
   private gesture:{x:number;y:number}|null=null;
@@ -22,16 +21,35 @@ export class Controls {
   private menu=document.getElementById('gear')!;
   private selected=-1;
   private timer=0;
+  private hold=0;
+  private group:'gear'|'toss'='gear';
+  private dragId=-1;
+  private center={x:0,y:0};
+  private candidate=-1;
+  private gear=document.getElementById('gear-open')!;
+  private hud=document.getElementById('hud')!;
+  private fire=document.getElementById('fire')!;
   get choosing(){return this.selected>=0}
-  private pick(delta:number,auto:boolean){
+  private get options(){return this.group==='gear'?slots:payloads}
+  private select(index:number){
+    this.selected=index;
+    this.menu.querySelectorAll('button').forEach(el=>{
+      el.setAttribute('aria-pressed',String(el.dataset.choice===this.options[index]));
+    });
+    const w=this.scene.world;
+    w.emit('tool',w.x,w.y,.15,1.8);
+  }
+  private pick(delta:number,auto:boolean,group=this.choosing?this.group:'gear' as const){
     const w=this.scene.world;
     if(!this.enabled()||w.swimming||this.tossing)return;
-    const start=this.choosing?this.selected:slots.indexOf(w.gun);
-    this.selected=(start+slots.length+delta)%slots.length;
+    const same=this.choosing&&this.group===group;
+    this.group=group;
+    const start=same?this.selected:group==='gear'?slots.indexOf(w.paw?'paw':w.gun):payloads.indexOf('lemon');
+    this.menu.dataset.group=group;
     this.menu.setAttribute('aria-hidden','false');
-    this.menu.querySelectorAll('button').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===this.selected)));
+    this.gear.setAttribute('aria-expanded',String(group==='gear'));
+    this.select((start+this.options.length+delta)%this.options.length);
     this.pointerDown=this.focus=this.touchFire=this.value.fire=false;
-    w.emit('tool',w.x,w.y,.15,1.8);
     clearTimeout(this.timer);
     if(auto)this.timer=window.setTimeout(()=>this.closePicker(true),940);
   }
@@ -40,17 +58,55 @@ export class Controls {
     clearTimeout(this.timer);
     if(confirm&&this.enabled()){
       const w=this.scene.world;
-      w.gun=slots[this.selected];w.equip=true;
+      if(this.group==='toss')return;
+      else{
+        const choice=slots[this.selected];
+        w.paw=choice==='paw';w.equip=!w.paw;
+        if(choice!=='paw')w.gun=choice;
+        else{w.armed=false;w.sinceShot=10}
+      }
       w.emit('clack',w.x,w.y,.24);
     }
-    this.selected=-1;
+    this.dragId=this.selected=-1;
     this.menu.setAttribute('aria-hidden','true');
+    this.gear.setAttribute('aria-expanded','false');
+  }
+  private openFan(button:HTMLElement,id:number,group:'gear'|'toss'){
+    this.pick(0,false,group);
+    if(!this.choosing)return;
+    const b=button.getBoundingClientRect(),m=this.menu.getBoundingClientRect();
+    const x=b.left+b.width/2,y=b.top+b.height/2;
+    this.center={x,y};this.dragId=id;this.candidate=-1;
+    this.menu.dataset.fan='true';this.menu.dataset.neutral='true';
+    this.menu.style.setProperty('--cx',x-m.left+'px');
+    this.menu.style.setProperty('--cy',y-m.top+'px');
+    const radius=Math.min(128,x-m.left-50);
+    this.options.forEach((key,i)=>{
+      const el=this.menu.querySelector<HTMLElement>('[data-choice='+key+']')!;
+      const angle=(i-(this.options.length-1)/2)*.8;
+      el.style.setProperty('--dx',Math.round(-radius*Math.cos(angle))+'px');
+      el.style.setProperty('--dy',Math.round(radius*Math.sin(angle))+'px');
+    });
+  }
+  private slide(e:PointerEvent){
+    if(e.pointerId!==this.dragId)return;
+    const dx=e.clientX-this.center.x,dy=e.clientY-this.center.y;
+    const angle=Math.atan2(dy,-dx);
+    const i=Math.round(angle/.8+(this.options.length-1)/2);
+    this.candidate=hypot(dx,dy)>29&&i>=0&&i<this.options.length?i:-1;
+    this.menu.dataset.neutral=String(this.candidate<0);
+    if(this.candidate>=0&&i!==this.selected)this.select(i);
+  }
+  private finish(e:PointerEvent,tap=false){
+    if(e.pointerId!==this.dragId)return;
+    this.slide(e);this.dragId=-1;
+    if(!tap||this.candidate>=0)this.closePicker(this.candidate>=0);
   }
   clear(){
-    this.closePicker(false);
+    clearTimeout(this.hold);this.closePicker(false);
     this.keys.clear();this.pointerDown=this.focus=this.touchFire=this.touchMove=this.aimOn=false;
     this.scene.world.bursts.cancel();
-    this.tossing=this.release=false;this.gesture=null;this.aim=null;this.stickX=this.stickY=0;this.value=input();
+    this.tossing=this.release=false;this.gesture=null;this.stickX=this.stickY=0;this.value=input();
     for(const node of document.querySelectorAll<HTMLElement>('.pad'))node.style.removeProperty('--stick');
   }
   constructor(private scene:Scene,private command:(id:string)=>void,wake:()=>void,private enabled=()=>true,private canEquip=()=>true){
@@ -62,16 +118,29 @@ export class Controls {
       e.preventDefault();
       if(e.timeStamp-lastWheel<70&&Math.abs(e.deltaY)<45)return;
       lastWheel=e.timeStamp;
-      this.pick(Math.sign(e.deltaY),true);
+      if(this.dragId<0){this.menu.dataset.fan="false";this.pick(Math.sign(e.deltaY),true)}
     },{...options,passive:false});
-    document.getElementById('gear-open')!.addEventListener('click',()=>this.pick(0,false),options);
-    this.menu.addEventListener('click',e=>{
-      const choice=(e.target as Element).closest('button');
-      if(choice)this.selected=slots.findIndex(id=>id===choice.dataset.choice);
-      this.closePicker(!!choice);
+    let opened=0,moved=false;
+    this.gear.addEventListener('pointerdown',e=>{
+      if(!this.enabled()||this.choosing||this.tossing)return;
+      e.preventDefault();this.gear.setPointerCapture(e.pointerId);
+      opened=e.timeStamp;moved=false;
+      this.openFan(this.gear,e.pointerId,'gear');
     },options);
+    this.gear.addEventListener('pointermove',e=>{this.slide(e);if(this.candidate>=0)moved=true},options);
+    this.gear.addEventListener('pointerup',e=>this.finish(e,!moved&&e.timeStamp-opened<260),options);
+    const cancelFan=(e:PointerEvent)=>{if(this.dragId===e.pointerId)this.closePicker(false)};
+    this.gear.addEventListener('pointercancel',cancelFan,options);
+    this.gear.addEventListener('lostpointercapture',cancelFan,options);
+    this.menu.addEventListener('click',e=>{
+      if(this.dragId>=0)return;
+      const choice=(e.target as Element).closest('button');
+      if(choice)this.selected=this.options.findIndex(id=>id===choice.dataset.choice);
+      this.closePicker(this.selected>=0&&!!choice);
+    },options);
+    window.addEventListener('resize',()=>this.closePicker(false),options);
     window.addEventListener('keydown',e=>{
-      if(!this.choosing)return;
+      if(!this.choosing||e.code==='KeyB')return;
       if(e.code==='Escape'||e.code==='Enter'||e.code==='ArrowRight'||e.code==='ArrowLeft'){
         e.preventDefault();e.stopImmediatePropagation();
         if(e.code.startsWith('Arrow'))this.pick(e.code==='ArrowLeft'?-1:1,true);
@@ -86,6 +155,7 @@ export class Controls {
       if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
       if(e.repeat)return;
       this.keys.add(k);
+
       if(k==='KeyG')this.tossing=true;
       if(k==='KeyQ')this.value.roll=true;
       if(k==='Space')this.value.jump=true;
@@ -101,7 +171,10 @@ export class Controls {
     },options);
     window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyG'&&this.tossing)this.release=true},options);
     window.addEventListener('blur',()=>this.clear(),options);
-    window.addEventListener('pointerdown',wake,options);
+    window.addEventListener('pointerdown',e=>{
+      wake();scene.touch=e.pointerType==='touch';
+      if(scene.touch)this.aimOn=false;
+    },{...options,capture:true});
     target.addEventListener('contextmenu',e=>e.preventDefault(),options);
     target.addEventListener('pointerdown',e=>{
       if(e.pointerType==='touch'||!this.enabled())return;
@@ -126,40 +199,53 @@ export class Controls {
     };
     bind('roll',()=>this.value.roll=true);
     bind('jump',()=>this.value.jump=true);
-    bind('melee',()=>this.value.punch=true);
+    let fireId=-1;
+    this.fire.addEventListener('pointerdown',e=>{
+      if(!this.enabled()||this.choosing||fireId>=0)return;
+      e.preventDefault();this.fire.setPointerCapture(e.pointerId);
+      fireId=e.pointerId;this.touchFire=this.value.fire=true;this.aimOn=false;
+    },options);
+    const stopFire=(e:PointerEvent)=>{
+      if(fireId===e.pointerId){fireId=-1;this.touchFire=false}
+    };
+    this.fire.addEventListener('pointerup',stopFire,options);
+    this.fire.addEventListener('pointercancel',stopFire,options);
+    this.fire.addEventListener('lostpointercapture',stopFire,options);
     const toss=document.getElementById('toss')!;
     const drag=(e:PointerEvent)=>{
       const rect=toss.getBoundingClientRect();
       const x=e.clientX-rect.x-rect.width*.5,y=e.clientY-rect.y-rect.height*.5;
-      if(hypot(x,y)>6)this.gesture={x:x*1.22,y:y*1.22};
+      if(hypot(x,y)>12){clearTimeout(this.hold);this.gesture={x:x*1.22,y:y*1.22}}
     };
     let owner:number|null=null;
     toss.addEventListener('pointerdown',e=>{
       if(!this.enabled()||owner!==null)return;
       e.preventDefault();toss.setPointerCapture(e.pointerId);owner=e.pointerId;
       this.tossing=true;this.gesture=null;
+
     },options);
-    toss.addEventListener('pointermove',e=>{if(owner===e.pointerId)drag(e)},options);
+    toss.addEventListener('pointermove',e=>{if(owner===e.pointerId)this.choosing?this.slide(e):drag(e)},options);
     toss.addEventListener('pointerup',e=>{
       if(owner!==e.pointerId)return;
-      owner=null;
+      clearTimeout(this.hold);owner=null;
+      if(this.choosing){this.finish(e);return}
       if(this.tossing){drag(e);this.release=true}
     },options);
     const cancel=(e:PointerEvent)=>{
       if(owner!==e.pointerId)return;
-      owner=null;this.tossing=false;this.gesture=null;
+      clearTimeout(this.hold);cancelFan(e);owner=null;this.tossing=false;this.gesture=null;
     };
     toss.addEventListener('pointercancel',cancel,options);
     toss.addEventListener('lostpointercapture',cancel,options);
-    this.pad('move',false);this.pad('fire',true);
+    this.movementPad();
   }
   equip(){
     const w=this.scene.world;
     if(w.armed||w.equip){w.equip=false;w.sinceShot=10}
-    else w.equip=true;
+    else{w.paw=false;w.equip=true}
   }
-  private pad(id:string,aiming:boolean){
-    const el=document.getElementById(id)!;
+  private movementPad(){
+    const el=document.getElementById('move')!;
     const options={signal:this.life.signal};
     let active=-1;
     const move=(e:PointerEvent)=>{
@@ -168,34 +254,35 @@ export class Controls {
       const len=hypot(dx,dy),max=rect.width*.36;
       const span=clamp(len/max),gx=len>5?dx/len*span:0,gy=len>5?dy/len*span:0;
       el.style.setProperty('--stick','translate('+gx*max+'px,'+gy*max+'px)');
-      if(aiming){
-        if(len>6)this.aim=Math.atan2(gy/DEPTH,gx);
-        this.touchFire=true;
-      }else{this.stickX=gx;this.stickY=gy;this.touchMove=true}
+      this.stickX=gx;this.stickY=gy;this.touchMove=true;
     };
     el.addEventListener('pointerdown',e=>{
       if(!this.enabled())return;
       e.preventDefault();active=e.pointerId;el.setPointerCapture(active);move(e);
-      if(aiming)this.value.fire=true;
     },options);
     el.addEventListener('pointermove',move,options);
     const stop=(e:PointerEvent)=>{
       if(e.pointerId!==active)return;
       active=-1;el.style.removeProperty('--stick');
-      if(aiming){this.aim=null;this.touchFire=false}
-      else{this.stickX=this.stickY=0;this.touchMove=false}
+      this.stickX=this.stickY=0;this.touchMove=false
     };
-    el.addEventListener('pointerup',stop,options);el.addEventListener('pointercancel',stop,options);
+    el.addEventListener('pointerup',stop,options);el.addEventListener('pointercancel',stop,options);el.addEventListener('lostpointercapture',stop,options);
   }
   sample(){
     const k=this.value,has=(a:string,b:string)=>+(this.keys.has(a)||this.keys.has(b));
     k.x=has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+this.stickX;
     k.y=has('KeyS','ArrowDown')-has('KeyW','ArrowUp')+this.stickY;
     k.sprint=!!has('ShiftLeft','ShiftRight')||hypot(this.stickX,this.stickY)>.82;
-    k.fire=k.fire||this.pointerDown||this.touchFire||this.keys.has('KeyJ');
+    k.fire=!this.choosing&&(k.fire||this.pointerDown||this.touchFire||this.keys.has('KeyJ'));
     k.focus=this.focus;
     const {W,H,left,top,world:w}=this.scene;
-    k.aim=this.aim;
+    const slot=w.paw?'paw':w.gun;
+    if(this.hud.dataset.slot!==slot){
+      this.hud.dataset.slot=slot;
+      this.fire.setAttribute('aria-label',w.paw?'Ударить':'Стрелять');
+    }
+    if(this.hud.dataset.payload!=='lemon')this.hud.dataset.payload='lemon';
+    k.aim=null;
     if(!this.touchFire&&!this.touchMove&&this.aimOn&&this.pointer){
       const x=this.pointer.x*W/innerWidth+left-w.x,y=this.pointer.y*H/innerHeight+top-w.y+15+w.z;
       if(hypot(x,y)>3)k.aim=Math.atan2(y/DEPTH,x);

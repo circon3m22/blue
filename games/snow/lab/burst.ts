@@ -1,10 +1,12 @@
 import {abs,clamp,cos,DEPTH,ease,floor,hypot,max,min,mix,noise,PI,rng,round,sin,TAU,type XY} from './math';
 import {depth} from './tide';
+import {WaterSplash} from './splash';
 import {box,line,oval,type Ctx} from './ground';
 import type {World} from './world';
 
+export type Payload='lemon'|'fire'|'smoke';
 type Flight=XY & {x0:number;y0:number;z0:number;arc:number;duration:number;age:number};
-type Flash=XY & {age:number;seed:number;wet:boolean};
+type Flash=XY & {age:number;seed:number};
 const trajectory=(f:Flight,p:number)=>({
   x:mix(f.x0,f.x,p),y:mix(f.y0,f.y,p),z:f.z0*(1-p)+4*p*(1-p)*f.arc,
 });
@@ -29,6 +31,7 @@ export class Bursts{
   preview?:Flight;
   flights:Flight[]=[];
   flashes:Flash[]=[];
+  splashes:WaterSplash[]=[];
   marks:Flash[]=[];
   wait=0;
   private buffered?:XY;
@@ -47,6 +50,7 @@ export class Bursts{
     }
     this.flights=this.flights.filter(f=>f.age<f.duration);
     this.flashes=this.flashes.filter(f=>(f.age+=dt)<1.9);
+    if(this.splashes.length)this.splashes=this.splashes.filter(s=>s.step(w,dt));
   }
   release(w:World,offset:XY){
     this.preview=undefined;
@@ -60,20 +64,21 @@ export class Bursts{
     w.emit('swing',w.x,w.y,.53,.8);
   }
   private explode(w:World,at:XY){
-    const {x,y}=at,wet=!w.winter&&depth(x,y,w.time)>1;
-    const event={x,y,wet,seed:w.serial++*35+101,age:0};
-    this.flashes.push(event);
-    if(wet){
+    const {x,y}=at,water=w.winter?0:depth(x,y,w.time);
+    const event={x,y,seed:w.serial++*35+101,age:0};
+    if(water>1 && w.reef.distance(x,y)>0){
+      this.splashes.push(new WaterSplash(x,y,event.seed,water));
       w.ripples.impulse(x,y,11);
-      w.burst(x,y,3,'spray',90,139);
-      w.emit('splash',x,y,.95,.73);
+      w.emit('boom',x,y,.62);
+      w.emit('splash',x,y,1,.69);
     }else{
+      this.flashes.push(event);
+      w.emit('boom',x,y,1);
       if(w.winter)w.print(x,y,20);
-      else this.marks.push(event);
+      else if(water<=1)this.marks.push(event);
       if(this.marks.length>18)this.marks.shift();
       w.burst(x,y,3,w.winter?'powder':'sand',76,106);
     }
-    w.emit('boom',x,y,1);
     const force=(p:XY)=>clamp(1-hypot(p.x-x,(p.y-y)/DEPTH)/81);
     w.shakeCam=1+3.1*force(w);
     for(const e of w.crabs){
@@ -115,6 +120,7 @@ export class Bursts{
     });
   }
   ground(c:Ctx,w:World){
+    for(const s of this.splashes)s.surface(c);
     for(const f of this.marks){
       if(!w.winter&&depth(f.x,f.y,w.time)>0)continue;
       const r=rng(f.seed);
@@ -159,6 +165,7 @@ export class Bursts{
       lemon(c,pos.x,pos.y-pos.z,b.age*12);
     }
     for(const b of this.flashes)explosion(c,b);
+    for(const s of this.splashes)s.paint(c);
   }
 }
 
@@ -168,11 +175,10 @@ let layer:Ctx;
 let field:ImageData;
 const hot=['302636','412d40','563242','713541','9b3333','cb3522','ee4717','ff6b15','ff9416','ffba28','ffdf45','ffef85','fff9c4','fffef2'];
 const smoke=['282838','333143','403849','514251','634b54','825c60','a27567','c49373','e1b380'];
-const surf=['19748d','238eaa','30b4cb','52d3e2','7de8eb','a7fcfa','c3ffff','f3ffff','ffffff'];
 const colors=(codes:string[])=>codes.map(s=>{
   const u=parseInt(s,16);return (u>>16)|u&0xff00|(u&255)<<16;
 });
-const flame=colors(hot),soot=colors(smoke),foam=colors(surf);
+const flame=colors(hot),soot=colors(smoke);
 const density=new Float32Array(size*size),heat=new Float32Array(size*size);
 function billows(c:Ctx,b:Flash,t:number){
   if(!layer){
@@ -190,12 +196,12 @@ function billows(c:Ctx,b:Flash,t:number){
     const age=t-start;
     if(age<=0||age>=life)continue;
     const expansion=1-Math.exp(-age*12);
-    const drift=(b.wet?3:12)*age;
+    const drift=12*age;
     const cx=round(half+cos(a)*travel*expansion+drift+sin(a+age*7)*4*age);
     const cy=round(143-10+sin(a)*travel*.62*expansion-up*age);
     const scale=radius*expansion*(1+.52*age)*ease(life,life*.46,age);
     const temperature=ease(.64,.09,age)*(.78+.46*sin(a*7));
-    const ny=b.wet?1.64:1.04;
+    const ny=1.04;
     const w=round(scale*1.14),h=round(w*ny);
     for(let j=max(0,cy-h);j<=min(size-1,cy+h);j++){
       const v=((j-cy)/(scale*ny))**2;
@@ -223,11 +229,9 @@ function billows(c:Ctx,b:Flash,t:number){
     const inner=ease(.43,.025,t)*ease(52,0,hypot(i-half,j-137));
     const temp=value+inner*.94;
     const alpha=round(255*ease(1.7,.74,t)*ease(.11,.18,vapor));
-    const pale=b.wet?foam:soot;
-    let color=pale[round(curl*8)];
+    let color=soot[round(curl*8)];
     if(t<.72&&temp>.20&&heat[k]>.018){
-      const ramp=b.wet?foam:flame;
-      color=ramp[round(clamp((temp-.17)*1.17)*(ramp.length-1))];
+      color=flame[round(clamp((temp-.17)*1.17)*(flame.length-1))];
     }
     pixels[k]=color|alpha<<24;
   }
@@ -235,27 +239,27 @@ function billows(c:Ctx,b:Flash,t:number){
   c.drawImage(layer.canvas,round(b.x)-half,round(b.y)-143);
 }
 function explosion(c:Ctx,b:Flash){
-  const t=b.age,r=rng(b.seed),{x,y,wet}=b;
+  const t=b.age,r=rng(b.seed),{x,y}=b;
   if(t<.5){
     const d=88*(1-(1-t/.5)**3);
     for(let i=0;i<210;i++){
       const a=i*TAU/210,len=d+sin(i*1.4)*1.3;
       c.globalAlpha=ease(.5,.12,t)*(.34+r()*.6);
-      box(c,wet?'#d9ffff':'#fff6b8',x+cos(a)*len,y+sin(a)*len*.61,3,2);
+      box(c,'#fff6b8',x+cos(a)*len,y+sin(a)*len*.61,3,2);
     }
     c.globalAlpha=1;
   }
   if(t<.62){
     const glow=c.createRadialGradient(x,y-17,0,x,y-17,103);
-    glow.addColorStop(0,wet?'#bbffff':'#fff487');glow.addColorStop(.58,wet?'#dafaff88':'#ffb31699');
-    glow.addColorStop(1,wet?'#a2ffff00':'#ffac3600');
+    glow.addColorStop(0,'#fff487');glow.addColorStop(.58,'#ffb31699');
+    glow.addColorStop(1,'#ffac3600');
     c.fillStyle=glow;c.globalAlpha=ease(.62,.07,t);c.fillRect(x-103,y-120,206,206);c.globalAlpha=1;
     const envelope=ease(.44,.07,t);
     for(let i=0;i<23;i++){
       const a=i/23*TAU+.12*r(),len=(46+r()*57)*envelope,dx=cos(a),dy=sin(a)*.78;
       for(let j=0;j<len;j++){
         const radius=(1-j/len)**1.35*9+1;
-        const color=wet?'#b8ffff':j/len>.62?'#ffe562':'#fff3a1';
+        const color=j/len>.62?'#ffe562':'#fff3a1';
         box(c,color,x+dx*j-radius,y-14+dy*j-radius,radius*2,radius*2);
       }
     }
@@ -268,14 +272,14 @@ function explosion(c:Ctx,b:Flash){
     if(age<=0||age>duration)continue;
     const distance=(1-Math.exp(-age*3.1))*speed*.63;
     const xx=x+cos(a)*distance,yy=y-7+sin(a)*distance*.64-speed*age*.44+111*age*age;
-    const white=wet?'#ffffff':'#ffffa0';
+    const white='#ffffa0';
     if(i%4===0){
       const len=(1-age/duration)*9;
-      line(c,wet?'#54cbdd':'#c94321',xx,yy,xx-cos(a)*len,yy-sin(a)*len,2);
-      line(c,wet?'#b9ffff':'#ffbf2c',xx,yy,xx-cos(a)*len,yy-sin(a)*len);
+      line(c,'#c94321',xx,yy,xx-cos(a)*len,yy-sin(a)*len,2);
+      line(c,'#ffbf2c',xx,yy,xx-cos(a)*len,yy-sin(a)*len);
       box(c,white,xx,yy,2,2);
     }else{
-      box(c,wet?'#f3ffff':i%3===0?'#572d35':'#ff7617',xx,yy,2,2);
+      box(c,i%3===0?'#572d35':'#ff7617',xx,yy,2,2);
       box(c,white,xx,yy);
     }
   }

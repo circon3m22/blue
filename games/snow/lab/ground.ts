@@ -1,5 +1,5 @@
 import {abs,clamp,cos,floor,hash,max,min,mix,noise,round,sin} from './math';
-import {sea,shore} from './tide';
+import {sea,shore,wake} from './tide';
 import type {World} from './world';
 
 const tileSize=128;
@@ -84,7 +84,9 @@ export class Ground {
       for(let j=max(0,-dy);j<min(tileSize,H-dy);j++)
         out.set(p.subarray(j*tileSize+lo,j*tileSize+hi),(dy+j)*W+dx+lo);
     }
-    sea(out,W,H,x,y,w.time,w.ripples);w.reef.breaks(out,W,H,x,y,w.time);
+    sea(out,W,H,x,y,w.time,w.ripples);
+    for(const splash of w.bursts.splashes)wake(out,W,H,x,y,w.time,splash);
+    w.reef.breaks(out,W,H,x,y,w.time);
     c.putImageData(this.data,0,0);
     for(let i=floor((x-20)/24);i<=(x+W+16)/24;i++)for(let j=floor((y-10)/18);j<=(y+H+12)/18;j++){
       const seed=hash(i+33,j+8);

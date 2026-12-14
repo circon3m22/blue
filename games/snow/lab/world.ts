@@ -13,6 +13,7 @@ export type Prop=XY & {kind:PropKind;variant:number;scale:number;r:number;limbs:
 type Particle=XY & {z:number;vx:number;vy:number;vz:number;kind:string;life:number;age:number;seed:number};
 type Print=XY & {angle:number;size:number;life:number;deep:number};
 export type Gun='glock'|'ak'|'scatter';
+export const spreadAngles=[-.24,-.16,-.08,0,.08,.16,.24];
 const styles={
   glock:{delay:.196,life:.75,speed:478,sound:'pop',kick:.68},
   ak:{delay:.104,life:.72,speed:578,sound:'rattle',kick:.46},
@@ -40,6 +41,7 @@ export class World{
   gait=0;steps=0;run=0;jump=0;z=0;land=0;roll=0;rollWait=0;
   coat=0;sink=0;shake=0;stroke=0;immersion=0;swimming=false;wet=0;water=0;
   gun:Gun='glock';
+  paw=false;
   get pump(){return ease(.17,.33,this.sinceShot)*ease(.54,.33,this.sinceShot)}
   punch=0;sinceShot=10;armed=false;equip=false;shakeCam=0;
   objects:Prop[]=[];chairs:Lounger[]=[];prints:Print[]=[];particles:Particle[]=[];shots:Shot[]=[];
@@ -178,7 +180,7 @@ export class World{
     this.land=max(0,this.land-dt*5);
     this.shakeCam=max(0,this.shakeCam-dt*12);
     this.rollWait=max(0,this.rollWait-dt);
-    this.armed=!keys.toss&&(this.equip||keys.fire||keys.focus||this.sinceShot<1.6)&&!this.roll&&!this.punch&&!this.swimming;
+    this.armed=!this.paw&&!keys.toss&&(this.equip||keys.fire||keys.focus||this.sinceShot<1.6)&&!this.roll&&!this.punch&&!this.swimming;
     if(!this.punch&&!this.roll){
       if(keys.toss)this.angle=Math.atan2(keys.toss.y/DEPTH,keys.toss.x);
       else if(this.armed&&keys.aim!==null)this.angle=keys.aim;
@@ -190,7 +192,7 @@ export class World{
         this.emit(this.winter?'snow':'sand',ox,oy,.61,.7);
       }else if(!this.winter&&keys.jump){
         this.jump=.001;this.contact(0);
-      }else if(keys.punch){
+      }else if(keys.punch||this.paw&&keys.fire){
         this.punch=.001;
         if(length>.1)this.angle=Math.atan2(dy,dx);
         else this.faceNearby();
