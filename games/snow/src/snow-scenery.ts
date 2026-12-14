@@ -14,7 +14,7 @@ const spriteBounds = {
   tallFir:[218,719],tallTree:[239,686],fir:[114,235],tree:[146,237],rock:[93,104],
   shrub:[80,91],wall:[142,247],log:[229,70],
   stump:[66,86],grass:[54,78],cairn:[60,77],
-  lamp:[64,136],rowan:[108,177],thicket:[66,106],
+  wind:[126,186],lamp:[64,136],rowan:[108,177],thicket:[66,106],
 } as const;
 function shelterEntry(layer:ShelterLayer,x:number,y:number,depth:number){
   const [left,top,w]=shelterSprites[layer];
@@ -95,8 +95,8 @@ export class SnowScenery {
     const tick=Math.floor(engine.time*(air.storm>.46||air.wind.strength>.36?12:8));
     // A cached foreground and its dirty rectangles must use the same depth
     // cut. Redraw both layers when a visible sprite crosses the character.
-    const visible=this.visible.filter(({prop})=>!prop||(!engine.felled.has(prop)&&!(engine.inside&&prop.kind==='lamp')&&
-      !(engine.journey?.active&&(prop.kind==='tree'||prop.kind==='fir'))));
+    const visible=this.visible.filter(({prop})=>!prop||(!(engine.inside&&prop.kind==='lamp')&&
+      !(engine.journey?.active&&(isSnowTree(prop.kind)&&prop.kind!=='shrub'))));
     const split=visible.findIndex(o=>o.depth>engine.player.y);
     const airborne=engine.jumpLift>19;
     const shade=air.darkness>.07?Math.round(air.darkness*32)/32:0;
@@ -122,7 +122,7 @@ export class SnowScenery {
         brush.clearRect(left,top,right-left,bottom-top);
       }
     }
-    if(!engine.inside)this.shadows(this.back,visible,air,left,top,right,bottom);
+    if(!engine.inside)this.shadows(this.back,visible.filter(o=>!o.prop||!engine.felled.has(o.prop)),air,left,top,right,bottom);
     for(const object of visible){
       const {x,screenY,wide,tall,prop,layer,depth}=object;
       if(x+wide<left||x-wide>right||screenY+28<top||screenY-tall>bottom)continue;
@@ -135,7 +135,9 @@ export class SnowScenery {
       if(prop){
         c.scale(prop.scale,prop.scale);
         if(prop.kind==='log')c.scale(1.58,1);
-        if(isSnowTree(prop.kind)){
+        if(engine.felled.has(prop)){
+          engine.journey?.drawCut(c,prop);
+        }else if(isSnowTree(prop.kind)){
           const fallen=engine.skiRun?.fallenShrubs.get(prop);
           if(fallen){
             const age=Math.max(0,engine.skiRun!.seconds-fallen.at);

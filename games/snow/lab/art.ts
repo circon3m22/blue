@@ -217,14 +217,10 @@ function small(c:Ctx,kind:PropKind,k:number){
     box(c,'#d7cbba',-9,-12,19,5);box(c,'#fffbe0',-9,-13,19,4);
     box(c,'#a94b2b',-5,-19,5,6);box(c,'#ff7839',-5,-18,4,5);box(c,'#fff8cd',-5,-19,5);box(c,'#c14b37',-3,-22,1,3);
   }
-  if(kind==='stump'){
-    box(c,bark[0],-10,-15,21,18);
-    for(let i=-9;i<10;i+=3)box(c,bark[i%2?1:2],i,-15,2,16);
-    oval(c,'#a0b7d2',0,-13,12,6);oval(c,'#f7ffff',-1,-16,11,5);
-  }
+
 }
 export function art(a:Atlas,winter:boolean){
-  const kinds:PropKind[]=winter?['stump']:['stone','green','palm','parasol','towel','cooler','board'];
+  const kinds:PropKind[]=winter?[]:['stone','green','palm','parasol','towel','cooler','board'];
   if(!winter)for(let i=4;i<12;i++)a.add('green'+i,66,54,33,42,c=>bush(c,i));
   for(let k=0;k<4;k++){
     for(const kind of kinds){
@@ -239,6 +235,10 @@ export function art(a:Atlas,winter:boolean){
     a.add('chair'+k,36,55,18,38,c=>chair(c,k));
     a.add('leaf'+k,64,70,2,40,c=>frond(c,k));
   }
+  a.add('notch',14,10,7,5,c=>{
+    line(c,'#482834',-5,-3,3,1,3);line(c,'#482834',3,1,-5,3,2);
+    line(c,'#f8b96d',-5,-2,1,1);line(c,'#ffdb96',-4,2,1,1);
+  });
   a.add('coconut',24,22,12,11,c=>{
     for(const x of [-5,3,0]){
       const y=x?0:5;oval(c,bark[0],x,y,5,5);oval(c,bark[1],x-1,y-1,4,4);oval(c,bark[3],x-2,y-3,2,1);

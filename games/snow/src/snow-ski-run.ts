@@ -17,6 +17,8 @@ type Spray={x:number;y:number;vx:number;vy:number;at:number;edge:number;power:nu
 const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
 
 export class SnowSkiRun {
+  constructor(private felled?:Set<Prop>){}
+  private canStand(x:number,y:number,r:number){return canStand(x,y,r,this.felled)}
   speed=0;
   vx=0;
   vy=0;
@@ -151,7 +153,7 @@ export class SnowSkiRun {
     }
     if(this.spill){this.stepAfterFall(dt,player,input);return;}
     const {x,y}=player,{grade,crossfall}=skiSlope(x,y);
-    if(canStand(x,y,9))this.lastClear={x,y};
+    if(this.canStand(x,y,9))this.lastClear={x,y};
     const airborne=this.lift>0;
     const flow=snowFlow*(1-ease(8,36,this.lift));
     const remaining=riverEdge(x)-y;
@@ -224,6 +226,7 @@ export class SnowSkiRun {
     let ny=Math.min(stopAt,y+this.vy*dt);
     if(autoStop<.55){
       for(const prop of nearbySkiProps(nx,ny)){
+        if(this.felled?.has(prop))continue;
         if(prop.kind==='log'){
           const scale=prop.scale;
           if(Math.abs(nx-prop.x)>172*scale+7||Math.abs(ny-prop.y)>12*scale+8||this.lift>46*scale+6)continue;
@@ -254,8 +257,8 @@ export class SnowSkiRun {
         }
       }
     }
-    if(this.lift>24||canStand(nx,y,8))player.x=nx;else this.vx*=.42;
-    if(this.lift>24||canStand(player.x,ny,8))player.y=ny;else this.vy*=.42;
+    if(this.lift>24||this.canStand(nx,y,8))player.x=nx;else this.vx*=.42;
+    if(this.lift>24||this.canStand(player.x,ny,8))player.y=ny;else this.vy*=.42;
     this.speed=Math.hypot(this.vx,this.vy);
 
     let landed=false;
@@ -264,7 +267,7 @@ export class SnowSkiRun {
       this.liftSpeed-=593*dt;
       if(this.lift<=0){
         this.lift=0;
-        if(!canStand(player.x,player.y,9)){
+        if(!this.canStand(player.x,player.y,9)){
           this.crash(player,player.x-1);
           return;
         }
@@ -325,13 +328,13 @@ export class SnowSkiRun {
     this.parked={x:player.x-21,y:player.y+5,angle:player.angle-.53};
   }
   private crash(player:Player,obstacleX:number){
-    if(!canStand(player.x,player.y,9)){
+    if(!this.canStand(player.x,player.y,9)){
       const safe=this.lastClear;
       if(safe&&Math.hypot(safe.x-player.x,safe.y-player.y)<108)Object.assign(player,safe);
       else{
         const {x,y}=player;
         for(const [dx,dy] of [[-38,0],[38,0],[0,-38],[0,38],[-52,-23],[52,-23]]){
-          if(canStand(x+dx,y+dy,9)){player.x+=dx;player.y+=dy;break;}
+          if(this.canStand(x+dx,y+dy,9)){player.x+=dx;player.y+=dy;break;}
         }
       }
     }
@@ -342,8 +345,8 @@ export class SnowSkiRun {
     const spread=35+Math.min(51,this.speed*.31);
     const candidateX=clamp(player.x+Math.cos(player.angle)*42+this.fallDirection*spread,30,EAST_WORLD_EDGE-30);
     let x=candidateX,y=Math.min(riverEdge(x)-110,player.y+Math.sin(player.angle)*(57+this.speed*.28));
-    if(!canStand(x,y,12)){x=player.x-this.fallDirection*48;y=player.y+62;}
-    if(!canStand(x,y,12)){x=player.x;y=player.y;}
+    if(!this.canStand(x,y,12)){x=player.x-this.fallDirection*48;y=player.y+62;}
+    if(!this.canStand(x,y,12)){x=player.x;y=player.y;}
     this.spill={originX:player.x,originY:player.y,x,y,angle:player.angle+this.fallDirection*1.1,at:this.seconds};
     this.lift=this.liftSpeed=0;
     this.chatter=0;
@@ -355,20 +358,20 @@ export class SnowSkiRun {
     if(this.falling){
       const slide=1-ease(0,.60,this.seconds-this.fallAt);
       const x=player.x+this.vx*slide*dt*.51,y=player.y+this.vy*slide*dt*.58;
-      if(canStand(x,player.y,9))player.x=x;
-      if(canStand(player.x,y,9))player.y=y;
+      if(this.canStand(x,player.y,9))player.x=x;
+      if(this.canStand(player.x,y,9))player.y=y;
       return;
     }
     const amount=Math.max(1,Math.hypot(input.x,input.y)),dx=input.x/amount,dy=input.y/amount;
     const travel=96*dt,ox=player.x,oy=player.y;
     const x=ox+dx*travel,y=oy+dy*travel;
-    if(canStand(x,oy,9))player.x=x;
-    if(canStand(player.x,y,9))player.y=y;
+    if(this.canStand(x,oy,9))player.x=x;
+    if(this.canStand(player.x,y,9))player.y=y;
     if(Math.hypot(dx,dy)>.04&&Math.hypot(player.x-ox,player.y-oy)<travel*.06){
       for(const side of [this.fallDirection,-this.fallDirection]){
         const slideX=ox+(dx*.71-dy*side*.71)*travel;
         const slideY=oy+(dy*.71+dx*side*.71)*travel;
-        if(!canStand(slideX,slideY,9))continue;
+        if(!this.canStand(slideX,slideY,9))continue;
         player.x=slideX;player.y=slideY;
         break;
       }

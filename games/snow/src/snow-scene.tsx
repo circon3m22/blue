@@ -253,6 +253,8 @@ export class SnowRenderer {
     put(this.pose,'transform',`translate(${(swivel*2.7+flinch*1.5).toFixed(1)} ${(buried-snowHeight-pose.lift+flinch*2.5+(river?.depth??0)).toFixed(1)}) rotate(${(swivel*8+pitch+flinch*5).toFixed(1)} 0 -26)`);
     const shallow=snowHeight<8&&pose.sink<5&&engine.snowDepth<12;
     const cover=river?.swimming&&river.depth>4?{path:"M-105-4H105V43H-105Z",x:0,y:0}:river||engine.wearingSkis||engine.inside||shallow?null:this.ground.actorOcclusion(playerX,playerY,snowHeight-buried,pose.lift);
+    const inDrift=!river&&!engine.wearingSkis&&!engine.inside&&!shallow;
+    put(this.landscape,'data-in-drift',String(inDrift));
     if(cover?.path){
       put(this.lip,'d',cover.path);
       put(this.lip,'transform',`translate(${cover.x.toFixed(2)} ${cover.y.toFixed(2)})`);
@@ -267,7 +269,7 @@ export class SnowRenderer {
     if(this.pose.style.getPropertyValue('--snow-coat')!==coat)this.pose.style.setProperty('--snow-coat',coat);
     this.paintBurst(engine,snowHeight,view,fit);
     if(engine.journey)engine.journey.world.wind=.13+.87*air.wind.strength;
-    engine.journey?.paint(view,air.darkness,{x:playerX,y:projectedY,height:snowHeight,buried,lift:pose.lift,cover});
+    engine.journey?.paint(view,air.darkness,{x:playerX,y:projectedY,height:snowHeight,buried,lift:pose.lift,cover,inDrift});
     this.weather.paint(engine,view,air,snap);
     // Both layers share the viewport origin and pixel grid. In particular,
     // a branch in front of Knopik is sampled once from tip to trunk.

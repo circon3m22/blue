@@ -1,4 +1,5 @@
 import {useState,type ReactNode} from 'react';
+import {GearPicker} from './gear';
 import {StickFace} from '../go/app/game-movement-stick';
 import {Icon,Vitality} from './pixel-ui';
 
@@ -39,7 +40,7 @@ function Skyline({winter}:{winter:boolean}){
  </svg>
 }
 
-const hints=[['WASD','Движение'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Действие / пистолет'],['ЛКМ','Огонь'],['ПКМ','Прицел'],['G','Бросок'],['1 / 2','Смена карты']];
+const hints=[['WASD','Движение'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Действие / оружие'],['Колесо','Выбор оружия'],['ЛКМ','Огонь'],['ПКМ','Прицел'],['G','Бросок'],['1 / 2','Смена карты']];
 const credits=window.knopikCredits?URL.createObjectURL(new Blob([window.knopikCredits],{type:'text/plain;charset=utf-8'})):'./audio/credits.txt';
 type PauseProps={winter?:boolean;onResume:()=>void;onRestart?:()=>void;children?:ReactNode};
 export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps){
@@ -76,7 +77,9 @@ export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
    <button id="mute" className="tool" title="Звук · M"><Icon name="sound"/><Icon name="mute"/></button>
    <button id="pause" className="tool" title="Пауза · Esc" aria-label="Пауза"><Icon name="pause"/></button>
  </div>}
+ <GearPicker/>
  <div id="touch">
+   <button id="gear-open" aria-label="Выбор оружия"><Icon name="reset"/></button>
    <button className="pad" id="move" aria-label="Движение"><StickFace/></button>
    <button className="pad" id="fire" aria-label="Прицел"><i><Icon name="fire"/></i></button>
    <button id="toss" aria-label="Бросок"><Icon name="toss"/></button>

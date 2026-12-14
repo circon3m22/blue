@@ -5,6 +5,7 @@
 [data-shake-cloud]{overflow:visible}
 [data-snow-night="true"]:not([data-snow-inside="true"]) [data-snow-character]{filter:brightness(var(--snow-actor-light,.72))}
 [data-jump-shadow]{display:none}
+[data-snow-landscape][data-in-drift=true] :is([data-knopik-shadow],[data-jump-shadow]){display:none}
 [data-snow-airborne="true"] [data-knopik-shadow]{display:none}
 [data-snow-airborne="true"] [data-jump-shadow]{display:inline}
 

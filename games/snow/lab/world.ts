@@ -1,6 +1,6 @@
 import {beachCrabs,type Crab} from './crabs';
 import {Bursts,throwPath} from './burst';
-import {bendTrees,layers} from './firs';
+import {bendTrees,layers,timberHeight} from './firs';
 import {abs,clamp,cos,DEPTH,ease,floor,hash,hypot,max,min,mix,PI,rng,round,sin,stride,TAU,type XY} from './math';
 import {Lounger} from './lounger';
 import {depth,Reef,Ripples,shore,swash,swell} from './tide';
@@ -9,10 +9,16 @@ import {depth,Reef,Ripples,shore,swash,swell} from './tide';
 export type Placement=XY & {kind:PropKind;r:number;scale:number;variant:number};
 export type PropKind='fir'|'palm'|'stone'|'green'|'parasol'|'towel'|'cooler'|'stump'|'board';
 export type Limb={height:number;x:number;stiffness:number;sign:number;phase:number;offset:number;speed:number;snow:number;depth:number};
-export type Prop=XY & {kind:PropKind;variant:number;scale:number;r:number;limbs:Limb[];hp:number;fall:number;fallDir:number;bend:number;speed:number;phase:number};
+export type Prop=XY & {kind:PropKind;variant:number;scale:number;r:number;limbs:Limb[];hp:number;fall:number;fallDir:number;bend:number;speed:number;phase:number;compression:number;seed:number;strength:number};
 type Particle=XY & {z:number;vx:number;vy:number;vz:number;kind:string;life:number;age:number;seed:number};
 type Print=XY & {angle:number;size:number;life:number;deep:number};
-type Shot=XY & {tx:number;ty:number;life:number;angle:number;z:number};
+export type Gun='glock'|'ak'|'scatter';
+const styles={
+  glock:{delay:.196,life:.75,speed:478,sound:'pop',kick:.68},
+  ak:{delay:.104,life:.72,speed:578,sound:'rattle',kick:.46},
+  scatter:{delay:.71,life:.36,speed:402,sound:'thump',kick:2.1},
+};
+type Shot=XY & {gun:Gun;tx:number;ty:number;life:number;angle:number;z:number};
 type Ball=XY & {vx:number;vy:number;z:number;vz:number;spin:number};
 export type Sound=(id:string,x:number,y:number,volume:number,rate?:number)=>void;
 export const input=()=>({x:0,y:0,sprint:false,jump:false,roll:false,punch:false,fire:false,toss:null as XY|null,release:false,aim:null as number|null,focus:false});
@@ -33,6 +39,8 @@ export class World{
   x=0;y=0;vx=0;vy=0;angle=PI/4;moveX=0;moveY=0;
   gait=0;steps=0;run=0;jump=0;z=0;land=0;roll=0;rollWait=0;
   coat=0;sink=0;shake=0;stroke=0;immersion=0;swimming=false;wet=0;water=0;
+  gun:Gun='glock';
+  get pump(){return ease(.17,.33,this.sinceShot)*ease(.54,.33,this.sinceShot)}
   punch=0;sinceShot=10;armed=false;equip=false;shakeCam=0;
   objects:Prop[]=[];chairs:Lounger[]=[];prints:Print[]=[];particles:Particle[]=[];shots:Shot[]=[];
   reef:Reef;balls:Ball[]=[];ripples:Ripples;
@@ -53,8 +61,9 @@ export class World{
             phase:rngFir()*TAU,offset:0,speed:0,snow:.85+.15*rngFir(),stiffness:shape.stiffness});
         }
       }
-      const hp=kind==='fir'?(variant<9?6:4):Infinity;
-      this.objects.push({kind,x,y,r:r*scale,scale,variant,bend:0,speed:0,phase:R()*TAU,limbs,hp,fall:0,fallDir:1});
+      const seed=(Math.imul(round(x*32),73856093)^Math.imul(round(y*32),19349663)^variant)>>>0;
+      const hp=kind==='palm'?5:kind==='fir'?(variant>=18?9:variant<9?6:4):Infinity;
+      this.objects.push({kind,x,y,r:r*scale,scale,variant,bend:0,speed:0,phase:R()*TAU,limbs,hp,strength:hp,seed,compression:0,fall:0,fallDir:1});
     };
     if(winter){
       for(const p of layout)add(p.kind,p.x,p.y,p.r,p.scale,p.variant);
@@ -111,17 +120,15 @@ export class World{
   damage(p:Prop,power:number,dx:number){
     if(!Number.isFinite(p.hp)||p.hp<=0)return;
     p.hp-=power;
-    if(p.kind==='fir')this.burst(p.x,p.y,29,'powder',11,46);
+    const palm=p.kind==='palm';
+    this.burst(p.x,p.y,palm?55:29,palm?'leaf':'powder',11,46);
+    p.speed+=Math.sign(dx||1)*power*9;
     this.burst(p.x,p.y,10,'chip',p.hp<=0?24:5,52);
     if(p.hp>0)return;
     p.r=0;this.onBreak?.(p);
     this.emit('tool',p.x,p.y,.74,.85);
-    if(p.kind==='fir'){
-      p.fall=.001;p.fallDir=dx>=0?1:-1;
-    }else{
-      this.burst(p.x,p.y,17,'powder',15,61);
-      this.objects.splice(this.objects.indexOf(p),1);
-    }
+    p.fall=.001;
+    p.fallDir=Math.abs(dx)>.01?Math.sign(dx):Math.sign(p.x-this.x||1);
   }
   contact(side:number,landing=false){
     const x=this.x-this.moveY*side*3,y=this.y+this.moveX*side*2;
@@ -166,6 +173,7 @@ export class World{
     this.swimming=this.water>(this.swimming?13:17)&&!this.jump;
 
     this.wet=this.water>1?1:max(0,this.wet-dt*.24);
+    if(this.gun==='scatter'&&this.sinceShot<.31&&this.sinceShot+dt>=.31)this.emit('clack',ox,oy,.3);
     this.sinceShot+=dt;
     this.land=max(0,this.land-dt*5);
     this.shakeCam=max(0,this.shakeCam-dt*12);
@@ -190,7 +198,10 @@ export class World{
     }
     keys.jump=keys.punch=keys.roll=false;
     this.bursts.preview=keys.toss&&!this.roll&&!this.swimming?throwPath(this,keys.toss):undefined;
-    if(keys.toss&&keys.release)this.bursts.release(this,keys.toss);
+    if(keys.toss&&keys.release){
+      this.bursts.release(this,keys.toss);
+      keys.toss=null;keys.release=false;
+    }
     this.bursts.step(this,dt);
     const fx=cos(this.angle),fy=sin(this.angle);
     const sprint=keys.sprint&&length>.2;
@@ -200,25 +211,41 @@ export class World{
       if(this.punch>.1&&this.punch<.18){this.vx+=fx*6;this.vy+=fy*6}
       if((this.punch+=dt)>.39)this.punch=0;
     }
-    if(keys.fire&&this.armed&&this.sinceShot>.196&&!this.punch&&!this.roll){
+    const style=styles[this.gun];
+    if(keys.fire&&this.armed&&this.sinceShot>=style.delay&&!this.punch&&!this.roll){
       this.sinceShot=0;
-      this.shots.push({x:ox,y:oy,tx:ox,ty:oy,z:15+this.z,life:.75,angle:this.angle});
-      this.emit('pop',ox,oy,.48);this.shakeCam=.68;
+      const spread=this.gun==='scatter'?[-.24,-.16,-.08,0,.08,.16,.24]:[this.gun==='ak'?(this.random()-.5)*.064:0];
+      for(const offset of spread){
+        this.shots.push({gun:this.gun,x:ox,y:oy,tx:ox,ty:oy,z:15+this.z,life:style.life,angle:this.angle+offset});
+      }
+      this.emit(style.sound,ox,oy,.48);this.shakeCam=style.kick;
     }
     // The prologue supplies motion from its terrain and story controller.
     // Aim, actions, hits, debris and the rendering coordinates are shared.
     if(!this.winter)this.moveOnBeach(ox,oy,dx,dy,fx,fy,t);
-    if(this.winter)for(const p of this.objects){
+    for(const p of this.objects){
       if(!p.fall)continue;
-      p.fall+=dt*1.29;
-      if(p.fall<1)continue;
-      for(let j=1;j<=6;j++){
-        this.burst(p.x+p.fallDir*j*13*p.scale,p.y,2,'powder',11,45);
-        this.print(p.x+p.fallDir*j*13*p.scale,p.y,9);
+      const palm=p.kind==='palm';
+      const height=(palm?64+p.variant*6:timberHeight(p.variant))*p.scale;
+      const before=p.fall;
+      p.fall+=dt/clamp(.46+height*.0034,.60,1.35);
+      if(before<.67&&p.fall>=.67){
+        this.burst(p.x+p.fallDir*height*.55,p.y,height*.6,palm?'leaf':'powder',20,52);
       }
+      if(p.fall<1)continue;
+      const steps=Math.ceil(height/13);
+      for(let j=1;j<=steps;j++){
+        const x=p.x+p.fallDir*j*height/steps;
+        const water=palm&&depth(x,p.y,t)>1;
+        this.burst(x,p.y,2,water?'spray':palm?'sand':'powder',8,45);
+        this.burst(x,p.y,4,palm&&j>steps*.6?'leaf':'chip',4,58);
+        if(water)this.ripples.impulse(x,p.y,4);
+        else this.print(x,p.y,9);
+      }
+      this.shakeCam=max(this.shakeCam,1.6*ease(210,30,hypot(this.x-p.x,this.y-p.y)));
       this.emit('choppy',p.x,p.y,.88,.56);
       this.burst(p.x,p.y,4,'chip',20,90);
-      p.kind='stump';p.variant%=4;p.r=8;p.fall=0;p.limbs=[];
+      p.kind='stump';p.r=7*p.scale;p.fall=p.bend=p.speed=0;p.limbs=[];
     }
     if(this.ticks%2===0)bendTrees(this,dt*2);
     for(const enemy of this.crabs)enemy.step(this,dt);
@@ -250,6 +277,16 @@ export class World{
     }
     for(const p of this.objects){
       if(abs(p.x-this.x)>85||abs(p.y-this.y)>74)continue;
+      if(p.kind==='green'){
+        const dx=p.x-this.x,dy=(p.y-this.y)/DEPTH;
+        const contact=ease(21*p.scale+7,3,hypot(dx,dy))*ease(20*p.scale,5,this.z);
+        const dir=clamp(dx/10+this.vx/180,-1,1);
+        const target=contact*dir*(this.roll?.96:.61);
+        p.speed+=((target-p.bend)*112-p.speed*13)*dt;
+        p.bend=clamp(p.bend+p.speed*dt,-1,1);
+        p.compression=mix(p.compression,contact*(this.roll?.8:.55),dt*(contact?18:6));
+        continue;
+      }
       if(p.r&&!(this.z>13&&['stone','stump','cooler'].includes(p.kind))){
         const hit=this.collide(p.x,p.y,p.r+6,0,0);
         if(hit&&this.roll&&p.speed===0)p.speed=15*fx;
@@ -300,7 +337,7 @@ export class World{
     };
     for(const e of this.crabs)if(e.hp)point(e,18);
     for(const c of this.chairs)if(!c.broken)point(c,14);
-    for(const p of this.objects)if(p.r&&(p.kind==='palm'||p.kind==='fir'||Number.isFinite(p.hp)))point(p,p.r);
+    for(const p of this.objects)if(p.r&&(p.kind==='palm'||p.kind==='fir'))point(p,p.r);
     for(const b of this.balls)point(b,6);
   }
   impact(fx:number,fy:number){
@@ -315,7 +352,13 @@ export class World{
       }
     }
     for(const p of this.objects){
-      if(!p.r||hypot(p.x-x,p.y-y)>p.r+12)continue;
+      if(p.kind==='green'&&hypot(p.x-x,p.y-y)<20*p.scale){
+        p.speed+=9*Math.sign(fx||p.x-this.x||1);p.compression=.52;
+        this.burst(p.x,p.y,10,'leaf',6,52);
+      }
+    }
+    for(const p of this.objects){
+      if(!p.r||p.kind==='stump'||hypot(p.x-x,p.y-y)>p.r+12)continue;
       this.shakeCam=1.5;
       p.speed=(fx||.6)*33;
       for(const b of p.limbs)b.speed+=(b.sign>0?1:-1)*36;
@@ -339,7 +382,8 @@ export class World{
     }
     for(let i=this.shots.length-1;i>=0;i--){
       const s=this.shots[i],dx=cos(s.angle),dy=sin(s.angle);
-      s.x+=dx*dt*478;s.y+=dy*dt*478*DEPTH;s.life-=dt;
+      const travel=dt*styles[s.gun].speed;
+      s.x+=dx*travel;s.y+=dy*travel*DEPTH;s.life-=dt;
       let hit=false;
       for(const e of this.crabs)if(e.hp&&s.z<29&&hypot(s.x-e.x,(s.y-e.y)/DEPTH)<15){
         e.hit(this,1,dx,dy);hit=true;break;
@@ -351,7 +395,7 @@ export class World{
         c.hit(this,s.x,s.y,dx,dy,97);hit=true;break;
       }
       if(!hit)for(const p of this.objects){
-        if(!p.r||abs(p.x-s.x)>19||hypot(p.x-s.x,(p.y-s.y)/DEPTH)>p.r+2)continue;
+        if(!p.r||p.kind==='stump'||abs(p.x-s.x)>19||hypot(p.x-s.x,(p.y-s.y)/DEPTH)>p.r+2)continue;
         p.speed=(dx||.8)*26;
         for(const limb of p.limbs)limb.speed+=23;
         this.damage(p,1,dx);this.emit('choppy',p.x,p.y,.49);hit=true;break;

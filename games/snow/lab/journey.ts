@@ -15,10 +15,12 @@ type View={x:number;y:number;w:number;h:number};
 const layout:Placement[]=[];
 const originals=new Map<number,MapProp>();
 for(const prop of props){
-  if(prop.kind!=='fir'&&prop.kind!=='tree')continue;
+  if(prop.kind!=='fir'&&prop.kind!=='tree'&&prop.kind!=='tallFir'&&prop.kind!=='tallTree')continue;
+  const variant=prop.kind==='tallFir'?18+prop.variant%4:prop.kind==='tallTree'?22+prop.variant%3:
+    prop.variant%9+(prop.kind==='tree'?9:0);
   const x=prop.x*X,y=prop.y*Y;
   originals.set(key(x,y),prop);
-  layout.push({x,y,kind:'fir',r:5,scale:prop.scale,variant:prop.variant%9+(prop.kind==='tree'?9:0)});
+  layout.push({x,y,kind:'fir',r:variant>=18?7:5,scale:prop.scale,variant});
 }
 export class WinterJourney {
   scene:Scene;
@@ -44,6 +46,12 @@ export class WinterJourney {
     this.lastStep=engine.time;
     this.sync(0);
   }
+  drawCut(c:CanvasRenderingContext2D,prop:MapProp){
+    const p=this.world.objects.find(o=>o.x===prop.x*X&&o.y===prop.y*Y);
+    if(!p)return;
+    const s=this.scene.cutSprite(p);
+    c.drawImage(this.scene.batch.atlas.surface,s.u,s.v,s.w,s.h,-s.ox*2,-s.oy*2,s.w*2,s.h*2);
+  }
   get active(){
     const e=this.engine;
     return !e.inside&&!e.wearingSkis&&!e.riverRun&&e.chapter!=='descent'&&e.chapter!=='approach';
@@ -64,9 +72,10 @@ export class WinterJourney {
       if(k.roll)e.dodge();
     }
     const before=e.time;
-    e.advance(dt);
+    e.advance(dt*(this.controls.choosing?.12:1));
     if(e.time===before)return;
     this.sync(e.time-before);
+    if(active&&!this.active){this.clear();k.toss=null;k.release=false}
     // Two 120 Hz physics steps per terrain step, even at low display rates.
     while(this.lastStep+1/120<=e.time+1e-8){
       w.step(k);k.fire=k.release=false;

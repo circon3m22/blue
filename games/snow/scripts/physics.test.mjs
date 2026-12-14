@@ -117,9 +117,9 @@ test('A felled spruce leaves a stump and a burst deforms the same SnowField',()=
 
 test('Only the cabin has lanterns. The forest and ski slope have natural cover',()=>{
   const wild=new Set(['fir','tree','tallFir','tallTree','shrub','rowan','thicket','grass','stump','wall','log','rock']);
-  const built=props.filter(p=>!wild.has(p.kind));
+  const built=props.filter(p=>!wild.has(p.kind)&&p.kind!=='wind');
   assert.deepEqual(built.map(p=>[p.kind,p.x-HUT.x,p.y-HUT.front]),[['lamp',-191,25],['lamp',191,25]]);
-  assert.ok(props.some(p=>p.kind==='rowan'&&p.x===WIND.x&&p.y===WIND.y));
+  assert.ok(props.some(p=>p.kind==='wind'&&p.x===WIND.x&&p.y===WIND.y));
   for(const area of [p=>p.x<HUT.x,p=>p.y>SKI_START.y+300&&p.x>9500]){
     const cover=props.filter(p=>p.kind==='thicket'&&area(p));
     assert.equal(new Set(cover.map(p=>p.variant%6)).size,6);
@@ -147,7 +147,7 @@ test('Knopik can follow the whole prologue from the woods to the cabin',()=>{
   assert.equal(e.chapter,'journal');
 });
 
-test('The rowan observation completes the cabin journal and skis still work',()=>{
+test('The wind observation completes the cabin journal and skis still work',()=>{
   const e=SnowEngine.forTest(defaultNeighborhoodProgress(),events,'chapter:journal');
   assert.ok(e.interact());
   assert.equal(e.chapter,'wind');
@@ -156,7 +156,7 @@ test('The rowan observation completes the cabin journal and skis still work',()=
   assert.ok(e.interact());
   tick(e,90);
   assert.equal(e.chapter,'record');
-  assert.match(e.view().dialogue,/Ветки/);
+  assert.match(e.view().dialogue,/Рукав/);
   e.closeDialogue();
   Object.assign(e.player,{x:LOGBOOK.x-22,y:LOGBOOK.y+32});
   assert.ok(e.interact());
@@ -178,4 +178,57 @@ test('The beach spawns enemies away from the player, with a clear path to swim',
   keys.y=1;keys.sprint=true;
   for(let i=0;i<310;i++)w.step(keys);
   assert.ok(w.swimming);
+});
+
+test('A quick second throw is buffered once and cancelled on interruption',()=>{
+  const w=new World(true),k=input();
+  const tap=()=>{k.toss={x:90,y:15};k.release=true;w.step(k)};
+  tap();tap();
+  assert.equal(w.bursts.flights.length,1);
+  assert.equal(k.release,false);
+  for(let i=0;i<200;i++)w.step(k);
+  assert.equal(w.serial,2);
+  w.roll=.3;tap();w.bursts.cancel();w.roll=0;
+  for(let i=0;i<120;i++)w.step(k);
+  assert.equal(w.serial,2);
+});
+
+test('Palm falls as one object and retains its variant and unique seed',()=>{
+  const w=new World(false),k=input();
+  const palm=w.objects.find(o=>o.kind==='palm');
+  const {seed,variant}=palm;
+  w.damage(palm,2,1);
+  assert.ok(palm.hp>0&&palm.hp<palm.strength);
+  w.damage(palm,8,-1);
+  for(let i=0;i<30;i++)w.step(k);
+  assert.ok(palm.fall>0&&palm.fall<1&&palm.fallDir===-1);
+  for(let i=0;i<150;i++)w.step(k);
+  assert.equal(palm.kind,'stump');
+  assert.equal(palm.variant,variant);
+  assert.equal(palm.seed,seed);
+  assert.ok(palm.r>0);
+});
+
+test('A beach shrub bends away from contact and springs back',()=>{
+  const w=new World(false),k=input(),plant=w.objects.find(o=>o.kind==='green');
+  w.objects=[plant];w.crabs=[];w.chairs=[];w.balls=[];
+  plant.x=10;plant.y=0;
+  for(let i=0;i<45;i++)w.step(k);
+  assert.ok(plant.bend>.15&&plant.compression>.12);
+  w.x=-60;
+  for(let i=0;i<130;i++)w.step(k);
+  assert.ok(Math.abs(plant.bend)<.02&&plant.compression<.01);
+});
+
+test('Arcade selections have separate timing, sounds and projectile patterns',()=>{
+  for(const [gun,count,cue] of [['glock',1,'pop'],['ak',1,'rattle'],['scatter',7,'thump']]){
+    const w=new World(true),k=input(),events=[];
+    w.emit=key=>events.push(key);
+    w.gun=gun;k.fire=true;w.step(k);
+    assert.equal(w.shots.length,count);
+    assert.equal(new Set(w.shots.map(s=>s.angle)).size,count);
+    assert.equal(events[0],cue);
+    for(let i=0;i<16;i++)w.step(k);
+    assert.equal(events.length,gun==='ak'?2:1);
+  }
 });

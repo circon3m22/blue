@@ -31,8 +31,16 @@ export class Bursts{
   flashes:Flash[]=[];
   marks:Flash[]=[];
   wait=0;
+  private buffered?:XY;
+  cancel(){this.buffered=undefined;this.preview=undefined}
   step(w:World,dt:number){
     this.wait=max(0,this.wait-dt);
+    if(w.swimming||w.revive)this.cancel();
+    if(this.buffered&&!this.wait&&!w.roll){
+      const target=this.buffered;
+      this.buffered=undefined;
+      this.release(w,{x:target.x-w.x,y:target.y-w.y});
+    }
     for(const f of this.flights){
       f.age+=dt;
       if(f.age>=f.duration)this.explode(w,f);
@@ -42,8 +50,12 @@ export class Bursts{
   }
   release(w:World,offset:XY){
     this.preview=undefined;
-    if(this.wait||w.swimming||w.roll)return;
+    if(w.swimming||w.revive)return;
     const flight=throwPath(w,offset);
+    if(this.wait||w.roll){
+      // Buffer one action, keeping the selected ground point while moving.
+      this.buffered={x:flight.x,y:flight.y};return;
+    }
     this.flights.push(flight);this.wait=.65;
     w.emit('swing',w.x,w.y,.53,.8);
   }
@@ -81,13 +93,14 @@ export class Bursts{
       b.vx+=cos(a)*f*241;b.vy+=sin(a)*f*199;b.vz+=f*177;
     }
     for(const f of w.prints)if(force(f)>.56)f.life=0;
-    if(w.winter)for(const p of w.objects.slice()){
+    for(const p of w.objects){
       const k=force(p);
       if(k>.12)w.damage(p,Math.ceil(k*11),p.x-x);
     }
     w.objects=w.objects.filter(o=>{
       const k=force(o);
       if(!k)return true;
+      if(o.kind==='green')o.speed+=Math.sign(o.x-x)*k*25;
       if(o.kind==='fir'||o.kind==='palm'){
         o.speed+=(o.x>x?1:-1)*k*82;
         for(const limb of o.limbs)limb.speed+=k*141*(limb.sign<0?1:-1);

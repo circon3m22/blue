@@ -14,7 +14,7 @@ export const CABIN_CHIMNEY={x:118,y:-336};
 export const CABIN_WALL_HEIGHT=108;
 export const SPAWN = { x: LEGACY_X+1280, y: 590 };
 export type Point = { x: number; y: number };
-export type Prop = Point & { kind: TreeKind|'rock'|'wall'|'log'|'lamp'|'rowan'|'thicket'|ForestDetail; variant: number; scale: number };
+export type Prop = Point & { kind: TreeKind|'rock'|'wall'|'log'|'lamp'|'wind'|'rowan'|'thicket'|ForestDetail; variant: number; scale: number };
 
 export function deepWoods(x:number){
   return ease(615,2630,x)*(1-ease(3430,4330,x));
@@ -123,7 +123,8 @@ function scatter() {
     place(kind,x,y,scale,variant);
   }
 
-  place('rowan',WIND.x,WIND.y,1);
+  place('wind',WIND.x,WIND.y,1);
+  place('rowan',WIND.x-104,WIND.y-46,.84);
   for(const side of [-1,1])place('lamp',HUT.x+side*191,HUT.front+25,1,side<0?0:1);
   place('wall',LOG.x-250,1320,1.10,1);
   place('wall',GORGE_SLOPE.x,GORGE_SLOPE.y,GORGE_SLOPE.scale,4);
@@ -283,7 +284,12 @@ function scatter() {
       scatterPatch(x,SKI_START.y+distance+flora()*46,true);
     }
   }
-  return items;
+  // Keep the instrument visible from the path, even behind opaque crowns.
+  return items.filter(p=>{
+    const dx=p.x-WIND.x,dy=p.y-WIND.y;
+    if(p.kind==='thicket'&&Math.abs(dx)<87&&Math.abs(dy)<80)return false;
+    return !((p.kind==='fir'||p.kind==='tree')&&dx>-90&&dx<165&&dy>-18&&dy<280);
+  });
 }
 export const props=scatter();
 const skiContacts=new Map<number,Prop[]>();

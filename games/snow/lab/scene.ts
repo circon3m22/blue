@@ -1,5 +1,6 @@
 import {crabArt} from './crabs';
-import {firArt,fir} from './firs';
+import {stump} from './stumps';
+import {firArt,fir,treeAngle} from './firs';
 import {Batch} from './batch';
 import {art,fabrics} from './art';
 import {Ground,box,line,oval,type Ctx} from './ground';
@@ -8,7 +9,7 @@ import {World,type Prop} from './world';
 import {ACTOR,clamp,cos,ease,hypot,max,min,mix,PI,round,sin} from './math';
 import {shore} from './tide';
 export type SnowSurface={
-  x:number;y:number;height:number;lift:number;buried:number;
+  x:number;y:number;height:number;lift:number;buried:number;inDrift:boolean;
   cover:{path:string;x:number;y:number}|null;
 };
 export class Scene{
@@ -34,21 +35,42 @@ export class Scene{
     for(const canvas of this.root.querySelectorAll('canvas')){canvas.width=this.W;canvas.height=this.H}
     this.front.imageSmoothingEnabled=false;
   }
+  cutSprite(p:Prop){
+    const b=this.batch;
+    const source=b.atlas.entries.get(this.world.winter?'fir'+p.variant+'core':'palm'+p.variant)!;
+    return b.addStump('cut/'+p.x+'/'+p.y,c=>stump(c,p,!this.world.winter,source));
+  }
   props(p:Prop,front:boolean){
     const w=this.world,t=w.time,b=this.batch,s=b.atlas.entries;
     const {x,y,kind,variant:k,scale}=p;
     const near=front?ease(7,28,Math.abs(w.x-x)+Math.abs(y-w.y-38)*.33):1;
-    const alpha=kind==='parasol'||kind==='palm'?mix(.36,1,near):1;
-    if(kind==='fir'){fir(b,w,p,front);return}
-    b.draw(s.get(kind+k)!,x,y,scale,alpha,kind==='towel'?.22:kind==='board'?-.26:0,1,front);
+    const alpha=kind==='parasol'?mix(.36,1,near):1;
+    if(kind==='stump'||p.fall){
+      const cut=this.cutSprite(p);
+      b.draw(cut,x,y,scale,1,0,1,front);
+      if(kind==='stump')return;
+    }
+    if(kind==='green'){
+      const breeze=.036*sin(t*2+p.phase+x*.011)+.023*sin(t*3.7+y*.018);
+      b.draw(s.get(kind+k)!,x,y,scale*(1+.18*p.compression),1,0,1,front,scale*(1-.68*p.compression),-p.bend-breeze);
+      return;
+    }
+    const turn=kind==='palm'?treeAngle(p):kind==='towel'?.22:kind==='board'?-.26:0;
+    if(kind==='fir')fir(b,w,p,front);
+    else b.draw(s.get(kind+k)!,x,y,scale,alpha,turn,1,front);
+    if(!p.fall&&p.hp>0&&p.hp<p.strength){
+      const size=clamp(1-p.hp/p.strength);
+      b.draw(s.get('notch')!,x,y-8*scale,scale*(.48+size),1,0,1,front);
+    }
     if(kind==='palm'){
-      const xx=x+(k%2?27:-27)*scale,yy=y-(64+k*6)*scale;
+      const dx=(k%2?27:-27)*scale,dy=-(64+k*6)*scale;
+      const xx=x+dx*cos(turn)-dy*sin(turn),yy=y+dx*sin(turn)+dy*cos(turn);
       for(let j=0;j<12;j++){
         const side=j%2===0?1:-1;
         b.draw(s.get('leaf'+(j%4))!,xx,yy,scale*(.77+.22*cos(j*2.7)),alpha,
-          side*(-.62+j*.132)+sin(t*1.63+j+p.phase)*.053*w.wind+p.bend*.025,side,front);
+          turn+side*(-.62+j*.132)+sin(t*1.63+j+p.phase)*.053*w.wind+p.bend*.012,side,front);
       }
-      b.draw(s.get('coconut')!,xx,yy+4,scale,alpha,0,1,front);
+      b.draw(s.get('coconut')!,xx-4*sin(turn),yy+4*cos(turn),scale,alpha,turn,1,front);
     }
   }
   paint(dt:number,view?:{x:number;y:number;w:number;h:number},snow?:SnowSurface){
@@ -73,11 +95,14 @@ export class Scene{
     else this.ground.paint(c,w,x,y,W,H);
     w.bursts.ground(c,w);
     batch.begin(x,y,w.x,w.y);
-    const items=w.objects.filter(p=>p.x>x-128&&p.x<x+W+128&&p.y>y-35&&p.y<y+H+223);
+    const items=w.objects.filter(p=>p.x>x-(p.fall?450:128)&&p.x<x+W+(p.fall?450:128)&&p.y>y-110&&p.y<y+H+(p.variant>=18?450:223));
     const shade=w.winter?'#30548645':'#82463338';
     for(const p of items){
       const {x:px,y:py,scale:s,kind}=p;
-      if(kind==='fir'){
+      if(p.fall){
+        const length=kind==='palm'?64+p.variant*6:-batch.atlas.entries.get('fir'+p.variant)!.oy;
+        line(c,shade,px,py,px+Math.abs(length)*s*sin(treeAngle(p)),py+4,7);
+      }else if(kind==='fir'){
         batch.draw(batch.atlas.entries.get('fir-shadow')!,px,py,s,.22);
         oval(c,shade,px,py,22*s,6*s);
       }else if(kind==='palm'){
@@ -125,7 +150,7 @@ export class Scene{
     }
     const footX=snow?snow.x*.5:w.x,footY=snow?(snow.y-snow.height)*.5:w.y;
     const lift=snow?snow.lift*.5:w.z;
-    if(!w.swimming)oval(c,snow?'#3054864d':'#553e5650',footX+3,footY+1,13-lift*.14,4-lift*.04);
+    if(!w.swimming&&!snow?.inDrift)oval(c,snow?'#3054864d':'#553e5650',footX+3,footY+1,13-lift*.14,4-lift*.04);
     list.sort((a,b)=>a.y-b.y);
     for(const e of list)e.paint(e.y>w.y+2);
     batch.flush();
@@ -157,9 +182,12 @@ export class Scene{
     f.globalAlpha=1;
     w.bursts.paint(f,w);
     for(const q of w.shots){
-      const x0=q.x-cos(q.angle)*12,y0=q.y-sin(q.angle)*9-q.z;
-      line(f,'#ffb949',x0,y0,q.x,q.y-q.z,2);
-      line(f,'#fff8bd',x0,y0,q.x,q.y-q.z);
+      const spread=q.gun==='scatter',rapid=q.gun==='ak';
+      const len=spread?4:rapid?17:12;
+      const x0=q.x-cos(q.angle)*len,y0=q.y-sin(q.angle)*len*.72-q.z;
+      line(f,spread?'#ff6539':rapid?'#dc7627':'#ffb949',x0,y0,q.x,q.y-q.z,2);
+      line(f,rapid?'#ffdd82':'#fff8bd',x0,y0,q.x,q.y-q.z);
+      if(spread)box(f,'#ffefd2',q.x-1,q.y-q.z-1,2,2);
     }
   }
 }

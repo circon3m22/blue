@@ -149,6 +149,7 @@ function lantern(p:Pixels,side:number){
 }
 export function drawPlant(c:CanvasRenderingContext2D,prop:Prop,engine:SnowEngine,air:AtmosphereFrame){
   const {kind,variant,x,y}=prop;
+  if(kind==='wind'){windStation(c,engine.time,air);return}
   const key=kind+variant;
   let p=cache.get(key);
   if(!p){
@@ -169,4 +170,35 @@ export function drawPlant(c:CanvasRenderingContext2D,prop:Prop,engine:SnowEngine
     if(dy<0&&Math.abs(dx)<32&&dy>-68)c.globalAlpha=.72;
   }
   p.draw(c);
+}
+
+// A small wind rotor and fabric streamer share the local gust field.
+function windStation(c:CanvasRenderingContext2D,time:number,air:AtmosphereFrame){
+  c.save();c.scale(2,2);
+  const r=(color:string,x:number,y:number,w=1,h=1)=>{
+    c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);
+  };
+  r('#28283b',-3,-78,6,80);r('#c08457',-2,-78,3,78);r('#f1c48c',-2,-75,1,73);
+  for(const s of [-1,1])for(let i=0;i<14;i++)r('#664537',s*i,-22+1.5*i,3,4);
+  r(ice,-17,0,33,3);r(snow,-14,-2,25,3);
+  const wind=air.wind.strength;
+  const length=Math.round(32+wind*19);
+  for(let i=0;i<length;i++){
+    const t=i/length,half=Math.round(8-4*t);
+    const y=-70+t*t*(18-19*wind)+t*4*Math.sin(time*6-t*6);
+    const stripe=Math.floor(t*5)%2;
+    r('#522639',i+6,y-half-1,2,half*2+3);
+    r(stripe?'#adc4d2':'#bd2731',i+6,y-half,2,half*2+1);
+    r(stripe?'#fffef1':'#ff5532',i+6,y-half,2,half+2);
+    r(stripe?'#ffffff':'#ffae65',i+6,y-half+1,2,2);
+  }
+  for(let j=0;j<4;j++){
+    const a=time*2.7+Math.sin(time*.7)*1.6+j*Math.PI/2;
+    for(let i=2;i<15;i++){
+      const x=Math.cos(a)*i,y=-71+Math.sin(a)*i;
+      r('#302b3d',x-3,y-3,6,6);r(i>9?'#ff3e21':'#fff1c1',x-2,y-2,4,4);
+    }
+  }
+  r('#36283b',-4,-75,8,8);r('#ffe482',-2,-73,4,4);
+  c.restore();
 }

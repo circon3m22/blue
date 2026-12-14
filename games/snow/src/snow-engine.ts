@@ -684,7 +684,7 @@ export class SnowEngine extends NeighborhoodEngine {
     if(this.stage!=='free')return null;
     switch(this.chapter){
       case 'journal':case 'record':return {...LOGBOOK,label:'Путевой журнал'};
-      case 'wind':return {...WIND,label:'Рябина'};
+      case 'wind':return {...WIND,label:'Ветряк'};
       case 'sleep':return {...CABIN_FURNITURE[0],label:'Кровать'};
       case 'clean':case 'equip':return {...SKIS,label:'Лыжи'};
       case 'approach':return this.skiRun?.spill?{...this.skiRun.spill,label:'Потерянные лыжи'}:{...SKI_START,label:'Начало спуска'};
@@ -715,7 +715,7 @@ export class SnowEngine extends NeighborhoodEngine {
     const task=this.riverRun?.status??(run?.spill?'Поднять лыжи':chapterTask[this.chapter]);
     return {harvestNotice:'',point:null,paused:this.paused,dialogue:this.dialogue,speaker:this.speaker,
       seated:this.seated,photoSerial:this.photoSerial,goal,working:!!work,workProgress:Math.floor(this.workProgress*20)*5,
-      workLabel:work?.kind==='look'?'Наблюдает за ветвями рябины':work?.kind==='clean'?'Стряхивает снег':'Пишет в журнале',
+      workLabel:work?.kind==='look'?'Проверяет ветер':work?.kind==='clean'?'Стряхивает снег':'Пишет в журнале',
       dodgeReady:this.canRoll&&!this.dodgeCooldown,dodging:this.dodgeTime>0,zone:run&&this.chapter!=='approach'?run.finished?'Ледяная река':'Восточный склон':this.inside?'Горный приют':'Северный перевал',
       interaction:this.interaction(),objective:task||'Осмотрись в приюте и прочитай журнал.',
       missions:[],badgeQuest:0,stage:this.stage,jumpVisible:this.jumpVisible,jumpReady:this.jumpReady,
@@ -729,7 +729,7 @@ export class SnowEngine extends NeighborhoodEngine {
     switch(this.chapter){
       case 'journal':
         this.changeChapter('wind');
-        this.say('Путевой журнал','«Перед спуском проверь ветер. К западу от приюта растёт высокая рябина. Посмотри, куда гнутся её ветви. Запиши наблюдение, когда вернёшься».');
+        this.say('Путевой журнал','«Перед спуском проверь ветер. Иди налево от хижины к ветряку у рябины. Посмотри, куда тянется полосатый рукав. Запиши наблюдение, когда вернёшься».');
         break;
       case 'wind':this.beginStoryWork('look',1.25,WIND);break;
       case 'record':this.beginStoryWork('write',1.05,LOGBOOK);break;
@@ -754,7 +754,7 @@ export class SnowEngine extends NeighborhoodEngine {
     this.storyAt=this.time;
   }
   private mountSkis(){
-    this.skiRun=new SnowSkiRun();
+    this.skiRun=new SnowSkiRun(this.felled);
     this.skiSurface=this.field.height(this.player.x,this.player.y);
     this.clearInput();
   }
@@ -835,7 +835,7 @@ export class SnowEngine extends NeighborhoodEngine {
         if(work.kind==='look'){
           this.nightAt=Infinity;
           this.changeChapter('record');
-          this.say('Кнопик','Ветки гнутся к востоку. Значит, ветер западный. Надо записать это в журнале.');
+          this.say('Кнопик','Рукав вытянулся на восток. Значит, ветер западный. Надо записать это в журнале.');
         }else if(work.kind==='write'){
           this.changeChapter('sleep');
           this.say('Путевой журнал','«Ветер западный. Ночью тропу заметёт. Утром, когда утихнет, можно спуститься на лыжах».');

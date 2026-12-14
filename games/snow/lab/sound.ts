@@ -77,6 +77,19 @@ export class AudioScene {
       this.play('choppy',x,y,volume*.83,.29);
       this.play('snow',x,y,volume*.62,.36);return;
     }
+    if(id==='rattle'){
+      this.play('cracky',x,y,volume*1.04,1.76);
+      this.play('tool',x,y,volume*.52,.91);return;
+    }
+    if(id==='thump'){
+      this.play('choppy',x,y,volume*1.25,.42);
+      this.play('cracky',x,y,volume*1.3,.73);
+      this.play('sand',x,y,volume*.65,.62);return;
+    }
+    if(id==='clack'){
+      this.play('tool',x,y,volume,1.43);
+      this.play('ice',x,y,volume*.41,1.68);return;
+    }
     if(id==='pop'){
       this.play('cracky',x,y,volume*1.35,1.34);
       this.play('choppy',x,y,volume,.57);return;

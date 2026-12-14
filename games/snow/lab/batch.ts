@@ -30,13 +30,13 @@ export class Atlas {
 const vertex=`#version 300 es
 layout(location=0) in vec4 rect;
 layout(location=1) in vec4 source;
-layout(location=2) in vec3 turn;
+layout(location=2) in vec4 turn;
 uniform vec2 viewport;
 out vec2 uv;
 out float opacity;
 void main(){
   vec2 q=vec2(gl_VertexID & 1,gl_VertexID >> 1);
-  vec2 p=rect.xy+mat2(turn.x,turn.y,-turn.y,turn.x)*(rect.zw*q);
+  vec2 p=rect.xy+mat2(turn.x,turn.y,-turn.y+turn.w,turn.x)*(rect.zw*q);
   gl_Position=vec4((p/viewport*2.-1.)*vec2(1.,-1.),0.,1.);
   uv=(source.xy+source.zw*q)/${ATLAS}.;
   opacity=turn.z;
@@ -56,7 +56,7 @@ export class Batch {
   private fallback?:Ctx;
   private buffer?:WebGLBuffer;
   private viewport?:WebGLUniformLocation|null;
-  private data=new Float32Array(11*16384);
+  private data=new Float32Array(12*16384);
   private count=0;
   private dirty=true;
   private left=0;private top=0;
@@ -86,7 +86,7 @@ export class Batch {
     this.buffer=g.createBuffer()!;
     g.bindBuffer(g.ARRAY_BUFFER,this.buffer);g.bufferData(g.ARRAY_BUFFER,this.data.byteLength,g.DYNAMIC_DRAW);
     for(let i=0;i<3;i++){
-      g.enableVertexAttribArray(i);g.vertexAttribPointer(i,i===2?3:4,g.FLOAT,false,44,i*16);g.vertexAttribDivisor(i,1);
+      g.enableVertexAttribArray(i);g.vertexAttribPointer(i,4,g.FLOAT,false,48,i*16);g.vertexAttribDivisor(i,1);
     }
     g.bindTexture(g.TEXTURE_2D,g.createTexture());
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
@@ -96,29 +96,41 @@ export class Batch {
     this.dirty=true;
   }
   reset(){this.atlas=new Atlas();this.dirty=true}
+  // Only upload newly exposed wood, keeping the rest of the atlas resident.
+  addStump(id:string,paint:(c:Ctx)=>void){
+    const cached=this.atlas.entries.get(id);
+    if(cached)return cached;
+    const s=this.atlas.add(id,48,42,24,33,paint);
+    const g=this.gl;
+    if(g&&!this.dirty&&!g.isContextLost()){
+      const pixels=this.atlas.c.getImageData(s.u,s.v,s.w,s.h);
+      g.texSubImage2D(g.TEXTURE_2D,0,s.u,s.v,g.RGBA,g.UNSIGNED_BYTE,pixels);
+    }
+    return s;
+  }
   begin(x:number,y:number,ax:number,ay:number){
     this.count=0;this.left=x;this.top=y;this.ax=ax;this.ay=ay;
     if(this.fallback){this.fallback.clearRect(0,0,this.canvas.width,this.canvas.height);this.fallback.imageSmoothingEnabled=false}
   }
-  private copy(c:Ctx,s:Sprite,x:number,y:number,scale:number,a:number,angle:number,flip:number){
-    c.save();c.translate(x,y);c.rotate(angle);c.scale(scale*flip,scale);c.globalAlpha=a;
+  private copy(c:Ctx,s:Sprite,x:number,y:number,scale:number,a:number,angle:number,flip:number,sy:number,shear:number){
+    c.save();c.translate(x,y);c.rotate(angle);c.transform(scale*flip,0,shear*sy,sy,0,0);c.globalAlpha=a;
     c.drawImage(this.atlas.surface,s.u,s.v,s.w,s.h,-s.ox,-s.oy,s.w,s.h);
     c.restore();
   }
-  draw(s:Sprite,x:number,y:number,scale=1,opacity=1,angle=0,flip=1,over=false){
+  draw(s:Sprite,x:number,y:number,scale=1,opacity=1,angle=0,flip=1,over=false,sy=scale,shear=0){
     if(opacity<=0)return;
     const dx=round(x-this.left),dy=round(y-this.top);
     if(over&&Math.abs(x-this.ax)<s.w*scale+32&&Math.abs(y-this.ay)<s.h*scale+95){
       // A sprite in front of the actor belongs to exactly one layer.
-      this.copy(this.front,s,x,y,scale,opacity,angle,flip);return;
+      this.copy(this.front,s,x,y,scale,opacity,angle,flip,sy,shear);return;
     }
-    if(this.fallback){this.copy(this.fallback,s,dx,dy,scale,opacity,angle,flip);return}
-    const data=this.data,i=this.count++*11,cos=Math.cos(angle),sin=Math.sin(angle);
+    if(this.fallback){this.copy(this.fallback,s,dx,dy,scale,opacity,angle,flip,sy,shear);return}
+    const data=this.data,i=this.count++*12,cos=Math.cos(angle),sin=Math.sin(angle);
     if(i>=data.length)throw Error('Exceeded visible instance limit');
-    data[i]=dx-scale*(s.ox*flip*cos-s.oy*sin);data[i+1]=dy-scale*(s.oy*cos+s.ox*flip*sin);
-    data[i+2]=s.w*scale*flip;data[i+3]=s.h*scale;
+    data[i]=dx-scale*s.ox*flip*cos+sy*s.oy*(sin-shear);data[i+1]=dy-sy*s.oy*cos-scale*s.ox*flip*sin;
+    data[i+2]=s.w*scale*flip;data[i+3]=s.h*sy;
     data[i+4]=s.u;data[i+5]=s.v;data[i+6]=s.w;data[i+7]=s.h;
-    data[i+8]=cos;data[i+9]=sin;data[i+10]=opacity;
+    data[i+8]=cos;data[i+9]=sin;data[i+10]=opacity;data[i+11]=shear;
   }
   flush(){
     this.canvas.dataset.instances=String(this.count);
@@ -129,7 +141,7 @@ export class Batch {
     const {width,height}=this.canvas;
     g.viewport(0,0,width,height);g.uniform2f(this.viewport!,width,height);
     g.clear(g.COLOR_BUFFER_BIT);
-    g.bufferSubData(g.ARRAY_BUFFER,0,this.data,0,this.count*11);
+    g.bufferSubData(g.ARRAY_BUFFER,0,this.data,0,this.count*12);
     g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,this.count);
   }
 }

@@ -51,7 +51,7 @@ function boot(setPaused:(state:boolean)=>void){
   const frame=(now:number)=>{
     const dt=Math.max(0,Math.min(.1,(now-last)*.001));last=now;
     if(!paused){
-      const w=scene.world;lag+=dt;
+      const w=scene.world;lag+=dt*(controls.choosing?.12:1);
       while(lag>=1/120){
         const k=controls.sample();w.step(k);k.fire=false;lag-=1/120;
       }

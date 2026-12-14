@@ -3,6 +3,7 @@ import {KnopikAnimator, type KnopikMotionSampler} from '../go/app/knopik-adventu
 import {snowKnopikArtwork} from '../src/snow-knopik-art';
 import {snowKnopikMotion} from '../src/snow-knopik-motion';
 import {ACTOR, DEPTH, TAU, PI, abs, clamp, cos, ease, mix, round, sin, stride} from './math';
+import {Equipped} from './gear';
 import type {World} from './world';
 
 // The drawing lives inside the articulated hand, behind the fingers. Perspective
@@ -40,9 +41,9 @@ const artwork:KnopikBodyArtwork={...snowKnopikArtwork,Hand(props){
   const {direction,side}=props;
   return <>
     {side==='near'&&<g data-lemon=""><path fill="#292d37" d="M-9-22H9V-17H14V2H7V7H-8V1H-13V-16H-9Z"/><path fill="#75883f" d="M-6-20H6V-14H11V0H-10V-13H-6Z"/><path fill="#ffd65d" d="M-9-14H10V-8H-9Z"/></g>}
-    {side==='near'&&direction!=='front' &&<g data-pistol=""><Pistol view={direction}/></g>}
+    {side==='near'&&direction!=='front' &&<g data-pistol=""><Equipped view={direction} pistol={<Pistol view={direction}/>}/></g>}
     <snowKnopikArtwork.Hand {...props}/>
-    {side==='near'&&direction==='front'&&<g data-pistol=""><Pistol view={direction}/></g>}
+    {side==='near'&&direction==='front'&&<g data-pistol=""><Equipped view={direction} pistol={<Pistol view={direction}/>}/></g>}
   </>;
 }};
 
@@ -94,7 +95,7 @@ export class Puppet{
     const walk=ground?speed:0;
     const sway=sin(cycle)*walk;
     const bounce=(1-cos(2*cycle))*.5*walk;
-    const tilt=sin(t*2.7)*(1-speed),kick=ease(.13,0,w.sinceShot);
+    const tilt=sin(t*2.7)*(1-speed),kick=ease(w.gun==='ak'?.095:w.gun==='scatter'?.26:.13,0,w.sinceShot)*(w.gun==='scatter'?1.65:w.gun==='ak'?.71:1);
     const punch=w.punch;
     const pull=ease(0,.1,punch)-ease(.1,.17,punch);
     const swing=ease(.10,.18,punch)-ease(.2,.39,punch);
@@ -140,6 +141,11 @@ export class Puppet{
       if((w.bursts.preview||w.bursts.wait>.38)&&i===1){
         const lift=w.bursts.preview?1:ease(.38,.60,w.bursts.wait);
         arm.hand=point(rootX+13+dx*(17-42*lift),-50-lift*26+dy*12);
+      }else if(w.armed&&w.gun!=='glock'){
+        const reach=i?18:42;
+        const pump=w.gun==='scatter'?w.pump:0;
+        arm.hand=point((side?reach:back?29:19)+leanX*.6-dx*kick*8-(i?0:pump*11),
+          (back?-53:-45)+dy*(i?8:15)+pose.lift.y-kick*5+pump*7);
       }else if(w.armed&&i===1){
         const x=side?34:pose.rig==='front-diagonal'?44:pose.rig==='back-diagonal'?48:back?52:32;
         arm.hand=point(x+leanX*.6-dx*kick*7,(back?-51:-42)+dy*10+pose.lift.y-kick*4);
@@ -157,6 +163,8 @@ export class Puppet{
     this.world=w;
     const {svg}=this;
     const a=w.angle;
+    if(svg.dataset.gear!==w.gun)svg.dataset.gear=w.gun;
+    if(w.gun==='scatter')svg.style.setProperty('--slide',-round(w.pump*11)+'px');
     svg.dataset.equipped=String(w.armed);svg.dataset.toss=String(!!w.bursts.preview);
     const jumpPose=w.jump>0?{crouch:0,rise:w.jump/.63,airborne:true,recover:0}:undefined;
     this.animator.paint({

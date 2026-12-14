@@ -1,11 +1,14 @@
-import {abs,clamp,cos,ease,hypot,max,mix,rng,round,sin} from './math';
-import {box,line,oval,type Ctx} from './ground';
+import {abs,clamp,cos,ease,hypot,round,sin} from './math';
+import {line,oval,type Ctx} from './ground';
 import type {World,Prop} from './world';
 import type {Atlas,Batch} from './batch';
 
 import {treeCrown,type Sprite} from '../src/alpine-props';
 
 const crowns=Array.from({length:18},(_,i)=>treeCrown(i<9?'fir':'tree',i%9));
+crowns.push(...Array.from({length:4},(_,i)=>treeCrown('tallFir',i)),
+  ...Array.from({length:3},(_,i)=>treeCrown('tallTree',i)));
+export const timberHeight=(i:number)=>-crowns[i].rest.y/2;
 const images=new Map<Sprite,HTMLImageElement>();
 export const layers=(variant:number)=>crowns[variant].limbs;
 export async function prepareTrees(){
@@ -24,11 +27,14 @@ export function firArt(a:Atlas){
     a.add(name,sprite.w/2,sprite.h/2,-sprite.x/2,-sprite.y/2,c=>
       c.drawImage(images.get(sprite)!,sprite.x/2,sprite.y/2));
   }
+  const sprites:[string,Sprite][]=[];
   crowns.forEach((tree,i)=>{
     const id='fir'+i;
-    add(id,tree.rest);add(id+'core',tree.core);add(id+'top',tree.top);
-    tree.limbs.forEach((l,k)=>add(id+'b'+k,l.sprite));
+    sprites.push([id,tree.rest],[id+'core',tree.core],[id+'top',tree.top]);
+    tree.limbs.forEach((l,k)=>sprites.push([id+'b'+k,l.sprite]));
   });
+  sprites.sort((a,b)=>b[1].h-a[1].h);
+  for(const [id,sprite] of sprites)add(id,sprite);
   a.add('fir-shadow',108,67,13,16,c=>{
     for(let i=0;i<35;i++){
       const x=round(i*2.08),y=round(i*.88);
@@ -74,13 +80,17 @@ export function bendTrees(w:World,dt:number){
   }
 }
 
+export function treeAngle(p:Prop){
+  const u=p.fall;
+  return p.bend*.01*(1-u)+p.fallDir*(1.55*u*u-.045*sin(u*6.28));
+}
 export function fir(b:Batch,w:World,p:Prop,over:boolean){
   const dx=abs(w.x-p.x),dy=p.y-w.y,s=p.scale;
-  const near=over?ease(2,34*s,dx+max(0,dy-93*s)*.58):1;
+
   const id='fir'+p.variant,sprites=b.atlas.entries;
-  const tilt=p.bend*.01+(p.fall?p.fallDir*p.fall*p.fall*1.55:0);
-  const draw=(name:string,x=p.x,y=p.y,rot=tilt)=>b.draw(sprites.get(name)!,x,y,s,mix(.21,1,near),rot,1,over);
-  if(p.fall||near<1||dx>65*s||abs(dy)>50*s){
+  const tilt=treeAngle(p);
+  const draw=(name:string,x=p.x,y=p.y,rot=tilt)=>b.draw(sprites.get(name)!,x,y,s,1,rot,1,over);
+  if(p.fall||dx>65*s||abs(dy)>50*s){
     draw(id);return;
   }
   draw(id+'core');
