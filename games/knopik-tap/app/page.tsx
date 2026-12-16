@@ -2443,11 +2443,11 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
     [moveNavigationThumb],
   );
 
-  const clickNavigation = useCallback((index: number) => {
-    if (navDidDragRef.current) {
-      navDidDragRef.current = false;
-      return;
-    }
+  const clickNavigation = useCallback((index: number, clickDetail: number) => {
+    const dragged = navDidDragRef.current;
+    navDidDragRef.current = false;
+    // Keyboard and assistive activation have no pointer click count.
+    if (dragged && clickDetail > 0) return;
     getSound().nav(index - 1);
     selectNavigation(index);
   }, [getSound, selectNavigation]);
@@ -3482,15 +3482,15 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
         }}
       >
         <span className="nav-thumb" aria-hidden="true" />
-        <button className={navIndex === 0 ? "active" : ""} type="button" onClick={() => clickNavigation(0)}>
+        <button className={navIndex === 0 ? "active" : ""} type="button" onClick={(event) => clickNavigation(0, event.detail)}>
           <span className="shop-icon" aria-hidden="true"><i /></span>
           <span>Магазин</span>
         </button>
-        <button className={`home-nav ${navIndex === 1 ? "active" : ""}`} type="button" onClick={() => clickNavigation(1)}>
+        <button className={`home-nav ${navIndex === 1 ? "active" : ""}`} type="button" onClick={(event) => clickNavigation(1, event.detail)}>
           <span className="home-icon" aria-hidden="true"><i /></span>
           <span>Играть</span>
         </button>
-        <button className={navIndex === 2 ? "active" : ""} type="button" onClick={() => clickNavigation(2)}>
+        <button className={navIndex === 2 ? "active" : ""} type="button" onClick={(event) => clickNavigation(2, event.detail)}>
           <span className="case-nav-icon" aria-hidden="true"><i /></span>
           <span>Кейсы</span>
         </button>
