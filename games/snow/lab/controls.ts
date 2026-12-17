@@ -133,8 +133,13 @@ export class Controls {
     const cancelFan=(e:PointerEvent)=>{if(this.dragId===e.pointerId)this.closePicker(false)};
     this.gear.addEventListener('pointercancel',cancelFan,options);
     this.gear.addEventListener('lostpointercapture',cancelFan,options);
+    // A quick tap can retarget its synthetic click to the newly opened hub.
+    // Only a new press inside the menu can dismiss it or confirm a slot.
+    let menuPressed=false;
+    this.menu.addEventListener('pointerdown',()=>{menuPressed=this.dragId<0},options);
     this.menu.addEventListener('click',e=>{
-      if(this.dragId>=0)return;
+      if(this.dragId>=0||(!menuPressed&&e.detail!==0))return;
+      menuPressed=false;
       const choice=(e.target as Element).closest('button');
       if(choice)this.selected=this.options.findIndex(id=>id===choice.dataset.choice);
       this.closePicker(this.selected>=0&&!!choice);
