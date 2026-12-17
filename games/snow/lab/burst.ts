@@ -1,11 +1,12 @@
 import {abs,clamp,cos,DEPTH,ease,floor,hypot,max,min,mix,noise,PI,rng,round,sin,TAU,type XY} from './math';
 import {depth} from './tide';
+import {Cloud} from './cloud';
 import {WaterSplash} from './splash';
 import {box,line,oval,type Ctx} from './ground';
 import type {World} from './world';
 
 export type Payload='lemon'|'fire'|'smoke';
-type Flight=XY & {x0:number;y0:number;z0:number;arc:number;duration:number;age:number};
+type Flight=XY & {payload:Payload;x0:number;y0:number;z0:number;arc:number;duration:number;age:number};
 type Flash=XY & {age:number;seed:number};
 const trajectory=(f:Flight,p:number)=>({
   x:mix(f.x0,f.x,p),y:mix(f.y0,f.y,p),z:f.z0*(1-p)+4*p*(1-p)*f.arc,
@@ -14,12 +15,19 @@ export function throwPath(w:World,offset:XY):Flight{
   const dist=hypot(offset.x,offset.y/DEPTH),ratio=clamp(dist,12,175)/(dist||1);
   const x=w.x+offset.x*ratio,y=w.y+offset.y*ratio;
   const length=hypot(x-w.x,y-w.y);
-  return {x,y,x0:w.x+cos(w.angle)*9,y0:w.y+sin(w.angle)*7,z0:20+w.z,
+  return {x,y,payload:w.bursts.payload,x0:w.x+cos(w.angle)*9,y0:w.y+sin(w.angle)*7,z0:20+w.z,
     arc:14+length*.21,duration:.32+length*.0027,age:0};
 }
 
-function lemon(c:Ctx,x:number,y:number,angle:number){
+function item(c:Ctx,x:number,y:number,angle:number,type:Payload){
   c.save();c.translate(round(x),round(y));c.rotate(angle);
+  if(type!=='lemon'){
+    box(c,'#242333',-4,-4,9,10);box(c,'#29293c',-2,-8,5,4);
+    box(c,type==='fire'?'#d94424':'#7893aa',-3,-3,7,8);
+    box(c,type==='fire'?'#ffc03a':'#d7e7e8',-3,-1,7,3);box(c,'#fffada',-2,-3,1,6);
+    if(type==='fire')box(c,'#ff9329',-1,-10,3,6);
+    c.restore();return;
+  }
   oval(c,'#222832',0,0,4.2,5);
   oval(c,'#597132',0,0,3.2,4.1);
   oval(c,'#97ab3a',-1,-1,2.1,2.8);
@@ -28,13 +36,15 @@ function lemon(c:Ctx,x:number,y:number,angle:number){
   c.restore();
 }
 export class Bursts{
+  payload:Payload='lemon';
+  clouds:Cloud[]=[];
   preview?:Flight;
   flights:Flight[]=[];
   flashes:Flash[]=[];
   splashes:WaterSplash[]=[];
   marks:Flash[]=[];
   wait=0;
-  private buffered?:XY;
+  private buffered?:XY & {payload:Payload};
   cancel(){this.buffered=undefined;this.preview=undefined}
   step(w:World,dt:number){
     this.wait=max(0,this.wait-dt);
@@ -42,7 +52,7 @@ export class Bursts{
     if(this.buffered&&!this.wait&&!w.roll){
       const target=this.buffered;
       this.buffered=undefined;
-      this.release(w,{x:target.x-w.x,y:target.y-w.y});
+      this.release(w,{x:target.x-w.x,y:target.y-w.y},target.payload);
     }
     for(const f of this.flights){
       f.age+=dt;
@@ -50,23 +60,34 @@ export class Bursts{
     }
     this.flights=this.flights.filter(f=>f.age<f.duration);
     this.flashes=this.flashes.filter(f=>(f.age+=dt)<1.9);
+    if(this.clouds.length)this.clouds=this.clouds.filter(s=>s.step(w,dt));
     if(this.splashes.length)this.splashes=this.splashes.filter(s=>s.step(w,dt));
   }
-  release(w:World,offset:XY){
+  release(w:World,offset:XY,payload=this.payload){
     this.preview=undefined;
     if(w.swimming||w.revive)return;
-    const flight=throwPath(w,offset);
+    const flight=throwPath(w,offset);flight.payload=payload;
     if(this.wait||w.roll){
       // Buffer one action, keeping the selected ground point while moving.
-      this.buffered={x:flight.x,y:flight.y};return;
+      this.buffered={x:flight.x,y:flight.y,payload};return;
     }
     this.flights.push(flight);this.wait=.65;
     w.emit('swing',w.x,w.y,.53,.8);
   }
-  private explode(w:World,at:XY){
+  private explode(w:World,at:Flight){
     const {x,y}=at,water=w.winter?0:depth(x,y,w.time);
     const event={x,y,seed:w.serial++*35+101,age:0};
-    if(water>1 && w.reef.distance(x,y)>0){
+    const wet=water>1&&w.reef.distance(x,y)>0;
+    if(at.payload!=='lemon'){
+      const smoke=at.payload==='smoke';
+      if(wet){
+        w.ripples.impulse(x,y,5);w.burst(x,y,2,'spray',30,95);
+        w.emit('splash',x,y,.78,.85);
+      }else w.emit(smoke?'tool':'cracky',x,y,.8,smoke?.7:1.55);
+      if(!wet||smoke)this.clouds.push(new Cloud(x,y,event.seed,smoke));
+      return;
+    }
+    if(wet){
       this.splashes.push(new WaterSplash(x,y,event.seed,water));
       w.ripples.impulse(x,y,11);
       w.emit('boom',x,y,.62);
@@ -162,8 +183,9 @@ export class Bursts{
         box(c,'#ffec9787',p.x,p.y-p.z,2,2);
       }
       const pos=trajectory(b,b.age/b.duration);
-      lemon(c,pos.x,pos.y-pos.z,b.age*12);
+      item(c,pos.x,pos.y-pos.z,b.age*12,b.payload);
     }
+    for(const s of this.clouds)s.paint(c);
     for(const b of this.flashes)explosion(c,b);
     for(const s of this.splashes)s.paint(c);
   }

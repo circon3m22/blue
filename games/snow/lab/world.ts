@@ -1,4 +1,6 @@
+import {Buggy} from './buggy';
 import {beachCrabs,type Crab} from './crabs';
+import {rollDuration,rollSpeed} from './roll';
 import {Bursts,throwPath} from './burst';
 import {bendTrees,layers,timberHeight} from './firs';
 import {abs,clamp,cos,DEPTH,ease,floor,hash,hypot,max,min,mix,PI,rng,round,sin,stride,TAU,type XY} from './math';
@@ -22,11 +24,12 @@ const styles={
 type Shot=XY & {gun:Gun;tx:number;ty:number;life:number;angle:number;z:number};
 type Ball=XY & {vx:number;vy:number;z:number;vz:number;spin:number};
 export type Sound=(id:string,x:number,y:number,volume:number,rate?:number)=>void;
-export const input=()=>({x:0,y:0,sprint:false,jump:false,roll:false,punch:false,fire:false,toss:null as XY|null,release:false,aim:null as number|null,focus:false});
+export const input=()=>({x:0,y:0,stick:false,brake:false,sprint:false,jump:false,roll:false,punch:false,fire:false,toss:null as XY|null,release:false,aim:null as number|null,focus:false});
 export type Input=ReturnType<typeof input>;
 const dt=1/120;
 export const MAX_X=920,MAX_Y=480;
 export class World{
+  buggy?:Buggy;
   bursts=new Bursts();
   crabs:Crab[]=[];
   hp=3;invulnerable=0;revive=0;
@@ -70,7 +73,7 @@ export class World{
     if(winter){
       for(const p of layout)add(p.kind,p.x,p.y,p.r,p.scale,p.variant);
     }else{
-      this.crabs=beachCrabs();
+      this.buggy=new Buggy();this.crabs=beachCrabs();
       const set=(x:number,y:number,k:number)=>{
         this.chairs.push(new Lounger(x-22,y+17,k,1),new Lounger(x+23,y+2,k,-1));
         add('parasol',x-7,y-10,3,1,k);add('cooler',x+2,y+22,6,1,k);
@@ -171,6 +174,14 @@ export class World{
     if(!this.winter)this.wind=.46+.23*sin(t*.71)+.14*sin(t*1.41)+.09*sin(t*3);
     const ox=this.x,oy=this.y;
     const length=hypot(keys.x,keys.y),dx=keys.x/max(1,length),dy=keys.y/max(1,length);
+    if(this.buggy?.driving){
+      this.bursts.step(this,dt);
+      this.shakeCam=max(0,this.shakeCam-dt*12);
+      this.sinceShot+=dt;
+      this.buggy.step(this,keys,dt);
+      this.environment();
+      return;
+    }
     this.water=this.winter?0:depth(ox,oy,t);
     this.swimming=this.water>(this.swimming?13:17)&&!this.jump;
 
@@ -225,6 +236,11 @@ export class World{
     // The prologue supplies motion from its terrain and story controller.
     // Aim, actions, hits, debris and the rendering coordinates are shared.
     if(!this.winter)this.moveOnBeach(ox,oy,dx,dy,fx,fy,t);
+    this.buggy?.step(this,keys,dt);
+    this.environment();
+  }
+  private environment(){
+    const t=this.time;
     for(const p of this.objects){
       if(!p.fall)continue;
       const palm=p.kind==='palm';
@@ -258,13 +274,13 @@ export class World{
     const traction=this.jump?4:this.swimming?4.7:this.water>1?8:15;
     this.vx=mix(this.vx,dx*speed,dt*traction);this.vy=mix(this.vy,dy*speed,dt*traction);
     if(this.roll){
-      const impulse=80+125*sin(this.roll/.46*PI);
+      const impulse=160*rollSpeed(this.roll/rollDuration);
       this.vx=fx*impulse;this.vy=fy*impulse;
       if(this.ticks%6===0){
         this.burst(ox,oy,1,this.winter?'powder':this.water?'spray':'sand',3,38);
         this.print(ox,oy,6);
       }
-      if((this.roll+=dt)>=.46){this.roll=0;this.land=1}
+      if((this.roll+=dt)>=rollDuration){this.roll=0;this.land=1}
     }
     if(this.jump){
       this.jump+=dt;this.z=294*this.jump*(.63-this.jump);

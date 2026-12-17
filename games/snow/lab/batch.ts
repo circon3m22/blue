@@ -108,6 +108,11 @@ export class Batch {
     }
     return s;
   }
+  update(s:Sprite,pixels:ImageData){
+    this.atlas.c.putImageData(pixels,s.u,s.v);
+    const gl=this.gl;
+    if(gl&&!this.dirty&&!gl.isContextLost())gl.texSubImage2D(gl.TEXTURE_2D,0,s.u,s.v,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+  }
   begin(x:number,y:number,ax:number,ay:number){
     this.count=0;this.left=x;this.top=y;this.ax=ax;this.ay=ay;
     if(this.fallback){this.fallback.clearRect(0,0,this.canvas.width,this.canvas.height);this.fallback.imageSmoothingEnabled=false}

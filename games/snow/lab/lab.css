@@ -148,3 +148,10 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 
 @media(any-pointer:coarse){.gear-caption{display:none}#gear button{font-size:clamp(14px,4vw,20px)}}
 @media(prefers-reduced-motion:reduce){#gear,#gear button{transition:none}}
+#ride{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);gap:8px;white-space:nowrap}
+#ride[hidden],#hud[data-driving=true] #touch button:not(#move,#fire),#hud[data-driving=true] #fire svg{display:none}
+#hud[data-driving=true] #fire::after{content:'Тормоз';font-size:17px}
+@media(any-pointer:coarse){
+ #ride{bottom:calc(var(--bottom) + 145px);left:var(--left);transform:none;font-size:17px}
+ #ride kbd{display:none}
+}

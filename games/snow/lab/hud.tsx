@@ -40,7 +40,7 @@ function Skyline({winter}:{winter:boolean}){
  </svg>
 }
 
-const hints=[['WASD','Движение'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Действие / оружие'],['Колесо','Выбор оружия'],['ЛКМ','Огонь'],['ПКМ','Прицел'],['G','Бросок'],['1 / 2','Смена карты']];
+const hints=[['WASD','Движение'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Действие / багги / оружие'],['Колесо','Выбор оружия'],['ЛКМ','Огонь'],['ПКМ','Прицел'],['G','Бросок'],['B','Предмет для броска'],['1 / 2','Смена карты']];
 const credits=window.knopikCredits?URL.createObjectURL(new Blob([window.knopikCredits],{type:'text/plain;charset=utf-8'})):'./audio/credits.txt';
 type PauseProps={winter?:boolean;onResume:()=>void;onRestart?:()=>void;children?:ReactNode};
 export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps){
@@ -61,7 +61,7 @@ export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps
    </>:<>
      {page==='keys'?<>
        <dl className="keyboard-list">{hints.map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
-       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. С лапой эта кнопка наносит удар. Для броска потяни гранату и отпусти.</p>
+       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги стик задаёт направление езды.</p>
        {winter&&<p>На лыжах поворачивай влево и вправо. Вверх — тормозить, вниз — пригнуться.</p>}
        <a href={credits} target="_blank" rel="noreferrer">Звуки и лицензии</a>
      </>:<><p>{winter?'Начать путь с лесной тропы? Текущее сохранение будет заменено.':'Вернуться на берег и начать заново?'}</p><button onClick={()=>{setPage('main');onRestart?.()}}>Начать заново</button></>}
@@ -77,12 +77,13 @@ export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
    <button id="mute" className="tool" title="Звук · M"><Icon name="sound"/><Icon name="mute"/></button>
    <button id="pause" className="tool" title="Пауза · Esc" aria-label="Пауза"><Icon name="pause"/></button>
  </div>}
+ {!winter&&<button id="ride" hidden><kbd>E</kbd><span>Сесть в багги</span></button>}
  <GearPicker/>
  <div id="touch">
    <GearButton/>
    <button className="pad" id="move" aria-label="Движение"><StickFace/></button>
    <button id="fire" aria-label="Стрелять"><Icon name="fire"/><Icon name="melee"/></button>
-   <button id="toss" aria-label="Бросок">{payloads.map(id=><Throwable id={id} key={id}/>)}</button>
+   <button id="toss" aria-label="Бросок, удерживай для выбора">{payloads.map(id=><Throwable id={id} key={id}/>)}</button>
    <button id="roll" aria-label="Кувырок"><Icon name="roll"/></button>
    <button id="jump" aria-label="Прыжок"><Icon name="jump"/></button>
  </div>

@@ -1,3 +1,4 @@
+import {BuggyArt,tyreMarks} from './buggy-art';
 import {crabArt} from './crabs';
 import {stump} from './stumps';
 import {firArt,fir,treeAngle} from './firs';
@@ -13,6 +14,7 @@ export type SnowSurface={
   cover:{path:string;x:number;y:number}|null;
 };
 export class Scene{
+  private vehicle?:BuggyArt;
   ground=new Ground();batch:Batch;
   back:Ctx;front:Ctx;actor:Puppet;
   W=0;H=0;scale=0;touch=false;
@@ -115,6 +117,7 @@ export class Scene{
     f.clearRect(x,y,W,H);
     if(w.winter)c.clearRect(x,y,W,H);
     else this.ground.paint(c,w,x,y,W,H);
+    if(w.buggy)tyreMarks(c,w.buggy);
     w.bursts.ground(c,w);
     batch.begin(x,y,w.x,w.y);
     const items=w.objects.filter(p=>p.x>x-(p.fall?450:128)&&p.x<x+W+(p.fall?450:128)&&p.y>y-110&&p.y<y+H+(p.variant>=18?450:223));
@@ -147,6 +150,8 @@ export class Scene{
       else if(kind!=='towel')oval(c,shade,px+4,py+1,p.r+4,4*s);
     }
     const list:{y:number;paint:(over:boolean)=>void}[]=items.map(p=>({y:p.y,paint:over=>this.props(p,over)}));
+    const car=w.buggy;
+    if(car)list.push({y:car.y,paint:over=>(this.vehicle??=new BuggyArt()).draw(batch,car,over)});
     for(const ch of w.chairs){
       if(!ch.broken){
         oval(c,shade,ch.x+4,ch.y,17,17);
@@ -172,14 +177,15 @@ export class Scene{
     }
     const footX=snow?snow.x*.5:w.x,footY=snow?(snow.y-snow.height)*.5:w.y;
     const lift=snow?snow.lift*.5:w.z;
-    if(!w.swimming&&!snow?.inDrift)oval(c,snow?'#3054864d':'#553e5650',footX+3,footY+1,13-lift*.14,4-lift*.04);
+    if(!car?.driving&&!w.swimming&&!snow?.inDrift)oval(c,snow?'#3054864d':'#553e5650',footX+3,footY+1,13-lift*.14,4-lift*.04);
     list.sort((a,b)=>a.y-b.y);
     for(const e of list)e.paint(e.y>w.y+2);
     batch.flush();
-    actor.paint(w);
+    actor.svg.style.display=car?.driving?'none':'';
+    if(!car?.driving)actor.paint(w);
     const sink=w.immersion;
     const sy=footY-y-lift+(snow?snow.buried*.5:sink);
-    const s=ACTOR*(w.roll?1.13:1);
+    const s=ACTOR;
     const svg=actor.svg,scale=this.root.clientWidth/W;
     svg.style.opacity=w.revive?String(w.revive*.7):w.invulnerable&&sin(t*32)>0?'.48':'1';
     svg.style.width=160*s*scale+'px';

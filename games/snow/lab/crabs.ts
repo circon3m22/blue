@@ -76,7 +76,9 @@ export class Crab {
       if(this.left<=0&&nearHome>166){this.x=this.home;this.y=this.bank;this.hp=this.maxHp;this.enter('patrol')}
       return;
     }
-    const canChase=!w.swimming&&w.hp>0&&nearHome<152&&w.water<10;
+    const hidden=w.bursts.clouds.some(s=>s.blocks(this,w));
+    const canChase=!w.buggy?.driving&&!hidden&&!w.swimming&&w.hp>0&&nearHome<152&&w.water<10;
+    if(this.state==='warn'&&hidden)this.enter('patrol');
     this.phase+=dt;
     if(this.state==='warn'&&this.left<=0){
       this.enter('rush',.255);w.emit('swing',this.x,this.y,.34,1.27);
@@ -98,7 +100,7 @@ export class Crab {
       vx=speed*dx/d;vy=speed*dy/d;
     }else if(this.state==='rush'){
       vx=this.dx*193;vy=this.dy*193;
-      if(d<19&&w.z<11&&!w.roll&&!w.invulnerable&&!w.swimming){
+      if(!w.buggy?.driving&&d<19&&w.z<11&&!w.roll&&!w.invulnerable&&!w.swimming){
         w.hurt(this.dx,this.dy);this.enter('rest',1.18);
       }
     }
@@ -115,6 +117,10 @@ export class Crab {
     for(const o of w.objects)if(o.r&&abs(o.x-this.x)<36&&abs(o.y-this.y)<31)avoid(o.x,o.y,o.r+10);
     for(const c of w.chairs)if(!c.broken&&abs(c.x-this.x)<30)avoid(c.x,clamp(this.y,c.y-11,c.y+11),20);
     for(const c of w.crabs)if(c!==this&&c.hp&&abs(c.x-this.x)<24)avoid(c.x,c.y,22);
+    if(w.buggy){
+      const {d,nx,ny}=w.buggy.contact(this.x,this.y);
+      if(d<29){this.x+=nx*(29-d);this.y+=ny*(29-d)*DEPTH}
+    }
     if(!w.roll&&w.z<11)avoid(w.x,w.y,14);
     this.y=min(this.y,shore(this.x)+9);
     this.pace+=hypot(this.x-oldX,this.y-oldY);

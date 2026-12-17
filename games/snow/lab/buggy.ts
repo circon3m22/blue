@@ -1,0 +1,162 @@
+import {abs,clamp,cos,DEPTH,hypot,max,mix,noise,sin,TAU} from './math';
+import {depth,shore} from './tide';
+import type {World,Input} from './world';
+
+type Wheel={f:number;s:number;z:number;spin:number};
+type Track={x:number;y:number;age:number;yaw:number;slip:number};
+const wheel=(f:number,s:number):Wheel=>({f,s,z:0,spin:0});
+const wrap=(a:number)=>Math.atan2(sin(a),cos(a));
+const bump=(x:number,y:number)=>3*(noise(x*.047,y*.056)-.5)+1.2*(noise(x*.13,y*.16)-.5);
+
+// The chassis uses unprojected beach units. Only ground coordinates are
+// foreshortened. Wheel travel and grip are sampled at the four contact points.
+export class Buggy{
+  x=13;y=-52;yaw=.54;
+  vx=0;vy=0;turn=0;steer=0;
+  heave=0;pitch=0;bank=0;
+  spring=0;pitchRate=0;bankRate=0;
+  driving=false;brake=false;speed=0;
+  wheels=[wheel(-24,-21),wheel(-24,21),wheel(24,-21),wheel(24,21)];
+  tracks:Track[]=[];
+  private trail=0;
+  private impact=0;
+  nearby(w:World){
+    return !w.swimming&&!w.revive&&!w.jump&&!w.roll&&hypot(this.x-w.x,(this.y-w.y)/DEPTH)<57;
+  }
+  toggle(w:World){
+    if(!this.driving){
+      if(!this.nearby(w))return false;
+      this.driving=true;w.punch=w.z=w.gait=w.immersion=w.water=0;
+      w.bursts.cancel();w.armed=false;w.x=this.x;w.y=this.y;
+    }else{
+      // Prefer the open side of the cab. Test both sides and then the ends.
+      for(const offset of [1.57,-1.57,2.1,-2.1,1,-1,0,Math.PI]){
+        const d=abs(cos(offset))>.7?52:39;
+        const x=this.x+cos(this.yaw+offset)*d,y=this.y+sin(this.yaw+offset)*d*DEPTH;
+        if(abs(x)>920||abs(y)>480||depth(x,y,w.time)>12||
+          w.objects.some(o=>o.r&&hypot(o.x-x,(o.y-y)/DEPTH)<o.r+7)||
+          w.chairs.some(o=>!o.broken&&abs(o.x-x)<15&&abs(o.y-y)<20))continue;
+        w.x=x;w.y=y;w.angle=this.yaw+offset;
+        this.driving=false;break;
+      }
+      if(this.driving)return false;
+      this.steer=this.turn=this.vx=this.vy=this.speed=0;
+      this.bank=this.pitch=this.heave=0;this.brake=false;
+      for(const q of this.wheels)q.z=0;
+    }
+    w.vx=w.vy=0;w.emit('tool',this.x,this.y,.51,.76);
+    return true;
+  }
+  // Capsule contact against the body, used for both the parked car and props.
+  contact(x:number,y:number){
+    const c=cos(this.yaw),s=sin(this.yaw),u=x-this.x,v=(y-this.y)/DEPTH;
+    const axis=clamp(c*u+s*v,-20,20);
+    const dx=u-c*axis,dy=v-s*axis,d=hypot(dx,dy);
+    return {d,nx:d?dx/d:-s,ny:d?dy/d:c};
+  }
+  step(w:World,k:Input,dt:number){
+    if(this.tracks.length){
+      for(const mark of this.tracks)mark.age+=dt;
+      while(this.tracks.length&&this.tracks[0].age>9)this.tracks.shift();
+    }
+    if(!this.driving){
+      if(abs(this.x-w.x)<54&&abs(this.y-w.y)<44){
+        const {d,nx,ny}=this.contact(w.x,w.y);
+        if(d<26){w.x+=nx*(26-d);w.y+=ny*(26-d)*DEPTH}
+      }
+      return;
+    }
+    let gas=-k.y,steering=k.x;
+    if(k.stick){
+      const angle=wrap(Math.atan2(k.y/DEPTH,k.x)-this.yaw);
+      const reverse=abs(angle)>2.35;
+      steering=clamp((reverse?wrap(Math.PI-angle):angle)*1.8,-1,1);
+      gas=hypot(k.x,k.y)*(reverse?-.78:1);
+    }
+    this.brake=k.brake;
+    this.steer=mix(this.steer,steering*.62,dt*11);
+    const wet=clamp(depth(this.x,this.y,w.time)/13);
+    const c=cos(this.yaw),s=sin(this.yaw);
+    const velocity=c*this.vx+s*this.vy;
+    const slip=-s*this.vx+c*this.vy;
+    const power=gas*(gas*velocity<0?415:gas<0?178:322);
+    const resistance=this.brake?7:abs(gas)<.05?2.45:.66;
+    const ax=(this.brake?0:power)-velocity*(resistance+wet*3+.0038*abs(velocity));
+    const forward=velocity+ax*dt;
+    const lateral=slip*Math.exp(-dt*(this.brake?2.3:8.4-3*wet));
+    const yawTarget=forward*Math.tan(this.steer)/48;
+    this.turn=mix(this.turn,clamp(yawTarget,-2.8,2.8),dt*8);
+    this.yaw=wrap(this.yaw+this.turn*dt);
+    this.vx=forward*c-lateral*s;this.vy=forward*s+lateral*c;
+    const oldX=this.x,oldY=this.y;
+    this.x+=this.vx*dt;this.y+=this.vy*DEPTH*dt;
+    this.impact=max(0,this.impact-dt);
+    // Settle normal impulses separately so that a glancing contact slides.
+    const hit=(nx:number,ny:number,overlap:number)=>{
+      this.x-=nx*overlap;this.y-=ny*overlap*DEPTH;
+      const speed=max(0,this.vx*nx+this.vy*ny);
+      this.vx-=nx*speed*1.24;this.vy-=ny*speed*1.24;
+      if(speed>35&&!this.impact){
+        this.impact=.22;this.spring+=speed*.36;
+        w.emit('choppy',this.x,this.y,.65,.59);w.shakeCam=1.6;
+      }
+    };
+    if(abs(this.x)>891)hit(Math.sign(this.x),0,abs(this.x)-891);
+    if(abs(this.y)>450)hit(0,Math.sign(this.y),abs(this.y)-450);
+    // The foreshore is drivable. Push back along the local beach normal.
+    const water=this.y-shore(this.x);
+    if(water>24){
+      const gradient=DEPTH/(DEPTH*DEPTH+((shore(this.x+1)-shore(this.x-1))*.5)**2)**.5;
+      hit(-gradient*(shore(this.x+1)-shore(this.x-1))*.5/DEPTH,gradient,(water-24)*gradient/DEPTH);
+    }
+    for(const o of w.objects){
+      if(abs(o.x-this.x)>90||abs(o.y-this.y)>74)continue;
+      const {d,nx,ny}=this.contact(o.x,o.y);
+      if(o.kind==='green'){
+        if(d<29){o.bend=mix(o.bend,nx,dt*16);o.compression=mix(o.compression,.96,dt*18)}
+        else o.compression*=1-7*dt;
+      }else if(o.r&&!o.fall&&d<o.r+19)hit(nx,ny,o.r+19-d);
+    }
+    for(const ball of w.balls){
+      const {d,nx,ny}=this.contact(ball.x,ball.y);
+      if(d<27){
+        ball.x+=nx*(27-d);ball.y+=ny*(27-d)*DEPTH;
+        ball.vx=nx*this.speed;ball.vy=ny*this.speed;ball.vz=this.speed*.4;
+      }
+    }
+    for(const chair of w.chairs){
+      if(!chair.broken){
+        const {d,nx,ny}=this.contact(chair.x,chair.y);
+        if(d<31){
+          if(abs(velocity)>56)chair.hit(w,this.x,this.y,nx,ny,abs(velocity)*1.7);
+          if(!chair.broken)hit(nx,ny,31-d);
+        }
+      }
+      chair.update(w,dt);
+    }
+    const distance=hypot(this.x-oldX,(this.y-oldY)/DEPTH);
+    this.trail+=distance;this.speed=hypot(this.vx,this.vy);
+    const track=this.trail>4;
+    if(track)this.trail=0;
+    let h=0,pitch=0,roll=0;
+    for(const q of this.wheels){
+      const x=this.x+c*q.f-s*q.s,y=this.y+(s*q.f+c*q.s)*DEPTH;
+      q.spin=(q.spin+dt*(forward-this.turn*q.s)/11)%TAU;
+      q.z=bump(x,y);
+      h+=q.z*.25;pitch+=q.z*.25/q.f;roll+=q.z*.25/q.s;
+      if(!track||q.f>0)continue;
+      const spray=depth(x,y,w.time)>1;
+      if(spray){w.ripples.impulse(x,y,3);w.burst(x,y,2,'spray',5,74)}
+      else{
+        this.tracks.push({x,y,age:0,yaw:this.yaw,slip:clamp(abs(slip)/40)});
+        if(this.speed>64)w.burst(x,y,1,'sand',2,27+abs(slip)*.4);
+      }
+    }
+    this.spring+=((h-this.heave)*177-this.spring*17)*dt;
+    this.pitchRate+=((pitch+clamp(ax*.00014,-.095,.06)-this.pitch)*132-this.pitchRate*14)*dt;
+    this.bankRate+=((roll+clamp(velocity*this.turn*.00028,-.11,.11)-this.bank)*142-this.bankRate*15)*dt;
+    this.heave+=this.spring*dt;this.pitch+=this.pitchRate*dt;this.bank+=this.bankRate*dt;
+    w.x=this.x;w.y=this.y;w.vx=this.vx;w.vy=this.vy;w.angle=this.yaw;
+    if(w.ticks%3===0)w.ripples.step(w.x,w.y,w.time);
+  }
+}

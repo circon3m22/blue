@@ -41,10 +41,10 @@ export class Controls {
   }
   private pick(delta:number,auto:boolean,group=this.choosing?this.group:'gear' as const){
     const w=this.scene.world;
-    if(!this.enabled()||w.swimming||this.tossing)return;
+    if(!this.enabled()||w.swimming||w.buggy?.driving||this.tossing)return;
     const same=this.choosing&&this.group===group;
     this.group=group;
-    const start=same?this.selected:group==='gear'?slots.indexOf(w.paw?'paw':w.gun):payloads.indexOf('lemon');
+    const start=same?this.selected:group==='gear'?slots.indexOf(w.paw?'paw':w.gun):payloads.indexOf(w.bursts.payload);
     this.menu.dataset.group=group;
     this.menu.setAttribute('aria-hidden','false');
     this.gear.setAttribute('aria-expanded',String(group==='gear'));
@@ -58,7 +58,7 @@ export class Controls {
     clearTimeout(this.timer);
     if(confirm&&this.enabled()){
       const w=this.scene.world;
-      if(this.group==='toss')return;
+      if(this.group==='toss')w.bursts.payload=payloads[this.selected];
       else{
         const choice=slots[this.selected];
         w.paw=choice==='paw';w.equip=!w.paw;
@@ -112,6 +112,7 @@ export class Controls {
   constructor(private scene:Scene,private command:(id:string)=>void,wake:()=>void,private enabled=()=>true,private canEquip=()=>true){
     const target=scene.root;
     const options={signal:this.life.signal};
+    document.getElementById('ride')?.addEventListener('click',()=>{if(this.enabled())this.equip()},options);
     let lastWheel=-Infinity;
     window.addEventListener('wheel',e=>{
       if(!this.enabled()||!e.deltaY||e.ctrlKey||e.metaKey)return;
@@ -155,7 +156,8 @@ export class Controls {
       if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
       if(e.repeat)return;
       this.keys.add(k);
-
+      if(k==='KeyB'){this.menu.dataset.fan='false';this.pick(1,true,'toss')}
+      if(scene.world.buggy?.driving&&['KeyG','KeyQ','Space','KeyF'].includes(k))return;
       if(k==='KeyG')this.tossing=true;
       if(k==='KeyQ')this.value.roll=true;
       if(k==='Space')this.value.jump=true;
@@ -222,7 +224,11 @@ export class Controls {
       if(!this.enabled()||owner!==null)return;
       e.preventDefault();toss.setPointerCapture(e.pointerId);owner=e.pointerId;
       this.tossing=true;this.gesture=null;
-
+      this.hold=window.setTimeout(()=>{
+        if(owner!==e.pointerId||this.gesture||!this.tossing)return;
+        this.tossing=false;this.value.toss=null;
+        this.openFan(toss,owner,'toss');
+      },360);
     },options);
     toss.addEventListener('pointermove',e=>{if(owner===e.pointerId)this.choosing?this.slide(e):drag(e)},options);
     toss.addEventListener('pointerup',e=>{
@@ -241,6 +247,9 @@ export class Controls {
   }
   equip(){
     const w=this.scene.world;
+    if(w.buggy&&(w.buggy.driving||w.buggy.nearby(w))){
+      this.clear();w.buggy.toggle(w);return;
+    }
     if(w.armed||w.equip){w.equip=false;w.sinceShot=10}
     else{w.paw=false;w.equip=true}
   }
@@ -276,12 +285,24 @@ export class Controls {
     k.fire=!this.choosing&&(k.fire||this.pointerDown||this.touchFire||this.keys.has('KeyJ'));
     k.focus=this.focus;
     const {W,H,left,top,world:w}=this.scene;
+    k.stick=this.touchMove;k.brake=this.keys.has('Space')||this.touchFire;
+    if(w.buggy){
+      const driving=w.buggy.driving;
+      const ride=document.getElementById('ride')!;
+      const hidden=!driving&&!w.buggy.nearby(w);
+      if(ride.hidden!==hidden)ride.hidden=hidden;
+      if(this.hud.dataset.driving!==String(driving)){
+        this.hud.dataset.driving=String(driving);
+        ride.querySelector('span')!.textContent=driving?'Выйти':'Сесть в багги';
+        this.fire.setAttribute('aria-label',driving?'Тормоз':w.paw?'Ударить':'Стрелять');
+      }
+    }
     const slot=w.paw?'paw':w.gun;
     if(this.hud.dataset.slot!==slot){
       this.hud.dataset.slot=slot;
       this.fire.setAttribute('aria-label',w.paw?'Ударить':'Стрелять');
     }
-    if(this.hud.dataset.payload!=='lemon')this.hud.dataset.payload='lemon';
+    if(this.hud.dataset.payload!==w.bursts.payload)this.hud.dataset.payload=w.bursts.payload;
     k.aim=null;
     if(!this.touchFire&&!this.touchMove&&this.aimOn&&this.pointer){
       const x=this.pointer.x*W/innerWidth+left-w.x,y=this.pointer.y*H/innerHeight+top-w.y+15+w.z;

@@ -1,7 +1,7 @@
 import {props,type Prop as MapProp} from '../src/snow-map';
 import type {SnowEngine} from '../src/snow-engine';
 import {ADVENTURE_DEPTH} from '../go/app/adventure-projection';
-import {KNOPIK_ROLL_DURATION} from '../go/app/knopik-roll';
+import {rollDuration} from './roll';
 import {Scene,type SnowSurface} from './scene';
 import {KNOPIK_STRIDE} from '../go/app/knopik-gait';
 import {Controls} from './controls';
@@ -94,7 +94,8 @@ export class WinterJourney {
     w.steps=e.renderPose(true).gait/KNOPIK_STRIDE-.25;
     if(e.lastLanding&&e.lastLanding.time>e.time-dt)w.land=1;
     if(!w.armed&&!w.punch&&!w.bursts.preview)w.angle=e.player.angle;
-    w.roll=e.dodgeTime?.46*(1-e.dodgeTime/KNOPIK_ROLL_DURATION)+.001:0;
+    w.roll=e.dodgeTime?rollDuration-e.dodgeTime+.001:0;
+    if(w.roll)w.angle=e.player.angle;
     w.jump=e.airborne?Math.max(.001,e.jumpPhase*.63):0;
     w.z=(e.jumpLift+e.field.height(e.player.x,e.player.y))*X;
     w.sink=e.sink*X;w.coat=e.coat;w.shake=e.shake;

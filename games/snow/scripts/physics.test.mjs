@@ -232,3 +232,48 @@ test('Arcade selections have separate timing, sounds and projectile patterns',()
     assert.equal(events.length,gun==='ak'?2:1);
   }
 });
+
+test('Water impacts shed droplets, disturb the sea and leave no blast mark',()=>{
+  const w=new World(false),k=input();
+  w.bursts.release(w,{x:92,y:58});
+  for(let i=0;i<100;i++)w.step(k);
+  assert.equal(w.bursts.splashes.length,1);
+  assert.equal(w.bursts.flashes.length+w.bursts.marks.length,0);
+  assert.ok(w.bursts.splashes[0].drops.length>100);
+  for(let i=0;i<120;i++)w.step(k);
+  assert.ok(w.bursts.splashes[0].drops.some(d=>d.wet));
+  for(let i=0;i<180;i++)w.step(k);
+  assert.equal(w.bursts.splashes.length,0);
+});
+
+test('Queued items keep their selection and smoke interrupts sight',()=>{
+  const w=new World(true),k=input();
+  for(const payload of ['smoke','fire'])w.bursts.release(w,{x:44,y:0},payload);
+  for(let i=0;i<160;i++)w.step(k);
+  assert.deepEqual(w.bursts.clouds.map(c=>c.smoke),[true,false]);
+  assert.ok(w.bursts.clouds[0].blocks(w,{x:100,y:0}));
+  for(let i=0;i<800;i++)w.step(k);
+  assert.equal(w.bursts.clouds.length,0);
+});
+
+test('Paw mode attacks without firing',()=>{
+  const w=new World(false),k=input();
+  w.paw=true;k.fire=true;w.step(k);
+  assert.ok(w.punch>0&&!w.armed&&!w.shots.length);
+});
+
+test('Buggy steers continuously, brakes and releases the driver on solid ground',()=>{
+  const w=new World(false),car=w.buggy,k=input();
+  assert.ok(!car.toggle(w));
+  w.y=-20;assert.ok(car.toggle(w));
+  const angles=new Set();
+  k.y=-1;k.x=-.8;
+  for(let i=0;i<65;i++){w.step(k);angles.add(car.yaw)}
+  assert.ok(angles.size>55&&car.tracks.length&&car.speed>20);
+  assert.ok(car.wheels.some(q=>q.spin!==0));
+  const before=car.speed;k.brake=true;
+  for(let i=0;i<70;i++)w.step(k);
+  assert.ok(car.speed<before*.15);
+  assert.ok(car.toggle(w)&&!car.driving);
+  w.step(input());assert.ok(!w.swimming&&car.contact(w.x,w.y).d>25);
+});

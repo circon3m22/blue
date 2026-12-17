@@ -1,3 +1,5 @@
+import {rollDuration,rollSpeed} from '../lab/roll';
+import {KNOPIK_ROLL_DURATION} from '../go/app/knopik-roll';
 import type {WinterJourney} from '../lab/journey';
 import type {Prop} from './snow-map';
 import {forestCover} from './snow-exposure';
@@ -629,6 +631,7 @@ export class SnowEngine extends NeighborhoodEngine {
   get canRoll(){return this.runUnlocked&&!this.skiRun&&!this.riverRun&&!this.inside&&this.chapter!=='river';}
   dodge(){
     if(!this.canRoll||!this.actionReady||this.activeJump||!super.dodge())return false;
+    this.dodgeTime=rollDuration;
     this.footfallType='roll';
     this.footfall++;
     return true;
@@ -1088,7 +1091,9 @@ export class SnowEngine extends NeighborhoodEngine {
     const leadingSupport=this.field.firmness(aheadX,aheadY);
     const depth=Math.max(Math.max(under,this.snowDepth*.85)*(1-.39*support),ahead*(1-.39*leadingSupport));
     this.resistanceDepth+=(depth-this.resistanceDepth)*(depth>this.resistanceDepth?.29:.20);
-    return pace*(1+this.sprint*(.60-Math.min(.22,this.resistanceDepth*.004)))/(1+this.resistanceDepth*.031);
+    // Keep the original travel budget while giving the animation a full turn.
+    const roll=this.dodgeTime?KNOPIK_ROLL_DURATION/rollDuration*rollSpeed(1-this.dodgeTime/rollDuration):1;
+    return roll*pace*(1+this.sprint*(.60-Math.min(.22,this.resistanceDepth*.004)))/(1+this.resistanceDepth*.031);
   }
   protected afterTravel(dt:number,distance:number,dodging:boolean){
     if(this.riverRun||this.airborne||this.skiMotion||this.cinematic&&this.stage==='free')return;

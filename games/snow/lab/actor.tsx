@@ -3,6 +3,7 @@ import {KnopikAnimator, type KnopikMotionSampler} from '../go/app/knopik-adventu
 import {snowKnopikArtwork} from '../src/snow-knopik-art';
 import {snowKnopikMotion} from '../src/snow-knopik-motion';
 import {ACTOR, DEPTH, TAU, PI, abs, clamp, cos, ease, mix, round, sin, stride} from './math';
+import {rollDuration,rollTransform,tuck} from './roll';
 import {Equipped} from './gear';
 import type {World} from './world';
 
@@ -156,6 +157,7 @@ export class Puppet{
       arm.elbow=point(mix(arm.shoulder.x,arm.hand.x,.44)+sign*4-dx*(run*walk*7+pull*6),
         mix(arm.shoulder.y,arm.hand.y,.55)+5+(w.armed?3:0));
     }
+    if(w.roll)tuck(pose,w.roll/rollDuration);
     return pose;
   };
 
@@ -165,17 +167,17 @@ export class Puppet{
     const a=w.angle;
     if(svg.dataset.gear!==w.gun)svg.dataset.gear=w.gun;
     if(w.gun==='scatter')svg.style.setProperty('--slide',-round(w.pump*11)+'px');
-    svg.dataset.equipped=String(w.armed);svg.dataset.toss=String(!!w.bursts.preview);
+    svg.dataset.equipped=String(w.armed&&!w.roll);svg.dataset.toss=String(!!w.bursts.preview);
     const jumpPose=w.jump>0?{crouch:0,rise:w.jump/.63,airborne:true,recover:0}:undefined;
     this.animator.paint({
       player:{x:w.x,y:w.y,angle:a,hp:3},area:'apartment',weapon:'fist',checkpoint:1,tutorialOpened:true,
       moving:w.gait>.1,time:w.time,gaitWeight:0,gaitLoad:0,walkDistance:w.steps*54,
-      punchTime:0,punchSerial:1,dodgeTime:w.roll>0?.21*(1-w.roll/.46):0,
+      punchTime:0,punchSerial:1,dodgeTime:0,
       movementAngle:a,jumpPose,windMotion:w.winter?.6:.15,snowShake:w.shake,
       swimming:w.swimming?1:0,swimStroke:w.stroke,
     },false,a);
     const pitch=w.jump>0?sin(TAU*w.jump/.63)*-6*cos(a):0;
-    this.body.setAttribute('transform',`rotate(${pitch} 0 -26)`);
+    this.body.setAttribute('transform',w.roll?rollTransform(w.roll/rollDuration,a):`rotate(${pitch} 0 -26)`);
     svg.style.setProperty('--snow-coat',w.coat.toFixed(2));
   }
 }
