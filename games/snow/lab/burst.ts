@@ -90,7 +90,7 @@ export class Bursts{
     if(wet){
       this.splashes.push(new WaterSplash(x,y,event.seed,water));
       w.ripples.impulse(x,y,11);
-      w.emit('boom',x,y,.62);
+      w.emit('boom',x,y,.76,.68);
       w.emit('splash',x,y,1,.69);
     }else{
       this.flashes.push(event);
@@ -286,6 +286,29 @@ function explosion(c:Ctx,b:Flash){
       }
     }
   }
+  // Trails rise with individual fragments, then lose heat as they fall.
+  const trails=rng(b.seed+123);
+  for(let i=0;i<14;i++){
+    const a=trails()*TAU,v=44+trails()*126,vz=55+trails()*145;
+    const age=t-trails()*.09;
+    if(age<0||age>1.16)continue;
+    for(let j=11;j>=0;j--){
+      const u=age-j*.021,h=u*(vz-177*u);
+      if(u<=0||h<0)continue;
+      const d=v*(1-Math.exp(-u*2.7))*.67;
+      const xx=x+d*cos(a)+j*age*2,yy=y+d*sin(a)*DEPTH-h;
+      const r=1+j*.35+age*2;
+      if(j===0){
+        c.globalAlpha=ease(1.16,.63,age);
+        box(c,'#472e35',xx-1,yy-1,4,3);
+        box(c,age<.4?'#fff39c':'#d06939',xx,yy,2);
+      }else{
+        c.globalAlpha=(1-j/12)*ease(.9,.1,age)*.69;
+        oval(c,j<4&&age<.39?'#ff8b32':j<8?'#533f4a':'#aa8981',xx,yy,r,r*.79);
+      }
+    }
+  }
+  c.globalAlpha=1;
   billows(c,b,t);
   const seed=rng(b.seed+511);
   for(let i=0;i<153;i++){

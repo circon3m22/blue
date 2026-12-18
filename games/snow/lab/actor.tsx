@@ -139,7 +139,11 @@ export class Puppet{
         arm.hand=point(rootX+(side?6:sign*6)+leanX-w.moveX*mirror*reach*.66,
           -30+pose.lift.y-w.moveY*reach*.25-abs(reach)*.22-run*walk*9-tilt*1.5);
       }
-      if((w.bursts.preview||w.bursts.wait>.38)&&i===1){
+      if(state.seated){
+        const steer=w.buggy!.steer;
+        const x=side?32:pose.rig.endsWith('diagonal')?19+sign*15:sign*19;
+        arm.hand=point(x,-47+sign*steer*9+(back?-6:0));
+      }else if((w.bursts.preview||w.bursts.wait>.38)&&i===1){
         const lift=w.bursts.preview?1:ease(.38,.60,w.bursts.wait);
         arm.hand=point(rootX+13+dx*(17-42*lift),-50-lift*26+dy*12);
       }else if(w.armed&&w.gun!=='glock'){
@@ -154,6 +158,10 @@ export class Puppet{
         const force=i===1?swing*35-pull*10:-swing*5+pull*11;
         arm.hand=point(rootX+leanX+dx*force+sign*7,-31+pose.lift.y-(swing+pull)*16+dy*force*.65);
       }
+      if(w.armed&&w.reloadPhase){
+        const p=w.reloadPhase,fold=ease(.05,.29,p)*ease(.96,.72,p);
+        arm.hand=shift(arm.hand,-fold*(i?9:4),fold*(i?11:21-31*ease(.24,.59,p)));
+      }
       arm.elbow=point(mix(arm.shoulder.x,arm.hand.x,.44)+sign*4-dx*(run*walk*7+pull*6),
         mix(arm.shoulder.y,arm.hand.y,.55)+5+(w.armed?3:0));
     }
@@ -161,17 +169,31 @@ export class Puppet{
     return pose;
   };
 
+  // Walk only SVG transforms, without forcing a synchronous layout or
+  // folding camera shake, CSS scale or the viewport into world coordinates.
+  muzzle(w:World,buried:number){
+    const tip=this.body.querySelector<SVGGElement>(
+      '[data-direction][display="inline"] [data-item="'+w.gun+'"] [data-muzzle]')!;
+    let point=new DOMPoint(0,0);
+    for(let node:SVGGraphicsElement|null=tip;node&&node!==this.svg;node=node.parentNode as SVGGraphicsElement){
+      const list=node.transform.baseVal;
+      for(let i=list.numberOfItems-1;i>=0;i--)point=point.matrixTransform(list.getItem(i).matrix);
+    }
+    return {x:w.x+point.x*ACTOR,y:w.y-w.z+(w.winter?buried:w.immersion)+point.y*ACTOR};
+  }
   paint(w:World){
     this.world=w;
     const {svg}=this;
-    const a=w.angle;
+    const seated=!!w.buggy?.driving;
+    const a=seated?round(w.angle*8/TAU)*TAU/8:w.angle;
+    if(svg.dataset.seated!==String(seated))svg.dataset.seated=String(seated);
     if(svg.dataset.gear!==w.gun)svg.dataset.gear=w.gun;
     if(w.gun==='scatter')svg.style.setProperty('--slide',-round(w.pump*11)+'px');
     svg.dataset.equipped=String(w.armed&&!w.roll);svg.dataset.toss=String(!!w.bursts.preview);
     const jumpPose=w.jump>0?{crouch:0,rise:w.jump/.63,airborne:true,recover:0}:undefined;
     this.animator.paint({
       player:{x:w.x,y:w.y,angle:a,hp:3},area:'apartment',weapon:'fist',checkpoint:1,tutorialOpened:true,
-      moving:w.gait>.1,time:w.time,gaitWeight:0,gaitLoad:0,walkDistance:w.steps*54,
+      seated,moving:w.gait>.1,time:w.time,gaitWeight:0,gaitLoad:0,walkDistance:w.steps*54,
       punchTime:0,punchSerial:1,dodgeTime:0,
       movementAngle:a,jumpPose,windMotion:w.winter?.6:.15,snowShake:w.shake,
       swimming:w.swimming?1:0,swimStroke:w.stroke,
@@ -180,26 +202,4 @@ export class Puppet{
     this.body.setAttribute('transform',w.roll?rollTransform(w.roll/rollDuration,a):`rotate(${pitch} 0 -26)`);
     svg.style.setProperty('--snow-coat',w.coat.toFixed(2));
   }
-}
-
-// Use exactly the walking character's artwork. The renderer samples this
-// sheet once and places one of eight flat sprites behind the near cage bars.
-export function DriverSheet(){
-  const {Head,Torso,Hand}=snowKnopikArtwork;
-  const views=['side','front-diagonal','front','front-diagonal','side','back-diagonal','back','back-diagonal'] as const;
-  return <div hidden><svg id="driver-views" width="320" height="48" shapeRendering="crispEdges">
-    {views.map((direction,i)=><g key={i} transform={`translate(${20+i*40} 48) scale(${i>=3&&i<=5?-.29:.29} .29)`}>
-      <Torso direction={direction}/>
-      {!direction.startsWith('back')&&[1,-1].map(side=>{
-        const profile=direction==='side',front=direction==='front';
-        if(profile&&side<0)return null;
-        const x=profile?32:front?side*20:20+side*15;
-        return <g key={side}>
-          <path d={`M${profile?0:side*19} -54L${x} -47`} stroke="#a55c34" strokeWidth="15"/>
-          <g transform={`translate(${x} -47)`}><Hand direction={direction} side={side>0?'near':'far'}/></g>
-        </g>;
-      })}
-      <Head direction={direction}/>
-    </g>)}
-  </svg></div>;
 }

@@ -32,16 +32,21 @@ function LongArt({auto}:{auto:boolean}){
 export function Equipped({view,pistol}:{view:KnopikRigDirection;pistol:React.ReactNode}){
  const axial=view==='front'||view==='back';
  return <>
- <g data-item="glock">{pistol}</g>
+ <g data-item="glock">{pistol}
+   <g data-muzzle="" transform={view==='front'?'translate(0 1)':view==='back'?'translate(0 -34)':
+     view==='side'?'translate(38 -12)':view==='front-diagonal'?'translate(31 4)':'translate(27 -27)'}/>
+ </g>
  {(['ak','scatter'] as const).map(id=><g key={id} data-item={id}>
  {axial?<g transform={view==='back'?'translate(0 -14) scale(1 -1)':'translate(0 -7)'}>
-   <path fill="#18182c" d="M-11-25H9V7H6v17H-6V7h-5z"/>
+   <g data-muzzle="" transform={id==='ak'?'translate(0 23)':'translate(0 29)'}/>
+   <path fill="#18182c"  d="M-11-25H9V7H6v17H-6V7h-5z"/>
    <path fill="#4a4353" d="M-8-23H6V4H-8zM-4 5h8v17h-8z"/>
    <path fill={id==='ak'?'#d37539':'#b23938'} d="M-8-6H6V9H-8z"/>
    <path fill="#a6b0bd" d="M-3-19h5v35h-5zM-6 15H6v8H-6z"/>
    <path fill="#1a192f" d="M-4 17h8v6h-8z"/>
    {id==='scatter'&&<path fill="#27273a" d="M-6 24H6v5H-6z"/>}
  </g>:<g transform={view==='side'?'scale(.93)':view==='front-diagonal'?'rotate(28) scale(.8 .9)':'rotate(-28) scale(.8 .9)'}>
+   <g data-muzzle="" transform="translate(69 -15)"/>
    <LongArt auto={id==='ak'}/>
    <g className={id==='scatter'?'slide':''}>
    <path fill="#532f2a" d="M19-10h5v-4h12v4h3V1h-4v3H22V1h-3z"/>

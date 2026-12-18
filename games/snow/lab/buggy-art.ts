@@ -93,31 +93,20 @@ export class BuggyArt{
       }
     }
   }
-  private sheet?:Uint32Array;
-  constructor(){
-    const source=document.getElementById('driver-views')!;
-    const img=new Image();
-    img.onload=()=>{
-      const canvas=document.createElement('canvas');
-      canvas.width=img.width;canvas.height=img.height;
-      const ctx=canvas.getContext('2d')!;
-      ctx.drawImage(img,0,0);
-      this.sheet=new Uint32Array(ctx.getImageData(0,0,img.width,img.height).data.buffer);
-      this.last='';
-    };
-    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(source));
-  }
-  private driver(){
-    if(!this.sheet)return;
-    const frame=round(this.car.yaw*8/TAU)&7;
-    const origin=this.point(-3,0,10);
-    for(let j=0;j<48;j++)for(let i=0;i<40;i++){
-      const pixel=this.sheet[j*320+frame*40+i];
-      if(!(pixel>>>24))continue;
-      const k=round(origin.x)+i-20+(round(origin.y)+j-48)*size;
-      const z=origin.z+(48-j)*DEPTH/.95;
-      if(z<this.depth[k])continue;
-      this.pixels[k]=pixel;this.depth[k]=z;
+  // Split the mesh at the seat plane so the same live SVG character
+  // used on foot can sit between the back and front of the cage.
+  private foreground=new ImageData(size,size);
+  private near=new Uint32Array(this.foreground.data.buffer);
+  seat={x:0,y:0};
+  private splitCab(){
+    const anchor=this.point(-3,0,10);
+    this.seat={x:anchor.x-ox,y:anchor.y-oy};
+    this.near.fill(0);
+    for(let j=0;j<size;j++){
+      const plane=anchor.z+(anchor.y-j)*DEPTH/.95;
+      for(let k=j*size;k<(j+1)*size;k++){
+        if(this.depth[k]>plane)this.near[k]=this.pixels[k];
+      }
     }
   }
   private model(){
@@ -165,13 +154,13 @@ export class BuggyArt{
     this.rod(p(39,-15,10),p(39,15,10),2,steel);
     this.rod(p(17,-14,22),p(17,14,22),1,steel);
     this.rod(p(-34,-15,9),p(-34,15,9),2,rubber);
-    if(this.car.driving)this.driver();
     this.wheels();
   }
   draw(batch:Batch,car:Buggy,over:boolean){
     const id='buggy',a=batch.atlas;
     const slot=a.add(id,size,size,ox,oy,()=>{});
-    const key=[car.yaw,car.steer,car.driving,car.wheels[0].spin,car.heave,car.pitch,car.bank].join('/');
+    const front=a.add('buggy-front',size,size,ox,oy,()=>{});
+    const key=[slot.u,slot.v,car.yaw,car.steer,car.driving,car.wheels[0].spin,car.heave,car.pitch,car.bank].join('/');
     if(this.last!==key||this.car!==car){
       this.car=car;this.last=key;this.c=cos(car.yaw);this.s=sin(car.yaw);
       this.pixels.fill(0);this.depth.fill(-Infinity);
@@ -183,8 +172,13 @@ export class BuggyArt{
           this.depth[k-size]>-Infinity||this.depth[k+size]>-Infinity)this.pixels[k]=paint(ink);
       }
       batch.update(slot,this.image);
+      if(car.driving){
+        this.splitCab();
+        batch.update(front,this.foreground);
+      }
     }
     batch.draw(slot,car.x,car.y,1,1,0,1,over);
+    if(car.driving)batch.draw(front,car.x,car.y,1,1,0,1,true);
   }
 }
 

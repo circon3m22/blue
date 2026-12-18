@@ -18,14 +18,14 @@ type Print=XY & {angle:number;size:number;life:number;deep:number};
 export type Gun='glock'|'ak'|'scatter';
 export const spreadAngles=[-.24,-.16,-.08,0,.08,.16,.24];
 const styles={
-  glock:{delay:.196,life:.75,speed:478,sound:'pop',kick:.68},
-  ak:{delay:.104,life:.72,speed:578,sound:'rattle',kick:.46},
-  scatter:{delay:.71,life:.36,speed:402,sound:'thump',kick:2.1},
+  glock:{capacity:17,reload:1.28,delay:.196,life:.75,speed:478,sound:'pop',kick:.68},
+  ak:{capacity:30,reload:1.86,delay:.104,life:.72,speed:578,sound:'rattle',kick:.46},
+  scatter:{capacity:1,reload:.94,delay:.71,life:.36,speed:402,sound:'thump',kick:2.1},
 };
-type Shot=XY & {gun:Gun;tx:number;ty:number;life:number;angle:number;z:number};
+type Shot=XY & {gun:Gun;distance:number;life:number;angle:number;z:number};
 type Ball=XY & {vx:number;vy:number;z:number;vz:number;spin:number};
 export type Sound=(id:string,x:number,y:number,volume:number,rate?:number)=>void;
-export const input=()=>({x:0,y:0,stick:false,gas:false,brake:false,sprint:false,jump:false,roll:false,punch:false,fire:false,toss:null as XY|null,release:false,aim:null as number|null,focus:false});
+export const input=()=>({x:0,y:0,stick:false,gas:false,brake:false,sprint:false,jump:false,roll:false,punch:false,fire:false,toss:null as XY|null,release:false,target:null as XY|null,aim:null as number|null,focus:false});
 export type Input=ReturnType<typeof input>;
 const dt=1/120;
 export const MAX_X=limit,MAX_Y=480;
@@ -46,7 +46,37 @@ export class World{
   coat=0;sink=0;shake=0;stroke=0;immersion=0;swimming=false;wet=0;water=0;
   gun:Gun='glock';
   paw=false;
-  get pump(){return ease(.17,.33,this.sinceShot)*ease(.54,.33,this.sinceShot)}
+  ammo={glock:styles.glock.capacity,ak:styles.ak.capacity,scatter:styles.scatter.capacity};
+  reload?:{gun:Gun;elapsed:number};
+  get capacity(){return styles[this.gun].capacity}
+  get reloadPhase(){return this.reload?.gun===this.gun?this.reload.elapsed/styles[this.gun].reload:0}
+  get pump(){return ease(.48,.67,this.reloadPhase)*ease(.93,.67,this.reloadPhase)}
+  muzzle?:()=>XY;
+  flashes:(XY & {gun:Gun;angle:number;age:number;seed:number})[]=[];
+  startReload(){
+    if(this.paw||this.reload||this.buggy?.driving||this.swimming||this.ammo[this.gun]>=this.capacity)return;
+    this.reload={gun:this.gun,elapsed:0};
+  }
+  private loadRound(){
+    const r=this.reload;
+    if(!r)return;
+    if(r.gun!==this.gun||this.paw||this.swimming||this.buggy?.driving){
+      this.reload=undefined;return;
+    }
+    if(this.roll||this.punch||this.bursts.preview)return;
+    const prev=this.reloadPhase;
+    r.elapsed+=dt;
+    const phase=this.reloadPhase;
+    const rack=r.gun==='scatter',pitch=r.gun==='glock'?1.21:rack?.8:.96;
+    if(prev<.19&&phase>=.19)this.emit('action1',this.x,this.y,.37,pitch);
+    if(prev<.59&&phase>=.59)this.emit(rack?'action3':'action2',this.x,this.y,.46,pitch);
+    if(prev<.82&&phase>=.82)this.emit('action4',this.x,this.y,.42,pitch);
+    if(phase>=1){
+      this.ammo[r.gun]=this.capacity;
+      this.sinceShot=min(this.sinceShot,.8);
+      this.reload=undefined;
+    }
+  }
   punch=0;sinceShot=10;armed=false;equip=false;shakeCam=0;
   objects:Prop[]=[];chairs:Lounger[]=[];prints:Print[]=[];particles:Particle[]=[];shots:Shot[]=[];
   reef:Reef;balls:Ball[]=[];ripples:Ripples;
@@ -184,6 +214,7 @@ export class World{
   }
   step(keys:Input){
     this.time+=dt;this.ticks++;
+    for(let i=this.flashes.length-1;i>=0;i--)if((this.flashes[i].age+=dt)>.35)this.flashes.splice(i,1);
     this.invulnerable=max(0,this.invulnerable-dt);
     if(this.revive){
       this.revive=max(0,this.revive-dt);
@@ -198,6 +229,7 @@ export class World{
     const ox=this.x,oy=this.y;
     const length=hypot(keys.x,keys.y),dx=keys.x/max(1,length),dy=keys.y/max(1,length);
     if(this.buggy?.driving){
+      this.reload=undefined;
       this.bursts.step(this,dt);
       this.shakeCam=max(0,this.shakeCam-dt*12);
       this.sinceShot+=dt;
@@ -209,12 +241,12 @@ export class World{
     this.swimming=this.water>(this.swimming?13:17)&&!this.jump;
 
     this.wet=this.water>1?1:max(0,this.wet-dt*.24);
-    if(this.gun==='scatter'&&this.sinceShot<.31&&this.sinceShot+dt>=.31)this.emit('clack',ox,oy,.3);
+    this.loadRound();
     this.sinceShot+=dt;
     this.land=max(0,this.land-dt*5);
     this.shakeCam=max(0,this.shakeCam-dt*12);
     this.rollWait=max(0,this.rollWait-dt);
-    this.armed=!this.paw&&!keys.toss&&(this.equip||keys.fire||keys.focus||this.sinceShot<1.6)&&!this.roll&&!this.punch&&!this.swimming;
+    this.armed=!this.paw&&!keys.toss&&(this.reload!==undefined||this.equip||keys.fire||keys.focus||this.sinceShot<1.6)&&!this.roll&&!this.punch&&!this.swimming;
     if(!this.punch&&!this.roll){
       if(keys.toss)this.angle=Math.atan2(keys.toss.y/DEPTH,keys.toss.x);
       else if(this.armed&&keys.aim!==null)this.angle=keys.aim;
@@ -248,13 +280,28 @@ export class World{
       if((this.punch+=dt)>.39)this.punch=0;
     }
     const style=styles[this.gun];
-    if(keys.fire&&this.armed&&this.sinceShot>=style.delay&&!this.punch&&!this.roll){
+    if(this.armed&&!this.ammo[this.gun])this.startReload();
+    if(keys.fire&&this.armed&&!this.reload&&this.sinceShot>=style.delay&&!this.punch&&!this.roll){
+      const gun=this.gun,scatter=gun==='scatter',length=gun==='glock'?21:26;
+      const z=15+this.z;
+      // The sprite provides the projected tip. Lift it onto the projectile plane.
+      const tip=this.muzzle?.()??{x:ox+fx*length,y:oy+fy*length*DEPTH-z};
+      const x=tip.x,y=tip.y+z;
+      const target=keys.target;
+      const aim=target&&(target.x-x)*fx+(target.y-tip.y)*fy>2?
+        Math.atan2((target.y-tip.y)/DEPTH,target.x-x):this.angle;
       this.sinceShot=0;
-      const spread=this.gun==='scatter'?[-.24,-.16,-.08,0,.08,.16,.24]:[this.gun==='ak'?(this.random()-.5)*.064:0];
+      this.ammo[gun]--;
+      const spread=scatter?spreadAngles:[gun==='ak'?(this.random()-.5)*.064:0];
       for(const offset of spread){
-        this.shots.push({gun:this.gun,x:ox,y:oy,tx:ox,ty:oy,z:15+this.z,life:style.life,angle:this.angle+offset});
+        this.shots.push({gun,x,y,z,distance:0,life:style.life,angle:aim+offset});
       }
-      this.emit(style.sound,ox,oy,.48);this.shakeCam=style.kick;
+      this.flashes.push({...tip,gun,angle:aim,age:0,seed:this.serial++});
+      const eject=gun==='glock'?9:15;
+      this.particles.push({kind:scatter?'shell':'brass',x:x-fx*eject,y:y-fy*eject*DEPTH,z,
+        vx:-fy*44-fx*21,vy:fx*31-fy*15,vz:55+this.random()*25,life:1.6,age:0,seed:this.random()});
+      this.emit(style.sound,x,y,scatter?.95:.76);this.shakeCam=style.kick;
+      if(!this.ammo[gun])this.startReload();
     }
     // The prologue supplies motion from its terrain and story controller.
     // Aim, actions, hits, debris and the rendering coordinates are shared.
@@ -442,25 +489,43 @@ export class World{
     for(let i=this.shots.length-1;i>=0;i--){
       const s=this.shots[i],dx=cos(s.angle),dy=sin(s.angle);
       const travel=dt*styles[s.gun].speed;
+      // On the first tick also test the space occupied by the barrel.
+      // Otherwise the muzzle can protrude past an adjacent enemy or trunk.
+      const ax=s.distance?s.x:this.x,ay=s.distance?s.y:this.y;
+      s.distance+=travel;
       s.x+=dx*travel;s.y+=dy*travel*DEPTH;s.life-=dt;
+      const ux=s.x-ax,uy=(s.y-ay)/DEPTH,length2=ux*ux+uy*uy||1;
+      const intersects=(p:XY,r:number)=>{
+        if(abs(p.x-s.x)>abs(ux)+r||abs(p.y-s.y)>(abs(uy)+r)*DEPTH)return false;
+        const vx=p.x-ax,vy=(p.y-ay)/DEPTH;
+        const dot=vx*ux+vy*uy;
+        if(dot<0)return false;
+        const along=min(1,dot/length2);
+        if((vx-ux*along)**2+(vy-uy*along)**2>r*r)return false;
+        s.x=ax+ux*along;s.y=ay+uy*along*DEPTH;
+        return true;
+      };
       let hit=false;
-      for(const e of this.crabs)if(e.hp&&s.z<29&&hypot(s.x-e.x,(s.y-e.y)/DEPTH)<15){
+      for(const e of this.crabs)if(e.hp&&s.z<29&&intersects(e,15)){
         e.hit(this,1,dx,dy);hit=true;break;
       }
-      if(!hit)for(const b of this.balls)if(hypot(b.x-s.x,b.y-s.y)<10&&abs(b.z-s.z)<13){
+      if(!hit)for(const b of this.balls)if(abs(b.z-s.z)<13&&intersects(b,10)){
         b.vx=dx*189;b.vy=dy*126;b.vz=134;hit=true;break;
       }
-      if(!hit)for(const c of this.chairs)if(!c.broken&&abs(s.x-c.x)<13&&abs(s.y-c.y)<18&&s.z<24){
+      if(!hit)for(const c of this.chairs)if(!c.broken&&s.z<24&&intersects(c,16)){
         c.hit(this,s.x,s.y,dx,dy,97);hit=true;break;
       }
       if(!hit)for(const p of this.objects){
-        if(!p.r||p.kind==='stump'||abs(p.x-s.x)>19||hypot(p.x-s.x,(p.y-s.y)/DEPTH)>p.r+2)continue;
+        if(!p.r||p.kind==='stump'||!intersects(p,p.r+2))continue;
         p.speed=(dx||.8)*26;
         for(const limb of p.limbs)limb.speed+=23;
         this.damage(p,1,dx);this.emit('choppy',p.x,p.y,.49);hit=true;break;
       }
       if(hit||s.life<0){
-        if(hit)this.burst(s.x,s.y,s.z,this.winter?'powder':'chip',10,55);
+        if(hit){
+          this.burst(s.x,s.y,s.z,this.winter?'powder':'chip',7,55);
+          this.burst(s.x,s.y,s.z,'spark',4,92);
+        }
         else if(!this.winter&&depth(s.x,s.y,t)>1){this.ripples.impulse(s.x,s.y,4);this.burst(s.x,s.y,0,'spray',10,47)}
         this.shots.splice(i,1);
       }
@@ -469,7 +534,7 @@ export class World{
       const f=this.particles[i];
       f.age+=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vz-=dt*(f.kind==='powder'?139:240);f.z+=f.vz*dt;
       if(f.kind==='powder')f.vx+=(this.wind*24-f.vx)*dt*3;
-      if(f.z<=0&&f.kind==='chip'){
+      if(f.z<=0&&['chip','shell','brass'].includes(f.kind)){
         f.z=.1;
         if(!this.winter&&depth(f.x,f.y,t)>1){
           if(f.vz<-35)this.ripples.impulse(f.x,f.y,.75);

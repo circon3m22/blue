@@ -40,7 +40,7 @@ function Skyline({winter}:{winter:boolean}){
  </svg>
 }
 
-const hints=[['WASD','Движение'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Действие / багги / оружие'],['Колесо','Выбор оружия'],['ЛКМ','Огонь'],['ПКМ','Прицел'],['G','Бросок'],['B','Предмет для броска'],['1 / 2','Смена карты']];
+const hints=[['WASD','Движение'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Действие / багги / оружие'],['Колесо','Выбор оружия'],['ЛКМ','Огонь'],['R','Перезарядка'],['ПКМ','Прицел'],['G','Бросок'],['B','Предмет для броска'],['1 / 2','Смена карты']];
 const credits=window.knopikCredits?URL.createObjectURL(new Blob([window.knopikCredits],{type:'text/plain;charset=utf-8'})):'./audio/credits.txt';
 type PauseProps={winter?:boolean;onResume:()=>void;onRestart?:()=>void;children?:ReactNode};
 export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps){
@@ -61,7 +61,7 @@ export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps
    </>:<>
      {page==='keys'?<>
        <dl className="keyboard-list">{hints.map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
-       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги удерживай газ и направляй стик туда, куда хочешь ехать. Для заднего хода остановись, направь стик назад и нажми газ.</p>
+       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. Коснись счётчика патронов для перезарядки. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги удерживай газ и направляй стик туда, куда хочешь ехать. Для заднего хода остановись, направь стик назад и нажми газ.</p>
        {winter&&<p>На лыжах поворачивай влево и вправо. Вверх — тормозить, вниз — пригнуться.</p>}
        <a href={credits} target="_blank" rel="noreferrer">Звуки и лицензии</a>
      </>:<><p>{winter?'Начать путь с лесной тропы? Текущее сохранение будет заменено.':'Вернуться на берег и начать заново?'}</p><button onClick={()=>{setPage('main');onRestart?.()}}>Начать заново</button></>}
@@ -73,6 +73,7 @@ export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps
 export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
  return <div id="hud" data-winter={winter}>
  <Vitality hp={hp}/>
+ <button id="ammo" hidden aria-label="Перезарядить" title="Перезарядка · R"><span/><i/></button>
  {!winter&&<div id="tools">
    <button id="mute" className="tool" title="Звук · M"><Icon name="sound"/><Icon name="mute"/></button>
    <button id="pause" className="tool" title="Пауза · Esc" aria-label="Пауза"><Icon name="pause"/></button>
