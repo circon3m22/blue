@@ -11,10 +11,6 @@ import {setFrameRateVisible} from "../go/app/frame-rate-visibility";
 import type {FpsLimit} from "../go/app/render-preferences";
 import {Passage} from "../island/passage";
 import {createPassageProgress} from "../island/passage-progress.mjs";
-import {IslandGame} from "../island/runtime";
-import {IslandSession} from "../island/session";
-import {campaignStore,islandRoute} from "../island/save";
-import {validMissionSave} from "../island/missions";
 import {loadSnowCheckpoint,saveSnowCheckpoint,testChapterStages,testPrologueStages,type SnowTestStage} from "./snow-story";
 import type {SnowWeather} from "./snow-atmosphere";
 import "./styles.css";
@@ -45,19 +41,10 @@ setFrameRateVisible(initial.showFps);
 
 function App(){
   const {desktop,ultra}=useDesktopMode();
-  const [book]=useState(()=>campaignStore(()=>localStorage,validMissionSave));
   const [film]=useState(()=>createPassageProgress(()=>localStorage));
-  const allow=useRef(false),returned=useRef(false),island=useRef<IslandSession|null>(null);
-  const readRoute=()=>islandRoute(location.hash,Boolean(book.initial||island.current),loadSnowCheckpoint()==="crossed",allow.current);
-  const [onIsland,setOnIsland]=useState(readRoute);
-  const [passage,setPassage]=useState<"arrival"|"preview"|"replay"|null>(()=>readRoute()&&!book.initial?film.forCrossing():null);
-  const land=useCallback(()=>{film.finish(passage);setPassage(null);},[film,passage]);
-  useEffect(()=>{
-    const refresh=()=>{const next=readRoute();setOnIsland(next);if(!next)setPassage(null);};
-    window.addEventListener("hashchange",refresh);
-    return()=>window.removeEventListener("hashchange",refresh);
-  },[book]);
-  if(onIsland&&!island.current)island.current=new IslandSession(book);
+  const returned=useRef(location.hash==="#snow"&&loadSnowCheckpoint()==="crossed");
+  const [passage,setPassage]=useState<"arrival"|"preview"|null>(null);
+  const land=useCallback(()=>{film.finish(passage);location.hash="island";},[film,passage]);
   const [preferences,setPreferences]=useState(initial);
   const [settings,setSettings]=useState<"testing"|"preferences"|null>(null);
   const [intro,setIntro]=useState(()=>loadSnowCheckpoint()==="crossed"?false:needsIntro());
@@ -82,22 +69,11 @@ function App(){
   },[preferences]);
   const update=(patch:Partial<Preferences>)=>setPreferences(value=>({...value,...patch}));
   const enterKorda=(travelScene:boolean)=>{
-    const firstEntry=!book.initial&&!island.current;
-    if(firstEntry){
-      // Create only an island checkpoint. The winter journey is always independent.
-      island.current=new IslandSession(book);
-      island.current.flush();
-    }
-    setPassage(travelScene?film.forCrossing(testStage!==null):null);
-    allow.current=true;setTestStage(null);setSettings(null);setOnIsland(true);
-    if(location.hash!=="#island")location.hash="island";
+    const mode=travelScene?film.forCrossing(testStage!==null):null;
+    if(mode)setPassage(mode);
+    else location.hash="island";
   };
-  if(onIsland&&passage)return <Passage land={land} soundEnabled={preferences.sound} replay={passage==="replay"}/>;
-  if(onIsland&&island.current)return <IslandGame session={island.current} soundEnabled={preferences.sound}
-    onSoundChange={sound=>update({sound})} onReplayPassage={()=>setPassage("replay")} onSnow={()=>{
-    const crossed=loadSnowCheckpoint()==="crossed";
-    returned.current=crossed;island.current?.flush();setOnIsland(false);setTestStage(null);setIntro(!crossed&&needsIntro());location.hash="snow";
-  }}/>;
+  if(passage)return <Passage land={land} soundEnabled={preferences.sound}/>;
 
   return <GameSettingsAccess.Provider value={{active:settings!==null,open:()=>setSettings("testing")}}>
     <DesktopExperience/><GameInputMode/>
@@ -131,7 +107,7 @@ function App(){
             {testStage&&<button type="button" onClick={returnToSave}>Вернуться к сохранению</button>}
           </div>
           <div className="snow-test-actions snow-island-shortcut">
-            <button type="button" className="snow-island-launch" onClick={()=>enterKorda(false)}><Icon name="goal"/>{book.initial||island.current?"Продолжить на Корде":"Перейти на Корду"}</button>
+            <button type="button" className="snow-island-launch" onClick={()=>enterKorda(false)}><Icon name="goal"/>Перейти на Корду</button>
             <small>Без прохождения пролога. Сохранение зимы не изменится.</small>
           </div>
         </div>:<div key="preferences" className="snow-settings-panel">

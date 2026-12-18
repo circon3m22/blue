@@ -7,7 +7,8 @@ const compiled=await build({
   stdin:{contents:`
     export {SnowField,SnowEngine} from './src/snow-engine';
     export {World,input} from './lab/world';
-    export {road} from './lab/coast';
+    export {routes,seaDistance,height,delta,beacon} from './lab/coast';
+    export {depth} from './lab/tide';
     export {defaultNeighborhoodProgress} from './go/app/neighborhood-progress';
     export {props,HUT,WIND,SKIS,LOGBOOK} from './src/snow-map';
     export {SKI_START} from './src/snow-ski-course';
@@ -15,7 +16,7 @@ const compiled=await build({
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {SnowField,SnowEngine,World,input,road,defaultNeighborhoodProgress,
+const {SnowField,SnowEngine,World,input,routes,seaDistance,height,delta,beacon,depth,defaultNeighborhoodProgress,
   props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
@@ -320,22 +321,47 @@ test('touch steering needs gas, brake overrides gas, reverse starts near rest',(
   assert.ok(car.vx*Math.cos(car.yaw)+car.vy*Math.sin(car.yaw)<-10);
 });
 
-test('starting buggy has a clear drive to the coastal road and both lanes stay open',()=>{
+test('buggy can leave the beach and reach every fork without driving through water or obstacles',()=>{
   const w=new World(false),car=w.buggy,k=input();
-  w.y=-20;assert.ok(car.toggle(w));
-  k.gas=true;
+  w.y=-20;assert.ok(car.toggle(w));k.gas=true;
   for(let i=0;i<410;i++)w.step(k);
-  assert.ok(car.y<-460&&car.y>-550&&car.speed>190);
-  for(const p of w.objects){
-    if(p.r&&Math.abs(p.x)<4800)
-      assert.ok(Math.abs(p.y-road(p.x))>56+p.r);
+  assert.ok(car.y<-455&&car.speed>190);
+  for(const path of routes)for(let i=1;i<path.length;i++){
+    const [x,y]=path[i-1],[u,v]=path[i];
+    for(let n=0;n<=50;n++){
+      const a=x+(u-x)*n/50,b=y+(v-y)*n/50;
+      assert.ok(seaDistance(a,b)<-20);
+      for(const o of w.nearby(a,b,120))if(o.r){
+        assert.ok(Math.hypot(o.x-a,(o.y-b)/.72)>o.r+30,o.kind+' at '+o.x+','+o.y);
+      }
+    }
   }
-  for(const sign of [-1,1]){
-    car.x=sign*4600;car.y=road(car.x);car.yaw=sign>0?0:Math.PI;
-    car.vx=car.vy=0;
-    for(let i=0;i<90;i++)w.step(k);
-    assert.ok(sign*car.x>4650);
+});
+
+test('same shore field surrounds the island, feeds mangrove channels and leaves the jetty walkable',()=>{
+  for(const [x,y] of [[0,250],[2350,-1200],[-2280,-1300],[200,-3520],[-1460,-1260],[1660,-838]]){
+    assert.ok(depth(x,y,0)>17);
   }
+  assert.ok(delta(-1460,-1260)>.95);
+  assert.equal(depth(1660,-800,0),0);
+  assert.ok(height(-540,-2180)>58);
+  assert.equal(height(0,0),0);
+  assert.ok(seaDistance(beacon.x,beacon.y)<-70);
+  const w=new World(false);
+  for(const boat of w.objects.filter(o=>o.kind==='boat'))assert.ok(seaDistance(boat.x,boat.y)>21);
+});
+
+test('new forest and mangroves keep the beach tree damage and stump physics',()=>{
+  const w=new World(false);
+  for(const variant of [6,10]){
+    const p=w.objects.find(o=>o.kind==='palm'&&o.variant===variant);
+    const seed=p.seed;
+    w.damage(p,7,1);
+    for(let i=0;i<150;i++)w.step(input());
+    assert.equal(p.kind,'stump');assert.equal(p.seed,seed);assert.ok(p.r>0);
+  }
+  const crate=w.objects.find(o=>o.kind==='gear');
+  w.damage(crate,2,-1);assert.equal(crate.r,0);
 });
 
 test('each gun empties its own magazine and blocks fire until reload completes',()=>{

@@ -1,15 +1,14 @@
 import type {WaterSplash} from './splash';
 import {abs,clamp,cos,ease,floor,mix,noise,round,sin,TAU} from './math';
 
-// Mean high water, used both for the beach profile and the moving surf.
-export function shore(x:number){
-  return 44-82*sin(x*.005)-22*sin(x*.009)+6*sin(x*.023)+4*sin(.039*x);
-}
+import {seaDistance,delta,onPier} from './coast';
+export {shore} from './coast';
 export function swash(x:number,t:number){
   return 10*sin(t*1.6+x*.012)+5*sin(t*2.35-x*.019)+2*sin(t*3.3+x*.058);
 }
 export function depth(x:number,y:number,t:number){
-  const d=y-shore(x);
+  if(onPier(x,y))return 0;
+  const d=seaDistance(x,y);
   return Math.max(0,d+swash(x,t)*ease(64,0,d))*.43;
 }
 export function swell(x:number,d:number,t:number){
@@ -54,9 +53,9 @@ export class Ripples {
     }
     if(dx||dy||this.ticks++%5===0){
       for(let i=0;i<N;i++){
-        const sx=left+i*cell,edge=shore(sx)-swash(sx,t);
+        const sx=left+i*cell,wash=swash(sx,t);
         for(let j=0;j<N;j++){
-          const d=top+j*cell-edge;
+          const d=seaDistance(sx,top+j*cell)+wash;
           this.wet[i+j*N]=d>0&&!this.solid[i+j*N]?.11+.24*clamp(d/30):0;
         }
       }
@@ -120,17 +119,17 @@ export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,
   if(!causticsReady)bakeCaustics();
   const u=round(t*4),v=round(t*7),phase=t*2.05,drift=round(t*2);
   for(let i=0;i<w;i++){
-    const x=left+i,coast=shore(x),wash=swash(x,t);
+    const x=left+i,wash=swash(x,t);
     const wiggle=sin(x*.068+t*1.36)*2+sin(x*.135+t*2.3);
-    const slope=coast-top-wash+wiggle;
+    const slope=wiggle-wash;
     const swellX=x*.012+phase+sin(x*.046+t)*.36;
     const washX=sin(x*.016-t*.4);
-    for(let j=Math.max(0,floor(slope)-4);j<h;j++){
+    for(let j=0;j<h;j++){
       const y=top+j,k=i+j*w;
       const n=lace[(x&511)+((y&511)<<9)];
-      const d=j-slope+(n-.5)*5;
+      const mean=seaDistance(x,y),d=mean-slope+(n-.5)*5;
       if(d<0)continue;
-      const mean=y-coast;
+
       const drag=ease(0,58,d);
       const n2=lace[((x+u)&511)+(((y+v)&511)<<9)];
       const r=ripples.at(x,y);
@@ -152,6 +151,14 @@ export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,
         +peak*(.48+n2*.71+net*.36)+clamp((abs(r)-.75)*.32);
       if(mean>75&&a>.85&&n>.58)lum+=19;
       if(bright)foam+=.28+(glitter-.66)*5;
+      const marsh=delta(x,y);
+      if(marsh){
+        foam*=1-.88*marsh;
+        const shallow=ease(80,0,mean);
+        const shade=clamp(foam)*60+lum*.86+shallow*38;
+        pixels[k]=rgb(mix(seafloor[1]+lum,32+shade*.85,marsh),mix(seafloor[2]+lum*.77,96+shade,marsh),mix(seafloor[3]+lum*.58,91+shade*.53,marsh));
+        continue;
+      }
       if(foam>.84){pixels[k]=0xfffaffff;continue}
       foam=foam>.55?.77:foam>.33?.45:foam*.3;
       pixels[k]=rgb(mix(seafloor[1]+lum,248,foam),mix(seafloor[2]+lum*.77,255,foam),mix(seafloor[3]+lum*.58,254,foam));
@@ -170,12 +177,12 @@ export function wake(pixels:Uint32Array,w:number,h:number,left:number,top:number
   const cx=s.x-left,cy=s.y-top,scroll=round(t*10);
   const y0=Math.max(0,floor(cy-extent*.62)),y1=Math.min(h,cy+extent*.62);
   for(let i=Math.max(0,floor(cx-extent));i<Math.min(w,cx+extent);i++){
-    const x=left+i,dx=i-cx,waterline=shore(x)-swash(x,time)-top+
+    const x=left+i,dx=i-cx,waterline=-swash(x,time)+
       sin(x*.068+time*1.36)*2+sin(x*.135+time*2.3);
-    for(let j=Math.max(y0,floor(waterline));j<y1;j++){
+    for(let j=y0;j<y1;j++){
       const y=top+j,dy=(j-cy)/.57;
       const grain=lace[(x&511)+((y&511)<<9)];
-      if(j-waterline+(grain-.5)*5<0)continue;
+      if(seaDistance(x,y)-waterline+(grain-.5)*5<0)continue;
       const d=Math.sqrt(dx*dx+dy*dy);
       if(d>extent)continue;
       const k=((x+scroll)&511)+(((y-scroll)&511)<<9);
@@ -201,7 +208,7 @@ export class Reef {
   patches:{x:number;y:number;size:number;field:Float32Array;shadow:Float32Array}[]=[];
   constructor(rocks:{x:number;y:number;scale:number}[]){
     for(const rock of rocks){
-      if(rock.y<shore(rock.x)-40)continue;
+      if(seaDistance(rock.x,rock.y)<-40)continue;
       let patch=this.patches.find(p=>abs(p.x+p.size/2-rock.x)<76&&abs(p.y+p.size/2-rock.y)<70);
       if(!patch){
         const size=256;
@@ -210,9 +217,12 @@ export class Reef {
         this.patches.push(patch);
       }
       const {x,y,size,field,shadow}=patch;
-      for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+      // Beyond these bounds the distance is saturated and the wake is zero.
+      const left=Math.max(0,floor(rock.x-x)-98),right=Math.min(size,round(rock.x-x)+100);
+      const top=Math.max(0,floor(rock.y-y)-53),bottom=Math.min(size,round(rock.y-y)+54);
+      for(let j=top;j<bottom;j++)for(let i=left;i<right;i++){
         const dx=x+i-rock.x,dy=y+j-rock.y;
-        const d=Math.hypot(dx,dy*1.95)-rock.scale*13;
+        const d=Math.sqrt(dx*dx+dy*dy*1.95*1.95)-rock.scale*13;
         const n=j*size+i;
         field[n]=Math.min(field[n],d);
         if(dy<0)shadow[n]=Math.max(shadow[n],ease(0,-10,dy)*ease(-47,-8,dy)*ease(rock.scale*19,0,abs(dx-dy*.31)));
@@ -233,14 +243,15 @@ export class Reef {
       const x0=left-p.x,y0=top-p.y;
       if(x0>=p.size||x0+w<=0||y0>=p.size||y0+h<=0)continue;
       for(let i=Math.max(x0,0);i<Math.min(p.size,x0+w);i++){
-        const x=i+p.x,seaLevel=shore(x),wet=seaLevel-swash(x,t);
+        const x=i+p.x,wash=swash(x,t);
         for(let j=Math.max(y0,0);j<Math.min(p.size,y0+h);j++){
           const y=j+p.y,k=i+j*p.size,d=p.field[k],cover=p.shadow[k];
-          if(d>22&&!cover||y<wet+1||d< -4)continue;
+          const mean=seaDistance(x,y);
+          if(d>22&&!cover||mean+wash<1||d< -4)continue;
           const index=(j-y0)*w+i-x0,old=pixels[index];
           const n=lace[((x+round(t*3))&511)+(((y-round(t*6))&511)<<9)];
-          const energy=sin((y-seaLevel-d*.6)*.129+t*2.05+x*.012);
-          const reflected=sin((y-seaLevel-d)*.129+t*2.05+x*.012-d*.42+n);
+          const energy=sin((mean-d*.6)*.129+t*2.05+x*.012);
+          const reflected=sin((mean-d)*.129+t*2.05+x*.012-d*.42+n);
           const froth=clamp(1-d/17);
           const splash=clamp((energy+.2)*.75+.36)*froth;
           const white=clamp((reflected*.52+.38+n-.44)*froth+splash*(n+.45)+ease(4,0,d));

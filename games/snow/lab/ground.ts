@@ -1,21 +1,43 @@
-import {road,width,cliff,paving,offshore} from './coast';
+import {seaDistance,delta,trail,height,pier} from './coast';
 import {abs,clamp,cos,floor,hash,max,min,mix,noise,round,sin} from './math';
-import {sea,shore,wake} from './tide';
+import {sea,wake} from './tide';
 import type {World} from './world';
 
 const tileSize=128;
 function tile(a:number,b:number){
   const pixels=new Uint32Array(tileSize**2);
   for(let i=0;i<tileSize;i++){
-    const x=a+i,edge=shore(x),center=road(x),r=width(x),lip=cliff(x);
+    const x=a+i;
     for(let j=0;j<tileSize;j++){
       const y=b+j,grain=hash(x,y),n=noise(x/9,y/5),m=noise(x/27,y/18);
-      if(y<-185+40*(m-.5)+13*n){
-        pixels[j*tileSize+i]=paving(x,y,y-center,r,lip,grain,n,m);
+      const dist=-seaDistance(x,y);
+      const mud=delta(x,y),path=trail(x,y);
+      const grove=min(dist-81,-y-257+clamp((abs(x)-960)/300)*420+42*(noise(x/96,y/82)-.5));
+      const edge=grove+(m-.5)*53+(n-.5)*21;
+      let red,g,blue;
+      if(edge>0||mud>.1||path<38&&y<-170){
+        const lift=height(x,y);
+        const canopy=noise(x/99,y/71);
+        const shade=round(8*(.55*m+.28*n+.4*canopy))*5-21;
+        const light=shade+grain*6+(grain>.973?17:0)+(grain<.024?-13:0);
+        const soil=clamp((edge-4)/21);
+        const road=clamp((32-path+11*(n-.5)+9*(m-.5))/8);
+        const grass=soil*(1-road);
+        const rut=abs(path-16)<3+n*2?14:0;
+        const clay=mix(0,39+rut,road*soil);
+        const v=light+lift*.52;
+        red=mix(248-clay+light,89+v*1.6+lift*.45,grass);
+        g=mix(233-clay*1.32+light,153+v,grass);
+        blue=mix(184-clay*1.62+light,83+v*.63,grass);
+        if(mud){
+          const wet=clamp((39-dist+shade)/43);
+          red=mix(red,91+light+wet*17,mud);
+          g=mix(g,135+light-39*wet,mud);
+          blue=mix(blue,77+light-9*wet,mud);
+        }
+        pixels[j*tileSize+i]=0xff000000|clamp(blue,0,255)<<16|clamp(g,0,255)<<8|clamp(red,0,255);
         continue;
       }
-      let red,g,blue;
-      const dist=edge-y;
       const choppy=dist+(n-.5)*8+6*m;
       const dune=noise(x*.026-y*.012,y*.09)*.3+n*.12+m*.58;
       const level=round((dune-.5)*7)*4;
@@ -48,8 +70,20 @@ export function line(c:Ctx,col:string,x:number,y:number,xx:number,yy:number,w=1)
   for(let i=0;i<=steps;i++)c.fillRect(round(mix(x,xx,i/steps)),round(mix(y,yy,i/steps)),w,w);
 }
 function scatter(c:Ctx,x:number,y:number,a:number){
-  if(y<-165||y>shore(x)-16)return;
-  const stain=y>shore(x)-31?'#ba8d5a99':'#d9ae78a0';
+  const dist=-seaDistance(x,y);
+  if(dist<15)return;
+  if(y<-236||abs(x)>1060){
+    if(dist<83||trail(x,y)<29)return;
+    for(let i=0;i<5;i++){
+      const dx=x+hash(x+i,y)*10-5,h=1+hash(y,x+i)*4;
+      line(c,'#204e4040',dx,y,dx+2,y-h);
+      line(c,a>.45?'#e1ee7980':'#b0d166ab',dx-1,y-1,dx+1,y-h-1);
+      if(a<.055)box(c,i%2?'#ffcf51':'#ffecd1',dx+1,y-h-1,2,2);
+    }
+    return;
+  }
+  if(y<-165)return;
+  const stain=dist<31?'#ba8d5a99':'#d9ae78a0';
   if(a<.055){
     // A five-point star, with a row of ossicles on each ray.
     for(let i=0;i<5;i++){
@@ -91,10 +125,12 @@ export class Ground {
         out.set(p.subarray(j*tileSize+lo,j*tileSize+hi),(dy+j)*W+dx+lo);
     }
     sea(out,W,H,x,y,w.time,w.ripples);
-    offshore(out,W,H,x,y,w.time);
+
     for(const splash of w.bursts.splashes)wake(out,W,H,x,y,w.time,splash);
     w.reef.breaks(out,W,H,x,y,w.time);
     c.putImageData(this.data,0,0);
+    if(x+W>pier.x&&x<pier.end+12&&y+H>pier.y-40&&y<pier.y+42)drawPier(c);
+
     for(let i=floor((x-20)/24);i<=(x+W+16)/24;i++)for(let j=floor((y-10)/18);j<=(y+H+12)/18;j++){
       const seed=hash(i+33,j+8);
       if(seed>.66)continue;
@@ -111,4 +147,23 @@ export class Ground {
     }
     c.globalAlpha=1;
   }
+}
+
+function drawPier(c:Ctx){
+ const {x,y,end}=pier;
+ box(c,'#17445766',x+6,y-9,end-x,37);
+ box(c,'#573736',x,y-18,end-x,40);
+ for(let i=x;i<end;i+=7){
+   const j=y-18+round(hash(i,y)*2);
+   box(c,['#c1824e','#daa362','#edb76c','#bd804b'][floor(hash(i,0)*4)],i,j,6,36);
+   box(c,'#ffe19b',i,j,6,2);
+   box(c,'#73423e77',i+4,j+hash(i,8)*14,1,16);
+   for(const a of [-13,13])box(c,'#784a38',i+3,y+a,2,2);
+ }
+ for(let i=x;i<=end;i+=43)for(const s of [-1,1]){
+   const j=y+s*18;
+   box(c,'#513335',i,j-10,7,15);box(c,'#976043',i+1,j-10,3,14);
+   oval(c,'#482835',i+3,j-11,4,2);oval(c,'#fcce82',i+3,j-12,3,1);
+   box(c,'#ffdea2',i-1,j-8,9,2);
+ }
 }

@@ -1,3 +1,4 @@
+import {tropics} from './tropics';
 import {BuggyArt,tyreMarks} from './buggy-art';
 import {crabArt} from './crabs';
 import {stump} from './stumps';
@@ -6,9 +7,10 @@ import {Batch} from './batch';
 import {art,fabrics} from './art';
 import {Ground,box,line,oval,type Ctx} from './ground';
 import {Puppet} from './actor';
-import {World,spreadAngles,type Prop} from './world';
+import {World,crownHeight,spreadAngles,type Prop} from './world';
 import {ACTOR,clamp,cos,ease,hypot,max,min,mix,PI,round,sin} from './math';
-import {shore} from './tide';
+import {beacon,seaDistance} from './coast';
+import {islandLife} from './island-life';
 export type SnowSurface={
   x:number;y:number;height:number;lift:number;buried:number;inDrift:boolean;
   cover:{path:string;x:number;y:number}|null;
@@ -27,7 +29,7 @@ export class Scene{
     this.reset(world);
   }
   reset(w:World){
-    this.world=w;this.ground.tiles.clear();this.batch.reset();art(this.batch.atlas,w.winter);if(w.winter){firArt(this.batch.atlas)}else crabArt(this.batch.atlas);
+    this.world=w;this.ground.tiles.clear();this.batch.reset();art(this.batch.atlas,w.winter);if(w.winter){firArt(this.batch.atlas)}else {crabArt(this.batch.atlas);tropics(this.batch.atlas)}
     w.muzzle=()=>{
       this.actor.paint(w);
       return this.actor.muzzle(w,this.buried);
@@ -67,6 +69,7 @@ export class Scene{
     }
     const turn=kind==='palm'?treeAngle(p):kind==='towel'?.22:kind==='board'?-.26:0;
     if(kind==='fir')fir(b,w,p,front);
+    else if(kind==='boat')b.draw(s.get(kind+k)!,x,y+sin(t*2+p.phase)*1.8,scale,1,sin(t*1.6+p.phase)*.045,1,front);
     else b.draw(s.get(kind+k)!,x,y,scale,alpha,turn,1,front);
     if(!p.fall&&p.hp>0&&p.hp<p.strength){
       const size=clamp(1-p.hp/p.strength);
@@ -131,7 +134,8 @@ export class Scene{
     this.camX=mix(this.camX,w.x+w.vx*.085,smooth);
     this.camY=mix(this.camY,w.y+w.vy*.065,smooth);
     const x=this.left=round((view?view.x/2:this.camX-W*.5)+sin(t*112)*w.shakeCam);
-    const y=this.top=round((view?view.y/2:this.camY-H*.55)+cos(t*132)*w.shakeCam);
+    const tilt=w.winter?0:ease(260,105,hypot(this.camX-beacon.x,this.camY-beacon.y))*min(H*.31,90)*ease(-146,-40,this.camY-beacon.y);
+    const y=this.top=round((view?view.y/2:this.camY-H*.55-tilt)+cos(t*132)*w.shakeCam);
     for(const ctx of [c,f])ctx.setTransform(1,0,0,1,-x,-y);
     f.clearRect(x,y,W,H);
     if(w.winter)c.clearRect(x,y,W,H);
@@ -139,12 +143,12 @@ export class Scene{
     if(w.buggy)tyreMarks(c,w.buggy);
     w.bursts.ground(c,w);
     batch.begin(x,y,w.x,w.y);
-    const items=w.objects.filter(p=>p.x>x-(p.fall?450:128)&&p.x<x+W+(p.fall?450:128)&&p.y>y-110&&p.y<y+H+(p.variant>=18?450:223));
+    const items=w.objects.filter(p=>!(p.kind==='gear'&&p.hp<=0)&&p.x>x-(p.fall?450:128)&&p.x<x+W+(p.fall?450:128)&&p.y>y-110&&p.y<y+H+(p.variant>=18?450:223));
     const shade=w.winter?'#30548645':'#82463338';
     for(const p of items){
       const {x:px,y:py,scale:s,kind}=p;
       if(p.fall){
-        const length=kind==='palm'?64+p.variant*6:-batch.atlas.entries.get('fir'+p.variant)!.oy;
+        const length=kind==='palm'?crownHeight(p.variant):-batch.atlas.entries.get('fir'+p.variant)!.oy;
         line(c,shade,px,py,px+Math.abs(length)*s*sin(treeAngle(p)),py+4,7);
       }else if(kind==='fir'){
         batch.draw(batch.atlas.entries.get('fir-shadow')!,px,py,s,.22);
@@ -152,7 +156,7 @@ export class Scene{
       }else if(kind==='palm'){
         const side=p.variant%2?1:-1;
         const xx=px+(p.variant<4?side*22+27:32)*s,yy=py+22*s;
-        line(c,shade,px-2,py,xx-2,yy-2,5);
+        if(p.variant<6)line(c,shade,px-2,py,xx-2,yy-2,5);
         if(p.variant<4){
           for(let n=0;n<11;n++){
             const angle=n*2.4;
@@ -163,8 +167,15 @@ export class Scene{
               if(i%4!==0)box(c,'#5e493619',aX-3*fade,aY-2*fade,1+6*fade,1+4*fade);
             }
           }
+        }else if(p.variant>=6){
+          const wet=seaDistance(px,py)>-6;
+          oval(c,wet?'#133c4859':'#12384441',px+18*s,py+10*s,45*s,18*s);
+          oval(c,wet?'#15384459':'#11373636',px+8*s,py+4*s,29*s,10*s);
         }else oval(c,shade,xx,yy,26*s,13*s);
         oval(c,shade,px,py,12*s,4*s);
+      }else if(kind==='hut'||kind==='tower'){
+        const reach=kind==='hut'?44:86;
+        for(let i=0;i<reach;i++)box(c,'#37353933',px-40*s+i,py+i/2,80*s,1);
       }else if(kind==='parasol')oval(c,shade,px+18,py+10,38,19);
       else if(kind!=='towel')oval(c,shade,px+4,py+1,p.r+4,4*s);
     }
@@ -200,6 +211,7 @@ export class Scene{
     list.sort((a,b)=>a.y-b.y);
     for(const e of list)e.paint(e.y>w.y+2);
     batch.flush();
+    if(!w.winter)islandLife(f,w,x,y,W,H);
     actor.paint(w);
     const seat=car?.driving?this.vehicle!.seat:{x:0,y:0};
     const sink=w.immersion;

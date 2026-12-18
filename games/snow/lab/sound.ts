@@ -1,7 +1,7 @@
 import recordings from './recordings.json';
 import {abs,clamp,cos,hypot,sin} from './math';
-import {asphalt} from './coast';
-import {shore,swash} from './tide';
+import {onTrail,seaDistance} from './coast';
+import {swash} from './tide';
 import type {World} from './world';
 
 declare global { interface Window {knopikAudio?:Record<string,string>;knopikCredits?:string} }
@@ -177,27 +177,27 @@ export class AudioScene {
       }
       const tires=this.beds.tires;
       if(tires){
-        const road=asphalt(car.x,car.y),skid=clamp(car.slip/60+Number(car.brake)*speed);
+        const road=onTrail(car.x,car.y),skid=clamp(car.slip/60+Number(car.brake)*speed);
         tires.gain.gain.setTargetAtTime(on?speed*((road?.085:.19)+skid*.23):0,t,.05);
         tires.filter.frequency.setTargetAtTime((road?730:2600)+skid*2100,t,.045);
         tires.filter.Q.setTargetAtTime(road?skid*5-1:-3,t,.055);
         tires.pan.pan.setTargetAtTime(clamp(car.steer,-.4,.4),t,.12);
       }
     }
-    const dist=shore(w.x)-w.y,close=clamp(1-Math.max(0,dist)/290);
+    const dist=w.winter?0:-seaDistance(w.x,w.y),close=clamp(1-Math.max(0,dist)/290);
     const breaking=.5+swash(w.x,w.time)/34;
-    const side=clamp((shore(w.x-38)-shore(w.x+38))/125,-.7,.7);
-    set('waves',w.winter?0:(.07+.38*close)*(.8+.34*breaking),side,1900+close*12100);
+    const side=w.winter?0:clamp((seaDistance(w.x+38,w.y)-seaDistance(w.x-38,w.y))/125,-.7,.7);
+    set('waves',w.winter?0:(.014+.44*close)*(.8+.34*breaking),side,1900+close*12100);
     set('wind',w.wind*(w.winter?.37:.081),sin(w.time*.71)*.54,3600+6600*w.wind);
     let wood=0,pan=0;
-    if(w.winter)for(const o of w.objects){
-      if(o.kind!=='fir'||abs(o.x-w.x)>130)continue;
+    for(const o of w.nearby(w.x,w.y,135)){
+      if((o.kind!=='fir'&&o.kind!=='palm')||abs(o.x-w.x)>130)continue;
       const weight=clamp(1-hypot(o.x-w.x,o.y-w.y)/120);
       wood+=weight;pan+=weight*(o.x-w.x)/86;
     }
     set('forest',clamp(wood*.33)*.32,clamp(pan/(wood+.1),-.8,.8),4800+w.wind*7000);
     this.space.gain.setTargetAtTime(w.winter?.19:.075,t,.3);
-    if(!w.winter&&this.clock>this.gullAt){
+    if(!w.winter&&close>.32&&this.clock>this.gullAt){
       this.gullAt=this.clock+13+Math.random()*21;
       this.play('gull',w.x+cos(w.time)*144,w.y-60,.17);
     }

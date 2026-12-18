@@ -1,6 +1,6 @@
-import {limit,cliff,asphalt} from './coast';
+import {limit,north,seaDistance,grade,onTrail} from './coast';
 import {abs,clamp,cos,DEPTH,hypot,max,mix,noise,sin,TAU} from './math';
-import {depth,shore} from './tide';
+import {depth} from './tide';
 import type {World,Input} from './world';
 
 type Wheel={f:number;s:number;z:number;spin:number};
@@ -35,7 +35,7 @@ export class Buggy{
       for(const offset of [1.57,-1.57,2.1,-2.1,1,-1,0,Math.PI]){
         const d=abs(cos(offset))>.7?52:39;
         const x=this.x+cos(this.yaw+offset)*d,y=this.y+sin(this.yaw+offset)*d*DEPTH;
-        if(abs(x)>limit||y<cliff(x)+10||y>480||depth(x,y,w.time)>12||
+        if(abs(x)>limit||y<north||y>480||depth(x,y,w.time)>12||
           w.objects.some(o=>o.r&&hypot(o.x-x,(o.y-y)/DEPTH)<o.r+7)||
           w.chairs.some(o=>!o.broken&&abs(o.x-x)<15&&abs(o.y-y)<20))continue;
         w.x=x;w.y=y;w.angle=this.yaw+offset;
@@ -83,18 +83,19 @@ export class Buggy{
     }else this.reversing=false;
     this.brake=k.brake;
     this.steer=mix(this.steer,steering*.62,dt*11);
-    const paved=asphalt(this.x,this.y);
+    const packed=onTrail(this.x,this.y);
     const wet=clamp(depth(this.x,this.y,w.time)/13);
     const c=cos(this.yaw),s=sin(this.yaw);
     const velocity=c*this.vx+s*this.vy;
     const slip=-s*this.vx+c*this.vy;
     this.throttle=this.brake?0:abs(gas);
     this.slip=abs(slip);
-    const power=gas*(gas*velocity<0?415:gas<0?178:paved?445:322);
+    const power=gas*(gas*velocity<0?415:gas<0?178:packed?445:322);
     const resistance=this.brake?7:abs(gas)<.05?2.45:.66;
     const ax=(this.brake?0:power)-velocity*(resistance+wet*3+.0038*abs(velocity));
-    const forward=velocity+ax*dt;
-    const lateral=slip*Math.exp(-dt*(this.brake?8:paved?12:8.4-3*wet));
+    const slope=grade(this.x,this.y,c,s);
+    const forward=velocity+(ax-slope*230*abs(gas))*dt;
+    const lateral=slip*Math.exp(-dt*(this.brake?8:packed?12:8.4-3*wet));
     const yawTarget=forward*Math.tan(this.steer)/48;
     this.turn=mix(this.turn,clamp(yawTarget,-2.8,2.8),dt*8);
     this.yaw=wrap(this.yaw+this.turn*dt);
@@ -114,15 +115,15 @@ export class Buggy{
     };
     if(abs(this.x)>limit-29)hit(Math.sign(this.x),0,abs(this.x)-limit+29);
     if(this.y>450)hit(0,1,this.y-450);
-    const rim=cliff(this.x)+25;
-    if(this.y<rim)hit(0,-1,(rim-this.y)/DEPTH);
-    // The foreshore is drivable. Push back along the local beach normal.
-    const water=this.y-shore(this.x);
+    const water=seaDistance(this.x,this.y);
     if(water>24){
-      const gradient=DEPTH/(DEPTH*DEPTH+((shore(this.x+1)-shore(this.x-1))*.5)**2)**.5;
-      hit(-gradient*(shore(this.x+1)-shore(this.x-1))*.5/DEPTH,gradient,(water-24)*gradient/DEPTH);
+      const dx=(seaDistance(this.x+2,this.y)-seaDistance(this.x-2,this.y))*.25;
+      const dy=(seaDistance(this.x,this.y+2)-seaDistance(this.x,this.y-2))*.25*DEPTH;
+      const n=hypot(dx,dy);
+      if(n>.01)hit(dx/n,dy/n,min(8,(water-24)/n));
+      else {this.x=oldX;this.y=oldY}
     }
-    for(const o of w.objects){
+    for(const o of w.nearby(this.x,this.y,94)){
       if(abs(o.x-this.x)>90||abs(o.y-this.y)>74)continue;
       const {d,nx,ny}=this.contact(o.x,o.y);
       if(o.kind==='green'){
@@ -130,7 +131,7 @@ export class Buggy{
         else o.compression*=1-7*dt;
       }else if(o.r&&!o.fall&&d<o.r+19){
         const normal=this.vx*nx+this.vy*ny;
-        if((o.kind==='palm'||o.kind==='fir')&&normal>38){
+        if((o.kind==='palm'||o.kind==='fir'||o.kind==='gear')&&normal>38){
           // Damage comes from closing speed, never from holding the throttle
           // while stationary or scraping along the side of the trunk.
           const impact=normal*normal/(1840*o.scale);
@@ -139,7 +140,7 @@ export class Buggy{
           w.damage(o,power,side);
           w.emit('cracky',o.x,o.y,.84,.64);
           this.spring+=normal*.24;this.turn-=.3*(c*ny-s*nx);
-          if(o.fall){
+          if(o.fall||!o.r){
             this.vx*=.63;this.vy*=.63;
             w.shakeCam=2.7;
             w.burst(o.x,o.y,16,'chip',17,110);
@@ -174,21 +175,21 @@ export class Buggy{
     for(const q of this.wheels){
       const x=this.x+c*q.f-s*q.s,y=this.y+(s*q.f+c*q.s)*DEPTH;
       q.spin=(q.spin+dt*(forward-this.turn*q.s)/11)%TAU;
-      q.z=bump(x,y)*(paved?.16:1);
+      q.z=bump(x,y)*(packed?.16:1);
       h+=q.z*.25;pitch+=q.z*.25/q.f;roll+=q.z*.25/q.s;
       if(!track||q.f>0)continue;
       const spray=depth(x,y,w.time)>1;
       if(spray){w.ripples.impulse(x,y,3);w.burst(x,y,2,'spray',5,74)}
       else{
         this.tracks.push({x,y,age:0,yaw:this.yaw,slip:clamp(abs(slip)/40)});
-        if(!paved&&this.speed>64)w.burst(x,y,1,'sand',2,27+abs(slip)*.4);
+        if(!packed&&this.speed>64)w.burst(x,y,1,'sand',2,27+abs(slip)*.4);
       }
     }
     this.spring+=((h-this.heave)*177-this.spring*17)*dt;
-    this.pitchRate+=((pitch+clamp(ax*.00014,-.095,.06)-this.pitch)*132-this.pitchRate*14)*dt;
+    this.pitchRate+=((pitch+clamp(slope,-.23,.23)+clamp(ax*.00014,-.095,.06)-this.pitch)*132-this.pitchRate*14)*dt;
     this.bankRate+=((roll+clamp(velocity*this.turn*.00028,-.11,.11)-this.bank)*142-this.bankRate*15)*dt;
     this.heave+=this.spring*dt;this.pitch+=this.pitchRate*dt;this.bank+=this.bankRate*dt;
     w.x=this.x;w.y=this.y;w.vx=this.vx;w.vy=this.vy;w.angle=this.yaw;
-    if(w.ticks%3===0&&this.y>shore(this.x)-150)w.ripples.step(w.x,w.y,w.time);
+    if(w.ticks%3===0&&seaDistance(this.x,this.y)>-150)w.ripples.step(w.x,w.y,w.time);
   }
 }

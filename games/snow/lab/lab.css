@@ -164,3 +164,22 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 #ammo i{position:absolute;bottom:0;left:0;width:100%;height:4px;background:var(--gold);transform-origin:left;transform:scaleX(var(--loaded))}
 #ammo[data-loading=true] i{background:#70e4d7}
 .actor[data-seated=true] [data-knopik-tail]{display:none}
+
+.chart{width:min(700px,100%,calc((100dvh - 128px)*1.24));background:#18243b;box-shadow:0 0 0 3px var(--night),0 0 0 6px var(--line);font-size:clamp(14px,2.4vmin,22px)}
+.chart header,.chart footer{display:flex;align-items:center;padding:4px 10px 4px 16px}
+.chart header{justify-content:space-between;font-size:1.28em;color:var(--gold)}
+.chart footer{height:36px;justify-content:center;gap:12px}
+.chart-land{position:relative}
+.chart canvas{display:block;width:100%;image-rendering:pixelated}
+.chart-land>*:not(canvas){position:absolute;transform:translate(-50%,-50%)}
+.chart-land span{white-space:nowrap;color:#fff4d5;text-shadow:2px 2px #14243c,-1px -1px #14243c,1px -1px #14243c,-1px 1px #14243c}
+.chart i{display:block;width:11px;height:11px;border:2px solid #fff3cc;box-shadow:0 0 0 2px #17243b}
+.chart .player-pin{background:#ff423e;z-index:2}
+.chart .car-pin{background:#ffba29;margin-left:12px}
+.chart-land .car-pin{margin:0}
+@media(max-height:500px){
+ .chart{width:min(100%,calc((100dvh - 36px)*1.24));font-size:13px}
+ .chart header,.chart footer{position:absolute;left:var(--left);padding:4px;flex-direction:column;gap:4px;max-width:16vw}
+ .chart header{top:var(--top)}
+ .chart footer{bottom:var(--bottom);height:auto}
+}

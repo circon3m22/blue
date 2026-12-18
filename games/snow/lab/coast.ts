@@ -1,64 +1,81 @@
-import {abs,clamp,max,min,noise,round,sin,sqrt} from './math';
+import {abs,clamp,ease,floor,max,min,mix,noise,sin} from './math';
 
-export const end=4800,limit=end+82;
-export function road(x:number){
-  x=clamp(x,-end,end);
-  return -520+73*sin(x*.0031)+34*sin(x*.0074)-19*sin(x*.011);
+export const limit=2520,north=-3740;
+export const beacon={x:212,y:-3120};
+export const pier={x:1400,end:1710,y:-800};
+export const shore=(x:number)=>44-82*sin(x*.005)-22*sin(x*.009)+6*sin(x*.023)+4*sin(.039*x);
+export const routes=[
+ [[13,-105],[13,-520],[150,-710],[95,-920],[-76,-1130],[-114,-1420],[46,-1630],[222,-1810],[308,-2020],[225,-2270],[54,-2480],[14,-2710],[155,-2870],[212,-3028]],
+ [[13,-520],[414,-420],[705,-483],[922,-700],[1180,-791],[1410,-800]],
+ [[1180,-791],[1205,-1060],[1086,-1220],[1092,-1480],[880,-1730],[583,-1840],[222,-1810]],
+ [[13,-520],[-336,-458],[-686,-580],[-845,-783],[-958,-1022],[-863,-1216],[-630,-1370],[-363,-1422],[-114,-1420]],
+ [[-863,-1216],[-905,-1603],[-1080,-1886],[-992,-2169],[-756,-2326],[-491,-2330],[-268,-2466],[54,-2480]],
+ [[-491,-2330],[-370,-2140],[-104,-2040],[308,-2020]]
+];
+function oval(x:number,y:number,a:number,b:number){
+ return (Math.sqrt(x*x/(a*a)+y*y/(b*b))-1)*min(a,b);
 }
-export const cliff=(x:number)=>road(x)-107-13*sin(.022*x)-9*noise(x/26,12);
-export const approach=(y:number)=>12+18*sin((y+70)*.014);
-export function width(x:number){
-  return max(abs(x)>end?0:60,sqrt(max(0,104**2-(abs(x)-end)**2))*.78);
+export function delta(x:number,y:number){
+ return x<-790&&y<-460&&y>-2050?ease(320,0,oval(x+1570,y+1270,452,467)):0;
 }
-export const asphalt=(x:number,y:number)=>abs(y-road(x))<width(x);
-const color=(hex:number,v=0)=>0xff000000|clamp((hex>>16)+v,0,255)|
-  clamp((hex>>8&255)+v,0,255)<<8|clamp((hex&255)+v,0,255)<<16;
-
-// All static paving, weathering and verge textures are baked into ground tiles.
-export function paving(x:number,y:number,d:number,r:number,lip:number,g:number,n:number,m:number){
-  const a=abs(d),edge=a-r,drive=abs(x-approach(y)),junction=d>0&&drive<36+max(0,79-d)*.75;
-  if(y<lip)return color(0x298f9e);
-  if(edge<=0&&r){
-    const worn=g<.026?-13:g>.97?10:0;
-    const grit=round((g-.5)*8+(m-.5)*12+n*4)+worn;
-    if(edge>-2)return color(0x373846,grit);
-    if(edge>-7)return color(0x8e8380,grit);
-    if(edge>-10&&!junction)return color(0xffefd0,grit);
-    if(abs(x)<end-70){
-      if(a<1.6&&((x+6000)%53)<31)return color(0xffcc63,grit);
-      if(a<2&&x%53===0)return color(0xfff6b6);
-      if(abs(abs(a-26)-12)<5)return color(0x505562,grit);
-    }
-    return color(0x595e69,grit);
-  }
-  const bank=y-lip+5*(n-.5);
-  if(bank<19+m*8){
-    const seam=noise(x/16+y/9,y/11)*.6+n*.4;
-    return color(bank<3?0x344259:seam<.31?0x545365:seam<.49?0x826b65:seam<.68?0xb99173:0xeac498,round(g*11));
-  }
-  const verge=(m*.56+n*.44)+(g-.5)*.11;
-  if((r&&edge<8+6*n)||junction||d>60&&drive<40+8*n){
-    const rut=abs(drive-19)<5&&edge>12;
-    return color(rut?0xc99f70:verge>.55?0xefd39a:0xdfba81,round(g*13));
-  }
-  return color(verge<.28?0x46834c:verge<.43?0x70a946:verge<.57?0x94bb4b:verge<.68?0xafca59:0xd9d471,g<.05?21:0);
+function profile(x:number,y:number){
+ const rock=54*sin(x*.009+y*.005)+35*sin(y*.014-x*.011)+87*(noise(x/123,y/115)-.5)+32*(noise(x/33,y/29)-.5);
+ const base=oval(x,y+1440,2080,1690)+rock;
+ const head=min(oval(x-204,y+2960,317,314),oval(x+565,y+2520,523,484))+rock*.44;
+ let d=max(y-shore(x),min(base,head));
+ // The harbour cuts into the east coast. The tidal channels open to the west.
+ if(x>920)d=max(d,-oval(x-2060,y+840,563,471)+rock*.42);
+ const wet=delta(x,y);
+ if(wet){
+   const creek=52-abs(y+1260+99*sin(x/147)+43*sin(x/61));
+   const arm=39-abs(y+1420-(x+1590)*.62+51*sin(x/92));
+   const islands=(noise(x/175,y/164)-.49)*266+(noise(x/46,y/45)-.5)*41;
+   d=max(d,max(creek,arm,islands)-145*(1-wet));
+ }
+ return d;
 }
-
-// A second, elevated coastline. The cliff top stays above the moving surf.
-export function offshore(out:Uint32Array,W:number,H:number,x:number,y:number,t:number){
-  if(y>-470)return;
-  for(let i=0;i<W;i++){
-    const u=x+i,lip=cliff(u),last=min(H,Math.ceil(lip-y));
-    const wave=sin(u*.064+t*2)*2+sin(u*.17-t);
-    for(let j=0;j<last;j++){
-      const v=y+j,k=j*W+i,d=lip-v;
-      const ripple=noise(u*.09,(v+t*5)*.44),sea=noise(u/48,v/19);
-      const crest=d+wave+4*ripple+5*sea;
-      const band=sin(crest*.34-3*t);
-      if(crest<10||crest<32&&band>.78&&ripple>.35){out[k]=color(0xf0ffef);continue}
-      const depth=d+sea*43;
-      const hue=depth<40?0x72ead1:depth<63?0x31cbbb:depth<96?0x18aab0:depth<142?0x198fa8:0x28799f;
-      out[k]=color(ripple>.9&&band>.4?0xcbffff:hue,round((ripple-.5)*14+band*3));
-    }
-  }
+// Sample the shoreline once in world coordinates. Rendering, tyres, ripple
+// simulation and swimming all read the same continuous interpolated field.
+const cell=5,cols=1121,rows=941;
+let coast:Float32Array,paths:Float32Array;
+function bake(){
+ coast=new Float32Array(cols*rows);
+ paths=new Float32Array(cols*rows).fill(96);
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+   coast[i+j*cols]=profile(i*cell-2800,j*cell-3900);
+ }
+ for(const route of routes)for(let k=1;k<route.length;k++){
+   const [a,b]=route[k-1],[x,y]=route[k],dx=x-a,dy=y-b;
+   for(let j=floor((min(b,y)+3800)/cell);j<(max(b,y)+4000)/cell;j++)
+   for(let i=floor((min(a,x)+2700)/cell);i<(max(a,x)+2900)/cell;i++){
+     const u=i*cell-2800-a,v=j*cell-3900-b,t=clamp((u*dx+v*dy)/(dx*dx+dy*dy));
+     const p=i+j*cols;
+     paths[p]=min(paths[p],Math.sqrt((u-t*dx)**2+(v-t*dy)**2));
+   }
+ }
+}
+function sample(field:Float32Array,x:number,y:number){
+ const u=clamp((x+2800)/cell,0,cols-1.01),v=clamp((y+3900)/cell,0,rows-1.01);
+ const i=floor(u),j=floor(v),p=i+cols*j;
+ return mix(mix(field[p],field[p+1],u-i),mix(field[p+cols],field[p+cols+1],u-i),v-j);
+}
+export function seaDistance(x:number,y:number){
+ if(!coast)bake();
+ return sample(coast,x,y);
+}
+export function trail(x:number,y:number){
+ if(!paths)bake();
+ return sample(paths,x,y);
+}
+export const onTrail=(x:number,y:number)=>trail(x,y)<30;
+export const onPier=(x:number,y:number)=>x>=pier.x&&x<=pier.end&&abs(y-pier.y)<=18;
+export function ridge(x:number,y:number){
+ return oval(x+540,y+2180,489,348)+38*sin(x*.015)+35*(noise(x/60,y/36)-.5);
+}
+export function height(x:number,y:number){
+ if(x<-1280||x>230||y<-2770||y>-1560)return 0;
+ return 56*ease(134,-116,ridge(x,y))+13*ease(290,0,Math.abs(x+530)+Math.abs(y+2190));
+}
+export function grade(x:number,y:number,dx:number,dy:number){
+ return (height(x+dx*18,y+dy*13)-height(x-dx*18,y-dy*13))/36;
 }

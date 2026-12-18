@@ -2,13 +2,13 @@
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#17253c">
-<title>Knopik SNOW · Последний четверг</title>
+<title>Knopik SNOW · Корда</title>
 <link rel="icon" href="data:,">
 <script>
-const story=location.hash!=='#beach';
-addEventListener('hashchange',()=>{if(story!==(location.hash!=='#beach'))location.reload()});
+const story=location.hash!=='#beach'&&location.hash!=='#island';
+addEventListener('hashchange',()=>{if(story!==(location.hash!=='#beach'&&location.hash!=='#island'))location.reload()});
 </script></head><body style="margin:0"><div id="root"></div><script>
-const [css,js]=story?["./story.css?v=eJQ2LicNZGY","./story.js?v=d0pMASsYkWI"]:["./game.css?v=m1YOCGpt1MA","./game.js?v=ke0A93iMA9Q"];
+const [css,js]=story?["./story.css?v=CXxKQr3FBgQ","./story.js?v=MnyzW0z7KZ0"]:["./game.css?v=qlzj5ZafqU0","./game.js?v=4rtrdFq%2F990"];
 const sheet=document.createElement('link');
 sheet.rel='stylesheet';
 sheet.href=css;

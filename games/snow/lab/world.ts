@@ -1,4 +1,5 @@
-import {road,cliff,limit,approach,asphalt,end} from './coast';
+import {populate} from './populate';
+import {north,limit,grade,trail,seaDistance,onPier} from './coast';
 import {Buggy} from './buggy';
 import {beachCrabs,type Crab} from './crabs';
 import {rollDuration,rollSpeed} from './roll';
@@ -10,7 +11,8 @@ import {depth,Reef,Ripples,shore,swash,swell} from './tide';
 
 
 export type Placement=XY & {kind:PropKind;r:number;scale:number;variant:number};
-export type PropKind='fir'|'palm'|'stone'|'green'|'parasol'|'towel'|'cooler'|'stump'|'board';
+export const crownHeight=(k:number)=>k>=10?54+6*(k-10):k>=6?75+6*(k-6):64+k*6;
+export type PropKind='fir'|'palm'|'stone'|'green'|'parasol'|'towel'|'cooler'|'stump'|'board'|'hut'|'tower'|'boat'|'gear'|'bluff';
 export type Limb={height:number;x:number;stiffness:number;sign:number;phase:number;offset:number;speed:number;snow:number;depth:number};
 export type Prop=XY & {kind:PropKind;variant:number;scale:number;r:number;limbs:Limb[];hp:number;fall:number;fallDir:number;bend:number;speed:number;phase:number;compression:number;seed:number;strength:number};
 type Particle=XY & {z:number;vx:number;vy:number;vz:number;kind:string;life:number;age:number;seed:number};
@@ -88,7 +90,7 @@ export class World{
   constructor(public winter:boolean,layout:Placement[]=[]){
     const R=rng(winter?314:891);
     const add=(kind:PropKind,x:number,y:number,r:number,scale=1,variant=floor(R()*4))=>{
-      if(kind==='green')variant=floor(hash(round(x),round(y))*12);
+      if(kind==='green'&&variant<12)variant=floor(hash(round(x),round(y))*12);
       const limbs:Limb[]=[];
       if(kind==='fir'){
         const rngFir=rng(variant*519+371);
@@ -98,7 +100,7 @@ export class World{
         }
       }
       const seed=(Math.imul(round(x*32),73856093)^Math.imul(round(y*32),19349663)^variant)>>>0;
-      const hp=kind==='palm'?5:kind==='fir'?(variant>=18?9:variant<9?6:4):Infinity;
+      const hp=kind==='gear'?2:kind==='palm'?5:kind==='fir'?(variant>=18?9:variant<9?6:4):Infinity;
       this.objects.push({kind,x,y,r:r*scale,scale,variant,bend:0,speed:0,phase:R()*TAU,limbs,hp,strength:hp,seed,compression:0,fall:0,fallDir:1});
     };
     if(winter){
@@ -136,31 +138,35 @@ export class World{
           if(yy<shore(xx)-20)add('green',xx-9,yy+3,0,.47+R());
         }
       }
-      // Keep the original beach seed intact. Open a winding track from the buggy.
-      this.objects=this.objects.filter(o=>o.y>road(o.x)+106&&
-        !(o.y<-99&&abs(o.x-approach(o.y))<45));
-      for(let x=-limit-200;x<limit+200;x+=24+R()*38){
-        const y=cliff(x);
-        add('stone',x,y+8,8,.64+R()*.93);
-        if(R()<.46)add('stone',x+13,y-22-R()*60,8,.55+R()*1.35);
-        if(R()<.65)add('green',x+9,y+19,0,.52+R()*.5);
-        if(R()<.21&&abs(x)<end-130)add('palm',x,y+14,6,.58+R()*.29,4+floor(R()*2));
-      }
-      for(let x=-limit-140;x<limit+140;x+=53+R()*72){
-        const y=road(x)+117+R()*37;
-        if(abs(x)<90)continue;
-        if(R()<.42)palm(x,y,.76+R()*.44,floor(R()*4));
-        else add('palm',x,y,7,.79+R()*.47,4+floor(R()*2));
-        for(let j=0;j<3;j++)add('green',x+R()*66-33,y+R()*22-14,0,.65+R()*.78);
-        if(abs(x)>1030){
-          palm(x,shore(x)-110-R()*115,.8+R()*.47,floor(R()*4));
-          add('stone',x+23,shore(x)-R()*290,9,1+R());
-        }
-      }
+      this.objects=this.objects.filter(o=>o.y>-315&&!(o.y<-99&&trail(o.x,o.y)<50));
+      populate(add);
     }
     this.reef=new Reef(this.objects.filter(p=>!winter&&p.kind==="stone"));
     this.ripples=new Ripples(this.reef);
     this.objects.sort((a,b)=>a.y-b.y);
+  }
+  // Props keep their ground anchor even when bending or falling. Rebuild
+  // the spatial index only when blasts remove objects from the array.
+  private indexed?:Prop[];
+  private cells=new Map<number,Prop[]>();
+  nearby(x:number,y:number,r:number){
+    if(this.winter||this.objects.length<256)return this.objects;
+    if(this.indexed!==this.objects){
+      this.cells.clear();
+      for(const p of this.objects){
+        const id=floor(p.x/192)+64*floor(p.y/192);
+        if(!this.cells.has(id))this.cells.set(id,[]);
+        this.cells.get(id)!.push(p);
+      }
+      this.indexed=this.objects;
+    }
+    const result:Prop[]=[];
+    for(let i=floor((x-r)/192);i<=floor((x+r)/192);i++)
+    for(let j=floor((y-r)/192);j<=floor((y+r)/192);j++){
+      const group=this.cells.get(i+64*j);
+      if(group)result.push(...group);
+    }
+    return result;
   }
   burst(x:number,y:number,z:number,kind:string,count:number,force:number){
     for(let i=0;i<count;i++){
@@ -170,7 +176,7 @@ export class World{
   }
   print(x:number,y:number,size:number){
     if(this.winter){this.onSnow?.(x,y,size);return}
-    if(asphalt(x,y))return;
+    if(onPier(x,y))return;
     const deep=this.wet;
     this.prints.push({x,y,angle:Math.atan2(this.moveY,this.moveX),size,life:38,deep});
     if(this.prints.length>650)this.prints.shift();
@@ -178,6 +184,11 @@ export class World{
   damage(p:Prop,power:number,dx:number){
     if(!Number.isFinite(p.hp)||p.hp<=0)return;
     p.hp-=power;
+    if(p.kind==='gear'){
+      this.burst(p.x,p.y,8,'chip',p.hp<=0?24:5,59);
+      if(p.hp<=0){p.r=0;this.emit('tool',p.x,p.y,.55,1.15)}
+      return;
+    }
     const palm=p.kind==='palm';
     this.burst(p.x,p.y,palm?55:29,palm?'leaf':'powder',11,46);
     p.speed+=Math.sign(dx||1)*power*9;
@@ -314,7 +325,7 @@ export class World{
     for(const p of this.objects){
       if(!p.fall)continue;
       const palm=p.kind==='palm';
-      const height=(palm?64+p.variant*6:timberHeight(p.variant))*p.scale;
+      const height=(palm?crownHeight(p.variant):timberHeight(p.variant))*p.scale;
       const before=p.fall;
       p.fall+=dt/clamp(.46+height*.0034,.60,1.35);
       if(before<.67&&p.fall>=.67){
@@ -358,7 +369,8 @@ export class World{
     this.physics();
   }
   private moveOnBeach(ox:number,oy:number,dx:number,dy:number,fx:number,fy:number,t:number){
-    const speed=this.swimming?(45+28*this.run):(63+56*this.run)*(1-clamp(this.water/24)*.54);
+    const slope=this.winter?0:grade(ox,oy,dx,dy);
+    const speed=this.swimming?(45+28*this.run):(63+56*this.run)*clamp(1-slope,.60,1.18)*(1-clamp(this.water/24)*.54);
     const traction=this.jump?4:this.swimming?4.7:this.water>1?8:15;
     this.vx=mix(this.vx,dx*speed,dt*traction);this.vy=mix(this.vy,dy*speed,dt*traction);
     if(this.roll){
@@ -376,12 +388,12 @@ export class World{
     }
     const current=this.water>3&&!this.jump?(-6+11*cos(t*1.6+ox*.012))*ease(3,14,this.water):0;
     this.x=clamp(ox+dt*(this.vx+current*.26),-MAX_X,MAX_X);
-    this.y=clamp(oy+dt*(this.vy*DEPTH+current),cliff(this.x)+9,MAX_Y);
+    this.y=clamp(oy+dt*(this.vy*DEPTH+current),north,MAX_Y);
     for(const chair of this.chairs){
       if(this.z<14&&!chair.broken)this.collide(chair.x,chair.y,8,10,21);
       chair.update(this,dt);
     }
-    for(const p of this.objects){
+    for(const p of this.nearby(this.x,this.y,90)){
       if(abs(p.x-this.x)>85||abs(p.y-this.y)>74)continue;
       if(p.kind==='green'){
         const dx=p.x-this.x,dy=(p.y-this.y)/DEPTH;
@@ -420,12 +432,12 @@ export class World{
         this.emit('splash',ox-fy*sign*16,oy,.1+walk*.16,1.23);
       }
     }
-    this.immersion=mix(this.immersion,clamp(this.water,0,17)+(this.swimming?swell(ox,oy-shore(ox),t)*.64:0),dt*13);
-    if(this.ticks%3===0&&this.y>shore(this.x)-150)this.ripples.step(this.x,this.y,t);
+    this.immersion=mix(this.immersion,clamp(this.water,0,17)+(this.swimming?swell(ox,seaDistance(ox,oy),t)*.64:0),dt*13);
+    if(this.ticks%3===0&&seaDistance(this.x,this.y)>-150)this.ripples.step(this.x,this.y,t);
     if(this.ticks%6===0){
-      for(const p of this.objects){
+      for(const p of this.nearby(this.x,this.y,350)){
         if(p.kind!=='stone'||abs(p.x-this.x)>350||abs(p.y-this.y)>235)continue;
-        const d=p.y-shore(p.x);
+        const d=seaDistance(p.x,p.y);
         if(d<0||sin(d*.129+t*2.05+p.x*.012)<.74)continue;
         const xx=p.x+p.r*(this.random()-.45),yy=p.y+p.r*.6;
         if(this.reef.distance(xx,yy)<-2)continue;
@@ -515,7 +527,7 @@ export class World{
       if(!hit)for(const c of this.chairs)if(!c.broken&&s.z<24&&intersects(c,16)){
         c.hit(this,s.x,s.y,dx,dy,97);hit=true;break;
       }
-      if(!hit)for(const p of this.objects){
+      if(!hit)for(const p of this.nearby(s.x,s.y,130)){
         if(!p.r||p.kind==='stump'||!intersects(p,p.r+2))continue;
         p.speed=(dx||.8)*26;
         for(const limb of p.limbs)limb.speed+=23;

@@ -114,7 +114,7 @@ export class Crab {
       if(l>=r||!l)return;
       this.x+=ax*(r/l-1);this.y+=ay*(r/l-1)*DEPTH;
     };
-    for(const o of w.objects)if(o.r&&abs(o.x-this.x)<36&&abs(o.y-this.y)<31)avoid(o.x,o.y,o.r+10);
+    for(const o of w.nearby(this.x,this.y,38))if(o.r&&abs(o.x-this.x)<36&&abs(o.y-this.y)<31)avoid(o.x,o.y,o.r+10);
     for(const c of w.chairs)if(!c.broken&&abs(c.x-this.x)<30)avoid(c.x,clamp(this.y,c.y-11,c.y+11),20);
     for(const c of w.crabs)if(c!==this&&c.hp&&abs(c.x-this.x)<24)avoid(c.x,c.y,22);
     if(w.buggy){

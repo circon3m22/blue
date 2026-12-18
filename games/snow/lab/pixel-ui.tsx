@@ -1,5 +1,6 @@
 // Grid drawings for the HUD. All icons have the same weight at 24px.
 const icons={
+  map:'M0 2h2V1h2v1h2v1h2V2h2V1h2v9h-2v1H8v-1H6V9H4v1H2v1H0zM1 3v6h1V8h1V3zM5 4v4h2V4zM9 4v5h1V8h1V3h-1v1z',
   pause:'M2 1h3v10H2zM7 1h3v10H7z',
   play:'M2 1h2v1h2v1h2v1h2v1h1v2h-1v1H8v1H6v1H4v1H2z',
   close:'M2 1h1v1h1v1h1v1h2V3h1V2h1V1h1v1h1v1h-1v1H9v1H8v2h1v1h1v1h1v1h-1v1H9v-1H8V9H7V8H5v1H4v1H3v1H2v-1H1V9h1V8h1V7h1V5H3V4H2V3H1V2h1z',

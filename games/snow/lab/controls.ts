@@ -173,7 +173,7 @@ export class Controls {
       if(k==='KeyF')this.value.punch=true;
       if(k==='KeyE'&&this.canEquip())this.equip();
       if(k==='Digit1')command('beach');if(k==='Digit2')command('snow');
-      if(k==='KeyR')scene.world.startReload();if(k==='KeyM')command('mute');
+      if(k==='KeyR')scene.world.startReload();if(k==='KeyM')command(scene.world.winter?'mute':'map');
       if(k==='Escape'||k==='KeyP'){
         // A newly opened native dialog would also receive this same Escape.
         if(!scene.world.winter)e.preventDefault();

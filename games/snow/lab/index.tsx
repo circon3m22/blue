@@ -5,14 +5,17 @@ import {Scene} from './scene';
 import {World} from './world';
 import {AudioScene} from './sound';
 import {Controls} from './controls';
+import {Chart} from './chart';
 import {HUD,PausePanel} from './hud';
 import {GameModal} from '../go/app/game-modal';
 import './lab.css';
 
 const get=(id:string)=>document.getElementById(id)!;
-function boot(setPaused:(state:boolean)=>void){
+function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void){
   const scene=new Scene(get('world'),new World(false));
   const sound=new AudioScene();
+  const settings='knopik-snow-preferences';
+  try{sound.mute(JSON.parse(localStorage.getItem(settings)??'{}').sound===false)}catch{}
   let paused=false;
   const hud=get('hud'),health=get('health');
   const controls=new Controls(scene,command,()=>sound.start(),()=>!paused);
@@ -26,9 +29,16 @@ function boot(setPaused:(state:boolean)=>void){
   }
   function command(id:string){
     if(id==='snow'){location.hash='snow';return}
-    if(id==='mute'){sound.mute(!sound.muted);sound.start()}
+    if(id==='mute'){
+      sound.mute(!sound.muted);sound.start();
+      try{
+        const saved=JSON.parse(localStorage.getItem(settings)??'{}');
+        localStorage.setItem(settings,JSON.stringify({...saved,sound:!sound.muted}));
+      }catch{}
+    }
     else{
-      if(id==='pause')paused=!paused;
+      setChart(id==='map'&&!paused?scene.world:null);
+      if(id==='pause'||id==='map')paused=!paused;
       else{
         if(id==='reset')scene.reset(new World(false));
         paused=false;
@@ -38,11 +48,11 @@ function boot(setPaused:(state:boolean)=>void){
     }
     sync();
   }
-  for(const id of ['mute','pause'])get(id).onclick=()=>command(id);
+  for(const id of ['mute','pause','map'])get(id).onclick=()=>command(id);
   window.addEventListener('keydown',e=>{
     if(!paused||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
     if(e.code==='Digit2')command('snow');
-    if(e.code==='Digit1'||e.code==='KeyP'){e.preventDefault();e.stopPropagation();command('pause')}
+    if(e.code==='Digit1'||e.code==='KeyP'||e.code==='KeyM'){e.preventDefault();e.stopPropagation();command('pause')}
   },true);
   sync();
   scene.resize();window.addEventListener('resize',()=>scene.resize());
@@ -67,15 +77,16 @@ function boot(setPaused:(state:boolean)=>void){
   return command;
 }
 function App(){
+ const [chart,setChart]=useState<World|null>(null);
  const [paused,setPaused]=useState(false);
  const command=useRef<(id:string)=>void>(()=>{});
- useLayoutEffect(()=>{command.current=boot(setPaused)},[]);
+ useLayoutEffect(()=>{command.current=boot(setPaused,setChart)},[]);
  const resume=()=>command.current('pause');
  return <>
  <div id="world"><canvas id="base"/><canvas id="props"/><Actor/><canvas id="front"/></div>
  <HUD/>
- {paused&&<GameModal className="game-overlay" label="Пауза" onDismiss={resume} hideFrameRate>
-   <PausePanel onResume={resume} onRestart={()=>command.current('reset')}/>
+ {paused&&<GameModal className="game-overlay" label={chart?"Карта Корды":"Пауза"} onDismiss={resume} hideFrameRate>
+   {chart?<Chart world={chart} close={resume}/>:<PausePanel onResume={resume} onRestart={()=>command.current('reset')}/>}
  </GameModal>}
  </>
 }

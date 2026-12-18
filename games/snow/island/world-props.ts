@@ -1,6 +1,5 @@
 // Port fixtures, brushwork, and moving signals. Reuse the game's actual pixel flora.
 import {drawKordaStructure} from './structure-art';
-import {drawBrackishPlant} from './land-art';
 import {art} from '../lab/art';
 import type {Atlas} from '../lab/batch';
 type C=CanvasRenderingContext2D;
@@ -29,6 +28,5 @@ export function fixture(c:C,kind:string,v:number,t:number,night:boolean){
  for(let j=0;j<12;j++){c.save();const side=j%2===0?1:-1;c.rotate(side*(-.62+j*.132)+Math.sin(t*1.63+j+k)*.025);const sz=.77+.22*Math.cos(j*2.7);c.scale(side*sz,sz);sprite(c,'leaf'+j%4);c.restore();}
  sprite(c,'coconut');c.restore();}
  return;}
- if(kind==='roots'||kind==='fern'){drawBrackishPlant(c,kind,v,t);return;}
  drawKordaStructure(c,kind,v,t,night);
 }

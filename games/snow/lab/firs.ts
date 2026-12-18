@@ -50,7 +50,7 @@ export function firArt(a:Atlas){
 // receives a velocity impulse. As snow falls away the natural frequency rises.
 
 export function bendTrees(w:World,dt:number){
-  for(const p of w.objects){
+  for(const p of w.nearby(w.x,w.y,420)){
     if(p.kind!=='fir'&&p.kind!=='palm')continue;
     const dx=w.x-p.x,dy=w.y-p.y;
     if(abs(dx)>420||abs(dy)>400)continue;

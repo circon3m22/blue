@@ -1,4 +1,4 @@
-import {asphalt} from './coast';
+import {onTrail} from './coast';
 import {abs,clamp,cos,DEPTH,floor,max,min,round,sin,sqrt,TAU} from './math';
 import type {Buggy} from './buggy';
 import type {Atlas,Batch} from './batch';
@@ -187,10 +187,10 @@ export class BuggyArt{
 
 export function tyreMarks(c:Ctx,car:Buggy){
   for(const p of car.tracks){
-    if(asphalt(p.x,p.y)&&p.slip<.28)continue;
+    if(onTrail(p.x,p.y)&&p.slip<.28)continue;
     c.globalAlpha=clamp(1-p.age/9)*(.28+p.slip*.32);
     c.save();c.translate(round(p.x),round(p.y));c.scale(1,DEPTH);c.rotate(p.yaw);
-    if(asphalt(p.x,p.y))box(c,'#252434',-3,-4,6,8);
+    if(onTrail(p.x,p.y))box(c,'#9e7246',-3,-4,6,8);
     else{box(c,'#986446',-3,-4,6,8);box(c,'#663c38',-1,-3,2,6)}
     c.restore();
   }

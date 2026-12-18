@@ -95,3 +95,5 @@ body:has(.snow-settings) .snow-session :is(#hud,.snow-journey-menu,.snow-task,.a
 
 .snow-island-shortcut{border-top:1px solid #7285a661;padding-top:10px;gap:6px}
 .snow-island-shortcut button{min-height:44px}.snow-island-shortcut small{font:500 13px/1.35 system-ui;color:#d7deee}
+.snow-port-continue{position:absolute;z-index:15;top:24%;left:50%;transform:translateX(-50%);flex-direction:column;gap:4px;padding:10px 16px;max-width:80vw;white-space:nowrap;background:var(--board);border-color:var(--night);color:var(--gold)}
+.snow-port-continue small{font-size:.76em;color:var(--cream)}

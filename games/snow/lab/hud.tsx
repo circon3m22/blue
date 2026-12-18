@@ -53,14 +53,14 @@ export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps
      <button id="resume" className="primary" autoFocus onClick={play}><Icon name="play"/>Продолжить</button>
      <div id="maps" aria-label="Локации">
        <button id="snow" aria-pressed={winter} onClick={()=>choose(true)}><Island snow/>Снег</button>
-       <button id="beach" aria-pressed={!winter} onClick={()=>choose(false)}><Island/>Пляж</button>
+       <button id="beach" aria-pressed={!winter} onClick={()=>choose(false)}><Island/>Корда</button>
      </div>
      <button onClick={()=>setPage('keys')}><Icon name="pad"/>Управление</button>
      {children}
      {onRestart&&<button className="plain" id="reset" onClick={()=>setPage('restart')}><Icon name="reset"/>Начать заново</button>}
    </>:<>
      {page==='keys'?<>
-       <dl className="keyboard-list">{hints.map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
+       <dl className="keyboard-list">{(winter?hints:[...hints,['M','Карта Корды']]).map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
        <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. Коснись счётчика патронов для перезарядки. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги удерживай газ и направляй стик туда, куда хочешь ехать. Для заднего хода остановись, направь стик назад и нажми газ.</p>
        {winter&&<p>На лыжах поворачивай влево и вправо. Вверх — тормозить, вниз — пригнуться.</p>}
        <a href={credits} target="_blank" rel="noreferrer">Звуки и лицензии</a>
@@ -75,7 +75,8 @@ export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
  <Vitality hp={hp}/>
  <button id="ammo" hidden aria-label="Перезарядить" title="Перезарядка · R"><span/><i/></button>
  {!winter&&<div id="tools">
-   <button id="mute" className="tool" title="Звук · M"><Icon name="sound"/><Icon name="mute"/></button>
+   <button id="map" className="tool" aria-label="Карта Корды" title="Карта · M"><Icon name="map"/></button>
+   <button id="mute" className="tool" title="Звук"><Icon name="sound"/><Icon name="mute"/></button>
    <button id="pause" className="tool" title="Пауза · Esc" aria-label="Пауза"><Icon name="pause"/></button>
  </div>}
  {!winter&&<button id="ride" hidden><kbd>E</kbd><span>Сесть в багги</span></button>}
