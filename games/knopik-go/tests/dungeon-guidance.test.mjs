@@ -22,3 +22,30 @@ test('uncollected chest drops survive death and reward once when they attract; f
  let paid=0;const e=dungeonGame(1,{}, {collect:n=>paid+=n});e.cleared[0]=true;const c=e.chests[0];e.player.x=c.x;e.player.y=c.y+32;e.openChest();assert.equal(paid,0);tickDungeon(e,.4);assert.equal(c.drop.active,true);e.phase='dead';e.restart();e.player.x=c.drop.x+40;e.player.y=c.drop.y;tickDungeon(e,2);assert.equal(paid,c.loot.amount);assert.equal(c.drop.claimed,true);tickDungeon(e,2);assert.equal(paid,c.loot.amount);
  prepareDungeonFinish(e);const last=e.chests.at(-1);e.player.x=last.x;e.player.y=last.y+32;e.openChest();assert.equal(last.drop.active,true);e.player.x=e.levelData.exit.x;e.player.y=e.levelData.exit.y+40;e.finishLevel();assert.equal(last.drop.claimed,true);assert.equal(paid,c.loot.amount+last.loot.amount);
 });
+
+test('ready lifts show exit guidance without the overlapping objective marker',()=>{
+ const e=dungeonGame(35),svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:'sewer',level:35})));
+ const r=new AdventureRenderer(svg,true);r.resize(390,700);r.paint(e,true);
+ const goal=svg.querySelector('[data-dungeon-goal]'),ready=svg.querySelector('[data-exit-ready]'),pointer=svg.querySelector('[data-exit-pointer]');
+ assert.equal(goal.getAttribute('display'),'inline');
+ assert.equal(ready.getAttribute('display'),'none');
+ prepareDungeonFinish(e);r.paint(e,true);
+ assert.equal(ready.getAttribute('display'),'inline');
+ assert.equal(pointer.getAttribute('display'),'inline');
+ assert.equal(goal.getAttribute('display'),'none');
+});
+
+test('fortress lanterns never cross the name on the room sign',async()=>{
+ const {HunterLevelScenery}=await import('../app/hunter-level-art.tsx');
+ for(const level of ADVENTURE_LEVELS.filter(l=>l.zone===7)){
+  const svg=parseAdventureSvg(renderToStaticMarkup(React.createElement('svg',null,React.createElement(HunterLevelScenery,{level}))));
+  for(const [room,r] of level.rooms.entries()){
+   const lights=svg.querySelectorAll(`[data-fortress-lantern="${room}"]`);
+   assert.equal(lights.length,4);
+   for(const lamp of lights){
+    const x=Number(lamp.getAttribute('transform').match(/^translate\(([^ ]+)/)[1]);
+    assert.ok(Math.abs(x-(r.x+r.w/2))>=146+19,`${level.id}/${room}`);
+   }
+  }
+ }
+});

@@ -198,7 +198,7 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
     {!blocked&&<div className="coop-weapons" aria-label="Оружие">{engine.availableWeapons.map((weapon,i)=><button data-game-control="weapon" key={weapon} type="button" aria-label={`${ADVENTURE_WEAPONS[weapon].name} · ${i+1}`} aria-pressed={hud.weapon===weapon} onClick={()=>{controls.current.weapon=weapon;}}><GameControlSurface/><AdventureWeaponArt weapon={weapon} icon skin={engine.actors[slot].equipment.skin}/></button>)}</div>}
    </div>
    {desktop&&<DesktopControlGuide/>}
-   <CoopGameControls skin={engine.actors[slot].equipment.skin} concealed={chromeHidden} controls={inputApi} interaction={hud.interaction} cape={hud.cape} energyReady={hud.energyReady} weapon={hud.weapon} disabled={blocked} dodgeReady={hud.dodgeReady} onPause={paused||map?resume:pause}/>
+   <CoopGameControls skin={engine.actors[slot].equipment.skin} concealed={chromeHidden} controls={inputApi} interaction={hud.interaction} cape={hud.cape} energyReady={hud.energyReady} weapon={hud.weapon} disabled={blocked} dodgeReady={hud.dodgeReady} onPause={paused||map?resume:pause} onInterrupt={pause}/>
   </div>
  </GameModal>;
 }

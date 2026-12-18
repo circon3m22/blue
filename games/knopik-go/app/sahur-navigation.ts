@@ -16,6 +16,8 @@ export class SahurNavigation {
   private costs=new Float64Array(0);
   private parents=new Int32Array(0);
   private closed=new Uint8Array(0);
+  private diagonalClearance=new Uint8Array(0);
+  private trafficCost=new Float64Array(0);
   searches=0;
   builds=0;
   private canStand:(x:number,y:number)=>boolean;
@@ -38,7 +40,7 @@ export class SahurNavigation {
     this.cols=Math.max(1,Math.floor((this.bounds.w-36)/CELL)+1);
     this.rows=Math.max(1,Math.floor((this.bounds.h-36)/CELL)+1);
     const n=this.cols*this.rows;if(n>MAX_CELLS)return false;
-    if(this.walkable.length!==n){this.walkable=new Uint8Array(n);this.costs=new Float64Array(n);this.parents=new Int32Array(n);this.closed=new Uint8Array(n);}
+    if(this.walkable.length!==n){this.walkable=new Uint8Array(n);this.costs=new Float64Array(n);this.parents=new Int32Array(n);this.closed=new Uint8Array(n);this.diagonalClearance=new Uint8Array(n);this.trafficCost=new Float64Array(n);}
     for(let i=0;i<n;i++)this.walkable[i]=this.clear(this.x(i),this.y(i))?1:0;
     this.ready=true;this.builds++;return true;
   }
@@ -58,7 +60,7 @@ export class SahurNavigation {
   private path(id:number,from:NavigationPoint,goal:NavigationPoint,crowd:readonly NavigationPoint[]){
     if(!this.ready&&!this.build())return [];
     const start=this.nearest(from,true),end=this.nearest(goal,false);if(start<0||end<0)return [];
-    this.searches++;this.costs.fill(Infinity);this.parents.fill(-1);this.closed.fill(0);this.costs[start]=0;
+    this.searches++;this.costs.fill(Infinity);this.parents.fill(-1);this.closed.fill(0);this.diagonalClearance.fill(0);this.trafficCost.fill(NaN);this.costs[start]=0;
     const heap:number[]=[],priorities:number[]=[];
     const push=(node:number,priority:number)=>{let i=heap.length;heap.push(node);priorities.push(priority);while(i>0){const parent=(i-1)>>1;if(priorities[parent]<=priority)break;heap[i]=heap[parent];priorities[i]=priorities[parent];i=parent;}heap[i]=node;priorities[i]=priority;};
     const pop=()=>{const first=heap[0],node=heap.pop()!,priority=priorities.pop()!;if(heap.length){let i=0;while(i*2+1<heap.length){let child=i*2+1;if(child+1<heap.length&&priorities[child+1]<priorities[child])child++;if(priority<=priorities[child])break;heap[i]=heap[child];priorities[i]=priorities[child];i=child;}heap[i]=node;priorities[i]=priority;}return first;};
@@ -70,8 +72,21 @@ export class SahurNavigation {
         const [dx,dy]=NEIGHBOURS[(order+(id%2?2:0))%8],x=cx+dx,y=cy+dy;
         if(x<0||y<0||x>=this.cols||y>=this.rows)continue;
         const next=y*this.cols+x;if(!this.walkable[next]||this.closed[next])continue;
-        if(dx&&dy&&(!this.walkable[cy*this.cols+x]||!this.walkable[y*this.cols+cx]||!this.clear((this.x(i)+this.x(next))/2,(this.y(i)+this.y(next))/2)))continue;
-        let traffic=0;for(const other of crowd){const d=Math.hypot(other.x-this.x(next),other.y-this.y(next));if(d<56)traffic+=(1-d/56)*.45;}
+        if(dx&&dy){
+          if(!this.walkable[cy*this.cols+x]||!this.walkable[y*this.cols+cx])continue;
+          // Both diagonals across a grid square have the same midpoint.
+          // Only reuse its clearance within this search; doors can change between searches.
+          const square=Math.min(cy,y)*this.cols+Math.min(cx,x);
+          let clearance=this.diagonalClearance[square];
+          if(!clearance)this.diagonalClearance[square]=clearance=this.clear((this.x(i)+this.x(next))/2,(this.y(i)+this.y(next))/2)?1:2;
+          if(clearance===2)continue;
+        }
+        let traffic=this.trafficCost[next];
+        if(Number.isNaN(traffic)){
+          traffic=0;const nextX=this.x(next),nextY=this.y(next);
+          for(const other of crowd){const d=Math.hypot(other.x-nextX,other.y-nextY);if(d<56)traffic+=(1-d/56)*.45;}
+          this.trafficCost[next]=traffic;
+        }
         const cost=this.costs[i]+(dx&&dy?Math.SQRT2:1)+traffic;
         if(cost>=this.costs[next])continue;this.costs[next]=cost;this.parents[next]=i;
         push(next,cost+Math.hypot(x-end%this.cols,y-Math.floor(end/this.cols)));

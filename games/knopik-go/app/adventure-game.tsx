@@ -23,7 +23,7 @@ import {GameControlSurface} from "./game-control-surface";
 import { AdventureOpeningCinema } from "./adventure-opening-cinema";
 import {AdventureHomecomingCinema} from "./adventure-homecoming-cinema";
 import { GameMovementStick } from "./game-movement-stick";
-import {observeJoystickRelease} from "./joystick-release";
+import {HeldGamePointer,observeControlOrientation,observeGameInterruption,observeJoystickRelease} from "./joystick-release";
 import { AdventureSupplies } from "./adventure-supplies";
 
 import { AdventureDodgeButton } from "./adventure-dodge-button";
@@ -60,9 +60,9 @@ export function AdventureGame(props: Props) {
   const stickRef = useRef<HTMLButtonElement>(null);
   const nubRef = useRef<SVGSVGElement>(null);
   const inputRef = useRef({ x: 0, y: 0, attack: false });
-  const stickPointer = useRef<number | null>(null);
+  const [stickPointer] = useState(()=>new HeldGamePointer());
   const stickLastActivity=useRef(0);
-  const attackPointer = useRef<number | null>(null);
+  const [attackPointer] = useState(()=>new HeldGamePointer());
   const attackButton = useRef<HTMLButtonElement>(null), energyButton = useRef<HTMLButtonElement>(null);
   const keys = useRef(new Set<string>());
   const [mapSnapshot,setMapSnapshot]=useState<{player:{x:number;y:number;angle?:number};cleared:boolean[];gates:boolean[]}|null>(null),mapOpenRef=useRef(false);
@@ -98,84 +98,94 @@ export function AdventureGame(props: Props) {
   const trainingStep=props.combatTraining?.step??6;
   useEffect(()=>{const e=engineRef.current;if(!e)return;if(view.area==="sewer"&&view.level===1&&view.completedLevel<1){if(!propsRef.current.combatTraining?.kit)propsRef.current.onTrainingKit?.();e.setPracticeStep(trainingStep);}else e.setPracticeStep(-1);},[view.area,view.level,view.completedLevel,trainingStep]);
   const syncInput = useCallback(() => engineRef.current?.setInput(inputRef.current.x, inputRef.current.y, inputRef.current.attack), []);
+  const updateInput = useCallback(() => {
+    const held=keys.current;
+    if(stickPointer.id===null){
+      inputRef.current.x=Number(held.has("KeyD")||held.has("ArrowRight"))-Number(held.has("KeyA")||held.has("ArrowLeft"));
+      inputRef.current.y=Number(held.has("KeyS")||held.has("ArrowDown"))-Number(held.has("KeyW")||held.has("ArrowUp"));
+    }
+    inputRef.current.attack=attackPointer.id!==null||mouseHeld.current||held.has("KeyJ");
+    syncInput();
+  },[attackPointer,stickPointer,syncInput]);
   const clearInput = useCallback(() => {
     inputRef.current = { x: 0, y: 0, attack: false }; keys.current.clear();
     mouseHeld.current=false;mousePosition.current=null;engineRef.current?.setAim(null,null);
-    const id=stickPointer.current;stickPointer.current = attackPointer.current = null;
-    if(id!==null&&stickRef.current?.hasPointerCapture(id))stickRef.current.releasePointerCapture(id);
+    stickPointer.release();attackPointer.release();
     if (nubRef.current) nubRef.current.style.transform = "translate(0, 0)";
     syncInput();
-  }, [syncInput]);
-  const stopStick=useCallback(()=>{
-    const id=stickPointer.current;
-    if(id===null)return;
-    stickPointer.current=null;
-    inputRef.current.x=0;inputRef.current.y=0;
+  }, [attackPointer,stickPointer,syncInput]);
+  const stopStick=useCallback((id?:number)=>{
+    if(!stickPointer.release(id))return;
     if(nubRef.current)nubRef.current.style.transform="translate(0, 0)";
-    syncInput();
-    if(stickRef.current?.hasPointerCapture(id))stickRef.current.releasePointerCapture(id);
-  },[syncInput]);
+    updateInput();
+  },[stickPointer,updateInput]);
+  const stopAttack=useCallback((id?:number)=>{
+    if(attackPointer.release(id))updateInput();
+  },[attackPointer,updateInput]);
   useEffect(()=>{
-    const unwatch=observeJoystickRelease(window,()=>stickPointer.current,stopStick);
-    // Emergency deadline: if Safari silently discards ALL release events, walking
-    // must recover automatically rather than locking until the game is restarted.
-    const timer=window.setInterval(()=>{if(stickPointer.current!==null&&Date.now()-stickLastActivity.current>12000)stopStick();},500);
-    return ()=>{unwatch();window.clearInterval(timer);};
-  },[stopStick]);
+    const unwatchStick=observeJoystickRelease(window,()=>stickPointer.id,stopStick,()=>stickPointer.touch);
+    const unwatchAttack=observeJoystickRelease(window,()=>attackPointer.id,stopAttack,()=>attackPointer.touch);
+    // Never cut off a stationary, still-captured thumb during normal play.
+    const timer=window.setInterval(()=>{if(stickPointer.id!==null&&!stickPointer.captured&&Date.now()-stickLastActivity.current>12000)stopStick();},500);
+    return ()=>{unwatchStick();unwatchAttack();window.clearInterval(timer);};
+  },[attackPointer,stickPointer,stopAttack,stopStick]);
   useEffect(()=>{if(props.suspended){clearInput();engineRef.current?.pause();}else if(wasSuspended.current)engineRef.current?.resume();wasSuspended.current=!!props.suspended;},[props.suspended,clearInput]);
 
   const chooseDestination = useCallback((destination: ApartmentDestination) => { clearInput(); engineRef.current?.interactDestination(destination); }, [clearInput]);
+  const {area,level,arcadeSeed,arcadeSegment,endlessSeed}=view;
+  const legacyHome=view.checkpoint<2;
   useEffect(() => {
     const engine = engineRef.current, svg = svgRef.current;
     if (!engine || !svg) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let renderer = new AdventureRenderer(svg, motion.matches||graphicsQuality==="low",desktop);
     const cooldowns = new AdventureCooldownPainter();
-    const resize = () => { const rect = svg.getBoundingClientRect(); renderer.resize(rect.width, rect.height); renderer.paint(engine, true); refreshControlBackdrops(svg); };
+    const scene={area,level,arcadeSeed,arcadeSegment,endlessSeed,legacyHome};
+    const sceneIsCurrent=()=>svgRef.current===svg&&engine.matchesScene(scene);
+    const resize = () => { if(!sceneIsCurrent())return;const rect = svg.getBoundingClientRect(); renderer.resize(rect.width, rect.height); renderer.paint(engine, true); refreshControlBackdrops(svg); };
     const changeMotion = () => { renderer.dispose();renderer = new AdventureRenderer(svg, motion.matches||graphicsQuality==="low",desktop); resize(); };
     const observer = new ResizeObserver(resize); observer.observe(svg); motion.addEventListener("change", changeMotion); resize();
-    let previous = 0;
+    let previous:number|null = null;
     let lastPaintRevision=-1,lastPaintPhase=engine.phase,lastEquipment=engine.equipment;
     const paintLimiter=new FramePaintLimiter();
     const frameRateOwner=Symbol('adventure');
-    runnerFrameRateActive(true,frameRateOwner);
+    let sampling=false;
+    const sampleWorldFps=(active:boolean)=>{if(sampling===active)return;sampling=active;runnerFrameRateActive(active,frameRateOwner);};
     const tick = (now: number) => {
       const before = performance.now();
       if (!document.hidden && !preferencesRef.current && !propsRef.current.suspended) {
         const pointer=mousePosition.current;if(desktop&&pointer){const world=renderer.worldPoint(pointer.x,pointer.y);engine.aimAtCursor(world.x,world.y);}
-        engine.advance(previous ? (now - previous) / 1000 : 0);
+        engine.advance(previous===null?0:(now-previous)/1000);
+        const current=sceneIsCurrent();
+        sampleWorldFps(current&&engine.phase==="playing");
         const needsPaint=engine.phase==="playing"||engine.phase!==lastPaintPhase||engine.viewRevision!==lastPaintRevision||engine.equipment!==lastEquipment;
-        if(needsPaint&&engine.phase!=="opening"&&engine.phase!=="homecoming"&&paintLimiter.due(now,propsRef.current.fpsLimit??60)){
+        if(current&&needsPaint&&engine.phase!=="opening"&&engine.phase!=="homecoming"&&paintLimiter.due(now,propsRef.current.fpsLimit??60)){
           renderer.paint(engine);refreshControlBackdrops(svg);cooldowns.paint(engine,attackButton.current,energyButton.current);
           lastPaintPhase=engine.phase;lastPaintRevision=engine.viewRevision;lastEquipment=engine.equipment;
-          runnerFramePainted(now,performance.now()-before);
+          if(sampling)runnerFramePainted(now,performance.now()-before);
         }
+        previous=now;
+      }else{
+        previous=null;sampleWorldFps(false);
       }
-      previous = now;
     };
-    const stopFrames=startVisibleFrameLoop(tick,()=>{previous=0;paintLimiter.reset();});
-    return () => { stopFrames(); renderer.dispose();observer.disconnect(); motion.removeEventListener("change", changeMotion); runnerFrameRateActive(false,frameRateOwner); };
-  }, [view.area, view.level, view.endlessSeed,view.arcadeSegment, props.theme,graphicsQuality,desktop,pcUltra]);
+    const stopFrames=startVisibleFrameLoop(tick,()=>{previous=null;paintLimiter.reset();sampleWorldFps(false);});
+    return () => { stopFrames(); renderer.dispose();observer.disconnect(); motion.removeEventListener("change", changeMotion); sampleWorldFps(false); };
+  }, [area,level,endlessSeed,arcadeSeed,arcadeSegment,legacyHome,props.theme,graphicsQuality,desktop,pcUltra]);
   useEffect(() => { if (view.phase !== "playing") clearInput(); }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const movement = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
-    const update = () => {
-      const held = keys.current;
-      inputRef.current.x = Number(held.has("KeyD") || held.has("ArrowRight")) - Number(held.has("KeyA") || held.has("ArrowLeft"));
-      inputRef.current.y = Number(held.has("KeyS") || held.has("ArrowDown")) - Number(held.has("KeyW") || held.has("ArrowUp"));
-      inputRef.current.attack = mouseHeld.current || held.has("KeyJ"); syncInput();
-    };
     const down = (event: KeyboardEvent) => {
       if (preferencesRef.current || propsRef.current.suspended || ignoreGameKey(event)) return;
       const engine = engineRef.current;
       if (!engine) return;
-      if (event.code === "Escape") { event.preventDefault(); if(mapOpenRef.current){mapOpenRef.current=false;setMapSnapshot(null);engine.resume();}else if (engine.phase === "paused") engine.resume(); else engine.pause(); return; }
+      if (event.code === "Escape") { event.preventDefault(); if(event.repeat)return; clearInput(); if(mapOpenRef.current){mapOpenRef.current=false;setMapSnapshot(null);engine.resume();}else if (engine.phase === "paused") engine.resume(); else engine.pause(); return; }
       if(event.code==="KeyM"&&!event.repeat&&mapOpenRef.current){event.preventDefault();clearInput();mapOpenRef.current=false;setMapSnapshot(null);engine.resume();return;}
       if(event.code==="KeyM"&&!event.repeat&&(engine.area==="sewer"||engine.area==="apartment"&&engine.expandedHome)&&engine.phase==="playing"){event.preventDefault();clearInput();engine.pause();mapOpenRef.current=true;setMapSnapshot({player:{...engine.player},cleared:[...engine.cleared],gates:engine.levelData.gates.map((_,i)=>engine.gateOpen(i))});return;}
       if (engine.phase !== "playing") return;
       // Space on a focused button keeps its native click behavior.
       if (event.code === "Space" && (event.target as HTMLElement)?.closest("button")) return;
-      if (movement.has(event.code) || event.code === "KeyJ") { event.preventDefault();if(movement.has(event.code))viewportRef.current?.focus({preventScroll:true}); keys.current.add(event.code); update(); }
+      if (movement.has(event.code) || event.code === "KeyJ") { event.preventDefault();if(movement.has(event.code))viewportRef.current?.focus({preventScroll:true}); keys.current.add(event.code); updateInput(); }
       if (!event.repeat && ["Space", "ShiftLeft", "ShiftRight", "KeyK"].includes(event.code)) { event.preventDefault(); engine.dodge(); }
       if (!event.repeat && event.code === "KeyE") { event.preventDefault(); engine.interact(); }
       if (!event.repeat && event.code === "KeyH") { event.preventDefault(); engine.heal(); }
@@ -184,32 +194,26 @@ export function AdventureGame(props: Props) {
       if (!event.repeat && event.code === "KeyL") { event.preventDefault(); engine.activateShield(); }
       if (!event.repeat && /^(?:Digit|Numpad)[1-8]$/.test(event.code)) { event.preventDefault(); engine.selectWeapon(WEAPON_ORDER[Number(event.code.at(-1))-1]); }
     };
-    const up = (event: KeyboardEvent) => { if (keys.current.delete(event.code)) { event.preventDefault(); update(); } };
-    const releaseMouse=(event:globalThis.PointerEvent)=>{if(event.pointerType==="mouse"&&(event.button===0||event.type==="pointercancel")){mouseHeld.current=false;update();}};
+    const up = (event: KeyboardEvent) => { if (keys.current.delete(event.code)) { event.preventDefault(); updateInput(); } };
+    const releaseMouse=(event:globalThis.PointerEvent)=>{if(mouseHeld.current&&event.pointerType==="mouse"&&(event.button===0||event.type==="pointercancel")){mouseHeld.current=false;updateInput();}};
     window.addEventListener("pointerup",releaseMouse);window.addEventListener("pointercancel",releaseMouse);
-    const blur = () => { clearInput(); engineRef.current?.pause(); };
-    const visibility = () => { if (document.hidden) blur(); };
-    window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", blur); document.addEventListener("visibilitychange", visibility);
-    return () => { window.removeEventListener("pointerup",releaseMouse);window.removeEventListener("pointercancel",releaseMouse); window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", blur); document.removeEventListener("visibilitychange", visibility); clearInput(); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const unwatchOrientation=observeControlOrientation(window.matchMedia("(orientation: landscape)"),clearInput);
+    const unwatchInterruption=observeGameInterruption(window,document,()=>{clearInput();engineRef.current?.pause();});
+    window.addEventListener("keydown", down);window.addEventListener("keyup", up);
+    return () => { unwatchOrientation();unwatchInterruption();window.removeEventListener("pointerup",releaseMouse);window.removeEventListener("pointercancel",releaseMouse);window.removeEventListener("keydown", down);window.removeEventListener("keyup", up);clearInput(); };
+  }, [clearInput,updateInput]);
   const moveStick = (event: PointerEvent<HTMLButtonElement>) => {
-    if (stickPointer.current !== event.pointerId || view.phase !== "playing") return;
+    if (stickPointer.id !== event.pointerId || view.phase !== "playing") return;
     stickLastActivity.current=Date.now();
     if(event.type==="pointermove"&&event.pointerType==="mouse"&&event.buttons===0){stopStick();return;}
     const r = event.currentTarget.getBoundingClientRect(), dx = event.clientX - r.left - r.width / 2, dy = event.clientY - r.top - r.height / 2;
-    const distance = Math.hypot(dx, dy), radius = Math.min(r.width * .3, (r.width - 46) / 2 - 4), ratio = Math.max(1, distance / radius);
+    const distance = Math.hypot(dx, dy), radius = Math.max(10,Math.min(r.width*.3,(r.width-46)/2-4)), ratio = Math.max(1, distance / radius);
     inputRef.current.x = distance < 5 ? 0 : dx / ratio / radius; inputRef.current.y = distance < 5 ? 0 : dy / ratio / radius;
     if (nubRef.current) nubRef.current.style.transform = `translate(${dx / ratio}px, ${dy / ratio}px)`;
-    syncInput();
+    updateInput();
   };
-  const releaseStick = (event: PointerEvent<HTMLButtonElement>) => {
-    if(stickPointer.current!==event.pointerId)return;
-    stopStick();
-  };
-  const releaseAttack = (event: PointerEvent<HTMLButtonElement>) => {
-    if (attackPointer.current !== event.pointerId) return;
-    attackPointer.current = null; inputRef.current.attack = false; syncInput();
-  };
+  const releaseStick=(event:PointerEvent<HTMLButtonElement>)=>stopStick(event.pointerId);
+  const releaseAttack=(event:PointerEvent<HTMLButtonElement>)=>stopAttack(event.pointerId);
   const aimMouse=(event:PointerEvent<HTMLDivElement>)=>{
     if(!desktop||preferencesRef.current||propsRef.current.suspended||event.pointerType!=="mouse"||view.phase!=="playing"||(event.target as Element).closest("button,.adventure-card,.adventure-overlay"))return;
     const r=event.currentTarget.getBoundingClientRect();mousePosition.current={x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height};
@@ -232,9 +236,9 @@ export function AdventureGame(props: Props) {
 
       <div className="adventure-viewport" ref={viewportRef} tabIndex={0} aria-label="Игровое поле. WASD — движение, мышь — прицел, J — атака, пробел — кувырок" onClickCapture={event=>{if(desktop&&event.detail>0&&(event.target as Element).closest("button")&&!(event.target as Element).closest(".adventure-card,.adventure-overlay"))viewportRef.current?.focus({preventScroll:true});}} onPointerMove={aimMouse} onPointerDown={event=>{
         if(!desktop||preferencesRef.current||propsRef.current.suspended||event.pointerType!=="mouse"||event.button!==0||view.phase!=="playing"||(event.target as Element).closest("button,.adventure-card,.adventure-overlay"))return;
-        event.preventDefault();viewportRef.current?.focus({preventScroll:true});aimMouse(event);mouseHeld.current=true;inputRef.current.attack=true;syncInput();
+        event.preventDefault();viewportRef.current?.focus({preventScroll:true});aimMouse(event);mouseHeld.current=true;updateInput();
       }} onPointerLeave={()=>{if(!mouseHeld.current){mousePosition.current=null;engineRef.current?.setAim(null,null);}}}>
-        <AdventureScene desktop={desktop} pcUltra={pcUltra} weaponTier={props.weaponTier} weaponUpgrades={props.equipment.weaponUpgrades} key={`${view.area}-${view.level}-${view.endlessSeed}-${view.arcadeSegment}-${props.theme}-${desktop}-${pcUltra}`} layout={layout} ref={svgRef} area={view.area} theme={props.theme} level={view.level} keepsakes={props.keepsakes} legacyHome={view.checkpoint<2} homeRoom={view.homeRoom} vaultBalance={props.vaultBalance} barDrinks={props.barDrinks} brewing={props.brewing} destinationsDisabled={view.phase !== "playing" || view.area === "apartment" && view.total > view.defeated} onDestination={chooseDestination}/>
+        <AdventureScene desktop={desktop} pcUltra={pcUltra} weaponTier={props.weaponTier} weaponUpgrades={props.equipment.weaponUpgrades} key={`${area}-${level}-${endlessSeed}-${arcadeSeed}-${arcadeSegment}-${legacyHome}-${props.theme}-${desktop}-${pcUltra}`} layout={layout} ref={svgRef} area={view.area} theme={props.theme} level={view.level} keepsakes={props.keepsakes} legacyHome={view.checkpoint<2} homeRoom={view.homeRoom} vaultBalance={props.vaultBalance} barDrinks={props.barDrinks} brewing={props.brewing} destinationsDisabled={view.phase !== "playing" || view.area === "apartment" && view.total > view.defeated} onDestination={chooseDestination}/>
 
         {desktop&&view.phase==="playing"&&!mapOpen&&<div className="pc-combat-readout"><small>{view.dodgeReady?"ПРОБЕЛ · КУВЫРОК ГОТОВ":"КУВЫРОК · ПЕРЕЗАРЯДКА"}</small></div>}
         {view.area==="sewer"&&view.level===1&&view.completedLevel<1&&trainingStep<6&&view.phase==="playing"&&props.onTrainingStep&&<AdventureTrainingOverlay clock={engineRef} step={trainingStep} onStep={props.onTrainingStep}/>}
@@ -254,18 +258,15 @@ export function AdventureGame(props: Props) {
       {desktop&&<DesktopControlGuide/>}
       <footer aria-hidden={chromeHidden||undefined} inert={chromeHidden} data-training-step={view.area==="sewer"&&view.level===1&&view.completedLevel<1&&trainingStep<6?trainingStep:undefined} className={`adventure-controls ${combat ? "has-combat" : ""}`} aria-label="Управление Кнопиком">
         <div className="adventure-controller-row">
-        <GameMovementStick stickRef={stickRef} nubRef={nubRef} disabled={view.phase !== "playing"} onDown={event => {
-          if(event.button!==0)return;
-          // New touch can recover if Safari stranded the previous pointer.
-          if(stickPointer.current!==null&&stickPointer.current!==event.pointerId)stopStick();
-          if(stickPointer.current!==null)return;
-          event.preventDefault();stickPointer.current=event.pointerId;stickLastActivity.current=Date.now();
-          try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Window release guard remains active. */}
-          moveStick(event);
+        <GameMovementStick stickRef={stickRef} nubRef={nubRef} disabled={chromeHidden} onDown={event => {
+          if(chromeHidden||!stickPointer.press(event))return;
+          event.preventDefault();moveStick(event);
         }} onMove={moveStick} onRelease={releaseStick}/>
-        <div className="adventure-actions"><button data-game-control="interact" className="adventure-interact" type="button" disabled={view.phase !== "playing" || !view.interaction} onClick={() => engineRef.current?.interact()}><GameControlSurface/><span className="game-control-label">{view.interaction || "Действие · E"}</span></button>{view.canFinish ? <button data-game-control="finish" className="adventure-primary adventure-finish" type="button" onClick={() => { clearInput(); engineRef.current?.finishLevel(); }}><GameControlSurface/><span className="game-control-label">Завершить ✓</span></button> : <div className="adventure-combat-buttons">
+        <div className="adventure-actions">
+          {!view.canFinish&&<button data-game-control="interact" className="adventure-interact" type="button" disabled={view.phase !== "playing" || !view.interaction} onClick={() => engineRef.current?.interact()}><GameControlSurface/><span className="game-control-label">{view.interaction || "Действие · E"}</span></button>}
+          {view.canFinish ? <button data-game-control="finish" className="adventure-primary adventure-finish" type="button" onClick={() => { clearInput(); engineRef.current?.finishLevel(); }}><GameControlSurface/><span className="game-control-label">Завершить ✓</span></button> : <div className="adventure-combat-buttons">
           <AdventureDodgeButton disabled={view.phase !== "playing" || !view.dodgeReady} ready={view.dodgeReady} onDodge={() => engineRef.current?.dodge()}/>
-          <button ref={attackButton} data-game-control="attack" className="adventure-attack adventure-cooldown-button" type="button" disabled={view.phase !== "playing"} aria-label="Атака · ЛКМ или J" onPointerDown={event => { if (attackPointer.current !== null || event.button !== 0) return; event.preventDefault(); attackPointer.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); inputRef.current.attack = true; syncInput(); }} onPointerUp={releaseAttack} onPointerCancel={releaseAttack} onLostPointerCapture={releaseAttack} onClick={event => { if (event.detail === 0) { engineRef.current?.setInput(0, 0, true); engineRef.current?.advance(1 / 60); engineRef.current?.setInput(inputRef.current.x, inputRef.current.y, false); } }}><GameControlSurface><span className="adventure-cooldown-fill" data-cooldown-fill=""/></GameControlSurface><AdventureWeaponArt weapon={actionWeapon} icon skin={props.equipment.skin}/><small>{actionWeapon==="sabre"?"Взмах":actionWeapon==="fist"?"Удар":actionWeapon==="arc"?"Разряд":"Выстрел"}</small></button>
+          <button ref={attackButton} data-game-control="attack" className="adventure-attack adventure-cooldown-button" type="button" disabled={chromeHidden} aria-label="Атака · ЛКМ или J" onPointerDown={event=>{if(chromeHidden||!attackPointer.press(event))return;event.preventDefault();updateInput();}} onPointerUp={releaseAttack} onPointerCancel={releaseAttack} onLostPointerCapture={releaseAttack} onClick={event => { if (event.detail === 0&&!chromeHidden) { engineRef.current?.setInput(inputRef.current.x,inputRef.current.y,true); engineRef.current?.advance(1 / 60); syncInput(); } }}><GameControlSurface><span className="adventure-cooldown-fill" data-cooldown-fill=""/></GameControlSurface><AdventureWeaponArt weapon={actionWeapon} icon skin={props.equipment.skin}/><small>{actionWeapon==="sabre"?"Взмах":actionWeapon==="fist"?"Удар":actionWeapon==="arc"?"Разряд":"Выстрел"}</small></button>
         </div>}</div>
         </div>
       </footer>

@@ -14,7 +14,8 @@ export function HunterLevelScenery({level,simple=false}:{level:AdventureLevel;si
     {[0,1,2].map(n=><path key={n} d={`M${r.x+100+n*125} ${r.y+r.h-36}h35v4h-35Zm13-7h9v7h-9Z`} fill="#4b6a46"/>)}
     <g transform={`translate(${r.x+r.w-88} ${r.y+86})`}><path d="M-16-44h32v38h-32Z M-3-6h6v25h-6Z" fill="#3c4936"/><path d="M-12-40h24v29h-24Z" fill="#bda273"/><path d="M-8-33H8v3H-8Zm3 7h10v3H-5Z" fill="#3b5142"/></g>
    </>:fort?<>
-    {[0,1,2,3].map(n=><g key={n} transform={`translate(${r.x+90+n*(r.w-180)/3} ${r.y+58})`}><path d="M-19-31h38V3h-38Z" fill="#263c3c"/><path d="M-14-26h28V0h-28Z" fill="#73908a"/><path d="M-3-26h6V0h-6Zm-11 9h28v3h-28Z" fill="#b4c4a8"/></g>)}
+    {/* Keep both inner lanterns beyond the 292 px room sign instead of covering its name. */}
+    {[90,r.w/2-176,r.w/2+176,r.w-90].map((x,n)=><g key={n} data-fortress-lantern={i} transform={`translate(${r.x+x} ${r.y+58})`}><path d="M-19-31h38V3h-38Z" fill="#263c3c"/><path d="M-14-26h28V0h-28Z" fill="#73908a"/><path d="M-3-26h6V0h-6Zm-11 9h28v3h-28Z" fill="#b4c4a8"/></g>)}
     {[-1,1].map(side=><g key={side} transform={`translate(${r.x+(side<0?36:r.w-36)} ${r.y+r.h/2})`}><path d="M-22-76h44v110h-44Z" fill="#284139"/><path d="M-17-70h34V27l-17 14-17-14Z" fill={level.stage%2?'#557450':'#8b684a'}/><path d="M-3-59h6v59h-6Zm-8 20h22v5h-22Z" fill="#d7bd7e"/><path d="M-25-82h50v6h-50Z" fill="#adb99b"/></g>)}
     <path d={`M${r.x+130} ${r.y+r.h-40}h${r.w-260}v9h-${r.w-260}Z`} fill="#4b5c54"/>
    </>:<>

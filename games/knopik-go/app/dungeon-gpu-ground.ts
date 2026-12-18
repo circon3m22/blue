@@ -57,6 +57,7 @@ export class DungeonGpuGround{
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.uniform1i(gl.getUniformLocation(program,'ground'),0);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,1);
+  gl.clearColor(0,0,0,0);
   this.canvas.addEventListener('webglcontextlost',this.lost);
   this.svg.parentElement!.insertBefore(this.canvas,this.svg);
   this.measure();
@@ -106,13 +107,20 @@ export class DungeonGpuGround{
   const key=[box.x,box.y,box.w,box.h,surface.x,surface.y,surface.w,surface.h,viewport.x,viewport.y,viewport.w,viewport.h,w,h].join('/');if(key===this.last)return;
   try{
    if(gl.isContextLost())throw Error('ground context lost');
-   if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;gl.viewport(0,0,w,h);}
-   else gl.viewport(0,0,w,h);
-   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-   gl.uniform4fv(this.rect,new Float32Array(groundClipRect(this.world,box,surface.w,surface.h,viewport)));
+   // Resize the buffer only when its dimensions change. Camera movement
+   // changes the clip uniform, not the viewport or the root SVG's mode.
+   const resize=this.canvas.width!==w||this.canvas.height!==h;
+   if(this.canvas.width!==w)this.canvas.width=w;
+   if(this.canvas.height!==h)this.canvas.height=h;
+   if(resize||!this.last)gl.viewport(0,0,w,h);
+   gl.clear(gl.COLOR_BUFFER_BIT);
+   gl.uniform4f(this.rect,...groundClipRect(this.world,box,surface.w,surface.h,viewport));
    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-   if(!this.last&&gl.getError()!==gl.NO_ERROR)throw Error('ground paint');
-   this.last=key;this.canvas.hidden=false;this.svg.setAttribute('data-dungeon-gpu','ready');
+   if(!this.last){
+    if(gl.getError()!==gl.NO_ERROR)throw Error('ground paint');
+    this.canvas.hidden=false;this.svg.setAttribute('data-dungeon-gpu','ready');
+   }
+   this.last=key;
   }catch{this.dispose();}
  }
  dispose(){

@@ -5,15 +5,26 @@ const inside=(p:LightPoint,r:LevelRect)=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=
 /** Alpha weights compose over one another: splitting opacity linearly would dim
  * the unoccluded floor. These weights preserve it at every gradient stop. */
 export function areaLightOpacity(alpha:number,weight:number){return weight===1?alpha:1-Math.pow(1-Math.min(1,Math.max(0,alpha)),weight);}
-/** Ray/AABB slabs. Geometry is baked when a scene mounts, never in the frame loop. */
+/** Ray/AABB slabs shared by baked light, dynamic flashes and actor lighting.
+ * Keep the two axes scalar: a visibility fan may test each blocker on hundreds
+ * of rays, and actor lights also run during movement. */
 export function lightRayDistance(p:LightPoint,dx:number,dy:number,r:LevelRect){
  let near=-Infinity,far=Infinity;
- for(const [origin,direction,min,max] of [[p.x,dx,r.x,r.x+r.w],[p.y,dy,r.y,r.y+r.h]]){
-  if(Math.abs(direction)<1e-10){if(origin<min||origin>max)return Infinity;continue;}
-  const a=(min-origin)/direction,b=(max-origin)/direction;
+ if(Math.abs(dx)<1e-10){
+  if(p.x<r.x||p.x>r.x+r.w)return Infinity;
+ }else{
+  const a=(r.x-p.x)/dx,b=(r.x+r.w-p.x)/dx;
+  near=Math.min(a,b);far=Math.max(a,b);
+  if(far<Math.max(0,near))return Infinity;
+ }
+ if(Math.abs(dy)<1e-10){
+  if(p.y<r.y||p.y>r.y+r.h)return Infinity;
+ }else{
+  const a=(r.y-p.y)/dy,b=(r.y+r.h-p.y)/dy;
   near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b));
  }
- return far>=Math.max(0,near)?Math.max(0,near):Infinity;
+ const distance=Math.max(0,near);
+ return far>=distance?distance:Infinity;
 }
 /** Distance through a continuous union of walkable floors. Overlapping rooms
  * and corridors join; a wall gap stops the ray before any room beyond it.

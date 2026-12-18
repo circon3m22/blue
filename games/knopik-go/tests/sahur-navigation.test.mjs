@@ -27,3 +27,20 @@ test('gunners retreat from a nearby player and strafe between telegraphed shots'
  const e=dungeonGame(6,{immortal:true});e.enemies.forEach(n=>n.hp=0);e.barrels.forEach(b=>b.active=false);const r=e.levelData.rooms[0],n=e.enemies[0];Object.assign(e.player,{x:r.x+r.w/2,y:r.y+225});Object.assign(n,{x:e.player.x+100,y:e.player.y,hp:100,maxHp:100,awake:true,kind:'gun',role:undefined,boss:false,mode:'chase',timer:5});assert.ok(e.canStand(n.x,n.y));const distance=()=>Math.hypot(n.x-e.player.x,n.y-e.player.y),start=distance();tickDungeon(e,1);assert.ok(distance()>start+20);assert.notEqual(n.y,e.player.y);
  n.mode='recover';n.attackRecovery=true;n.recoveryDuration=1.05;n.timer=.4;const p={x:n.x,y:n.y};tickDungeon(e,.2);assert.ok(Math.hypot(n.x-p.x,n.y-p.y)>3);
 });
+
+test('a single search reuses diagonal clearance but a later search checks the geometry again',()=>{
+ const wall={x:290,y:140,w:140,h:280},probes=new Map();
+ const stand=(x,y)=>{
+  // On this grid, a diagonal midpoint is four units past each 28-unit boundary.
+  if(x%28===4&&y%28===4){const key=x+':'+y;probes.set(key,(probes.get(key)??0)+1);}
+  return x>=13&&x<=707&&y>=13&&y<=547&&Math.hypot(x-Math.max(wall.x,Math.min(wall.x+wall.w,x)),y-Math.max(wall.y,Math.min(wall.y+wall.h,y)))>=13;
+ };
+ const nav=new SahurNavigation(stand),from={x:100,y:280},goal={x:610,y:280},crowd=[from,{x:260,y:210},{x:220,y:370}];
+ for(const time of [0,1]){
+  probes.clear();nav.beginStep(bounds,'same-room');
+  assert.ok(nav.waypoint(0,from,goal,time,crowd).y<wall.y);
+  assert.ok(probes.size>100,'fixture visits enough diagonals');
+  assert.equal(probes.get('116:284'),1,'both diagonals share the same clearance test during this search');
+ }
+ assert.equal(nav.builds,1);assert.equal(nav.searches,2);
+});

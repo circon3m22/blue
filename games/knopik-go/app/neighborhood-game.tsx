@@ -8,7 +8,7 @@ import {GameControlSurface} from "./game-control-surface";
 import {WorldMapCard} from "./world-map-card";
 import { GamePlayHud } from "./game-play-hud";
 import { GameMovementStick } from "./game-movement-stick";
-import {observeJoystickRelease} from "./joystick-release";
+import {HeldGamePointer,observeControlOrientation,observeGameInterruption,observeJoystickRelease} from "./joystick-release";
 import { GameUiIcon } from "./game-ui-icon";
 import { AdventureDodgeButton } from "./adventure-dodge-button";
 import { GameModal } from "./game-modal";
@@ -31,7 +31,8 @@ export function NeighborhoodGame(props:Props){
   const preferences=useGameSettingsAccess(),preferencesRef=useRef(preferences.active);
   useEffect(()=>{preferencesRef.current=preferences.active;},[preferences.active]);
   const prefix=`neighborhood-${useId().replaceAll(":","")}`,night=props.theme==="night";
-  const propsRef=useRef(props),engineRef=useRef<NeighborhoodEngine|null>(null),svgRef=useRef<SVGSVGElement>(null),nubRef=useRef<SVGSVGElement>(null),stickRef=useRef<HTMLButtonElement>(null),mapPlayerRef=useRef<SVGGElement>(null),pointer=useRef<number|null>(null),stickLastActivity=useRef(0),keys=useRef(new Set<string>());
+  const propsRef=useRef(props),engineRef=useRef<NeighborhoodEngine|null>(null),svgRef=useRef<SVGSVGElement>(null),nubRef=useRef<SVGSVGElement>(null),stickRef=useRef<HTMLButtonElement>(null),mapPlayerRef=useRef<SVGGElement>(null),stickLastActivity=useRef(0),keys=useRef(new Set<string>());
+  const [pointer]=useState(()=>new HeldGamePointer());
   const [view,setView]=useState<NeighborhoodView>(()=>new NeighborhoodEngine(props.progress,silent).view());
   const [mapOpen,setMapOpen]=useState(false);
   const [mapOrigin,setMapOrigin]=useState({x:410,y:655});
@@ -42,12 +43,25 @@ export function NeighborhoodGame(props:Props){
     const events={gather:(id:import("./laboratory-engine").LabSourceId)=>propsRef.current.onGather?.(id)??false,canHarvest:(id:import("./laboratory-engine").LabSourceId)=>propsRef.current.canHarvest?.(id)??false,change:setView,progress:(p:NeighborhoodProgress)=>propsRef.current.onProgress(p),home:()=>propsRef.current.onHome(),run:()=>propsRef.current.onRun(engine),sound:()=>propsRef.current.onSound(),dodgeSound:()=>propsRef.current.onDodgeSound()};
     const engine=propsRef.current.resumeEngine??new NeighborhoodEngine(propsRef.current.progress,events);engine.setEvents(events);engineRef.current=engine;engine.setEquipment(propsRef.current.equipment);if(propsRef.current.resumeEngine)engine.resume();else engine.beginVisit();setView(engine.view());return()=>{engine.clearInput();engineRef.current=null;};
   },[]);
-  const clear=useCallback(()=>{const id=pointer.current;pointer.current=null;engineRef.current?.clearInput();keys.current.clear();if(nubRef.current)nubRef.current.style.transform="translate(0,0)";if(id!==null&&stickRef.current?.hasPointerCapture(id))stickRef.current.releasePointerCapture(id);},[]);
+  const updateKeyboard=useCallback(()=>{
+    if(pointer.id!==null)return;
+    const k=keys.current;
+    engineRef.current?.setInput(Number(k.has("KeyD")||k.has("ArrowRight"))-Number(k.has("KeyA")||k.has("ArrowLeft")),Number(k.has("KeyS")||k.has("ArrowDown"))-Number(k.has("KeyW")||k.has("ArrowUp")));
+  },[pointer]);
+  const stopStick=useCallback((id?:number)=>{
+    if(!pointer.release(id))return;
+    if(nubRef.current)nubRef.current.style.transform="translate(0,0)";
+    updateKeyboard();
+  },[pointer,updateKeyboard]);
+  const clear=useCallback(()=>{
+    keys.current.clear();pointer.release();engineRef.current?.clearInput();
+    if(nubRef.current)nubRef.current.style.transform="translate(0,0)";
+  },[pointer]);
   useEffect(()=>{
-    const unwatch=observeJoystickRelease(window,()=>pointer.current,clear);
-    const timer=window.setInterval(()=>{if(pointer.current!==null&&Date.now()-stickLastActivity.current>12000)clear();},500);
+    const unwatch=observeJoystickRelease(window,()=>pointer.id,stopStick,()=>pointer.touch);
+    const timer=window.setInterval(()=>{if(pointer.id!==null&&!pointer.captured&&Date.now()-stickLastActivity.current>12000)stopStick();},500);
     return ()=>{unwatch();window.clearInterval(timer);};
-  },[clear]);
+  },[pointer,stopStick]);
   const pause=useCallback(()=>{clear();engineRef.current?.pause();},[clear]);
   const resume=useCallback(()=>{clear();engineRef.current?.resume();},[clear]);
   useEffect(()=>{clear();if(props.suspended)engineRef.current?.pause();else engineRef.current?.resume();},[props.suspended,clear]);
@@ -64,23 +78,30 @@ export function NeighborhoodGame(props:Props){
   },[night,props.suspended,clear,graphicsQuality,desktop]);
   useEffect(()=>{
     const movements=new Set(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"]);
-    const update=()=>{const k=keys.current;engineRef.current?.setInput(Number(k.has("KeyD")||k.has("ArrowRight"))-Number(k.has("KeyA")||k.has("ArrowLeft")),Number(k.has("KeyS")||k.has("ArrowDown"))-Number(k.has("KeyW")||k.has("ArrowUp")));};
     const down=(e:KeyboardEvent)=>{if(preferencesRef.current||propsRef.current.suspended||e.ctrlKey||e.metaKey||e.altKey||(e.target as HTMLElement)?.matches("input,textarea,select"))return;const engine=engineRef.current;if(!engine)return;
       if(e.code==="Escape")return;
       if(e.code==="KeyM"&&!e.repeat&&!engine.view().dialogue){e.preventDefault();clear();if(mapOpen){setMapOpen(false);resume();}else{pause();const player=engine.player;setMapOrigin({x:player.x,y:player.y});setJournalOpen(false);setMapOpen(true);}return;}
       if(engine.paused||engine.view().dialogue)return;
-      if(movements.has(e.code)){e.preventDefault();viewportRef.current?.focus({preventScroll:true});keys.current.add(e.code);update();}
+      if(movements.has(e.code)){e.preventDefault();viewportRef.current?.focus({preventScroll:true});keys.current.add(e.code);updateKeyboard();}
       if(["Space","ShiftLeft","ShiftRight","KeyK"].includes(e.code)&&!e.repeat){e.preventDefault();engine.dodge();}
       if(e.code==="KeyE"&&!e.repeat){e.preventDefault();clear();engine.interact();}
     };
-    const up=(e:KeyboardEvent)=>{if(keys.current.delete(e.code)){e.preventDefault();update();}};
-    const blur=()=>{if(!propsRef.current.suspended)pause();else clear();};const hidden=()=>{if(document.hidden)blur();};
-    window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",blur);document.addEventListener("visibilitychange",hidden);
-    return()=>{window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",blur);document.removeEventListener("visibilitychange",hidden);clear();};
-  },[clear,pause,resume,mapOpen]);
-  const disabled=props.suspended||view.paused||!!view.dialogue||mapOpen||journalOpen;
-  const move=(e:PointerEvent<HTMLButtonElement>)=>{if(pointer.current!==e.pointerId||disabled)return;stickLastActivity.current=Date.now();if(e.type==="pointermove"&&e.pointerType==="mouse"&&e.buttons===0){clear();return;}const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,n=Math.hypot(x,y),radius=Math.min(r.width*.3,(r.width-46)/2-4),f=Math.max(1,n/radius);engineRef.current?.setInput(n<5?0:x/f/radius,n<5?0:y/f/radius);if(nubRef.current)nubRef.current.style.transform=`translate(${x/f}px,${y/f}px)`;};
-  const release=(e:PointerEvent<HTMLButtonElement>)=>{if(pointer.current!==e.pointerId)return;clear();};
+    const up=(e:KeyboardEvent)=>{if(keys.current.delete(e.code)){e.preventDefault();updateKeyboard();}};
+    const unwatchOrientation=observeControlOrientation(window.matchMedia("(orientation: landscape)"),clear);
+    const unwatch=observeGameInterruption(window,document,()=>{if(!propsRef.current.suspended)pause();else clear();});
+    window.addEventListener("keydown",down);window.addEventListener("keyup",up);
+    return()=>{unwatchOrientation();unwatch();window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);clear();};
+  },[clear,pause,resume,mapOpen,updateKeyboard]);
+  const disabled=props.suspended||view.paused||!!view.dialogue||mapOpen||journalOpen||preferences.active;
+  const move=(e:PointerEvent<HTMLButtonElement>)=>{
+    if(pointer.id!==e.pointerId||disabled)return;
+    stickLastActivity.current=Date.now();
+    if(e.type==="pointermove"&&e.pointerType==="mouse"&&e.buttons===0){stopStick();return;}
+    const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,n=Math.hypot(x,y),radius=Math.max(10,Math.min(r.width*.3,(r.width-46)/2-4)),f=Math.max(1,n/radius);
+    engineRef.current?.setInput(n<5?0:x/f/radius,n<5?0:y/f/radius);
+    if(nubRef.current)nubRef.current.style.transform=`translate(${x/f}px,${y/f}px)`;
+  };
+  useEffect(()=>{if(disabled)clear();},[disabled,clear]);
   const openMap=()=>{pause();const player=engineRef.current?.player;if(player)setMapOrigin({x:player.x,y:player.y});setJournalOpen(false);setMapOpen(true);};const closeMap=()=>{setMapOpen(false);resume();};
   const openJournal=()=>{pause();setMapOpen(false);setJournalOpen(true);};const closeJournal=()=>{setJournalOpen(false);resume();};
   return <GameModal className={`adventure-game neighborhood-game pixel-game theme-${props.theme} ${desktop?"is-desktop":""} ${ultra&&graphicsQuality==="ultra"?"is-pc-ultra":""} ${night?"is-night":""} ${props.suspended?"is-suspended":""}`} label="Прогулка по району Кнопика" hideFrameRate={disabled} onDismiss={()=>{if(propsRef.current.suspended)return;if(journalOpen)closeJournal();else if(mapOpen)closeMap();else if(view.dialogue){clear();engineRef.current?.closeDialogue();}else if(view.paused)resume();else pause();}}>
@@ -100,7 +121,8 @@ export function NeighborhoodGame(props:Props){
       {desktop&&<DesktopControlGuide aim={false}/>}
       <footer aria-hidden={disabled||undefined} inert={disabled} className="adventure-controls neighborhood-controls" aria-label="Управление Кнопиком">
         <div className="adventure-controller-row">
-          <GameMovementStick stickRef={stickRef} nubRef={nubRef} disabled={disabled} onDown={e=>{if(disabled||e.button!==0)return;if(pointer.current!==null&&pointer.current!==e.pointerId)clear();if(pointer.current!==null)return;e.preventDefault();pointer.current=e.pointerId;stickLastActivity.current=Date.now();try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* Window release guard remains active. */}move(e);}} onMove={move} onRelease={release}/>
+          <GameMovementStick stickRef={stickRef} nubRef={nubRef} disabled={disabled}
+            onDown={e=>{if(!disabled&&pointer.press(e)){e.preventDefault();move(e);}}} onMove={move} onRelease={e=>stopStick(e.pointerId)}/>
           <div className="adventure-actions">
             <button data-game-control="interact" type="button" className="street-interaction" disabled={disabled||!view.interaction||view.working} aria-label={view.interaction||"Действие · E"} onClick={()=>{clear();engineRef.current?.interact();}}><GameControlSurface/><span className="street-context" role="status">{view.working ? view.workLabel : view.interaction || "Действие · E"}</span>
             {view.working&&<progress className="neighborhood-work-progress" aria-label={view.workLabel} max="100" value={view.workProgress}/>}</button>

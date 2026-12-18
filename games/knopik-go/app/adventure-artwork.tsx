@@ -46,7 +46,7 @@ import type { KnopikAnimationState } from "./knopik-adventure-animation";
 import { KnopikAnimator } from "./knopik-adventure-animation";
 import { DungeonInteractiveProps, DungeonEffectsArtwork, DungeonEnemyEquipment } from "./dungeon-combat-art";
 import { DungeonRenderer } from "./dungeon-renderer";
-import { DungeonWindow } from "./dungeon-window";
+import { DungeonWindow, dungeonVisibleCamera, type SceneBleed } from "./dungeon-window";
 import {DungeonGpuGround} from "./dungeon-gpu-ground";
 import { DungeonEnergyArtwork,DungeonEnergyRenderer } from "./dungeon-energy-art";
 
@@ -129,6 +129,7 @@ export class AdventureRenderer {
   private cameraX = 0;
   private viewportRatio = 1.25;
   private viewportWidth=480;private viewportHeight=600;
+  private sceneBleed:SceneBleed|undefined;
   private worldHeight = 600;
   private worldWidth=480;
   private shakeX=0;private shakeY=0;
@@ -180,7 +181,18 @@ export class AdventureRenderer {
     const add=(node:Element|null,kind:typeof this.depthItems[number]['kind'],index=0)=>{if(node)this.depthItems.push({node,kind,index,y:0,order:this.depthItems.length});};
     add(this.companionNode,'companion');this.enemies.forEach((n,i)=>add(n,'enemy',i));this.chestNodes.forEach((n,i)=>add(n,'chest',i));this.propNodes.forEach((n,i)=>add(n,'prop',i));add(this.player,'player');
   }
-  resize(width: number, height: number) { if (width > 0 && height > 0) { this.viewportRatio = height / width;this.viewportWidth=width;this.viewportHeight=height; } }
+  resize(width: number, height: number) {
+    if(width<=0||height<=0)return;
+    this.viewportRatio=height/width;this.viewportWidth=width;this.viewportHeight=height;
+    this.sceneBleed=undefined;
+    const layout=this.desktop?null:this.svg.closest?.('.adventure-layout');
+    // Mobile gameplay allows the SVG to overflow its reserved center row; the
+    // overall layout, not the SVG box, clips it. Only read layout on resize.
+    if(layout?.getAttribute('data-dungeon-mobile')==='true'){
+      const outer=layout.getBoundingClientRect(),inner=this.svg.getBoundingClientRect();
+      this.sceneBleed={left:Math.max(0,inner.left-outer.left),top:Math.max(0,inner.top-outer.top),right:Math.max(0,outer.right-inner.right),bottom:Math.max(0,outer.bottom-inner.bottom)};
+    }
+  }
   private face(body: Element | null, facing: AdventureFacing) {
     if (!body) return;
     for (const direction of this.all(body,"[data-direction]")) {
@@ -207,10 +219,11 @@ export class AdventureRenderer {
     this.cameraX = snap || this.reducedMotion ? targetX : this.cameraX+(targetX-this.cameraX)*.12;
     const blast=engine.effects.pool.find(e=>e.active&&e.kind==="blast"&&e.radius>60&&e.age<.24),shake=getVisualAccessibility().cameraShake&&!this.reducedMotion&&engine.phase==="playing"&&blast?(1-blast.age/.24)*Math.min(1.6,blast.radius/90):0;
     this.shakeX=Math.sin(engine.time*28)*shake;this.shakeY=Math.cos(engine.time*34)*shake;
-    const camera={x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight},aspect=1/this.viewportRatio;
+    const camera={x:this.cameraX+this.shakeX,y:this.cameraY+this.shakeY,w:width,h:this.worldHeight};
     const cull=engine.area==="sewer";
+    const visibleCamera=cull?dungeonVisibleCamera(camera,this.viewportWidth,this.viewportHeight,this.sceneBleed):camera;
     if(cull){
-      this.actorWindow.update(camera,aspect);
+      this.actorWindow.update(visibleCamera);
       if(this.gpuLayout!==engine.levelData){this.dispose();this.gpuLayout=engine.levelData;this.gpuGround=DungeonGpuGround.create(this.svg,engine.levelData);}
       this.gpuGround?.paint(camera,this.viewportWidth,this.viewportHeight);
     }else if(this.gpuLayout)this.dispose();
@@ -314,9 +327,9 @@ export class AdventureRenderer {
     engine.barrels.forEach((barrel,i)=> { setSvgAttribute(this.one(this.svg,`[data-barrel="${i}"]`), "display", barrel.active?"inline":"none"); const blast=this.one(this.svg,`[data-explosion="${i}"]`); setSvgAttribute(blast, "display", barrel.explosion>0?"inline":"none"); setSvgAttribute(blast, "opacity", String(barrel.explosion/.45)); });
     setSvgAttribute(this.one(this.svg,"[data-door-opening]"), "display", engine.tutorialOpened ? "inline" : "none");
     this.pcFx.paint(engine,this.reducedMotion);
-    this.eventLights.paint(engine,aimAngle,this.reducedMotion,camera,aspect);
+    this.eventLights.paint(engine,aimAngle,this.reducedMotion,visibleCamera);
     if(this.actorLight.enabled)this.actorLight.paintAdventure(engine,aimAngle,this.reducedMotion,companion);
-    if(this.air.enabled)this.air.paint(engine.time,{x:this.cameraX,y:this.cameraY,w:width,h:this.worldHeight},this.reducedMotion);
-    this.dungeon.paint(engine,camera,aimAngle,aspect);
+    if(this.air.enabled)this.air.paint(engine.time,cull?visibleCamera:{x:this.cameraX,y:this.cameraY,w:width,h:this.worldHeight},this.reducedMotion);
+    this.dungeon.paint(engine,camera,aimAngle,visibleCamera);
   }
 }

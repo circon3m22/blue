@@ -12,3 +12,45 @@
 @media (hover:none) and (pointer:coarse){
  :is(.go-settings-sheet,.arcade-library,.neighborhood-card,.adventure-card) button:not([data-game-control]){touch-action:manipulation}
 }
+
+/* Keep touch controls inside iOS home/cutout insets without blocking menu
+   scrolling, browser zoom or system gestures over the whole game. */
+@media (hover:none) and (pointer:coarse){
+ .adventure-game:not(.is-desktop) .adventure-layout.is-apartment>.adventure-controls{
+  padding-bottom:calc(10px + env(safe-area-inset-bottom));
+ }
+ .adventure-game:not(.is-desktop) .adventure-controls [data-game-control="stick"],
+ .adventure-game:not(.is-desktop) .adventure-controls [data-game-control="attack"],
+ .adventure-game:not(.is-desktop) .coop-controls [data-game-control="interact"]{
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ }
+ .adventure-game:not(.is-desktop,.coop-game) .adventure-layout .adventure-controller-row{grid-template-rows:minmax(44px,auto) auto}
+ .adventure-game:not(.is-desktop) .adventure-layout :is(.adventure-interact,.street-interaction){height:auto;min-height:44px}
+ /* The existing racks may wrap, but every weapon and supply stays tappable. */
+ .adventure-game:not(.is-desktop) .adventure-viewport>.adventure-toolbelt .dungeon-weapon-strip>button,
+ .adventure-game:not(.is-desktop) .adventure-viewport>.adventure-toolbelt :is(.adventure-supply,.adventure-energy){
+  flex-basis:44px;width:44px;min-width:44px;max-width:44px;
+ }
+ .adventure-game:not(.is-desktop) .coop-weapons>button{width:44px;height:44px}
+}
+@media (orientation:landscape) and (max-height:500px) and (hover:none) and (pointer:coarse){
+ /* One console row leaves the playfield tall enough on a short, wide phone. */
+ .adventure-game:not(.is-desktop,.coop-game) .adventure-layout>.adventure-controls{
+  padding:4px max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ }
+ .adventure-game:not(.is-desktop,.coop-game) .adventure-layout .adventure-controller-row{
+  flex:0 1 auto;width:min(100%,520px);max-width:520px;gap:8px;
+  grid-template-columns:clamp(72px,16vw,100px) minmax(110px,1fr) minmax(136px,1.25fr);
+  grid-template-rows:clamp(64px,18dvh,84px);
+ }
+ .adventure-game:not(.is-desktop,.coop-game) .adventure-layout .adventure-stick-wrap{grid-column:1;grid-row:1}
+ .adventure-game:not(.is-desktop,.coop-game) .adventure-layout :is(.adventure-interact,.street-interaction){grid-column:2;grid-row:1;place-self:center stretch}
+ .adventure-game:not(.is-desktop,.coop-game) .adventure-layout :is(.adventure-combat-buttons,.adventure-finish){grid-column:3;grid-row:1}
+ .adventure-game:not(.is-desktop,.coop-game) .adventure-layout :is(.adventure-dodge,.adventure-attack,.adventure-finish){height:100%;min-height:44px;aspect-ratio:auto}
+ .adventure-game:not(.is-desktop,.coop-game) .adventure-viewport>.adventure-toolbelt{
+  left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+ }
+ .adventure-game.coop-game:not(.is-desktop) .coop-layout>.coop-controls{
+  padding:6px max(7px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) 7px;
+ }
+}

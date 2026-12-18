@@ -29,3 +29,43 @@ test('room detection tracks both axes and supports returning to earlier rooms; p
  const s=e.levelData.solids[0];assert.ok(e.canStand(s.x-13+1e-12,s.y+15));assert.equal(e.canStand(s.x-12,s.y+15),false);
  for(const value of [NaN,Infinity,-Infinity])assert.equal(e.canStand(value,200),false);
 });
+
+test('all entrances to a story-locked room block the player until the full objective prefix is complete',()=>{
+ const broken=[];
+ for(const level of ADVENTURE_LEVELS){
+  const objective=level.gates.find(gate=>gate.objective!==undefined)?.objective;
+  if(objective===undefined)continue;
+  const e=dungeonGame(level.id);
+  // Combat clearance and objective locks are independent. Isolate the latter.
+  e.cleared.fill(true);
+  for(const [index,gate] of level.gates.entries()){
+   if(gate.from!==level.exit.room&&gate.to!==level.exit.room)continue;
+   const x=gate.x+gate.w/2,y=gate.y+gate.h/2,label=`${level.id}: ${gate.from} → ${gate.to}`;
+   for(let task=0;task<=objective;task++){
+    if(e.gateOpen(index)||e.canStand(x,y))broken.push(`${label} before task ${task}`);
+    e.dungeon.tasks[task].done=true;
+   }
+   assert.equal(e.gateOpen(index),true,label);
+   assert.equal(e.canStand(x,y),true,label);
+   for(let task=0;task<=objective;task++)e.dungeon.tasks[task].done=false;
+  }
+ }
+ assert.deepEqual(broken,[]);
+});
+
+test('campaign barrel silhouettes do not overlap stone cover or other tactical objects',()=>{
+ const intersect=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+ const sprite=b=>({x:b.x-16,y:b.y-22,w:34,h:38});
+ for(const level of ADVENTURE_LEVELS){
+  const found=level.barrels.flatMap((p,index)=>{
+   const bounds=sprite(p);
+   return level.solids.filter(s=>intersect(bounds,s)).map(s=>[index,s.kind]);
+  });
+  assert.deepEqual(found,[],level.name);
+  for(const [index,b] of level.barrels.entries()){
+   const bounds=sprite(b),room=level.rooms[b.room];
+   assert.ok(bounds.x>=room.x&&bounds.x+bounds.w<=room.x+room.w&&bounds.y>=room.y&&bounds.y+bounds.h<=room.y+room.h);
+   for(const other of level.barrels.slice(index+1))assert.equal(intersect(bounds,sprite(other)),false,level.name);
+  }
+ }
+});

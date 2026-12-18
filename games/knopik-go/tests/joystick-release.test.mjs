@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {observeJoystickRelease} from "../app/joystick-release.ts";
+import {HeldGamePointer,observeControlOrientation,observeGameInterruption,observeJoystickRelease} from "../app/joystick-release.ts";
 test("pointer released outside joystick resets motion; unrelated secondary fingers do not",()=>{
  const win=new EventTarget();let id=41,releases=0;
  const off=observeJoystickRelease(win,()=>id,()=>{id=null;releases++;});
@@ -19,4 +19,57 @@ test("Safari touchend/touchcancel fallback clears a missing pointerup and preser
  assert.equal(count,1);
  id=74;win.dispatchEvent(Object.assign(new Event("touchcancel"),{touches:[]}));
  assert.equal(count,2);off();
+});
+
+test("each held game control owns only its initiating finger",()=>{
+ const held=new HeldGamePointer(),captures=new Set();
+ const target={setPointerCapture:id=>captures.add(id),hasPointerCapture:id=>captures.has(id),releasePointerCapture:id=>captures.delete(id)};
+ const event=(pointerId,isPrimary,pointerType="touch",button=0)=>({button,pointerId,pointerType,isPrimary,currentTarget:target});
+ assert.equal(held.press(event(21,false)),true,"attack can be the second finger");
+ assert.equal(held.press(event(22,false)),false,"a third finger cannot replace a live hold");
+ assert.equal(held.press(event(1,true,"mouse")),false,"mouse press does not take over a touch");
+ assert.equal(held.release(22),false);
+ assert.equal(held.id,21);
+ assert.equal(held.captured,true);
+ assert.equal(held.release(21),true);
+ assert.equal(held.id,null);
+ assert.equal(captures.size,0);
+ assert.equal(held.press(event(23,true,"touch",2)),false);
+ assert.equal(held.press(event(23,true)),true);
+ assert.equal(held.press(event(24,true)),true,"new primary pointer can recover a stranded in-game pointer");
+ assert.deepEqual([...captures],[24]);
+});
+
+test("cancel or lost capture outside a hold releases its own pointer only; touch fallback leaves mouse held",()=>{
+ const win=new EventTarget();
+ let id=9,touch=false;
+ const off=observeJoystickRelease(win,()=>id,()=>{id=null;},()=>touch);
+ win.dispatchEvent(Object.assign(new Event("touchcancel"),{touches:[]}));assert.equal(id,9);
+ win.dispatchEvent(Object.assign(new Event("lostpointercapture"),{pointerId:8}));assert.equal(id,9);
+ win.dispatchEvent(Object.assign(new Event("lostpointercapture"),{pointerId:9}));assert.equal(id,null);
+ id=10;touch=true;win.dispatchEvent(Object.assign(new Event("touchcancel"),{touches:[]}));assert.equal(id,null);
+ off();
+});
+
+test("interruptions pause independently of play/pause toggles and ignore return to the page",()=>{
+ const win=new EventTarget(),doc=Object.assign(new EventTarget(),{hidden:false});
+ let paused=true,pauses=0;
+ const stop=observeGameInterruption(win,doc,()=>{paused=true;pauses++;});
+ win.dispatchEvent(new Event("blur"));
+ doc.hidden=true;doc.dispatchEvent(new Event("visibilitychange"));
+ assert.equal(paused,true);assert.equal(pauses,2);
+ doc.hidden=false;doc.dispatchEvent(new Event("visibilitychange"));
+ assert.equal(pauses,2);
+ win.dispatchEvent(new Event("pagehide"));
+ assert.equal(pauses,3);
+ stop();win.dispatchEvent(new Event("blur"));assert.equal(pauses,3);
+});
+
+test("an orientation change clears active controls, and unmount removes its listener",()=>{
+ const media=new EventTarget();
+ let clears=0;
+ const stop=observeControlOrientation(media,()=>clears++);
+ media.dispatchEvent(new Event("resize"));assert.equal(clears,0);
+ media.dispatchEvent(new Event("change"));assert.equal(clears,1);
+ stop();media.dispatchEvent(new Event("change"));assert.equal(clears,1);
 });

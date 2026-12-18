@@ -13,6 +13,7 @@ export class DungeonRenderer{
   private poolVisibility=new SvgPoolVisibility();
   private roomDetails:{node:Element;room:number}[]=[];
   private detailRoom=-1;
+  private detailLayout:AdventureEngine['levelData']|null=null;
   private window=new DungeonWindow();
   private floors:Element[];
   private roomWalls:Element[];
@@ -45,8 +46,19 @@ export class DungeonRenderer{
     this.ingredients=all(svg,"[data-dungeon-ingredient]");
     this.exitPointer=svg.querySelector("[data-exit-pointer]");this.exitPointerShape=svg.querySelector("[data-exit-pointer-shape]");
   }
-  paint(engine:AdventureEngine,camera:CameraRect,sharedAim?:number,aspect=camera.w/camera.h){
-    if(engine.area==="sewer"&&this.detailRoom!==engine.room){this.detailRoom=engine.room;const visible=new Set([engine.room]);for(const gate of engine.levelData.gates){if(gate.from===engine.room)visible.add(gate.to);if(gate.to===engine.room)visible.add(gate.from);}for(const detail of this.roomDetails)show(detail.node,visible.has(detail.room));}
+  paint(engine:AdventureEngine,camera:CameraRect,sharedAim?:number,visibleCamera=camera){
+    const windowChanged=engine.area==="sewer"&&this.window.update(visibleCamera);
+    const layoutChanged=this.detailLayout!==engine.levelData;
+    if(engine.area==="sewer"&&(windowChanged||layoutChanged||this.detailRoom!==engine.room)){
+      this.detailRoom=engine.room;this.detailLayout=engine.levelData;
+      // Preserve source lights reaching adjacent passages, but keep detail
+      // visible in every room that the camera can actually see, even if it is
+      // not connected to the active room by a single door.
+      const visible=new Set([engine.room]);
+      for(const gate of engine.levelData.gates){if(gate.from===engine.room)visible.add(gate.to);if(gate.to===engine.room)visible.add(gate.from);}
+      engine.levelData.rooms.forEach((rect,i)=>{if(this.window.intersects(rect))visible.add(i);});
+      for(const detail of this.roomDetails)show(detail.node,visible.has(detail.room));
+    }
     const minimal=getVisualProfile().detail===0;
     this.energy.paint(engine);
     set(this.svg,"data-game-phase",engine.phase);
@@ -70,7 +82,7 @@ export class DungeonRenderer{
     if(runtime){
       const level=engine.levelData;
       // Only presentation is culled. Physics, task state and timers stay live.
-      if(this.window.update(camera,aspect)){
+      if(windowChanged||layoutChanged){
         this.floors.forEach((node,i)=>this.poolVisibility.set(node,!!level.floors[i]&&this.window.intersects(level.floors[i])));
         this.roomWalls.forEach((node,i)=>{const r=level.rooms[i];this.poolVisibility.set(node,!!r&&this.window.intersects({x:r.x-16,y:r.y-32,w:r.w+32,h:r.h+48}));});
         this.passageWalls.forEach((node,i)=>{const r=level.floors[level.rooms.length+i];this.poolVisibility.set(node,!!r&&this.window.intersects({x:r.x-10,y:r.y-10,w:r.w+20,h:r.h+20}));});
@@ -116,7 +128,7 @@ export class DungeonRenderer{
       this.covers.forEach((n,i)=>this.poolVisibility.set(n,this.coverVisible[i]&&!runtime.destroyed[i]));
       this.kits.forEach((n,i)=>this.poolVisibility.set(n,runtime.medkits[i]));
       this.currents.forEach((n,i)=>{const c=level.currents[i];this.poolVisibility.set(n,this.currentVisible[i]&&(c.disabledBy===undefined||!runtime.tasks[c.disabledBy].done));});
-      show(this.exitReady,finished);show(this.goals,engine.area==="sewer");const goal=engine.dungeonGoal;set(this.goals,"transform",`translate(${goal.x} ${projectAdventureY(goal.y)})`);
+      show(this.exitReady,finished);show(this.goals,engine.area==="sewer"&&!finished);const goal=engine.dungeonGoal;set(this.goals,"transform",`translate(${goal.x} ${projectAdventureY(goal.y)})`);
     }else show(this.goals,false);
     show(this.exitPointer,finished&&engine.phase==="playing");
     if(finished){const pose=exitPointerPose(camera,engine.player,dungeonExitTarget(engine));set(this.exitPointer,"transform",`translate(${pose.x.toFixed(2)} ${pose.y.toFixed(2)})`);set(this.exitPointerShape,"transform",`rotate(${pose.angle.toFixed(2)})`);set(this.exitLabel,"y",pose.y>camera.y+camera.h-150?"-39":"42");}

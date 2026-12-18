@@ -32,3 +32,12 @@ test("weapon group is left and buff group right; bottom joystick and attack rest
  assert.ok(!compact.includes(".adventure-game .adventure-layout .adventure-controller-row{"),"do not shrink old joystick row in the last imported sheet");
  assert.ok(!compact.includes(".adventure-game .adventure-layout .adventure-controls{"),"do not shrink old footer panel");
 });
+
+test("a ready lift exposes only the finish action while E remains a shortcut",async()=>{
+ const s=await read("adventure-game.tsx");
+ const footer=s.slice(s.indexOf('<footer aria-hidden='));
+ assert.match(footer,/\{!view\.canFinish&&<button data-game-control="interact"/);
+ assert.match(footer,/\{view\.canFinish\s*\?\s*<button data-game-control="finish"/);
+ assert.equal(footer.match(/data-game-control="finish"/g)?.length,1);
+ assert.match(s,/event\.code === "KeyE"[^\n]*engine\.interact\(\)/);
+});

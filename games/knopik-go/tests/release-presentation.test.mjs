@@ -52,7 +52,8 @@ test('the revised square and portrait covers contain integer pixel contours with
   assert.doesNotMatch(svg,/<(?:linearGradient|radialGradient|filter|image|circle|ellipse)\b/);
   const contours=[...svg.matchAll(/\bd="([^"]+)"/g)];assert.ok(contours.length>50);
   for(const [,d]of contours)assert.match(d,/^[MmHhVvZz\d\s,-]+$/,'every outline stays on the integer pixel grid');
-  const [year,month,day]=GAME_RELEASES[0].date.split('-');assert.ok(svg.includes(`${day}.${month}.${year.slice(-2)}`));
+  const artworkRelease=GAME_RELEASES.find(({version})=>version===GAME_PRESENTATION.introducedIn);assert.ok(artworkRelease?.date,'the release that introduced the artwork has a date');
+  const [year,month,day]=artworkRelease.date.split('-');assert.ok(svg.includes(`${day}.${month}.${year.slice(-2)}`));
  }
  assert.match(read('public'+GAME_PRESENTATION.portraitArtwork),/viewBox="0 0 360 640"/);
 });

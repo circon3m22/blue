@@ -12,7 +12,8 @@ export class AdventureCooldownPainter {
       this.nodes.set(button, cached);
     }
     const progress = Math.round(Math.max(0, Math.min(1, duration > 0 ? 1 - remaining / duration : 1)) * 1000);
-    const seconds = Math.ceil(Math.max(0, remaining - 1e-8));
+    // The engine rejects an attack for every positive remainder, even rounding noise.
+    const seconds = remaining > 0 ? Math.max(1, Math.ceil(remaining - 1e-8)) : 0;
     if (progress !== cached.progress) {
       if (cached.fill) cached.fill.style.transform = `scaleY(${progress / 1000})`;
       cached.progress = progress;

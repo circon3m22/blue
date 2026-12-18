@@ -2,7 +2,8 @@
 import {useArcadeQuote} from "./arcade-economy-context";
 import {ignoreGameKey} from './game-input-guard';
 import {getVisualFpsLimit} from "./graphics-quality";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { observeJoystickRelease } from "./joystick-release";
 import { BrainrotEngine, memeReward, type BrainrotSound } from "./brainrot-engine";
 import { BrainrotScene, BrainrotCharacter } from "./brainrot-artwork";
 import { DRINK_GAMES, type BrainrotKind } from "./drink-game-engine";
@@ -28,6 +29,15 @@ export function BrainrotGame(props: Props) {
   const [actualReward,setActualReward]=useState<number|null>(null);
   const [bet,setBet]=useState(0),[lockedBet,setLockedBet]=useState(0);
   const propsRef = useRef(props), settled = useRef(false), pressed = useRef(new Set<string>()), pointer = useRef<number | null>(null);
+  const playfieldRef=useRef<HTMLDivElement>(null);
+  const releaseSteering=useCallback((owner?:number)=>{
+    const id=pointer.current;
+    if(id===null||(owner!==undefined&&owner!==id))return;
+    pointer.current=null;
+    const playfield=playfieldRef.current;
+    if(playfield?.hasPointerCapture(id)){try{playfield.releasePointerCapture(id);}catch{/* Capture already lost. */}}
+  },[]);
+  const clearInput=useCallback(()=>{pressed.current.clear();releaseSteering();},[releaseSteering]);
   const guide = GUIDE[props.kind], drink = DRINK_GAMES[props.kind];
   useEffect(() => { propsRef.current = props; }, [props]);
   useEffect(() => {
@@ -64,24 +74,30 @@ export function BrainrotGame(props: Props) {
     frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame);
   }, [engine, state.phase]);
   useEffect(() => {
-    const pause = () => { pressed.current.clear(); pointer.current = null; if (document.hidden && engine.pause()) publishRef.current(); };
+    const pause = () => { clearInput(); if (engine.pause()) publishRef.current(); };
+    const visibility = () => { if(document.hidden)pause(); };
+    const unwatch=observeJoystickRelease(window,()=>pointer.current,releaseSteering);
     const down = (event: KeyboardEvent) => {
       if (engine.phase !== "playing"||ignoreGameKey(event)) return;
       const key = ({KeyA:"a",KeyD:"d",KeyP:"p",Digit1:"1",Digit2:"2",Digit3:"3",Numpad1:"1",Numpad2:"2",Numpad3:"3"} as Record<string,string>)[event.code]??(event.key.length === 1 ? event.key.toLowerCase() : event.key);
       if (["ArrowLeft","ArrowRight","a","d"].includes(key) && engine.kind !== "ballerina") { event.preventDefault(); pressed.current.add(key); }
       else if (["1","2","3"].includes(key) && engine.kind === "ballerina" && !event.repeat) { event.preventDefault(); engine.action(Number(key) - 1); publishRef.current(); }
-      else if (key === "p" && !event.repeat) { event.preventDefault(); engine.pause(); pressed.current.clear(); publishRef.current(); }
+      else if (key === "p" && !event.repeat) { event.preventDefault(); pause(); }
       else if (event.code === "Space" && !(event.target instanceof HTMLButtonElement) && !event.repeat && engine.kind !== "ballerina") { event.preventDefault(); engine.action(); publishRef.current(); }
     };
     const up = (event: KeyboardEvent) => {pressed.current.delete(({KeyA:"a",KeyD:"d"} as Record<string,string>)[event.code]??(event.key.length === 1 ? event.key.toLowerCase() : event.key));if(engine.kind==="ballerina"&&/^(?:Digit|Numpad)[1-3]$/.test(event.code)){engine.release(Number(event.code.at(-1))-1);publishRef.current();}};
-    const blur = () => { pressed.current.clear(); if (engine.pause()) publishRef.current(); };
-    document.addEventListener("visibilitychange", pause); window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", blur);
-    return () => { document.removeEventListener("visibilitychange", pause); window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", blur); };
-  }, [engine]);
+    document.addEventListener("visibilitychange",visibility);window.addEventListener("keydown",down);window.addEventListener("keyup",up);
+    window.addEventListener("blur",pause);window.addEventListener("pagehide",pause);
+    return ()=>{
+      unwatch();clearInput();document.removeEventListener("visibilitychange",visibility);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);
+      window.removeEventListener("blur",pause);window.removeEventListener("pagehide",pause);
+    };
+  },[engine,clearInput,releaseSteering]);
   const start = () => {const selected=resolveSkillWager(props.balance??0,bet,!!props.canChooseBet);if (engine.phase === "ready" && props.onStart(selected)) { setLockedBet(selected); engine.start(); publish(); } };
   const close = () => { if (engine.phase === "ready" || engine.phase === "result") props.onClose(); else { engine.finish(); publish(); } };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (pointer.current !== event.pointerId || engine.phase !== "playing" || engine.kind === "ballerina") return;
+    if(event.type==="pointermove"&&event.pointerType==="mouse"&&event.buttons===0){releaseSteering(event.pointerId);return;}
     const svg = event.currentTarget.querySelector("svg");
     const rect = svg?.getBoundingClientRect();
     if (!rect) return;
@@ -97,7 +113,7 @@ export function BrainrotGame(props: Props) {
     <div className="brainrot-cabinet">
       <header className="brainrot-heading"><PotionArtwork kind={props.kind} /><div><small>{drink.name} / KNOPIK ARCADE</small><h2>{guide.title}</h2></div><button type="button" aria-label={ready || result ? "К напиткам" : "Завершить игру"} onClick={close}>×</button></header>
       <div className="brainrot-readout"><span>{ready ? "Рекорд" : "Добыча"}<strong>{ready ? `${props.best}/1000` : `${(actualReward??quote(reward+skillWagerPayout(lockedBet,state.score,1000),lockedBet)).toLocaleString("ru-RU")} KC`}</strong></span><span>{ready ? "Бутылка" : "Жизни"}<strong>{ready ? `${drink.price.toLocaleString("ru-RU")} KC` : "♥".repeat(state.lives) + "♡".repeat(3 - state.lives)}</strong></span><span>{ready ? "Максимум" : "Время"}<strong>{ready ? drink.maximumReward.toLocaleString("ru-RU") : `${Math.ceil(state.remaining)}с`}</strong></span></div>
-      <div className="brainrot-playfield" role="group" aria-label={props.kind === "ballerina" ? "Три дорожки ритма. Клавиши 1, 2 и 3" : "Игровое поле. Веди пальцем или используй стрелки влево и вправо"} onPointerDown={event => { if (state.phase !== "playing" || engine.kind === "ballerina" || event.button !== 0 || pointer.current !== null) return; pointer.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); move(event); }} onPointerMove={move} onPointerUp={event => { if (pointer.current === event.pointerId) pointer.current = null; }} onPointerCancel={() => { pointer.current = null; }}>
+      <div ref={playfieldRef} className="brainrot-playfield" role="group" aria-label={props.kind === "ballerina" ? "Три дорожки ритма. Клавиши 1, 2 и 3" : "Игровое поле. Веди пальцем или используй стрелки влево и вправо"} onPointerDown={event => { if (state.phase !== "playing" || engine.kind === "ballerina" || event.button !== 0 || pointer.current !== null) return; pointer.current = event.pointerId; try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* The window observes release even if capture fails. */} move(event); }} onPointerMove={move} onPointerUp={event=>releaseSteering(event.pointerId)} onPointerCancel={event=>releaseSteering(event.pointerId)} onLostPointerCapture={event=>releaseSteering(event.pointerId)}>
         <BrainrotScene kind={props.kind} state={state} reduced={reduced} />
         {ready && <div className="brainrot-intro"><span className="brainrot-ticket">BRAINROT ARCADE</span><svg viewBox="0 0 64 64" shapeRendering="crispEdges" aria-hidden="true"><BrainrotCharacter kind={props.kind} /></svg><h3>{drink.name}</h3><p>{guide.lead}</p><b>{guide.duration}</b></div>}
         {paused && <div className="brainrot-overlay"><h3>ПАУЗА</h3><p>Время сохранено</p><button type="button" onClick={() => { engine.resume(); publish(); }}>ПРОДОЛЖИТЬ</button></div>}
@@ -111,7 +127,7 @@ export function BrainrotGame(props: Props) {
         <p role="status">{ready ? guide.controls : paused ? "Продолжи, когда будешь готов" : result ? "Одна бутылка — одна игра" : state.combo >= 3 ? `КОМБО ×${state.combo}` : props.kind === "ballerina" ? "Длинный хвост — держи клавишу до конца" : props.kind === "tralalero" ? "Мины перепрыгивай · медуз обходи" : props.kind === "verity" ? "Отбивай шар · глитч спасает от лазера" : "Броня — два попадания · обходи выстрелы"}</p>
         {ready || result ? <button type="button" className="brainrot-primary" onClick={ready ? start : props.onClose}>{ready ? "ИГРАТЬ" : "К НАПИТКАМ"}</button> : <div className={`brainrot-controls ${props.kind === "ballerina" ? "is-rhythm" : ""}`}>
           {props.kind === "ballerina" ? [hitButton(0,"Левая дорожка"),hitButton(1,"Средняя дорожка"),hitButton(2,"Правая дорожка")] : <button type="button" className="brainrot-primary" disabled={state.phase !== "playing" || state.time < 2 || state.cooldown > 0} onPointerDown={event => { if (event.button === 0) { event.preventDefault(); input(); } }} onClick={event => { if (event.detail === 0) input(); }}>{state.cooldown > 0 && (props.kind === "tralalero" || props.kind === "verity") ? `${guide.action} · ${state.cooldown.toFixed(1)}с` : props.kind === "bombardiro" && state.cooldown > .3 ? "ОХЛАЖДЕНИЕ" : guide.action}</button>}
-          <button type="button" className="brainrot-pause" aria-label={paused ? "Продолжить" : "Пауза"} onClick={() => { pressed.current.clear(); if (paused) engine.resume(); else engine.pause(); publish(); }}>{paused ? "▶" : "Ⅱ"}</button>
+          <button type="button" className="brainrot-pause" aria-label={paused ? "Продолжить" : "Пауза"} onClick={() => { clearInput(); if (paused) engine.resume(); else engine.pause(); publish(); }}>{paused ? "▶" : "Ⅱ"}</button>
         </div>}
       </footer>
     </div>

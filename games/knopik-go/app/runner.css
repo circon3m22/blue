@@ -1,6 +1,6 @@
 /* Full-screen arcade using the same SVG art through a cached canvas scene. */
 .pixel-game .runner-game { display: grid; place-items: center; padding: 0; overflow: hidden; background: #23283b; color: #fff1d1; touch-action: none; overscroll-behavior: none; }
-.runner-viewport { position: relative; width: min(100%, 580px); height: 100%; overflow: hidden; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; }
+.runner-viewport { --runner-hud-top: max(10px, env(safe-area-inset-top)); position: relative; width: min(100%, 580px); height: 100%; overflow: hidden; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; }
 .runner-host { display: contents; }
 .game-frame-rate { position: fixed; z-index: 100; left: 50%; translate: -50% 0; bottom: max(3px, calc(env(safe-area-inset-bottom) + 2px)); padding: 2px 5px; color: #d4efdb; background: #203047b3; font-family: "Knopik Pixel", monospace; font-size: 11px; font-weight: 400; line-height: 1; text-align: center; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
 .runner-scene { position: absolute; inset: 0; width: 100%; height: 100%; contain: strict; }
@@ -11,7 +11,7 @@
 .pixel-game[data-runner-open="true"] > :is(.theme-decor, .ultra-fire, .game-motion-layer) *,
 .pixel-game[data-runner-open="true"] > :is(.theme-decor, .ultra-fire, .game-motion-layer) *::before,
 .pixel-game[data-runner-open="true"] > :is(.theme-decor, .ultra-fire, .game-motion-layer) *::after { animation-play-state: paused !important; }
-.runner-hud { position: absolute; z-index: 5; inset: max(10px, env(safe-area-inset-top)) 10px auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px; align-items: start; gap: 6px; color: #fff1d1; pointer-events: none; font-family: inherit; }
+.runner-hud { position: absolute; z-index: 5; inset: var(--runner-hud-top) 10px auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 48px; align-items: start; gap: 6px; color: #fff1d1; pointer-events: none; font-family: inherit; }
 .runner-hud-card { min-width: 0; height: 48px; box-sizing: border-box; display: grid; align-content: center; gap: 3px; padding: 4px 7px; border: 2px solid #c9b38d; background: #263044f5; box-shadow: inset 0 2px 0 #58627b, inset 0 -2px 0 #141e31, 2px 2px 0 #182134; }
 .runner-hud-value { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .runner-hud-value > svg { width: 16px; height: 19px; flex: 0 0 auto; color: #a5d5d4; }
@@ -34,7 +34,7 @@
 .runner-pause:disabled { opacity: .45; }
 .runner-start-screen { position: absolute; z-index: 6; inset: 0 20px; color: #fff1d1; text-align: center; text-shadow: 3px 3px 0 #4d4055; pointer-events: none; }
 .runner-start-screen > small, .runner-overlay > small { font-size: 17px; letter-spacing: 1px; font-weight: 400; }
-.runner-start-screen h2 { position: absolute; inset-inline: 0; top: 15%; margin: 0; font-size: clamp(28px, 8vw, 45px); line-height: .9; font-weight: 400; color: #fff1d1; }
+.runner-start-screen h2 { position: absolute; inset-inline: 0; top: max(15%, calc(var(--runner-hud-top) + 56px)); margin: 0; font-size: clamp(28px, 8vw, 45px); line-height: .9; font-weight: 400; color: #fff1d1; }
 .runner-start-screen h2 em { display: block; color: #ffdb83; font-size: 1.7em; font-style: normal; text-shadow: 4px 4px 0 #875265, 7px 7px 0 #42374e; }
 .runner-start-screen > p { margin: 12px 0 8px; font-size: 21px; }
 .runner-start-footer { position: absolute; bottom: max(26px, calc(env(safe-area-inset-bottom) + 16px)); inset-inline: 0; display: grid; justify-items: center; gap: 8px; }
@@ -65,7 +65,7 @@
 @keyframes runner-sahur-call { 0%,23% { opacity: 0; translate: -15px 0; } 30%,48% { opacity: 1; translate: 0; } 60%,100% { opacity: 0; translate: 0 8px; } }
 @keyframes runner-balcony-breathe { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
 @media (prefers-reduced-motion: no-preference) { .runner-ready [data-runner-pose] { animation: runner-balcony-breathe 2.8s steps(8,end) infinite; } }
-@media (max-height: 650px) { .runner-start-screen h2 { top: 14%; font-size: 28px; } .runner-start-screen h2 em { font-size: 1.45em; } .runner-howto { margin-top: 4px; font-size: 14px; } }
+@media (max-height: 650px) { .runner-start-screen h2 { top: max(14%, calc(var(--runner-hud-top) + 56px)); font-size: 28px; } .runner-start-screen h2 em { font-size: 1.45em; } .runner-howto { margin-top: 4px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .runner-district { animation: none; opacity: 1; } .runner-sahur-call { animation: none; opacity: 1; } }
 
 /* Case inventory is now a shop department, with art contained in each shelf row. */

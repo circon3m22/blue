@@ -13,7 +13,9 @@ export class FramePaintLimiter {
   if(this.limit!==cap){this.next=0;this.limit=cap;}
   const step=1000/cap;
   if(this.next!==0&&now+1<this.next)return false;
-  this.next=this.next===0||now-this.next>step*3?now+step:this.next+step;
+  // A missed display slot is gone; painting it late would create a burst
+  // of back-to-back heavy frames immediately after a stall.
+  this.next=this.next===0||now>=this.next+step?now+step:this.next+step;
   return true;
  }
 }

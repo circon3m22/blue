@@ -1,6 +1,7 @@
 import {dungeonRandom} from "./dungeon-generation.ts";
 import {expeditionPlan} from "./expedition-campaign.ts";
 import {HUNTER_PLANS} from './hunter-campaign.ts';
+import {adventureChestPositions} from "./adventure-loot.ts";
 export type LevelRect = { x:number;y:number;w:number;h:number };
 export type LevelCover = LevelRect & { kind:"pillar"|"rubble"|"pipe"|"tank"|"crate"|"barricade"|"breakwater"|"machine";breakable?:boolean };
 export type AdventureWeapon = "fist"|"sabre"|"pistol"|"shotgun"|"launcher"|"arc"|"crossbow"|"rifle";
@@ -81,7 +82,9 @@ export function buildDungeonPlan(plan:DungeonPlan,index:number):AdventureLevel{
     const corridor=horizontal?{x:Math.min(ca.x,cb.x),y:ca.y-80,w:Math.abs(ca.x-cb.x),h:160}:{x:ca.x-80,y:Math.min(ca.y,cb.y),w:160,h:Math.abs(ca.y-cb.y)};
     floors.push(corridor);
     const middle=horizontal?(ca.x<cb.x?(a.x+a.w+b.x)/2:(b.x+b.w+a.x)/2):(ca.y<cb.y?(a.y+a.h+b.y)/2:(b.y+b.h+a.y)/2);
-    gates.push({...horizontal?{x:middle-6,y:ca.y-80,w:12,h:160}:{x:ca.x-80,y:middle-6,w:160,h:12},from,to,axis:horizontal?"x":"y",objective:to===plan.exit?plan.lock:undefined});
+    // Corridors are bidirectional: a reverse-authored shortcut must enforce the same room lock.
+    const objective=from===plan.exit||to===plan.exit?plan.lock:undefined;
+    gates.push({...horizontal?{x:middle-6,y:ca.y-80,w:12,h:160}:{x:ca.x-80,y:middle-6,w:160,h:12},from,to,axis:horizontal?"x":"y",objective});
   }
   rooms.forEach((r,i)=>{
     const add=(kind:LevelCover["kind"],x:number,y:number,w:number,h:number,breakable=false)=>solids.push({kind,x:r.x+x,y:r.y+y,w,h,breakable});
@@ -132,7 +135,28 @@ export function buildDungeonPlan(plan:DungeonPlan,index:number):AdventureLevel{
   const exitRoom=rooms[plan.exit];const medRoom=plan.grid.length>3?2:1;
   return {id,zone,stage,name:plan.name,feature:plan.boss?"Босс зоны · боковые задачи":`${rooms.length} залов · ${tasks.length} ${tasks.length===1?"задача":"задачи"}`,intro:plan.intro,mechanic:(["sewer","steam","barrels","current","boss","sewer","boss"] as const)[zone-1],rooms,roomNames:plan.rooms,solids,gates,floors,enemies,jets,barrels,currents,hazards,tasks,spawn:{x:centers[0].x,y:rooms[0].y+rooms[0].h-64},exit:{x:centers[plan.exit].x,y:exitRoom.y+exitRoom.h-78,room:plan.exit},medkits:[{x:rooms[medRoom].x+68,y:rooms[medRoom].y+rooms[medRoom].h-137,room:medRoom},...(id===1?[{x:rooms[3].x+70,y:rooms[3].y+rooms[3].h-137,room:3}]:[])],height:Math.max(...rooms.map(r=>r.y+r.h))+80,bounds:{x:Math.min(...rooms.map(r=>r.x))-48,w:Math.max(...rooms.map(r=>r.x+r.w))-Math.min(...rooms.map(r=>r.x))+96},palette:z.palette};
 }
-export const ADVENTURE_LEVELS:readonly AdventureLevel[]=[...PLANS,...HUNTER_PLANS].map(expeditionPlan).map(buildDungeonPlan);
+/** Fit the authored barrel silhouette, including its shadow, around stone cover.
+ * Generated Abyss/Arcade layouts are intentionally not changed by the campaign dressing. */
+function fitCampaignBarrels(level:AdventureLevel):AdventureLevel{
+  const touching=(x:number,y:number,r:LevelRect,pad=0)=>x+18>r.x-pad&&x-16<r.x+r.w+pad&&y+16>r.y-pad&&y-22<r.y+r.h+pad;
+  const chests=adventureChestPositions(level),barrels=level.barrels.map(b=>({...b}));
+  for(const [index,barrel] of barrels.entries()){
+    if(!level.solids.some(s=>touching(barrel.x,barrel.y,s)))continue;
+    const r=level.rooms[barrel.room];
+    const safe=(x:number,y:number)=>x>=r.x+36&&x<=r.x+r.w-36&&y>=r.y+40&&y<=r.y+r.h-40&&
+      ![...level.solids,...level.gates,...level.hazards].some(s=>touching(x,y,s,5))&&
+      ![...level.tasks,...level.medkits,...chests,level.exit,level.spawn].some(p=>Math.hypot(p.x-x,p.y-y)<49)&&
+      !level.enemies.some(p=>Math.hypot(p.x-x,p.y-y)<38)&&
+      !barrels.some((p,i)=>i!==index&&Math.hypot(p.x-x,p.y-y)<46);
+    const offsets=[[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
+    const nearby=[24,36,48,60,78,96].flatMap(d=>offsets.map(([dx,dy])=>({x:barrel.x+dx*d,y:barrel.y+dy*d})));
+    const point=nearby.find(p=>safe(p.x,p.y));
+    if(!point)throw new Error(`No clear barrel position for campaign level ${level.id}, room ${barrel.room}`);
+    Object.assign(barrel,point);
+  }
+  return {...level,barrels};
+}
+export const ADVENTURE_LEVELS:readonly AdventureLevel[]=[...PLANS,...HUNTER_PLANS].map(expeditionPlan).map(buildDungeonPlan).map(fitCampaignBarrels);
 export const DUNGEON_LEVEL_COUNT=35;
 export function adventureLevel(id:number){return ADVENTURE_LEVELS[Math.max(0,Math.min(DUNGEON_LEVEL_COUNT-1,Math.floor(Number.isFinite(id)?id:1)-1))];}
 export function dungeonZone(id:number){return DUNGEON_ZONES[Math.max(0,Math.min(DUNGEON_ZONES.length-1,Math.floor((id-1)/5)))];}

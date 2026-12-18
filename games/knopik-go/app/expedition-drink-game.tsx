@@ -8,6 +8,7 @@ import {RoundExitConfirm} from './round-exit-confirm';
 import {useArcadeQuote} from './arcade-economy-context';
 import {CASINO_GAMES,payout} from './casino-engine';
 import {ExpeditionDrinkRound,relicMultiplier} from './expedition-drink-engine';
+import {revealExpeditionSequence} from './expedition-reveal';
 import type {CasinoGameProps} from './casino-game';
 export function ExpeditionDrinkGame(props:CasinoGameProps){
  const kind=props.kind==='hibiscus'?'hibiscus':'tonic',game=CASINO_GAMES[kind],{quote}=useArcadeQuote();
@@ -16,10 +17,9 @@ export function ExpeditionDrinkGame(props:CasinoGameProps){
  const selected=props.canChooseBet?Math.min(props.balance,Math.max(1,Math.floor(bet))):props.balance;
  const showing=round.phase==='showing',ready=round.phase==='ready',result=round.phase==='settled',live=!ready&&!result;
  const settle=()=>{if(round.phase!=='settled'||paid.current)return;paid.current=true;const gross=payout(stake.current,round.factor),actual=ref.current.onResolve(kind,gross);setAmount(actual??gross);ref.current.onSound(round.factor>1?'win':'lose');};
- useEffect(()=>{if(!showing)return;let alive=true;const timers:ReturnType<typeof setTimeout>[]=[];
-  round.sequence.forEach((cell,i)=>{timers.push(setTimeout(()=>{if(alive)setFlash(cell);},500+i*700));timers.push(setTimeout(()=>{if(alive)setFlash(-1);},980+i*700));});
-  timers.push(setTimeout(()=>{if(alive){round.revealDone();paint(n=>n+1);}},round.sequence.length*700+600));
-  return()=>{alive=false;timers.forEach(clearTimeout);};
+ useEffect(()=>{
+  if(!showing)return;
+  return revealExpeditionSequence(round.sequence,setFlash,()=>{round.revealDone();paint(n=>n+1);});
  },[showing,round]);
  const pick=(cell:number)=>{if(!round.pick(cell))return;props.onSound('tick');paint(n=>n+1);settle();};
  const close=()=>{if(live)setAsk(true);else props.onClose();};

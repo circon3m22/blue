@@ -101,7 +101,13 @@ export function RunnerGame(props: Props) {
     let canvasRenderer: RunnerCanvasRenderer | RunnerGpuRenderer | null = null;
     const gpu=gpuRef.current;
     if(gpu && typeof Path2D!=="undefined") {
-      try { canvasRenderer=new RunnerGpuRenderer(svg,gpu,prefix,reducedMotion); } catch { canvasRenderer=null; }
+      try { canvasRenderer=new RunnerGpuRenderer(svg,gpu,prefix,reducedMotion,()=>{
+        const engine=engineRef.current;if(!engine)return;
+        engine.pause();
+        // An iPhone can lose WebGL while backgrounded. Defer the replacement
+        // frame until the game is visible instead of rendering off-screen.
+        if(!document.hidden)paintEngine(engine);
+      }); } catch { canvasRenderer=null; }
     }
     // Retain the exact SVG renderer as a fallback for an unavailable canvas.
     if (!canvasRenderer && canvas && typeof Path2D !== "undefined" && canvas.getContext("2d", RUNNER_CANVAS_CONTEXT)) {
@@ -120,18 +126,28 @@ export function RunnerGame(props: Props) {
     let observer:ResizeObserver|null=null;
     const paintEngine=(engine:RunnerEngine) => {
       const ratio=budget.pixelRatio(window.devicePixelRatio||1,propsRef.current.graphics);
-      try { return canvasRenderer ? canvasRenderer.render(engine,ratio) : renderer.render(engine); }
-      catch(error) {
-        if(!(renderer instanceof RunnerGpuRenderer)||!canvas)throw error;
-        // Keep the GPU picture visible while preparing an exact Canvas frame.
-        // A driver/allocation failure must not reset the engine or coin ledger.
-        svg.style.display="block";
-        const fallback=new RunnerCanvasRenderer(svg,canvas,prefix,reducedMotion,()=>canvas.style.display==="none"&&gpu?gpu.getBoundingClientRect():canvas.getBoundingClientRect());
-        fallback.resize();fallback.render(engine,ratio);
-        const previousScene=sceneElement;renderer.dispose();if(gpu)gpu.style.display="none";
-        canvas.style.display="block";svg.style.display="none";renderer=canvasRenderer=fallback;sceneElement=canvas;
-        observer?.unobserve(previousScene);observer?.observe(canvas);return true;
+      if(!(renderer instanceof RunnerGpuRenderer))return canvasRenderer ? canvasRenderer.render(engine,ratio) : renderer.render(engine);
+      try { if(renderer.render(engine,ratio)!==false)return; } catch { /* Try the next presentation backend. */ }
+      // Keep the game and coin ledger. A stalled GPU must not leave the start
+      // screen waiting for a context that might never be restored.
+      svg.style.display="block";
+      let fallback:RunnerCanvasRenderer|null=null;
+      if(canvas){
+        try {
+          fallback=new RunnerCanvasRenderer(svg,canvas,prefix,reducedMotion,()=>canvas.style.display==="none"&&gpu?gpu.getBoundingClientRect():canvas.getBoundingClientRect());
+          fallback.resize();
+          fallback.render(engine,ratio);
+        } catch { fallback?.dispose();fallback=null; }
       }
+      const previousScene=sceneElement;renderer.dispose();if(gpu)gpu.style.display="none";
+      canvasRenderer=fallback;
+      if(canvas&&fallback){
+        canvas.style.display="block";svg.style.display="none";renderer=fallback;sceneElement=canvas;
+      } else {
+        renderer=new RunnerRenderer(svg,prefix,reducedMotion);
+        sceneElement=svg;renderer.render(engine);
+      }
+      observer?.unobserve(previousScene);observer?.observe(sceneElement);
     };
     let frame: number | null = null, previous = 0, accumulator = 0, hudTime = 0;
     const budget = new RunnerFrameBudget();
@@ -167,8 +183,8 @@ export function RunnerGame(props: Props) {
       // Draw each completed physics frame. A millisecond gate drifted to 48fps
       // on 144Hz screens and could skip the final frame when a phase changed.
       if ((advanced||propsRef.current.fpsLimit===120) && (budget.due(now,propsRef.current.fpsLimit??60) || !["intro", "running", "caught"].includes(engine.phase))) {
-        const began = performance.now(); const painted=paintEngine(propsRef.current.fpsLimit===120?interpolation.view(engine,accumulator*60):engine); const cost=performance.now()-began;
-        if(painted!==false)runnerFramePainted(now,cost);
+        const began = performance.now(); paintEngine(propsRef.current.fpsLimit===120?interpolation.view(engine,accumulator*60):engine);
+        runnerFramePainted(now,performance.now()-began);
       }
       if (now - hudTime > 100) { hud(); hudTime = now; }
       if (["intro", "running", "caught"].includes(engine.phase)) frame = requestAnimationFrame(tick);
@@ -221,7 +237,7 @@ export function RunnerGame(props: Props) {
         preparationFrame=null;if(disposed)return;
         // Present the real starting scene with its fonts, textures and reusable
         // GPU buffers before enabling Play. No physics or rewards run here.
-        if(paintEngine(engine)===false){preparationFrame=requestAnimationFrame(finish);return;}
+        paintEngine(engine);
         setPreparedRevision(artRevision);
       };
       preparationFrame=requestAnimationFrame(finish);
@@ -239,7 +255,10 @@ export function RunnerGame(props: Props) {
       if (frame === null) paintEngine(engine);
     });
     observer.observe(sceneElement);
-    const visibility = () => { if (document.hidden) { gestureRef.current=null;setResumeCountdown(0); engine.pause(); } };
+    const visibility = () => {
+      if (document.hidden) { gestureRef.current=null;setResumeCountdown(0); engine.pause(); }
+      else if(renderer instanceof RunnerGpuRenderer&&renderer.unavailable)paintEngine(engine);
+    };
     const pageHide = () => { gestureRef.current=null;setResumeCountdown(0); engine.pause(); };
     const navigateAway=()=>{if(!window.location.pathname.replace(/\/$/,"").endsWith("/run"))engine.close();};
     const key = (event: KeyboardEvent) => {
@@ -288,7 +307,7 @@ export function RunnerGame(props: Props) {
   // Separate DOM ancestry prevents main-screen CSS variables, balances and
   // fatigue clocks from invalidating thousands of SVG descendants in Safari.
   // React event bubbling, modal focus and all state callbacks stay intact.
-  return createPortal(<div className="pixel-game runner-host"><GameModal className={`runner-game runner-${phase} runner-quality-${props.graphics??"auto"}`} label="Knopik GO — бесконечная погоня" onDismiss={dismiss}>
+  return createPortal(<div className="pixel-game runner-host"><GameModal className={`runner-game runner-${phase} runner-quality-${props.graphics??"auto"}`} label="Knopik GO — бесконечная погоня" hideFrameRate={preferences.active||!(phase==="intro"||phase==="running"||phase==="caught")} onDismiss={dismiss}>
     <DamagePulse surfaceRef={damageRef} concealed={phase==="paused"||phase==="ready"||preferences.active}/>
     <div className="runner-viewport" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={event => { if(gestureRef.current?.id===event.pointerId)gestureRef.current = null; }} onContextMenu={event => event.preventDefault()}>
       <RunnerScene key={artRevision} sceneRef={svgRef} prefix={prefix} />

@@ -146,3 +146,14 @@ test('cape button has a separate accessible action, and settings inherits the sa
   const settings = renderToStaticMarkup(React.createElement(PauseSettingsButton, { className: 'adventure-secondary' }));
   assert.match(settings, /class="pause-settings-button adventure-secondary"/);
 });
+
+// The rifle's positive floating-point remainder still blocks a shot for one tick.
+test('the attack indicator becomes ready on the same tick as the rifle', () => {
+  const e=arena();fire(e,'rifle');assert.equal(e.punchCooldown,1.5);
+  tickDungeon(e,1.5);assert.equal(e.view().weaponReady,false);
+  const attributes={},button={querySelector:()=>null,setAttribute:(k,v)=>attributes[k]=v};
+  const painter=new AdventureCooldownPainter();painter.paint(e,button,null);
+  assert.equal(attributes['data-cooldown-state'],'charging');
+  e.advance(ADVENTURE_STEP);assert.equal(e.view().weaponReady,true);painter.paint(e,button,null);
+  assert.equal(attributes['data-cooldown-state'],'ready');
+});

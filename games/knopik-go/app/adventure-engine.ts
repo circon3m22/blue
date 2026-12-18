@@ -33,6 +33,7 @@ export type AdventureCoin = { x: number; y: number; age: number; active: boolean
 export type AdventureChest = { x: number; y: number; room: number; opened: boolean; openedAt: number; loot: AdventureLoot; drop: {active:boolean;claimed:boolean;x:number;y:number;z:number;age:number;landX:number;landY:number;homing:boolean} };
 export type AdventureInput = { x: number; y: number; attack: boolean };
 export type AdventureView = { arcade:boolean;arcadeSeed:number;arcadeSegment:number;arcadeCleared:number;clearedRooms:number; endlessFloor:number;endlessSeed:number;endlessBest:number;endlessResume:number;endlessAnomaly:string;endlessDescription:string;endlessBoss:boolean;endlessReward:number; area: AdventureArea; homeRoom: string; phase: AdventurePhase; cinematic: boolean; hp: number; checkpoint: number; room: number; defeated: number; total: number; coins: number; surgeSeconds:number; lostCoins: number; objective: string; interaction: string; dialogue: string; speaker: string; dodged: boolean; dodgeReady: boolean; canHeal: boolean; shieldReady: boolean; revived: boolean; level: number; completedLevel: number; roomCount: number; weapon: AdventureWeapon; weaponTier: number; weaponReady: boolean; energyReady: boolean; canFinish: boolean; zone:number;stage:number;tasksDone:number;tasksTotal:number;notice:string;roomName:string;visited:boolean[];goal:{x:number;y:number}|null };
+type AdventureSceneBinding = Pick<AdventureView,"area"|"level"|"arcadeSeed"|"arcadeSegment"|"endlessSeed"> & {legacyHome:boolean};
 export type AdventureEvents = { damage?:()=>void; discoverSahur?:(kind:SahurKind)=>void; endlessProgress?: (progress:EndlessProgress)=>void; homePanel?: (room: "wardrobe"|"vault"|"laboratory"|"aura"|"armory") => void;computer?:()=>void; laboratoryChest?: (level:number,room:number)=>void;laboratoryIngredient?: (level:number,room:number,material:DungeonIngredient["material"])=>boolean; change: (view: AdventureView) => void; checkpoint: (value: number) => void; sound: (kind: AdventureSound) => void; run: () => void; bar: () => void; collect?: (amount: number) => void; lootBuff?: (kind: AdventureLootBuff) => boolean; aura?: (amount:1)=>void; consumeHeal?: () => boolean; activateShield?: () => boolean; shieldUsed?: () => void; death?: () => number; buySupply?: (kind: "heal" | "pepsi") => boolean; consumeSurge?:()=>boolean; levelComplete?: (level: number) => void; unlockWeapon?: (tier: number) => void };
 export const ADVENTURE_STEP = 1 / 60;
 export const APARTMENT_SOLIDS: Rect[] = [
@@ -96,6 +97,11 @@ export class AdventureEngine {
   endlessProgress:EndlessProgress=defaultEndlessProgress();
   get levelData() { return this.arcadeData ?? this.endlessData ?? adventureLevel(this.level); }
   get endlessFloor() {return this.endlessData?.abyss.floor??0;}
+  get endlessSeed() {return this.endlessData?.abyss.seed??0;}
+  /** Rendering must wait for React to mount the scene matching a level transition. */
+  matchesScene(scene:AdventureSceneBinding) {
+    return this.area===scene.area&&this.level===scene.level&&this.arcadeSeed===scene.arcadeSeed&&this.arcadeSegment===scene.arcadeSegment&&this.endlessSeed===scene.endlessSeed&&(this.area!=="apartment"||scene.legacyHome===!this.expandedHome);
+  }
   get endlessPerk() {return this.endlessData?this.endlessProgress.expedition?.perk??"none":"none";}
   private saveEndless(progress:EndlessProgress){this.endlessProgress=progress;this.events.endlessProgress?.(progress);}
   private loadEndlessFloor(){
@@ -233,7 +239,7 @@ export class AdventureEngine {
     for(const enemy of this.enemies)if(enemy.awake!==false){total++;if(enemy.hp<=0)defeated++;}
     return {
       arcade:!!this.arcadeData,arcadeSeed:this.arcadeSeed,arcadeSegment:this.arcadeSegment,arcadeCleared:this.arcadeCleared,clearedRooms:this.arcadeData?this.cleared.filter(Boolean).length:0,
-      endlessFloor:this.endlessFloor,endlessSeed:this.endlessData?.abyss.seed??0,endlessBest:this.endlessProgress.bestFloor,endlessResume:this.endlessProgress.expedition?.floor??0,endlessAnomaly:this.endlessData?.abyss.anomaly.name??"",endlessDescription:this.endlessData?.abyss.anomaly.description??"",endlessBoss:this.endlessData?.abyss.boss??false,endlessReward:this.endlessData?.abyss.reward??0,
+      endlessFloor:this.endlessFloor,endlessSeed:this.endlessSeed,endlessBest:this.endlessProgress.bestFloor,endlessResume:this.endlessProgress.expedition?.floor??0,endlessAnomaly:this.endlessData?.abyss.anomaly.name??"",endlessDescription:this.endlessData?.abyss.anomaly.description??"",endlessBoss:this.endlessData?.abyss.boss??false,endlessReward:this.endlessData?.abyss.reward??0,
       area: this.area, homeRoom:this.area==="apartment"&&this.expandedHome?this.homeRoom.id:"living", phase: this.phase, surgeSeconds: Math.ceil(Math.max(0,this.surgeTime-1e-8)), cinematic: this.phase === "opening" || this.phase === "paused" && this.pausedPhase === "opening", hp: this.player.hp, checkpoint: this.checkpoint,
       room: this.room, defeated,
       total, objective: this.objective(),
@@ -589,11 +595,12 @@ export class AdventureEngine {
   protected punch() {
     if (this.punchCooldown > 0 || this.dodgeTime > 0) return;
     const weapon = this.area === "sewer" ? this.weapon : "fist", stats = ADVENTURE_WEAPONS[weapon],ranged=weapon!=="fist"&&weapon!=="sabre";
-    const targets = this.enemies.filter(e => e.hp > 0 && e.awake!==false && e.room === this.room && distance(e, this.player) < stats.range+(!ranged?24:0) && this.lineClear(this.player, e)).sort((a, b) => distance(a, this.player) - distance(b, this.player));
-    if (targets[0] && !ranged && !this.manualAim) this.player.angle = Math.atan2(targets[0].y - this.player.y, targets[0].x - this.player.x);
+    // Ranged attacks resolve visibility in their own aim/chain routines.
+    const targets = ranged ? null : this.enemies.filter(e => e.hp > 0 && e.awake!==false && e.room === this.room && distance(e, this.player) < stats.range+24 && this.lineClear(this.player, e)).sort((a, b) => distance(a, this.player) - distance(b, this.player));
+    if (targets?.[0] && !this.manualAim) this.player.angle = Math.atan2(targets[0].y - this.player.y, targets[0].x - this.player.x);
     const enhancement=weaponUpgradeStats(this.equipment.weaponUpgrades,weapon);
     this.punchSerial++; this.punchTime = weapon === "sabre" ? .32 : weapon === "fist" ? .24 : .2; this.punchCooldown = this.punchCooldownDuration = stats.cooldown*enhancement.cooldownMultiplier*clothingAttackMultiplier(this.equipment,weapon)*(this.endlessPerk==="power"?.85:1)*(this.surgeTime>0?.65:1); this.events.sound(weapon==="arc"?"arc":weapon==="shotgun"?"shotgun":ranged?"shot":"punch");
-    if(ranged){
+    if(!targets){
       const x=this.player.x+Math.cos(this.player.angle)*23,y=this.player.y+Math.sin(this.player.angle)*23;
       if(weapon==="arc"){
         let origin:{x:number;y:number}=this.player;const hit=new Set<number>();
