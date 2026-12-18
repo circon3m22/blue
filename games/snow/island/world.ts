@@ -2,25 +2,38 @@
 // Screen origin/projection are owned by runtime, so the art never influences physics.
 import {districts,shore,lagoon,routes,discoveries,landAt,terrainAt,hash,unlocked,routeOpen,TILE,creeks,creekAt} from './world-geo.mjs';
 import {rect,path,poly,line,oval,fixture} from './world-props';
+import {paintCoast,palmShadow,landingBoard} from './coast-art';
+import {drawIslandBuggy} from './actor-visual';
 import {drawSideTrips} from './world-sidetrips';
 import {fieldVisual} from './world-fieldnotes.mjs';
 export {moveOnIsland,terrainAt,districtAt,districtName,localDiscovery,districts} from './world-geo.mjs';
 export const BUGGY_START={x:1480,y:3190};
 type C=CanvasRenderingContext2D;type P=number[][];type V={left:number;right:number;top:number;bottom:number;time:number};
-const tau=Math.PI*2;
 const inView=(v:V,x:number,y:number,rx=90,ry=130)=>x+rx>v.left&&x-rx<v.right&&y+ry>v.top&&y-ry<v.bottom;
 const ridge:P=[[2690,2100],[2900,1650],[3020,1330],[3210,1280],[3380,1040],[3680,1020],[3840,910],[4140,960],[4200,1120],[4490,1320],[4810,1600],[4790,1910],[4500,2040],[4240,1950],[3910,2140],[3660,2090],[3350,2310],[2950,2220]];
 const mang:P=[[1670,2700],[1950,2440],[2190,2530],[2540,2460],[2760,2630],[2790,2850],[2490,3000],[2410,3260],[2120,3430],[1720,3410],[1820,3040]];
-const east:P=[[4960,1920],[5140,1720],[5520,2100],[5510,2450],[5710,2590],[5920,2890],[5800,3260],[5540,3430],[5190,3190],[4990,2870],[4930,2530]];
-const sand='#dbc691',reef='#8dcbb9',ink='#244449';
 type Prop={kind:string;x:number;y:number;s:number;v:number;gate?:string};
 const fixed:Prop[]=[];
 function place(kind:string,x:number,y:number,s=1,v=0,gate?:string){fixed.push({kind,x,y,s,v,gate});}
 const row=(kind:string,x:number,y:number,dx:number,dy:number,n:number,s=1)=>{for(let i=0;i<n;i++)place(kind,x+dx*i,y+dy*i,s,i);};
 // Deliberately staged silhouettes around (not on) the playable approaches.
-for(const [x,y,v] of [[636,3830,0],[698,3782,1],[934,3803,2],[997,3650,0]])place('palm',x,y,1.3,v);
-place('chair',843,3880,1.1);place('towel',875,3885,1.1,2);place('board',786,3918,1.1);
-place('door',1030,3745,1.1);place('bench',1600,3200,1.2);place('boat',690,3990,1.4);
+// The landing is a place, not a row of icons. Leave the compass target and the
+// north-east walk clear; the crimson parasol is a landmark when looking back.
+for(const [x,y,k,size] of [[688,3890,0,1.58],[867,3866,1,1.55],[945,3787,3,1.24],[1015,3710,2,1.32],[531,3722,1,1.22],[603,4017,0,1.14],[837,4105,2,1.24],[978,3940,1,1.22]])place('palm',x,y,size,k);
+place('parasol',691,3972,1.28,0);place('chair',669,3986,1.12,0);place('chair',710,3995,1.10,0);
+place('parasol',982,3762,.99,1);place('chair',957,3778,.92,1);
+place('towel',895,3913,.99,2);place('board',839,3893,.96,2);
+place('landingBoard',748,3841,1.08,0);
+// Rosettes grow in irregular overlapping drifts; a few individual hibiscus
+// flowers catch the light; there is no non-interactive buggy posing as a ride.
+for(const [xa,ya,xb,yb,n,k] of [[596,3908,683,3879,9,1],[838,3888,965,3867,12,8],[884,3780,1014,3741,11,4],
+ [530,3746,614,3699,11,8],[630,3683,738,3628,12,1],[763,3606,844,3572,9,4],[866,3568,950,3532,10,8],[602,4024,658,4035,6,3],[783,4120,889,4088,10,7],[921,3970,1003,3937,8,2],
+ [1243,3424,1299,3431,7,5],[1414,3439,1514,3418,9,9],[2643,2676,2721,2637,8,1],
+ [4804,1793,4895,1778,9,8],[5080,2707,5194,2690,9,3],[5515,3758,5620,3717,8,1]]){
+ for(let j=0;j<n;j++){const f=j/(n-1),x=xa+(xb-xa)*f+(hash(j,k)-.5)*12,y=ya+(yb-ya)*f+(hash(j,k,2)-.5)*21;
+ if(landAt(x,y)&&!creekAt(x,y))place('green',x,y,1.2+hash(j,k,5)*.49,(j*7+k)%12);}
+}
+place('door',1030,3745,1.1);place('bench',1600,3200,1.2);place('boat',698,3834,1.05);
 for(const [x,y,v] of [[1310,3180,0],[1370,3083,1],[1475,3070,2],[1600,3120,3],[1200,3300,1],[1495,3380,1],[1680,3380,0]])place('house',x,y,1.1,v);
 place('workshop',1370,3160,1.35,1);place('market',1310,3240,1.25,2);place('market',1372,3252,1.25,1);
 place('boat',1280,3380,1.1,2);place('boat',1680,3410,1.1,0);place('booth',1568,3040,1,1);
@@ -49,7 +62,7 @@ place('sleeve',3788,1177,.66);place('cairn',3758,1077,.7,1);
 place('net',2358,3088,.75,2);place('bollard',2331,3148,.95);
 place('bollard',2301,3760,1.05);place('buoy',2330,3702,1.15);
 const fixedBuckets=new Map<string,Prop[]>();
-for(const prop of fixed){const k=Math.floor(prop.x/TILE)+','+Math.floor(prop.y/TILE);if(!fixedBuckets.has(k))fixedBuckets.set(k,[]);fixedBuckets.get(k)!.push(prop);}
+for(const prop of fixed){if((prop.kind==='green'||prop.kind==='palm')&&(!landAt(prop.x,prop.y)||creekAt(prop.x,prop.y)))continue;const k=Math.floor(prop.x/TILE)+','+Math.floor(prop.y/TILE);if(!fixedBuckets.has(k))fixedBuckets.set(k,[]);fixedBuckets.get(k)!.push(prop);}
 const region=(x:number,y:number)=>{let r=districts[0],best=Infinity;for(const d of districts){const n=(x-d.x)**2+(y-d.y)**2;if(n<best){best=n;r=d;}}return r.id;};
 const memo=new Map<string,Prop[]>();const finished={mission:{finished:true},notes:new Set(['thread'])};
 function cluster(a:number,b:number){
@@ -62,7 +75,7 @@ function cluster(a:number,b:number){
  const d=region(x,y), shade=d==='mangroves',stone=d==='ridge'||d==='lighthouse';
  let kind=shade?(i%4===0?'roots':i%4===1?'fern':'green'):stone?(i%4===0?'green':'stone'):(i%7===0?'palm':i%3===0?'green':'stone');
  if(i>(shade?25:stone?12:d==='shoal'?5:10))continue;
- props.push({kind,x,y,v:Math.floor(u*12),s:kind==='palm'?1.0+u*.36:kind==='roots'?.7+u*.45:kind==='green'?.42+u*.65:.4+u*.45});
+ props.push({kind,x,y,v:kind==='palm'&&d==='landing'?Math.floor(u*4):Math.floor(u*12),s:kind==='palm'?1.0+u*.36:kind==='roots'?.7+u*.45:kind==='green'?.42+u*.65:.4+u*.45});
  }
  props.sort((p,q)=>p.y-q.y);
  memo.set(k,props);return props;
@@ -72,61 +85,30 @@ const retained=new Map<any,Path2D>();
 function shape(points:P){let p=retained.get(points);if(!p){p=new Path2D();points.forEach(([x,y],i)=>i?p!.lineTo(x,y):p!.moveTo(x,y));p.closePath();retained.set(points,p);}return p;}
 function fill(c:C,p:P,col:string){c.fillStyle=col;c.fill(shape(p));}
 function edge(c:C,p:P,col:string,w:number){c.strokeStyle=col;c.lineWidth=w;c.stroke(shape(p));}
-const innerSea='#64adab',ocean='#398f99';
-const waterPatches=[
- [900,4110,265,50],[3320,2910,340,65],[4070,2560,190,75],[5400,2300,160,40],[6000,3030,160,45],[2140,3490,145,35],[5620,4220,170,47]
-];
-// Four seamless, low-contrast pigment textures keep the terrain readable up close.
-// Built once at low resolution rather than allocating noise buffers every frame.
-const grains=new Map<string,CanvasPattern>();
-function grain(c:C,name:string){
- let p=grains.get(name);if(p)return p;
- const t=document.createElement('canvas'),N=128;t.width=t.height=N;const b=t.getContext('2d')!;const img=b.createImageData(N,N);
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){const f=hash(x,y,7),a=2*Math.PI*x/N,d=2*Math.PI*y/N;
- const fold=(Math.sin(2*a+d+.8*Math.cos(d))+Math.sin(a+4*d)+Math.cos(3*a-2*d))*.2;
- const bright=f+fold>.53, j=(y*N+x)*4;
- const rgb=bright?[255,249,203]:name==='sea'?[23,91,99]:name==='moss'?[61,89,55]:[100,77,54];
- img.data[j]=rgb[0];img.data[j+1]=rgb[1];img.data[j+2]=rgb[2];
- img.data[j+3]=Math.min(34,Math.round((name==='stone'?10:6)+Math.abs(f-.5)*16+Math.abs(fold)*18));}
- b.putImageData(img,0,0);p=c.createPattern(t,'repeat')!;grains.set(name,p);return p;
-}
-function paintGround(c:C,v:V,t:number){
- rect(c,ocean,v.left-1,v.top-1,v.right-v.left+2,v.bottom-v.top+2);
- c.lineJoin='round';edge(c,shore,'#519fa1',194);edge(c,shore,reef,110);edge(c,shore,'#b7dfc8',42);edge(c,shore,'#f1ead0',12);
- fill(c,shore,sand);c.save();c.clip(shape(shore));
- // Sheltered strip, moss on the ridge, marsh behind the quay.
- edge(c,shore,'#e7d29d',55);fill(c,ridge,'#b3b990');edge(c,ridge,'#c7c69b',30);fill(c,mang,'#9fb792');edge(c,mang,'#a9b791',49);fill(c,east,'#c4c6a0');
- // Layered limestone ledges are contours, not invisible walls.
- for(let i=0;i<4;i++){const j=i*44;line(c,['#ceca9f','#99a88d','#c1c2a0','#dbd1ac'][i],8,[[2930+j,2000+j*.22],[3180+j,1800+j*.2],[3230+j,1630+j*.7],[3440+j,1610+j*.2],[3540+j,1480+j*.5],[3730+j,1520+j*.5],[3860+j,1420+j*.6],[4040+j,1440+j*.4],[4180+j,1350+j*.6]]);}
- edge(c,lagoon,'#d7cfa6',44);fill(c,lagoon,innerSea);edge(c,lagoon,'#b6d5b9',18);
- for(const r of creeks){c.lineCap='round';line(c,'#e1d4ae',r.width+23,r.pts);line(c,'#a4cbb6',r.width+8,r.pts);line(c,'#78b6a9',r.width,r.pts);line(c,'#69a9a2',r.width*.62,r.pts);}
- c.restore();
- c.fillStyle=grain(c,'sand');c.fillRect(v.left,v.top,v.right-v.left,v.bottom-v.top);
- for(const [x,y,rx,ry] of waterPatches)if(inView(v,x,y,rx,ry)&&!landAt(x,y)){oval(c,'#83bdaf',x,y,rx,ry);oval(c,'#90c5b5',x-11,y-6,rx*.74,ry*.68);}
- // Ground marks in world-space: no jitter/swimming across the surface on movement.
- const ax=Math.floor(v.left/96)-1,bx=Math.floor(v.right/96),ay=Math.floor(v.top/96)-1,by=Math.floor(v.bottom/96);
- for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++){
- const f=hash(x,y),xx=(x+f)*96,yy=(y+hash(x,y,3))*96;
- if(!landAt(xx,yy)||creekAt(xx,yy)){
- const drift=4*Math.sin(t*.8+f*10);
- for(let j=0;j<3;j++){const wx=xx+drift+j*8,wy=yy+j*3;line(c,j===1?'#e1efd06b':'#226a814d',j===1?2:1.6,[[wx,wy+2],[wx+10+f*10,wy],[wx+18+f*13,wy+1]]);}
- if(f>.92){const ox=xx+5*Math.sin(t*.55+xx),oy=yy+2*Math.cos(t+yy);poly(c,'#285d6e70',[[ox-6,oy],[ox+4,oy-2],[ox+7,oy],[ox+4,oy+2]]);poly(c,'#285d6e70',[[ox-4,oy],[ox-9,oy-3],[ox-9,oy+3]]);}
- }else{
- for(let j=0;j<5;j++){const g=hash(x*11+j,y,4);const tx=xx+j*7,ty=yy+g*16;if(f>.72&&j===0){line(c,'#8a9d655e',2,[[tx-3,ty-4],[tx,ty],[tx+2,ty-7]]);}else rect(c,g>.5?'#ffedc15a':'#a1906945',tx,ty,2+g*5,1.8);}
- }}
-}
 function roads(c:C,v:V,state:any){for(const r of routes){
  if(!routeOpen(r,state))continue;
  const b=r.kind==='bridge',w=r.width;
  c.lineJoin='round';c.lineCap='round';
  if(!r.pts.some(([x,y],i)=>{if(!i)return false;const a=r.pts[i-1];return Math.max(x,a[0])+w>v.left&&Math.min(x,a[0])-w<v.right&&Math.max(y,a[1])+w>v.top&&Math.min(y,a[1])-w<v.bottom;}))continue;
- line(c,b?'#795e47':'#b7a982',w+5,r.pts);line(c,b?'#bc9c71':'#d0bc93',w,r.pts);
- if(!b){line(c,'#dcc99f',w*.75,r.pts);c.setLineDash([12,32]);line(c,'#bfb18d',1.8,r.pts);c.setLineDash([]);}
+ if(b){
+  line(c,'#67544588',w+5,r.pts);line(c,'#8e6247',w+1,r.pts);line(c,'#ca9765',w-4,r.pts);
+ }else{
+  // Bluff tracks get a dusty ochre centre. On the beach the surrounding
+  // sand stays visible through the footworn surface instead of a solid ribbon.
+  line(c,'#bf986b38',w,r.pts);line(c,'#fff2c735',w*.72,r.pts);
+ }
  for(let i=1;i<r.pts.length;i++){
  const [x0,y0]=r.pts[i-1],[x1,y1]=r.pts[i],len=Math.hypot(x1-x0,y1-y0),dx=(x1-x0)/len,dy=(y1-y0)/len;
  for(let n=0;n<len;n+=b?16:93){const x=x0+dx*n,y=y0+dy*n;if(!inView(v,x,y,w,w))continue;
- if(b){const a=w*.48;line(c,'#8f7658',2,[[x-dy*a,y+dx*a],[x+dy*a,y-dx*a]]);if(n%64===0){for(const sign of [-1,1]){const xx=x+sign*dy*a,yy=y-sign*dx*a;rect(c,'#645846',xx-2,yy-5,4,7);rect(c,'#e4be87',xx-2,yy-6,4,2);}}}
- else {for(const side of [-1,1])line(c,'#b8a88391',2,[[x+side*dy*w*.26,y-side*dx*w*.26],[x+side*dy*w*.26+dx*17,y-side*dx*w*.26+dy*17]]);}
+ if(b){const a=w*.48;const h=hash(Math.round(x),Math.round(y));const inset=h*1.7;
+  const plank=[[x-dy*(a-inset),y+dx*(a-inset)],[x+dy*a,y-dx*a],[x+dy*a+dx*13,y-dx*a+dy*13],[x-dy*(a-inset)+dx*13,y+dx*(a-inset)+dy*13]];
+  poly(c,h>.72?'#e4b782':h>.34?'#d9aa77':'#cca176',plank);
+  line(c,'#f1cb94',1.8,[plank[0],plank[1]]);line(c,'#a9805c',1.5,[[x-dy*a*.7+dx*9,y+dx*a*.7+dy*9],[x+dy*a*.2+dx*9,y-dx*a*.2+dy*9]]);
+  for(const z of [-1,1])rect(c,'#725647',x+dy*(a-4)*z+dx*4,y-dx*(a-4)*z+dy*4,2,2);
+  if(n%64===0){for(const sign of [-1,1]){const xx=x+sign*dy*a,yy=y-sign*dx*a;rect(c,'#645846',xx-2,yy-5,4,7);rect(c,'#e4be87',xx-2,yy-6,4,2);}}}
+ else {const q=hash(Math.floor(x),Math.floor(y));for(let j=0;j<4;j++){
+ const z=(q-.5)*w*.67+j*2,u=x+dy*z+dx*11*j,vi=y-dx*z+dy*11*j;rect(c,'#ba9b7545',u,vi,3+q,2);rect(c,'#fff7d77a',u-1,vi-1,2,1);
+ }}
  }}
  }}
 const decks=[
@@ -142,7 +124,7 @@ function deck(c:C,v:V,x:number,y:number,w:number,h:number){
 export function drawWorld(c:C,v:V,state:any){
  const t=Number(v.time??state?.time??0);const night=unlocked('lighthouse_sled',state);
  c.save();c.imageSmoothingEnabled=false;
- paintGround(c,v,t);roads(c,v,state);for(const d of decks)deck(c,v,d[0],d[1],d[2],d[3]);
+ paintCoast(c,v,t);roads(c,v,state);for(const d of decks)deck(c,v,d[0],d[1],d[2],d[3]);
  // Painted strips on landing rock and waterline marks; storm shifted the markers onto land.
  if(inView(v,775,3820,180,180))for(let i=0;i<3;i++){poly(c,'#a89f82',[[703+i*33,3820+i*19],[726+i*33,3800+i*19],[740+i*33,3804+i*19],[718+i*33,3826+i*19]]);line(c,'#f4e3bf',3,[[705+i*33,3819+i*19],[728+i*33,3803+i*19]]);}
  if(inView(v,3950,1210,200,120)){line(c,'#eee4c28c',2,[[3850,1215],[3850,1290],[4050,1290],[4050,1215]]);line(c,'#eee4c28c',2,[[3910,1215],[3910,1255],[3990,1255],[3990,1215]]);}
@@ -167,9 +149,10 @@ export function drawWorld(c:C,v:V,state:any){
 
  if(state?.buggy&&inView(v,state.buggy.x,state.buggy.y))items.push({kind:'buggy',x:state.buggy.x,y:state.buggy.y,s:1.15,v:0});
  items.sort((p,q)=>p.y-q.y);
+ for(const p of items){if(p.kind!=='palm'&&p.kind!=='parasol')continue;c.save();c.translate(p.x,p.y);c.scale(p.s,p.s/.72);palmShadow(c,p.v,p.kind==='parasol');c.restore();}
  for(const p of items){
- c.save();c.translate(p.x,p.y);if(p.kind==='buggy'){c.rotate(state.buggy.angle||0);c.scale(1.0,1.0);}else c.scale(p.s,p.s/.72);
- fixture(c,p.kind,p.v,t,night);c.restore();}
+ c.save();c.translate(p.x,p.y);if(p.kind==='buggy'){drawIslandBuggy(c,state);c.restore();continue;}
+ c.scale(p.s,p.s/.72);if(p.kind==='landingBoard')landingBoard(c);else fixture(c,p.kind,p.v,t,night);c.restore();}
  // Light belongs to the world, not a floating HUD panel.
  if(!ferryDone&&!state?.hud?.oldLightOff&&inView(v,4605,804,880,500)){
  c.save();c.translate(4605,965-136*1.9/.72);c.rotate(t*.36);const g=c.createLinearGradient(0,0,690,0);

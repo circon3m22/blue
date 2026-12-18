@@ -1,7 +1,10 @@
 import {asphalt} from './coast';
 import {abs,clamp,cos,DEPTH,floor,max,min,round,sin,sqrt,TAU} from './math';
 import type {Buggy} from './buggy';
-import type {Batch} from './batch';
+import type {Atlas,Batch} from './batch';
+/** The lab uses an instanced atlas; story mode uses its normal 2D painter. */
+export type BuggyTiles=Pick<Batch,'draw'|'update'>&{atlas:Pick<Atlas,'add'>};
+export type BuggyModel=Pick<Buggy,'x'|'y'|'yaw'|'steer'|'driving'|'wheels'|'heave'|'pitch'|'bank'>;
 import {box,oval,type Ctx} from './ground';
 
 const size=120,ox=60,oy=77;
@@ -19,7 +22,7 @@ export class BuggyArt{
   private pixels=new Uint32Array(this.image.data.buffer);
   private depth=new Float32Array(size*size);
   private last='';
-  private car!:Buggy;
+  private car!:BuggyModel;
   private c=1;private s=0;
   private point(x:number,y:number,z:number,body=true):Vertex{
     const car=this.car;
@@ -156,7 +159,7 @@ export class BuggyArt{
     this.rod(p(-34,-15,9),p(-34,15,9),2,rubber);
     this.wheels();
   }
-  draw(batch:Batch,car:Buggy,over:boolean){
+  draw(batch:BuggyTiles,car:BuggyModel,over:boolean){
     const id='buggy',a=batch.atlas;
     const slot=a.add(id,size,size,ox,oy,()=>{});
     const front=a.add('buggy-front',size,size,ox,oy,()=>{});

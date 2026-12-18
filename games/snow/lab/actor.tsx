@@ -62,12 +62,14 @@ export function Actor(){
 
 const point=(x:number,y:number)=>({x:round(x),y:round(y)});
 const frac=(n:number)=>n-Math.floor(n);
+// This is the visual input to the original rig, not a second game simulation.
+export type BeachPoseFrame=Pick<World,'time'|'gait'|'run'|'sink'|'steps'|'swimming'|'gun'|'sinceShot'|'punch'|'moveX'|'moveY'|'land'|'winter'|'armed'|'pump'|'reloadPhase'|'roll'>&{buggy?:{steer:number};bursts:{wait:number;preview?:unknown}};
 export class Puppet{
   animator:KnopikAnimator;
   body:SVGGElement;
   silhouette:SVGGElement;
   lip:SVGPathElement;
-  world!:World;
+  world!:BeachPoseFrame;
   constructor(public svg:SVGSVGElement){
     this.body=svg.querySelector('[data-body]')!;
     this.silhouette=svg.querySelector('[data-snow-silhouette]')!;
