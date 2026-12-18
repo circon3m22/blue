@@ -1,3 +1,4 @@
+import {keeperPack} from './snow-keeper-trail';
 export type RoutePoint = {x:number;y:number};
 export const LEGACY_X=6300;
 export const INTRO_START={x:156,y:1285};
@@ -74,5 +75,7 @@ export function forestSnow(x:number,y:number){
   const gorge=(1-ease(88,276,Math.abs(x-LOG.x)))*ease(745,900,y)*(1-ease(1230,1440,y));
   const natural=15+windRidges*windRidges*22+drifts*drifts*24+hollow*12;
   const depth=natural*(1-gorge*.28);
-  return depth*(1-packed)+packed*1.3;
+  const oldTrack=keeperPack(x,y);
+  const surface=depth*(1-packed)+packed*1.3;
+  return surface+(Math.min(8,surface)-surface)*oldTrack*.86;
 }

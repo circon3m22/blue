@@ -14,7 +14,7 @@ export function saveSnowCheckpoint(chapter:SnowChapter){
   try{localStorage.setItem(key,next);}catch{/* Continue the current journey. */}
 }
 export const chapterTask:Record<SnowChapter,string>={
-  journal:'',wind:'Найти ветряк слева от хижины',record:'Вернуться в хижину и записать наблюдение',
+  journal:'Прочитать журнал на столе в глубине хижины',wind:'Найти ветряк слева от хижины',record:'Вернуться в хижину и записать наблюдение',
   sleep:'Поспать до утра',sleeping:'',waking:'',clean:'Почистить лыжи',equip:'Надеть лыжи',
   approach:'Идти на восток к началу спуска',descent:'Спуститься к реке',river:'Перейти реку по льду',crossing:'Перейти реку по льду',crossed:'Переправа завершена',
 };

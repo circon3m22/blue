@@ -98,3 +98,63 @@ test('off-path nests yield to story encounters, never ambush a buggy or respawn 
  p.x+=400;a.step();assert.equal(c.encounter,null);p.x-=400;a.step();assert.equal(c.encounter,null);
  assert.equal(combatView(c).points,3);assert.deepEqual(combatSave(c),{skills:[],assist:false});
 });
+test('a roll absorbs exactly one whole sweep; accurate contact offers a no-talent Keeper counter',()=>{
+ function setup(when){
+  const a=arena('keeper',{milestones:0,hasResonator:false}),e=a.c.enemies[0];
+  Object.assign(e,{x:a.p.x-22,y:a.p.y,vx:1,vy:0,pattern:'lane',phase:'wind',span:132,left:when-1,stage:2});
+  a.step(when,{roll:true});return {...a,e};
+ }
+ const clean=setup(12);
+ assert.equal(clean.c.action,'roll');assert.equal(clean.e.phase,'open');assert.equal(clean.e.left,212);
+ assert.equal(clean.c.hp,3);assert.equal(clean.e.hp,24);assert.match(combatView(clean.c).prompt,/Точный перекат/);
+ const early=setup(7);assert.equal(early.e.phase,'strike');assert.equal(early.e.hit,true);
+ early.step(33);assert.equal(early.c.hp,3,'a long sweep may not hit again after the roll ended');
+ assert.equal(early.e.phase,'strike');assert.notEqual(early.e.phase,'open');
+ const late=setup(6);assert.equal(late.c.hp,2);assert.equal(late.e.phase,'strike');
+});
+test('clean roll must actually cross the contact; walking into paint or rolling safely outside cannot open a Keeper',()=>{
+ for(const y of [0,20]){
+  const a=arena('keeper'),e=a.c.enemies[0];
+  Object.assign(e,{x:a.p.x-20,y:a.p.y+y,vx:1,vy:0,phase:'wind',left:11,span:132,stage:2});
+  a.step(12,y?{roll:true}:{});assert.equal(e.phase,'strike');assert.equal(a.c.hp,y?3:2);
+ }
+ const ring=arena('keeper'),e=ring.c.enemies[0];
+ Object.assign(e,{x:ring.p.x-46,y:ring.p.y,vx:1,vy:0,gap:Math.PI,phase:'strike',pattern:'ring',span:44,left:44});
+ ring.k.dx=-1;ring.step(1,{roll:true});ring.step(22);
+ assert.equal(ring.c.hp,3);assert.equal(e.phase,'open');assert.equal(e.hp,24);
+});
+test('paired encounters can be solved tactically: bait a charge, expose both, no free damage',()=>{
+ for(const [id,kind] of [['bridge_crew','bulwark'],['sluice_crab','weaver']]){
+  const a=arena(id),[charger,partner]=a.c.enemies;
+  Object.assign(charger,{x:a.p.x-44,y:a.p.y,vx:1,vy:0,phase:'wind',left:2,span:100});
+  Object.assign(partner,{x:a.p.x-18,y:a.p.y,vx:-1,vy:0,phase:'rest',left:100,span:100});
+  a.step(12);assert.equal(partner.kind,kind);assert.equal(charger.phase,'stun');assert.equal(partner.phase,'stun');
+  assert.equal(partner.hp,partner.max);assert.equal(charger.hp,charger.max);assert.equal(a.c.hp,3);
+  assert.equal(a.c.action,null);assert(a.c.fx.some(f=>f.kind==='counter'));
+  a.k.facing={x:-1,y:0};a.step(21,{attack:true});assert.equal(partner.hp,partner.max-2);
+ }
+});
+test('teammates across a ledge or behind an already departing charge do not cause a free stagger',()=>{
+ for(const blocked of [true,false]){
+  const a=arena('bridge_crew'),[charger,partner]=a.c.enemies;
+  Object.assign(charger,{x:970,y:1000,vx:blocked?1:-1,vy:0,phase:'strike',span:29,left:29});
+  Object.assign(partner,{x:985,y:1000,phase:'rest',left:100,span:100});
+  if(blocked)a.k.worldMove=(x,y,dx,dy)=>({x:x<=975&&x+dx>975?975:x+dx,y:y+dy});
+  a.step(12);assert.equal(partner.phase,'rest');assert.equal(charger.phase,'strike');
+ }
+});
+test('HUD only interrupts narrative while an actual warning or a counter is active',()=>{
+ const a=arena('bridge_crew'),first=a.c.enemies[0];assert.match(combatView(a.c).prompt,/рывок/);assert(!combatView(a.c).urgentPrompt);
+ Object.assign(first,{phase:'wind',left:52,span:86});assert(combatView(a.c).urgentPrompt);
+ for(const e of a.c.enemies)e.hp=0;a.step();assert(combatView(a.c).cleared);assert(!combatView(a.c).urgentPrompt);
+});
+test('dash paint contracts towards the same far point; its radius is the body, not a narrow rectangle',()=>{
+ const a=arena('bridge_crew'),e=a.c.enemies[0],partner=a.c.enemies[1];partner.hp=0;
+ Object.assign(e,{vx:1,vy:0,phase:'strike',left:29,span:29,x:700,y:800});
+ function lineEnd(){
+  let last,cap;const calls=[];const target={beginPath:()=>{last=null;},moveTo(){},lineTo:(x,y)=>{last=[x,y];},stroke:()=>{if(g.lineWidth===36&&last){cap=g.lineCap;calls.push(last[0]);}}};
+  const g=new Proxy(target,{get:(t,p)=>p in t?t[p]:()=>{}});
+  drawCombat(g,a.c,{left:0,top:0,right:2000,bottom:2000,time:0});assert.equal(cap,'round');assert.equal(calls.length,1);return e.x+calls[0];
+ }
+ const before=lineEnd();a.step(10);assert(e.x>700);assert(Math.abs(lineEnd()-before)<1e-8);
+});

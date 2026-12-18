@@ -1,7 +1,8 @@
 // Korda – a single walkable island. Ground, paths, note markers & the chart share geometry.
 // Screen origin/projection are owned by runtime, so the art never influences physics.
-import {districts,shore,lagoon,routes,discoveries,landAt,terrainAt,hash,unlocked,TILE,creeks,creekAt} from './world-geo.mjs';
+import {districts,shore,lagoon,routes,discoveries,landAt,terrainAt,hash,unlocked,routeOpen,TILE,creeks,creekAt} from './world-geo.mjs';
 import {rect,path,poly,line,oval,fixture} from './world-props';
+import {drawSideTrips} from './world-sidetrips';
 import {fieldVisual} from './world-fieldnotes.mjs';
 export {moveOnIsland,terrainAt,districtAt,districtName,localDiscovery,districts} from './world-geo.mjs';
 export const BUGGY_START={x:1480,y:3190};
@@ -42,17 +43,22 @@ place('wheel',2860,2470,1.3);place('winch',2893,2476,.85);
 place('cairn',3490,1519,1,1);place('cairn',3528,1497,1.35,2);place('cairn',3566,1517,1.65,0);
 place('beacon',4260,1179,.85);place('beacon',4290,1162,.95);place('beacon',4324,1178,.87);
 place('wheel',2106,3095,1.0);place('bench',5660,3982,1.1);place('booth',5720,3960,.69,3);
+// Hand-tied strips and bleached stone continue from the crossroads to the blind.
+place('sleeve',3714,1386,.73);place('cairn',3698,1237,.66,1);
+place('sleeve',3788,1177,.66);place('cairn',3758,1077,.7,1);
+place('net',2358,3088,.75,2);place('bollard',2331,3148,.95);
+place('bollard',2301,3760,1.05);place('buoy',2330,3702,1.15);
 const fixedBuckets=new Map<string,Prop[]>();
 for(const prop of fixed){const k=Math.floor(prop.x/TILE)+','+Math.floor(prop.y/TILE);if(!fixedBuckets.has(k))fixedBuckets.set(k,[]);fixedBuckets.get(k)!.push(prop);}
 const region=(x:number,y:number)=>{let r=districts[0],best=Infinity;for(const d of districts){const n=(x-d.x)**2+(y-d.y)**2;if(n<best){best=n;r=d;}}return r.id;};
-const memo=new Map<string,Prop[]>();const finished={mission:{finished:true}};
+const memo=new Map<string,Prop[]>();const finished={mission:{finished:true},notes:new Set(['thread'])};
 function cluster(a:number,b:number){
  const k=a+','+b;let prev=memo.get(k);if(prev)return prev;const props:Prop[]=[...(fixedBuckets.get(k)??[])];
  for(let i=0;i<32;i++){
  const x=(a+hash(a,b,i*3))*TILE,y=(b+hash(a,b,i*3+1))*TILE,u=hash(a,b,i*3+2),g=terrainAt(x,y,finished);
  if(g==='water'||g==='bridge'||g==='trail'||g==='shallow')continue;
  // Clear breathing room by entrances, docks, clues and machinery.
- if(fixed.some(p=>(p.x-x)**2+(p.y-y)**2<72*72)||districts.some(d=>(d.x-x)**2+(d.y-y)**2<65*65))continue;
+ if(fixed.some(p=>(p.x-x)**2+(p.y-y)**2<72*72)||discoveries.some(p=>(p.x-x)**2+(p.y-y)**2<95*95)||districts.some(d=>(d.x-x)**2+(d.y-y)**2<65*65))continue;
  const d=region(x,y), shade=d==='mangroves',stone=d==='ridge'||d==='lighthouse';
  let kind=shade?(i%4===0?'roots':i%4===1?'fern':'green'):stone?(i%4===0?'green':'stone'):(i%7===0?'palm':i%3===0?'green':'stone');
  if(i>(shade?25:stone?12:d==='shoal'?5:10))continue;
@@ -110,7 +116,7 @@ function paintGround(c:C,v:V,t:number){
  }}
 }
 function roads(c:C,v:V,state:any){for(const r of routes){
- if(!unlocked(r.gate,state))continue;
+ if(!routeOpen(r,state))continue;
  const b=r.kind==='bridge',w=r.width;
  c.lineJoin='round';c.lineCap='round';
  if(!r.pts.some(([x,y],i)=>{if(!i)return false;const a=r.pts[i-1];return Math.max(x,a[0])+w>v.left&&Math.min(x,a[0])-w<v.right&&Math.max(y,a[1])+w>v.top&&Math.min(y,a[1])-w<v.bottom;}))continue;
@@ -143,6 +149,7 @@ export function drawWorld(c:C,v:V,state:any){
  // The emergency ladder has an actual latch and counterweight on opposite sides.
  if(inView(v,2080,3090)){const x=2080,y=3090;line(c,'#534e39',5,[[x-32,y-17],[x+10,y+6]]);line(c,'#534e39',5,[[x-38,y-4],[x+4,y+19]]);for(let n=0;n<6;n++)line(c,'#dbbc87',3,[[x-32+n*7,y-17+n*4],[x-38+n*7,y-4+n*4]]);}
  if(inView(v,5010,2400)){for(let i=0;i<7;i++){const a=i/6*Math.PI-2.85;oval(c,'#9b9d81',5010+Math.cos(a)*25,2400+Math.sin(a)*16,5.5,4);}oval(c,'#7cb4a7',5010,2402,13,6);oval(c,'#b3d5bd',5010,2402,6+(t%1)*3,1.4);}
+ drawSideTrips(c,v,state,t);
  // Two distant breakwaters visibly mark the two possible approaches.
  if(inView(v,5330,3960,360,240))for(let i=0;i<11;i++){const x=5020+i*10;rect(c,i%2?'#b9b696':'#d8caa5',x,4050-i*4,11,45);}
  const items:Prop[]=[];
@@ -186,7 +193,7 @@ export function drawMap(c:C,w:number,h:number,state:any){
  for(let y=400;y<4800;y+=500)line(c,'#223e48',.65/s,[[200,y],[6270,y]]);
  edge(c,shore,'#4d7975',25);fill(c,shore,'#446457');fill(c,ridge,'#74846a');fill(c,mang,'#3b6452');fill(c,lagoon,'#345e65');for(const r of creeks)line(c,'#5e8a7f',r.width*.63,r.pts);
  edge(c,lagoon,'#72a395',8);
- for(const r of routes){if(!unlocked(r.gate,state))continue;c.setLineDash(r.kind==='bridge'?[16,10]:[]);line(c,r.kind==='bridge'?'#86b7a7':'#d2ba85',Math.max(9,1/s),r.pts);}c.setLineDash([]);
+ for(const r of routes){if(!routeOpen(r,state))continue;c.setLineDash(r.kind==='bridge'?[16,10]:[]);line(c,r.kind==='bridge'?'#86b7a7':'#d2ba85',Math.max(9,1/s),r.pts);}c.setLineDash([]);
  for(let i=0;i<districts.length;i++){
  const d=districts[i];oval(c,'#193b3c',d.x,d.y,(compact?3:4)/s,(compact?3:4)/s);oval(c,d.color,d.x,d.y,2/s,2/s);
  if(!compact||w>230){c.font='600 '+(compact?8:Math.max(9,Math.min(w/55,14)))/s+'px system-ui';c.fillStyle='#f3ead2';c.strokeStyle='#213e42';c.lineWidth=3/s;c.textAlign=d.id==='lighthouse'||d.id==='pier'||d.id==='shoal'?'right':'left';const x=d.x+(c.textAlign==='right'?-7:7)/s;
@@ -212,4 +219,4 @@ export function drawMap(c:C,w:number,h:number,state:any){
  c.restore();
  }
 }
-export {fieldNoteHint,stepFieldNotes,fieldNoteEntries} from './world-fieldnotes.mjs';
+export {fieldNoteHint,stepFieldNotes,fieldNoteEntries,FIELD_NOTE_COUNT} from './world-fieldnotes.mjs';

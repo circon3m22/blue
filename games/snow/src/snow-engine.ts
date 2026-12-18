@@ -288,7 +288,7 @@ export class SnowField {
 export type SnowPrint={x:number;y:number;angle:number;left:boolean;time:number;animal?:'hare'|'ptarmigan'};
 export type PrologueStage='approach'|'reveal'|'drift'|'gorge'|'whiteout'|'shelter'|'arrival'|'free';
 export type SnowAction='jump'|'run';
-export type SnowHint='jump'|'run'|'log'|'ski'|'crest'|'ice';
+export type SnowHint='jump'|'run'|'log'|'ski'|'crest'|'ice'|'tracks'|'bend'|'tracksAgain'|'door';
 export type SnowView=NeighborhoodView & {
   stage:PrologueStage; jumpVisible:boolean; jumpReady:boolean;
   runVisible:boolean; runReady:boolean; hint:SnowHint|null;
@@ -361,6 +361,7 @@ export class SnowEngine extends NeighborhoodEngine {
   private runUnlocked:boolean;
   private running=false;
   private lesson:{hint:SnowHint;until:number}|null=null;
+  private winterClues=0;
   private taughtLog=false;
   private taughtCrest=false;
   private sprint=0;
@@ -1028,6 +1029,19 @@ export class SnowEngine extends NeighborhoodEngine {
     if(!this.runUnlocked&&this.stage==='drift'&&this.introDistance>=TRAIL_END+405){
       this.runUnlocked=true;
       this.showHint('run');
+    }
+    // One short cue at each real decision, never another objective or gate.
+    if(this.stage==='drift'&&x>=605&&x<900&&!(this.winterClues&1)){
+      this.winterClues|=1;this.showHint('tracks',7);
+    }
+    if(this.stage==='drift'&&x>=3380&&!(this.winterClues&2)){
+      this.winterClues|=2;this.showHint('bend',7);
+    }
+    if(this.stage==='whiteout'&&x>=3950&&x<4430&&!(this.winterClues&4)){
+      this.winterClues|=4;this.showHint('tracksAgain',7);
+    }
+    if(this.stage==='shelter'&&!(this.winterClues&8)){
+      this.winterClues|=8;this.showHint('door',7);
     }
     if(!this.taughtLog&&this.stage==='gorge'&&y<=LOG.y+166&&y>LOG.y){
       this.taughtLog=true;

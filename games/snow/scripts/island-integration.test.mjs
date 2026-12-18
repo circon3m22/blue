@@ -65,7 +65,11 @@ test('real session walks from arrival to the market; body-weight physics moves t
   const desired=m.raftY+side*29;
   frames(1,{dy:Math.max(-1,Math.min(1,(desired-s.player.y)/3))});
  }
- assert.equal(s.mission.stage,'moor');interact();assert.equal(s.mission.stage,'reachLock');assert.equal(s.hud.milestones,1);
+ assert.equal(s.mission.stage,'moor');interact();assert.equal(s.mission.stage,'balance');
+ for(const [parcel,side] of [[0,0],[1,1],[2,1]]){
+  walk(f,s.hud.extraTargets[parcel]);interact();walk(f,s.hud.extraTargets[side]);interact();
+ }
+ assert.equal(s.mission.first,'mail');assert.equal(s.mission.stage,'reachLock');assert.equal(s.hud.milestones,1);
  const firstSave=JSON.parse(values.get(islandKey));
  assert.equal(firstSave.mission.stage,'reachLock');
  const loaded=new IslandSession(campaignStore(storage,validMissionSave));

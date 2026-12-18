@@ -1,4 +1,4 @@
-import {pumps,cleats,towSigns,sortingPost,service,rangePegs,sluice} from './mission-machines.ts';
+import {pumps,cleats,towSigns,sortingPost,service,rangePegs,sluice,freight,racks,freightPoint,rackWeight,pilotCharts,pilotPads,soundChannel} from './mission-machines.ts';
 /** «Последний четверг»: pure fixed-step story model. World coordinates, seconds.
  * Each transition below has a physical precondition, not just a dialogue trigger.
  * Dynamic props are reconstructed from a stable story beat when continuing. */
@@ -26,6 +26,7 @@ const B={
  board:drift('От рыночной площади спустись к входу в протоку. Вода уже тащит кассу.','inlet','Полосатый поплавок','Прыгнуть на кассу'),
  raft:drift('Держись верхнего или нижнего края кассы: её понесёт под твоим весом. Проходи между красными вехами.','moor','Окно между вехами','Взяться за стропу'),
  moor:drift('Прижми кассу к жёлтой балке и набрось стропу.','moor','Жёлтая балка','Набросить стропу'),
+ balance:drift('Уравновесь баржу: на каждом борту должно быть по 3 деления. Левый груз сойдёт первым.','moor','Спасённый груз','Взять груз'),
  reachLock:dry('По корням иди к двум воротам Шлюза. Настил на востоке ведёт внутрь.','lock','Порог Шлюза','Войти в Шлюз'),
  gateA:dry('Когда белая стрелка войдёт в зелёную дугу, ударь резонатором у первого створа.','lockA','Нижняя створка','Дать импульс'),
  measure:dry('Шлюз питает сад Ивы. Маховиком наполни верхний бак (4 деления), каналом перелей в нижний (3), стоком опустоши нижний. Оставь ровно 2 сверху — тогда шлюз даст ход, а сад не затопит.','lockB','Два мерных бака','Повернуть вентиль'),
@@ -53,12 +54,13 @@ const B={
  barge:lights('Перейди три секции баржи. Набегающую волну пережди у середины настила.','market','Рыночная баржа','Установить фонарь'),
  roofs:lights('Передай тележку Иве через два уступа. Можно идти по крышам или по лестнице.','steps','Каменные ступени','Поднять тележку'),
  kindle:lights('Обозначь новый створ: подними ленту рядом с фонарём. Ада войдёт по его свету.','dark','Фонарь','Зажечь фонарь'),
+ pilot:ticket('Проведи паром по карте глубин: забери пассажира у его буя и доведи до причала.','dark','Лоцманский стол','Передать курс'),
  ramp:ticket('Капитан уже видит причал. Подойди к трапу и опусти его для пассажиров.','dark','Паром «Четверг»','Опустить трап'),
  punch:ticket('Ива сохранила сухую ленту. Забери у неё первый обратный билет.','dark','Билетная касса','Получить обратный'),
  free:beat('free_roam','Последний четверг','Корда твоя. Позвони у причала или в бухте, чтобы проехать на пароме.','dark','Паром «Четверг»','Позвонить в колокол')
 };
 export type Stage=keyof typeof B;
-export type MissionState={schema:1,stage:Stage,branch:Dock|null,journal:string,clock:number,gate:number,edge:number,rail:number,load:Point,haul:boolean,ferryHome:boolean,ride:number,summon:number,raftY:number,raftX:number,strain:number,secured:boolean,route:'coast'|'ridge'|null,upper:number,lower:number};
+export type MissionState={schema:1,stage:Stage,branch:Dock|null,journal:string,clock:number,gate:number,edge:number,rail:number,load:Point,haul:boolean,ferryHome:boolean,ride:number,summon:number,raftY:number,raftX:number,strain:number,secured:boolean,route:'coast'|'ridge'|null,upper:number,lower:number,first:'mail'|'bread'|null,slots:number[],carrying:number,cell:number,picked:boolean};
 const keys=Object.keys(B) as Stage[];
 const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
@@ -66,6 +68,11 @@ const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inRange=(a:Point,b:Point,r=57)=>dist(a,b)<=r;
 const isDock=(v:unknown):v is Dock=>v==='float_market'||v==='salt_steps';
 const branchPoint=(m:MissionState)=>m.branch==='salt_steps'?A.steps:A.market;
+const validSlots=(v:unknown):v is number[]=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=2);
+const decks=(m:MissionState)=>m.slots.map((_,i)=>freightPoint(m.slots,i));
+const wanted=(m:MissionState)=>m.first==='bread'?'H' as const:'P' as const;
+const cargoName=(m:MissionState)=>m.first==='bread'?'пекарь':'почтальон';
+const nearIndex=(arr:Point[],p:Point,r:number)=>{let ix=-1,dd=r;arr.forEach((v,i)=>{const a=dist(p,v);if(a<=dd){ix=i;dd=a;}});return ix;};
 const gates=[{x:1695,y:3000},{x:1875,y:3128},{x:2040,y:3006}];
 const marks=[pt(4906,1927),pt(4961,1952),pt(4947,1998)];
 const planks=[pt(5504,3906),pt(5537,3939),A.market];
@@ -76,15 +83,16 @@ export function createMission(saved?:unknown):MissionState{
  const s=saved&&typeof saved==='object'?saved as Partial<MissionState>:{};
  let stage:Stage=keys.includes(s.stage as Stage)&&s.schema===1?s.stage!:'land';
  const branch=isDock(s.branch)?s.branch:null;
- if(['kindle','ramp','punch','free'].includes(stage)&&!branch)stage='choose';
+ if(['kindle','pilot','ramp','punch','free'].includes(stage)&&!branch)stage='choose';
  // Restart fragile moving sections at their visible entrance, never inside scenery.
  const restored=({raft:'board',gateA:'reachLock',measure:'reachLock',gateB:'reachLock',lockExit:'reachLock',boss:'hut',shutter:'hut'} as Partial<Record<Stage,Stage>>)[stage]??stage;
- const m:MissionState={schema:1,stage:restored,branch:['kindle','ramp','punch','free'].includes(restored)?branch:null,journal:typeof s.journal==='string'?s.journal.slice(0,320):'',clock:0,gate:0,edge:0,rail:0,load:{...A.cargo},haul:false,ferryHome:stage==='free'&&s.ferryHome===true,ride:0,summon:0,raftX:A.inlet.x,raftY:A.inlet.y,strain:0,secured:false,route:s.route==='coast'||s.route==='ridge'?s.route:null,upper:0,lower:0};
+ const m:MissionState={schema:1,stage:restored,branch:['kindle','pilot','ramp','punch','free'].includes(restored)?branch:null,journal:typeof s.journal==='string'?s.journal.slice(0,320):'',clock:0,gate:0,edge:0,rail:0,load:{...A.cargo},haul:false,ferryHome:stage==='free'&&s.ferryHome===true,ride:0,summon:0,raftX:A.inlet.x,raftY:A.inlet.y,strain:0,secured:false,route:s.route==='coast'||s.route==='ridge'?s.route:null,upper:0,lower:0,first:s.first==='mail'||s.first==='bread'?s.first:null,slots:stage==='balance'&&validSlots(s.slots)?[...s.slots]:[0,0,0],carrying:-1,cell:0,picked:stage==='pilot'&&s.picked===true};
+ if(stage==='pilot'&&branch&&Number.isInteger(s.cell)&&s.cell!>=0&&s.cell!<35&&pilotCharts[branch][Math.floor(s.cell!/7)][s.cell!%7]!=='#')m.cell=s.cell!;
  if(m.stage==='unload')m.load={...A.far};if(m.stage==='float')m.load={...A.bridge};return m;
 }
 export function missionSpawn(m:MissionState):Point{
  const k=m.stage;
- if(['kindle','ramp','punch','free'].includes(k))return {...(k==='free'&&m.ferryHome?A.land:branchPoint(m))};
+ if(['kindle','pilot','ramp','punch','free'].includes(k))return {...(k==='free'&&m.ferryHome?A.land:branchPoint(m))};
  const a:Partial<Record<Stage,MP>>={meet:'land',board:'iva',raft:'inlet',reachLock:'moor',gateA:'lock',gateB:'lockA',lockExit:'lockB',photo:'lockEnd',goal:'ridge',speakRun:'goal',hitch:'run',tow:'cargo',float:'bridge',switchyard:'far',rehook:'far',unload:'far',service:'shoal',wind:'shoal',mount:'wind',sight:'wind',hut:'wind',boss:'keeper',shutter:'keeper',choose:'dark',barge:'isle',roofs:'rock'};
  return {...A[a[k]??B[k].anchor]};
 }
@@ -102,21 +110,38 @@ export function missionMotion(m:MissionState,from:Point,to:Point):Point{
 export function missionView(m:MissionState, player?:Point){
  const k=m.stage,b=B[k];let aim:Point=A[b.anchor],label=b.label;
  let extras:{x:number,y:number,label:string}[]=[],objective=b.obj;
+ if(k==='balance'){
+  const lifted=m.carrying>=0,pts=lifted?racks:decks(m);extras=pts;aim=player?pts[nearIndex(pts,player,Infinity)]:pts[0];
+  const l=rackWeight(m.slots,1),r=rackWeight(m.slots,2);
+  objective=(lifted?'Несёшь: '+freight[m.carrying].label+'. Выбери борт.':'Разложи груз: почта весит 3, хлеб 2, дрожжи 1. Груз можно переложить.')+' Левый '+l+'/3 · правый '+r+'/3. Левый сойдёт первым.';
+  label=lifted?'Положить груз':'Выбрать груз';
+ }
+ if(k==='pilot'){
+  const pads=pilotPads(branchPoint(m));extras=pads;aim=branchPoint(m);label='Стол с картой глубин';
+  const chart=pilotCharts[m.branch??'float_market'],gx=m.cell%7,gy=Math.floor(m.cell/7),mark=m.picked?'D':wanted(m);
+  const ty=chart.findIndex(line=>line.includes(mark)),tx=chart[ty].indexOf(mark);
+  const bearing=[tx!==gx?Math.abs(tx-gx)+(tx>gx?' вправо':' влево'):'',ty!==gy?Math.abs(ty-gy)+(ty>gy?' вниз':' вверх'):''].filter(Boolean).join(', ');
+  objective=(m.picked?'На борту '+cargoName(m)+'. Цель: флаг ⚑':'У звезды ★ ждёт '+cargoName(m))+' ('+bearing+'). Встань на стрелку у стола и дай курс. Крест × означает мель.';
+ }
  if(k==='measure'){extras=pumps;aim=player?extras.reduce((l,r)=>dist(l,player)<dist(r,player)?l:r):pumps[0];objective='Баки: '+m.upper+'/4 и '+m.lower+'/3. Оставь 2 деления в верхнем. Три вентиля: наполнить верхний • перелить в нижний • слить нижний.';label='Распределитель';}
- if(k==='prove'){extras=cleats.filter((_,i)=>!(m.gate&(1<<i)));aim=extras[0]??A.goal;}
+ if(k==='prove'){extras=cleats.filter((_,i)=>!(m.gate&(1<<i)));aim=extras[0]??A.goal;if(extras.length===1){label=extras[0].label;objective='Одна улика найдена. Осталась '+label.toLowerCase()+': сравни её с уровнем новой косы.';}}
  if(k==='tow'&&!m.route){extras=towSigns;objective='Выбери дорогу для фонаря: по низкой косе короче, по сухому серпантину не намокнет линза. Оба пути выходят к низкому мосту.';}
  if(k==='switchyard'){aim=sortingPost;label='Стрелка склада';}
  if(k==='service'){aim=playerService(m);objective=m.route==='ridge'?'На камнях разболтался подвес. Встань у верстака, зафиксируй правый упор, когда риски совпадут, затем левый.':'Соль закрыла линзу. Качни воду на левой стороне верстака, протри линзу справа и проверь свет в центре.';}
  if(k==='sight'){extras=rangePegs;aim=A.wind;}
  
- if(k==='raft')aim=gates[m.gate]??A.moor;
+ if(k==='raft'){
+  aim=gates[m.gate]??A.moor;
+  objective=m.gate<3?'Просвет '+(m.gate+1)+'/3. Встань на '+(aim.y<m.raftY?'верхний':'нижний')+' край кассы, чтобы сдвинуть её к просвету. В середине она перестаёт поворачивать.':'Все три вехи позади. Держись в середине кассы до жёлтой балки.';
+ }
  if(k==='align'){aim=A.ridge;extras=detents.map((p,i)=>({...p,label:'Зарубка '+(i+1)}));}
- if(k==='float')aim=marks[m.gate]??A.far;
+ if(k==='float'){aim=marks[m.gate]??A.far;objective='Белая метка '+(m.gate+1)+'/3. Проведи по ней сам поплавок: иди чуть дальше метки, чтобы трос подтянул фонарь.';}
  if(k==='mount'){aim=A.wind;extras=windPosts.map((p,i)=>({...p,label:i?'Южная стойка':'Северная стойка'}));}
  if(k==='choose'){aim=A.dark;extras=[{...A.isle,label:'Рыночная баржа'},{...A.rock,label:'Каменные ступени'}];}
- if(k==='barge')aim=planks[m.gate]??A.market;
- if(k==='roofs')aim=roofs[m.gate]??A.steps;
+ if(k==='barge'){aim=planks[m.gate]??A.market;objective=m.gate<2?'Секция '+(m.gate+1)+'/3. Перейди на отмеченную доску. Когда баржа выровняется, откроется следующая.':'Последняя секция. Закрепи фонарь или вернись к развилке.';}
+ if(k==='roofs'){aim=roofs[m.gate]??A.steps;objective=m.gate<2?'Уступ '+(m.gate+1)+'/2. Встань у метки и передай тележку Иве. Подняться можно по лестнице или с крыши.':'Оба уступа пройдены. Закрепи фонарь у каменной пристани или вернись к развилке.';}
  if(['kindle','ramp','punch','free'].includes(k))aim=branchPoint(m);
+ if(k==='ramp')aim=branchPoint(m);
  if(k==='punch')aim=pt(aim.x-22,aim.y+28);
  if(k==='free'){
   const home=m.ferryHome?A.land:branchPoint(m),other=m.ferryHome?branchPoint(m):A.land;
@@ -128,11 +153,13 @@ export function missionView(m:MissionState, player?:Point){
  if(k==='boss'||k==='raft'||k==='float'||k==='barge'&&m.gate<2||m.ride||m.summon)prompt=undefined;
  if(player){
   const at=(p:Point,r=57)=>inRange(player,p,r),any=(items:Point[],r:number)=>items.some(x=>at(x,r));
-  const ok=k==='measure'?any(pumps,31):k==='mount'?any(windPosts,32):k==='sight'?any(rangePegs,23):k==='prove'?any(cleats,36):
+  const ok=k==='balance'?any(m.carrying<0?decks(m):racks,m.carrying<0?17:28):k==='pilot'?any(pilotPads(branchPoint(m)),21):k==='measure'?any(pumps,31):k==='mount'?any(windPosts,32):k==='sight'?any(rangePegs,23):k==='prove'?any(cleats,36):
    k==='choose'?at(A.isle,60)||at(A.rock,60)||at(A.market,45)||at(A.steps,45)||at(A.dark):
    k==='barge'||k==='roofs'?at(aim,k==='barge'?23:31)||at(A.dark,35):k==='punch'?at(branchPoint(m),80):
    at(aim,({land:112,gateA:65,gateB:65,align:115,tow:64,unload:64,switchyard:40,service:22,shutter:80,free:104} as Partial<Record<Stage,number>>)[k]??57);
   if(!ok)prompt=undefined;
+  if(ok&&k==='balance'){const i=nearIndex(m.carrying<0?decks(m):racks,player,Infinity);prompt=m.carrying<0?'Взять: '+freight[i].label+' · '+freight[i].weight:'Положить: '+racks[i].label;}
+  if(ok&&k==='pilot')prompt='Передать: '+pilotPads(branchPoint(m))[nearIndex(pilotPads(branchPoint(m)),player,Infinity)].label;
   if((k==='barge'||k==='roofs')&&at(A.dark,35))prompt='Осмотреть другую пристань';
   if(k==='free'&&!m.ride&&!m.summon&&at(pt(branchPoint(m).x-74,branchPoint(m).y-41),24))prompt='Поговорить с Ивой';
   if(k==='service'&&ok)prompt=m.route==='ridge'?'Зажать скобу':['Набрать пресную воду','Протереть линзу','Проверить огонь'][m.gate];
@@ -177,7 +204,19 @@ export function stepMission(m:MissionState,c:MissionContext){
   c.warp(m.raftX+clamp(p.x-rx,-54,54),m.raftY+clamp(p.y-ry,-38,38));
   if(m.raftX>=A.moor.x)go(m,c,'moor','Ива ловит конец стропы. Подойди к жёлтой балке и закрепи свою сторону.',A.moor);
   break;}
- case 'moor':if(e&&near(A.moor)){go(m,c,'reachLock','Ива: «На открытке за кассой вода. А вон уже растёт трава. Бери резонатор, им отпирают шлюзы». Первая метка навыка.',A.moor);}break;
+ case 'moor':if(e&&near(A.moor)){go(m,c,'balance','Ива ловит стропу. На барже три сухих груза. «По три деления на борт, иначе опять накренится. Левый борт разгружаем первым».',A.moor);}break;
+ case 'balance':if(e){
+  if(m.carrying<0){
+   const j=nearIndex(decks(m),p,17);if(j<0)break;
+   m.carrying=j;speak(m,c,freight[j].label+' в лапах. Перенеси груз к левому или правому борту.');break;
+  }
+  const i=nearIndex(racks,p,28);if(i<0)break;
+  const j=m.carrying;m.slots[j]=i+1;m.carrying=-1;
+  if(rackWeight(m.slots,1)===3&&rackWeight(m.slots,2)===3){
+   m.first=m.slots[0]===1?'mail':'bread';
+   go(m,c,'reachLock',m.first==='mail'?'Баржа выровнялась. Первой пойдёт почта. Из сундука выпала открытка: на ней вместо травы вода. Ива отдаёт резонатор для шлюза.':'Баржа выровнялась. Первым пойдёт хлеб. Между банками была открытка: на ней вместо травы вода. Ива отдаёт резонатор для шлюза.');
+  }else {speak(m,c,freight[j].label+' на борту. Баланс '+rackWeight(m.slots,1)+' : '+rackWeight(m.slots,2)+'. Любой груз можно взять снова.');c.save();}
+ }break;
  case 'reachLock':if(e&&near(A.lock))go(m,c,'gateA','Латунный круг отсчитывает давление. Поймай светлую дугу: ворота отзовутся на резонатор.',A.lock);break;
  case 'gateA':case 'gateB':{
   const second=m.stage==='gateB',at=second?A.lockB:A.lockA;
@@ -246,8 +285,17 @@ export function stepMission(m:MissionState,c:MissionContext){
     if(m.gate<2){if(market){if(Math.abs(Math.sin(m.clock*2.1))<.62)m.gate++;}else if(e)m.gate++;}
     else if(e){m.branch=market?'float_market':'salt_steps';go(m,c,'kindle',market?'Ива: «Теперь касса хоть уплывёт по расписанию». Рун берёт первую вахту на барже.':'Рун: «Впервые не знаю, где обходить палубу». Ива: «Как все. Встань за мной».');}
   }break;}
- case 'kindle':if(e&&m.branch&&near(branchPoint(m))){go(m,c,'ramp','Ада: «С берега вы казались такими маленькими. Из прохода вас видно лучше всего». Третья метка навыка. Паром идёт к вам.');}break;
- case 'ramp':if(e&&near(branchPoint(m))){if(m.clock<3)speak(m,c,'Паром ещё подходит. Подожди у края настила.');else go(m,c,'punch','Трап коснулся причала. Теперь не Кнопику нужно искать переправу: он сам открыл путь для остальных.');}break;
+ case 'kindle':if(e&&m.branch&&near(branchPoint(m))){m.cell=0;m.picked=false;go(m,c,'pilot','Ада: «Огонь вижу, а мелей с воды не различить. Скажешь, как идти?» На столе открыт план выбранной пристани. У буя ждёт '+cargoName(m)+'.');}break;
+ case 'pilot':if(e&&m.branch){
+  const j=nearIndex(pilotPads(branchPoint(m)),p,21);if(j<0)break;
+  const next=soundChannel(m.branch,m.cell,j,wanted(m),m.picked);m.cell=next.cell;m.picked=next.picked;
+  if(next.event==='shoal'){speak(m,c,'Ада проверяет глубину и даёт задний ход: «Там песок. Дай другой курс». Положение не изменилось.');break;}
+  if(next.event==='early'){speak(m,c,'Ада: «Остановку не забудь. У светлого буя ещё машут!»');break;}
+  if(next.event==='dock'){go(m,c,'ramp',m.first==='bread'?'На палубе пахнет хлебом. Ада подвела паром к свету. У края причала возьми рукоять трапа.':'Почтальон встаёт у сходней с письмами. Ада подвела паром к свету. У края причала возьми рукоять трапа.');break;}
+  if(next.event==='pickup')speak(m,c,'Ада: «'+(m.first==='bread'?'Пекарь здесь. Даже закваску не расплескал!':'Почтальон на борту. Домой едут письма за всю зиму.')+' Теперь веди к флажку».');
+  c.save();
+ }break;
+ case 'ramp':if(e&&near(branchPoint(m))){go(m,c,'punch','Трап коснулся причала. Теперь не Кнопику нужно искать переправу: он сам открыл путь для остальных.');}break;
  case 'punch':if(e&&near(branchPoint(m),80))go(m,c,'free','Кнопик: «Куда?» Ива протягивает билет: «Обратно. Первый раз могу продать такой». КОНЕЦ · Корда остаётся открытой.');break;
  case 'free':{
   const shops=pt(branchPoint(m).x-74,branchPoint(m).y-41);
@@ -265,14 +313,16 @@ export function stepMission(m:MissionState,c:MissionContext){
 function playerService(m:MissionState){const offsets=m.route==='ridge'?[28,-28]:[-29,29,0];return pt(service.x+(offsets[m.gate]??0),service.y);}
 function gateOpen(m:MissionState){return Math.cos(m.clock*(m.stage==='gateA'?1.5:2)+.55)>.08;}
 export function serializeMission(m:MissionState){
- return {schema:1 as const,stage:m.stage,branch:m.branch,route:m.route,journal:m.journal.slice(0,320),ferryHome:m.stage==='free'&&m.ferryHome};
+ return {schema:1 as const,stage:m.stage,branch:m.branch,route:m.route,journal:m.journal.slice(0,320),first:m.first,...(m.stage==='balance'?{slots:[...m.slots]}:{}),...(m.stage==='pilot'?{cell:m.cell,picked:m.picked}:{}),ferryHome:m.stage==='free'&&m.ferryHome};
 }
 export function validMissionSave(x:unknown){
  if(!x||typeof x!=='object'||Array.isArray(x))return false;
  const a=x as Partial<MissionState>,k=a.stage;if(a.route!=null&&a.route!=='ridge'&&a.route!=='coast')return false;
  if(a.schema!==1||!k||!keys.includes(k)||typeof a.journal!=='string'||a.journal.length>320||typeof a.ferryHome!=='boolean')return false;
  if(a.ferryHome&&k!=='free')return false;
- return ['kindle','ramp','punch','free'].includes(k)?isDock(a.branch):a.branch===null;
+ if(a.first!=null&&a.first!=='mail'&&a.first!=='bread'||a.slots!==undefined&&!validSlots(a.slots))return false;
+ if(a.cell!==undefined&&(!Number.isInteger(a.cell)||a.cell<0||a.cell>=35||!isDock(a.branch)||pilotCharts[a.branch][Math.floor(a.cell/7)][a.cell%7]==='#')||a.picked!==undefined&&typeof a.picked!=='boolean')return false;
+ return ['kindle','pilot','ramp','punch','free'].includes(k)?isDock(a.branch):a.branch===null;
 }
 // Tiny scenery is drawn in world-space and culled before any Canvas calls. Detailed atlas art is a separate layer.
 type View={left:number,top:number,right:number,bottom:number,time:number};
@@ -316,6 +366,42 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
   office(k==='raft'?pt(m.raftX,m.raftY):A.moor,true);person(pt(A.moor.x+36,A.moor.y-34),'#438e84','#a54e36');
   piece(A.moor,()=>{rect(18,-22,8,47,'#d5a945');for(let y=-20;y<23;y+=10)rect(18,y,8,3,'#634b31')});
  }else if(at>=keys.indexOf('reachLock')&&k!=='free')office(pt(A.moor.x+30,A.moor.y-20));
+ // Freight stays visible on its chosen rack until the left hold is unloaded first.
+ if(k==='balance'){
+  for(const [i,p] of racks.entries())piece(p,()=>{
+   rect(-39,-6,78,16,'#625542');for(let n=-37;n<38;n+=8)rect(n,-6,6,14,'#ad8d60');rect(-40,-7,79,3,'#dac38d');
+   rect(-25,13,50,13,'#364c46');text((i?'ПРАВ. ':'ЛЕВ. ')+rackWeight(m.slots,i+1)+'/3',23,'#fff0c8',8);
+  });
+  const cargo=(j:number,t:Point)=>piece(t,()=>{
+   const c=['#517b82','#af7044','#a87656'][j];oval(1,2,11,4,'#293b334d');
+   if(j===0){rect(-11,-15,22,17,c);rect(-9,-12,18,8,'#e3d8b7');line(-9,-12,0,-6,c,1);line(9,-12,0,-6,c,1);}
+   if(j===1){poly([[-11,-8],[11,-8],[8,2],[-8,2]],c);for(let n=0;n<3;n++)oval(-6+6*n,-10+(n%2)*2,4,6,'#ebc685');}
+   if(j===2){rect(-6,-14,12,16,'#c4c6a9');rect(-7,-16,14,4,c);rect(-5,-6,10,5,'#927e55');}
+   text(String(freight[j].weight),-19,'#fff5d5',12);
+  });
+  freight.forEach((f,j)=>cargo(j,m.carrying===j?pt(player.x+13,player.y-15):freightPoint(m.slots,j)));
+ }
+ if(k==='pilot'&&m.branch){
+  const dock=branchPoint(m),chart=pilotCharts[m.branch],cell=m.cell,col=cell%7,row=Math.floor(cell/7);
+  const mark=(x:number,y:number,pts:number,color:string)=>{const a=[];for(let i=0;i<pts*2;i++){const t=i*Math.PI/pts-Math.PI/2,r=i%2?2.3:5;a.push([x+r*Math.cos(t),y+r*Math.sin(t)]);}poly(a,color);};
+  pilotPads(dock).forEach((t,i)=>piece(t,()=>{
+   oval(1,2,11,6,'#374d4a');oval(0,0,10,7,'#c7ab73');g.save();g.rotate(i*Math.PI/2);poly([[0,-6],[5,1],[2,1],[2,5],[-2,5],[-2,1],[-5,1]],'#2f5052');g.restore();
+  }));
+  piece(dock,()=>{
+   rect(-57,-162,114,97,'#544d41');rect(-54,-159,108,91,'#eedbb2');rect(-51,-155,102,13,'#355757');
+   text(m.branch==='float_market'?'КАРТА • ПЛАВУЧИЙ РЫНОК':'КАРТА • СОЛЯНЫЕ СТУПЕНИ',-146,'#fff2cd',7);
+   for(let y=0;y<5;y++)for(let x=0;x<7;x++){
+    const t=chart[y][x],cx=-42+14*x,cy=-134+14*y;
+    rect(cx-6,cy-6,13,13,t==='#'?'#d9b880':'#6c9d97');
+    if(t==='#'){line(cx-3,cy-3,cx+3,cy+3,'#785d45',1.8);line(cx-3,cy+3,cx+3,cy-3,'#785d45',1.8);}
+    if(t===wanted(m)&&!m.picked)mark(cx,cy,5,'#ffec9a');
+    if(t==='D'){line(cx-3,cy-4,cx-3,cy+5,'#253e46',1.6);poly([[cx-2,cy-5],[cx+5,cy-3],[cx-2,cy]],'#fcdb86');}
+    if(x===col&&y===row){oval(cx,cy,4.2,4.2,'#263f45');oval(cx,cy,2.1,2.1,'#fff3c9');}
+   }
+   line(-38,-65,-41,-57,'#755e43',3);line(38,-65,41,-57,'#755e43',3);
+  },190);
+  ferry(pt(dock.x+184-19*col,dock.y+63+7*row),.94);
+ }
  if(['reachLock','gateA','gateB','lockExit'].includes(k)){
   for(const [i,p] of [A.lockA,A.lockB].entries())piece(p,()=>{
    const unlocked=k==='lockExit'||k==='gateB'&&i===0;
@@ -396,17 +482,18 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
  if(at>=keys.indexOf('wind')&&!view.oldLightOff){piece(A.goal,()=>{
   g.globalAlpha=.38+.1*Math.sin(v.time);poly([[-200,-150],[-150,-150],[61,30],[36,38]],'#ffe59c');
  },250);}
- if(['choose','barge','roofs','kindle','ramp','punch','free'].includes(k)){
+ if(['choose','barge','roofs','kindle','pilot','ramp','punch','free'].includes(k)){
   planks.forEach((p,i)=>piece(p,()=>{const w=13;const y=Math.sin(v.time*2.1+(i===(m.gate%3)?0:i))*(k==='barge'?3:1.5);rect(-w,-7+y,w*2,15,'#a37f5d');for(let n=-10;n<12;n+=5)rect(n,-6+y,1,13,'#694f3f');}));
   roofs.forEach((p,i)=>piece(p,()=>{rect(-13,-8,26,12,'#b98266');rect(-16,-10,32,4,'#ce9270');rect(10,-4,4,12,'#e1c59a');}));
   if(m.branch){const dock=branchPoint(m);lantern(dock,at>=keys.indexOf('ramp'));
    if(at>=keys.indexOf('ramp'))piece(dock,()=>{g.globalAlpha=.24+.04*Math.sin(v.time);poly([[0,-16],[65,-41],[150,-42],[73,-26]],'#fbe5a0')},170);
    if(k==='punch'||k==='free'){office(pt(dock.x-22,dock.y+28));person(pt(dock.x-43,dock.y+36),'#438e84','#ad593d');person(pt(dock.x+30,dock.y-23),m.branch==='float_market'?'#666d61':'#9f8478','#3a5054');}
+   if(k==='free')piece(pt(dock.x+55,dock.y-12),()=>{if(m.first==='bread'){rect(-11,-3,21,7,'#aa7854');for(let n=0;n<3;n++)oval(-7+n*6,-5,4,6,'#e3be80');}else {rect(-10,-13,20,16,'#527c80');rect(-8,-10,16,8,'#e7d9b8');line(-8,-10,0,-4,'#817763',1.2);line(8,-10,0,-4,'#817763',1.2);}});
   }
  }
  if(k==='free'&&m.summon){const a=m.ferryHome?A.land:branchPoint(m),b=m.ferryHome?branchPoint(m):A.land,t=m.summon;ferry(pt(a.x+(b.x-a.x)*t+55,a.y+(b.y-a.y)*t+Math.sin(t*Math.PI)*570+18));}
  else if(k==='free'&&m.ride)ferry(pt(player.x,player.y+3));
  else if(['ramp','punch','free'].includes(k)){
-  const dst=m.ferryHome?A.land:branchPoint(m),fade=k==='ramp'?clamp((3-m.clock)/3,0,1):0;ferry(pt(dst.x+62+fade*190,dst.y+25+fade*96));
+  const dst=m.ferryHome?A.land:branchPoint(m),fade=0;ferry(pt(dst.x+62+fade*190,dst.y+25+fade*96));
  }else {ferry(pt(A.land.x-130,A.land.y+160),.88);if(k==='choose'||k==='kindle')ferry(pt(A.dark.x+180,A.dark.y+115),.82);}
 }

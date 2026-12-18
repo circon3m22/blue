@@ -5,7 +5,7 @@ import {snowKnopikArtwork} from '../src/snow-knopik-art';
 import {snowKnopikMotion} from '../src/snow-knopik-motion';
 import {IslandControls,type Command} from './controls';
 import {IslandSession} from './session';
-import {drawWorld,drawMap,districtAt,districtName,fieldNoteHint,fieldNoteEntries} from './world';
+import {drawWorld,drawMap,districtAt,districtName,fieldNoteHint,fieldNoteEntries,FIELD_NOTE_COUNT} from './world';
 import {missionEpisode,drawMission} from './missions';
 import {drawCombat} from './combat';
 import './style.css';
@@ -23,7 +23,7 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  const url=(id:string)=>(window as any).knopikAudio?.[id]??'./audio/'+id+'.mp3';
  const resumeSound=()=>{if(quiet.current||document.hidden||active.current)return;if(!sound.current){sound.current=new Audio(url('waves'));sound.current.volume=.10;sound.current.loop=true;}sound.current.play().catch(()=>{});};
  useEffect(()=>{quiet.current=muted;if(muted)sound.current?.pause();else resumeSound();},[muted]);
- useEffect(()=>{if(!dialog.current)return;if(panel&&!dialog.current.open)dialog.current.showModal();if(!panel&&dialog.current.open)dialog.current.close();},[panel]);
+ useEffect(()=>{const d=dialog.current;if(!d)return;if(panel){if(!d.open)d.showModal();d.scrollTop=0;d.querySelector<HTMLButtonElement>('.kd-bar button')?.focus({preventScroll:true});}else if(d.open)d.close();},[panel]);
  useEffect(()=>{
    const c=ref.current!,g=c.getContext('2d')!,rig=new KnopikAnimator(actor.current,snowKnopikMotion),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
    let id=0,time=0,lag=0,cx=s.player.x,cy=s.player.y,width=0,height=0,zoom=1,dpr=1,prevHUD=-1e4,played=0,rigTime=0,paintedPause=false;
@@ -33,8 +33,8 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
    const hide=()=>{clear();lag=0;time=0;if(!active.current)open('pause');};
    const flush=()=>s.flush();const vis=()=>{if(document.hidden)hide();};
    const key=(e:KeyboardEvent)=>{if(e.metaKey||e.altKey||e.ctrlKey)return;if(e.type==='keyup'){input.key(e.code,false);return;}
-     const pane:Record<string,Panel>={KeyM:'map',Tab:'map',KeyK:'skills',KeyL:'journal',KeyP:'pause',Escape:'pause'};
-     if(Object.hasOwn(pane,e.code)){if(active.current&&e.code==='Tab')return;e.preventDefault();if(!e.repeat)open(e.code==='Escape'&&active.current||pane[e.code]===active.current?null:pane[e.code]);return;}
+     const pane:Record<string,Panel>={KeyM:'map',KeyK:'skills',KeyL:'journal',KeyP:'pause',Escape:'pause'};
+     if(Object.hasOwn(pane,e.code)){e.preventDefault();if(!e.repeat)open(e.code==='Escape'&&active.current||pane[e.code]===active.current?null:pane[e.code]);return;}
      if(active.current||(e.target as HTMLElement)?.closest('button')&&['Space','Enter'].includes(e.code))return;
      if(input.key(e.code,true,e.repeat)){e.preventDefault();resumeSound();}
    };
@@ -57,7 +57,7 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
     const p=s.player,angle=Math.atan2(s.facing.y,s.facing.x);
     actor.current!.style.cssText='left:'+((p.x-left)*zoom)+'px;top:'+((p.y-top)*zoom*.72-(s.buggy.riding?9*zoom:0))+'px;width:'+(77*zoom)+'px;height:'+(82*zoom)+'px';
     if(now-rigTime>=1000/40){rigTime=now;rig.paint({player:{...p,angle,hp:s.cv.hp},area:'apartment',weapon:'fist',checkpoint:1,tutorialOpened:true,moving:s.moving&&!s.buggy.riding,time:s.time,walkDistance:s.distance, movementAngle:angle,punchTime:s.punchTime,punchSerial:s.serial,dodgeTime:s.rollTime,seated:s.buggy.riding},reduced,angle);}
-    if(now-prevHUD>100){prevHUD=now;const key=JSON.stringify([fieldNoteHint(s),s.hud,s.cv.hp,s.cv.points,s.cv.assist,s.cv.prompt,s.cv.pulseReady,s.cv.skills,s.vehicle(),s.buggy.riding,s.notice,s.time<s.toastUntil?s.toast:'',Math.round(p.x/14),Math.round(p.y/14)]);
+    if(now-prevHUD>100){prevHUD=now;const key=JSON.stringify([fieldNoteHint(s),s.hud,s.cv.hp,s.cv.points,s.cv.assist,s.cv.prompt,s.cv.urgentPrompt,s.cv.pulseReady,s.cv.skills,s.vehicle(),s.buggy.riding,s.notice,s.time<s.toastUntil?s.toast:'',Math.round(p.x/14),Math.round(p.y/14)]);
       if(key!==lastHud.current){lastHud.current=key;tick(n=>n+1);}}
    };
    s.paused=false;s.flush();id=requestAnimationFrame(frame);
@@ -67,21 +67,29 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  const st=(e:React.PointerEvent<HTMLButtonElement>,start=false)=>{const b=e.currentTarget,rect=b.getBoundingClientRect();if(start){if(input.thumb!==-1||e.button!==0)return;try{b.setPointerCapture(e.pointerId);}catch{return;}resumeSound();}input.stick(e.pointerId,(e.clientX-rect.left-rect.width/2)/(rect.width*.36),(e.clientY-rect.top-rect.height/2)/(rect.height*.36),start);b.style.setProperty('--dx',input.x*22+'px');b.style.setProperty('--dy',input.y*22+'px');};
  const hud=s.hud,cv=s.cv,dest=hud.target,dx=dest?dest.x-s.player.x:0,dy=dest?dest.y-s.player.y:0,meters=Math.round(Math.hypot(dx,dy)/12),district=districtName(districtAt(s.player.x,s.player.y));
  const notice=s.time<s.toastUntil?s.toast:'';const field=fieldNoteHint(s);
+ const bearing=['восток','юго-восток','юг','юго-запад','запад','северо-запад','север','северо-восток'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
+ const goalPlace=dest?districtName(districtAt(dest.x,dest.y)):'';
+ const pulseHint=!!hud.prompt&&(/импульс/i.test(hud.prompt)||s.mission.stage==='gateA'||s.mission.stage==='gateB');
+ const command=pulseHint?'pulse':hud.prompt||field?'interact':null;
+ const cue=(hud.prompt||field||cv.prompt||'').replace(/\s*· R$/,'');
+ const urgent=cv.urgentPrompt?cv.prompt:'';
+ const verb=command==='interact'&&hud.prompt?hud.prompt.split(' ')[0]:'';
+ const recent=s.log.filter(x=>x!==hud.journal).slice(-5).reverse();
  return <main className="korda" ref={holder} aria-label="Knopik SNOW: остров Корда" tabIndex={-1} data-chapter={hud.chapter}>
  <canvas ref={ref} className="kd-world" aria-label="Остров Корда"/>
  <svg ref={actor} className="kd-actor" viewBox="-54 -96 108 115" aria-hidden="true" shapeRendering="crispEdges"><Body/></svg>
- <header className="kd-heading"><span>КОРДА <i/> {district}</span><b>{hud.title}</b><small>{hud.objective}</small></header>
+ <header className="kd-heading"><span>КОРДА <i/> {district}</span><b>{hud.title}</b><small>{hud.objective}</small><em aria-hidden="true">Журнал ›</em><button className="kd-read-goal" aria-label="Открыть путевой журнал" title="Открыть журнал · L" onClick={()=>open('journal')}/></header>
  <nav className="kd-nav" aria-label="Инструменты"><button onClick={()=>open('map')} title="Карта · M" aria-label="Карта острова">⌖</button><button onClick={()=>open('skills')} title="Навыки · K" aria-label="Навыки">{cv.points>0?'✦⁺':'✦'}</button><button onClick={()=>open('pause')} title="Пауза · P" aria-label="Пауза"><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true" fill="currentColor"><rect x="2" y="2" width="4" height="14" rx="1"/><rect x="10" y="2" width="4" height="14" rx="1"/></svg></button></nav>
  {dest&&meters>8&&<div className="kd-compass" aria-label={'Цель: '+dest.label}><i style={{transform:'rotate('+Math.atan2(dy*.72,dx)+'rad)'}}>➤</i>{meters} м</div>}
  <div className="kd-hearts" aria-label={'Здоровье '+cv.hp+' из 3'}>{'♥'.repeat(Math.max(0,Math.min(3,cv.hp)))}<span>{'♡'.repeat(Math.max(0,3-cv.hp))}</span></div>
- <div className="kd-word" role="status">{notice||hud.prompt||field||cv.prompt||''}</div>
+ <div className="kd-word" role="status">{urgent||notice||(cue&&<>{command&&<kbd className="kd-cue-key">{codes[command]}</kbd>}{cue}</>)}</div>
  <footer className="kd-feet"><button className="kd-stick" ref={stick} aria-label="Джойстик движения" onPointerDown={e=>st(e,true)} onPointerMove={e=>{if(input.thumb===e.pointerId)st(e)}} onLostPointerCapture={e=>{input.release(e.pointerId);e.currentTarget.style.setProperty('--dx','0px');e.currentTarget.style.setProperty('--dy','0px');}}><i/></button>
- <div className="kd-actions">{(['roll','attack','pulse','buggy','interact'] as Command[]).filter(a=>a==='buggy'?s.vehicle():a==='pulse'?hud.milestones>0:true).map(a=><button key={a} type="button" className={'kd-act kd-'+a} data-cooling={a==='pulse'&&!cv.pulseReady||a==='roll'&&!cv.rollReady||undefined} aria-label={keyNames[a]} title={keyNames[a]+' · '+codes[a]} onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();resumeSound();input.edges.add(a);}} onClick={e=>{if(e.detail===0)input.edges.add(a);}}><b>{a==='pulse'&&!cv.pulseReady?Math.ceil(cv.pulseSeconds)+'с':signs[a]}</b><span>{a==='interact'&&hud.prompt?'Действие':keyNames[a]}</span><kbd>{codes[a]}</kbd></button>)}</div></footer>
- <dialog ref={dialog} className="kd-sheet" onCancel={e=>{e.preventDefault();open(null);}} aria-label="Путевой журнал"><article><div className="kd-bar"><small>ПУТЕВОЙ ЖУРНАЛ / КОРДА</small><button aria-label="Закрыть" onClick={()=>open(null)}>×</button></div>
- {panel==='map'?<><h2>Карта острова</h2><canvas ref={map} className="kd-map"/><p>{hud.objective} {dest&&' • '+dest.label}</p></>:
- panel==='skills'?<><h2>Навыки Кнопика</h2><p>Свободные метки: {cv.points}. Метки дают за сюжетные открытия.</p><div className="kd-skills">{cv.skills.map(x=><button disabled={x.owned||!cv.points||x.available===false} key={x.id} onClick={()=>{s.skill(x.id);tick(n=>n+1);}}><b>{x.owned?'✓ ':''}{x.name}</b><span>{x.label}</span></button>)}</div><button onClick={()=>{s.respec();tick(n=>n+1)}}>Перераспределить метки</button></>:
- panel==='journal'?<><h2>{hud.title}</h2><p>{hud.objective}</p><ol>{(Array.isArray(hud.journal)?hud.journal:[]).filter((x:any)=>typeof x==='string').map((x:string,i:number)=><li key={i}>{x}</li>)}</ol>{typeof hud.journal==='string'&&hud.journal&&<p>{hud.journal}</p>}<p>Полевые записи: {s.notes.size} / 8</p>{fieldNoteEntries(s.notes).map(n=><p key={n.title}><b>{n.title}.</b> {n.text}</p>)}{s.log.slice(-6).map((x,i)=><p key={i}>{x}</p>)}</>:
- <><h2>Последний четверг</h2><p>{hud.objective}</p><button className="kd-primary" onClick={()=>open(null)}>Продолжить</button><button onClick={()=>open('journal')}>Прочитать журнал</button><button onClick={()=>open('map')}>Карта острова</button><button onClick={()=>open('skills')}>Навыки · {cv.points}</button>{missionEpisode(s.mission)&&<button onClick={()=>{s.exitEpisode();open(null);}}>Покинуть эпизод</button>}<button onClick={()=>{s.assist(!cv.assist);tick(n=>n+1);}}>Помощь в бою: {cv.assist?'вкл.':'выкл.'}</button><button onClick={()=>setMuted(!muted)}>Звук: {muted?'выкл.':'вкл.'}</button><button onClick={onSnow}>Вернуться на снежный берег</button>
+ <div className="kd-actions">{(['roll','attack','pulse','buggy','interact'] as Command[]).filter(a=>a==='buggy'?s.vehicle():a==='pulse'?hud.milestones>0:true).map(a=><button key={a} type="button" className={'kd-act kd-'+a} data-context={a===command||undefined} data-cooling={a==='pulse'&&!cv.pulseReady||a==='roll'&&!cv.rollReady||undefined} aria-label={keyNames[a]} aria-description={a===command?cue:undefined} title={(a===command?cue:keyNames[a])+' · '+codes[a]} onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();resumeSound();input.edges.add(a);}} onClick={e=>{if(e.detail===0)input.edges.add(a);}}><b>{a==='pulse'&&!cv.pulseReady?Math.ceil(cv.pulseSeconds)+'с':signs[a]}</b><span>{a==='interact'&&verb?verb:keyNames[a]}</span><kbd>{codes[a]}</kbd></button>)}</div></footer>
+ <dialog ref={dialog} className="kd-sheet" onCancel={e=>{e.preventDefault();open(null);}} aria-labelledby="kd-panel-title"><article><div className="kd-bar"><small>ПУТЕВОЙ ЖУРНАЛ / КОРДА</small><button aria-label="Закрыть" onClick={()=>open(null)}>×</button></div>
+ {panel==='map'?<><h2 id="kd-panel-title">Карта острова</h2><canvas ref={map} className="kd-map" role="img" aria-label="Схема острова Корда: тропы, мосты и районы"/><dl className="kd-legend"><div><dt><i className="kd-dot"/>Ты здесь</dt><dd>{district}</dd></div>{dest&&<div><dt><i className="kd-diamond"/>Цель</dt><dd>{dest.label}<small>{meters<=4?'Рядом':goalPlace+' · '+meters+' м · '+bearing}</small></dd></div>}</dl><button className="kd-inline" onClick={()=>open('journal')}>Прочитать задачу в журнале ›</button></>:
+ panel==='skills'?<><h2 id="kd-panel-title">Навыки Кнопика</h2><p>Свободные метки: {cv.points}. Метки дают за сюжетные открытия.</p><div className="kd-skills">{cv.skills.map(x=><button disabled={x.owned||!cv.points||x.available===false} key={x.id} onClick={()=>{s.skill(x.id);tick(n=>n+1);}}><b>{x.owned?'✓ ':''}{x.name}</b><span>{x.label}</span></button>)}</div><button onClick={()=>{s.respec();tick(n=>n+1)}}>Перераспределить метки</button></>:
+ panel==='journal'?<><h2 id="kd-panel-title">{hud.title}</h2><p>{hud.objective}</p><ol>{(Array.isArray(hud.journal)?hud.journal:[]).filter((x:any)=>typeof x==='string').map((x:string,i:number)=><li key={i}>{x}</li>)}</ol>{typeof hud.journal==='string'&&hud.journal&&<p>{hud.journal}</p>}<p>Полевые записи: {s.notes.size} / {FIELD_NOTE_COUNT}</p>{fieldNoteEntries(s.notes).map(n=><p key={n.title}><b>{n.title}.</b> {n.text}</p>)}{!!recent.length&&<details className="kd-history"><summary>Недавние реплики · {recent.length}</summary>{recent.map((x,i)=><p key={i}>{x}</p>)}</details>}</>:
+ <><h2 id="kd-panel-title">Последний четверг</h2><p>{hud.objective}</p><button className="kd-primary" onClick={()=>open(null)}>Продолжить</button><button onClick={()=>open('journal')}>Прочитать журнал</button><button onClick={()=>open('map')}>Карта острова</button><button onClick={()=>open('skills')}>Навыки · {cv.points}</button>{missionEpisode(s.mission)&&<button onClick={()=>{s.exitEpisode();open(null);}}>Покинуть эпизод</button>}<button onClick={()=>{s.assist(!cv.assist);tick(n=>n+1);}}>Помощь в бою: {cv.assist?'вкл.':'выкл.'}</button><button onClick={()=>setMuted(!muted)}>Звук: {muted?'выкл.':'вкл.'}</button><button onClick={onSnow}>Вернуться на снежный берег</button>
  <small>WASD или стрелки — движение, Shift — бег. J — лапа, Q — кувырок, R — резонатор, E — действие, B — багги. На телефоне используйте стик и кнопки.</small></>}
  {s.notice&&<p role="status">{s.notice}</p>}</article></dialog></main>;
 }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {freight,racks,pilotPads,soundChannel,pilotCharts} from '../island/mission-machines.ts';
 import {build} from 'esbuild';
 import {terrainAt} from '../island/world-geo.mjs';
 import {missionEpisode} from '../island/missions.ts';
@@ -62,6 +63,18 @@ function play(dock){
     const dx=e?Math.sign(e.x-s.player.x):0;
     tick(dx,y,{attack:i%48===0});
    }
+  }else if(k==='balance'){
+   // Opposite manifests for opposite runs; intentionally overload one rack before correcting it.
+   const mail=dock==='float_market';for(const [i,side] of [[0,mail?0:1],[1,mail?0:1],[1,mail?1:0],[2,mail?1:0]]){
+    const t=s.hud.extraTargets[i];walk(t.x,t.y);tick(0,0,{interact:true});assert.equal(m.carrying,i);
+    walk(racks[side].x,racks[side].y);tick(0,0,{interact:true});
+   }
+   assert.equal(last.mission.first,mail?'mail':'bread');
+  }else if(k==='pilot'){
+   const steer=j=>{const p=s.hud.extraTargets[j];walk(p.x,p.y);tick(0,0,{interact:true});};
+   steer(0);assert.equal(m.cell,0);assert.match(s.toast,/песок/);
+   for(const j of (dock==='float_market'?'111111':'222110101011'))steer(+j);
+   assert.equal(m.picked,true);assert.match(s.toast,dock==='float_market'?/Почтальон/:/хлебом/);
   }else if(k==='gateA'||k==='gateB'){walk(t.x,t.y);for(let i=0;i<hz*6&&s.mission.stage===k;i++)tick(0,0,{pulse:i%36===0,interact:i%48===0});}
   else if(k==='float'){for(let i=0;i<4&&s.mission.stage===k;i++){walk(s.target.x,s.target.y);for(let j=0;j<hz*.8;j++)tick();}}
   else if(k==='measure'){for(const i of [0,1,2,1,0,1]){const t=s.hud.extraTargets[i];walk(t.x,t.y);tick(0,0,{interact:true});}}
@@ -96,6 +109,7 @@ function play(dock){
   assert.notEqual(s.mission.stage,k,'unresolved '+k+' at '+JSON.stringify(s.player)+' hp='+s.cv.hp+' enemy='+JSON.stringify(s.combat.enemies[0]));
  }
  assert.equal(s.mission.stage,'free');assert.equal(s.mission.branch,dock);assert.equal(s.mission.route,dock==='float_market'?'coast':'ridge');assert.equal(seen.size,7);assert.equal(last.mission.branch,dock);
+ assert.equal(last.mission.first,dock==='float_market'?'mail':'bread');
  const restored=new IslandSession({...store,initial:last});assert(restored.hud.done);assert.equal(restored.hud.branch,dock);
  tick(0,0,{interact:true});for(let i=0;i<hz*10;i++)tick();assert(s.mission.ferryHome);assert(Math.hypot(s.player.x-760,s.player.y-3850)<5);
  return {simulationSeconds:Math.round(n/hz),deaths:deaths()};

@@ -27,6 +27,11 @@ export const routes=[
  make('towshore','trail',71,[[4550,1040],[4700,1340],[4880,1570],[4880,1840],[5040,2070],[5040,2310],[5250,2600]]),
  make('towhigh','trail',80,[[4550,1040],[4470,1310],[4540,1540],[4420,1740],[4630,2000],[4730,2250],[4940,2360],[5250,2600]]),
  make('eastwalk','trail',75,[[5250,2600],[5420,2830],[5260,3090],[5300,3350],[5470,3500],[5290,3800],[5380,4010],[5480,3970],[5750,4010]]),
+ // Side trips: herons nest above the main trail; a hand-wound floating footpath
+ // ties the forgotten southern bank to the mangroves, not to the gated lagoon cut.
+ make('reedbank','trail',37,[[2240,3000],[2290,3020],[2360,3075],[2330,3125]]),
+ make('heron-spur','trail',33,[[3650,1530],[3710,1410],[3690,1255],[3780,1180],[3750,1095],[3830,945]]),
+ {...make('thread-crossing','bridge',40,[[2330,3125],[2310,3250],[2245,3360],[2260,3490],[2345,3580],[2360,3670],[2300,3765]]),requiresNote:'thread'},
  make('salt','bridge',58,[[5290,3800],[5150,3900],[5080,4050],[5380,4010]]),
  make('lock-cut','bridge',64,[[1410,3290],[1620,2950],[1870,2770],[2300,2580],[2630,2410],[3000,2400]],'dry_channel'),
  make('lagoon-cut','bridge',55,[[2240,3000],[2940,3060],[3500,2890],[3970,2760],[4510,2930],[4920,2670],[5250,2600]],'lighthouse_sled'),
@@ -43,7 +48,8 @@ for(const r of routes)for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts
  for(let x=Math.floor((Math.min(a[0],b[0])-w)/TILE);x<=Math.floor((Math.max(a[0],b[0])+w)/TILE);x++)
  for(let y=Math.floor((Math.min(a[1],b[1])-w)/TILE);y<=Math.floor((Math.max(a[1],b[1])+w)/TILE);y++){
  const k=x+','+y,list=bins.get(k)??[];list.push([a,b,r]);bins.set(k,list);}}
-export function roadAt(x,y,state){for(const [a,b,r] of bins.get(key(x,y))??[]){if(unlocked(r.gate,state)&&distSeg(x,y,a,b)<=(r.width/2)**2)return r;}return null;}
+export const routeOpen=(route,state)=>unlocked(route.gate,state)&&(!route.requiresNote||!!state?.notes?.has(route.requiresNote));
+export function roadAt(x,y,state){for(const [a,b,r] of bins.get(key(x,y))??[]){if(routeOpen(r,state)&&distSeg(x,y,a,b)<=(r.width/2)**2)return r;}return null;}
 // Horizontal shoreline intervals pre-indexed per row; exact point/edge math at query time.
 function edges(p){const rows=new Map();for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];if(a[1]===b[1])continue;for(let c=Math.floor(Math.min(a[1],b[1])/128);c<=Math.floor(Math.max(a[1],b[1])/128);c++){const row=rows.get(c)??[];row.push([a,b]);rows.set(c,row);}}return rows;}
 const shoreRows=edges(shore),lagoonRows=edges(lagoon);
@@ -71,6 +77,8 @@ export const discoveries=[
  ['rungs','Вторая лестница','Лестницу собрали из трёх трапов. Верхняя перекладина блестит: в прилив здесь всё ещё ходят.',2080,3090],
  ['waves','Семь волн','Три быстрые, две долгие, две почти без пены. Камни звучат каждый на своей ноте.',5010,2400],
  ['shadows','Маячные тени','На камне три зарубки от тени башни. Средняя указывает на ворота там, где когда-то был фарватер.',4290,1170],
+ ['thread','Нитка через заводь','Отдай слабину, и пустые понтоны расползаются, как бусы. Теперь по ним можно срезать путь на южный берег.',2330,3125],
+ ['rookery','Когда тебя не видно','Сначала села одна цапля. Вторая дождалась, пока первая сложит крылья. У третьей в клюве ветка: на Хребте будет ещё одно гнездо.',3830,945],
  ['ticket','Последний билет','На обороте билета нарисованы окна большого города. Дату так и не поставили.',5690,3970,'lights_out'],
 ].map(([id,title,text,x,y,gate])=>({id,title,text,x,y,gate}));
 export function localDiscovery(x,y,state){return discoveries.find(d=>unlocked(d.gate,state)&&Math.hypot(x-d.x,y-d.y)<70)??null;}

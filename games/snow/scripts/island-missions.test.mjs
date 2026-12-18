@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {freight,racks,pilotPads,soundChannel,pilotCharts} from '../island/mission-machines.ts';
 import {createMission,missionView,stepMission,serializeMission,validMissionSave,missionSpawn,missionMotion,missionSpeed,missionEpisode,leaveMissionEpisode,drawMission} from '../island/missions.ts';
 
 function runner(hz=60,x){
@@ -37,6 +38,14 @@ function complete(hz,dock){
      const move=desired-(p.y-m.raftY);tick(0,Math.abs(move)>1?Math.sign(move):0);
     }
     assert.equal(m.stage,'moor');break;}
+   case 'balance':{
+    const mail=dock==='float_market';
+    for(const [j,side] of [[0,mail?0:1],[1,mail?1:0],[2,mail?1:0]]){walk(freight[j].x,freight[j].y);tick(0,0,true);walk(racks[side].x,racks[side].y);tick(0,0,true);}
+    assert.equal(m.first,mail?'mail':'bread');break;}
+   case 'pilot':{
+    const steer=j=>{const t=missionView(m).extraTargets[j];walk(t.x,t.y);tick(0,0,true);};
+    steer(0);assert.equal(m.cell,0);
+    for(const j of (dock==='float_market'?'111111':'222110101011'))steer(+j);break;}
    case 'gateA':case 'gateB':
     walk(target.x,target.y);
     for(let i=0;i<hz*6&&old===m.stage;i++)tick(0,0,true);break;
@@ -81,6 +90,33 @@ test('storage validation rejects dangling endings and unknown stages while safe 
 });
 test('brief postcard panorama and post-game ferry draw without mutating mission progress',()=>{
  const g=new Proxy({},{get:(_o,k)=>k==='globalAlpha'?1:()=>{},set:()=>true});
- for(const stage of ['land','raft','align','float','boss','choose','ramp','free']){const r=runner();r.m.stage=stage;if(['ramp','free'].includes(stage))r.m.branch='salt_steps';const x=JSON.stringify(r.m);
+ for(const stage of ['land','raft','align','float','boss','choose','balance','pilot','ramp','free']){const r=runner();r.m.stage=stage;if(['pilot','ramp','free'].includes(stage))r.m.branch='salt_steps';const x=JSON.stringify(r.m);
  drawMission(g,r.m,{left:0,top:0,right:6400,bottom:4800,time:.2},{player:r.p});assert.equal(JSON.stringify(r.m),x);}
+});
+
+test('first holds and pilot table persist at each physical move; an interrupted carry never loses the parcel',()=>{
+ const base=serializeMission(createMission()),x=runner(60,{...base,stage:'balance',slots:[1,0,0]});
+ assert.deepEqual(x.m.slots,[1,0,0]);
+ Object.assign(x.p,freight[1]);x.tick(0,0,true);assert.equal(x.m.carrying,1);
+ const resumed=createMission(serializeMission(x.m));assert.equal(resumed.carrying,-1);assert.deepEqual(resumed.slots,[1,0,0]);
+ const old={schema:1,stage:'free',branch:'float_market',journal:'Первый обратный',ferryHome:true};
+ assert(validMissionSave(old));assert.equal(createMission(old).stage,'free');
+ for(const branch of ['float_market','salt_steps']){
+  const ix=pilotCharts[branch].join('').indexOf('H'),pilot={...base,stage:'pilot',branch,first:'bread',cell:ix,picked:true};
+  assert(validMissionSave(pilot));const loaded=createMission(pilot);assert.deepEqual([loaded.cell,loaded.picked,loaded.branch,loaded.first],[ix,true,branch,'bread']);
+  const rock=pilotCharts[branch].join('').indexOf('#');assert.equal(validMissionSave({...pilot,cell:rock}),false);
+  assert.match(missionView(loaded).objective,/флаг/);
+ }
+ assert.equal(validMissionSave({...base,stage:'balance',slots:[9,0,1]}),false);
+});
+test('both passenger pickups are reachable at either dock; shallows and arriving early never rewind the crossing',()=>{
+ for(const [dock,chart] of Object.entries(pilotCharts))for(const call of ['H','P']){
+  const queue=[[0,false]],seen=new Set();let won=false,rejected=false;
+  for(let n=0;n<queue.length;n++){const [at,picked]=queue[n];for(let j=0;j<4;j++){
+   const next=soundChannel(dock,at,j,call,picked);
+   if(next.event==='shoal'||next.event==='early'){assert.equal(next.cell,at);assert.equal(next.picked,picked);if(next.event==='early')rejected=true;}
+   if(next.event==='dock'){assert(next.picked);won=true;}
+   const id=next.cell+':'+next.picked;if(!seen.has(id)){seen.add(id);queue.push([next.cell,next.picked]);}
+  }}assert(won&&rejected,dock+'/'+call);
+ }
 });

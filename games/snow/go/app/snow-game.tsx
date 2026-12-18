@@ -321,6 +321,10 @@ export function SnowGame(props:Props){
       <footer aria-hidden={controlsDisabled||undefined} inert={controlsDisabled} data-snow-cinematic={controlsDisabled} className="adventure-controls neighborhood-controls" aria-label="Управление Кнопиком">
         {view.hint&&!view.interaction&&!view.working&&!controlsDisabled&&<p className="snow-control-lesson" role="status">
           {view.hint==="jump"?(desktop?<><kbd>Пробел</kbd> Прыжок</>:"Нажми стрелку для прыжка"):
+            view.hint==="tracks"?"Следы снегоступов! По ним быстрее, чем по целине.":
+            view.hint==="bend"?"У оранжевой вешки тропа уходит вверх, в ущелье.":
+            view.hint==="tracksAgain"?"Снова следы. Они огибают сугроб справа.":
+            view.hint==="door"?"Между двумя фонарями поверни вверх, к двери.":
             view.hint==="run"?(desktop?<><kbd>Shift</kbd> Бег</>:"Сдвинь стик до края для бега"):
             view.hint==="ice"?(desktop?<><kbd>Shift</kbd> Плыть быстрее <kbd>Пробел</kbd> На лёд</>:"Плыви к кромке и нажми «Залезть»"):
             view.hint==="crest"?"Прыгни с гребня, чтобы пролететь дальше":

@@ -21,6 +21,8 @@ const GROUPS:Record<string,readonly Role[]>={drift_crab:['crab'],sluice_crab:['b
 const NESTS=[{id:'shellPool',x:1075,y:3730},{id:'mangroveChime',x:2245,y:2730},{id:'quarryTrail',x:3930,y:1470}];
 const nestAt=(id:string|null)=>NESTS.find(n=>n.id===id);
 const BIG='#eed39c', INK='#182e39', LIGHT='#fff5cf', TAU=Math.PI*2;
+const DASH_STEP=178/120, BODY=18, RING_START=6, RING_TRAVEL=76, RING_HALF=10, GAP=.64;
+const waveRadius=(progress:number)=>RING_START+RING_TRAVEL*progress;
 const G:Record<Role,string>={crab:'Клешень',blueCrab:'Синий клешень',runner:'Ходок',bulwark:'Щиток',weaver:'Звонарь',warden:'Сторож створа'};
 interface Enemy extends XY{
  id:number;kind:Role;hp:number;max:number;phase:Phase;left:number;span:number;vx:number;vy:number;home:XY;pattern:Pattern;chain:boolean;flash:number;hit:boolean;stage:number;gap:number;steps:number;
@@ -34,7 +36,7 @@ export interface CombatContext{
 export interface Combat{
  hp:number; milestones:number; learned:Skill[]; assist:boolean; encounter:string|null; cleared:boolean; enemies:Enemy[];ticks:number; carry:number; grace:number; safe:number; lastStrike:number;
  action:Action|null; age:number; lockX:number; lockY:number; extend:boolean; buffered:Action|null;bufferLeft:number; dodgeCd:number;echoCd:number;after:number;
- fx:{kind:'paw'|'pulse'|'shell'|'sand'|'dust'|'damage';x:number;y:number;age:number;angle:number;size:number}[];
+ fx:{kind:'paw'|'pulse'|'shell'|'sand'|'dust'|'damage'|'counter';x:number;y:number;age:number;angle:number;size:number}[];
  rested:Set<string>;pending:Set<Action>; deaths:number; hint:string;hintLeft:number;
 }
 const finite=(n:unknown):n is number=>typeof n==='number'&&Number.isFinite(n);
@@ -88,10 +90,13 @@ function begin(c:Combat,k:CombatContext,id:string|null){
 export function combatView(c:Combat){
  const boss=c.enemies.find(e=>e.kind==='warden'&&e.hp>0);
  const other=c.enemies.find(e=>e.hp>0&&e.phase==='wind'&&e.kind!=='warden');
- const prompt=c.hintLeft>0?c.hint:boss?(boss.phase==='open'?'Створка раскрыта · ударь лапой':boss.pattern==='ring'&&boss.phase==='wind'?'Звон · дай импульс или встань на боковую метку':boss.phase==='wind'?'Отойди с полосы створки':c.cleared?'':'Смотри на разметку Сторожа'):other?G[other.kind]+(other.pattern==='ring'?' · в разрыве кольца безопасно':' · отойди вбок с полосы'):'';
+ const pair=c.enemies.filter(e=>e.hp>0);
+ const lure=pair.length>1&&pair.some(e=>e.kind==='runner'||e.kind==='blueCrab')&&pair.some(e=>e.kind==='weaver'||e.kind==='bulwark');
+ const prompt=c.hintLeft>0?c.hint:boss?(boss.phase==='open'?'Створка раскрыта · ударь лапой':boss.pattern==='ring'&&boss.phase==='wind'?'Звон · дай импульс или встань на боковую метку':boss.phase==='wind'?'Шаг вбок или перекат навстречу створке':c.cleared?'':'Смотри на разметку Сторожа'):other?G[other.kind]+(other.pattern==='ring'?' · в разрыве кольца безопасно':' · отойди вбок с полосы'):lure?'Встань так, чтобы рывок задел напарника':'';
  return {hp:c.hp,points:Math.max(0,c.milestones-c.learned.length),skills:TALENTS.map(s=>({...s,owned:learned(c,s.id),available:!learned(c,s.id)&&c.milestones>c.learned.length&&(!s.needs||c.milestones>=2&&learned(c,s.needs))})),
   encounter:c.encounter,cleared:c.cleared,assist:c.assist,pulseReady:c.echoCd<=0,pulseSeconds:c.echoCd/120,rollReady:c.dodgeCd<=0,trailSense:learned(c,'trailSense'),
-  prompt,action:c.action,actionAge:c.age,invulnerable:c.safe>0||rollSafe(c),deaths:c.deaths,bossHp:boss?.hp??0};
+  prompt,urgentPrompt:!!(c.encounter&&!c.cleared&&(c.hintLeft>0||boss?.phase==='wind'||boss?.phase==='open'||other)),
+  action:c.action,actionAge:c.age,invulnerable:c.safe>0||rollSafe(c),deaths:c.deaths,bossHp:boss?.hp??0};
 }
 function rollSafe(c:Combat){return c.action==='roll'&&c.age>=7&&c.age<=37}
 function start(c:Combat,k:CombatContext,a:Action){
@@ -154,9 +159,32 @@ function tickPlayer(c:Combat,k:CombatContext){
   c.action=null;c.age=0;const b=c.buffered;c.buffered=null;c.bufferLeft=0;if(b)start(c,k,b);
  }
 }
-function damage(c:Combat,k:CombatContext,e:Enemy){
- if(c.safe||rollSafe(c)||e.hit||!clearPath(k,k.player,e))return;
+// The first actual contact consumes a sweep, even if it missed because of a roll.
+// Ordinary stepping out of the paint does not grant invulnerability or a counter.
+function contact(c:Combat,k:CombatContext,e:Enemy){
+ if(e.hit||!clearPath(k,k.player,e))return;
+ if(rollSafe(c)){
+  e.hit=true;
+  if(!c.safe&&c.age>=12&&c.age<=24){
+   if(e.kind==='warden')openBoss(e);else enter(e,'stun',100);
+   fx(c,'counter',e,0,24);note(c,e.kind==='warden'?'Точный перекат! Створка раскрыта':'Точный перекат! Теперь лапой',108);k.sound?.('block');
+   return;
+  }
+  fx(c,'dust',k.player,0,11);return;
+ }
+ if(c.safe){e.hit=true;return;}
  e.hit=true;c.hp--;c.safe=108;fx(c,'damage',k.player,0,22);k.sound?.('hurt');note(c,'Попадание · отступи из разметки',80);
+}
+function chargeClash(c:Combat,k:CombatContext,e:Enemy,from:XY){
+ if(e.hit||(e.kind!=='runner'&&e.kind!=='blueCrab'))return false;
+ for(const foe of c.enemies){
+  if(foe.hp<=0||(foe.kind!=='bulwark'&&foe.kind!=='weaver')||foe.phase==='stun')continue;
+  // Only an approaching charge, not two actors idling on the same spot.
+  if(dist(e,foe)>BODY||dist(e,foe)>=dist(from,foe)-.05||!clearPath(k,e,foe))continue;
+  enter(e,'stun',87);enter(foe,'stun',120);fx(c,'counter',foe,0,24);k.sound?.('block');
+  note(c,foe.kind==='bulwark'?'Ходок сбил щит! Бей лапой':'Синий клешень сбил Звонаря!',110);return true;
+ }
+ return false;
 }
 function walk(k:CombatContext,e:Enemy,x:number,y:number){const p=k.worldMove(e.x,e.y,x,y);if(p&&finite(p.x)&&finite(p.y)){e.x=p.x;e.y=p.y;e.steps+=Math.hypot(x,y);}}
 function tickEnemy(c:Combat,k:CombatContext,e:Enemy){
@@ -187,13 +215,16 @@ function tickEnemy(c:Combat,k:CombatContext,e:Enemy){
  }
  if(e.phase==='strike'){
   if(ring){
-   const r=(1-e.left/e.span)*76+6;
-   if(Math.abs(d-r)<10&&near(Math.atan2(p.y-e.y,p.x-e.x),e.gap)>.64)damage(c,k,e);
+   const r=waveRadius(1-e.left/e.span);
+   if(Math.abs(d-r)<RING_HALF&&near(Math.atan2(p.y-e.y,p.x-e.x),e.gap)>GAP)contact(c,k,e);
   }else {
-   if(!boss){walk(k,e,e.vx*178/120,e.vy*178/120);if(dist(p,e)<18)damage(c,k,e);}
+   if(!boss){const from={x:e.x,y:e.y};walk(k,e,e.vx*DASH_STEP,e.vy*DASH_STEP);
+    if(chargeClash(c,k,e,from))return;
+    if(dist(p,e)<BODY)contact(c,k,e);}
    else{const rx=p.x-e.x,ry=p.y-e.y,along=rx*e.vx+ry*e.vy,side=Math.abs(rx*e.vy-ry*e.vx);
-    if(along>=-5&&along<=86&&side<13)damage(c,k,e);}
+    if(along>=-5&&along<=86&&side<13)contact(c,k,e);}
   }
+  if((e.phase as Phase)!=='strike')return; // Contact can open the shell or stun this enemy.
   if(--e.left<=0){
    if(boss&&!ring&&e.stage===0){openBoss(e);}
    else if(boss){e.chain=e.stage===2&&!ring;enter(e,'rest',62);}
@@ -239,19 +270,31 @@ function danger(g:Paint,e:Enemy){
  const active=e.phase==='strike',t=1-e.left/e.span;
  g.save();g.translate(e.x,e.y);
  if(e.pattern==='ring'){
-  const r=active?6+76*t:76;
+  const r=waveRadius(active?t:1-1/ROSTER[e.kind][3]);
+  // Outer rim and both sides of the gap preview the swept band, not just its centre.
+  g.lineCap='butt';arc(g,0,0,r,e.gap+GAP,e.gap+TAU-GAP,active?'rgba(234,167,90,.32)':'rgba(36,46,54,.24)',RING_HALF*2);g.lineCap='round';
   g.setLineDash(active?[]:[4,4]);
-  for(const [color,w] of [[INK,5], [active?LIGHT:'#f2ad50',2.2]] as const)arc(g,0,0,r,e.gap+.64,e.gap+TAU-.64,color,w);
+  for(const [color,w] of [[INK,5], [active?LIGHT:'#f2ad50',2.2]] as const)arc(g,0,0,r,e.gap+GAP,e.gap+TAU-GAP,color,w);
   g.setLineDash([]);g.rotate(e.gap);
+  if(!active)for(const sg of [-1,1]){g.save();g.rotate(sg*GAP);line(g,'#d9f9e5',1.2,15,0,r+RING_HALF,0);g.restore();}
   for(const s of [-1,1])line(g,'#d9f9e5',1.8,14,0,29,s*10,26,s*4);
   if(!active)arc(g,0,0,19,-Math.PI/2,-Math.PI/2+t*TAU,'#edc167',2.4);
  }else{
-  g.rotate(Math.atan2(e.vy,e.vx));const len=e.kind==='warden'?86:55,w=e.kind==='warden'?13:11;
-  g.fillStyle=active?'rgba(246,173,79,.48)':'rgba(36,46,54,.36)';g.fillRect(1,-w,len,w*2);
-  for(const s of [-1,1]){g.setLineDash(active?[]:[5,4]);line(g,active?LIGHT:'#f7c168',1.7,1,s*w,len,s*w);}
-  g.setLineDash([]);for(const n of [len*.45,len*.73])line(g,LIGHT,1.3,n-3,-3,n+1,0,n-3,3);
-  line(g,active?LIGHT:'#ffd895',2,len,-w,len,w);
-  if(!active)line(g,'#ffb34e',2.4,1,w+3,1+len*t,w+3);
+  g.rotate(Math.atan2(e.vy,e.vx));const boss=e.kind==='warden';
+  const len=boss?86:DASH_STEP*(active?e.left:ROSTER[e.kind][3]),w=boss?13:BODY,x0=boss?-5:0;
+  if(boss){
+   g.fillStyle=active?'rgba(246,173,79,.48)':'rgba(36,46,54,.36)';g.fillRect(x0,-w,len-x0,w*2);
+  }else{
+   // A moving body sweeps a capsule. Keep its far end anchored as the enemy runs:
+   // painting a fixed rectangle at the advancing enemy used to predict a second, phantom charge.
+   g.lineCap='round';line(g,active?'rgba(246,173,79,.38)':'rgba(36,46,54,.32)',w*2,0,0,len,0);
+  }
+  g.setLineDash(active?[]:[5,4]);const rim=active?LIGHT:'#f7c168';
+  for(const s of [-1,1])line(g,rim,1.7,x0,s*w,len,s*w);
+  if(!boss){arc(g,0,0,w,Math.PI/2,Math.PI*1.5,rim,1.7);arc(g,len,0,w,-Math.PI/2,Math.PI/2,rim,1.7);}
+  else line(g,rim,1.7,len,-w,len,w);
+  g.setLineDash([]);if(len>10)for(const n of [len*.45,len*.73])line(g,LIGHT,1.3,n-3,-3,n+1,0,n-3,3);
+  if(!active)line(g,'#ffb34e',2.4,x0,w+3,x0+(len-x0)*t,w+3);
  }
  g.restore();
 }
@@ -364,6 +407,9 @@ export function drawCombat(g:Paint,c:Combat,view:{left:number;top:number;right:n
    const a=f.angle;arc(g,0,-4,f.size*.9,a-.84+t*.5,a+.84,INK,4);
    arc(g,0,-4,f.size*.9,a-.84+t*.5,a+.84,LIGHT,2.4);
    arc(g,0,-4,f.size*.67,a-.65+t*.5,a+.6,'#efca8f',1.5);
+  }else if(f.kind==='counter'){
+   // An open diamond reads without sound or colour; no extra HUD or full-screen flash.
+   const z=4+6*t;for(const sign of [-1,1])line(g,LIGHT,2.4,sign*(z+4),-14-z,sign*(z+10),-14,sign*(z+4),-14+z);
   }else if(f.kind==='dust')oval(g,0,0,r,3.5*(1-t),'#ebd4a9');
   else {
    const n=f.kind==='damage'?8:6;
