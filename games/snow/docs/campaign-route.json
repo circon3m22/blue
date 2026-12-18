@@ -1,0 +1,273 @@
+{
+  "schema": 1,
+  "status": "design",
+  "title": "Последний четверг",
+  "targetMinutes": 60,
+  "island": {
+    "name": "Корда",
+    "width": 6400,
+    "height": 4800,
+    "tileSize": 256,
+    "arrival": "landing",
+    "cityExit": "pier",
+    "cityExitAnchor": [
+      5750,
+      4010
+    ],
+    "districts": [
+      {
+        "id": "landing",
+        "name": "Бухта прибытия",
+        "anchor": [
+          760,
+          3850
+        ]
+      },
+      {
+        "id": "floating",
+        "name": "Плавучий квартал",
+        "anchor": [
+          1410,
+          3290
+        ]
+      },
+      {
+        "id": "mangroves",
+        "name": "Мангры",
+        "anchor": [
+          2240,
+          3000
+        ]
+      },
+      {
+        "id": "sluice",
+        "name": "Шлюз",
+        "anchor": [
+          3000,
+          2400
+        ]
+      },
+      {
+        "id": "ridge",
+        "name": "Хребет",
+        "anchor": [
+          3500,
+          1370
+        ]
+      },
+      {
+        "id": "lighthouse",
+        "name": "Старый маяк",
+        "anchor": [
+          4550,
+          1040
+        ]
+      },
+      {
+        "id": "shoal",
+        "name": "Отмель",
+        "anchor": [
+          5250,
+          2600
+        ]
+      },
+      {
+        "id": "pier",
+        "name": "Живой причал",
+        "anchor": [
+          5290,
+          3800
+        ]
+      }
+    ],
+    "links": [
+      {
+        "from": "landing",
+        "to": "floating"
+      },
+      {
+        "from": "landing",
+        "to": "mangroves",
+        "kind": "footpath"
+      },
+      {
+        "from": "floating",
+        "to": "mangroves"
+      },
+      {
+        "from": "mangroves",
+        "to": "sluice"
+      },
+      {
+        "from": "sluice",
+        "to": "ridge"
+      },
+      {
+        "from": "ridge",
+        "to": "lighthouse"
+      },
+      {
+        "from": "lighthouse",
+        "to": "shoal"
+      },
+      {
+        "from": "shoal",
+        "to": "pier"
+      },
+      {
+        "from": "sluice",
+        "to": "floating",
+        "unlocksAfter": "dry_channel"
+      },
+      {
+        "from": "shoal",
+        "to": "mangroves",
+        "unlocksAfter": "lighthouse_sled"
+      },
+      {
+        "from": "pier",
+        "to": "landing",
+        "unlocksAfter": "lights_out"
+      }
+    ]
+  },
+  "chapters": [
+    {
+      "id": "snow_prologue",
+      "title": "Северный перевал",
+      "minutes": 12,
+      "kind": "prologue",
+      "district": null,
+      "requires": [],
+      "route": []
+    },
+    {
+      "id": "arrival",
+      "title": "Никакой это не день недели",
+      "minutes": 3,
+      "kind": "open",
+      "district": "landing",
+      "requires": [
+        "snow_prologue"
+      ],
+      "route": [
+        "landing",
+        "floating"
+      ]
+    },
+    {
+      "id": "drift_office",
+      "title": "Касса уплыла",
+      "minutes": 8,
+      "kind": "instance",
+      "district": "floating",
+      "requires": [
+        "arrival"
+      ],
+      "route": [
+        "floating",
+        "mangroves"
+      ],
+      "entry": [
+        1540,
+        3060
+      ],
+      "exit": [
+        2180,
+        3050
+      ]
+    },
+    {
+      "id": "dry_channel",
+      "title": "Сухой фарватер",
+      "minutes": 10,
+      "kind": "instance",
+      "district": "sluice",
+      "requires": [
+        "drift_office"
+      ],
+      "route": [
+        "sluice",
+        "ridge",
+        "lighthouse"
+      ],
+      "entry": [
+        2790,
+        2280
+      ],
+      "exit": [
+        3210,
+        2280
+      ]
+    },
+    {
+      "id": "lighthouse_sled",
+      "title": "Маяк едет лёжа",
+      "minutes": 12,
+      "kind": "open",
+      "district": "lighthouse",
+      "requires": [
+        "dry_channel"
+      ],
+      "route": [
+        "lighthouse",
+        "shoal"
+      ]
+    },
+    {
+      "id": "lights_out",
+      "title": "Гаси большой",
+      "minutes": 12,
+      "kind": "instance",
+      "district": "pier",
+      "requires": [
+        "lighthouse_sled"
+      ],
+      "route": [
+        "shoal",
+        "pier"
+      ],
+      "entry": [
+        5470,
+        3500
+      ],
+      "exit": [
+        5380,
+        4010
+      ],
+      "approaches": [
+        {
+          "id": "float_market",
+          "title": "Рыночная баржа",
+          "anchor": [
+            5480,
+            3970
+          ],
+          "next": "return_ticket"
+        },
+        {
+          "id": "salt_steps",
+          "title": "Каменные ступени",
+          "anchor": [
+            5080,
+            4050
+          ],
+          "next": "return_ticket"
+        }
+      ]
+    },
+    {
+      "id": "return_ticket",
+      "title": "Первый обратный",
+      "minutes": 3,
+      "kind": "epilogue",
+      "district": "pier",
+      "requires": [
+        "lights_out"
+      ],
+      "route": [
+        "pier"
+      ]
+    }
+  ]
+}
