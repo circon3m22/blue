@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {fileURLToPath} from 'node:url';
-const {outputFiles:[compiled]}=await build({stdin:{contents:`export {paintLand,onPlankedDeck} from './island/land-art'; export {islandPlantsNear} from './island/world'; export {districts,routes,landAt,terrainAt} from './island/world-geo.mjs';`,resolveDir:fileURLToPath(new URL('../',import.meta.url))},bundle:true,format:'esm',platform:'node',write:false});
-const {paintLand,onPlankedDeck,islandPlantsNear,districts,routes,landAt,terrainAt}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
+const {outputFiles:[compiled]}=await build({stdin:{contents:`export {paintLand,onPlankedDeck} from './island/land-art'; export {islandPlantsNear} from './island/world'; export {drawMangroveShadow} from './island/mangrove-depth'; export {districts,routes,landAt,terrainAt} from './island/world-geo.mjs';`,resolveDir:fileURLToPath(new URL('../',import.meta.url))},bundle:true,format:'esm',platform:'node',write:false});
+const {paintLand,onPlankedDeck,islandPlantsNear,drawMangroveShadow,districts,routes,landAt,terrainAt}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
 const initial={hud:{chapter:'arrival'},notes:new Set()},completed={hud:{chapter:'free_roam'},notes:new Set(['thread'])};
 // CPU raster target: exactly the same baked pixels that are uploaded as GPU textures in the game.
 function tile(x,y,state=initial){
@@ -32,4 +32,20 @@ test('new northwest trees have stable anchors, several silhouettes and never gro
  for(const p of near){assert(landAt(p.x,p.y));assert(!['water','shallow','trail','bridge'].includes(terrainAt(p.x,p.y,completed)));assert(islandPlantsNear(p.x,p.y,1).includes(p));}
  const reeds=islandPlantsNear(2260,2980,440).filter(p=>p.kind==='fern'&&p.v>=8);
  assert(reeds.length>=10);for(const p of reeds)assert(!['water','trail','bridge'].includes(terrainAt(p.x,p.y,completed)));
+});
+
+test('felled mangrove keeps only its stump footprint; crown shadow returns gradually',()=>{
+ let broad=[],contact=0;
+ const sheet={fillRect(){},translate(){},set fillStyle(_v){},set imageSmoothingEnabled(_v){}};
+ const stub={createElement(){return {getContext(){return sheet;}}}};
+ const old=globalThis.document;globalThis.document=stub;
+ const ctx={globalAlpha:1,save(){},restore(){this.globalAlpha=1;},drawImage(){broad.push(this.globalAlpha);},fillRect(){contact++;}};
+ try {
+  const tree={x:2230,y:2890,v:7};drawMangroveShadow(ctx,tree,0,.14,.17);
+  assert.deepEqual(broad,[]);assert.ok(contact>0);
+  broad=[];contact=0;drawMangroveShadow(ctx,tree,0,.57,.17);
+  assert.ok(broad.length===2&&broad[0]>.40&&broad[0]<.43);assert.ok(contact>0);
+  broad=[];contact=0;drawMangroveShadow(ctx,tree,0,1,.17);
+  assert.ok(broad.length===2&&broad[0]>.80);assert.equal(contact,0);
+ } finally {globalThis.document=old;}
 });

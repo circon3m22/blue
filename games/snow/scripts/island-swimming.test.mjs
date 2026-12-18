@@ -71,3 +71,23 @@ test('lagoon is locked before the lighthouse repair, and closed or raised paths 
  assert.equal(roadAt(sx,sy,open)?.id===noNote.id,false);
  resetSwim(open.swim);assert(!swimWaterAt(open.swim,yes.x,yes.y,open));
 });
+
+test('swimming follows the same coast past the old wall and around open turns',()=>{
+ for(const [poly,chapter,start,depth,count,dir,min] of [[shore,'arrival',6,34,14,1,700],[shore,'arrival',188,34,10,1,450],[shore,'arrival',352,34,14,1,650],[shore,'arrival',6,5,360,1,16000],[shore,'arrival',6,5,360,-1,16000],[lagoon,'lights_out',44,20,7,1,350]]){
+  const s=state(chapter);let p=section(poly,start,12).p,travel=0;
+  for(let n=0;n<=count;n++){
+   const target=section(poly,(start+n*dir+poly.length)%poly.length,-depth).p;
+   for(let j=0;j<200;j++){
+    const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy);if(d<.1)break;
+    const q=moveIslandSwimmer(s.swim,p.x,p.y,dx*Math.min(1,2/d),dy*Math.min(1,2/d),s);
+    travel+=Math.hypot(q.x-p.x,q.y-p.y);p=q;
+    if(n>0)assert(s.swim.swimming,`left water at ${start}/${n}/${dir}`);
+   }
+   assert(Math.hypot(p.x-target.x,p.y-target.y)<.11&&s.swim.swimming,`swim wall at ${start}/${n}/${dir}`);
+  }
+  assert(travel>min);
+  const target=section(poly,(start+count*dir+poly.length)%poly.length,16).p;
+  p=moveIslandSwimmer(s.swim,p.x,p.y,target.x-p.x,target.y-p.y,s);
+  assert(landAt(p.x,p.y)&&!s.swim.swimming);
+ }
+});

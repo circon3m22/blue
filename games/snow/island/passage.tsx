@@ -17,7 +17,7 @@ const paint=(g:CanvasRenderingContext2D,i:number,t:number)=>{
  if(i<2)drawPassageWinter(g,i,t);else drawPassageSea(g,i,t);
  g.restore();
 };
-export function Passage({land,soundEnabled=true}:{land:()=>void;soundEnabled?:boolean}){
+export function Passage({land,soundEnabled=true,replay=false}:{land:()=>void;soundEnabled?:boolean;replay?:boolean}){
  const frame=useRef<HTMLCanvasElement>(null),line=useRef<HTMLDivElement>(null),done=useRef(false);
  const [shot,setShot]=useState(0);
  const leave=()=>{if(!done.current){done.current=true;land();}};
@@ -71,7 +71,7 @@ export function Passage({land,soundEnabled=true}:{land:()=>void;soundEnabled?:bo
        <div className="kd-film-caption" aria-live="polite">
          <small>{s.place}</small><h2>{s.title}</h2><p>{s.caption}</p>
        </div>
-       <button className="kd-film-skip" type="button" onClick={leave}><Icon name={shot===3?'play':'close'}/>{shot===3?'Сойти на берег':'Пропустить дорогу'}</button>
+       <button className="kd-film-skip" type="button" onClick={leave}><Icon name={shot===3?'play':'close'}/>{shot===3?(replay?'Вернуться к игре':'Сойти на берег'):(replay?'Закрыть фильм':'Пропустить дорогу')}</button>
      </div>
    </div>
  </section>;

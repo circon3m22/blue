@@ -10,6 +10,7 @@ import {Icon} from "../lab/pixel-ui";
 import {setFrameRateVisible} from "../go/app/frame-rate-visibility";
 import type {FpsLimit} from "../go/app/render-preferences";
 import {Passage} from "../island/passage";
+import {createPassageProgress} from "../island/passage-progress.mjs";
 import {IslandGame} from "../island/runtime";
 import {IslandSession} from "../island/session";
 import {campaignStore,islandRoute} from "../island/save";
@@ -45,12 +46,17 @@ setFrameRateVisible(initial.showFps);
 function App(){
   const {desktop,ultra}=useDesktopMode();
   const [book]=useState(()=>campaignStore(()=>localStorage,validMissionSave));
+  const [film]=useState(()=>createPassageProgress(()=>localStorage));
   const allow=useRef(false),returned=useRef(false),island=useRef<IslandSession|null>(null);
   const readRoute=()=>islandRoute(location.hash,Boolean(book.initial||island.current),loadSnowCheckpoint()==="crossed",allow.current);
   const [onIsland,setOnIsland]=useState(readRoute);
-  const [passage,setPassage]=useState(()=>readRoute()&&!book.initial);
-  const land=useCallback(()=>setPassage(false),[]);
-  useEffect(()=>{const refresh=()=>setOnIsland(readRoute());window.addEventListener("hashchange",refresh);return()=>window.removeEventListener("hashchange",refresh);},[book]);
+  const [passage,setPassage]=useState<"arrival"|"preview"|"replay"|null>(()=>readRoute()&&!book.initial?film.forCrossing():null);
+  const land=useCallback(()=>{film.finish(passage);setPassage(null);},[film,passage]);
+  useEffect(()=>{
+    const refresh=()=>{const next=readRoute();setOnIsland(next);if(!next)setPassage(null);};
+    window.addEventListener("hashchange",refresh);
+    return()=>window.removeEventListener("hashchange",refresh);
+  },[book]);
   if(onIsland&&!island.current)island.current=new IslandSession(book);
   const [preferences,setPreferences]=useState(initial);
   const [settings,setSettings]=useState<"testing"|"preferences"|null>(null);
@@ -82,11 +88,13 @@ function App(){
       island.current=new IslandSession(book);
       island.current.flush();
     }
-    setPassage(travelScene&&firstEntry);allow.current=true;setTestStage(null);setSettings(null);setOnIsland(true);
+    setPassage(travelScene?film.forCrossing(testStage!==null):null);
+    allow.current=true;setTestStage(null);setSettings(null);setOnIsland(true);
     if(location.hash!=="#island")location.hash="island";
   };
-  if(onIsland&&passage)return <Passage land={land} soundEnabled={preferences.sound}/>;
-  if(onIsland&&island.current)return <IslandGame session={island.current} soundEnabled={preferences.sound} onSnow={()=>{
+  if(onIsland&&passage)return <Passage land={land} soundEnabled={preferences.sound} replay={passage==="replay"}/>;
+  if(onIsland&&island.current)return <IslandGame session={island.current} soundEnabled={preferences.sound}
+    onSoundChange={sound=>update({sound})} onReplayPassage={()=>setPassage("replay")} onSnow={()=>{
     const crossed=loadSnowCheckpoint()==="crossed";
     returned.current=crossed;island.current?.flush();setOnIsland(false);setTestStage(null);setIntro(!crossed&&needsIntro());location.hash="snow";
   }}/>;

@@ -166,8 +166,16 @@ export function drawMangrove(g:C,p:Anchor,t:number){
 }
 export function drawMangroveShadow(g:C,p:Anchor,t:number,opacity=1,wet=0){
  if(opacity<.02)return;
- const s=grove(p.v);g.save();const a=g.globalAlpha*opacity;wet=clamp(wet);
- if(wet<.99){g.globalAlpha=a*(1-wet);g.drawImage(s.land,-SX,-SY);}
- if(wet>.01){g.globalAlpha=a*wet*(.91+.09*Math.sin(t*2.6+(p.x??0)*.12+(p.y??0)*.07));g.drawImage(s.water,-SX,-SY);}
+ const s=grove(p.v);g.save();const a=g.globalAlpha;wet=clamp(wet);
+ // The foliage simulation reserves its last 14% for the rooted stump.
+ const canopy=clamp((opacity-.14)/.86),stump=(1-canopy)*Math.min(1,opacity/.14);
+ if(canopy>.001){
+  if(wet<.99){g.globalAlpha=a*canopy*(1-wet);g.drawImage(s.land,-SX,-SY);}
+  if(wet>.01){g.globalAlpha=a*canopy*wet*(.91+.09*Math.sin(t*2.6+(p.x??0)*.12+(p.y??0)*.07));g.drawImage(s.water,-SX,-SY);}
+ }
+ if(stump>.001){
+  g.globalAlpha=a*stump*(.50-wet*.13);const col=wet>.45?'#254747':'#534939';
+  px(g,col,-8,0,19,2);px(g,col,-11,2,24,2);px(g,col,-7,4,18,1);
+ }
  g.restore();
 }

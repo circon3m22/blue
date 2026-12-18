@@ -239,6 +239,44 @@ function propShadows(c:C,items:Prop[],state:any,t:number){
 // Shared per frame (the runtime passes the same immutable view to both canvases).
 // The two layers agree on order, shadow anchors and simulation time; no DOM mirror.
 const sortedFrame=new WeakMap<V,Prop[]>();
+// Tiny plant-only CPU witness for the head/torso; never read back the world canvas.
+// This hint sits over, rather than punching a hole in, the real depth layer.
+const cueProbes=new WeakMap<C,{ctx:CanvasRenderingContext2D;at:number;x:number;y:number;shown:boolean}>();
+function drawCanopyCue(c:C,items:Prop[],state:any,t:number,night:boolean){
+ if(!state.player||state.buggy?.riding||state.hud?.autoRide||state.swim?.swimming)return;
+ const {x,y}=state.player,near=items.filter(p=>(p.kind==='palm'||p.kind==='roots')&&p.y>y+2/.72&&p.y-y<154*p.s&&Math.abs(p.x-x)<112*p.s+24);
+ let probe=cueProbes.get(c);
+ if(!near.length){if(probe)probe.shown=false;return;}
+ if(!probe){
+  if(typeof document==='undefined')return;
+  const canvas=document.createElement('canvas');canvas.width=16;canvas.height=18;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return;
+  probe={ctx,at:-Infinity,x,y,shown:false};cueProbes.set(c,probe);
+ }
+ if(t<probe.at||t-probe.at>=.067||Math.hypot(x-probe.x,y-probe.y)>10){
+  const {ctx}=probe;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,16,18);ctx.imageSmoothingEnabled=false;
+  const head=state.rollTime>0?y-25:y-43;
+  ctx.setTransform(1/2.7,0,0,1/3.4,8-x/2.7,9-head/3.4);
+  for(const p of near)drawStaticProp(ctx,p,t,night,state);
+  const ink=ctx.getImageData(0,0,16,18).data;let total=0,painted=0;
+  for(let j=0;j<18;j++)for(let i=0;i<16;i++){
+   if(((i-7.5)/7.6)**2+((j-8.5)/8.8)**2>1)continue;
+   total++;painted+=ink[4*(j*16+i)+3]/255;
+  }
+  probe.shown=painted/total>=(probe.shown ? .37 : .55);probe.at=t;probe.x=x;probe.y=y;
+ }
+ if(!probe.shown)return;
+ const m=c.getTransform(),px=Math.round(x*m.a+y*m.c+m.e),hy=y-(state.rollTime>0?23:39),py=Math.round(x*m.b+hy*m.d+m.f);
+ const span=Math.max(9,Math.round(22*m.a)),rise=Math.max(4,Math.round(10*m.d));
+ c.save();c.setTransform(1,0,0,1,0,0);
+ // Four small squared, two-tone bracket corners. No icon over the face.
+ for(const a of [-1,1])for(const b of [-1,1]){
+  const q=px+a*span,r=py+b*rise,h=a<0?q:q-3,v=b<0?r:r-2;
+  c.fillStyle='#193c36d9';c.fillRect(h-1,r-1,6,3);c.fillRect(q-1,v-1,3,5);
+  c.fillStyle='#f6d893e8';c.fillRect(h,r,4,1);c.fillRect(q,v,1,3);
+ }
+ c.restore();
+}
 export function drawForegroundProps(c:C,v:V,state:any){
  const items=sortedFrame.get(v)??visibleProps(v,state);sortedFrame.delete(v);
  if(!state||!Number.isFinite(state.buggy?.riding?state.buggy.y:state.player?.y))return;
@@ -247,6 +285,7 @@ export function drawForegroundProps(c:C,v:V,state:any){
  for(const p of items)if(propInFront(p.y,state))drawStaticProp(c,p,t,night,state);
  // Tint only the foreground sprites at dusk; the clear layer never veils the actor/HUD.
  if(night){c.globalCompositeOperation='source-atop';rect(c,unlocked('lights_out',state)?'#263c6130':'#3e446627',v.left,v.top,v.right-v.left,v.bottom-v.top);}
+ c.globalCompositeOperation='source-over';drawCanopyCue(c,items,state,t,night);
  c.restore();
 }
 export function drawWorld(c:C,v:V,state:any,splitDepth=false){

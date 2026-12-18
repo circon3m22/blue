@@ -23,9 +23,11 @@ function CommandIcon({command}:{command:Command}){
  </svg>;
 }
 const codes={interact:'E',attack:'J',roll:'Q',pulse:'R',buggy:'B'};
-export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandSession,onSnow:()=>void,soundEnabled?:boolean}){
+export function IslandGame({session:s,onSnow,onReplayPassage,onSoundChange,soundEnabled=true}:{
+ session:IslandSession,onSnow:()=>void,onReplayPassage:()=>void,onSoundChange:(sound:boolean)=>void,soundEnabled?:boolean
+}){
  const ref=useRef<HTMLCanvasElement>(null),foreground=useRef<HTMLCanvasElement>(null),actor=useRef<SVGSVGElement>(null),map=useRef<HTMLCanvasElement>(null),stick=useRef<HTMLButtonElement>(null),holder=useRef<HTMLDivElement>(null);
- const [input]=useState(()=>new IslandControls()),[panel,panelState]=useState<Panel>(null),[muted,setMuted]=useState(!soundEnabled);
+ const [input]=useState(()=>new IslandControls()),[panel,panelState]=useState<Panel>(null),muted=!soundEnabled;
  const [revision,tick]=useState(0),lastHud=useRef(''),objectivePreview=useRef({key:'',until:0}),[audio]=useState(()=>new KordaAudio()),quiet=useRef(muted);
  const active=useRef<Panel>(null),dialog=useRef<HTMLDialogElement>(null),savedFocus=useRef<HTMLElement|null>(null);
  const open=(v:Panel)=>{if(v&&!active.current)savedFocus.current=document.activeElement as HTMLElement;active.current=v;s.paused=!!v;input.clear();panelState(v);audio.pause(!!v||document.hidden);if(v){s.flush();}else {resumeSound();requestAnimationFrame(()=>savedFocus.current?.isConnected?savedFocus.current.focus({preventScroll:true}):holder.current?.focus());}};
@@ -35,18 +37,19 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
    speed:s.soundSpeed,onBoat,outdoors:onBoat||!missionEpisode(s.mission),occluders:islandSoundOcclusion(p.x,p.y)});
  };
  const resumeSound=()=>{if(quiet.current||document.hidden||active.current)return;audio.pause(false);audio.start();syncAudio();};
- const changeSoundMuted=(next:boolean)=>{quiet.current=next;audio.mute(next);setMuted(next);if(!next){audio.start();syncAudio();}};
- useEffect(()=>{audio.mute(quiet.current);},[audio]);
+ const changeSoundMuted=(next:boolean)=>{quiet.current=next;audio.mute(next);onSoundChange(!next);if(!next)resumeSound();};
+ useEffect(()=>{quiet.current=muted;audio.mute(muted);},[audio,muted]);
  useEffect(()=>{const d=dialog.current;if(!d)return;if(panel){if(!d.open)d.showModal();d.scrollTop=0;d.querySelector<HTMLButtonElement>('.kd-bar button')?.focus({preventScroll:true});}else if(d.open)d.close();},[panel]);
  useEffect(()=>{
    const c=ref.current!,g=c.getContext('2d')!,front=foreground.current!,fg=front.getContext('2d')!,hero=new PortActor(actor.current!),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-   let id=0,time=0,lag=0,cx=s.player.x,cy=s.player.y,width=0,height=0,zoom=1,rasterX=1,rasterY=1,prevHUD=-1e4,prevAudio=-1e4,rigTime=0,paintedPause=false;
+   let id=0,time=0,lag=0,cx=s.player.x,cy=s.player.y,width=0,height=0,walkingZoom=1,rideScale=s.buggy.riding?.78:1,zoom=1,rasterX=1,rasterY=1,prevHUD=-1e4,prevAudio=-1e4,rigTime=0,paintedPause=false;
    const resize=()=>{
      paintedPause=false;
      width=Math.max(1,c.clientWidth);height=Math.max(1,c.clientHeight);
      // Keep the beach's close camera and deliberately coarse Canvas sampling.
      // The touch UI and collision coordinates remain in their original spaces.
-     zoom=Math.min(1.82,Math.max(1.03,Math.min(width/269,height/298)));
+     walkingZoom=Math.min(1.82,Math.max(1.03,Math.min(width/269,height/298)));
+     zoom=walkingZoom*rideScale;
      const pixel=Math.min(2.5,Math.max(1.85,Math.min(width/390,height/288)));
      front.width=c.width=Math.max(1,Math.round(width/pixel));front.height=c.height=Math.max(1,Math.round(height/pixel));
      rasterX=c.width/width;rasterY=c.height/height;
@@ -56,7 +59,8 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
    const clear=()=>{input.clear();stick.current?.style.removeProperty('--stick');};
    const hide=()=>{clear();lag=0;time=0;if(!active.current)open('pause');};
    const flush=()=>s.flush();const vis=()=>{if(document.hidden)hide();};
-   const key=(e:KeyboardEvent)=>{if(e.metaKey||e.altKey||e.ctrlKey)return;if(e.type==='keyup'){input.key(e.code,false);return;}
+   const key=(e:KeyboardEvent)=>{
+     if(input.filterKeyboardEvent(e))return;
      const pane:Record<string,Panel>={KeyM:'map',KeyK:'skills',KeyL:'journal',KeyP:'pause',Escape:'pause'};
      if(Object.hasOwn(pane,e.code)){e.preventDefault();if(!e.repeat)open(e.code==='Escape'&&active.current||pane[e.code]===active.current?null:pane[e.code]);return;}
      const vehicleBrake=e.code==='Space'&&s.buggy.riding;
@@ -76,6 +80,10 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
     if(s.paused&&paintedPause)return;paintedPause=s.paused;
     if(!quiet.current&&now-prevAudio>49){prevAudio=now;syncAudio();}
     if(!s.paused){lag+=dt;while(lag>=1/120){const riding=s.buggy.riding;s.step(input.sample(),1/120);if(riding&&!s.buggy.riding)input.clearPedals();lag-=1/120;}}
+    // The beach zooms out to .78 in the buggy. Ease both directions without resizing the raster.
+    const targetScale=s.buggy.riding?.78:1;
+    rideScale=reduced?targetScale:targetScale+(rideScale-targetScale)*Math.exp(-dt*12);
+    zoom=walkingZoom*rideScale;
     const vw=width/zoom,vh=height/(zoom*.72);
     if(Math.hypot(s.player.x-cx,s.player.y-cy)>500){cx=s.player.x;cy=s.player.y;}
     const f=reduced?1:1-Math.exp(-dt*12);cx+=(s.player.x-cx)*f;cy+=(s.player.y-cy)*f;
@@ -165,7 +173,7 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
    </button>
  </div>
  <div className="kd-word" role="status">{urgent||notice||(extraCue&&<>{command&&<kbd className="kd-cue-key">{codes[command]}</kbd>}{extraCue}</>)}</div>
- {s.vehicle()&&<button type="button" id="ride" className="kd-buggy" onClick={()=>action('buggy')}><kbd>B</kbd><span>{vehicleLabel}</span></button>}
+ {s.vehicle()&&<button type="button" id="ride" className="kd-buggy" disabled={s.swim.swimming} onClick={()=>action('buggy')}><kbd>B</kbd><span>{vehicleLabel}</span></button>}
  {command&&!s.buggy.riding&&<button type="button" className="kd-desktop-action primary" onClick={()=>action(command)}><kbd>{codes[command]}</kbd>{cue}</button>}
  {command==='interact'&&s.buggy.riding&&<button type="button" className="kd-vehicle-action primary" onClick={()=>action('interact')}><Icon name="goal"/>{cue}</button>}
  <footer id="touch" aria-label="Управление касанием">
@@ -177,7 +185,7 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
    </>}
    {slots.filter(({when})=>when).map(({a,id})=>{
      const title=a==='buggy'?vehicleLabel:keyNames[a],localized=a===command&&cue||title;
-     return <button key={a} type="button" id={id} className={'kd-act kd-'+a} data-context={a===command||undefined}
+     return <button key={a} type="button" id={id} className={'kd-act kd-'+a} disabled={s.swim.swimming} data-context={a===command||undefined}
       data-cooling={a==='pulse'&&!cv.pulseReady||a==='roll'&&!cv.rollReady||undefined}
       aria-label={title} aria-description={localized===title?undefined:localized} title={localized+' · '+codes[a]}
       onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();action(a);}}
@@ -191,7 +199,7 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  {panel==='map'?<><h2 id="kd-panel-title">Карта острова</h2><canvas ref={map} className="kd-map" role="img" aria-label="Схема острова Корда: тропы, мосты и районы"/><dl className="kd-legend"><div><dt><i className="kd-dot"/>Ты здесь</dt><dd>{district}</dd></div>{dest&&<div><dt><i className="kd-diamond"/>Цель</dt><dd>{dest.label}<small>{meters<=4?'Рядом':goalPlace+' · '+meters+' м · '+bearing}</small></dd></div>}</dl><button className="kd-inline" onClick={()=>open('journal')}>Прочитать задачу в журнале ›</button></>:
  panel==='skills'?<><h2 id="kd-panel-title">Навыки Кнопика</h2><p>Свободные метки: {cv.points}. Метки дают за сюжетные открытия.</p><div className="kd-skills">{cv.skills.map(x=><button disabled={x.owned||!cv.points||x.available===false} key={x.id} onClick={()=>{s.skill(x.id);tick(n=>n+1);}}><b>{x.owned?'✓ ':''}{x.name}</b><span>{x.label}</span></button>)}</div><button onClick={()=>{s.respec();tick(n=>n+1)}}>Перераспределить метки</button></>:
  panel==='journal'?<><h2 id="kd-panel-title">{hud.title}</h2><p>{district} · {hud.objective}</p><ol>{(Array.isArray(hud.journal)?hud.journal:[]).filter((x:any)=>typeof x==='string').map((x:string,i:number)=><li key={i}>{x}</li>)}</ol>{typeof hud.journal==='string'&&hud.journal&&<p>{hud.journal}</p>}<p>Полевые записи: {s.notes.size} / {FIELD_NOTE_COUNT}</p>{fieldNoteEntries(s.notes).map(n=><p key={n.title}><b>{n.title}.</b> {n.text}</p>)}{!!recent.length&&<details className="kd-history"><summary>Недавние реплики · {recent.length}</summary>{recent.map((x,i)=><p key={i}>{x}</p>)}</details>}</>:
- <><h2 id="kd-panel-title">Последний четверг</h2><p>{hud.objective}</p><button className="kd-primary" onClick={()=>open(null)}>Продолжить</button><button onClick={()=>open('journal')}>Прочитать журнал</button><button onClick={()=>open('map')}>Карта острова</button><button onClick={()=>open('skills')}>Навыки · {cv.points}</button>{missionEpisode(s.mission)&&<button onClick={()=>{s.exitEpisode();open(null);}}>Покинуть эпизод</button>}<button onClick={()=>{s.assist(!cv.assist);tick(n=>n+1);}}>Помощь в бою: {cv.assist?'вкл.':'выкл.'}</button><button onClick={()=>changeSoundMuted(!muted)}>Звук: {muted?'выкл.':'вкл.'}</button><button onClick={onSnow}>Вернуться на снежный берег</button>
+ <><h2 id="kd-panel-title">Последний четверг</h2><p>{hud.objective}</p><button className="kd-primary" onClick={()=>open(null)}>Продолжить</button><button onClick={()=>open('journal')}>Прочитать журнал</button><button onClick={()=>open('map')}>Карта острова</button><button onClick={()=>open('skills')}>Навыки · {cv.points}</button>{missionEpisode(s.mission)&&<button onClick={()=>{s.exitEpisode();open(null);}}>Покинуть эпизод</button>}<button onClick={()=>{s.assist(!cv.assist);tick(n=>n+1);}}>Помощь в бою: {cv.assist?'вкл.':'выкл.'}</button><button onClick={()=>changeSoundMuted(!muted)}>Звук: {muted?'выкл.':'вкл.'}</button><button onClick={onReplayPassage}>Посмотреть дорогу к Корде</button><button onClick={onSnow}>Вернуться на снежный берег</button>
  <small>WASD или стрелки — движение, Shift — бег. J — лапа, Q — кувырок, R — резонатор, E — действие, B — сесть/выйти из багги. За рулём: W/S — газ и задний ход, A/D — поворот, пробел — тормоз. На телефоне «Газ» едет вперёд, «Реверс» назад. Стик только поворачивает.</small></>}
  {s.notice&&<p role="status">{s.notice}</p>}</article></dialog></main>;
 }
