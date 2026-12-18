@@ -2,9 +2,10 @@
 import {Puppet,type BeachPoseFrame} from '../lab/actor';
 import {BuggyArt,type BuggyTiles,type BuggyModel} from '../lab/buggy-art';
 import type {Sprite} from '../lab/batch';
-import {ACTOR,DEPTH,stride} from '../lab/math';
+import {ACTOR,DEPTH,stride,TAU} from '../lab/math';
 import {rollDuration,rollTransform} from '../lab/roll';
 import type {IslandSession} from './session';
+import {missionEpisode} from './missions';
 
 // Preserve the design-unit scale used by the story rig. In the original beach the
 // car's pixel scale is the actor's unit scale divided by ACTOR; keep that ratio.
@@ -29,21 +30,25 @@ class IslandCar {
     update:(slot,data)=>(slot as Tile).ctx.putImageData(data,0,0),
     draw:()=>{}
   };
-  driveDistance=0;lastTravel=0;wasRiding=false;
+  private stamp='';
   update(s:IslandSession){
-    const m=this.model,car=s.buggy;
-    if(car.riding){
-      if(this.wasRiding)this.driveDistance+=Math.max(0,s.distance-this.lastTravel);
-      // A parked car faces up-beach. Keep it facing that way until it moves.
-      if(s.moving)m.yaw=Math.round(car.angle/(Math.PI/16))*Math.PI/16;
-      this.lastTravel=s.distance;
-    }
-    m.driving=car.riding;this.wasRiding=car.riding;
-    // Coarse tread phases are sufficient on ~10-art-pixel wheels; an idle car
-    // produces no new pixel buffer. No wheels/positions enter mission physics.
-    const spin=Math.floor(this.driveDistance/(artUnit*3))%8*Math.PI/16;
-    for(const w of m.wheels)w.spin=spin;
-    this.art.draw(this.sink,m,false);
+    const car=s.buggy,old=this.model;
+    // Calibrate the actual physics pose to art pixels, not travel distance or
+    // input direction. Reverse uses signed wheel rotation, including the
+    // inner and outer tyres' individual phases while cornering.
+    const quant=(n:number,s:number)=>Math.round(n/s)*s;
+    const angle=(a:number,s:number)=>quant(Math.atan2(Math.sin(a),Math.cos(a)),s);
+    const yaw=angle(car.yaw,TAU/192),steer=quant(car.steer,.02),heave=quant(car.heave,.2);
+    const pitch=quant(car.pitch,.005),bank=quant(car.bank,.005);
+    const wheels=car.wheels.map(w=>({f:w.f,s:w.s,z:quant(w.z,.2),spin:angle(w.spin,TAU/64)}));
+    const stamp=[yaw,steer,heave,pitch,bank,car.riding,...wheels.flatMap(w=>[w.f,w.s,w.z,w.spin])].join('/');
+    if(this.stamp!==stamp){
+      this.stamp=stamp;
+      // BuggyArt also checks object identity. Replace only on a changed pixel
+      // pose so wheel suspension can invalidate an unchanged chassis sprite.
+      this.model={x:car.x,y:car.y,driving:car.riding,yaw,steer,heave,pitch,bank,wheels};
+    }else{old.x=car.x;old.y=car.y;}
+    this.art.draw(this.sink,this.model,false);
     this.seat=this.art.seat;
   }
 }
@@ -82,8 +87,13 @@ export class PortActor {
   }
   place(s:IslandSession,left:number,top:number,zoom:number){
     const p=s.player,car=cars.get(s.buggy),riding=s.buggy.riding;
-    const ax=(p.x-left)*zoom,ay=(p.y-top)*zoom*DEPTH,seat=riding&&car?car.seat:{x:0,y:0},k=zoom*artUnit;
-    this.svg.style.cssText='left:'+(ax+seat.x*k)+'px;top:'+(ay+seat.y*k)+'px;width:'+(77*zoom)+'px;height:'+(82*zoom)+'px';
+    const anchor=riding?s.buggy:p,ax=(anchor.x-left)*zoom,ay=(anchor.y-top)*zoom*DEPTH;
+    const seat=riding&&car?car.seat:{x:0,y:0},k=zoom*artUnit;
+    const exposed=!riding&&!s.hud.autoRide&&!missionEpisode(s.mission);
+    const water=exposed?s.surface.immersion:0,sand=exposed?s.surface.sink:0;
+    const lowered=(water*9+sand*2.7)*zoom;
+    const clip=water>.08?'clip-path:inset(0 0 '+((11+water*10)*zoom)+'px 0);':'';
+    this.svg.style.cssText='left:'+(ax+seat.x*k)+'px;top:'+(ay+seat.y*k+lowered)+'px;width:'+(77*zoom)+'px;height:'+(82*zoom)+'px;'+clip;
     if(this.svg.dataset.seated!==String(riding)){
       this.svg.dataset.seated=String(riding);for(const t of this.tails)t.style.visibility=riding?'hidden':'';
     }
@@ -98,16 +108,20 @@ export class PortActor {
         }
       }
     }
-    if(this.front&&!this.front.hidden)this.front.style.display='none';
+    if(this.front)this.front.style.display='none';
   }
   paint(s:IslandSession,reduced:boolean){
     const p=s.player,f=this.frame,riding=s.buggy.riding;
     const delta=Math.min(.07,Math.max(0,s.time-this.previousTime));this.previousTime=s.time;
-    const angle=riding?(cars.get(s.buggy)?.model.yaw??s.buggy.angle):(!s.distance&&!s.moving?Math.PI/4:Math.atan2(s.facing.y,s.facing.x));
+    // The original beach puppet has eight seated directions. The original
+    // mesh and cab occlusion keep rotating independently and continuously.
+    const yaw=cars.get(s.buggy)?.model.yaw??s.buggy.yaw;
+    const angle=riding?Math.round(yaw*8/TAU)*TAU/8:(!s.distance&&!s.moving?Math.PI/4:Math.atan2(s.facing.y,s.facing.x));
+    f.buggy!.steer=riding?s.buggy.steer:0;
     f.time=s.time;f.gait+=((s.moving&&!riding?1:0)-f.gait)*(1-Math.exp(-delta*18));
     f.steps=s.distance/(stride*artUnit);f.moveX=s.facing.x;f.moveY=s.facing.y;
-    f.punch=s.punchTime>0?(1-s.punchTime/.24)*.39:0;
-    f.roll=!reduced&&s.rollTime>0?(1-s.rollTime/.32)*rollDuration:0;
+    f.punch=!riding&&s.punchTime>0?(1-s.punchTime/.24)*.39:0;
+    f.roll=!riding&&!reduced&&s.rollTime>0?(1-s.rollTime/.32)*rollDuration:0;
     // The pixel limbs, ears, stride and tucked roll below literally use the beach Puppet.
     this.puppet.animator.paint({player:{...p,angle,hp:s.cv.hp},area:'apartment',weapon:'fist',checkpoint:1,tutorialOpened:true,
       moving:s.moving&&!riding,time:s.time,walkDistance:f.steps*54,movementAngle:angle,punchTime:0,punchSerial:s.serial,

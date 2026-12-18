@@ -1,11 +1,11 @@
 // The same warm sand, sea-glass shallows and broken whitecaps as the beach.
 // Shore, lagoon and wadeable creeks are sampled from the authoritative geography;
 // this is a paint layer, never a new collision map.
-import {shore,lagoon,creeks,landAt} from './world-geo.mjs';
+import {shore,lagoon,creeks,landAt,districts} from './world-geo.mjs';
 import {noise,hash,clamp,mix} from '../lab/math';
 type C=CanvasRenderingContext2D;
 type View={left:number;top:number;right:number;bottom:number};
-const S=192,N=96,STEP=S/N,CELL=16,G=S/CELL+1,range=170;
+const S=192,N=96,STEP=S/N,CELL=12,G=S/CELL+1,range=170;
 type Segment={x:number;y:number;dx:number;dy:number;inv:number;w:number;creek:boolean};
 const bins=new Map<number,Segment[]>(),key=(x:number,y:number)=>(y+256)*1024+x+256;
 function register(points:number[][],loop:boolean,w:number){
@@ -31,32 +31,119 @@ function sample(x:number,y:number,list:Segment[]){
   else coast2=Math.min(coast2,dd);
  }
  const d=(landAt(x,y)?1:-1)*Math.sqrt(coast2);
- return Math.min(d,creek);
+ // This eastern tidal flat is explicitly wadeable in terrainAt. The scene
+ // previously painted miles of dry sand over it. Feather its landward edge
+ // along the same district bisectors instead of drawing a rectangular pond.
+ let shelf=range,waveShelf=range;
+ if(x>5285&&x<6480){
+   const mx=5250,my=2600,m2=(x-mx)**2+(y-my)**2;
+   let bank=x-5350;
+   for(const z of districts){if(z.id==='shoal')continue;
+     const m=((x-z.x)**2+(y-z.y)**2-m2)/(2*Math.hypot(z.x-mx,z.y-my));
+     bank=Math.min(bank,m);
+   }
+   const basin=-bank*.68+(noise(x/93,y/54)-.5)*16;
+   shelf=Math.max(-36,basin);
+   // Wave phase can keep travelling over a uniformly shallow shelf. Clamp
+   // physical depth, not the distance the travelling wave has covered.
+   waveShelf=Math.min(shelf,basin*.57)+clamp(d,-130,45)*.34*clamp((-shelf-18)/13);
+ }
+ return [Math.min(d,creek,shelf),Math.min(d,creek,waveShelf)];
 }
+
 const smooth=(a:number,b:number,x:number)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
 const color=(r:number,g:number,b:number)=>0xff000000|(clamp(b,0,255)<<16)|(clamp(g,0,255)<<8)|clamp(r,0,255);
 function shade(a:number,b:number,f:number,v:number,blue=1){
  return color(mix(a>>16,b>>16,f)+v*.70,mix(a>>8&255,b>>8&255,f)+v,mix(a&255,b&255,f)+v*blue);
 }
-type Tile={base:HTMLCanvasElement;id:number;idx:Uint16Array;dist:Float32Array;phase:Uint8Array};
+type Tile={base:HTMLCanvasElement;id:number;ox:number;oy:number;idx:Uint16Array;dist:Float32Array;phase:Uint8Array;approach:Uint8Array;cross:Uint8Array};
 // Keep a bounded working set; no retessellation and no whole-screen pixel readbacks.
 const cache=new Map<number,Tile>();
 const biome=(x:number,y:number,cx:number,cy:number,rx:number,ry:number)=>1-smooth(.35,1,((x-cx)/rx)**2+((y-cy)/ry)**2);
 const sandLight=0xfff3cd,sandWet=0xd6c19a;
+// Native beach's F2-F1 caustic and granular foam lace, in a small periodic
+// atlas. World-coordinate indexing keeps the pattern continuous at tile seams.
+const net=new Uint8Array(128*128),lace=new Uint8Array(128*128);
+let oceanReady=false;
+function warmOcean(){
+ if(oceanReady)return;oceanReady=true;
+ for(let j=0;j<128;j++)for(let i=0;i<128;i++){
+  const x=i/8,y=j/8;let near=10,next=10;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=Math.floor(x)+dx,b=Math.floor(y)+dy;
+   const u=a+.1+hash(a&15,b&15)*.8-x,v=b+.1+hash((a&15)+84,b&15)*.8-y,d=u*u+v*v;
+   if(d<near){next=near;near=d;}else if(d<next)next=d;}
+  net[i+j*128]=Math.round(255*clamp(1-(next-near)*5.7)**2);
+  lace[i+j*128]=Math.round(255*(noise(i/3,j/2)*.65+hash(i,j)*.35));
+ }
+}
+const texel=(x:number,y:number)=>(x&127)+((y&127)<<7);
+
+// The physics and the tile raster query exactly the same interpolated bathymetry.
+const fields=new Map<number,{bed:Float32Array;wave:Float32Array}>();
+function fieldAt(a:number,b:number){
+ const id=key(a,b);let f=fields.get(id);if(f)return f;
+ f={bed:new Float32Array(G*G),wave:new Float32Array(G*G)};const seg=bins.get(id)??blank;
+ for(let j=0;j<G;j++)for(let i=0;i<G;i++){
+  const [bed,wave]=sample(a*S+i*CELL,b*S+j*CELL,seg);f.bed[j*G+i]=bed;f.wave[j*G+i]=wave;
+ }
+ fields.set(id,f);if(fields.size>144)fields.delete(fields.keys().next().value!);
+ return f;
+}
+function gridHeight(x:number,y:number,wave=false){
+ const a=Math.floor(x/S),b=Math.floor(y/S),f=fieldAt(a,b)[wave?'wave':'bed'];
+ const i=(x-a*S)/CELL,j=(y-b*S)/CELL,ix=Math.floor(i),iy=Math.floor(j),k=iy*G+ix;
+ return mix(mix(f[k],f[k+1],i-ix),mix(f[k+G],f[k+G+1],i-ix),j-iy);
+}
+export function coastHeight(x:number,y:number){
+ const d=gridHeight(x,y);return d+edgeGrit(d,noise(x/13,y/8),noise(x/45,y/27));
+}
+// Fine-scale grain mustn't erase a narrow lip of land between the collision
+// boundary and the wave crest. Keep larger undulations farther from zero.
+const edgeGrit=(d:number,rough:number,broad:number)=>((rough-.5)*8+(broad-.5)*12)*mix(.39,1,smooth(2,28,Math.abs(d)));
+function surfPhase(x:number,y:number,rough:number){
+ return Math.round(128+Math.sin(x*.021+y*.015)*40+(noise(x/30,y/22)-.5)*39+(rough-.5)*14);
+}
+const sine=Float32Array.from({length:256},(_,i)=>Math.sin(Math.PI*i/128));
+// As in the native beach, three wave components create long swash, a
+// shorter rebound and soft interruptions along the crest. The immutable
+// low-resolution masks share the same 11 Hz clock as the contact solver.
+const BEATS=32;
+export const coastBeat=(t:number)=>Math.floor(t*11)&(BEATS-1);
+const surge=(clock:number,p:number)=>sine[(clock+p)&255]*9.7+sine[(clock*2+p*2)&255]*3.1+sine[(clock*3+p+17)&255]*.94;
+
+export function coastPhase(x:number,y:number){return surfPhase(x,y,noise(x/13,y/8));}
+export function tideHeight(phase:number,t:number){return surge(coastBeat(t)*8,phase);}
+
+// Integrated wave number. Crests travel towards rising bed height, but
+// slow and bunch as depth drops; a second shallower-angle train crosses them.
+function refraction(d:number,x:number,y:number,nx:number,ny:number){
+ const depth=clamp(-d,0,420);
+ const wind=clamp(nx*.68-ny*.73,-1,1);
+ return [(-depth*.088-1.42*(1-Math.exp(-depth/17)))*40.74+16*Math.sin(x*.021+y*.015)+6*wind,
+  (-depth*.064-1.12*(1-Math.exp(-depth/24)))*40.74+26*Math.sin(x*.030-y*.019)-8*wind];
+}
+// Probe uses the same phase law as the pixel renderer and the same wet mask as
+// the reactive solver. Test the perimeter from geography without test canvas.
+export function coastalSample(x:number,y:number,t:number){
+ const height=coastHeight(x,y),d=gridHeight(x,y,true),dx=gridHeight(x+4,y,true)-gridHeight(x-4,y,true),dy=gridHeight(x,y+4,true)-gridHeight(x,y-4,true);
+ const inv=1/Math.max(1,Math.hypot(dx,dy)),phase=coastPhase(x,y),beat=coastBeat(t),clock=beat*8;
+ const [a,b]=refraction(d,x,y,dx*inv,dy*inv);
+ return {height,wet:height+surge(clock,phase)<0,nx:dx*inv,ny:dy*inv,
+  incoming:sine[(Math.round(a)-clock)&255],cross:sine[(Math.round(b)-clock*2)&255]};
+}
 function bake(a:number,b:number):Tile{
  const base=document.createElement('canvas');base.width=base.height=N;
  const ctx=base.getContext('2d')!,image=ctx.createImageData(N,N),out=new Uint32Array(image.data.buffer);
- const x0=a*S,y0=b*S,field=new Float32Array(G*G),segments=bins.get(key(a,b))??blank;
+ warmOcean();const x0=a*S,y0=b*S,{bed:field,wave:waveGrid}=fieldAt(a,b);
  // Coherent distance field; pixel grain and the animated wave are resolved at full art resolution.
- for(let j=0;j<G;j++)for(let i=0;i<G;i++)field[j*G+i]=sample(x0+i*CELL,y0+j*CELL,segments);
- const ix:number[]=[],dist:number[]=[],phase:number[]=[];
+ const ix:number[]=[],dist:number[]=[],phase:number[]=[],approach:number[]=[],cross:number[]=[];
  for(let j=0;j<N;j++){
   const y=y0+(j+.5)*STEP,fj=(j+.5)*STEP/CELL,j0=Math.floor(fj),vf=fj-j0;
   for(let i=0;i<N;i++){
    const k=i+j*N,x=x0+(i+.5)*STEP,fi=(i+.5)*STEP/CELL,i0=Math.floor(fi),u=fi-i0,o=i0+j0*G;
    const d=mix(mix(field[o],field[o+1],u),mix(field[o+G],field[o+G+1],u),vf);
    const h=hash(a*N+i,b*N+j),rough=noise(x/13,y/8),broad=noise(x/45,y/27);
-   const wav=d+(rough-.5)*8+(broad-.5)*12;
+   const wav=d+edgeGrit(d,rough,broad);
    if(wav>=0){
     const dunes=Math.round((rough*.31+broad*.46+noise(x*.023+y*.008,y*.065)*.23-.5)*8)*3.2;
     const grit=dunes+(h-.5)*8+(h<.024?-17:h>.93?10:0);
@@ -68,16 +155,20 @@ function bake(a:number,b:number):Tile{
    }else{
     const dep=-wav+(broad-.5)*14;
     const wave=Math.sin(wav*.132+x*.017+(rough-.5)*.8)*.62+Math.sin(wav*.09-x*.025)*.38;
-    const caustic=noise(x*.072+y*.04,y*.20),stria=1-Math.min(1,Math.abs(caustic-.50)*12);
+    const cx=(a*N+i)+Math.round(wave*2),cy=(b*N+j)+Math.round(Math.sin(x*.038)*1.8);
+    const caustic=(net[texel(cx,cy)]+.35*net[texel(cx+32,cy-19)])/255*(1-smooth(24,130,dep));
     const glint=noise(x*.11,y*.53)> .79 && wave>.12 ? 22 : 0;
-    const shine=Math.round((wave*.44+(rough-.5)*.55)*5)*2.6+(h-.5)*6+stria*stria*(dep<120?20:5)+glint;
+    const shine=Math.round((wave*.44+(rough-.5)*.55)*5)*2.6+(h-.5)*6+caustic*32+glint;
     if(dep<28)out[k]=shade(0xb3efd9,0x68dfca,smooth(0,28,dep),shine);
     else if(dep<77)out[k]=shade(0x68dfca,0x32b5c3,smooth(28,77,dep),shine);
     else out[k]=shade(0x32b5c3,0x367aa8,smooth(77,170,dep),shine+2*Math.sin(y*.13+rough*3));
    }
-   if(wav<10&&(wav>-55||h>.56&&rough>.60&&Math.sin(y*.32+x*.044+rough*3)>.31)){
-     ix.push(k);dist.push(wav);
-     phase.push(Math.round(128+Math.sin(x*.021+y*.015)*40+(noise(x/30,y/22)-.5)*39+(rough-.5)*14));
+   if(wav<20&&(wav>-119||h>.56&&rough>.60&&Math.sin(y*.32+x*.044+rough*3)>.31)){
+     const dx=mix(waveGrid[o+1]-waveGrid[o],waveGrid[o+G+1]-waveGrid[o+G],vf);
+     const dy=mix(waveGrid[o+G]-waveGrid[o],waveGrid[o+G+1]-waveGrid[o+1],u),inv=1/Math.max(1,Math.hypot(dx,dy));
+     const dPhase=mix(mix(waveGrid[o],waveGrid[o+1],u),mix(waveGrid[o+G],waveGrid[o+G+1],u),vf);
+     const [primary,secondary]=refraction(dPhase,x,y,dx*inv,dy*inv);
+     ix.push(k);dist.push(wav);phase.push(surfPhase(x,y,rough));approach.push(Math.round(primary)&255);cross.push(Math.round(secondary)&255);
    }
   }
  }
@@ -93,27 +184,37 @@ function bake(a:number,b:number):Tile{
   else if(z>.77){ctx.fillStyle='#c89189';ctx.fillRect(i,j,3,2);ctx.fillStyle='#efd2ab';ctx.fillRect(i+1,j-1,2,2);ctx.fillStyle='#fff9dd';ctx.fillRect(i,j,1,1);}
   else {ctx.fillStyle='#fff9df';ctx.fillRect(i,j,2,1);}
  }
- const tile:Tile={base,id:key(a,b),idx:Uint16Array.from(ix),dist:Float32Array.from(dist),phase:Uint8Array.from(phase)};
+ const tile:Tile={base,id:key(a,b),ox:a*N,oy:b*N,idx:Uint16Array.from(ix),dist:Float32Array.from(dist),phase:Uint8Array.from(phase),approach:Uint8Array.from(approach),cross:Uint8Array.from(cross)};
  return tile;
 }
-const sine=Float32Array.from({length:256},(_,i)=>Math.sin(Math.PI*i/128));
 const masks=new Map<number,HTMLCanvasElement>();
 // Keep an immutable image for each visible tide phase. Overdrawing an atlas that
 // the GPU is still sampling can force a synchronous mobile GPU readback.
 function foam(tile:Tile,beat:number){
- const kf=tile.id*16+beat;let sheet=masks.get(kf);if(sheet)return sheet;
+ const kf=tile.id*BEATS+beat;let sheet=masks.get(kf);if(sheet)return sheet;
  sheet=document.createElement('canvas');sheet.width=sheet.height=N;
  const ctx=sheet.getContext('2d')!,im=ctx.createImageData(N,N),out=new Uint32Array(im.data.buffer);
- const clock=beat*16;
+ const clock=beat*8;
  for(let i=0;i<tile.idx.length;i++){
-  const k=tile.idx[i],ph=tile.phase[i],wave=tile.dist[i]+sine[(clock+ph)&255]*5.7+sine[(clock*2+ph*2)&255]*1.8;
-  const gap=sine[(ph*4-clock)&255],foamWidth=2.6+gap*1.35;
+  const k=tile.idx[i],ph=tile.phase[i],level=tile.dist[i],wave=level+surge(clock,ph);
+  const energy=sine[(tile.approach[i]-clock)&255],cross=sine[(tile.cross[i]-clock*2)&255];
+  const px=tile.ox+k%N,py=tile.oy+Math.floor(k/N),grain=lace[texel(px+(beat>>2),py-beat)]/255;
+  const edge=2.3+energy*.73+cross*.40+(grain-.48)*3.3;
   let v=0;
-  if(Math.abs(wave)<foamWidth)v=0xffe6fff7;
-  else if(wave<0&&wave>-9&&gap>-.62)v=0xabddffee;
-  else if(wave<-11&&wave>-32&&Math.abs(wave+20+sine[(clock+ph)&255]*5)<1.9&&gap>-.12)v=0xafedfff5;
-  else if(wave<-30&&Math.abs(wave+42+sine[(clock+ph)&255]*5)<1.4&&gap>.45)v=0x77edffdf;
-  else if(wave<-52&&gap>.55)v=gap>.985?0x88f8fbdb:0x39e6edbb;
+  if(Math.abs(wave)<edge)v=grain>.34?0xffeffff8:0xbce6f9e3;
+  else if(wave<0&&wave>-9&&grain>mix(.24,.52,clamp(-wave/8)))v=grain>.67?0xcff3fff5:0x98ddffee;
+  else if(wave<0&&level>0)v=0xacd8deb0; // the transparent advancing tongue
+  else if(wave>0&&wave<15&&level>-3)v=0x45698d93; // drained sand has a darker hem
+  else if(wave<-6&&level>-114){
+   const dep=-wave, crest=energy*.77+cross*.23;
+   if(dep<87&&crest>.69&&grain>.33+(dep/120)*.18){
+    // Shoaling white tops trail the following dark troughs; leave gaps
+    // around the crossing nodes and strip the foam over deeper water.
+    v=crest>.86&&grain>.49&&dep<63?0xc5f4fff8:0x77edffdf;
+   }else if(dep<100&&energy<-.68&&grain>.40)v=0x27558d2b;
+   else if(dep<96&&net[texel(px+Math.round(energy*2)+(beat>>2),py+Math.round(cross*2)+(beat>>1))]>146)v=0x39f7ffe6;
+   else if(energy>.54&&grain>.75)v=0x73f8fbdb;
+  }else if(wave<-52&&energy>.72&&grain>.60)v=0x65e6edbb;
   out[k]=v;
  }
  ctx.putImageData(im,0,0);masks.set(kf,sheet);if(masks.size>224)masks.delete(masks.keys().next().value!);
@@ -121,7 +222,7 @@ function foam(tile:Tile,beat:number){
 }
 export function paintCoast(c:C,v:View,t:number){
  const a0=Math.floor(v.left/S),b0=Math.floor(v.top/S),a1=Math.floor(v.right/S),b1=Math.floor(v.bottom/S);
- const beat=Math.floor(t*5.5)&15,m=c.getTransform(),axis=m.b===0&&m.c===0&&m.a>0&&m.d>0;
+ const beat=coastBeat(t),m=c.getTransform(),axis=m.b===0&&m.c===0&&m.a>0&&m.d>0;
  // Independently transformed images can each lose half a device pixel at
  // a fractional seam; snap each *shared* edge once in backing-store space.
  c.save();

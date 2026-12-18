@@ -91,4 +91,10 @@ export const creeks=[
 ];
 const obstacles=[[1310,3180,37,8],[1370,3083,37,8],[1475,3070,37,8],[1600,3120,37,8],[1200,3300,37,8],[1495,3380,37,8],[1680,3380,37,8],[1370,3160,63,7],[2740,2280,24,7],[3260,2320,35,7],[4495,989,27,7],[5510,3460,25,7],[5000,3960,46,8],[5020,4060,33,7],[5730,3930,38,7],[4605,965,25,6]];
 export function solidAt(x,y){return obstacles.some(([u,v,w,h])=>Math.abs(x-u)<w&&Math.abs(y-v)<h);}
+// The same structures that block feet also damp sound. These are world units,
+// not camera pixels; the physical footprint stays untouched.
+export function islandSoundOcclusion(x,y){
+ return obstacles.filter(([u,v])=>(x-u)**2+(y-v)**2<=430**2).map(([x,y,w,h])=>({x,y,radius:Math.min(50,Math.max(w,h*2)),absorption:.52}));
+}
+
 export function creekAt(x,y){for(const r of creeks)for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i];if(distSeg(x,y,a,b)<=(r.width/2)**2)return true;}return false;}

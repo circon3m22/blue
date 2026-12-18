@@ -92,3 +92,6 @@ body:has(.snow-settings) .snow-session :is(#hud,.snow-journey-menu,.snow-task,.a
  .snow-settings-controls{grid-template-columns:1.6fr 1fr;grid-template-rows:auto auto;grid-auto-flow:column;column-gap:22px}
  .pause-panel:has(.touch-copy){gap:2px}
 }
+
+.snow-island-shortcut{border-top:1px solid #7285a661;padding-top:10px;gap:6px}
+.snow-island-shortcut button{min-height:44px}.snow-island-shortcut small{font:500 13px/1.35 system-ui;color:#d7deee}

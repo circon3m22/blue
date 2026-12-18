@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCombat,stepCombat,combatView,combatSave,selectSkill,resetSkills,setAssist,drawCombat} from '../island/combat.ts';
+import {build} from 'esbuild';
+import {fileURLToPath} from 'node:url';
+const {outputFiles:[compiled]}=await build({entryPoints:[fileURLToPath(new URL('../island/combat.ts',import.meta.url))],bundle:true,format:'esm',platform:'node',write:false});
+const {createCombat,stepCombat,combatView,combatSave,selectSkill,resetSkills,setAssist,drawCombat}=await import('data:text/javascript;base64,'+Buffer.from(compiled.contents).toString('base64'));
+// Rendering now caches real sprite canvases. Count their pixel paints separately
+// from on-world draws in the existing encounter/telegraph recording context.
+let paintedArt=0;
+globalThis.document={createElement(type){
+ assert.equal(type,'canvas');
+ const context={fillRect(){paintedArt++;},translate(){},save(){},restore(){},scale(){}};
+ return {width:0,height:0,getContext:()=>context};
+}};
 
 function arena(encounter=null, extra={}) {
  const c=createCombat(),p={x:1000,y:1000};let falls=0;
@@ -56,7 +67,7 @@ test('0 HP returns through one checkpoint callback; duplicate hits blocked',()=>
  a.c.safe=0;strike();assert.equal(a.c.hp,1);a.c.safe=0;strike();assert.equal(a.falls,1);assert.equal(a.c.hp,3);assert.equal(a.c.encounter,null);
 });
 test('all six silhouettes available and draw side-effect free in every phase',()=>{
- let n=0;const g=new Proxy({},{get:(t,p)=>p in t?t[p]:()=>{n++}});
+ let n=0,stamps=0;const g=new Proxy({drawImage(){stamps++;}},{get:(t,p)=>p in t?t[p]:()=>{n++}});
  const roles=new Set();for(const id of ['drift_crab','sluice_crab','bridge_crew','keeper']){
   const a=arena(id);for(const e of a.c.enemies)roles.add(e.kind);
   for(const phase of ['walk','wind','strike','open','rest','stun'])for(const pattern of ['ring','lane']){
@@ -64,7 +75,7 @@ test('all six silhouettes available and draw side-effect free in every phase',()
    const snap=JSON.stringify(a.c);drawCombat(g,a.c,{left:0,top:0,right:2000,bottom:2000,time:0},{});assert.equal(JSON.stringify(a.c),snap);
   }
  }
- assert.equal(roles.size,6);assert(n>300);
+ assert.equal(roles.size,6);assert(n>300);assert.equal(stamps,72);assert(paintedArt>300);
 });
 test('keeper yields each phase with starter paw, no skills or damage; final E left to mission',()=>{
  const a=arena('keeper',{milestones:0,hasResonator:true});const {c,k,p}=a;const e=c.enemies[0];const stages=new Set(),patterns=new Set();

@@ -75,18 +75,25 @@ function App(){
     try{localStorage.setItem(storageKey,JSON.stringify(preferences));}catch{/* Preferences still apply for this session. */}
   },[preferences]);
   const update=(patch:Partial<Preferences>)=>setPreferences(value=>({...value,...patch}));
+  const enterKorda=(travelScene:boolean)=>{
+    const firstEntry=!book.initial&&!island.current;
+    if(firstEntry){
+      // Create only an island checkpoint. The winter journey is always independent.
+      island.current=new IslandSession(book);
+      island.current.flush();
+    }
+    setPassage(travelScene&&firstEntry);allow.current=true;setTestStage(null);setSettings(null);setOnIsland(true);
+    if(location.hash!=="#island")location.hash="island";
+  };
   if(onIsland&&passage)return <Passage land={land}/>;
-  if(onIsland&&island.current)return <IslandGame session={island.current} soundEnabled={preferences.sound} onSnow={()=>{returned.current=true;island.current?.flush();setOnIsland(false);setTestStage(null);setIntro(false);location.hash="snow";}}/>;
+  if(onIsland&&island.current)return <IslandGame session={island.current} soundEnabled={preferences.sound} onSnow={()=>{
+    const crossed=loadSnowCheckpoint()==="crossed";
+    returned.current=crossed;island.current?.flush();setOnIsland(false);setTestStage(null);setIntro(!crossed&&needsIntro());location.hash="snow";
+  }}/>;
+
   return <GameSettingsAccess.Provider value={{active:settings!==null,open:()=>setSettings("testing")}}>
     <DesktopExperience/><GameInputMode/>
-    <SnowGame key={run} returnedFromIsland={returned.current} onIsland={()=>{
-      const firstEntry=!book.initial&&!island.current;
-      if(firstEntry){
-        // Record the island entry before the travel scene, without touching the winter checkpoint.
-        island.current=new IslandSession(book);
-        island.current.flush();
-      }
-      setPassage(firstEntry);allow.current=true;setTestStage(null);setSettings(null);setOnIsland(true);if(location.hash!=="#island")location.hash="island";}} intro={intro} testStage={testStage} onIntroComplete={()=>{
+    <SnowGame key={run} returnedFromIsland={returned.current} onIsland={()=>enterKorda(true)} intro={intro} testStage={testStage} onIntroComplete={()=>{
       try{localStorage.setItem(introKey,"completed");}catch{/* The session stays playable. */}
       setIntro(false);
     }} onReplayIntro={()=>{
@@ -114,6 +121,10 @@ function App(){
           <div className="snow-test-actions">
             <button type="button" className="snow-test-launch primary" onClick={launchTest}><Icon name="play"/>Запустить этап</button>
             {testStage&&<button type="button" onClick={returnToSave}>Вернуться к сохранению</button>}
+          </div>
+          <div className="snow-test-actions snow-island-shortcut">
+            <button type="button" className="snow-island-launch" onClick={()=>enterKorda(false)}><Icon name="goal"/>{book.initial||island.current?"Продолжить на Корде":"Перейти на Корду"}</button>
+            <small>Без прохождения пролога. Сохранение зимы не изменится.</small>
           </div>
         </div>:<div key="preferences" className="snow-settings-panel">
           <div className="snow-settings-controls">

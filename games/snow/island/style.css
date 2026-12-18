@@ -1,84 +1,75 @@
-/* Korda shares the pixel portrait, health, stick face and glyphs with the original beach. */
+/* Shared controls intentionally use the prototype IDs and lab.css rules.
+   Only campaign-specific cells and route information are styled here. */
 .korda{
- position:fixed;inset:0;isolation:isolate;overflow:hidden;background:#194e58;color:#fff4cf;
- font:500 15px/1.3 system-ui,-apple-system,sans-serif;outline:0;user-select:none;-webkit-user-select:none;touch-action:none;
- --rail-left:max(12px,env(safe-area-inset-left));--rail-right:max(12px,env(safe-area-inset-right));
- --rail-top:max(12px,env(safe-area-inset-top));--rail-bottom:max(16px,env(safe-area-inset-bottom));
- --night:#171c30;--cream:#fff2cf;--gold:#ffca66;--rail-ink:#26344bec;
- --step:polygon(0 5px,3px 5px,3px 2px,6px 2px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 2px,calc(100% - 3px) 2px,calc(100% - 3px) 5px,100% 5px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px));
+ position:fixed;inset:0;isolation:isolate;overflow:hidden;background:#194e58;color:var(--cream);
+ outline:0;user-select:none;-webkit-user-select:none;touch-action:none;
 }
-.korda *{box-sizing:border-box}
-.korda button{touch-action:manipulation;cursor:pointer}
 .kd-world{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
 .kd-actor{position:absolute;transform:translate(-50%,-83.48%);pointer-events:none;filter:drop-shadow(0 1px 1px #16363566);overflow:visible}
-.korda #health{z-index:2;pointer-events:none;left:var(--rail-left);top:var(--rail-top)}
-.kd-nav{position:absolute;z-index:2;top:var(--rail-top);right:var(--rail-right);display:flex;gap:8px}
-.kd-nav .tool,.kd-feet .kd-act{
- display:grid;place-items:center;position:relative;width:48px;height:48px;min-height:44px;padding:0;line-height:1;
- background:var(--rail-ink);color:var(--cream);border:3px solid var(--night);border-radius:0;clip-path:var(--step);
- box-shadow:inset 0 2px #a5b6c876,inset 0 -4px #12172d95;
+.korda #health{pointer-events:none}
+.korda .kd-route{
+ position:absolute;z-index:2;left:var(--left);top:calc(var(--top) + 52px);
+ max-width:min(458px,calc(100% - var(--left) - var(--right)));display:flex;gap:4px;
 }
-.kd-nav .tool{width:44px;height:44px}
-.kd-nav .glyph,.kd-act .glyph{width:24px;height:24px}
-.kd-nav button:focus-visible,.kd-feet button:focus-visible,.kd-route button:focus-visible span{box-shadow:inset 0 0 0 3px #fff2af}
-.kd-route{position:absolute;z-index:2;left:var(--rail-left);top:calc(var(--rail-top) + 46px);max-width:calc(100% - var(--rail-left) - var(--rail-right));display:flex;align-items:flex-start;gap:3px;pointer-events:none}
-.kd-route button{pointer-events:auto;min-width:44px;min-height:44px;max-width:100%;padding:0;margin:0;border:0;border-radius:0;clip-path:none;background:none;box-shadow:none;justify-content:flex-start;align-items:flex-start;text-align:left}
-.kd-route button>span{
- display:flex;gap:6px;align-items:center;padding:5px 8px;min-height:26px;
- background:#222d43dc;color:var(--cream);border-radius:0;border:0;border-left:3px solid #deb565;box-shadow:inset 0 -2px #1421359e;
- font:550 12px/1.25 system-ui,-apple-system,sans-serif;max-width:100%;
+.korda .kd-read-goal{
+ background:#1a233aeb;color:var(--cream);justify-content:flex-start;gap:8px;
+ text-align:left;padding:4px 8px;min-width:0;min-height:44px;max-width:100%;width:max-content;font-size:17px;
 }
-.kd-route .kd-read-goal{max-width:min(42ch,calc(100vw - var(--rail-left) - var(--rail-right) - 74px))}
-.kd-read-goal .glyph{width:14px;height:14px;flex-shrink:0;color:#ffca66}
-.kd-read-goal strong{font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kd-map-link span{white-space:nowrap}
-.kd-route .kd-map-link span{border-left:0;background:#192739dd;color:#fff0cd}
-.kd-map-link svg{width:12px;height:12px;color:#ffc96b}
-.kd-word{position:absolute;z-index:2;pointer-events:none;left:50%;bottom:calc(var(--rail-bottom) + 84px);
- width:max-content;max-width:min(70vw,555px);transform:translateX(-50%);padding:8px 13px;border:2px solid #192033;
- background:#232d44ee;color:var(--cream);text-align:center;font:550 14px/1.33 system-ui;clip-path:var(--step)}
+.kd-read-goal .glyph{width:17px;height:17px;color:var(--gold)}
+.kd-read-goal strong{
+ font:inherit;min-width:0;max-width:36ch;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
+.korda .kd-map-link{
+ flex:none;min-width:44px;width:auto;height:44px;background:#1a233aeb;color:var(--gold);padding:4px 7px;
+}
+.kd-map-link .glyph{width:18px;height:18px}
+.kd-bearing{
+ flex:none;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:var(--gold);font-size:15px;
+ 
+}
+.kd-bearing svg{width:11px;height:11px}
+.korda .kd-read-goal[data-at-goal]{box-shadow:inset 0 0 0 1px #ffca6680,inset 0 -3px #10162b80}
+.kd-word{
+ position:absolute;left:50%;bottom:calc(var(--bottom) + 61px);transform:translateX(-50%);
+ width:max-content;max-width:min(75vw,548px);padding:7px 12px;border:3px solid var(--night);
+ background:#222c46eb;color:var(--cream);text-align:center;clip-path:var(--cut);font-size:17px;line-height:1.15;
+ box-shadow:var(--edge);
+}
 .kd-word:empty{display:none}
-.kd-cue-key,.kd-act kbd{font:bold 12px/1.05 system-ui;min-width:0;background:var(--cream);color:var(--night);padding:2px 4px;box-shadow:none}
 .kd-cue-key{margin-right:6px}
-.kd-feet{position:absolute;z-index:2;pointer-events:none;bottom:var(--rail-bottom);left:var(--rail-left);right:var(--rail-right);display:flex;align-items:flex-end;justify-content:space-between}
-.kd-feet button{pointer-events:auto}
-.kd-stick{--dx:0px;--dy:0px;position:relative;display:grid;place-items:center;visibility:hidden;padding:0;width:108px;height:108px;background:#22325069;border:3px solid #22294199;border-radius:0;box-shadow:inset 0 0 0 2px #fff3cf87;clip-path:var(--step);touch-action:none!important}
-.kd-stick>*{grid-area:1/1;pointer-events:none}
-.kd-stick .adventure-stick-arrows{width:100%;height:100%;color:#fff8dfc9}
-.kd-stick .adventure-stick-nub{position:static;width:43px;height:43px;margin:0;background:transparent;border:0;box-shadow:none;transform:translate(var(--dx),var(--dy))}
-.kd-actions{display:flex;gap:6px;align-items:flex-end}
-.kd-feet .kd-interact{background:var(--gold);color:var(--night);width:64px;height:60px;box-shadow:inset 0 4px #ffe9a7,inset 0 -5px #d38b4c}
-.kd-feet .kd-interact .glyph{width:32px;height:32px}
-.kd-feet .kd-act[data-context]{border-color:#5b3e31;background:#ffdc88;color:var(--night);box-shadow:inset 0 3px #fff0b0,inset 0 -5px #cb8e4a}
-.kd-act .kd-verb{position:absolute;bottom:4px;left:2px;right:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:650 10px/1.1 system-ui;text-align:center}
-.kd-act:has(.kd-verb) .glyph{translate:0 -4px}
-@media (pointer:fine){.kd-verb{display:none}}
-.kd-act[data-cooling]>.glyph{opacity:.5}
-.kd-act kbd,.kd-act .kd-seconds{position:absolute;right:2px;bottom:2px;padding:1px 3px;pointer-events:none}
-.kd-act .kd-seconds{font:600 10px/1.15 system-ui;background:#1a2030;color:#ffe7a4;right:50%;transform:translateX(50%)}
-.kd-act:active,.kd-nav button:active{filter:brightness(1.15)}
-@media(any-pointer:coarse),(max-width:760px){
- .kd-feet{--pad:clamp(86px,26vw,108px);--primary:clamp(64px,18vw,78px);--side:48px}
- .kd-stick{visibility:visible;width:var(--pad);height:var(--pad)}
- .kd-actions{position:relative;width:calc(var(--primary) + var(--side) + 8px);height:calc(var(--primary) + var(--side) + 8px);pointer-events:none}
- .kd-feet .kd-act{position:absolute;width:var(--side);height:var(--side);touch-action:none}
- .kd-feet .kd-interact{right:0;bottom:0;width:var(--primary);height:var(--primary)}
- .kd-attack{right:5px;bottom:calc(var(--primary) + 6px)}
- .kd-roll{right:calc(var(--primary) + 6px);bottom:calc(var(--primary) * .54)}
- .kd-buggy{right:4px;bottom:calc(var(--primary) + var(--side) + 12px)}
- .kd-pulse{right:calc(var(--primary) + 5px);bottom:calc(var(--primary) * .54 + var(--side) + 6px)}
- .kd-act kbd,.kd-cue-key{display:none}
- .kd-word{bottom:auto;top:calc(var(--rail-top) + 94px);font-size:13px;max-width:min(85vw,540px)}
+.kd-desktop-action{
+ position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);max-width:90vw;
 }
-@media(any-pointer:coarse) and (max-height:430px){
- .korda{--rail-top:max(6px,env(safe-area-inset-top));--rail-bottom:max(8px,env(safe-area-inset-bottom))}
- .kd-feet{--pad:82px;--primary:61px;--side:44px}
- .kd-word{bottom:var(--rail-bottom);top:auto;max-width:calc(100% - 270px)}
+.kd-desktop-action kbd{background:var(--night);color:var(--cream);box-shadow:inset 0 -3px #0005}
+.korda #move>*{pointer-events:none}
+.korda #touch .kd-act .glyph,.korda #touch .kd-seconds{pointer-events:none}
+.korda #touch .kd-act:active:not(#fire,#roll){
+ background:#304060ee;box-shadow:inset 0 4px #15192d88;
 }
-@media(max-width:355px){
- .korda{--rail-left:max(8px,env(safe-area-inset-left));--rail-right:max(8px,env(safe-area-inset-right))}
- .kd-route button>span{padding:5px 6px;font-size:11px}
+.korda #touch .kd-act:focus-visible{outline:0;box-shadow:inset 0 0 0 3px var(--gold)}
+.korda #touch .kd-act[data-context]{
+ box-shadow:inset 0 0 0 2px var(--gold),inset 0 2px #aec7d798,inset 0 -3px #10162b75;
+ color:var(--gold);
 }
+.kd-act[data-cooling]>.glyph{opacity:.52}
+.kd-act .kd-seconds{position:absolute;bottom:1px;left:0;right:0;font:15px/1 Tiny,monospace;text-shadow:1px 1px #15192d}
+@media(any-pointer:coarse){
+ .kd-desktop-action,.kd-cue-key{display:none}
+ /* On the original plate: interaction uses jump's slot, the resonator uses
+    throw's slot, and the vehicle shortcut uses the equipment slot. */
+ .korda #touch #kd-use{right:9px;bottom:98px}
+ .korda #touch #kd-echo{right:75px;bottom:125px}
+ .korda #touch #kd-ride{right:9px;bottom:156px}
+ .kd-word{left:var(--left);top:calc(var(--top) + 102px);bottom:auto;transform:none;max-width:calc(100% - var(--left) - var(--right))}
+}
+@media(any-pointer:coarse) and (max-height:430px) and (min-width:505px){
+ .kd-word{left:49%;bottom:var(--bottom);top:auto;transform:translateX(-50%);max-width:calc(100% - 340px)}
+}
+@media(any-pointer:coarse) and (max-height:360px){
+ .korda #touch #kd-use{bottom:80px}
+ .korda #touch #kd-ride{bottom:134px;right:10px}
+}
+/* Narrow non-touch windows still use keyboard shortcuts, just like #beach. */
 .kd-sheet{
  position:fixed;inset:0;width:min(470px,calc(100vw - 24px));height:auto;
  max-height:calc(100% - 24px);max-height:min(85dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px));
@@ -106,3 +97,5 @@
 
 .snow-port-continue{position:absolute;z-index:15;top:24%;left:50%;transform:translateX(-50%);border:1px solid #ffdfad;color:#fdf0cd;background:#1a3744ee;border-radius:7px;padding:10px 16px;font-weight:bold;max-width:70vw}.snow-port-continue small{display:block;font-size:.73em;color:#d7e7e4;font-weight:normal}
 .kd-passage{position:fixed;inset:0;background:#182c32;color:#fff4d8;z-index:90;overflow:hidden;font-family:Georgia,serif}.kd-passage svg{display:block;width:100%;height:100%;animation:kd-reveal .6s ease both}.kd-passage::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#0c212ade 0%,transparent 55%,#142a3b33)}.kd-caption{z-index:1;position:absolute;left:max(5vw,25px);bottom:max(9vh,60px);max-width:min(620px,85vw);text-shadow:0 2px 6px #19313c}.kd-caption small{font:700 11px system-ui;letter-spacing:.14em;color:#ffdda5}.kd-caption h2{color:#fff3d4;font:700 clamp(26px,5vw,62px)/1.07 Georgia,serif;margin:8px 0}.kd-caption p{font:500 clamp(13px,1.9vw,19px)/1.45 system-ui}.kd-passage button{z-index:2;position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));border:1px solid #efdaa566;background:#193238dd;color:#fff0c8;padding:9px 13px;border-radius:4px;font:600 13px system-ui}.kd-distant{animation:kd-pan 8s linear infinite alternate}.kd-steam{animation:kd-reveal 2.5s ease infinite alternate}@keyframes kd-pan{to{transform:translateX(-22px)}}@keyframes kd-reveal{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){.kd-passage *{animation:none!important}}
+
+.kd-vehicle-action{position:absolute;left:var(--left);top:calc(var(--top) + 108px);min-height:44px;max-width:calc(100% - var(--left) - var(--right));text-wrap:balance}

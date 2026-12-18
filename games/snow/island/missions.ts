@@ -1,3 +1,4 @@
+import {drawKordaStructure} from './structure-art.ts';
 import {pumps,cleats,towSigns,sortingPost,service,rangePegs,sluice,freight,racks,freightPoint,rackWeight,pilotCharts,pilotPads,soundChannel} from './mission-machines.ts';
 /** «Последний четверг»: pure fixed-step story model. World coordinates, seconds.
  * Each transition below has a physical precondition, not just a dialogue trigger.
@@ -336,28 +337,18 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
  const oval=(x:number,y:number,rx:number,ry:number,c:string)=>{g.beginPath();g.fillStyle=c;g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.fill();};
  const poly=(pts:number[][],color:string)=>{g.fillStyle=color;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
  const text=(s:string,y:number,color='#ffeed6',size=11)=>{g.fillStyle=color;g.textAlign='center';g.font='600 '+size+'px system-ui';g.fillText(s,0,y);};
- const post=(p:Point,on:boolean,flag=false)=>piece(p,()=>{
-  oval(2,2,8,4,'#17322966');rect(-3,-17,6,20,'#593e32');rect(-3,-14,6,5,on?'#f7cd6c':'#d9654a');
-  if(flag){poly([[1,-18],[15,-14],[4,-9]],on?'#f2c65f':'#e47b5c');}
- });
- const person=(p:Point,shirt:string,hat:string)=>piece(p,()=>{
-  oval(0,4,10,5,'#18333255');rect(-7,-12,14,16,shirt);rect(-4,-21,9,10,'#dab289');rect(-7,-24,14,5,hat);rect(-3,-25,9,3,hat);line(2,-16,5,-16,'#3f3c35',1.8);
- });
- const lantern=(p:Point,on=false)=>piece(p,()=>{
-  oval(2,5,17,6,'#293b3366');rect(-11,-1,22,6,'#485d56');rect(-9,-17,18,16,'#b3a477');rect(-6,-15,12,12,on?'#ffed93':'#c3d6c6');
-  rect(-11,-20,22,4,'#43655d');line(-4,-20,-4,-27,'#41544f',2);line(4,-20,4,-27,'#41544f',2);line(-4,-27,4,-27,'#41544f',2);rect(-12,5,24,3,'#985f43');
- });
+ // Artwork uses ground anchors; flattening is applied by the world camera.
+ const art=(kind:string,vv=0,on=false)=>drawKordaStructure(g,kind,vv,v.time,on);
+ const post=(p:Point,on:boolean,flag=false)=>piece(p,()=>art('post',flag?1:0,on));
+ const person=(p:Point,shirt:string,hat:string)=>piece(p,()=>art('dockhand',shirt==='#438e84'?0:hat==='#3b525a'?1:2));
+ const lantern=(p:Point,on=false)=>piece(p,()=>art('lantern',0,on));
  const office=(p:Point,wide=false)=>piece(p,()=>{
-  if(wide){g.rotate((m.stage==='raft'?(player.y-m.raftY)/40:0)*.055);rect(-55,-35,110,70,'#6a5a46');for(let y=-30;y<34;y+=9)rect(-51,y,102,7,'#ad8e64');rect(-59,-39,117,6,'#cd9767');rect(-59,34,117,5,'#cc9a70');}
-  oval(2,3,25,9,'#35414066');rect(-17,-34,34,34,'#498b81');rect(-12,-28,24,15,'#223e41');rect(-8,-24,8,6,'#d9b677');rect(-21,-37,42,6,'#b95d42');rect(-18,-31,36,3,'#f3d9a1');rect(-17,-10,34,9,'#e1ba7d');text('КАССА',-3,'#514c3c',7);rect(10,-2,3,12,'#f5de9c');
+  if(wide){g.rotate((m.stage==='raft'?(player.y-m.raftY)/40:0)*.055);art('raft');}
+  g.scale(.83,1.04);art('booth',0);
  });
- const ferry=(p:Point,opacity=1)=>piece(p,()=>{
-  g.globalAlpha=opacity;const y=Math.sin(v.time*1.6)*1.6;g.translate(0,y);
-  oval(0,9,58,14,'#34767988');poly([[-59,-6],[53,-6],[64,-1],[49,11],[-46,12]],'#285257');
-  poly([[-50,6],[54,5],[49,11],[-46,12]],'#ba6043');rect(-35,-17,69,13,'#e3cf9b');rect(-42,-19,84,3,'#c28751');
-  for(let i=-29;i<=24;i+=10)rect(i,-15,6,7,'#477075');rect(-9,-29,22,11,'#e7d8aa');rect(-4,-25,10,5,'#506c69');
-  rect(20,-32,7,13,'#394c4c');rect(20,-32,7,4,'#cb6d4b');text('ЧЕТВЕРГ',3,'#f2dbac',7);
-  if(['punch','free'].includes(m.stage)&&!m.ride)poly([[-31,8],[-18,9],[-30,28],[-43,27]],'#ad9064');
+ const ferry=(p:Point,opacity=1,gangplank=true)=>piece(p,()=>{
+  g.globalAlpha=opacity;g.save();g.scale(1,1.16);art('ferry',0,m.stage==='free');g.restore();
+  if(gangplank&&['punch','free'].includes(m.stage)&&!m.ride){g.save();g.translate(-30,16);g.rotate(-.94);g.scale(1,.74);art('plank');g.restore();}
  });
  const k=m.stage,at=keys.indexOf(k),view=missionView(m);
  if(at<=keys.indexOf('board')){person(A.iva,'#438e84','#a54e36');office(A.inlet);}
@@ -369,14 +360,11 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
  // Freight stays visible on its chosen rack until the left hold is unloaded first.
  if(k==='balance'){
   for(const [i,p] of racks.entries())piece(p,()=>{
-   rect(-39,-6,78,16,'#625542');for(let n=-37;n<38;n+=8)rect(n,-6,6,14,'#ad8d60');rect(-40,-7,79,3,'#dac38d');
+   art('rack',i);
    rect(-25,13,50,13,'#364c46');text((i?'ПРАВ. ':'ЛЕВ. ')+rackWeight(m.slots,i+1)+'/3',23,'#fff0c8',8);
   });
   const cargo=(j:number,t:Point)=>piece(t,()=>{
-   const c=['#517b82','#af7044','#a87656'][j];oval(1,2,11,4,'#293b334d');
-   if(j===0){rect(-11,-15,22,17,c);rect(-9,-12,18,8,'#e3d8b7');line(-9,-12,0,-6,c,1);line(9,-12,0,-6,c,1);}
-   if(j===1){poly([[-11,-8],[11,-8],[8,2],[-8,2]],c);for(let n=0;n<3;n++)oval(-6+6*n,-10+(n%2)*2,4,6,'#ebc685');}
-   if(j===2){rect(-6,-14,12,16,'#c4c6a9');rect(-7,-16,14,4,c);rect(-5,-6,10,5,'#927e55');}
+   art('freight',j);
    text(String(freight[j].weight),-19,'#fff5d5',12);
   });
   freight.forEach((f,j)=>cargo(j,m.carrying===j?pt(player.x+13,player.y-15):freightPoint(m.slots,j)));
@@ -405,9 +393,7 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
  if(['reachLock','gateA','gateB','lockExit'].includes(k)){
   for(const [i,p] of [A.lockA,A.lockB].entries())piece(p,()=>{
    const unlocked=k==='lockExit'||k==='gateB'&&i===0;
-   for(const y of [-67,53])rect(14,y,14,18,'#5e716b');
-   rect(18,-53,7,unlocked?16:110,'#767f69');
-   rect(-15,-10,23,20,'#aa8e5e');oval(-3,-14,13,13,'#344e50');
+   art('lock',i,unlocked);
    g.lineWidth=4;g.beginPath();g.strokeStyle='#94c9a1';const half=Math.acos(.08);g.arc(-3,-14,10,-half,half);g.stroke();const angle=m.clock*(i?2:1.5)+.55;line(-3,-14,-3+Math.cos(angle)*9,-14+Math.sin(angle)*9,'#ffe8ae',2.5);
   });
  }
@@ -431,9 +417,7 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
  }
  if(k==='measure'){
   for(let i=0;i<3;i++)piece(pumps[i],()=>{
-   rect(-16,-28,32,31,'#4b6962');rect(-14,-26,28,5,['#c8914f','#62928e','#ab694b'][i]);
-   oval(0,-6,9,10,'#c7ab79');oval(0,-6,5,6,'#52695f');
-   for(let j=0;j<4;j++)line(0,-6,Math.cos(j*1.57)*9,-6+Math.sin(j*1.57)*9,'#a78d65',2.4);
+   art('pump',i);
    text(['ЗАЛИВ','КАНАЛ','СТОК'][i],-30,'#203f40',10);
   });
   piece({x:3006,y:2251},()=>{rect(-33,-39,65,41,'#243f43');
@@ -444,8 +428,7 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
   });
  }
  if(k==='prove')cleats.forEach((p,i)=>piece(p,()=>{
-  if(i===0){oval(0,0,13,5,'#786953');rect(-5,-11,11,10,'#685c4b');rect(-9,-12,18,4,'#756b54');}
-  else {rect(-12,-27,25,30,'#a78b63');line(-11,-15,12,-16,'#f1deb2',3);line(-11,-12,8,-13,'#6b7265',1);}
+  art(i===0?'cleat':'gauge',i);
   if(!(m.gate&(1<<i))){oval(0,-33,2,2,'#ffec92');}
  }));
  if(k==='tow'&&!m.route)towSigns.forEach((p,i)=>piece(p,()=>{
@@ -456,13 +439,13 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
   if(m.rail>m.clock)rect(-20,-14,40*Math.min(1,(m.rail-m.clock)/5),3,'#e5e9be');
  });
  if(k==='service')piece(service,()=>{
-  rect(-42,-15,84,20,'#957a55');rect(-46,-18,91,5,'#cbb587');rect(-38,3,7,8,'#685f4a');rect(29,3,7,8,'#685f4a');
+  g.save();g.translate(0,-7);art('worktable');g.restore();
   if(m.route==='ridge'){line(-28,-20,28,-20,'#485a54',3);line(-1,-30,-1,-17,'#ffe6a5',2);line(20*Math.sin(m.clock*2.35),-24,20*Math.sin(m.clock*2.35),-15,'#875338',3);}
   else {rect(-33,-31,6,15,'#4f756d');line(-32,-30,-21,-28,'#4f756d',4);oval(27,-19,7,4,'#d7cba8');}
   const x=playerService(m).x-service.x;poly([[x-4,-35],[x+4,-35],[x,-30]],'#ffe59c');
  });
  if(k==='sight'){
-  rangePegs.forEach((p,i)=>piece(p,()=>{rect(-8,-2,16,5,'#7c765c');rect(-1,-11,3,12,'#8b7b59');}));
+  rangePegs.forEach((p,i)=>piece(p,()=>art('peg',0,i===1)));
   const index=rangePegs.findIndex(t=>inRange(t,player,31));
   if(index>=0)piece(player,()=>{
    rect(-43,-69,86,30,'#28474ce8');line(-38,-51,38,-51,'#71a498',2);
@@ -473,27 +456,36 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
  }
 
  if(k==='mount'||k==='wind'){
-  for(const p of windPosts)post(p,true);piece(A.wind,()=>{rect(-2,-30,4,32,'#646356');poly([[1,-28],[7,-20],[7,7],[1,14],[-1,-10]],'#bf5946');rect(1,-12,6,6,'#eed7a1');});
+  for(const p of windPosts)post(p,true);piece(A.wind,()=>art('sleeve'));
  }
  if(['hut','boss','shutter'].includes(k))piece(A.keeper,()=>{
-  rect(-124,-79,249,7,'#7f7462');rect(-124,-76,7,67,'#977f66');rect(118,-76,7,67,'#977f66');
-  rect(-24,-49,48,36,'#748b7a');for(let y=-45;y<-12;y+=6)rect(-21,y,42,3,'#475e55');rect(23,-34,6,19,'#dcac5c');
+  art('keeper');
  });
  if(at>=keys.indexOf('wind')&&!view.oldLightOff){piece(A.goal,()=>{
   g.globalAlpha=.38+.1*Math.sin(v.time);poly([[-200,-150],[-150,-150],[61,30],[36,38]],'#ffe59c');
  },250);}
  if(['choose','barge','roofs','kindle','pilot','ramp','punch','free'].includes(k)){
-  planks.forEach((p,i)=>piece(p,()=>{const w=13;const y=Math.sin(v.time*2.1+(i===(m.gate%3)?0:i))*(k==='barge'?3:1.5);rect(-w,-7+y,w*2,15,'#a37f5d');for(let n=-10;n<12;n+=5)rect(n,-6+y,1,13,'#694f3f');}));
-  roofs.forEach((p,i)=>piece(p,()=>{rect(-13,-8,26,12,'#b98266');rect(-16,-10,32,4,'#ce9270');rect(10,-4,4,12,'#e1c59a');}));
+  planks.forEach((p,i)=>piece(p,()=>{const y=Math.sin(v.time*2.1+(i===(m.gate%3)?0:i))*(k==='barge'?3:1.5);g.translate(0,Math.round(y));art('plank',i);}));
+  roofs.forEach((p,i)=>piece(p,()=>art('roofstep',i)));
   if(m.branch){const dock=branchPoint(m);lantern(dock,at>=keys.indexOf('ramp'));
    if(at>=keys.indexOf('ramp'))piece(dock,()=>{g.globalAlpha=.24+.04*Math.sin(v.time);poly([[0,-16],[65,-41],[150,-42],[73,-26]],'#fbe5a0')},170);
-   if(k==='punch'||k==='free'){office(pt(dock.x-22,dock.y+28));person(pt(dock.x-43,dock.y+36),'#438e84','#ad593d');person(pt(dock.x+30,dock.y-23),m.branch==='float_market'?'#666d61':'#9f8478','#3a5054');}
-   if(k==='free')piece(pt(dock.x+55,dock.y-12),()=>{if(m.first==='bread'){rect(-11,-3,21,7,'#aa7854');for(let n=0;n<3;n++)oval(-7+n*6,-5,4,6,'#e3be80');}else {rect(-10,-13,20,16,'#527c80');rect(-8,-10,16,8,'#e7d9b8');line(-8,-10,0,-4,'#817763',1.2);line(8,-10,0,-4,'#817763',1.2);}});
+   if(k==='punch'||k==='free'){const counter=m.branch==='float_market'?pt(dock.x+24,dock.y-49):pt(dock.x-6,dock.y-23);office(counter);person(pt(counter.x-3,counter.y+16),'#438e84','#ad593d');person(pt(dock.x+30,dock.y-23),m.branch==='float_market'?'#666d61':'#9f8478','#3a5054');}
+   if(k==='free')piece(pt(dock.x+55,dock.y-12),()=>art('freight',m.first==='bread'?1:0));
+
   }
  }
  if(k==='free'&&m.summon){const a=m.ferryHome?A.land:branchPoint(m),b=m.ferryHome?branchPoint(m):A.land,t=m.summon;ferry(pt(a.x+(b.x-a.x)*t+55,a.y+(b.y-a.y)*t+Math.sin(t*Math.PI)*570+18));}
  else if(k==='free'&&m.ride)ferry(pt(player.x,player.y+3));
  else if(['ramp','punch','free'].includes(k)){
-  const dst=m.ferryHome?A.land:branchPoint(m),fade=0;ferry(pt(dst.x+62+fade*190,dst.y+25+fade*96));
- }else {ferry(pt(A.land.x-130,A.land.y+160),.88);if(k==='choose'||k==='kindle')ferry(pt(A.dark.x+180,A.dark.y+115),.82);}
+  // The crossing still starts at the mission's bell. These are paint anchors,
+  // not movement, interaction or route waypoints.
+  if(m.ferryHome)ferry(pt(790,3744),1,false);
+  else if(m.branch==='salt_steps')ferry(pt(5035,4273),1,false);
+  else {const dst=branchPoint(m);ferry(pt(dst.x+62,dst.y+25));}
+ }else{
+  // Background moorings are in the channels. Keep them separate from the
+  // interactable ferry's boarding points and the landing's chairs and parasols.
+  ferry(pt(815,3663),.88);
+  if(k==='choose'||k==='kindle')ferry(pt(5590,4075),.82);
+ }
 }

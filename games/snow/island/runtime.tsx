@@ -9,7 +9,10 @@ import {IslandSession} from './session';
 import {drawWorld,drawMap,districtAt,districtName,fieldNoteHint,fieldNoteEntries,FIELD_NOTE_COUNT} from './world';
 import {missionEpisode,drawMission} from './missions';
 import {drawCombat} from './combat';
+import {KordaAudio} from './spatial-audio';
+import {islandSoundOcclusion} from './world-geo.mjs';
 import './style.css';
+import './korda-map.css';
 const Body=memo(()=> <AnimatedAdventureKnopik artwork={snowKnopikArtwork}/>);
 type Panel=null|'pause'|'map'|'skills'|'journal';
 const keyNames={interact:'Действие',attack:'Лапа',roll:'Кувырок',pulse:'Импульс',buggy:'Багги'};
@@ -23,16 +26,21 @@ const codes={interact:'E',attack:'J',roll:'Q',pulse:'R',buggy:'B'};
 export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandSession,onSnow:()=>void,soundEnabled?:boolean}){
  const ref=useRef<HTMLCanvasElement>(null),actor=useRef<SVGSVGElement>(null),map=useRef<HTMLCanvasElement>(null),stick=useRef<HTMLButtonElement>(null),holder=useRef<HTMLDivElement>(null);
  const [input]=useState(()=>new IslandControls()),[panel,panelState]=useState<Panel>(null),[muted,setMuted]=useState(!soundEnabled);
- const [revision,tick]=useState(0),lastHud=useRef(''),sound=useRef<HTMLAudioElement|null>(null),sample=useRef<Record<string,HTMLAudioElement>>({}),quiet=useRef(muted);
+ const [revision,tick]=useState(0),lastHud=useRef(''),[audio]=useState(()=>new KordaAudio()),quiet=useRef(muted);
  const active=useRef<Panel>(null),dialog=useRef<HTMLDialogElement>(null),savedFocus=useRef<HTMLElement|null>(null);
- const open=(v:Panel)=>{if(v&&!active.current)savedFocus.current=document.activeElement as HTMLElement;active.current=v;s.paused=!!v;input.clear();panelState(v);if(v){s.flush();sound.current?.pause();}else {resumeSound();requestAnimationFrame(()=>savedFocus.current?.isConnected?savedFocus.current.focus({preventScroll:true}):holder.current?.focus());}};
- const url=(id:string)=>(window as any).knopikAudio?.[id]??'./audio/'+id+'.mp3';
- const resumeSound=()=>{if(quiet.current||document.hidden||active.current)return;if(!sound.current){sound.current=new Audio(url('waves'));sound.current.volume=.10;sound.current.loop=true;}sound.current.play().catch(()=>{});};
- useEffect(()=>{quiet.current=muted;if(muted)sound.current?.pause();else resumeSound();},[muted]);
+ const open=(v:Panel)=>{if(v&&!active.current)savedFocus.current=document.activeElement as HTMLElement;active.current=v;s.paused=!!v;input.clear();panelState(v);audio.pause(!!v||document.hidden);if(v){s.flush();}else {resumeSound();requestAnimationFrame(()=>savedFocus.current?.isConnected?savedFocus.current.focus({preventScroll:true}):holder.current?.focus());}};
+ const syncAudio=()=>{const p=s.player;
+  const onBoat=s.mission.stage==='raft'||s.mission.ride>0;
+  audio.update({x:p.x,y:p.y,time:s.time,riding:s.buggy.riding,moving:s.moving,immersion:s.surface.immersion,
+   speed:s.soundSpeed,onBoat,outdoors:onBoat||!missionEpisode(s.mission),occluders:islandSoundOcclusion(p.x,p.y)});
+ };
+ const resumeSound=()=>{if(quiet.current||document.hidden||active.current)return;audio.pause(false);audio.start();syncAudio();};
+ const changeSoundMuted=(next:boolean)=>{quiet.current=next;audio.mute(next);setMuted(next);if(!next){audio.start();syncAudio();}};
+ useEffect(()=>{audio.mute(quiet.current);},[audio]);
  useEffect(()=>{const d=dialog.current;if(!d)return;if(panel){if(!d.open)d.showModal();d.scrollTop=0;d.querySelector<HTMLButtonElement>('.kd-bar button')?.focus({preventScroll:true});}else if(d.open)d.close();},[panel]);
  useEffect(()=>{
    const c=ref.current!,g=c.getContext('2d')!,hero=new PortActor(actor.current!),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-   let id=0,time=0,lag=0,cx=s.player.x,cy=s.player.y,width=0,height=0,zoom=1,rasterX=1,rasterY=1,prevHUD=-1e4,played=0,rigTime=0,paintedPause=false;
+   let id=0,time=0,lag=0,cx=s.player.x,cy=s.player.y,width=0,height=0,zoom=1,rasterX=1,rasterY=1,prevHUD=-1e4,prevAudio=-1e4,rigTime=0,paintedPause=false;
    const resize=()=>{
      paintedPause=false;
      width=Math.max(1,c.clientWidth);height=Math.max(1,c.clientHeight);
@@ -45,22 +53,29 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
      g.imageSmoothingEnabled=false;
    };
    s.mobile=matchMedia("(pointer:coarse)").matches;s.visible=(x,y)=>Math.abs(x-cx)<width/(2*zoom)+12&&Math.abs(y-cy)<height/(2*.72*zoom)+12;resize();const observer=new ResizeObserver(resize);observer.observe(c);
-   const clear=()=>{input.clear();stick.current?.style.setProperty('--dx','0px');stick.current?.style.setProperty('--dy','0px');};
+   const clear=()=>{input.clear();stick.current?.style.removeProperty('--stick');};
    const hide=()=>{clear();lag=0;time=0;if(!active.current)open('pause');};
    const flush=()=>s.flush();const vis=()=>{if(document.hidden)hide();};
    const key=(e:KeyboardEvent)=>{if(e.metaKey||e.altKey||e.ctrlKey)return;if(e.type==='keyup'){input.key(e.code,false);return;}
      const pane:Record<string,Panel>={KeyM:'map',KeyK:'skills',KeyL:'journal',KeyP:'pause',Escape:'pause'};
      if(Object.hasOwn(pane,e.code)){e.preventDefault();if(!e.repeat)open(e.code==='Escape'&&active.current||pane[e.code]===active.current?null:pane[e.code]);return;}
-     if(active.current||(e.target as HTMLElement)?.closest('button')&&['Space','Enter'].includes(e.code))return;
+     const vehicleBrake=e.code==='Space'&&s.buggy.riding;
+     if(active.current||!vehicleBrake&&(e.target as HTMLElement)?.closest('button')&&['Space','Enter'].includes(e.code))return;
      if(input.key(e.code,true,e.repeat)){e.preventDefault();resumeSound();}
    };
-   const io=(event:PointerEvent)=>{if(input.thumb===event.pointerId){input.release(event.pointerId);stick.current?.style.setProperty('--dx','0px');stick.current?.style.setProperty('--dy','0px');}};
+   const io=(event:PointerEvent)=>{input.releasePedal(event.pointerId);if(input.thumb===event.pointerId){input.release(event.pointerId);stick.current?.style.removeProperty('--stick');}};
+   // Touch pointer-down may precede the browser's user activation. Leave the game
+   // control edge there, and unlock Web Audio on the corresponding touch release.
+   const touchAudio=()=>resumeSound();const element=holder.current!;
+   element.addEventListener('touchend',touchAudio,{capture:true,passive:true});
+   element.addEventListener('pointerup',touchAudio,true);
    window.addEventListener('keydown',key);window.addEventListener('keyup',key);window.addEventListener('blur',hide);window.addEventListener('pagehide',flush);
    window.addEventListener('pointerup',io);window.addEventListener('pointercancel',io);document.addEventListener('visibilitychange',vis);
-   s.audio=(kind:string)=>{if(quiet.current||document.hidden||s.time-played<.12)return;played=s.time;const id=/pulse|signal/.test(kind)?'tool2':/hit|hurt|punch/.test(kind)?'cracky2':'sand1';try{const fx=sample.current[id]??(sample.current[id]=new Audio(url(id)));fx.volume=.18;fx.currentTime=0;fx.play().catch(()=>{});}catch{}};
+   s.audio=(kind,x=s.player.x,y=s.player.y)=>{if(!quiet.current&&!document.hidden)audio.play(kind,x,y);};
    const frame=(now:number)=>{id=requestAnimationFrame(frame);const dt=time?Math.min(.075,Math.max(0,(now-time)/1000)):0;time=now;if(document.hidden)return;
     if(s.paused&&paintedPause)return;paintedPause=s.paused;
-    if(!s.paused){lag+=dt;while(lag>=1/120){s.step(input.sample(),1/120);lag-=1/120;}}
+    if(!quiet.current&&now-prevAudio>49){prevAudio=now;syncAudio();}
+    if(!s.paused){lag+=dt;while(lag>=1/120){const riding=s.buggy.riding;s.step(input.sample(),1/120);if(riding&&!s.buggy.riding)input.clearPedals();lag-=1/120;}}
     const vw=width/zoom,vh=height/(zoom*.72);
     if(Math.hypot(s.player.x-cx,s.player.y-cy)>500){cx=s.player.x;cy=s.player.y;}
     const f=reduced?1:1-Math.exp(-dt*12);cx+=(s.player.x-cx)*f;cy+=(s.player.y-cy)*f;
@@ -77,10 +92,28 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
       if(key!==lastHud.current){lastHud.current=key;tick(n=>n+1);}}
    };
    s.paused=false;s.flush();id=requestAnimationFrame(frame);
-   return()=>{hero.dispose();cancelAnimationFrame(id);window.removeEventListener('pagehide',flush);observer.disconnect();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('pointerup',io);window.removeEventListener('pointercancel',io);window.removeEventListener('blur',hide);document.removeEventListener('visibilitychange',vis);s.flush();sound.current?.pause();Object.values(sample.current).forEach(a=>a.pause());s.audio=null;clear();};
- },[s,input]);
+   return()=>{hero.dispose();cancelAnimationFrame(id);window.removeEventListener('pagehide',flush);observer.disconnect();window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('pointerup',io);window.removeEventListener('pointercancel',io);window.removeEventListener('blur',hide);document.removeEventListener('visibilitychange',vis);element.removeEventListener('touchend',touchAudio,true);element.removeEventListener('pointerup',touchAudio,true);s.flush();audio.dispose();s.audio=null;clear();};
+ },[s,input,audio]);
  useLayoutEffect(()=>{if(panel!=='map'||!map.current)return;const c=map.current;const render=()=>{const r=c.getBoundingClientRect();if(!r.width||!r.height)return;c.width=Math.round(r.width*1.5);c.height=Math.round(r.height*1.5);const g=c.getContext('2d');if(!g)return;g.setTransform(1.5,0,0,1.5,0,0);drawMap(g,r.width,r.height,s);};render();const ro=new ResizeObserver(render);ro.observe(c);return()=>ro.disconnect();},[panel,s]);
- const st=(e:React.PointerEvent<HTMLButtonElement>,start=false)=>{const b=e.currentTarget,rect=b.getBoundingClientRect();if(start){if(input.thumb!==-1||e.button!==0)return;try{b.setPointerCapture(e.pointerId);}catch{return;}resumeSound();}input.stick(e.pointerId,(e.clientX-rect.left-rect.width/2)/(rect.width*.36),(e.clientY-rect.top-rect.height/2)/(rect.height*.36),start);b.style.setProperty('--dx',input.x*22+'px');b.style.setProperty('--dy',input.y*22+'px');};
+ const st=(e:React.PointerEvent<HTMLButtonElement>,start=false)=>{
+   const b=e.currentTarget,r=b.getBoundingClientRect(),radius=r.width*.36;
+   if(start){if(input.thumb!==-1||e.button!==0)return;e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch{return;}resumeSound();}
+   const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+   input.stick(e.pointerId,Math.hypot(x,y)>5?x/radius:0,Math.hypot(x,y)>5?y/radius:0,start);
+   b.style.setProperty('--stick','translate('+input.x*radius+'px,'+input.y*radius+'px)');
+ };
+ const endStick=(e:React.PointerEvent<HTMLButtonElement>)=>{
+   if(input.thumb!==e.pointerId)return;input.release(e.pointerId);e.currentTarget.style.removeProperty('--stick');
+ };
+ const action=(a:Command)=>{
+   resumeSound();input.edges.add(a);
+ };
+ const beginPedal=(kind:'gas'|'brake',e:React.PointerEvent<HTMLButtonElement>)=>{
+   if(e.button!==0||!s.buggy.riding)return;e.preventDefault();
+   try{e.currentTarget.setPointerCapture(e.pointerId);}catch{return;}
+   input.pedal(kind,e.pointerId);resumeSound();
+ };
+ const endPedal=(e:React.PointerEvent<HTMLButtonElement>)=>input.releasePedal(e.pointerId);
  const hud=s.hud,cv=s.cv,dest=hud.target,dx=dest?dest.x-s.player.x:0,dy=dest?dest.y-s.player.y:0,meters=Math.round(Math.hypot(dx,dy)/12),district=districtName(districtAt(s.player.x,s.player.y));
  const notice=s.time<s.toastUntil?s.toast:'';const field=fieldNoteHint(s);
  const bearing=['восток','юго-восток','юг','юго-запад','запад','северо-запад','север','северо-восток'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
@@ -93,32 +126,61 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  // journal strip, not another banner; full objective stays inside the journal.
  const localMission=!!hud.prompt&&!!command;
  const routeText=localMission?cue:hud.objective;
- const actionVerb=localMission?cue.split(/[ ·:,]+/)[0]:'';
  const extraCue=localMission?'':cue;
-
+ // The gold lower-right control remains the beach paw; the island's real
+ // actions use spare slots rather than pretending to jump, throw, or shoot.
+ const slots:{a:Command;id:string;when:boolean}[]=[
+   {a:'attack',id:'fire',when:!s.buggy.riding},
+   {a:'roll',id:'roll',when:!s.buggy.riding},
+   {a:'interact',id:'kd-use',when:!s.buggy.riding},
+   {a:'pulse',id:'kd-echo',when:hud.milestones>0&&!s.buggy.riding},
+ ];
+ const vehicleLabel=s.buggy.riding?'Выйти из багги':'Сесть в багги';
  const recent=s.log.filter(x=>x!==hud.journal).slice(-5).reverse();
  return <main className="korda" ref={holder} aria-label="Knopik SNOW: остров Корда" tabIndex={-1} data-chapter={hud.chapter}>
  <canvas ref={ref} className="kd-world" aria-label="Остров Корда"/>
  <svg ref={actor} className="kd-actor" viewBox="-54 -96 108 115" aria-hidden="true" shapeRendering="crispEdges"><g data-body=""><Body/></g></svg>
+ <div id="hud" data-slot="paw" data-driving={s.buggy.riding} data-mute={muted} inert={!!panel}>
  <Vitality hp={Math.max(0,Math.min(3,cv.hp))}/>
- <nav className="kd-nav" aria-label="Инструменты">
-   <button type="button" className="tool" aria-label={muted?'Включить звук':'Выключить звук'} aria-pressed={!muted} onClick={()=>{quiet.current=!muted;setMuted(!muted);if(muted)resumeSound();}}><Icon name={muted?'mute':'sound'}/></button>
-   <button type="button" className="tool" title="Пауза · P" aria-label="Пауза" onClick={()=>open('pause')}><Icon name="pause"/></button>
+ <nav id="tools" aria-label="Инструменты">
+   <button type="button" className="tool" aria-label={muted?'Включить звук':'Выключить звук'} aria-pressed={!muted} onClick={()=>changeSoundMuted(!muted)}><Icon name="sound"/><Icon name="mute"/></button>
+   <button type="button" className="tool" title="Пауза · Esc" aria-label="Пауза" onClick={()=>open('pause')}><Icon name="pause"/></button>
  </nav>
  <div className="kd-route">
-   <button type="button" className="kd-read-goal" aria-label={'Открыть путевой журнал: '+hud.objective} title={hud.objective+' · Журнал · L'} onClick={()=>open('journal')}><span><Icon name="book"/><strong>{routeText}</strong></span></button>
-   <button type="button" className="kd-map-link" aria-label={'Карта острова'+(dest?': '+dest.label+', '+meters+' м':'' )} title="Карта острова · M" onClick={()=>open('map')}><span>{dest&&meters>3?<><svg viewBox="0 0 12 12" aria-hidden="true" shapeRendering="crispEdges" style={{transform:'rotate('+Math.atan2(dy*.72,dx)+'rad)'}}><path fill="currentColor" d="M1 1h2v1h2v1h2v1h2v1h2v2H9v1H7v1H5v1H3v1H1l3-5Z"/></svg>{meters} м</>:<><Icon name="goal"/>Карта</>}</span></button>
+   <button type="button" className="kd-read-goal" data-at-goal={localMission||undefined} aria-label={'Открыть путевой журнал: '+routeText} title={routeText+' · Журнал · L'} onClick={()=>open('journal')}>
+     <Icon name="book"/><strong>{routeText}</strong>
+   </button>
+   <button type="button" className="kd-map-link" aria-label={'Карта острова'+(dest?': '+dest.label+', '+meters+' м':'' )} title="Карта острова · M" onClick={()=>open('map')}>
+     {dest&&meters>3?<span className="kd-bearing"><svg viewBox="0 0 12 12" aria-hidden="true" shapeRendering="crispEdges" style={{transform:'rotate('+Math.atan2(dy*.72,dx)+'rad)'}}><path fill="currentColor" d="M1 1h2v1h2v1h2v1h2v1h2v2H9v1H7v1H5v1H3v1H1l3-5Z"/></svg>{meters} м</span>:<svg className="glyph" viewBox="0 0 12 12" aria-hidden="true" fill="currentColor" fillRule="evenodd" shapeRendering="crispEdges"><path d="M0 3h2V2h2v1h2v1h2V3h2V2h2v8h-2v1H8v1H6v-1H4v-1H2v1H0ZM1 4v5h1V8h1V3H2v1Zm4 0v5h1v1h1V5H6V4Zm4 1v5h1V9h1V4h-1v1Z"/></svg>}
+   </button>
  </div>
  <div className="kd-word" role="status">{urgent||notice||(extraCue&&<>{command&&<kbd className="kd-cue-key">{codes[command]}</kbd>}{extraCue}</>)}</div>
- <footer className="kd-feet" data-extended={hud.milestones>0&&s.vehicle()||undefined}>
-   <button type="button" className="kd-stick" ref={stick} aria-label="Джойстик движения" onPointerDown={e=>st(e,true)} onPointerMove={e=>{if(input.thumb===e.pointerId)st(e)}} onLostPointerCapture={e=>{input.release(e.pointerId);e.currentTarget.style.setProperty('--dx','0px');e.currentTarget.style.setProperty('--dy','0px');}}><StickFace/></button>
-   <div className="kd-actions">{(['roll','attack','pulse','buggy','interact'] as Command[]).filter(a=>a==='buggy'?s.vehicle():a==='pulse'?hud.milestones>0:true).map(a=><button key={a} type="button" className={'kd-act kd-'+a} data-context={a===command||undefined} data-cooling={a==='pulse'&&!cv.pulseReady||a==='roll'&&!cv.rollReady||undefined} aria-label={keyNames[a]} aria-description={a===command?cue:undefined} title={(a===command?cue:keyNames[a])+' · '+codes[a]} onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();resumeSound();input.edges.add(a);}} onClick={e=>{if(e.detail===0)input.edges.add(a);}}><CommandIcon command={a}/>{a===command&&actionVerb&&actionVerb.length<=11&&<span className="kd-verb">{actionVerb}</span>}{a==='pulse'&&!cv.pulseReady&&<small className="kd-seconds">{Math.ceil(cv.pulseSeconds)}с</small>}<kbd>{codes[a]}</kbd></button>)}</div>
+ {s.vehicle()&&<button type="button" id="ride" className="kd-buggy" onClick={()=>action('buggy')}><kbd>B</kbd><span>{vehicleLabel}</span></button>}
+ {command&&!s.buggy.riding&&<button type="button" className="kd-desktop-action primary" onClick={()=>action(command)}><kbd>{codes[command]}</kbd>{cue}</button>}
+ {command==='interact'&&s.buggy.riding&&<button type="button" className="kd-vehicle-action primary" onClick={()=>action('interact')}><Icon name="goal"/>{cue}</button>}
+ <footer id="touch" aria-label="Управление касанием">
+   <button type="button" id="move" className="pad kd-stick" ref={stick} aria-label="Джойстик движения" onPointerDown={e=>st(e,true)} onPointerMove={e=>{if(input.thumb===e.pointerId)st(e)}} onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}><StickFace/></button>
+   {s.buggy.riding&&<>
+     <button id="brake" type="button" aria-label="Тормоз" onPointerDown={e=>beginPedal('brake',e)} onPointerUp={endPedal} onPointerCancel={endPedal} onLostPointerCapture={endPedal}>Тормоз</button>
+     <button id="fire" type="button" aria-label="Газ" onPointerDown={e=>beginPedal('gas',e)} onPointerUp={endPedal} onPointerCancel={endPedal} onLostPointerCapture={endPedal}/>
+   </>}
+   {slots.filter(({when})=>when).map(({a,id})=>{
+     const title=a==='buggy'?vehicleLabel:keyNames[a],localized=a===command&&cue||title;
+     return <button key={a} type="button" id={id} className={'kd-act kd-'+a} data-context={a===command||undefined}
+      data-cooling={a==='pulse'&&!cv.pulseReady||a==='roll'&&!cv.rollReady||undefined}
+      aria-label={title} aria-description={localized===title?undefined:localized} title={localized+' · '+codes[a]}
+      onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();action(a);}}
+      onClick={e=>{if(e.detail===0)action(a);}}><CommandIcon command={a}/>
+      {a==='pulse'&&!cv.pulseReady&&<small className="kd-seconds">{Math.ceil(cv.pulseSeconds)}с</small>}
+     </button>;
+   })}
  </footer>
+ </div>
  <dialog ref={dialog} className="kd-sheet" onCancel={e=>{e.preventDefault();open(null);}} aria-labelledby="kd-panel-title"><article><div className="kd-bar"><small>ПУТЕВОЙ ЖУРНАЛ / КОРДА</small><button aria-label="Закрыть" onClick={()=>open(null)}>×</button></div>
  {panel==='map'?<><h2 id="kd-panel-title">Карта острова</h2><canvas ref={map} className="kd-map" role="img" aria-label="Схема острова Корда: тропы, мосты и районы"/><dl className="kd-legend"><div><dt><i className="kd-dot"/>Ты здесь</dt><dd>{district}</dd></div>{dest&&<div><dt><i className="kd-diamond"/>Цель</dt><dd>{dest.label}<small>{meters<=4?'Рядом':goalPlace+' · '+meters+' м · '+bearing}</small></dd></div>}</dl><button className="kd-inline" onClick={()=>open('journal')}>Прочитать задачу в журнале ›</button></>:
  panel==='skills'?<><h2 id="kd-panel-title">Навыки Кнопика</h2><p>Свободные метки: {cv.points}. Метки дают за сюжетные открытия.</p><div className="kd-skills">{cv.skills.map(x=><button disabled={x.owned||!cv.points||x.available===false} key={x.id} onClick={()=>{s.skill(x.id);tick(n=>n+1);}}><b>{x.owned?'✓ ':''}{x.name}</b><span>{x.label}</span></button>)}</div><button onClick={()=>{s.respec();tick(n=>n+1)}}>Перераспределить метки</button></>:
  panel==='journal'?<><h2 id="kd-panel-title">{hud.title}</h2><p>{district} · {hud.objective}</p><ol>{(Array.isArray(hud.journal)?hud.journal:[]).filter((x:any)=>typeof x==='string').map((x:string,i:number)=><li key={i}>{x}</li>)}</ol>{typeof hud.journal==='string'&&hud.journal&&<p>{hud.journal}</p>}<p>Полевые записи: {s.notes.size} / {FIELD_NOTE_COUNT}</p>{fieldNoteEntries(s.notes).map(n=><p key={n.title}><b>{n.title}.</b> {n.text}</p>)}{!!recent.length&&<details className="kd-history"><summary>Недавние реплики · {recent.length}</summary>{recent.map((x,i)=><p key={i}>{x}</p>)}</details>}</>:
- <><h2 id="kd-panel-title">Последний четверг</h2><p>{hud.objective}</p><button className="kd-primary" onClick={()=>open(null)}>Продолжить</button><button onClick={()=>open('journal')}>Прочитать журнал</button><button onClick={()=>open('map')}>Карта острова</button><button onClick={()=>open('skills')}>Навыки · {cv.points}</button>{missionEpisode(s.mission)&&<button onClick={()=>{s.exitEpisode();open(null);}}>Покинуть эпизод</button>}<button onClick={()=>{s.assist(!cv.assist);tick(n=>n+1);}}>Помощь в бою: {cv.assist?'вкл.':'выкл.'}</button><button onClick={()=>setMuted(!muted)}>Звук: {muted?'выкл.':'вкл.'}</button><button onClick={onSnow}>Вернуться на снежный берег</button>
- <small>WASD или стрелки — движение, Shift — бег. J — лапа, Q — кувырок, R — резонатор, E — действие, B — багги. На телефоне используйте стик и кнопки.</small></>}
+ <><h2 id="kd-panel-title">Последний четверг</h2><p>{hud.objective}</p><button className="kd-primary" onClick={()=>open(null)}>Продолжить</button><button onClick={()=>open('journal')}>Прочитать журнал</button><button onClick={()=>open('map')}>Карта острова</button><button onClick={()=>open('skills')}>Навыки · {cv.points}</button>{missionEpisode(s.mission)&&<button onClick={()=>{s.exitEpisode();open(null);}}>Покинуть эпизод</button>}<button onClick={()=>{s.assist(!cv.assist);tick(n=>n+1);}}>Помощь в бою: {cv.assist?'вкл.':'выкл.'}</button><button onClick={()=>changeSoundMuted(!muted)}>Звук: {muted?'выкл.':'вкл.'}</button><button onClick={onSnow}>Вернуться на снежный берег</button>
+ <small>WASD или стрелки — движение, Shift — бег. J — лапа, Q — кувырок, R — резонатор, E — действие, B — сесть/выйти из багги. За рулём: W/S — газ и задний ход, A/D — поворот, пробел — тормоз. На телефоне держи газ и направляй стик.</small></>}
  {s.notice&&<p role="status">{s.notice}</p>}</article></dialog></main>;
 }

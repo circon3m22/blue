@@ -6,7 +6,7 @@ import {shore,depth} from './tide';
 
 // Rest, two alternating strides, threat, lunge and recoil. Each frame is
 // drawn into the same atlas as the scenery, including the raised pincers.
-export function crabArt(a:Atlas){
+export function crabArt(a:Pick<Atlas,'add'>){
   for(let blue=0;blue<2;blue++)for(let frame=0;frame<6;frame++){
     a.add('crab'+blue+frame,52,40,26,34,c=>{
       const ink='#40253c';

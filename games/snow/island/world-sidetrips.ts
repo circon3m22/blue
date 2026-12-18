@@ -6,22 +6,45 @@ type V={left:number;right:number;top:number;bottom:number};
 const seen=(v:V,x:number,y:number,r:number)=>x+r>v.left&&y+r>v.top&&x-r<v.right&&y-r<v.bottom;
 function pontoon(c:C,x:number,y:number,t:number,i:number){
  const dy=Math.sin(t*1.35+i*.8)*1.5;
- c.save();c.translate(x,y+dy);c.rotate(-.08+i*.1);
- oval(c,'#386e6d80',2,5,20,7);oval(c,'#645f50',0,1,18,6);
- rect(c,'#b19360',-14,-3,28,5);for(let n=-10;n<14;n+=8)rect(c,'#e1c383',n,-2,2,4);
+ c.save();c.translate(Math.round(x),Math.round(y+dy));c.scale(1,1/.72);
+ // Cork floats sit under a little waxed deck, with red lashings and rivets.
+ rect(c,'#386e6d80',-16,3,35,3);rect(c,'#395457',-15,-2,32,8);
+ rect(c,'#98634c',-18,-1,36,5);rect(c,'#c27d57',-16,0,33,3);
+ rect(c,'#614a49',-13,-8,26,8);rect(c,'#e1ac6d',-12,-8,24,7);
+ for(let n=-12;n<13;n+=5){
+   rect(c,'#b3784d',n,-7,1,6);rect(c,'#efd29a',n+1,-7,3,1);
+ }
+ for(const n of [-10,8]){rect(c,'#b95445',n,-9,3,10);rect(c,'#e7a075',n,-9,1,8);rect(c,'#fde1a2',n+1,-7,1,1);}
+ const k=Math.round(Math.sin(t*4+i)*3);
+ rect(c,'#b8e4d7',-18+k,5,4,1);rect(c,'#80bfba',12-k,7,6,1);
  c.restore();
 }
+const ink='#455056',linen='#fff4d8',grey='#b4c6bc',shade='#778f8d',leg='#a27954';
 function heron(c:C,x:number,y:number,t:number,i:number,settled:boolean){
- c.save();c.translate(x,y);const wing=Math.sin(t*4.4+i*2.7);
+ c.save();c.translate(Math.round(x),Math.round(y));c.scale(1,1/.72);
+ // The near wing has stepped feather rows, folded when the bird sets down.
  if(settled){
-  oval(c,'#28474732',0,1,8,2);line(c,'#635a3d',1.5,[[-2,-1],[-1,-10],[3,-13]]);line(c,'#635a3d',1.5,[[4,0],[4,-9],[2,-14]]);
-  poly(c,'#d7e1d7',[[-9,-12],[2,-17],[7,-14],[4,-10],[-3,-10]]);
-  line(c,'#fff5dc',2.4,[[2,-14],[4,-21],[7,-24],[10,-23]]);
-  line(c,'#cb9f52',1.4,[[9,-23],[15,-21]]);if(i===2)line(c,'#74663d',1.4,[[13,-26],[13,-20],[17,-18]]);
+  oval(c,'#46645144',0,2,9,2);
+  for(const [a,b] of [[-2,-1],[4,2]]){rect(c,leg,a,-12,1,11+b);rect(c,ink,a-2,b,4,1);}
+  rect(c,ink,-8,-16,14,7);rect(c,ink,-10,-14,5,3);
+  rect(c,grey,-7,-15,13,5);rect(c,shade,-8,-13,9,3);
+  rect(c,'#d7e3d1',-4,-16,10,5);rect(c,linen,2,-17,4,6);
+  rect(c,ink,3,-23,4,9);rect(c,linen,4,-23,2,9);
+  rect(c,ink,4,-25,8,4);rect(c,linen,5,-25,6,3);rect(c,'#222d38',9,-24,1,1);
+  rect(c,'#c07c48',11,-23,6,2);rect(c,'#eabe6a',12,-23,5,1);
+  if(i===2){rect(c,'#755638',14,-25,1,8);rect(c,'#a8794e',15,-19,4,1);}
  }else{
-  const k=wing*6;line(c,'#edf0da',2.7,[[-14,-3-k],[-6,-7-k],[0,-3],[7,-7+k],[15,-3+k]]);
-  line(c,'#eae3c9',1.6,[[-1,-3],[6,-4],[11,-4]]);line(c,'#c8a05b',1.2,[[11,-4],[16,-3]]);
- }c.restore();
+  const k=Math.round(Math.sin(t*4.4+i*2.7)*3);
+  for(const sign of [-1,1]){
+   c.save();c.scale(sign,1);
+   for(let j=0;j<4;j++){const h=Math.round((j+1)*k*.48);rect(c,ink,1+j*4,-5-h,5,5);rect(c,j<2?linen:grey,1+j*4,-6-h,4,3);rect(c,shade,2+j*4,-3-h,4,1);}
+   c.restore();
+  }
+  rect(c,ink,-5,-6,16,6);rect(c,grey,-4,-5,13,4);rect(c,linen,0,-6,10,2);
+  rect(c,ink,9,-7,6,4);rect(c,linen,10,-7,4,2);rect(c,'#222d38',13,-6,1,1);
+  rect(c,'#daa564',15,-5,5,1);
+ }
+ c.restore();
 }
 export function drawSideTrips(c:C,v:V,s:any,t:number){
  const fixed=s?.notes?.has('thread');
@@ -39,10 +62,14 @@ export function drawSideTrips(c:C,v:V,s:any,t:number){
  // A low reed screen with a real viewing slit; no tall wall occludes the controls.
  oval(c,'#56694244',-6,9,44,12);
  for(let j=0;j<18;j++){const x=-43+j*4.6,h=20+(j*13%9);
-  rect(c,j%3===0?'#ab9a67':j%3===1?'#c5af76':'#b8a273',x,-h,3.8,h+4);
+  rect(c,'#5a5448',x-1,-h+1,4,h+5);
+  rect(c,j%3===0?'#c7a86f':j%3===1?'#e1c98d':'#b99762',x,-h,3,h+4);
+  rect(c,'#e7cf91',x,-h+2,1,5);rect(c,'#8f774e',x+1,-h+8+j%4,2,1);
  }
  rect(c,'#687450',-44,-19,84,2);rect(c,'#687450',-44,-3,84,2);
- rect(c,'#495f56',-23,-15,21,5);rect(c,'#d9c48b',-25,-10,25,2);
+ rect(c,'#4e493d',-27,-17,29,10);rect(c,'#314e50',-23,-15,21,5);
+ rect(c,'#b28e59',-26,-10,28,2);rect(c,'#f3d599',-25,-11,25,1);
+ for(const x of [-39,-20,0,19,32]){rect(c,'#5a5141',x,-19,2,2);rect(c,'#e0c58e',x,-18,1,1);}
  const n=nestingCount(s);
  for(let i=0;i<3;i++){const x=-60+i*49,y=-48-(i%2)*18;
   for(let k=0;k<8;k++){const a=k*.8+i;line(c,'#93794b',2,[[x+Math.cos(a)*11,y+Math.sin(a)*3],[x+Math.cos(a+1.6)*11,y+Math.sin(a+1.6)*3]]);}

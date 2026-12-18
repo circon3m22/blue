@@ -1,4 +1,5 @@
 // Fixed 120 Hz arcade encounters. No random drops, external services or save writes.
+import {paintEnemyPixel} from './enemy-pixels';
 type XY = { x:number; y:number };
 type Role = 'crab'|'blueCrab'|'runner'|'bulwark'|'weaver'|'warden';
 type Phase = 'walk'|'wind'|'strike'|'rest'|'stun'|'open'|'turn';
@@ -20,7 +21,7 @@ const GROUPS:Record<string,readonly Role[]>={drift_crab:['crab'],sluice_crab:['b
 // Quiet optional nests sit off the marked routes, not between an objective and its interaction radius.
 const NESTS=[{id:'shellPool',x:1075,y:3730},{id:'mangroveChime',x:2245,y:2730},{id:'quarryTrail',x:3930,y:1470}];
 const nestAt=(id:string|null)=>NESTS.find(n=>n.id===id);
-const BIG='#eed39c', INK='#182e39', LIGHT='#fff5cf', TAU=Math.PI*2;
+const INK='#182e39', LIGHT='#fff5cf', TAU=Math.PI*2;
 const DASH_STEP=178/120, BODY=18, RING_START=6, RING_TRAVEL=76, RING_HALF=10, GAP=.64;
 const waveRadius=(progress:number)=>RING_START+RING_TRAVEL*progress;
 const G:Record<Role,string>={crab:'Клешень',blueCrab:'Синий клешень',runner:'Ходок',bulwark:'Щиток',weaver:'Звонарь',warden:'Сторож створа'};
@@ -31,7 +32,7 @@ export interface CombatContext{
  player:XY;dx:number;dy:number;facing:XY;dt:number;time:number;attack:boolean;roll:boolean;pulse:boolean;
  encounter:string|null;milestones:number;deepWater?:boolean; riding?:boolean; mobile?:boolean; hasResonator?:boolean; visible?:(x:number,y:number)=>boolean;
  say:(s:string)=>void; save:()=>void;warp:(x:number,y:number)=>void; respawn:()=>void; move:(dx:number,dy:number)=>void;
- worldMove:(x:number,y:number,dx:number,dy:number)=>XY; sound?:(k:string)=>void;
+ worldMove:(x:number,y:number,dx:number,dy:number)=>XY; sound?:(k:string,x?:number,y?:number)=>void;
 }
 export interface Combat{
  hp:number; milestones:number; learned:Skill[]; assist:boolean; encounter:string|null; cleared:boolean; enemies:Enemy[];ticks:number; carry:number; grace:number; safe:number; lastStrike:number;
@@ -124,9 +125,9 @@ function hit(c:Combat,k:CombatContext){
  eligible.sort((a,b)=>near(Math.atan2(a.y-p.y,a.x-p.x),facing)-near(Math.atan2(b.y-p.y,b.x-p.x),facing)||dist(a,p)-dist(b,p)||a.id-b.id);
  const e=eligible[0];if(!e)return;
  if(e.kind==='warden'&&e.phase!=='open'||e.kind==='bulwark'&&!['rest','stun'].includes(e.phase)&&near(Math.atan2(p.y-e.y,p.x-e.x),Math.atan2(-e.vy,-e.vx))>Math.PI/3){
-   note(c,e.kind==='warden'?'Дождись раскрытия створки':'Щит спереди · обойди створку');fx(c,'shell',e,facing,13);k.sound?.('block');return;
+   note(c,e.kind==='warden'?'Дождись раскрытия створки':'Щит спереди · обойди створку');fx(c,'shell',e,facing,13);k.sound?.('block',e.x,e.y);return;
  }
- e.hp=Math.max(0,e.hp-2);e.flash=18;fx(c,'shell',e,facing,17);k.sound?.('hit');
+ e.hp=Math.max(0,e.hp-2);e.flash=18;fx(c,'shell',e,facing,17);k.sound?.('hit',e.x,e.y);
  if(!e.hp){fx(c,'sand',e,facing,24);return;}
  if(e.kind==='warden'){
    const stage=e.hp<=8?2:e.hp<=16?1:0;
@@ -167,7 +168,7 @@ function contact(c:Combat,k:CombatContext,e:Enemy){
   e.hit=true;
   if(!c.safe&&c.age>=12&&c.age<=24){
    if(e.kind==='warden')openBoss(e);else enter(e,'stun',100);
-   fx(c,'counter',e,0,24);note(c,e.kind==='warden'?'Точный перекат! Створка раскрыта':'Точный перекат! Теперь лапой',108);k.sound?.('block');
+   fx(c,'counter',e,0,24);note(c,e.kind==='warden'?'Точный перекат! Створка раскрыта':'Точный перекат! Теперь лапой',108);k.sound?.('block',e.x,e.y);
    return;
   }
   fx(c,'dust',k.player,0,11);return;
@@ -181,7 +182,7 @@ function chargeClash(c:Combat,k:CombatContext,e:Enemy,from:XY){
   if(foe.hp<=0||(foe.kind!=='bulwark'&&foe.kind!=='weaver')||foe.phase==='stun')continue;
   // Only an approaching charge, not two actors idling on the same spot.
   if(dist(e,foe)>BODY||dist(e,foe)>=dist(from,foe)-.05||!clearPath(k,e,foe))continue;
-  enter(e,'stun',87);enter(foe,'stun',120);fx(c,'counter',foe,0,24);k.sound?.('block');
+  enter(e,'stun',87);enter(foe,'stun',120);fx(c,'counter',foe,0,24);k.sound?.('block',foe.x,foe.y);
   note(c,foe.kind==='bulwark'?'Ходок сбил щит! Бей лапой':'Синий клешень сбил Звонаря!',110);return true;
  }
  return false;
@@ -202,7 +203,7 @@ function tickEnemy(c:Combat,k:CombatContext,e:Enemy){
   const wind=warn+(c.assist?30:0), impact=c.ticks+wind;
   if(d<=(boss?59:e.kind==='weaver'?68:46)&&!c.grace&&occupied<(c.assist?1:2)&&Math.abs(impact-c.lastStrike)>=42&&clearPath(k,e,p)){
    e.vx=v.x;e.vy=v.y;e.pattern=e.kind==='weaver'||boss&&(e.stage===1||e.stage===2&&e.chain)?'ring':'lane';
-   e.gap=Math.atan2(v.y,v.x)+Math.PI/2;c.lastStrike=impact;enter(e,'wind',wind);k.sound?.('warn');
+   e.gap=Math.atan2(v.y,v.x)+Math.PI/2;c.lastStrike=impact;enter(e,'wind',wind);k.sound?.('warn',e.x,e.y);
   }
   return;
  }
@@ -262,7 +263,6 @@ export function stepCombat(c:Combat,k:CombatContext){
 type Paint=CanvasRenderingContext2D;
 const path=(g:Paint,p:number[],close=false)=>{g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);if(close)g.closePath()};
 function line(g:Paint,color:string,w:number,...points:number[]){path(g,points);g.strokeStyle=color;g.lineWidth=w;g.stroke()}
-function plate(g:Paint,color:string,...points:number[]){path(g,points,true);g.fillStyle=color;g.fill();g.strokeStyle=INK;g.lineWidth=1.5;g.stroke()}
 function oval(g:Paint,x:number,y:number,rx:number,ry:number,color:string){g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fillStyle=color;g.fill()}
 function arc(g:Paint,x:number,y:number,r:number,a:number,b:number,color:string,w:number){g.beginPath();g.arc(x,y,r,a,b);g.strokeStyle=color;g.lineWidth=w;g.stroke()}
 function danger(g:Paint,e:Enemy){
@@ -298,68 +298,6 @@ function danger(g:Paint,e:Enemy){
  }
  g.restore();
 }
-function crust(g:Paint,e:Enemy,w:number,t:number){
- const blue=e.kind==='blueCrab', top=blue?'#8f92dc':'#f18a60', rim=blue?'#4c507c':'#954c48', trim=blue?'#d7e9ff':'#ffe6ad';
- const lift=e.phase==='wind'?4+w*3:e.phase==='stun'?-2:0;
- for(const s of [-1,1]){
-  for(let i=0;i<3;i++){const a=s*(8+i),b=s*(13+i*2),kick=e.phase==='walk'?Math.sin(t+i*1.9+s)*1.6:0;
-   line(g,INK,2.8,a,-4+i*2,b,-5+i*2,b+s*2,1+i*.7+kick);line(g,rim,1.4,a,-5+i*2,b,-6+i*2,b+s*2,i*.7+kick);}
-  g.save();g.translate(s*12,-8-lift);g.scale(s,1);
-  line(g,INK,4,-5,4,0,0,3,-2);plate(g,rim,-1,2,-1,-3,3,-8,5,-4,4,-1,7,-4,8,-6,9,-2,7,2,2,4);
-  line(g,top,1.5,0,-1,3,-5);g.restore();
- }
- oval(g,0,-4,11,6,INK);oval(g,0,-6,10,6,rim);oval(g,-1,-7,8,4,top);
- for(const s of [-1,1]){
-  line(g,INK,2.8,s*4,-8,s*5,-13);
-  oval(g,s*5,-13,2.5,2.6,trim);oval(g,s*5+.4,-12,1.2,1.3,INK);
- }
- if(blue){plate(g,'#fac264',-3,-10,0,-13,3,-10,0,-8);}
-}
-function keeper(g:Paint,e:Enemy,w:number){
- const open=e.phase==='open',spread=open?7:0;
- for(const s of [-1,1]){
-  line(g,INK,5,s*7,-6,s*14,-2,s*16,2);line(g,'#a7735f',2,s*7,-7,s*14,-3,s*16,1);
-  line(g,INK,3,s*10,-13,s*18,-9,s*22,-12);
- }
- plate(g,'#52695f',-13,-20,-9,-31,9,-31,15,-18,11,-4,-10,-4);
- const bright=open?LIGHT:'#bd8657';
- oval(g,0,-18,9,10,'#233c3d');oval(g,0,-18,6.6,7.8,bright);oval(g,0,-18,2.3,4,open?'#fff':INK);
- for(const s of [-1,1]){
-  g.save();g.translate(s*spread,-(open?2:0));g.scale(s,1);
-  plate(g,'#648377',2,-31,10,-33,17,-23,14,-11,11,-4,2,-3,4,-14,2,-18);
-  line(g,'#dad0a4',1.6,5,-29,10,-29,14,-23,12,-18);
-  line(g,'#2c5350',2,5,-9,10,-12,14,-19);
-  oval(g,10,-24,1.7,1.8,'#e1ba7d');oval(g,7,-8,1.4,1.4,'#e1ba7d');
-  g.restore();
- }
- line(g,INK,2,0,-31,0,-38);plate(g,'#dd9267',0,-39,8,-37,0,-33);
- for(let i=0;i<3;i++)oval(g,-5+i*5,-1,1.5,1.5,i<=e.stage?'#ffde87':'#49635b');
- if(open){g.setLineDash([2,4]);arc(g,0,-18,14+w,0,TAU,'#eef5c5',1.3);g.setLineDash([]);}
-}
-function automaton(g:Paint,e:Enemy,w:number,t:number){
- const s=e.vx<-.1?-1:1,step=e.phase==='walk'?Math.sin(t)*2:0;
- g.save();g.scale(s,1);
- for(const f of [-1,1]){
-  line(g,INK,3.8,f*4,-8,f*(6+step),-3,f*(8-step),0);
-  line(g,'#bf9370',1.6,f*4,-8,f*(6+step),-4,f*(8-step),-1);
- }
- if(e.kind==='bulwark'){
-  const ajar=e.phase==='rest'||e.phase==='stun';
-  plate(g,'#719791',-8,-20,-1,-26,7,-22,9,-9,2,-5,-6,-7);
-  plate(g,ajar?'#c5aa7a':'#708b84',ajar?9:0,-24,12,-28,18,-17,13,-5,ajar?10:-1,-7,3,-16);
-  line(g,'#e0c58f',1.8,8,-23,13,-18,11,-11);oval(g,-4,-16,2,2.5,LIGHT);
- }else if(e.kind==='weaver'){
-  plate(g,'#568789',-7,-11,-7,-18,-2,-26,4,-25,8,-18,8,-12,12,-10,12,-7,-12,-7);
-  line(g,'#b3daca',1.4,-5,-18,-2,-23,3,-23);line(g,BIG,2.2,-11,-9,11,-9);oval(g,0,-5,2.6,3.3,'#e5af77');
-  line(g,INK,2,0,-26,0,-29);oval(g,0,-30,1.8,2,BIG);
-  if(e.phase==='wind')for(const s of [-1,1]){line(g,BIG,1.3,s*13,-21,s*(15+w*2),-17,s*13,-13);}
- }else{
-  plate(g,'#ba8a69',-8,-12,-3,-23,4,-25,9,-19,8,-12,4,-7,-4,-8);
-  plate(g,'#ddba89',-6,-15,-2,-22,3,-23,2,-18,-3,-14);line(g,'#3f635f',2,2,-17,8,-18);oval(g,6,-18,1.4,1.4,LIGHT);
-  line(g,INK,2,-3,-23,-7,-28);line(g,'#db9473',1.5,-4,-24,-8,-28);
- }
- g.restore();
-}
 export function drawCombat(g:Paint,c:Combat,view:{left:number;top:number;right:number;bottom:number;time:number},world?:unknown){
  g.save();g.lineCap='round';g.lineJoin='round';
  const visible=(p:XY)=>p.x+95>view.left&&p.x-95<view.right&&p.y+95>view.top&&p.y-95<view.bottom;
@@ -374,7 +312,7 @@ export function drawCombat(g:Paint,c:Combat,view:{left:number;top:number;right:n
  for(const e of c.enemies)if(e.hp>0&&visible(e))danger(g,e);
  for(const e of [...c.enemies].sort((a,b)=>a.y-b.y||a.id-b.id)){
   if(!e.hp||!visible(e))continue;
-  const boss=e.kind==='warden',w=(1+Math.sin(c.ticks/12+e.id))*.5,t=e.steps*.38;
+  const boss=e.kind==='warden',w=(1+Math.sin(c.ticks/12+e.id))*.5;
   g.save();g.translate(e.x,e.y);oval(g,0,1,boss?25:12,boss?11:5,'rgba(24,44,52,.28)');
   if(boss){
    // The actor is painted on a DOM layer above the world. The gate's basal feet and
@@ -384,7 +322,7 @@ export function drawCombat(g:Paint,c:Combat,view:{left:number;top:number;right:n
    g.scale(1.34,1.34);
   }
   g.scale(1,1/.72);if(e.flash)g.translate(Math.sin(e.flash*.7)*1.3,-1-w*2);
-  if(e.kind==='crab'||e.kind==='blueCrab')crust(g,e,w,t);else if(boss)keeper(g,e,w);else automaton(g,e,w,t);
+  g.save();paintEnemyPixel(g,e,w);g.restore();
   if(e.hp<e.max||boss){
    const y=boss?-54:-30,width=boss?48:17;
    if(boss){
