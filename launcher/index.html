@@ -15,7 +15,7 @@
 :root{
   --bg:#0a1226;--text:#eaf0ff;--muted:#8f9cbd;--line:rgba(160,185,255,.14);
   --surf:rgba(140,170,255,.08);--surf2:rgba(140,170,255,.15);--blue:#4d8dff;
-  --ease:cubic-bezier(.22,.8,.24,1);--w:min(10.7vw,18dvh,176px);
+  --ease:cubic-bezier(.22,.8,.24,1);--w:min(clamp(160px,19vw,250px),34dvh);
   --ui:Onest,system-ui,"Segoe UI",sans-serif;--disp:Unbounded,Onest,system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0}
@@ -34,7 +34,7 @@ svg.f{fill:currentColor}
 .game-wallpaper.on{opacity:1;transform:scale(1)}
 .game-wallpaper[data-game="irbis-game"]{scale:-1 1;background-position:27% center}
 .bg::before,.bg::after{content:"";position:absolute;inset:0;z-index:1}
-.bg::before{background:linear-gradient(90deg,rgba(5,11,26,.86),rgba(7,14,30,.64) 34%,transparent 73%),
+.bg::before{background:radial-gradient(ellipse at 50% 77%,#050a19ba,transparent 65%),
   linear-gradient(180deg,#050c1ce8,rgba(7,14,30,.35) 29%,transparent 50%,#060d20a6 85%,#060c1bf5)}
 .bg::after{background:#070e20;opacity:0;transition:opacity .6s}
 .detail-open .bg::after,.blue-gated .bg::after{opacity:.68}
@@ -66,11 +66,11 @@ svg.f{fill:currentColor}
 .tools{align-items:center}
 .tools .ib,.nav{border-radius:50%;background:#0d183955;border-color:#ffffff40}
 .tools .ib:hover,.nav:hover{background:#ffffff30;transform:scale(1.09)}
-main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(100px,14dvh,170px) 0 max(112px,17dvh);transition:opacity .45s var(--ease),transform .6s var(--ease)}
+main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:column;justify-content:center;gap:clamp(30px,5dvh,50px);padding-top:40px;transition:opacity .45s var(--ease),transform .6s var(--ease)}
 .detail-open main{opacity:0;transform:scale(1.05);pointer-events:none}
 .rail{position:relative}
-.stage{position:relative;height:var(--w);margin-left:var(--edge);touch-action:pan-y;user-select:none;-webkit-user-select:none}
-.tile{position:absolute;left:0;top:0;width:var(--w);aspect-ratio:1;padding:0;text-align:left;border-radius:var(--radius)}
+.stage{position:relative;height:var(--w);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tile{position:absolute;left:50%;margin-left:calc(var(--w)*-.5);top:0;width:var(--w);aspect-ratio:1;padding:0;text-align:left;border-radius:var(--radius)}
 .stage.ready .tile{transition:transform .54s var(--ease),opacity .4s}
 .tile::before{content:"";position:absolute;inset:-6px;border:2px solid white;border-radius:calc(var(--radius) + 6px);opacity:0;transform:scale(.9);transition:opacity .25s,transform .5s var(--ease)}
 .tile.on::before{opacity:1;transform:none}
@@ -96,25 +96,22 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
   background:radial-gradient(circle at var(--light-x) var(--light-y),#fff5,transparent 58%);opacity:0;transition:opacity .4s
 }
 :root:not(.calm):not(.noglow):not(.blue-gated) .tile.on:hover .card::after{opacity:1}
-.tile:not(.on):hover .card{transform:translateY(-5px);filter:brightness(1.22)}
+.tile:not(.on) .card{filter:brightness(var(--brightness))}
+.tile:not(.on):hover .card{transform:translateY(-5px);filter:brightness(1.05)}
 .tile:active .card{scale:.96}
 .mono{font:700 calc(var(--cw)*.28)/.9 var(--disp);letter-spacing:-.04em;color:rgba(255,255,255,.94)}
-.nav{position:absolute;top:50%;margin-top:-19px;z-index:2;width:38px;height:38px}
+.nav{position:absolute;top:50%;margin-top:-22px;z-index:10;width:44px;height:44px}
 .nav:disabled{opacity:.25;pointer-events:none}
-.prev{left:calc(var(--edge) - 62px)}
-.next{left:calc(var(--edge) + var(--row-width) + 24px)}
-.info{margin-left:var(--edge);color:white;text-shadow:0 2px 18px #02091e66}
+.prev{left:clamp(12px,3vw,40px)}
+.next{right:clamp(12px,3vw,40px)}
+.info{text-align:center;color:white;text-shadow:0 2px 16px #02091ebb}
 :root:not(.blue-gated) .info{animation:up .75s .2s var(--ease) backwards}
-#genre{display:flex;gap:12px;align-items:center;text-transform:uppercase;letter-spacing:.16em;font-size:clamp(11px,1vw,15px);font-weight:600}
-#genre::before{content:"";width:32px;height:2px;background:color-mix(in srgb,var(--ac),white 34%)}
-#nm{font:700 clamp(38px,min(5.5vw,9dvh),90px)/1.13 var(--disp);letter-spacing:-.05em;margin:14px 0 10px}
+#genre{display:flex;justify-content:center;gap:12px;align-items:center;text-transform:uppercase;letter-spacing:.16em;font-size:clamp(11px,1vw,15px);font-weight:600}
+#genre::before,#genre::after{content:"";width:32px;height:2px;background:color-mix(in srgb,var(--ac),white 34%)}
+#nm{font:700 clamp(36px,min(4.5vw,7dvh),68px)/1.13 var(--disp);letter-spacing:-.05em;margin:10px 0 6px}
 #tag{font-size:clamp(17px,1.58vw,26px);color:#f3f6ff}
-.home-actions{display:flex;align-items:center;gap:22px;margin-top:clamp(20px,4dvh,42px)}
-#open-game{display:flex;align-items:center;justify-content:center;gap:12px;min-width:196px;height:56px;background:#fff;color:#0a1226;font-size:18px;font-weight:600;border-radius:99px;box-shadow:0 8px 24px #02091e42;transition:transform .35s var(--ease),box-shadow .3s}
-#open-game:hover,#open-game:focus-visible{transform:scale(1.05);box-shadow:0 0 0 3px #081122,0 0 0 5px white}
-#open-game:active{transform:scale(.97)}
-.library-stats{color:#e4ebff;font-size:14px;font-variant-numeric:tabular-nums}
-.dots{display:none;align-items:center;justify-content:center;margin-top:6px}
+.library-stats{margin-top:7px;min-height:1.5em;color:#e4ebff;font-size:14px;font-variant-numeric:tabular-nums}
+.dots{display:flex;align-items:center;justify-content:center;margin-top:6px}
 .dots button{width:26px;height:32px;padding:0;display:grid;place-items:center}
 .dots button::after{content:"";width:7px;height:7px;border-radius:8px;background:#ffffff75;transition:width .5s var(--ease),background .3s}
 .dots button.on::after{width:22px;background:#fff}
@@ -248,24 +245,17 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .game-wallpaper[data-game="irbis-game"]{background-position:27% 12%}
 }
 @media(max-width:760px){
-  :root{--edge:5vw;--w:min(38vw,22dvh)}
+  :root{--edge:5vw;--w:min(54vw,33dvh,250px)}
   .top{padding-block:14px}
   .brand{gap:6px;font-size:clamp(12px,3.55vw,16px)}
   .tools{gap:5px}
   .tools .ib{width:36px;height:36px}
-  main{padding-block:clamp(84px,13dvh,126px) max(92px,14dvh)}
-  .stage{margin-left:0}
-  .tile{left:50%;margin-left:calc(var(--w)*-.5)}
-  .dots{display:flex}
-  .info{margin:0;text-align:center}
+  main{padding-top:0;gap:32px}
   #nm{font-size:min(10vw,6.8dvh)}
-  #genre{justify-content:center}
-  #genre::before{display:none}
+  #genre::before,#genre::after{width:20px}
   #tag{font-size:16px}
-  .home-actions{margin-top:20px;flex-direction:column;gap:12px}
-  #open-game{height:48px;min-width:180px;font-size:16px}
   .bg::before{background:linear-gradient(#050c1ce0,rgba(7,14,30,.55) 30%,#06102333 40%,#060d20d9 65%,#060c1bfa)}
-  .game-wallpaper[data-game="irbis-game"]{background-position:17% center;top:24%;mask-image:linear-gradient(transparent,#000 17%)}
+  .game-wallpaper[data-game="irbis-game"]{background-position:17% center}
   .nav{display:none}
   .detail{padding-top:150px}
   .back{top:84px}
@@ -274,27 +264,20 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 }
 
 @media(max-height:620px){
-  :root{--w:min(10.7vw,21dvh)}
+  :root{--w:min(54vw,30dvh,190px)}
   .top{padding-block:6px}
-  main{padding-block:65px 84px}
+  main{padding-top:0;gap:22px}
   #nm{font-size:clamp(24px,7dvh,38px);margin:4px 0}
   #tag{font-size:15px}
-  .home-actions{margin-top:12px;gap:12px}
-  #open-game{height:42px;min-width:146px;font-size:16px}
   .cont{bottom:8px}
   .keys{bottom:22px}
   .bdg{font-size:10px;left:4px;top:4px;padding:2px 6px}
 }
-@media(max-width:760px) and (max-height:620px){
-  :root{--w:min(33vw,20dvh)}
-  .home-actions{margin-top:8px;gap:6px}
-}
+
 @media(max-height:465px){
-  main{padding-bottom:18px}
+  main{gap:18px;padding-top:24px}
   .cont{left:auto;right:4vw;bottom:12px;background:#0b1528cc}
   .keys,.dots,#genre,.library-stats{display:none}
-  .info{text-align:left;margin-left:var(--edge)}
-  .home-actions{align-items:flex-start}
   .bdg{font-size:9px}
   .game-wallpaper[data-game="irbis-game"]{top:0;mask-image:none}
 }
@@ -475,7 +458,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
     <button class="ib nav prev" id="prev" aria-label="Предыдущая игра"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
     <div class="stage" id="stage"></div>
     <button class="ib nav next" id="next" aria-label="Следующая игра"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-    <div class="dots" id="dots"></div>
   </div>
   <div class="info">
     <div id="cap" aria-live="polite">
@@ -483,10 +465,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <h1 id="nm"></h1>
       <p id="tag"></p>
     </div>
-    <div class="home-actions">
-      <button id="open-game" type="button"><svg class="i f" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>Открыть</button>
-      <p id="library-stats" class="library-stats"></p>
-    </div>
+    <p id="library-stats" class="library-stats"></p>
+    <div class="dots" id="dots"></div>
   </div>
 </main>
 
@@ -694,20 +674,19 @@ for(let n=0;n<36;n++){
 }
 
 function layout(){
-  const w=tiles[0].offsetWidth,k=.76,gap=w*.13,compact=innerWidth<=760;
+  const w=tiles[0].offsetWidth,k=.84,gap=Math.max(14,w*.09);
   const step=w*k+gap,extra=w*(1-k);
-  next.style.setProperty('--row-width',w+(tiles.length-1)*step+'px');
   tiles.forEach((t,j)=>{
     const o=j-i,a=Math.abs(o);
-    // Keep the full row anchored on desktop and the selection centered on touch screens.
-    const x=(compact?o:j)*step+Math.sign(o)*extra/2;
+    const x=o*step+Math.sign(o)*extra/2;
     t.style.transform=`translateX(${x}px) scale(${o?k:1})`;
-    t.style.opacity=o ? .82 : 1;
+    t.style.opacity=[1,.94,.84,.58][a]??.3;
+    t.style.setProperty("--brightness",[1,.8,.65][a]??.55);
     t.style.zIndex=9-a;
     t.classList.toggle('on',!o);
     t.tabIndex=o?-1:0;
     const cover=t.querySelector('.cover-art');
-    if(cover&&!cover.hasAttribute('src')&&(!compact||a<=2))cover.src=artworkPath(G[j]);
+    if(cover&&!cover.hasAttribute('src')&&(innerWidth>760||a<=2))cover.src=artworkPath(G[j]);
   });
 }
 let wallpaperTimer,wallpaperRequest=0;
@@ -1260,7 +1239,6 @@ q('#settings-reset').onclick=()=>{
 };
 
 /* управление */
-q('#open-game').onclick=()=>openDetail();
 prev.onclick=()=>go(i-1);next.onclick=()=>go(i+1);
 dots.onclick=e=>{const k=[...dots.children].indexOf(e.target);if(k>-1)go(k)};
 addEventListener('keydown',e=>{
