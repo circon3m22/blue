@@ -337,3 +337,55 @@ test('starting buggy has a clear drive to the coastal road and both lanes stay o
     assert.ok(sign*car.x>4650);
   }
 });
+
+test('each gun empties its own magazine and blocks fire until reload completes',()=>{
+  for(const [gun,capacity,cue] of [['glock',17,'pop'],['ak',30,'rattle'],['scatter',1,'thump']]){
+    const w=new World(true),k=input(),events=[];
+    w.emit=id=>events.push(id);w.gun=gun;k.fire=true;
+    for(let i=0;i<600&&!w.reload;i++)w.step(k);
+    assert.equal(w.ammo[gun],0);
+    assert.equal(events.filter(id=>id===cue).length,capacity);
+    assert.equal(w.reload.gun,gun);
+    for(let i=0;i<70;i++)w.step(k);
+    assert.equal(events.filter(id=>id===cue).length,capacity);
+    k.fire=false;
+    for(let i=0;i<180;i++)w.step(k);
+    assert.equal(w.reload,undefined);
+    assert.equal(w.ammo[gun],capacity);
+    assert.equal(events.filter(id=>id.startsWith('action')).length,3);
+  }
+});
+
+test('manual reload can be interrupted without refilling either magazine',()=>{
+  const w=new World(true),k=input();
+  k.fire=true;w.step(k);k.fire=false;w.startReload();
+  assert.ok(w.reload);
+  w.gun='ak';w.step(k);
+  assert.equal(w.reload,undefined);
+  assert.equal(w.ammo.glock,16);assert.equal(w.ammo.ak,30);
+  w.gun='glock';w.startReload();
+  for(let i=0;i<156;i++)w.step(k);
+  assert.equal(w.ammo.glock,17);assert.ok(w.armed);
+});
+
+test('all pellets start at the projected muzzle, with the center shot aimed at the cursor',()=>{
+  const w=new World(true),k=input();
+  w.gun='scatter';w.z=8;w.muzzle=()=>({x:26,y:-24});
+  k.fire=true;k.aim=0;k.target={x:132,y:7};w.step(k);
+  assert.equal(w.shots.length,7);
+  for(const q of w.shots){
+    assert.ok(Math.abs(q.x-Math.cos(q.angle)*q.distance-26)<.001);
+    assert.ok(Math.abs(q.y-q.z-Math.sin(q.angle)*q.distance*.72+24)<.001);
+  }
+  assert.ok(Math.abs(Math.tan(w.shots[3].angle)*.72-31/106)<.001);
+  assert.ok(w.particles.some(p=>p.kind==='shell'));
+});
+
+test('a tree between the character and the muzzle stops a point-blank shot',()=>{
+  const w=new World(true,[{kind:'fir',x:14,y:0,scale:1,variant:1,r:5}]),k=input();
+  const tree=w.objects[0],hp=tree.hp;
+  w.muzzle=()=>({x:23,y:-15});k.aim=0;k.fire=true;
+  w.step(k);
+  assert.equal(tree.hp,hp-1);
+  assert.equal(w.shots.length,0);
+});

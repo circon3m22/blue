@@ -29,3 +29,18 @@ cracky — default_dig_cracky, Benboncan, CC BY 3.0, https://freesound.org/peopl
 CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
 CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
 CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Записи для стрельбы и багги с OpenGameArt. Фрагменты обрезаны, отфильтрованы, сведены и перекодированы в MP3.
+
+pop, rattle, thump, action, boom — Gunshot Sounds, Tabasco / Vincent Sevedge (2009), CC BY 3.0 по лицензии из архива
+https://opengameart.org/content/gunshot-sounds
+pop, rattle, thump, boom — Gunshots, kurt, CC0
+https://opengameart.org/content/gunshots
+boom — Muffled Distant Explosion, NenadSimic, CC0
+https://opengameart.org/content/muffled-distant-explosion
+boom — Explosion Somewhere Far, pauliuw, CC0
+https://opengameart.org/content/explosion-somewhere-far
+starter — Car Engine Start 01, looneybits, CC0
+https://opengameart.org/content/car-engine-start-01
+motor — Racing Car Engine Sound Loops, domasx2, CC0
+https://opengameart.org/content/racing-car-engine-sound-loops

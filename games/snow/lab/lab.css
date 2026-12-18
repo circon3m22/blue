@@ -158,3 +158,9 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
  #ride{bottom:calc(var(--bottom) + 145px);left:var(--left);transform:none;font-size:17px}
  #ride kbd{display:none}
 }
+.actor[data-seated=true] [data-knopik-tail],#ammo[hidden],#hud[data-mode=story] #ammo,#hud[data-blocked=true] #ammo{display:none}
+#ammo{position:absolute;left:var(--left);top:calc(var(--top) + 52px);height:36px;min-height:36px;font-size:17px;padding:3px 9px 6px;gap:8px;background:#1a233aeb;color:var(--cream)}
+#ammo:before{content:'';width:4px;height:11px;background:var(--gold);box-shadow:0 3px #ad673e,5px 0 var(--gold),5px 3px #ad673e;margin-right:5px}
+#ammo i{position:absolute;bottom:0;left:0;width:100%;height:4px;background:var(--gold);transform-origin:left;transform:scaleX(var(--loaded))}
+#ammo[data-loading=true] i{background:#70e4d7}
+.actor[data-seated=true] [data-knopik-tail]{display:none}

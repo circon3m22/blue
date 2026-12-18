@@ -16,7 +16,7 @@ export class Buggy{
   vx=0;vy=0;turn=0;steer=0;
   heave=0;pitch=0;bank=0;
   spring=0;pitchRate=0;bankRate=0;
-  driving=false;brake=false;speed=0;
+  driving=false;brake=false;speed=0;throttle=0;slip=0;
   wheels=[wheel(-24,-21),wheel(-24,21),wheel(24,-21),wheel(24,21)];
   tracks:Track[]=[];
   private trail=0;
@@ -46,7 +46,8 @@ export class Buggy{
       this.bank=this.pitch=this.heave=0;this.brake=this.reversing=false;
       for(const q of this.wheels)q.z=0;
     }
-    w.vx=w.vy=0;w.emit('tool',this.x,this.y,.51,.76);
+    w.vx=w.vy=0;this.throttle=this.slip=0;
+    w.emit(this.driving?'starter':'tool',this.x,this.y,.58,.91);
     return true;
   }
   // Capsule contact against the body, used for both the parked car and props.
@@ -87,6 +88,8 @@ export class Buggy{
     const c=cos(this.yaw),s=sin(this.yaw);
     const velocity=c*this.vx+s*this.vy;
     const slip=-s*this.vx+c*this.vy;
+    this.throttle=this.brake?0:abs(gas);
+    this.slip=abs(slip);
     const power=gas*(gas*velocity<0?415:gas<0?178:paved?445:322);
     const resistance=this.brake?7:abs(gas)<.05?2.45:.66;
     const ax=(this.brake?0:power)-velocity*(resistance+wet*3+.0038*abs(velocity));

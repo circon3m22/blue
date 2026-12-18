@@ -114,6 +114,9 @@ export class Controls {
     const target=scene.root;
     const options={signal:this.life.signal};
     document.getElementById('ride')?.addEventListener('click',()=>{if(this.enabled())this.equip()},options);
+    document.getElementById('ammo')?.addEventListener('click',()=>{
+      if(this.enabled())scene.world.startReload();
+    },options);
     let lastWheel=-Infinity;
     window.addEventListener('wheel',e=>{
       if(!this.enabled()||!e.deltaY||e.ctrlKey||e.metaKey)return;
@@ -170,7 +173,7 @@ export class Controls {
       if(k==='KeyF')this.value.punch=true;
       if(k==='KeyE'&&this.canEquip())this.equip();
       if(k==='Digit1')command('beach');if(k==='Digit2')command('snow');
-      if(k==='KeyR')command('reset');if(k==='KeyM')command('mute');
+      if(k==='KeyR')scene.world.startReload();if(k==='KeyM')command('mute');
       if(k==='Escape'||k==='KeyP'){
         // A newly opened native dialog would also receive this same Escape.
         if(!scene.world.winter)e.preventDefault();
@@ -267,7 +270,7 @@ export class Controls {
     if(w.buggy&&(w.buggy.driving||w.buggy.nearby(w))){
       this.clear();w.buggy.toggle(w);return;
     }
-    if(w.armed||w.equip){w.equip=false;w.sinceShot=10}
+    if(w.armed||w.equip){w.reload=undefined;w.equip=false;w.sinceShot=10}
     else{w.paw=false;w.equip=true}
   }
   private movementPad(){
@@ -321,10 +324,13 @@ export class Controls {
       this.fire.setAttribute('aria-label',w.buggy?.driving?'Газ':w.paw?'Ударить':'Стрелять');
     }
     if(this.hud.dataset.payload!==w.bursts.payload)this.hud.dataset.payload=w.bursts.payload;
-    k.aim=null;
+    k.aim=null;k.target=null;
     if(!this.touchFire&&!this.touchMove&&this.aimOn&&this.pointer){
       const x=this.pointer.x*W/innerWidth+left-w.x,y=this.pointer.y*H/innerHeight+top-w.y+15+w.z;
-      if(hypot(x,y)>3)k.aim=Math.atan2(y/DEPTH,x);
+      if(hypot(x,y)>3){
+        k.aim=Math.atan2(y/DEPTH,x);
+        k.target={x:x+w.x,y:y+w.y-15-w.z};
+      }
     }
     // A render tick can occur without a terrain step. Preserve the edge
     // and aim until World.step has actually consumed the release.
