@@ -34,7 +34,6 @@ import { AdventureWeaponPicker } from "./adventure-weapon-picker";
 import { AdventureWeaponArt } from "./adventure-level-art";
 import { DungeonCampaignMenu, DungeonMap } from "./dungeon-menu";
 import type { ApartmentDestination } from "./apartment-interactions";
-import { SAHUR_ATLAS_URL, SAHUR_GUN_ATLAS_URL } from "./sahur-sprite";
 import type { AdventureLootBuff } from "./adventure-loot";
 import type { NeighborhoodProgress } from "./neighborhood-progress";
 import { ApartmentMap } from "./apartment-map";
@@ -229,8 +228,6 @@ export function AdventureGame(props: Props) {
   const areaName = view.arcade?`Аркада · зал ${view.arcadeCleared+view.room+1}`:view.area === "apartment" ? HOME_ROOMS.find(r=>r.id===view.homeRoom)?.name??"Квартира Кнопика" : view.area === "basement" ? "Подвал" : layout.name;
   return <GameModal className={`adventure-game pixel-game theme-${props.theme} ${desktop?"is-desktop":""} ${pcUltra?"is-pc-ultra":""}${view.cinematic?" cinematic-active":""}`} label="Приключение Кнопика" hideFrameRate={chromeHidden} onDismiss={()=>{if(view.cinematic)return;if(mapOpenRef.current)closeMap();else pause();}}>
     <DamagePulse surfaceRef={damageRef} concealed={preferences.active||!!props.suspended||mapOpen||view.phase==="paused"||view.phase==="levels"}/>
-    <link rel="preload" as="image" href={SAHUR_ATLAS_URL}/>
-    <link rel="preload" as="image" href={SAHUR_GUN_ATLAS_URL}/>
     <div data-world-chrome-hidden={chromeHidden?"true":"false"} data-world-graphics={view.area==="sewer"?graphicsModes(graphicsQuality).world:props.worldGraphics??"soft"} data-dungeon-mobile={view.area==="sewer"&&!desktop?"true":undefined} className={`adventure-layout ${view.area==="apartment"?"is-apartment":""} ${view.phase==="levels"?"is-level-menu":""} ${view.cinematic?"is-opening":""} ${mapOpen?"is-map-open":""}`}>
       <GamePlayHud balance={props.balance} place={areaName} eyebrow={view.area==="sewer"?"ПОДЗЕМЕЛЬЕ":"ДОМ КНОПИКА"} hp={view.hp} atRisk={combat&&!view.shieldReady} concealed={chromeHidden} onMap={openMap} onPause={pause} mapDisabled={view.phase!=="playing"||!(view.area==="sewer"||view.area==="apartment"&&view.checkpoint>=3)} pauseDisabled={!["playing","dialogue"].includes(view.phase)} mapLabel={view.area==="apartment"?"План квартиры · M":"Карта уровня · M"}/>
 

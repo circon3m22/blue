@@ -1,8 +1,6 @@
 import {useId,useState,type CSSProperties} from 'react';
 import {SAHUR_KINDS,sanitizeSeenSahurs,type SahurKind} from './sahur-journal';
-import {StandardSahurSprite} from './sahur-sprite';
-import {DirectionalSahur} from './adventure-direction-art';
-import {DungeonEnemyEquipment} from './dungeon-combat-art';
+import {SahurRig,SahurRigDefs} from './sahur-sprite';
 import {AdventureWeaponArt} from './adventure-level-art';
 import {ADVENTURE_WEAPONS,WEAPON_ORDER} from './adventure-levels';
 import {weaponUpgradeStats,type WeaponUpgrades} from './weapon-progression';
@@ -18,10 +16,10 @@ const ENTRIES:Record<SahurKind,{name:string;tag:string;danger:string;tactic:stri
  boss:{name:'Вожак',tag:'БОСС ЗОНЫ',danger:'Чередует атаки. Потеряв половину здоровья, вызывает подкрепление.',tactic:'Следи за сигналами, разбирай подкрепление и сохраняй перекат для опасной атаки.',accent:'#dfc583'},
 };
 export function SahurPortrait({kind}:{kind:SahurKind}){
+ const prefix='journal-sahur-'+useId().replaceAll(':','');
  return <svg viewBox="-90 -130 180 180" shapeRendering="crispEdges" aria-hidden="true" data-journal-portrait={kind}>
   <path d="M-90-130H90V50H-90Z" fill="#21383e"/><path d="M-80-120H80V-117H-80ZM-80 37H80V40H-80Z" fill="#385459"/>
-  {kind==='boss'?<DirectionalSahur/>:<StandardSahurSprite gun={kind==='gunner'||kind==='marksman'}/>}
-  <DungeonEnemyEquipment role={kind==='boss'?undefined:kind} boss={kind==='boss'} zone={kind==='boss'?7:6}/>
+  <SahurRigDefs prefix={prefix} models={[{kind,zone:7}]} onlyView="quarter"/><SahurRig prefix={prefix} kind={kind} zone={7}/>
  </svg>;
 }
 function JournalHeading({eyebrow,title,copy,count}:{eyebrow:string;title:string;copy:string;count?:string}){

@@ -19,8 +19,8 @@ import {BasementBreachArt} from "./basement-breach-art";
 import { forwardRef, memo, useId } from "react";
 import { APARTMENT_SOLIDS, BASEMENT_SOLIDS, type AdventureArea, type AdventureEngine, type Rect } from "./adventure-engine";
 
-import { DirectionalSahur as OverheadSahur } from "./adventure-direction-art";
-import { ADVENTURE_DEPTH, adventureFacing, projectAdventureY, type AdventureFacing } from "./adventure-projection";
+import { sahurKind } from "./sahur-journal";
+import { ADVENTURE_DEPTH, adventureFacing, projectAdventureY } from "./adventure-projection";
 
 import type { ThemeId } from "./cosmetic-engine";
 import { ApartmentScene } from "./apartment-artwork";
@@ -36,7 +36,7 @@ import { LevelChambers } from "./adventure-level-art";
 import { DungeonChestPickups, DungeonExitPointer } from "./dungeon-pickup-art";
 import { APARTMENT_DESTINATIONS, type ApartmentDestination } from "./apartment-interactions";
 import { ApartmentDestinationButton } from "./apartment-destination-button";
-import { StandardSahurSprite } from "./sahur-sprite";
+import { SahurRig, SahurRigDefs, SahurRigAnimator } from "./sahur-sprite";
 import { sahurAnimationFrame, stableSahurFacing } from "./sahur-animation";
 import { AdventureChestArt } from "./adventure-chest-art";
 import { adventureChestPositions } from "./adventure-loot";
@@ -44,7 +44,7 @@ import {DungeonIngredientArtwork} from "./dungeon-ingredient-art";
 import { AnimatedAdventureKnopik } from "./knopik-adventure-art";
 import type { KnopikAnimationState } from "./knopik-adventure-animation";
 import { KnopikAnimator } from "./knopik-adventure-animation";
-import { DungeonInteractiveProps, DungeonEffectsArtwork, DungeonEnemyEquipment } from "./dungeon-combat-art";
+import { DungeonInteractiveProps, DungeonEffectsArtwork } from "./dungeon-combat-art";
 import { DungeonRenderer } from "./dungeon-renderer";
 import { DungeonWindow, dungeonVisibleCamera, type SceneBleed } from "./dungeon-window";
 import {DungeonGpuGround} from "./dungeon-gpu-ground";
@@ -90,6 +90,7 @@ export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number
       <pattern id={`${prefix}-stone`} width="48" height="48" patternUnits="userSpaceOnUse"><rect width="48" height="48" fill="#809084"/><path d="M0 0h48v2H0Zm0 24h48v2H0Zm0 0h2v24H0Zm24 24h2v24h-2Z" fill="#698077"/><path d="M5 6h9v2H5Zm27 25h11v2H32Z" fill="#98ab91"/><path d="M16 10h2v5h-2Zm19 25h2v4h-2Z" fill="#746875"/></pattern>
       <pattern id={`${prefix}-water`} width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="#263d45"/><path d="M3 3h14v3H3Zm9 16h18v3H12Zm-4 10h17v2H-4Z" fill="#537d75"/></pattern>
     </defs>
+    <SahurRigDefs prefix={prefix} models={area==="sewer"?data.enemies.filter(e=>e.species!=="verity").map(e=>({kind:sahurKind(e),zone:data.zone})):[{kind:"grunt"}]}/>
     <g data-environment="" transform={`scale(1 ${ADVENTURE_DEPTH})`}>{area === "apartment" ? legacyHome?<ApartmentScene prefix={prefix} theme={theme} keepsakes={keepsakes}/>:<ApartmentRoomsArtwork prefix={prefix} theme={theme}/> : area === "basement" ? <Basement prefix={prefix}/> : <LevelChambers prefix={prefix} id={level} layout={data} simpleLighting={simpleLighting}/>}{graphicsQuality==="ultra"&&(area==="basement"||area==="apartment"&&legacyHome)&&<UltraSmallInterior prefix={prefix} basement={area==="basement"} night={theme==="night"||theme==="observatory"} casters={area==="basement"?BASEMENT_SOLIDS:APARTMENT_SOLIDS}/>}</g>
     {area==="sewer"&&<DungeonIngredientArtwork layout={data}/>}
     {graphicsQuality==="ultra"&&<UltraEventLightArt prefix={prefix} floorClip={area==='sewer'?`${prefix}-passage-floor-8`:undefined}/>}
@@ -98,9 +99,9 @@ export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number
     <g data-bullets="">{Array.from({ length: 64 }, (_, i) => <g data-bullet={i} key={i} display="none"><g data-bullet-round=""><path d="M-14-1H5v2h-19Z" fill="#f4d889" opacity=".6"/><rect x="-4" y="-2" width="9" height="4" fill="#fff1d1"/></g><g data-bullet-grenade="" display="none"><path d="M-5-7H5v3h3v8H5v3H-5V4h-3v-8h3Z" fill="#343b44"/><path d="M-4-5H4v3h2v5H4v2H-4V3h-2v-5h2Z" fill="#a1b68a"/><path d="M-2-9h4v4h-4Z" fill="#f4d889"/></g></g>)}</g>
     <g data-actors="">{area==="apartment"&&!legacyHome&&<HomeDoorsArtwork theme={theme}/>}{area==="apartment"&&!legacyHome&&<ApartmentRoomProps weaponTier={weaponTier} upgrades={weaponUpgrades} theme={theme} keepsakes={keepsakes} balance={vaultBalance} drinks={barDrinks} brewing={brewing}/>}{area==="sewer"&&<DungeonInteractiveProps level={data}/>} {area === "sewer" && adventureChestPositions(data).map(c => <AdventureChestArt key={`chest-${c.room}`} room={c.room} x={c.x} y={projectAdventureY(c.y)}/>)}{Array.from({ length: area === "sewer" ? data.enemies.length : 7 }, (_, i) => <g data-enemy={i} key={i} display={engine?.enemies[i] ? undefined : "none"} transform={engine?.enemies[i] ? `translate(${engine.enemies[i].x} ${projectAdventureY(engine.enemies[i].y)})` : undefined}>
       <g data-warning="" display="none"><path data-bat-warning="" d="M0 0 64-37A74 74 0 0 1 64 37Z" fill="#d97b7077" stroke="#b76253" strokeWidth="2"/><path data-charge-warning="" display="none" d="M0-16h175v-16l42 32-42 32V16H0Z" fill="#dfad643d" stroke="#dfad64" strokeWidth="2"/>{data.zone===4?<path data-boss-warning="" display="none" d="M166 0A166 166 0 1 0-166 0A166 166 0 1 0 166 0ZM58 0A58 58 0 1 1-58 0A58 58 0 1 1 58 0Z" fillRule="evenodd" fill="#d97b7044" stroke="#d97b70" strokeWidth="3"/>:<circle data-boss-warning="" display="none" r="104" fill="#d97b7044" stroke="#d97b70" strokeWidth="3"/>}<g data-gun-warning=""><path d="M0-2h270v4H0Z" fill="#d97b7077"/><path d="M255-8v16m-8-8h16" fill="none" stroke="#fff1d1" strokeWidth="2"/></g></g>
-      <g data-enemy-body="">{area==="sewer"&&data.enemies[i]?.species==="verity"?<AdventureVerity/>:area === "sewer" && data.enemies[i]?.kind === "gun" ? <g data-gun=""><StandardSahurSprite gun/></g> : <g data-bat="">{area === "sewer" && data.enemies[i]?.boss ? <OverheadSahur/> : <StandardSahurSprite/>}</g>}{data.enemies[i]?.species!=="verity"&&<DungeonEnemyEquipment role={data.enemies[i]?.role} boss={data.enemies[i]?.boss} zone={data.zone}/>}</g>
+      <g data-enemy-body="">{area==="sewer"&&data.enemies[i]?.species==="verity"?<AdventureVerity/>:<SahurRig prefix={prefix} kind={area==="sewer"&&data.enemies[i]?sahurKind(data.enemies[i]):"grunt"} zone={data.zone}/>}</g>
       <g data-enemy-health="" transform="translate(-14 -91)">{[0, 1, 2].map(n => <rect key={n} data-hp={n} x={n * 10} width="8" height="4" fill="#b76253"/>)}</g>
-      <g data-extra-health="" display="none"><path d="M-24-2h48v8h-48Z" fill="#343041"/><rect x="-22" width="44" height="4" fill="#746875"/><rect data-health-width="" x="-22" width="44" height="4" fill="#d97b70"/></g><g data-boss-crown="" display="none" transform="translate(-12 -109)"><path d="M0 0h5v5h5V0h5v5h5V0h5v15H0Z" fill="#775442"/><path d="M2 2h2v6h8V2h2v6h8V2h1v10H2Z" fill="#f4d889"/></g>
+      <g data-extra-health="" display="none"><path d="M-24-2h48v8h-48Z" fill="#343041"/><rect x="-22" width="44" height="4" fill="#746875"/><rect data-health-width="" x="-22" width="44" height="4" fill="#d97b70"/></g>
     </g>)}
     {coop&&<g data-coop-partner=""><ellipse rx="24" ry="11" fill={coop.slot===0?"#88b6b044":"#f4d88944"} stroke={coop.slot===0?"#88b6b0":"#f4d889"} strokeWidth="2"/><g data-coop-partner-body="" filter={graphicsQuality==="ultra"?`url(#${prefix}-actor-surface-1)`:undefined}><AnimatedAdventureKnopik/></g><text data-coop-partner-name="" textAnchor="middle" y="-105" fill="#fff1d1" stroke="#343041" strokeWidth="3" paintOrder="stroke" fontSize="17">{coop.partner}</text><g data-coop-partner-down="" display="none"><path d="M-5-46h10v9h9v10H5v9H-5v-9h-9v-10h9Z" fill="#d97b70"/></g></g>}
     <g data-player="" transform={`translate(${engine?.player.x ?? 123} ${projectAdventureY(engine?.player.y ?? 421)})`}>{coop&&<><ellipse rx="24" ry="11" fill={coop.slot===0?"#f4d88944":"#88b6b044"} stroke={coop.slot===0?"#f4d889":"#88b6b0"} strokeWidth="2"/><text textAnchor="middle" y="-105" fill="#fff1d1" stroke="#343041" strokeWidth="3" paintOrder="stroke" fontSize="17">{coop.self}</text></>}<g data-life-shield="" display="none"><path d="M-18-79H18v5h10v16h5v47h-5V1H18v5H-18V1h-10v-12h-5v-47h5v-16h10Z" fill="#88b6b011" stroke="#88b6b0" strokeWidth="2"/></g><g data-sabre-range="" display="none"><path d="M0 0 15-95A96 96 0 0 1 15 95Z" fill="#f4d88933" stroke="#fff1d1" strokeWidth="2"/></g><g data-player-body="" filter={graphicsQuality==="ultra"&&!simpleLighting?`url(#${prefix}-actor-surface-0)`:(theme==="night"||theme==="observatory")?(area==="apartment"?`url(#${prefix}-home-actor-light)`:area==="basement"?`url(#${prefix}-basement-actor-light)`:undefined):undefined}><AnimatedAdventureKnopik/></g><g data-punch="" display="none"><path d="M-8-2h4v-6h4v6h8v4H0v6h-4V2h-4Z" fill="#fff1d1"/></g></g></g>
@@ -137,7 +138,7 @@ export class AdventureRenderer {
   worldPoint(x:number,y:number){return {x:this.cameraX+this.shakeX+x*this.worldWidth,y:(this.cameraY+this.shakeY+y*this.worldHeight)/ADVENTURE_DEPTH};}
   private depthOrder:(Element|null)[]=[];
   private depthItems:{node:Element|null;y:number;kind:'player'|'companion'|'enemy'|'chest'|'prop';index:number;order:number}[]=[];
-  private sahurPoses = new WeakMap<Element, { facing: AdventureFacing; viewBox: string }>();
+  private sahurRigs:(SahurRigAnimator|null)[];
   private chestNodes: Element[];
   private chestStates:number[]=[];
   private gates:Element[];
@@ -175,6 +176,7 @@ export class AdventureRenderer {
     this.dungeon = new DungeonRenderer(svg,reducedMotion);this.air=new UltraAtmosphereRenderer(svg);this.actorLight=new UltraActorLightRenderer(svg);this.eventLights=new UltraEventLightRenderer(svg);this.propNodes=[...Array.from(svg.querySelectorAll("[data-dungeon-prop-y]")),...Array.from(svg.querySelectorAll("[data-home-prop-y]"))];
     for(const node of this.propNodes)this.propDepth.set(node,Number(node.getAttribute('data-dungeon-prop-y')??node.getAttribute('data-home-prop-y')));
     this.enemies = Array.from(svg.querySelectorAll<SVGGElement>("[data-enemy]")).sort((a,b)=>Number(a.getAttribute("data-enemy"))-Number(b.getAttribute("data-enemy"))); this.bulletNodes = Array.from(svg.querySelectorAll("[data-bullet]"));
+    this.sahurRigs=this.enemies.map(node=>{const rig=node.querySelector("[data-sahur-rig]");return rig?new SahurRigAnimator(rig):null;});
     this.coinNodes = Array.from(svg.querySelectorAll("[data-coin]"));
     this.gates = Array.from(svg.querySelectorAll("[data-gate]"));
     this.chestNodes = Array.from(svg.querySelectorAll("[data-chest]")).sort((a,b)=>Number(a.getAttribute("data-chest"))-Number(b.getAttribute("data-chest")));
@@ -192,19 +194,6 @@ export class AdventureRenderer {
       const outer=layout.getBoundingClientRect(),inner=this.svg.getBoundingClientRect();
       this.sceneBleed={left:Math.max(0,inner.left-outer.left),top:Math.max(0,inner.top-outer.top),right:Math.max(0,outer.right-inner.right),bottom:Math.max(0,outer.bottom-inner.bottom)};
     }
-  }
-  private face(body: Element | null, facing: AdventureFacing) {
-    if (!body) return;
-    for (const direction of this.all(body,"[data-direction]")) {
-      const pose = direction.getAttribute("data-direction"), active = pose === facing || (pose === "side" && (facing === "left" || facing === "right")) || (pose === "front-diagonal" && facing.startsWith("front-")) || (pose === "back-diagonal" && facing.startsWith("back-"));
-      setSvgAttribute(direction, "display", active ? "inline" : "none");
-      if (pose === "side" || pose?.endsWith("diagonal")) setSvgAttribute(direction, "transform", facing === "left" || facing.endsWith("-left") ? "scale(-1 1)" : "scale(1 1)");
-    }
-  }
-  private stepFeet(feet: Element, stride: number) {
-    const legs = this.all(feet,"[data-step-leg]");
-    setSvgAttribute(feet, "transform", legs.length ? "translate(0 0)" : `translate(0 ${stride})`);
-    for (const leg of legs) setSvgAttribute(leg, "transform", `translate(0 ${stride * 2 * Number(leg.getAttribute("data-step-leg"))})`);
   }
   paint(engine: AdventureEngine, snap = false, companion?: KnopikAnimationState & {reviveProgress:number;energyWave?:AdventureEngine["energyWave"]}) {
     const desktopView=desktopCamera(this.viewportWidth,this.viewportHeight);
@@ -266,38 +255,35 @@ export class AdventureRenderer {
       const visible=!!e&&e.awake!==false&&(!cull||this.actorWindow.intersectsProjectedEffect(e.x,projectAdventureY(e.y),e.mode==="windup"?620:150));
       setSvgAttribute(node, "display", visible ? "inline" : "none");
       if (!e||e.awake===false||(!visible&&!snap)) continue;
-      // Sleeping rooms and settled corpses keep the same exact sprite. Legacy
-      // jointed feet still use their original clock even when an actor is idle.
-      const feetClock=!this.reducedMotion&&e.mode==="chase"&&e.hp>0&&this.all(node,"[data-feet]").length?engine.time:0;
-      const paintKey=`${e.species}/${e.rollTime}/${e.species==="verity"&&e.room===engine.room&&e.hp>0?Math.floor(engine.time*24):0}/${e.x}/${e.y}/${e.angle}/${e.hp}/${e.flash}/${e.kind}/${e.boss}/${e.maxHp}/${e.mode}/${e.timer}/${e.attackAngle}/${e.role}/${e.moving}/${e.walkDistance}/${e.windupDuration}/${e.recoveryDuration}/${e.attackRecovery}/${engine.levelData.zone}/${feetClock}`;
+      // No new clock: steps follow distance traveled, impacts follow the simulation.
+      const paintKey=`${e.species}/${e.rollTime}/${e.species==="verity"&&e.room===engine.room&&e.hp>0?Math.floor(engine.time*24):0}/${e.x}/${e.y}/${e.angle}/${e.hp}/${e.flash}/${e.kind}/${e.boss}/${e.maxHp}/${e.mode}/${e.timer}/${e.attackAngle}/${e.role}/${e.moving}/${e.walkDistance}/${e.windupDuration}/${e.recoveryDuration}/${e.attackRecovery}/${engine.levelData.zone}/${e.attackCount}`;
       if(!snap&&this.enemyPaintKeys[i]===paintKey)continue;
       this.enemyPaintKeys[i]=paintKey;
       setSvgAttribute(node, "transform", `translate(${e.x.toFixed(2)} ${projectAdventureY(e.y).toFixed(2)})`);
       setSvgAttribute(node, "opacity", e.hp <= 0 ? ".35" : e.flash > 0 ? ".65" : "1");
       const enemyBody = this.one(node,"[data-enemy-body]"); setSvgAttribute(enemyBody, "transform", e.hp <= 0 ? "translate(0 -4) rotate(90) scale(.65)" : e.boss ? "scale(1.35)" : "translate(0 0)");
-      const sprite = this.one(node,"[data-sahur-frame]");
-      if (sprite && !e.boss) {
-        const old=this.sahurPoses.get(sprite),facing=e.mode === "windup" || e.attackRecovery ? adventureFacing(e.attackAngle) : stableSahurFacing(e.angle,old?.facing);
-        const cellWidth=e.kind==="gun"?320:224,pose=sahurAnimationFrame(e,facing,this.reducedMotion),viewBox=`${pose.column*cellWidth} ${pose.row*192} ${cellWidth} 192`;
-        if(viewBox!==old?.viewBox)setSvgAttribute(sprite, "viewBox", viewBox);
-        if(old){old.facing=facing;old.viewBox=viewBox;}else this.sahurPoses.set(sprite,{facing,viewBox});
+      const rig=this.sahurRigs[i];
+      if(rig){
+        const facing=e.mode==="windup"||e.mode==="charge"||e.attackRecovery?adventureFacing(e.attackAngle):stableSahurFacing(e.angle,rig.facing);
+        const {row,column}=sahurAnimationFrame(e,facing,this.reducedMotion);
+        const action=e.hp<=0||this.reducedMotion?"idle":row<8?"walk":e.mode==="windup"?"windup":column===3?"strike":column===4?"recoil":column===5?"reset":"idle";
+        const zone=engine.levelData.zone,turn=((e.attackCount??1)+2)%3;
+        const fired=!e.boss||zone>=3||zone>=2&&(turn!==0||e.hp<=e.maxHp/2);
+        rig.paint(facing,action,this.reducedMotion?0:column,!this.reducedMotion&&fired);
       } else if(e.species==="verity"){
         const roll=e.mode==="charge"?Math.max(0,e.timer):e.rollTime??0,sign=Math.cos(e.mode==="charge"?e.attackAngle:e.rollAngle??e.angle)<0?-1:1;
         setSvgAttribute(this.one(node,"[data-verity-roll]"),"transform",roll>0&&!this.reducedMotion?`translate(0 -46) rotate(${sign*(1-roll/.3)*360}) translate(0 46)`:`translate(0 ${this.reducedMotion?0:e.mode==="windup"?3:Math.sin(engine.time*3+e.id)*3})`);
         setSvgAttribute(this.one(node,"[data-verity-face]"),"transform",`translate(${Math.cos(e.angle)*2} 0)`);
         setSvgAttribute(this.one(node,"[data-verity-glitch]"),"display",roll>0&&!this.reducedMotion?"inline":"none");
-      } else this.face(enemyBody, adventureFacing(e.angle));
-      setSvgAttribute(this.one(node,"[data-bat]"), "display", e.kind === "bat" ? "inline" : "none"); setSvgAttribute(this.one(node,"[data-gun]"), "display", e.kind === "gun" ? "inline" : "none");
+      }
       const warning = this.one(node,"[data-warning]"); setSvgAttribute(warning, "display", e.mode === "windup" && e.hp > 0 ? "inline" : "none"); setSvgAttribute(warning, "transform", `scale(1 ${ADVENTURE_DEPTH}) rotate(${e.attackAngle * 180 / Math.PI})`);
       setSvgAttribute(this.one(node,"[data-charge-warning]"), "transform", e.role==="stalker"?"scale(.45 1)":"scale(1)");
       setSvgAttribute(this.one(node,"[data-gun-warning]"), "transform", e.role==="marksman"?"scale(2.23 1)":"scale(1)");
       setSvgAttribute(this.one(node,"[data-bat-warning]"), "display", e.kind === "bat" && !e.boss&&e.role!=="charger"&&e.role!=="stalker" ? "inline" : "none");setSvgAttribute(this.one(node,"[data-charge-warning]"), "display", e.role==="charger"||e.role==="stalker"?"inline":"none"); setSvgAttribute(this.one(node,"[data-gun-warning]"), "display", e.kind === "gun" || e.boss && engine.levelData.zone>=2 ? "inline" : "none"); setSvgAttribute(this.one(node,"[data-boss-warning]"), "display", e.boss?"inline":"none");setSvgAttribute(this.one(node,"[data-boss-warning]"), "r", engine.levelData.zone===4?"166":"104");
-      setSvgAttribute(this.one(node,"[data-boss-crown]"), "display", e.boss && e.hp>0?"inline":"none");
       setSvgAttribute(this.one(node,"[data-enemy-health]"), "display", e.maxHp<=3 && e.hp>0?"inline":"none");
       const extraHealth=this.one(node,"[data-extra-health]"); setSvgAttribute(extraHealth, "display", e.maxHp>3 && e.hp>0?"inline":"none"); setSvgAttribute(extraHealth, "transform", `translate(0 ${e.boss?-119:-89})`); setSvgAttribute(this.one(node,"[data-health-width]"), "width", String(44*Math.max(0,e.hp)/e.maxHp));
       for (const hp of this.all(node,"[data-hp]")) setSvgAttribute(hp, "display", Number(hp.getAttribute("data-hp")) < e.hp ? "inline" : "none");
-      for (const feet of this.all(node,"[data-feet]")) this.stepFeet(feet, !this.reducedMotion && e.mode === "chase" && e.hp > 0 ? Math.sin(engine.time * 14 + i) * 2 : 0);
-      for (const weapon of this.all(node,"[data-weapon]")) setSvgAttribute(weapon, "transform", e.kind === "bat" && !this.reducedMotion && e.hp > 0 ? `rotate(${e.mode === "windup" ? -55 * (1 - Math.max(0, e.timer) / .6) : e.mode === "recover" && e.timer > .58 ? 45 : 0} ${weapon.getAttribute("data-grip-x") ?? 26} ${weapon.getAttribute("data-grip-y") ?? -37})` : "rotate(0)");
+
     }
     engine.bullets.forEach((b, i) => { const node = this.bulletNodes[i]; const visible=b.active&&(!cull||this.actorWindow.intersectsProjectedEffect(b.x,projectAdventureY(b.y),65));this.poolVisibility.set(node,visible); if (b.active&&(visible||snap)){const lift=b.kind==="grenade"?Math.sin(Math.max(0,Math.min(1,1-b.life/(b.maxLife??.9)))*Math.PI)*45:0;setSvgAttribute(node, "transform", `translate(${b.x} ${projectAdventureY(b.y)-lift}) rotate(${Math.atan2(b.vy * ADVENTURE_DEPTH, b.vx) * 180 / Math.PI})`);setSvgAttribute(this.one(node,"[data-bullet-round]"), "display", b.kind==="grenade"?"none":"inline");setSvgAttribute(this.one(node,"[data-bullet-grenade]"), "display", b.kind==="grenade"?"inline":"none");} });
     engine.coins.forEach((coin, i) => { const node = this.coinNodes[i]; const visible=coin.active&&(!cull||this.actorWindow.intersectsProjectedEffect(coin.x,projectAdventureY(coin.y),24));this.poolVisibility.set(node,visible); if (coin.active&&(visible||snap)) { const bounce = this.reducedMotion ? 0 : Math.sin(Math.min(1, coin.age / .28) * Math.PI) * 12; setSvgAttribute(node, "transform", `translate(${coin.x} ${projectAdventureY(coin.y) - bounce})`); setSvgAttribute(this.one(node,"[data-coin-pose]"), "transform", `scale(${this.reducedMotion ? 1 : .55 + Math.abs(Math.cos(coin.age * 4)) * .45} 1)`); } });

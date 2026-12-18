@@ -1,8 +1,6 @@
 import './helpers/tsx-loader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import sharp from 'sharp';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {AdventureEngine,ADVENTURE_STEP} from '../app/adventure-engine.ts';
@@ -12,18 +10,6 @@ import {resetSvgMetrics,svgMetrics} from './helpers/runner-svg-dom.mjs';
 const {AdventureScene,AdventureRenderer}=await import('../app/adventure-artwork.tsx');
 const events={change(){},checkpoint(){},sound(){},run(){},bar(){}};
 function engine(){const e=new AdventureEngine(2,events);e.begin();while(e.phase==='dialogue')e.nextDialogue();return e;}
-
-test('all 96 supplied frames share a sole and torso anchor with empty margins around every atlas cell',async()=>{
-  const manifest=JSON.parse(readFileSync('public/sprites/sahur-standard-v1.json'));
-  assert.equal(manifest.frames.length,96);assert.equal(new Set(manifest.frames.map(f=>`${f.row}/${f.column}`)).size,96);
-  const {data,info}=await sharp('public/sprites/sahur-standard-v1.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});assert.equal(info.width,1344);assert.equal(info.height,3072);
-  for(const f of manifest.frames){
-    assert.equal(f.anchor.x+f.offset.x,112);assert.equal(f.anchor.y+f.offset.y,180);assert.ok(f.trunkWidth>=24);
-    const ox=f.column*224,oy=f.row*192;let visible=0;
-    for(let y=0;y<192;y++)for(let x=0;x<224;x++){const alpha=data[((oy+y)*info.width+ox+x)*4+3];if(alpha>=128)visible++;if(x===0||x===223||y===0||y===191)assert.equal(alpha,0,`${f.animation}/${f.direction}/${f.column} bleeds into adjacent frame`);}
-    assert.ok(visible>7000,`${f.animation}/${f.direction}/${f.column} missing pixels`);
-  }
-});
 
 test('gait follows actual movement at 30, 60 and 120 Hz, freezes on pause and settles when blocked',()=>{
   const run=fps=>{const e=engine(),r=e.levelData.rooms[0],n=e.enemies[0];e.enemies.forEach(other=>{if(other!==n)other.hp=0;});n.x=r.x+r.w/2;n.y=r.y+160;e.player.x=n.x;e.player.y=r.y+380;
@@ -49,12 +35,17 @@ test('facing hysteresis avoids boundary chatter and is continuous across -π and
   assert.equal(stableSahurFacing(-179*Math.PI/180,'left'),'left');assert.equal(stableSahurFacing(NaN,'back'),'back');
 });
 
-test('one preloaded atlas changes viewBox without image swaps, node creation or extra motion at rest',()=>{
-  const e=engine(),svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:'sewer'}))),renderer=new AdventureRenderer(svg,false),n=e.enemies[0],node=svg.querySelector('[data-enemy="0"]'),frame=node.querySelector('[data-sahur-frame]'),image=frame.querySelector('image'),href=image.getAttribute('href');
-  const anchors=['x','y','width','height'].map(k=>frame.getAttribute(k));resetSvgMetrics();
-  for(let i=0;i<1000;i++){n.angle=i/25;n.walkDistance=i*.8;n.moving=true;renderer.paint(e);assert.equal(image.getAttribute('href'),href);assert.deepEqual(['x','y','width','height'].map(k=>frame.getAttribute(k)),anchors);}
-  assert.equal(svgMetrics.created,0);n.moving=false;renderer.paint(e);const pose=frame.getAttribute('viewBox');for(let i=0;i<50;i++){e.time+=.1;renderer.paint(e);assert.equal(frame.getAttribute('viewBox'),pose);}
-  n.moving=true;new AdventureRenderer(svg,true).paint(e);assert.equal(Number(frame.getAttribute('viewBox').split(' ')[0]),0);
-  assert.match(svg.querySelector(`[data-enemy="${e.enemies.find(n=>n.kind==='gun').id}"]`).querySelector('[data-sahur-frame]').querySelector('image').getAttribute('href'),/sahur-gun-v1.webp$/,'gun Sahur uses its supplied sprite sheets');
-  const bossEngine=new AdventureEngine(3,events,{completedLevel:4});bossEngine.selectLevel(5);const boss=bossEngine.enemies.find(n=>n.boss);const bossScene=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:'sewer',level:5})));assert.equal(bossScene.querySelector(`[data-enemy="${boss.id}"]`).querySelector('[data-sahur-frame]'),null,'warden keeps vector art');
+test('animation keeps the same joints for 1000 updates and settles on the idle pose',()=>{
+  const e=engine(),svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:'sewer'}))),renderer=new AdventureRenderer(svg,false),n=e.enemies[0];
+  const rig=svg.querySelector('[data-enemy="0"]').querySelector('[data-sahur-rig]');
+  assert.equal(rig.getAttribute('data-sahur-rig'),'grunt');
+  assert.equal(rig.querySelector('image'),null);
+  const foot=rig.querySelector('[data-rig-part="legNear"]'),other=rig.querySelector('[data-rig-part="legFar"]'),weapon=rig.querySelector('[data-rig-joint="weapon"]');
+  const strides=new Set();resetSvgMetrics();n.mode='chase';n.moving=true;
+  for(let i=0;i<1000;i++){n.angle=i/25;n.walkDistance=i;renderer.paint(e,true);strides.add(foot.getAttribute('transform')+'/'+other.getAttribute('transform'));}
+  assert.equal(svgMetrics.created,0);assert.ok(strides.size>=5);
+  assert.equal(rig.querySelector('[data-rig-joint="weapon"]'),weapon);
+  n.moving=false;renderer.paint(e,true);const idle=foot.getAttribute('transform');
+  for(let i=0;i<20;i++){e.time+=.1;renderer.paint(e,true);assert.equal(foot.getAttribute('transform'),idle);}
+  n.moving=true;n.walkDistance=10;new AdventureRenderer(svg,true).paint(e,true);assert.equal(foot.getAttribute('transform'),idle);
 });

@@ -25,10 +25,10 @@ function scene(reducedMotion = true) { const engine = new AdventureEngine(2, eve
 test('both characters show backs moving up, faces moving down, and mirrored side profiles', () => {
   const { engine: e, svg, renderer } = scene();
   const body = svg.querySelector('[data-player-body]'), enemy = svg.querySelector('[data-enemy-body]');
-  const rows={back:6,front:2,side:4};
+  const rig=enemy.querySelector('[data-sahur-rig]'),surface=rig.querySelector('[data-rig-part="body"]');
   for (const [angle, pose] of [[-Math.PI / 2, 'back'], [Math.PI / 2, 'front'], [0, 'side'], [Math.PI, 'side']]) {
     e.player.angle = e.enemies[0].angle = angle; renderer.paint(e, true);
-    const sheetRow=Number(enemy.querySelector('[data-sahur-frame]').getAttribute('viewBox').split(' ')[1])/192;assert.equal(sheetRow,8+(angle===Math.PI?0:rows[pose]));
+    assert.ok(surface.getAttribute('href').endsWith('-'+pose+'-body'));assert.equal(rig.querySelector('[data-rig-mirror]').getAttribute('transform'),angle===Math.PI?'scale(-1 1)':'scale(1 1)');
     for (const actor of [body, enemy]) { for (const frame of actor.querySelectorAll('[data-direction]')) assert.equal(frame.getAttribute('display'), frame.getAttribute('data-direction') === pose ? 'inline' : 'none'); }
     assert.equal(body.getAttribute('transform'), 'translate(0 0)');
     if(pose==='side')assert.equal(body.querySelector('[data-direction="side"]').getAttribute('transform'), angle === Math.PI ? 'scale(-1 1)' : 'scale(1 1)');
@@ -37,6 +37,7 @@ test('both characters show backs moving up, faces moving down, and mirrored side
   for (const angle of [Math.PI / 4, -Math.PI / 4, Math.PI * 3 / 4, -Math.PI * 3 / 4]) {
     e.player.angle = e.enemies[0].angle = angle; renderer.paint(e, true);
     const facing = adventureFacing(angle), pose = facing.startsWith('front') ? 'front-diagonal' : 'back-diagonal';
+    assert.ok(surface.getAttribute('href').endsWith((pose==='front-diagonal'?'-quarter':'-away')+'-body'));
     for (const actor of [body, enemy]) for (const frame of actor.querySelectorAll('[data-direction]')) assert.equal(frame.getAttribute('display'), frame.getAttribute('data-direction') === pose ? 'inline' : 'none');
   }
 });
@@ -59,22 +60,19 @@ test('Knopik and the warden retain detailed diagonal hands and clubs around thei
   const e=new AdventureEngine(3,events,{completedLevel:4});e.selectLevel(5);
   const svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:'sewer',level:5}))),renderer=new AdventureRenderer(svg,false),boss=e.enemies.find(n=>n.boss);
   const body = svg.querySelector('[data-player-body]'), enemy = svg.querySelector(`[data-enemy="${boss.id}"]`);
-  const bat = enemy.querySelector('[data-bat]'); assert.equal(boss.kind, 'bat');
+  const rig=enemy.querySelector('[data-sahur-rig="boss"]');assert.equal(boss.kind,'bat');boss.awake=true;
   for (const angle of [Math.PI / 4, -Math.PI / 4, Math.PI * 3 / 4, -Math.PI * 3 / 4]) {
     e.player.angle = boss.angle = angle;
     const facing = adventureFacing(angle), pose = facing.startsWith('front') ? 'front-diagonal' : 'back-diagonal';
     const frame = body.querySelector(`[data-direction="${pose}"]`);
-    const weapon = bat.querySelector(`[data-direction="${pose}"]`).querySelector('[data-weapon]');
-    e.punchTime = 0; boss.mode = 'chase'; renderer.paint(e, true);
-
-    assert.equal(frame.getAttribute('transform'), facing.endsWith('-left') ? 'scale(-1 1)' : 'scale(1 1)');
-    e.punchTime = .1; boss.mode = 'windup'; boss.timer = .3; renderer.paint(e, true);
-    assert.equal(weapon.getAttribute('transform'), 'rotate(-27.5 52 -74)');
-    boss.mode = 'recover'; boss.timer = .65; renderer.paint(e, true);
-    assert.equal(weapon.getAttribute('transform'), 'rotate(45 52 -74)');
-    e.punchTime = 0; boss.mode = 'chase'; renderer.paint(e, true);
-
-    assert.equal(weapon.getAttribute('transform'), 'rotate(0 52 -74)');
+    const weapon = rig.querySelector('[data-rig-joint="weapon"]');
+    e.punchTime=0;boss.mode='chase';boss.attackRecovery=false;boss.moving=false;renderer.paint(e,true);
+    const rest=weapon.getAttribute('transform');assert.equal(frame.getAttribute('transform'),facing.endsWith('-left')?'scale(-1 1)':'scale(1 1)');
+    boss.mode='windup';boss.attackAngle=angle;boss.windupDuration=.9;boss.timer=.1;renderer.paint(e,true);
+    const prep=weapon.getAttribute('transform');assert.notEqual(prep,rest);
+    boss.mode='recover';boss.attackRecovery=true;boss.recoveryDuration=.95;boss.timer=.94;renderer.paint(e,true);
+    const impact=weapon.getAttribute('transform');assert.notEqual(impact,rest);assert.notEqual(impact,prep);
+    boss.mode='chase';boss.attackRecovery=false;renderer.paint(e,true);assert.equal(weapon.getAttribute('transform'),rest);
   }
 });
 test('native Knopik legs articulate their knees and settle without moving when the player stops',()=>{
