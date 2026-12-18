@@ -18,52 +18,52 @@ type Kit = { paint: Paint; helm: Pattern; badge: Pattern; rear: Pattern };
 const chars='Xsmhab'; // outline, shade, main metal, lit edge, enamel, accent
 const kit=(paint:Paint,helm:Pattern,badge:Pattern,rear:Pattern):Kit=>({paint,helm,badge,rear});
 const kits: readonly Kit[] = [
-  // Bronenosets: open crown, hard steel band, two chunky sloping cheek guards.
-  kit(['#343a3b','#545d59','#7b8c81','#b7bbaa','#a58054','#dcbb7b'],
-    ['XXXX...........XXXX','XhhhX.........XmmmX','XhmmXXXXXXXXXXXmmsX','XhmmmmmmhhhhmmmmmsX','XhmmmssssssssmmmmsX','XmsXXX.......XXXmsX','XssX...........XssX','XXXX...........XXXX'],
-    ['XaaX','XbbX','.XX.'],['XX..XX','.XX.X.','..aa..','..XX..']),
-  // Sluice: a silhouette of square dam teeth and a single brass keyhole.
-  kit(['#373c32','#5d6651','#77846a','#a7aa83','#b58f58','#e7c688'],
-    ['XXX....XXX....XXX','XbX....XbX....XaX','XaXXXXXXaXXXXXXaX','XhhmmmmmmmmmhhhX','XmmmmmmmmmmmmmmX','XsssssssXaXssssX','.XXXXXXXaXaXXXX.','.......XXX......'],
-    ['.bb.','.ba.','.a..'],['XaaX','XmmX','XaaX','.XX.']),
-  // Stoker: squared blackened casting and two embers behind a broad grille.
-  kit(['#45322e','#6a4b3b','#9c6747','#be9264','#cb7640','#f0af66'],
-    ['.XXXX.....XXXX.','.XbaX.....XbaX.','.XssXXXXXXXssX.','.XhmmmmmmmmhmXX','XXmmmmmmmmmmmssX','XhmmXabXabXmmmsX','XmmmXaaXaaXmmssX','XssssssssssssssX','.XXXXXXXXXXXXXX.'],
-    ['.bb.','baab','.aa.'],['XssX','XaXX','XmmX','.XX.']),
-  // Arsenal captain: broad stepped cap, officer's piping and brass cockade.
-  kit(['#453332','#694545','#955a52','#c68568','#b68d55','#e5c181'],
-    ['...XXXXXXXXX...','..XhhhhmmmmmXXX','.XmmmmmmmmmmsssX','XmmmmmmmmsssssX','XmmmmaammmssssX','.XaaaabaaaaaaaX','..XssssssssssXXX','...XXXXXXXXsssssX','...........XXXXX'],
-    ['aa..','..aa','.bbb'],['XaaX','.aa.','.aa.','XaaX']),
-  // Breakwater: solid bathysphere collar, open face and brassy side locks.
-  kit(['#344248','#46616a','#628686','#a1b5a5','#af9358','#dcbd75'],
-    ['.....XXXXXXXX..','...XXhhmmmaaXXX','.XXhhmmmaammmssX','XhhhmmmmmmmsssXsX','XmmmaaaaaaaaasssX','XmmaX.......XamsX','XmbsX.......XsbsX','XsssX.......XsssX','.XXX.........XXX.'],
-    ['.bb.','bamb','.aa.'],['XhhX','XmmX','XaaX','XssX','.XX.']),
-  // Reactor sovereign: square induction terminals, one small cyan emitter.
-  kit(['#3d3442','#5e5263','#796681','#af9aac','#63a29d','#a9cebd'],
-    ['XXX...........XXX','XbX.....XX....XbX','XaX....XbaX...XaX','XhXXXXXXaaXXXXXhX','XhmmmmmhaammmmhmX','XmmmmmmXbbXmmmmsX','XsssssssssssssssX','.XXXXXXXXXXXXXXX.'],
-    ['.bb.','baab','.aa.'],['XaaX','XmXX','XaaX','.XX.']),
-  // Preserve keeper: flattened felt, a squared brim and a single feather.
-  kit(['#393c31','#57604b','#73815e','#aaa881','#b48351','#dac08a'],
-    ['.XX............','.XbX...........','..XbX....XXXX..','...XaX..XhmmmXX','....XaXXhmmmmmsX','...XhhhhmmmmmssX','..XaaaaaaaaaaasX','XXhmmmmmmmmssssXX','XsssssssssssssssX','.XXXXXXXXXXXXXXX.'],
-    ['...b','..bb','.bb.'],['XmmX','XhmX','XaaX','.XX.']),
-  // High huntsman: forked ivory tines, stepped metal and one enamel jewel.
-  kit(['#453833','#675748','#7e8271','#b8b49a','#b28e52','#e5cdab'],
-    ['XX.............XX','XbX...........XbX','XbbXXX.....XXXbbX','.XbbaX.....XabbX.','..XbaX.....XabX..','...XaXXXXXXXaX...','..XhmmmmammmmX..','..XhmmmabaamsX..','..XssssssssssX..','...XXXXXXXXXX...'],
-    ['b..b','.bb.','.aa.'],['XaaX','XaXX','XaaX','.XX.'])
+  // Bronenosets: sloped field helmet, staggered scales, no full back plate.
+  kit(['#27323b','#48585c','#788e91','#bac6b5','#a37843','#ddbc7c'],
+    ['......XXXXX','....XXhhhmmXX','...XhhmmmmmmmX','..XhmmmmsmmssmX','.XhmmmmsmmsssssX','.XmmmsmmssmmsssX','XhhhhhhmmmmmmmmXX','XmmssmssssssssssX','.XXsmXXXXXXXXssX','..XasX.......XX','..XXX'],
+    ['hhmms','hmmmX','mmmsX','.msX.'],['XX..XX','aa..aa','.aXXa.','.XbbX.','..XX..']),
+  // Sluice: patinated bronze, square dam battlements, brass keyhole.
+  kit(['#283530','#47594b','#79836a','#bcb58c','#ce9754','#fae0a1'],
+    ['..XXX...XXX...XXX','..XbX...XbX...XaX','..XaX..XXaXX..XaX','..XaXXXXaaaXXXXaX','..XahhmmmmmmmmaX','..XhmmssmaamssmX','..XmmssXabbXssmX','.XXhhmmmXaaXmmmXX','..XaaassssssaaaX','...XXXXXXXXXXXX'],
+    ['.bbb.','.bXb.','..a..','..aa.'],['.aa.','a..a','a..a','.aa.']),
+  // Stoker: a blackened casting with an ember glowing behind the grate.
+  kit(['#322c30','#554039','#a26743','#d8a56a','#ea783e','#ffe7a4'],
+    ['..XXXXX...XXXX','..XaaaX...XaaX','..XmsmX...XsmX','..XssmXXXXXssX','..XssshhhhmssXX','.XhmmmmmmmmmsssX','.XhmXXmXXXXXmssX','.XhmabmabambmssX','.XmmXXmXXXXXsssX','XXhhmmmhhhhmmssXX','.XXssssssssssssX','..XXX........XX'],
+    ['.bbb.','bbbab','aabaa','aXaXa'],['.XaaX.','.XmXX.','.XsaX.','.XmmX.']),
+  // Arsenal captain: burgundy forage cap, pale piping and brass cockade.
+  kit(['#312831','#59434a','#a05e59','#e2a38a','#bc9358','#f4e3a8'],
+    ['...XXXXXXXXX','..XhhmmmmmmmXXX','.XhmmmmmmmsmmmssX','XhmmmmmmssmmssssX','XhmmmXXmmmmsssssX','.XmmXbbXmmmmssXX','..XaaabaaaaaaaX','..XsssssssssssXXX','...XXXXssssssssssX','.......XXXXXXXXXX'],
+    ['aaa..','..aaa','aaa..','..aaa'],['XaaX','.aa.','.aa.','XaaX']),
+  // Breakwater: solid bathysphere collar, dark window and bolted side ears.
+  kit(['#213744','#3a6071','#6b9396','#b9d1c0','#caac67','#f4dda1'],
+    ['......XXXXXX','....XXhhaammXX','...XhhmmaammmmX','..XhmmmammmsmmmX','.XhmmmaammmssmsX','.XhmmmmmmmmssssX','XXhhhhaaaaahhmmXX','XmsaXXhmmmmmXXasX','XmsbX........XbmX','XmsaX........XamX','.XXsX........XsX','..XsX........XsX','..XXX........XXX'],
+    ['.XbX.','XbmbX','.XaX.','..a..'],['XhhhX','XmsmX','XasaX','XmsmX','XasaX','XXXXX']),
+  // Reactor sovereign: asymmetric violet induction prongs with a cyan core.
+  kit(['#302639','#504256','#806684','#c6a9bc','#60b6b4','#bdf2da'],
+    ['..XXX........XXX','..XbX........XbX','..XaX..XXXX..XaX','..XhX..XbaX..XhX','..XhXXXXaaXXXXhX','..XmXhhhaahhmXmX','..XmmsmmaamsmmmX','..XssmmXbbXmsmsX','.XXmhhhXaammmmXX','..XmmmaaasssssX','...XXXXXXXXXXX'],
+    ['..b..','.bab.','babaX','.bab.','..a..'],['.bab.','.mam.','aaXaa','XaaaX']),
+  // Preserve keeper: leaf-green felt, wide folded brim, barred ochre feather.
+  kit(['#27382f','#475646','#748458','#b6ba80','#c58b4f','#f3d9a1'],
+    ['..XX','..XbX','..XXaX....XXX','...XbbX.XXhmmXX','....XaaXhmmmmssX','.....XbXmmmsmssX','....XhammmsssssX','....XaaaaaaaaasX','.XXXhmmmmmmmsssXXX','XhhmmmmsssssssssssXX','.XXXXssssssXXXXXXXX','.....XXXXXX'],
+    ['...b.','..ab.','.ab..','ab...'],['XmssX','XhmmX','XaaXX','.XX..']),
+  // High huntsman: forked ivory tines, stepped crown and enamel brow jewel.
+  kit(['#302b2c','#544a47','#7f8473','#b7b9a2','#c89753','#f5dac0'],
+    ['.XX...........XX','.XbX.........XbX','XXbX.XX...XX.XbXX','XbbaXXbX.XbaXabX','..XbbaX...XabbX','...XbaX...XbaX','...XamXXXXXaaX','...XhmmmaammmX','..XhhhmmabammhX','..XaaamXbbXaaaX','..XsmsssaaasssX','...XXXXXXXXXXX'],
+    ['b...b','ab.ba','.aaa.','..b..'],['ba.ab','ba.ab','.aaa.','..a..'])
 ];
 
-// The reference jaw occupies x −12..12 and y −36..−27. Armour wraps its
-// outside and starts across the waist only below the four white teeth.
-const breast=['XXX...............XXX','XhhX.............XmmsX','XhmmX............XsmsX','XhmmX............XsmsX','XhmmmXXXXXXXXXXXmmmssX','XhhmmmmhhhhhhhmmmmsssX','.XXmmmmmmmmmmmmmmmsXX.','...XXsssssssssssXX...','.....XXXXXXXXXXX.....'];
-const frontSide=['XXXX...............','XhhhX..............','XhmmX..............','XhmmX..............','XhmmXXXXXXXXXXXX...','XhmmmmmmhhhhhmmsX..','.XXmmmmmmmmmsssX..','...XXsssssssssX...','.....XXXXXXXXX....'];
-const backStraps=['XXXX...........XXXX','XaaXX.........XXaaX','.XaaXX.......XXaaX.','..XaaaX.....XaaaX..','...XaaaX...XaaaX...','....XaaXXXXXaaX....','.....XaabbbaaX.....','....XXXaaaaaXXX....','..XXsssssssssssXX..','...XXXXXXXXXXXXX...'];
-const rearMantle=['.XXXXhhhhhhhhhXXXX.','XhhmmmmmmmmmmmmmmsX','XhmmmmmmmmmmmmmmmsX','XhmmmmmmmmmmmmmmmsX','XhmmmmmmmmmmmmmmmsX','.XmmmmmmmmmmmmmmsX.','.XmmmmmmmmmmmmmmsX.','..XXsssssssssssXX..','....XXXXXXXXXXX....'];
-const helmetBack=['..XhhhhhmX','..XmmmmmmX','..XmmmmssX','..XssmmssX','...XXXXXX.'];
-const hinge=['.XXXXX','XhhmmX','XmmmsX','XammsX','.XssX.','..XX..'];
-const shoulder=['.XXXXX','XhhmmmX','XhmmmsX','XhmmssX','.XsssX.','..XXX..'];
-const guardShoulder=['.XXXX','XhhmmX','XhmmsX','XmmssX','.XXXX.'];
-const greave=['.XXXX.','.XhmX.','.XmsX.','.XmsX.','..XX..'];
-const port=['.XXXX.','XhmmhX','XmXXsX','.XssX.','..XX..'];
+// Collar sides and stepped hem follow the curve of the trunk; front has a
+// raised poleyn-like breastplate, rear only cross-straps for the ordinary guard.
+const breast=['XXhhmmXX.....XXmmmXX','XhmmmmmmXXXXXmmmmmmsX','.XmshhhhmmmmmhhhmsmsX','..XbmmmmhmmmmmmsmbsX','..XhmmmhhmmmmssmmssX','...XmmmhmmmmmmsmsXX','...XXhhhmmmmmmssXX','.....XXmmmssssXX','.......XXXXXXX'];
+const frontSide=['XXhhmmXX.....XX','XhmmmmmmXXXXXmmX','.XmsmmmhhmmmmsmX','..XsmssmmmmhmmmsX','...XXmmmmmhmmbssX','.....XmsmmmmmssX','......XXhhhmmmX','........XXsssX','..........XXX'];
+const backStraps=['.XX...........XX.','.XaaX.......XaXX.','..XsaaX...XaaX...','....XsaXXaasX....','......XbhbX......','....XaasXXaaX....','..XaassX..XsaaX..','.XXsssXXXXXXassX.','..XaaaaaasssssaX.','...XXXXXXXXXXXX..'];
+const rearMantle=['.XXhhmmXXXXhhmmXX.','XhhmmmmmhhmmmmsmmX','XmmhmmmmmmmmmssmsX','.XmmmhmmmmssmmmsX.','.XssmmhhmmssmmssX.','..XmsmmmhmmmsssX..','..XsmssmmmsmmmsX..','...XssssmmmssmX...','.....XsssmmssX....','......XXssXX......','........XX........'];
+const helmetBack=['...XhmmmsX','..XhmmsmmsX','..XmmsasssX','..XmsXaXssX','...XXaXXssX','....XaaXXX','.....XX'];
+const hinge=['.XXXXX','XhhmmX','XmbasX','XmamsX','.XssX.','..XaX.','..XsX.','..XX..'];
+const shoulder=['..XXXX','.XhhmmX','XhmmmmsX','XmmmmssX','.XbhmsX','..XssX','...XX'];
+const greave=['.XXXX','.XhmX','XhmsX','XamsX','XsmXX','.XX'];
+const port=['.XXXX.','XhmmhX','XmXXmX','XmXXsX','.XssX.','..XX..'];
+const trimBack=['XXXXXX','XhmmXX','.XssX.','..XX..'];
 
 // Compose overlapping fragments into a tiny indexed grid at first use, then
 // emit at most one compound path per paint. This is a geometry compiler, not a
@@ -72,31 +72,30 @@ const port=['.XXXX.','XhmmhX','XmXXsX','.XssX.','..XX..'];
 const compiled=new Map<string,Plate>();
 function geometry(z:number,view:SahurArtProps['view'],part:SahurArtProps['part']):Plate{
   const side=view==='side',away=view==='away',back=view==='back',rear=away||back,quarter=view==='quarter';
-  const key=z+'/'+part+'/'+(part==='body'||part==='armFar'?view:'all'), cached=compiled.get(key);if(cached)return cached;
-  const w=64,h=102,pix=new Uint8Array(w*h),k=kits[z],boss=z!==0;
+  const key=z+'/'+part+'/'+(part==='body'?view:'all'), cached=compiled.get(key);if(cached)return cached;
+  const w=64,h=100,pix=new Uint8Array(w*h),k=kits[z],boss=z!==0;
   function stamp(art:Pattern,ox:number,oy:number,sx=1){
     for(let i=0;i<art.length;i++)for(let j=0;j<art[i].length;j++){
       const c=chars.indexOf(art[i][j])+1;if(!c)continue;
-      const x=Math.max(0,32+ox+Math.round(2*j*sx)),end=Math.min(w,32+ox+Math.round(2*(j+1)*sx));
-      if(end<=x)continue;
+      const x=32+ox+Math.round(2*j*sx),end=32+ox+Math.round(2*(j+1)*sx);
       const row=(100+oy+2*i)*w;
       pix.fill(c,row+x,row+end);pix.fill(c,row+w+x,row+w+end);
     }
   }
-  if(part==='legNear'||part==='legFar')stamp(greave,part==='legNear'?3:-15,-18);
-  else if(part==='armFar'||part==='weapon')stamp(boss?shoulder:guardShoulder,part==='weapon'?15:side||away?-22:-26,-52);
+  if(part==='legNear'||part==='legFar')stamp(greave,part==='legNear'?2:-10,-21);
+  else if(part==='armFar'||part==='weapon')stamp(shoulder,part==='weapon'?8:-19,-49);
   else{
     const profile=side||away;
-    const helmWidth=Math.max(...k.helm.map(row=>row.length))*2;
-    const narrow=profile ? .86 : 1;
-    stamp(k.helm,-Math.round(helmWidth*narrow/2),-65-2*k.helm.length,narrow);
-    if(rear)stamp(helmetBack,back?-10:-15,-76);
-    if(side)stamp(hinge,-14,-74);
-    const collarPattern=rear?(boss?rearMantle:backStraps):side?frontSide:breast;
-    stamp(collarPattern,rear?-19:side?-17:-22,rear?(boss?-44:-45):-35);
-    if(rear&&boss)stamp(k.rear,back?-4:-9,-38);
-    else if(!rear)stamp(k.badge,side?0:quarter?2:-4,-25);
-    if(boss&&z>=2)stamp(port,back?-18:away?-20:side?11:15,-46,side ? .75 : 1);
+    stamp(k.helm,profile?-15:-18,(z===4?-65:-67)-2*k.helm.length,profile ? .88 : 1);
+    if(rear)stamp(helmetBack,back?-10:-12,-81);
+    if(side)stamp(hinge,-13,-77);
+    if(quarter)stamp(['ss','sss','.ss','.s'],-15,-74);
+    if(!rear && z===0)stamp(['hh'],side?5:-11,side?-73:-74);
+    stamp(rear?(boss?rearMantle:backStraps):side?frontSide:breast,rear?-18:side?-14:-20,rear?-45:-37);
+    if(rear&&boss)stamp(k.rear,back?-6:-10,-41);
+    else if(!rear)stamp(k.badge,side?6:quarter?3:-4,-32,side ? .66 : 1);
+    if(boss&&z>=2)stamp(port,back?-15:away?-12:side?11:13,-46,side ? .75 : 1);
+    if(rear&&!boss)stamp(trimBack,back?-5:-8,-36);
   }
   // Merge uninterrupted columns of equal-coloured horizontal runs. Adjacent
   // rectangles share edges; there are no antialiased gaps at the native scale.
@@ -124,7 +123,7 @@ export function SahurArmorPart({kind,view,part,zone}:SahurArtProps){
 export function SahurBossPulse({view,zone}:Pick<SahurArtProps,'view'|'zone'>){
   if(zone<2)return null;
   const away=view==='away'||view==='back',sx=away?-1:1;
-  const x=view==='back'?-12:view==='away'?-15:view==='side'?16:21;
+  const x=view==='back'?-9:view==='away'?-6:view==='side'?16:19;
   const down=view==='front'?4:away?-3:0;
   return <g transform={`translate(${x} ${-40+down}) scale(${sx} 1)`} data-sahur-boss-pulse="">
     <path d="M-3 -3h4v-3h4v3h4v2h6v3H9v2H6v3H3V4H0V2h-3Z" fill="#e79350"/>

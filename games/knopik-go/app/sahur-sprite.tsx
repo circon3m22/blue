@@ -20,11 +20,9 @@ export function sahurMeshKey(kind:SahurKind,zone:number,part:SahurPart,view:Sahu
  if(part==='body')return gear+'/'+view;
  if(part==='weapon')return gear+'/weapon/'+(ranged(kind)?view:'bat');
  const outfit=ranged(kind)?'grunt':gear;
- if(part==='armFar'){
-  const arm=view==='front'?'front':(kind==='boss'||kind==='armored')&&(view==='side'||view==='away')?'profile':'other';
-  return outfit+'/arm/'+arm;
- }
- return outfit+'/'+part+'/'+(view==='front'||view==='back'?'end':'profile');
+ if(part==='armFar')return outfit+'/arm/'+(view==='side'||view==='away'?'side':'front');
+ const front=view==='front'||view==='back',rear=view==='away'||view==='back';
+ return outfit+'/'+part+'/'+(front?'end':'profile')+(part==='legNear'&&rear?'Shade':'');
 }
 // Author each orthogonal/three-quarter drawing once per role PER SCENE, never per actor/frame.
 export function SahurRigDefs({prefix,models,onlyView}:{prefix:string;models:readonly Model[];onlyView?:SahurView}){
@@ -48,33 +46,23 @@ export function SahurRigDefs({prefix,models,onlyView}:{prefix:string;models:read
  }))}</defs>;
 }
 const viewFor:Record<AdventureFacing,SahurView>={front:'front','front-right':'quarter','front-left':'quarter',right:'side',left:'side',back:'back','back-left':'away','back-right':'away'};
-const gait=[0,1,1,0,-1,-1],lift=[0,3,5,0,-3,-5];
-// The bases in the reference are deliberate: straight legs, feet pointing
-// outward and an upright club. Motion is applied about the same local joints
-// in every view, so the artwork never needs to be nudged to follow a pose.
+const gait=[0,1,1,0,-1,-1],lift=[0,2,4,0,-2,-4];
 function joints(kind:SahurKind,facing:AdventureFacing,action:SahurAction,step:number){
  const view=viewFor[facing], walking=action==='walk', stride=walking?gait[step%6]:0, rise=walking?lift[step%6]:0;
- const depth=view==='front'||view==='back', swing=(depth?5:view==='side'?18:12)*stride;
- const liftLeg=(s:number)=>{
-  const hip=s*9,angle=-s*swing,shorten=Math.max(0,rise*s);
-  if(!angle&&!shorten)return 'translate(0 0)';
-  // A short swing leg stays welded at the hip. Translating the whole leg
-  // would reveal a seam beneath the bark hem when the other foot is planted.
-  return `translate(${hip} -22) rotate(${angle}) scale(1 ${(1-shorten/22).toFixed(2)}) translate(${-hip} 22)`;
- };
+ const depth=view==='front'||view==='back', swing=depth?0:(view==='side'?14:10)*stride;
+ const liftLeg=(s:number)=>`translate(0 ${Math.min(0,rise*s)}) rotate(${s*swing} ${s===1?6:-6} -29)`;
  const wind=action==='windup',hit=action==='strike',recoil=action==='recoil',reset=action==='reset';
  const gun=armed(kind),grenade=kind==='demolisher',phase=Math.min(2,step)+1;
- const rear=view==='away'||view==='back'||!ranged(kind)&&(view==='side'||hit||recoil);
- const rest=depth?-14:(kind==='marksman'?-23:-48);
- const pitch=gun?(wind?Math.min(-4,Math.round(rest*(1-phase/3))):hit?0:recoil?-11:reset?Math.round(rest*.5):rest+stride*2):grenade?(wind?-17*phase:hit?53:recoil?35:reset?12:stride*4):(wind?17*phase:hit?98:recoil?63:reset?24:stride*5);
+ const rear=view==='away'||view==='back'||view==='side'&&!ranged(kind);
+ const rest=depth?0:(kind==='marksman'?-23:-48);
+ const pitch=gun?(wind?Math.round(rest*(1-phase/3)):hit?-8:recoil?-4:reset?Math.round(rest*.5):rest+stride*2):grenade?(wind?-18*phase:hit?53:recoil?35:reset?12:stride*4):(wind?-19*phase:hit?61:recoil?39:reset?13:stride*5);
  return {view,rear,mirror:facing==='left'||facing.endsWith('-left')?'scale(-1 1)':'scale(1 1)',
-  near:liftLeg(1),far:liftLeg(-1),bob:`translate(0 ${walking&&Math.abs(rise)===5?-1:0})`,
-  arm:`rotate(${-stride*8+(wind?phase*2:hit?-7:0)} -15 -52)`,
-  // Firearms are level on the discharge; recoil brings the hand and muzzle
-  // back together next beat. The idle club tests the untouched reference.
-  wield:`translate(${gun&&recoil&&!depth?-3:0} ${gun&&recoil&&depth?(rear?2:-2):0}) rotate(${pitch} 15 -52)`};
+  near:liftLeg(1),far:liftLeg(-1),bob:`translate(0 ${walking&&Math.abs(rise)===4?-1:0})`,
+  arm:`rotate(${-stride*8+(wind?phase*2:hit?-7:0)} -11 -50)`,
+  // Firearms recoil opposite to their orientation; the grip and mesh move as one.
+  wield:`translate(${gun&&(hit||recoil)&&!depth?(hit?-3:-1):0} ${gun&&hit&&depth?(rear?2:-2):0}) rotate(${pitch} 11 -50)`};
 }
-export function SahurRig({prefix,kind,zone=1,facing='front',action='idle',step=0,flash=true}:Model&{prefix:string;facing?:AdventureFacing;action?:SahurAction;step?:number;flash?:boolean}){
+export function SahurRig({prefix,kind,zone=1,facing='front-right',action='idle',step=0,flash=true}:Model&{prefix:string;facing?:AdventureFacing;action?:SahurAction;step?:number;flash?:boolean}){
  const p=joints(kind,facing,action,step),base='#'+prefix+'-sahur-'+modelKey({kind,zone})+'-',ref=(part:string)=>base+p.view+'-'+part;
  return <g data-sahur-rig={kind} data-rig-base={base} aria-hidden="true">
    <path d="M-19-3h38v2h5v5h-5v2h-38V4h-5v-5h5Z" fill="#20232e55"/>
@@ -101,7 +89,7 @@ export class SahurRigAnimator{
  private base:string;private kind:SahurKind;
  private mirror:Element|null;private upper:Element|null;private weapon:Element|null;private bodyFront:Element|null;private bodyRear:Element|null;
  private pieces:{node:Element;part:string}[];private far:Element|null;private near:Element|null;private arm:Element|null;private flash:Element|null;private pulse:Element|null;private payload:Element|null;
- private view?:SahurView;private rear?:boolean;facing?:AdventureFacing;private action?:SahurAction;private step=-1;private flashing=false;
+ private view?:SahurView;facing?:AdventureFacing;private action?:SahurAction;private step=-1;private flashing=false;
  constructor(node:Element){
   this.base=node.getAttribute('data-rig-base')!;this.kind=node.getAttribute('data-sahur-rig') as SahurKind;
   const one=(s:string)=>node.querySelector(s),part=(s:string)=>one('[data-rig-part="'+s+'"]');
@@ -115,10 +103,7 @@ export class SahurRigAnimator{
   const p=joints(this.kind,facing,action,step),set=setSvgAttribute;
   if(this.view!==p.view){
    for(const {node,part} of this.pieces)set(node,'href',this.base+p.view+'-'+part);
-   this.view=p.view;
-  }
-  if(this.rear!==p.rear){
-   set(this.bodyFront,'display',p.rear?'none':'inline');set(this.bodyRear,'display',p.rear?'inline':'none');this.rear=p.rear;
+   set(this.bodyFront,'display',p.rear?'none':'inline');set(this.bodyRear,'display',p.rear?'inline':'none');this.view=p.view;
   }
   set(this.mirror,'transform',p.mirror);set(this.far,'transform',p.far);set(this.near,'transform',p.near);set(this.upper,'transform',p.bob);
   set(this.arm,'transform',p.arm);set(this.weapon,'transform',p.wield);

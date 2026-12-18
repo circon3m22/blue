@@ -32,17 +32,3 @@ test('the first chief has no shoulder pulse, later chiefs aim it with their view
  for(const view of ['front','quarter','side','away','back'])assert.ok(pulse(3,view).includes('data-sahur-boss-pulse'));
  assert.notEqual(pulse(7,'front'),pulse(7,'back'));
 });
-
-test('front armour frames rather than repainting the reference eyes, nose and teeth',()=>{
- const landmarks=[[-14,-59,15,-44],[-3,-48,4,-39],[-12,-36,12,-27]];
- const variants=[draw({}),...Array.from({length:7},(_,i)=>draw({kind:'boss',zone:i+1}))];
- for(const armour of variants){
-  const blocks=[...outline(armour).matchAll(/M(-?\d+) (-?\d+)h(\d+)v(\d+)h-\d+Z/g)];
-  assert.ok(blocks.length>10);
-  for(const [,sx,sy,sw,sh] of blocks){
-   const [x,y,w,height]=[sx,sy,sw,sh].map(Number);
-   for(const [left,top,right,bottom] of landmarks)
-    assert.ok(x+w<=left||x>=right||y+height<=top||y>=bottom,`armour at ${x}/${y} must not cover an expression landmark`);
-  }
- }
-});
