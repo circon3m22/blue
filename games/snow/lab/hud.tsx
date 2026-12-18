@@ -61,7 +61,7 @@ export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps
    </>:<>
      {page==='keys'?<>
        <dl className="keyboard-list">{hints.map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
-       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги стик задаёт направление езды.</p>
+       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги удерживай газ и направляй стик туда, куда хочешь ехать. Для заднего хода остановись, направь стик назад и нажми газ.</p>
        {winter&&<p>На лыжах поворачивай влево и вправо. Вверх — тормозить, вниз — пригнуться.</p>}
        <a href={credits} target="_blank" rel="noreferrer">Звуки и лицензии</a>
      </>:<><p>{winter?'Начать путь с лесной тропы? Текущее сохранение будет заменено.':'Вернуться на берег и начать заново?'}</p><button onClick={()=>{setPage('main');onRestart?.()}}>Начать заново</button></>}
@@ -82,6 +82,7 @@ export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
  <div id="touch">
    <GearButton/>
    <button className="pad" id="move" aria-label="Движение"><StickFace/></button>
+   {!winter&&<button id="brake">Тормоз</button>}
    <button id="fire" aria-label="Стрелять"><Icon name="fire"/><Icon name="melee"/></button>
    <button id="toss" aria-label="Бросок, удерживай для выбора">{payloads.map(id=><Throwable id={id} key={id}/>)}</button>
    <button id="roll" aria-label="Кувырок"><Icon name="roll"/></button>

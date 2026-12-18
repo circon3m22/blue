@@ -7,6 +7,7 @@ const compiled=await build({
   stdin:{contents:`
     export {SnowField,SnowEngine} from './src/snow-engine';
     export {World,input} from './lab/world';
+    export {road} from './lab/coast';
     export {defaultNeighborhoodProgress} from './go/app/neighborhood-progress';
     export {props,HUT,WIND,SKIS,LOGBOOK} from './src/snow-map';
     export {SKI_START} from './src/snow-ski-course';
@@ -14,7 +15,7 @@ const compiled=await build({
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {SnowField,SnowEngine,World,input,defaultNeighborhoodProgress,
+const {SnowField,SnowEngine,World,input,road,defaultNeighborhoodProgress,
   props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
@@ -276,4 +277,63 @@ test('Buggy steers continuously, brakes and releases the driver on solid ground'
   assert.ok(car.speed<before*.15);
   assert.ok(car.toggle(w)&&!car.driving);
   w.step(input());assert.ok(!w.swimming&&car.contact(w.x,w.y).d>25);
+});
+
+test('buggy impacts scale with speed and falling palms damage nearby trees',()=>{
+  for(const speed of [20,65,150]){
+    const w=new World(false),car=w.buggy,k=input();
+    Object.assign(car,{x:0,y:-50,vx:speed,vy:0,yaw:0,driving:true});
+    w.x=0;w.y=-50;
+    const [tree,next]=w.objects.filter(o=>o.kind==='palm');
+    Object.assign(tree,{x:46,y:-50,scale:1,r:7});
+    Object.assign(next,{x:108,y:-50});
+    w.objects=[tree,next];w.crabs=[];w.chairs=[];w.balls=[];
+    w.step(k);
+    if(speed===20)assert.equal(tree.hp,5);
+    if(speed===65)assert.ok(tree.hp>0&&tree.hp<5);
+    if(speed===150){
+      assert.ok(tree.fall&&car.vx>0&&car.vx<speed);
+      assert.equal(next.hp,5);
+      car.vx=car.vy=0;
+      for(let i=0;i<120;i++)w.step(k);
+      assert.equal(tree.kind,'stump');
+      assert.ok(next.hp<5);
+    }
+  }
+});
+
+test('touch steering needs gas, brake overrides gas, reverse starts near rest',()=>{
+  const w=new World(false),car=w.buggy,k=input();
+  w.objects=[];w.chairs=[];w.crabs=[];w.balls=[];
+  Object.assign(car,{x:0,y:-200,yaw:0,driving:true});
+  const run=n=>{for(let i=0;i<n;i++)w.step(k)};
+  k.stick=true;k.y=-1;run(30);
+  assert.ok(car.steer<0&&car.speed===0);
+  k.gas=true;run(45);
+  assert.ok(car.yaw<0&&car.speed>50);
+  k.stick=false;k.y=0;run(12);
+  assert.ok(car.speed>70);
+  k.brake=true;run(90);
+  assert.ok(car.speed<1);
+  k.brake=false;k.stick=true;k.x=-Math.cos(car.yaw);k.y=-Math.sin(car.yaw)*.7;
+  run(24);
+  assert.ok(car.vx*Math.cos(car.yaw)+car.vy*Math.sin(car.yaw)<-10);
+});
+
+test('starting buggy has a clear drive to the coastal road and both lanes stay open',()=>{
+  const w=new World(false),car=w.buggy,k=input();
+  w.y=-20;assert.ok(car.toggle(w));
+  k.gas=true;
+  for(let i=0;i<410;i++)w.step(k);
+  assert.ok(car.y<-460&&car.y>-550&&car.speed>190);
+  for(const p of w.objects){
+    if(p.r&&Math.abs(p.x)<4800)
+      assert.ok(Math.abs(p.y-road(p.x))>56+p.r);
+  }
+  for(const sign of [-1,1]){
+    car.x=sign*4600;car.y=road(car.x);car.yaw=sign>0?0:Math.PI;
+    car.vx=car.vy=0;
+    for(let i=0;i<90;i++)w.step(k);
+    assert.ok(sign*car.x>4650);
+  }
 });

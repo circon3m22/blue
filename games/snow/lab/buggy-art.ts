@@ -1,3 +1,4 @@
+import {asphalt} from './coast';
 import {abs,clamp,cos,DEPTH,floor,max,min,round,sin,sqrt,TAU} from './math';
 import type {Buggy} from './buggy';
 import type {Batch} from './batch';
@@ -12,7 +13,7 @@ const paint=(color:number,light=1)=>0xff000000|min(255,round((color&255)*light))
 
 // Orthographic mesh rendered straight into a single pixel-art atlas slot.
 // The depth buffer resolves intersections between frame, wheels and driver.
-// Only a moving car needs a new tile; there are no precomputed view angles.
+// Only a moving car needs a new tile; the chassis rotates continuously.
 export class BuggyArt{
   private image=new ImageData(size,size);
   private pixels=new Uint32Array(this.image.data.buffer);
@@ -92,30 +93,31 @@ export class BuggyArt{
       }
     }
   }
+  private sheet?:Uint32Array;
+  constructor(){
+    const source=document.getElementById('driver-views')!;
+    const img=new Image();
+    img.onload=()=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=img.width;canvas.height=img.height;
+      const ctx=canvas.getContext('2d')!;
+      ctx.drawImage(img,0,0);
+      this.sheet=new Uint32Array(ctx.getImageData(0,0,img.width,img.height).data.buffer);
+      this.last='';
+    };
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(source));
+  }
   private driver(){
-    const b=this.block.bind(this);
-    const fur=0xc37a43,ear=0x7d432b,oat=0xe9bc84;
-    const nod=3+this.car.pitch*11;
-    b(-4,0,17,13,16,15,fur);b(2,0,18,3,10,12,oat);
-    for(const sign of [-1,1]){
-      this.rod(this.point(-3,sign*6,27),this.point(7,sign*5,25),2,fur);
-      b(7,sign*5,23,4,4,4,white);
-    }
-    const head=(x:number,y:number,z:number,w:number,d:number,h:number,col:number)=>b(x-3,y,z+nod,w,d,h,col);
-    head(0,0,29,17,19,15,ear);
-    head(0,0,30,19,21,13,fur);
-    head(0,0,42,16,17,3,0xe29b54);head(3,0,45,7,10,1,0xe9a563);
-    head(7,0,32,8,18,10,fur);
-    head(10,0,30,6,14,6,oat);head(13,0,31,5,10,5,white);
-    head(15,0,35,3,5,3,0x38212a);
-    for(const s of [-1,1]){
-      head(-1,7*s,43,6,7,5,ear);head(-1,8*s,48,5,5,4,ear);
-      head(-1,9*s,52,3,3,2,ear);head(-2,8*s,44,5,5,7,fur);
-      head(2.1,7*s,44,1,4,4,oat);head(2,8*s,48,1,2,2,oat);
-      head(5,10*s,32,8,2,4,oat);head(7,10*s,34,6,2,3,white);
-      head(8,10*s,37,3,2,3,ink);head(9,11*s,39,1,1,1,white);
-      head(7,10*s,41,4,2,1,oat);head(11,6*s,36,2,3,4,ink);head(12,6*s,38,1,1,2,white);
-      head(11,6*s,40,1,4,1,white);head(9,8*s,31,5,4,4,white);
+    if(!this.sheet)return;
+    const frame=round(this.car.yaw*8/TAU)&7;
+    const origin=this.point(-3,0,10);
+    for(let j=0;j<48;j++)for(let i=0;i<40;i++){
+      const pixel=this.sheet[j*320+frame*40+i];
+      if(!(pixel>>>24))continue;
+      const k=round(origin.x)+i-20+(round(origin.y)+j-48)*size;
+      const z=origin.z+(48-j)*DEPTH/.95;
+      if(z<this.depth[k])continue;
+      this.pixels[k]=pixel;this.depth[k]=z;
     }
   }
   private model(){
@@ -188,9 +190,11 @@ export class BuggyArt{
 
 export function tyreMarks(c:Ctx,car:Buggy){
   for(const p of car.tracks){
+    if(asphalt(p.x,p.y)&&p.slip<.28)continue;
     c.globalAlpha=clamp(1-p.age/9)*(.28+p.slip*.32);
     c.save();c.translate(round(p.x),round(p.y));c.scale(1,DEPTH);c.rotate(p.yaw);
-    box(c,'#986446',-3,-4,6,8);box(c,'#663c38',-1,-3,2,6);
+    if(asphalt(p.x,p.y))box(c,'#252434',-3,-4,6,8);
+    else{box(c,'#986446',-3,-4,6,8);box(c,'#663c38',-1,-3,2,6)}
     c.restore();
   }
   c.globalAlpha=1;

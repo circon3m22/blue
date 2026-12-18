@@ -220,6 +220,7 @@ function small(c:Ctx,kind:PropKind,k:number){
 
 }
 export function art(a:Atlas,winter:boolean){
+  if(!winter)for(const k of [4,5])a.add('palm'+k,114,124,57,111,c=>coastalTree(c,k));
   const kinds:PropKind[]=winter?[]:['stone','green','palm','parasol','towel','cooler','board'];
   if(!winter)for(let i=4;i<12;i++)a.add('green'+i,66,54,33,42,c=>bush(c,i));
   for(let k=0;k<4;k++){
@@ -253,4 +254,41 @@ export function art(a:Atlas,winter:boolean){
     }
     oval(c,'#fff',2,-3,2,2);box(c,'#fff',-4,-5,3,2);
   });
+}
+
+// Umbrella pines and narrow cypresses share the beach tree fall rig.
+function coastalTree(c:Ctx,k:number){
+  const pine=k===4,R=rng(881+k);
+  for(let y=0;y<76;y++){
+    const x=round(2*sin(y*.096)),r=round(2+2*(1-y/76)+max(0,5-y)*.68);
+    box(c,'#493338',x-r,-y,2*r+1);
+    box(c,'#85513a',x-r+1,-y,r+2);
+    box(c,R()<.37?'#b77746':'#e7af65',x-r+1,-y,2);
+  }
+  const palette=pine?['#173e38','#1c5941','#287342','#489344','#7fb73a','#c3d751']:
+    ['#173d40','#175046','#23664a','#29835a','#52a44e','#a2cc53'];
+  const tuft=(x:number,y:number,r:number)=>{
+    oval(c,palette[0],x,y,r,r*.65);
+    for(let i=0;i<42;i++){
+      const dx=(R()-.5)*r*1.94,dy=(R()-.5)*r*1.17;
+      if(dx*dx+dy*dy*2>r*r)continue;
+      const shade=clamp(floor(2.5-dy/r*3-dx/r+R()*2),1,5);
+      oval(c,palette[shade-1],x+dx,y+dy,2+R()*3,2);
+      box(c,palette[shade],x+dx-2,y+dy-2,2+R()*2,1);
+    }
+  };
+  if(pine){
+    for(const x of [-30,23,-15,33,6]){
+      line(c,'#573538',0,-32,x*.56,-47,4);
+      line(c,'#895138',x*.56,-47,x,-62,3);
+      line(c,'#d29657',0,-33,x*.56,-48,1);
+    }
+    for(let i=0;i<16;i++){
+      const x=sin(i*2.39)*32;
+      tuft(x,-60-i*1.72+abs(x)*.32,11+R()*8);
+    }
+  }else for(let i=0;i<26;i++){
+    const r=13-i*.43;
+    tuft(sin(i*2.4)*r*.58,-22-i*3,r);
+  }
 }

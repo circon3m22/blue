@@ -1,3 +1,4 @@
+import {limit,cliff,asphalt} from './coast';
 import {abs,clamp,cos,DEPTH,hypot,max,mix,noise,sin,TAU} from './math';
 import {depth,shore} from './tide';
 import type {World,Input} from './world';
@@ -11,7 +12,7 @@ const bump=(x:number,y:number)=>3*(noise(x*.047,y*.056)-.5)+1.2*(noise(x*.13,y*.
 // The chassis uses unprojected beach units. Only ground coordinates are
 // foreshortened. Wheel travel and grip are sampled at the four contact points.
 export class Buggy{
-  x=13;y=-52;yaw=.54;
+  x=13;y=-52;yaw=-Math.PI/2;
   vx=0;vy=0;turn=0;steer=0;
   heave=0;pitch=0;bank=0;
   spring=0;pitchRate=0;bankRate=0;
@@ -19,6 +20,7 @@ export class Buggy{
   wheels=[wheel(-24,-21),wheel(-24,21),wheel(24,-21),wheel(24,21)];
   tracks:Track[]=[];
   private trail=0;
+  private reversing=false;
   private impact=0;
   nearby(w:World){
     return !w.swimming&&!w.revive&&!w.jump&&!w.roll&&hypot(this.x-w.x,(this.y-w.y)/DEPTH)<57;
@@ -33,7 +35,7 @@ export class Buggy{
       for(const offset of [1.57,-1.57,2.1,-2.1,1,-1,0,Math.PI]){
         const d=abs(cos(offset))>.7?52:39;
         const x=this.x+cos(this.yaw+offset)*d,y=this.y+sin(this.yaw+offset)*d*DEPTH;
-        if(abs(x)>920||abs(y)>480||depth(x,y,w.time)>12||
+        if(abs(x)>limit||y<cliff(x)+10||y>480||depth(x,y,w.time)>12||
           w.objects.some(o=>o.r&&hypot(o.x-x,(o.y-y)/DEPTH)<o.r+7)||
           w.chairs.some(o=>!o.broken&&abs(o.x-x)<15&&abs(o.y-y)<20))continue;
         w.x=x;w.y=y;w.angle=this.yaw+offset;
@@ -41,7 +43,7 @@ export class Buggy{
       }
       if(this.driving)return false;
       this.steer=this.turn=this.vx=this.vy=this.speed=0;
-      this.bank=this.pitch=this.heave=0;this.brake=false;
+      this.bank=this.pitch=this.heave=0;this.brake=this.reversing=false;
       for(const q of this.wheels)q.z=0;
     }
     w.vx=w.vy=0;w.emit('tool',this.x,this.y,.51,.76);
@@ -67,23 +69,29 @@ export class Buggy{
       return;
     }
     let gas=-k.y,steering=k.x;
-    if(k.stick){
-      const angle=wrap(Math.atan2(k.y/DEPTH,k.x)-this.yaw);
-      const reverse=abs(angle)>2.35;
-      steering=clamp((reverse?wrap(Math.PI-angle):angle)*1.8,-1,1);
-      gas=hypot(k.x,k.y)*(reverse?-.78:1);
-    }
+    // A centred stick keeps the wheels straight. Select reverse only
+    // near rest so a sharp turn at speed cannot flip the transmission.
+    if(k.stick||k.gas){
+      const directed=k.stick&&hypot(k.x,k.y)>.16;
+      const angle=directed?wrap(Math.atan2(k.y/DEPTH,k.x)-this.yaw):0;
+      if(!k.gas||k.brake)this.reversing=false;
+      else if(this.speed<9&&abs(angle)>2.48)this.reversing=true;
+      else if(directed&&abs(angle)<1.36)this.reversing=false;
+      steering=directed?clamp((this.reversing?wrap(Math.PI-angle):angle)*1.8,-1,1):0;
+      gas=k.gas?(this.reversing?-.78:1):0;
+    }else this.reversing=false;
     this.brake=k.brake;
     this.steer=mix(this.steer,steering*.62,dt*11);
+    const paved=asphalt(this.x,this.y);
     const wet=clamp(depth(this.x,this.y,w.time)/13);
     const c=cos(this.yaw),s=sin(this.yaw);
     const velocity=c*this.vx+s*this.vy;
     const slip=-s*this.vx+c*this.vy;
-    const power=gas*(gas*velocity<0?415:gas<0?178:322);
+    const power=gas*(gas*velocity<0?415:gas<0?178:paved?445:322);
     const resistance=this.brake?7:abs(gas)<.05?2.45:.66;
     const ax=(this.brake?0:power)-velocity*(resistance+wet*3+.0038*abs(velocity));
     const forward=velocity+ax*dt;
-    const lateral=slip*Math.exp(-dt*(this.brake?2.3:8.4-3*wet));
+    const lateral=slip*Math.exp(-dt*(this.brake?8:paved?12:8.4-3*wet));
     const yawTarget=forward*Math.tan(this.steer)/48;
     this.turn=mix(this.turn,clamp(yawTarget,-2.8,2.8),dt*8);
     this.yaw=wrap(this.yaw+this.turn*dt);
@@ -101,8 +109,10 @@ export class Buggy{
         w.emit('choppy',this.x,this.y,.65,.59);w.shakeCam=1.6;
       }
     };
-    if(abs(this.x)>891)hit(Math.sign(this.x),0,abs(this.x)-891);
-    if(abs(this.y)>450)hit(0,Math.sign(this.y),abs(this.y)-450);
+    if(abs(this.x)>limit-29)hit(Math.sign(this.x),0,abs(this.x)-limit+29);
+    if(this.y>450)hit(0,1,this.y-450);
+    const rim=cliff(this.x)+25;
+    if(this.y<rim)hit(0,-1,(rim-this.y)/DEPTH);
     // The foreshore is drivable. Push back along the local beach normal.
     const water=this.y-shore(this.x);
     if(water>24){
@@ -115,7 +125,26 @@ export class Buggy{
       if(o.kind==='green'){
         if(d<29){o.bend=mix(o.bend,nx,dt*16);o.compression=mix(o.compression,.96,dt*18)}
         else o.compression*=1-7*dt;
-      }else if(o.r&&!o.fall&&d<o.r+19)hit(nx,ny,o.r+19-d);
+      }else if(o.r&&!o.fall&&d<o.r+19){
+        const normal=this.vx*nx+this.vy*ny;
+        if((o.kind==='palm'||o.kind==='fir')&&normal>38){
+          // Damage comes from closing speed, never from holding the throttle
+          // while stationary or scraping along the side of the trunk.
+          const impact=normal*normal/(1840*o.scale);
+          const power=clamp(Math.round(impact),1,12);
+          const side=abs(nx)>.15?nx:this.vx||1;
+          w.damage(o,power,side);
+          w.emit('cracky',o.x,o.y,.84,.64);
+          this.spring+=normal*.24;this.turn-=.3*(c*ny-s*nx);
+          if(o.fall){
+            this.vx*=.63;this.vy*=.63;
+            w.shakeCam=2.7;
+            w.burst(o.x,o.y,16,'chip',17,110);
+            continue;
+          }
+        }
+        hit(nx,ny,o.r+19-d);
+      }
     }
     for(const ball of w.balls){
       const {d,nx,ny}=this.contact(ball.x,ball.y);
@@ -142,14 +171,14 @@ export class Buggy{
     for(const q of this.wheels){
       const x=this.x+c*q.f-s*q.s,y=this.y+(s*q.f+c*q.s)*DEPTH;
       q.spin=(q.spin+dt*(forward-this.turn*q.s)/11)%TAU;
-      q.z=bump(x,y);
+      q.z=bump(x,y)*(paved?.16:1);
       h+=q.z*.25;pitch+=q.z*.25/q.f;roll+=q.z*.25/q.s;
       if(!track||q.f>0)continue;
       const spray=depth(x,y,w.time)>1;
       if(spray){w.ripples.impulse(x,y,3);w.burst(x,y,2,'spray',5,74)}
       else{
         this.tracks.push({x,y,age:0,yaw:this.yaw,slip:clamp(abs(slip)/40)});
-        if(this.speed>64)w.burst(x,y,1,'sand',2,27+abs(slip)*.4);
+        if(!paved&&this.speed>64)w.burst(x,y,1,'sand',2,27+abs(slip)*.4);
       }
     }
     this.spring+=((h-this.heave)*177-this.spring*17)*dt;
@@ -157,6 +186,6 @@ export class Buggy{
     this.bankRate+=((roll+clamp(velocity*this.turn*.00028,-.11,.11)-this.bank)*142-this.bankRate*15)*dt;
     this.heave+=this.spring*dt;this.pitch+=this.pitchRate*dt;this.bank+=this.bankRate*dt;
     w.x=this.x;w.y=this.y;w.vx=this.vx;w.vy=this.vy;w.angle=this.yaw;
-    if(w.ticks%3===0)w.ripples.step(w.x,w.y,w.time);
+    if(w.ticks%3===0&&this.y>shore(this.x)-150)w.ripples.step(w.x,w.y,w.time);
   }
 }

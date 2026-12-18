@@ -1,6 +1,6 @@
 import {createRoot} from 'react-dom/client';
 import {useLayoutEffect,useRef,useState} from 'react';
-import {Actor} from './actor';
+import {Actor,DriverSheet} from './actor';
 import {Scene} from './scene';
 import {World} from './world';
 import {AudioScene} from './sound';
@@ -72,7 +72,7 @@ function App(){
  useLayoutEffect(()=>{command.current=boot(setPaused)},[]);
  const resume=()=>command.current('pause');
  return <>
- <div id="world"><canvas id="base"/><canvas id="props"/><Actor/><canvas id="front"/></div>
+ <DriverSheet/><div id="world"><canvas id="base"/><canvas id="props"/><Actor/><canvas id="front"/></div>
  <HUD/>
  {paused&&<GameModal className="game-overlay" label="Пауза" onDismiss={resume} hideFrameRate>
    <PausePanel onResume={resume} onRestart={()=>command.current('reset')}/>

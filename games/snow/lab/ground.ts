@@ -1,3 +1,4 @@
+import {road,width,cliff,paving,offshore} from './coast';
 import {abs,clamp,cos,floor,hash,max,min,mix,noise,round,sin} from './math';
 import {sea,shore,wake} from './tide';
 import type {World} from './world';
@@ -6,21 +7,25 @@ const tileSize=128;
 function tile(a:number,b:number){
   const pixels=new Uint32Array(tileSize**2);
   for(let i=0;i<tileSize;i++){
-    const x=a+i,edge=shore(x);
+    const x=a+i,edge=shore(x),center=road(x),r=width(x),lip=cliff(x);
     for(let j=0;j<tileSize;j++){
       const y=b+j,grain=hash(x,y),n=noise(x/9,y/5),m=noise(x/27,y/18);
-      let r,g,blue;
+      if(y<-185+40*(m-.5)+13*n){
+        pixels[j*tileSize+i]=paving(x,y,y-center,r,lip,grain,n,m);
+        continue;
+      }
+      let red,g,blue;
       const dist=edge-y;
       const choppy=dist+(n-.5)*8+6*m;
       const dune=noise(x*.026-y*.012,y*.09)*.3+n*.12+m*.58;
       const level=round((dune-.5)*7)*4;
       const high=choppy>41?1:choppy>33?.77:choppy>29?.55:choppy>23?.32:0;
       const v=level+(grain-.5)*6+(grain<.018?-19:grain>.93?10:0);
-      r=mix(225,255,high)+v*.52;g=mix(198,246,high)+v;blue=mix(151,215,high)+v*1.35;
-      if(choppy<16){r=208+v;g=187+v;blue=148+v}
-      if(choppy<9&&n>.46){r=208+v;g=199+v;blue=165+v}
-      if(choppy<23&&grain>.974){r=255;g=253;blue=228}
-      pixels[j*tileSize+i]=0xff000000|clamp(blue,0,255)<<16|clamp(g,0,255)<<8|clamp(r,0,255);
+      red=mix(225,255,high)+v*.52;g=mix(198,246,high)+v;blue=mix(151,215,high)+v*1.35;
+      if(choppy<16){red=208+v;g=187+v;blue=148+v}
+      if(choppy<9&&n>.46){red=208+v;g=199+v;blue=165+v}
+      if(choppy<23&&grain>.974){red=255;g=253;blue=228}
+      pixels[j*tileSize+i]=0xff000000|clamp(blue,0,255)<<16|clamp(g,0,255)<<8|clamp(red,0,255);
     }
   }
   return pixels;
@@ -43,7 +48,7 @@ export function line(c:Ctx,col:string,x:number,y:number,xx:number,yy:number,w=1)
   for(let i=0;i<=steps;i++)c.fillRect(round(mix(x,xx,i/steps)),round(mix(y,yy,i/steps)),w,w);
 }
 function scatter(c:Ctx,x:number,y:number,a:number){
-  if(y>shore(x)-16)return;
+  if(y<-165||y>shore(x)-16)return;
   const stain=y>shore(x)-31?'#ba8d5a99':'#d9ae78a0';
   if(a<.055){
     // A five-point star, with a row of ossicles on each ray.
@@ -77,6 +82,7 @@ export class Ground {
       let p=this.tiles.get(key);
       if(!p){
         p=tile(col*tileSize,row*tileSize);
+        if(this.tiles.size>=160)this.tiles.delete(this.tiles.keys().next().value!);
         this.tiles.set(key,p);
       }
       const dx=col*tileSize-x,dy=row*tileSize-y;
@@ -85,6 +91,7 @@ export class Ground {
         out.set(p.subarray(j*tileSize+lo,j*tileSize+hi),(dy+j)*W+dx+lo);
     }
     sea(out,W,H,x,y,w.time,w.ripples);
+    offshore(out,W,H,x,y,w.time);
     for(const splash of w.bursts.splashes)wake(out,W,H,x,y,w.time,splash);
     w.reef.breaks(out,W,H,x,y,w.time);
     c.putImageData(this.data,0,0);

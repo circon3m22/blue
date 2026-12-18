@@ -1,3 +1,4 @@
+import {road,cliff,limit,approach,asphalt,end} from './coast';
 import {Buggy} from './buggy';
 import {beachCrabs,type Crab} from './crabs';
 import {rollDuration,rollSpeed} from './roll';
@@ -24,10 +25,10 @@ const styles={
 type Shot=XY & {gun:Gun;tx:number;ty:number;life:number;angle:number;z:number};
 type Ball=XY & {vx:number;vy:number;z:number;vz:number;spin:number};
 export type Sound=(id:string,x:number,y:number,volume:number,rate?:number)=>void;
-export const input=()=>({x:0,y:0,stick:false,brake:false,sprint:false,jump:false,roll:false,punch:false,fire:false,toss:null as XY|null,release:false,aim:null as number|null,focus:false});
+export const input=()=>({x:0,y:0,stick:false,gas:false,brake:false,sprint:false,jump:false,roll:false,punch:false,fire:false,toss:null as XY|null,release:false,aim:null as number|null,focus:false});
 export type Input=ReturnType<typeof input>;
 const dt=1/120;
-export const MAX_X=920,MAX_Y=480;
+export const MAX_X=limit,MAX_Y=480;
 export class World{
   buggy?:Buggy;
   bursts=new Bursts();
@@ -105,6 +106,27 @@ export class World{
           if(yy<shore(xx)-20)add('green',xx-9,yy+3,0,.47+R());
         }
       }
+      // Keep the original beach seed intact. Open a winding track from the buggy.
+      this.objects=this.objects.filter(o=>o.y>road(o.x)+106&&
+        !(o.y<-99&&abs(o.x-approach(o.y))<45));
+      for(let x=-limit-200;x<limit+200;x+=24+R()*38){
+        const y=cliff(x);
+        add('stone',x,y+8,8,.64+R()*.93);
+        if(R()<.46)add('stone',x+13,y-22-R()*60,8,.55+R()*1.35);
+        if(R()<.65)add('green',x+9,y+19,0,.52+R()*.5);
+        if(R()<.21&&abs(x)<end-130)add('palm',x,y+14,6,.58+R()*.29,4+floor(R()*2));
+      }
+      for(let x=-limit-140;x<limit+140;x+=53+R()*72){
+        const y=road(x)+117+R()*37;
+        if(abs(x)<90)continue;
+        if(R()<.42)palm(x,y,.76+R()*.44,floor(R()*4));
+        else add('palm',x,y,7,.79+R()*.47,4+floor(R()*2));
+        for(let j=0;j<3;j++)add('green',x+R()*66-33,y+R()*22-14,0,.65+R()*.78);
+        if(abs(x)>1030){
+          palm(x,shore(x)-110-R()*115,.8+R()*.47,floor(R()*4));
+          add('stone',x+23,shore(x)-R()*290,9,1+R());
+        }
+      }
     }
     this.reef=new Reef(this.objects.filter(p=>!winter&&p.kind==="stone"));
     this.ripples=new Ripples(this.reef);
@@ -113,11 +135,12 @@ export class World{
   burst(x:number,y:number,z:number,kind:string,count:number,force:number){
     for(let i=0;i<count;i++){
       const a=this.random()*TAU,v=(.25+this.random()*.75)*force;
-      this.particles.push({kind,x,y,z,vx:cos(a)*v*.78,vy:sin(a)*v*.51,vz:v,life:.36+this.random()*.52,age:0,seed:this.random()});
+      this.particles.push({kind,x,y,z,vx:cos(a)*v*.78,vy:sin(a)*v*.51,vz:v,life:kind==='chip'?1.5+this.random()*1.8:.36+this.random()*.52,age:0,seed:this.random()});
     }
   }
   print(x:number,y:number,size:number){
     if(this.winter){this.onSnow?.(x,y,size);return}
+    if(asphalt(x,y))return;
     const deep=this.wet;
     this.prints.push({x,y,angle:Math.atan2(this.moveY,this.moveX),size,life:38,deep});
     if(this.prints.length>650)this.prints.shift();
@@ -251,6 +274,24 @@ export class World{
         this.burst(p.x+p.fallDir*height*.55,p.y,height*.6,palm?'leaf':'powder',20,52);
       }
       if(p.fall<1)continue;
+      // Resolve the swept trunk against neighbouring objects before it
+      // breaks into splinters. Damage decreases towards the hinge.
+      const end=p.x+p.fallDir*height;
+      const load=(q:XY)=>{
+        const along=clamp((q.x-p.x)/(end-p.x));
+        const dist=hypot(q.x-mix(p.x,end,along),(q.y-p.y)/DEPTH);
+        return (1-clamp(dist/(10+along*14)))*along;
+      };
+      for(const q of this.objects){
+        if(q===p||q.fall)continue;
+        const k=load(q);if(!k)continue;
+        if(q.kind==='green'){q.compression=1;q.speed+=p.fallDir*15;this.burst(q.x,q.y,5,'leaf',9,52)}
+        if(q.kind==='palm'||q.kind==='fir')this.damage(q,Math.ceil(k*5),p.fallDir);
+      }
+      for(const chair of this.chairs){
+        const k=load(chair);
+        if(k&&!chair.broken)chair.hit(this,chair.x,chair.y,p.fallDir,0,120+k*185);
+      }
       const steps=Math.ceil(height/13);
       for(let j=1;j<=steps;j++){
         const x=p.x+p.fallDir*j*height/steps;
@@ -288,7 +329,7 @@ export class World{
     }
     const current=this.water>3&&!this.jump?(-6+11*cos(t*1.6+ox*.012))*ease(3,14,this.water):0;
     this.x=clamp(ox+dt*(this.vx+current*.26),-MAX_X,MAX_X);
-    this.y=clamp(oy+dt*(this.vy*DEPTH+current),-MAX_Y,MAX_Y);
+    this.y=clamp(oy+dt*(this.vy*DEPTH+current),cliff(this.x)+9,MAX_Y);
     for(const chair of this.chairs){
       if(this.z<14&&!chair.broken)this.collide(chair.x,chair.y,8,10,21);
       chair.update(this,dt);
@@ -428,7 +469,14 @@ export class World{
       const f=this.particles[i];
       f.age+=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vz-=dt*(f.kind==='powder'?139:240);f.z+=f.vz*dt;
       if(f.kind==='powder')f.vx+=(this.wind*24-f.vx)*dt*3;
-      if(f.z<=0&&f.kind==='chip'&&f.vz<-35){f.z=.1;f.vz*=-.34;f.vx*=.64;f.vy*=.64}
+      if(f.z<=0&&f.kind==='chip'){
+        f.z=.1;
+        if(!this.winter&&depth(f.x,f.y,t)>1){
+          if(f.vz<-35)this.ripples.impulse(f.x,f.y,.75);
+          f.vx=this.wind*4;f.vy=-3;f.vz=0;
+        }else if(f.vz<-35){f.vz*=-.34;f.vx*=.64;f.vy*=.64}
+        else f.vx=f.vy=f.vz=0;
+      }
       if(f.age>=f.life||f.z<=0)this.particles.splice(i,1);
     }
     if(this.ticks%12===0)this.prints=this.prints.filter(f=>(f.life-=.1)>0&&(this.winter||depth(f.x,f.y,t)<.38));

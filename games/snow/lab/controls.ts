@@ -11,6 +11,7 @@ export class Controls {
   private pointer:{x:number;y:number}|null=null;
   private stickX=0;private stickY=0;
   private touchFire=false;
+  private brakeId=-1;
   private pointerDown=false;
   private gesture:{x:number;y:number}|null=null;
   private tossing=false;
@@ -104,7 +105,7 @@ export class Controls {
   }
   clear(){
     clearTimeout(this.hold);this.closePicker(false);
-    this.keys.clear();this.pointerDown=this.focus=this.touchFire=this.touchMove=this.aimOn=false;
+    this.brakeId=-1;this.keys.clear();this.pointerDown=this.focus=this.touchFire=this.touchMove=this.aimOn=false;
     this.scene.world.bursts.cancel();
     this.tossing=this.release=false;this.gesture=null;this.stickX=this.stickY=0;this.value=input();
     for(const node of document.querySelectorAll<HTMLElement>('.pad'))node.style.removeProperty('--stick');
@@ -206,11 +207,22 @@ export class Controls {
     };
     bind('roll',()=>this.value.roll=true);
     bind('jump',()=>this.value.jump=true);
+    const brake=document.getElementById('brake');
+    if(brake){
+      brake.addEventListener('pointerdown',e=>{
+        if(!this.enabled()||!scene.world.buggy?.driving||this.brakeId>=0)return;
+        e.preventDefault();brake.setPointerCapture(e.pointerId);this.brakeId=e.pointerId;
+      },options);
+      const release=(e:PointerEvent)=>{if(this.brakeId===e.pointerId)this.brakeId=-1};
+      brake.addEventListener('pointerup',release,options);
+      brake.addEventListener('pointercancel',release,options);
+      brake.addEventListener('lostpointercapture',release,options);
+    }
     let fireId=-1;
     this.fire.addEventListener('pointerdown',e=>{
       if(!this.enabled()||this.choosing||fireId>=0)return;
       e.preventDefault();this.fire.setPointerCapture(e.pointerId);
-      fireId=e.pointerId;this.touchFire=this.value.fire=true;this.aimOn=false;
+      fireId=e.pointerId;this.touchFire=true;this.value.fire=!scene.world.buggy?.driving;this.aimOn=false;
     },options);
     const stopFire=(e:PointerEvent)=>{
       if(fireId===e.pointerId){fireId=-1;this.touchFire=false}
@@ -287,10 +299,11 @@ export class Controls {
     k.x=has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+this.stickX;
     k.y=has('KeyS','ArrowDown')-has('KeyW','ArrowUp')+this.stickY;
     k.sprint=!!has('ShiftLeft','ShiftRight')||hypot(this.stickX,this.stickY)>.82;
-    k.fire=!this.choosing&&(k.fire||this.pointerDown||this.touchFire||this.keys.has('KeyJ'));
+    k.fire=!this.scene.world.buggy?.driving&&!this.choosing&&(k.fire||this.pointerDown||this.touchFire||this.keys.has('KeyJ'));
     k.focus=this.focus;
     const {W,H,left,top,world:w}=this.scene;
-    k.stick=this.touchMove;k.brake=this.keys.has('Space')||this.touchFire;
+    k.stick=this.touchMove;k.gas=this.touchFire&&!!w.buggy?.driving;
+    k.brake=this.keys.has('Space')||this.brakeId>=0;
     if(w.buggy){
       const driving=w.buggy.driving;
       const ride=document.getElementById('ride')!;
@@ -299,13 +312,13 @@ export class Controls {
       if(this.hud.dataset.driving!==String(driving)){
         this.hud.dataset.driving=String(driving);
         ride.querySelector('span')!.textContent=driving?'Выйти':'Сесть в багги';
-        this.fire.setAttribute('aria-label',driving?'Тормоз':w.paw?'Ударить':'Стрелять');
+        this.fire.setAttribute('aria-label',driving?'Газ':w.paw?'Ударить':'Стрелять');
       }
     }
     const slot=w.paw?'paw':w.gun;
     if(this.hud.dataset.slot!==slot){
       this.hud.dataset.slot=slot;
-      this.fire.setAttribute('aria-label',w.paw?'Ударить':'Стрелять');
+      this.fire.setAttribute('aria-label',w.buggy?.driving?'Газ':w.paw?'Ударить':'Стрелять');
     }
     if(this.hud.dataset.payload!==w.bursts.payload)this.hud.dataset.payload=w.bursts.payload;
     k.aim=null;

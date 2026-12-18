@@ -181,3 +181,25 @@ export class Puppet{
     svg.style.setProperty('--snow-coat',w.coat.toFixed(2));
   }
 }
+
+// Use exactly the walking character's artwork. The renderer samples this
+// sheet once and places one of eight flat sprites behind the near cage bars.
+export function DriverSheet(){
+  const {Head,Torso,Hand}=snowKnopikArtwork;
+  const views=['side','front-diagonal','front','front-diagonal','side','back-diagonal','back','back-diagonal'] as const;
+  return <div hidden><svg id="driver-views" width="320" height="48" shapeRendering="crispEdges">
+    {views.map((direction,i)=><g key={i} transform={`translate(${20+i*40} 48) scale(${i>=3&&i<=5?-.29:.29} .29)`}>
+      <Torso direction={direction}/>
+      {!direction.startsWith('back')&&[1,-1].map(side=>{
+        const profile=direction==='side',front=direction==='front';
+        if(profile&&side<0)return null;
+        const x=profile?32:front?side*20:20+side*15;
+        return <g key={side}>
+          <path d={`M${profile?0:side*19} -54L${x} -47`} stroke="#a55c34" strokeWidth="15"/>
+          <g transform={`translate(${x} -47)`}><Hand direction={direction} side={side>0?'near':'far'}/></g>
+        </g>;
+      })}
+      <Head direction={direction}/>
+    </g>)}
+  </svg></div>;
+}

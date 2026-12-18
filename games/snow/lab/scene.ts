@@ -30,9 +30,11 @@ export class Scene{
     this.world=w;this.ground.tiles.clear();this.batch.reset();art(this.batch.atlas,w.winter);if(w.winter){firArt(this.batch.atlas)}else crabArt(this.batch.atlas);
     this.camX=w.x;this.camY=w.y;
   }
+  private driving=false;
   resize(){
+    this.driving=!!this.world.buggy?.driving;
     const width=this.root.clientWidth,height=this.root.clientHeight;
-    this.scale=clamp(min(width/390,height/288),1.85,4);
+    this.scale=clamp(min(width/390,height/288),1.85,4)*(this.driving?.78:1);
     this.W=round(width/this.scale);this.H=round(height/this.scale);
     for(const canvas of this.root.querySelectorAll('canvas')){canvas.width=this.W;canvas.height=this.H}
     this.front.imageSmoothingEnabled=false;
@@ -64,7 +66,7 @@ export class Scene{
       const size=clamp(1-p.hp/p.strength);
       b.draw(s.get('notch')!,x,y-8*scale,scale*(.48+size),1,0,1,front);
     }
-    if(kind==='palm'){
+    if(kind==='palm'&&k<4){
       const dx=(k%2?27:-27)*scale,dy=-(64+k*6)*scale;
       const xx=x+dx*cos(turn)-dy*sin(turn),yy=y+dx*sin(turn)+dy*cos(turn);
       for(let j=0;j<12;j++){
@@ -98,6 +100,7 @@ export class Scene{
     }
   }
   paint(dt:number,view?:{x:number;y:number;w:number;h:number},snow?:SnowSurface){
+    if(!view&&this.driving!==!!this.world.buggy?.driving)this.resize();
     if(view){
       const width=round(view.w/2),height=round(view.h/2);
       if(this.W!==width||this.H!==height){
@@ -132,9 +135,9 @@ export class Scene{
         oval(c,shade,px,py,22*s,6*s);
       }else if(kind==='palm'){
         const side=p.variant%2?1:-1;
-        const xx=px+(kind==='palm'?side*22+27:32)*s,yy=py+22*s;
+        const xx=px+(p.variant<4?side*22+27:32)*s,yy=py+22*s;
         line(c,shade,px-2,py,xx-2,yy-2,5);
-        if(kind==='palm'){
+        if(p.variant<4){
           for(let n=0;n<11;n++){
             const angle=n*2.4;
             const len=round(s*32);
