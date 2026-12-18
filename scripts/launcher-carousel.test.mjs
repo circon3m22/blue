@@ -56,3 +56,41 @@ test('arrow controls retain focus until disabled at the first or last item',()=>
   assert.equal(x.prev.disabled,true);
   assert.equal(x.document.activeElement,x.tiles[0]);
 });
+
+test('wallpapers stay visible until decoded and stale selections cannot replace them',async()=>{
+  const layer=()=>({
+    dataset:{},style:{setProperty(){},removeProperty(){}},getAnimations:()=>[],
+    classList:{on:false,add(){this.on=true},remove(){this.on=false}},
+  });
+  const a=layer(),b=layer(),decodes=[];
+  let timer;
+  const c=createContext({
+    q:id=>id==='#game-wallpaper'?a:b,S:{wallpaper:true},calm:false,
+    setTimeout:fn=>{timer=fn},clearTimeout(){},
+    Image:class{decode(){return new Promise(resolve=>decodes.push(resolve))}},
+  });
+  runInContext(read('let wallpaperTimer','let accountClock'),c);
+  function select(id){
+    c.game={id,wallpaper:id+'.webp'};
+    runInContext('scheduleWallpaper(game)',c);
+    return timer();
+  }
+  const first=select('first');
+  decodes[0]();
+  await first;
+  assert.equal(b.classList.on,true);
+  const slow=select('slow'),latest=select('latest');
+  assert.equal(b.classList.on,true);
+  decodes[2]();
+  await latest;
+  decodes[1]();
+  await slow;
+  assert.equal(a.dataset.game,'latest');
+  assert.equal(a.classList.on,true);
+  assert.equal(b.classList.on,false);
+  const pending=select('pending');
+  runInContext('S.wallpaper=false;scheduleWallpaper(game)',c);
+  decodes[3]();
+  await pending;
+  assert.equal(a.classList.on||b.classList.on,false);
+});
