@@ -79,7 +79,14 @@ function App(){
   if(onIsland&&island.current)return <IslandGame session={island.current} soundEnabled={preferences.sound} onSnow={()=>{returned.current=true;island.current?.flush();setOnIsland(false);setTestStage(null);setIntro(false);location.hash="snow";}}/>;
   return <GameSettingsAccess.Provider value={{active:settings!==null,open:()=>setSettings("testing")}}>
     <DesktopExperience/><GameInputMode/>
-    <SnowGame key={run} returnedFromIsland={returned.current} onIsland={()=>{setPassage(!book.initial&&!island.current);allow.current=true;setTestStage(null);setSettings(null);setOnIsland(true);if(location.hash!=="#island")location.hash="island";}} intro={intro} testStage={testStage} onIntroComplete={()=>{
+    <SnowGame key={run} returnedFromIsland={returned.current} onIsland={()=>{
+      const firstEntry=!book.initial&&!island.current;
+      if(firstEntry){
+        // Record the island entry before the travel scene, without touching the winter checkpoint.
+        island.current=new IslandSession(book);
+        island.current.flush();
+      }
+      setPassage(firstEntry);allow.current=true;setTestStage(null);setSettings(null);setOnIsland(true);if(location.hash!=="#island")location.hash="island";}} intro={intro} testStage={testStage} onIntroComplete={()=>{
       try{localStorage.setItem(introKey,"completed");}catch{/* The session stays playable. */}
       setIntro(false);
     }} onReplayIntro={()=>{
