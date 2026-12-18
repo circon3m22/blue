@@ -257,7 +257,7 @@ export function SnowGame(props:Props){
         }
         return;
       }
-      if(engine.stage==="free"&&engine.view().chapter==="crossed"&&!propsRef.current.testStage&&e.code==="KeyE"&&!e.repeat){
+      if(engine.stage==="free"&&engine.view().chapter==="crossed"&&e.code==="KeyE"&&!e.repeat){
         e.preventDefault();clear();propsRef.current.onIsland();return;
       }
       if(engine.stage==="free"&&e.code==="KeyE"&&!e.repeat&&engine.interact()){e.preventDefault();clear();sound.uiPress();}
@@ -292,7 +292,10 @@ export function SnowGame(props:Props){
         <button type="button" className="tool snow-quick-settings" aria-label="Настройки" onClick={preferences.open}><Icon name="settings"/></button>
         <button type="button" className="tool" aria-label="Пауза" title="Пауза · Esc" onClick={pause}><Icon name="pause"/></button>
       </div>}
-      {!intro&&view.chapter==="crossed"&&!props.testStage&&!disabled&&!cinematic&&<button type="button" className="snow-port-continue" onClick={()=>{clear();props.onIsland();}}>Идти к дороге → <small>Последний автобус с перевала · E</small></button>}
+      {!intro&&view.chapter==="crossed"&&!disabled&&!cinematic&&<button type="button" className="snow-port-continue" onClick={()=>{clear();props.onIsland();}}>
+        {props.testStage?"Продолжить на Корде →":"Идти к дороге →"}
+        <small>{props.testStage?"Снежное сохранение не изменится":`Последний автобус с перевала${desktop?" · E":""}`}</small>
+      </button>}
       {!intro&&view.task&&!view.interaction&&!view.working&&!disabled&&!cinematic&&<div key={view.task} className="snow-task" data-snow-done={view.chapter==="crossed"}>
         <Icon name="goal"/>
         <strong role="status">{view.task}</strong>
