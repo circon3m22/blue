@@ -1,12 +1,14 @@
 // Local physical response for the existing Korda geography. Travel permission
 // belongs exclusively to moveOnIsland. All of these arrays are ephemeral.
-import {coastHeight,coastPhase,tideHeight,coastBeat} from './coast-art';
+import {coastHeight,coastPhase,tideHeight,coastBeat,coastDampness} from './coast-art';
 import {districtAt,terrainAt} from './world-geo.mjs';
 import {swimWaterAt,createSwimState} from './swim-geo.mjs';
 import {clamp,hash,mix} from '../lab/math';
+import {rearBuggyContacts,type BuggyMotion,type BuggyTyrePose} from './korda-buggy';
 
 type XY={x:number;y:number};
-type State={time?:number;swim?:ReturnType<typeof createSwimState>};
+type RidingTyres=BuggyTyrePose&Pick<BuggyMotion,'riding'|'speed'|'slip'|'brake'>;
+type State={time?:number;swim?:ReturnType<typeof createSwimState>;buggy?:RidingTyres};
 type Ground='water'|'sand'|'none';
 type Material={kind:Ground;depth:number;soft:number;height:number;phase:number};
 const inert:Material={kind:'none',depth:0,soft:0,height:100,phase:0};
@@ -29,7 +31,7 @@ export function surfaceTravelScale(x:number,y:number,state:State,riding=false){
  return 1-(m.kind==='water'?(.045+.20*m.depth)*(riding?.62:1):m.soft*(riding?.035:.055));
 }
 
-type Print=XY & {ux:number;uy:number;born:number;life:number;phase:number;height:number;wear:number;tire:boolean;wet:number};
+type Print=XY & {ux:number;uy:number;born:number;life:number;phase:number;height:number;wear:number;tire:boolean;wet:number;skid?:number};
 type Grain=XY & {z:number;vx:number;vy:number;vz:number;life:number;water:boolean;t:number;q:number};
 // A small moving finite-difference patch, not a set of rings playing on a timer.
 // Gradients from successive contacts can collide, cancel and reflect at dry cells.
@@ -110,23 +112,41 @@ function spray(fx:SurfaceMotion,x:number,y:number,ux:number,uy:number,water:bool
 }
 function contact(fx:SurfaceMotion,x:number,y:number,ux:number,uy:number,m:Material,t:number,riding:boolean,state:State){
  fx.contacts++;fx.contactKind=m.kind;fx.side=-fx.side;
- if(m.kind==='none')return;
- const mark=(side:number)=>{
-  let px=x-uy*side,py=y+ux*side,under=material(px,py,state,t);
+ const buggy=riding&&state.buggy?.riding?state.buggy:null;
+ if(m.kind==='none'&&!buggy)return;
+ const hx=buggy?Math.cos(buggy.yaw):ux,hy=buggy?Math.sin(buggy.yaw):uy;
+ const track=(p:Print)=>{fx.prints.push(p);if(fx.prints.length>164)fx.prints.shift();};
+ const mark=(px:number,py:number)=>{
+  if(buggy){
+   const tile=terrainAt(px,py,state);
+   if(tile==='bridge')return; // do not paint sand or blacktop marks on timber
+   if(tile==='trail'||tile==='stone'){
+    // Beach threshold is .28 of the 40-unit side-slip range. A moving
+    // hard brake can leave a shorter mark even when the wheel runs straight.
+    const skid=buggy.speed>42?Math.max(clamp((buggy.slip-11.2)/28.8),buggy.brake?clamp((buggy.speed-60)/115)*.62:0):0;
+    if(skid>.025)track({x:px,y:py,ux:hx,uy:hy,born:t,life:6,phase:0,height:100,wear:1,tire:true,wet:0,skid});
+    return;
+   }
+  }
+  let under=material(px,py,state,t);
   // Keep the planted contact when the raster paw straddles the collision
   // edge. It may send a splash seaward, but it never leaves a mark in the
   // blocked ocean or converts deep water to passable water.
-  if(under.kind==='none'){if(m.kind!=='water')return;px=x;py=y;under=m;}
+  if(under.kind==='none'){if(buggy||m.kind!=='water')return;px=x;py=y;under=m;}
   if(under.kind==='water'){
-   fx.wake.center(px,py,t);fx.wake.impulse(px,py,(riding?1.87:1.75)+under.depth*1.1,true);
+   // Both rear contacts fit inside one patch centered on the car.
+   // Keep its grid anchored there rather than rebuilding it between tyres.
+   fx.wake.center(buggy?x:px,buggy?y:py,t);fx.wake.impulse(px,py,(riding?1.87:1.75)+under.depth*1.1,true);
    spray(fx,px,py,ux,uy,true,under.depth+(riding?.26:0)+(!riding&&state?.swim?.swimming ? .19 : 0));fx.wetFeet=1;fx.splashes++;
   }else{
-   const {height,phase}=under;fx.prints.push({x:px,y:py,ux,uy,born:t,life:riding?26:38,phase,height,
-    wear:1,tire:riding,wet:Math.max(fx.wetFeet,clamp((21-height)/24)*.67)});
-   if(fx.prints.length>164)fx.prints.shift();if(under.soft>.25)spray(fx,px,py,ux,uy,false,under.soft);
+   const {height,phase}=under;track({x:px,y:py,ux:hx,uy:hy,born:t,life:buggy?9:riding?26:38,phase,height,
+    wear:1,tire:riding,wet:Math.max(fx.wetFeet,coastDampness(height,phase,t)*.86)});
+   if(under.soft>.25&&(!buggy||buggy.speed>64))spray(fx,px,py,ux,uy,false,under.soft);
   }
  };
- if(riding){mark(-10);mark(10);}else mark(fx.side*3.7);
+ if(buggy){for(const p of rearBuggyContacts(buggy,x,y))mark(p.x,p.y);}
+ else if(riding){mark(x+uy*10,y-ux*10);mark(x-uy*10,y+ux*10);}
+ else mark(x-uy*fx.side*3.7,y+ux*fx.side*3.7);
 }
 
 export function stepSurfaceMotion(fx:SurfaceMotion,from:XY,to:XY,dt:number,t:number,state:State,riding=false){
@@ -136,14 +156,14 @@ export function stepSurfaceMotion(fx:SurfaceMotion,from:XY,to:XY,dt:number,t:num
  fx.lastT=t;const m=material(to.x,to.y,state,t);
  fx.immersion=mix(fx.immersion,m.depth,1-Math.exp(-dt*12));fx.sink=mix(fx.sink,m.soft,1-Math.exp(-dt*11));fx.wetFeet=Math.max(0,fx.wetFeet-dt*.24);
  if(!teleport&&len>.0001){
-  const ux=fx.headingX=dx/len,uy=fx.headingY=dy/len,stride=riding?14:18;
+  const ux=fx.headingX=dx/len,uy=fx.headingY=dy/len,stride=riding?(state.buggy?.riding?8:14):18;
   // Emit by distance, not browser frame. Clamp cadence state when changing vehicle.
   fx.stride=Math.min(fx.stride,stride-.001);let advanced=stride-fx.stride;
   while(advanced<=len){const x=from.x+ux*advanced,y=from.y+uy*advanced;
    contact(fx,x,y,ux,uy,material(x,y,state,t),t,riding,state);advanced+=stride;}
   fx.stride=stride-(advanced-len);
  }
- if(!teleport&&!fx.wasWet&&m.depth>.020){
+ if(!teleport&&!fx.wasWet&&m.depth>.020&&!(riding&&state.buggy?.riding)){
   // The surf can reach a stationary player. React once per advance even
   // without a movement frame, and discharge visibly back into the water.
   fx.wake.center(to.x,to.y,t);fx.wake.impulse(to.x,to.y,len>.0001?2.45:1.8,true);
@@ -158,19 +178,26 @@ export function stepSurfaceMotion(fx:SurfaceMotion,from:XY,to:XY,dt:number,t:num
  // Keep prints on dry sand but let the crest erode a footprint on its way up
  // the beach (only the cheap precomputed phase, never polygon queries).
  if(fx.prints.length&&Math.floor(t*12)!==Math.floor((t-dt)*12)){
-  for(let i=fx.prints.length-1;i>=0;i--){const p=fx.prints[i];if(p.height+tideHeight(p.phase,t)<-.5)p.wear-=.27;
+  for(let i=fx.prints.length-1;i>=0;i--){const p=fx.prints[i];p.wear=shorePrintWear(p.wear,p.height+tideHeight(p.phase,t));p.wet=Math.max(p.wet*.992,coastDampness(p.height,p.phase,t)*.86);
    if(p.wear<=0||t-p.born>=p.life)fx.prints.splice(i,1);}
  }
 }
+export const shorePrintExposure=(waterline:number)=>clamp((waterline-.45)/3.2);
+export const shorePrintWear=(wear:number,waterline:number)=>waterline<-.18?Math.max(0,wear-Math.min(.33,.032-waterline*.026)):wear;
 type C=CanvasRenderingContext2D;
 export function drawSurfaceMotion(c:C,fx:SurfaceMotion,t:number){
  c.save();const pixel=(x:number,y:number,w:number,h:number)=>c.fillRect(Math.round(x),Math.round(y),w,h);
- for(const p of fx.prints){const alpha=clamp((p.life-(t-p.born))*.45)*p.wear;
+ for(const p of fx.prints){const alpha=clamp((p.life-(t-p.born))*.45)*p.wear*shorePrintExposure(p.height+tideHeight(p.phase,t));
   if(alpha<.025)continue;c.globalAlpha=alpha*(.60+p.wet*.31);
   const {x,y,ux,uy}=p,nx=-uy,ny=ux;
   // Centers follow the travel heading; blocky sprite pixels stay on the
   // world grid even on a diagonal, like the sandy depressions in #beach.
-  if(p.tire){c.fillStyle='#b79869';for(let j=-2;j<=2;j+=2)pixel(x+ux*j,y+uy*j,3,2);
+  if(p.skid){
+   c.fillStyle='#252434';c.globalAlpha=alpha*(.22+p.skid*.42);
+   for(let j=-3;j<=3;j+=2)pixel(x+ux*j,y+uy*j,3,2);
+   continue;
+  }
+  if(p.tire){c.fillStyle='#b79869';for(let j=-3;j<=3;j+=2)pixel(x+ux*j,y+uy*j,3,2);
    c.fillStyle='#f0daac';pixel(x-ux*3+nx,y-uy*3+ny+1,3,1);continue;}
   c.fillStyle=p.wet>.35?'#a79371':'#c39263';pixel(x-ux*2-2,y-uy*2-1,4,3);pixel(x+ux-2,y+uy-2,5,4);
   c.fillStyle=p.wet>.35?'#c2af8a':'#dcb886';pixel(x-ux*2-1,y-uy*2,3,2);pixel(x+ux-1,y+uy,3,2);

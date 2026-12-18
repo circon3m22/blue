@@ -113,6 +113,16 @@ const surge=(clock:number,p:number)=>sine[(clock+p)&255]*9.7+sine[(clock*2+p*2)&
 
 export function coastPhase(x:number,y:number){return surfPhase(x,y,noise(x/13,y/8));}
 export function tideHeight(phase:number,t:number){return surge(coastBeat(t)*8,phase);}
+// Damp sand remembers the latest outgoing waves for a fraction of a second.
+const dampRunup=new Float32Array(BEATS*256);
+for(let beat=0;beat<BEATS;beat++)for(let p=0;p<256;p++){
+ let reach=-Infinity;
+ for(let age=1;age<=8;age++)reach=Math.max(reach,-surge(((beat-age)&(BEATS-1))*8,p)-(age-1)*1.45);
+ dampRunup[(beat<<8)|p]=reach;
+}
+const ebbDamp=(height:number,beat:number,phase:number)=>clamp((dampRunup[(beat<<8)|(phase&255)]-height)/5);
+export const coastDampness=(height:number,phase:number,t:number)=>height<-3?0:ebbDamp(height,coastBeat(t),phase);
+
 
 // Integrated wave number. Crests travel towards rising bed height, but
 // slow and bunch as depth drops; a second shallower-angle train crosses them.
@@ -204,7 +214,7 @@ function foam(tile:Tile,beat:number){
   if(Math.abs(wave)<edge)v=grain>.34?0xffeffff8:0xbce6f9e3;
   else if(wave<0&&wave>-9&&grain>mix(.24,.52,clamp(-wave/8)))v=grain>.67?0xcff3fff5:0x98ddffee;
   else if(wave<0&&level>0)v=0xacd8deb0; // the transparent advancing tongue
-  else if(wave>0&&wave<15&&level>-3)v=0x45698d93; // drained sand has a darker hem
+  else if(wave>0&&level>-3){const damp=ebbDamp(level,beat,ph);if(damp>.04)v=(Math.round(damp*(43+grain*26))<<24)|0x698d93;}
   else if(wave<-6&&level>-114){
    const dep=-wave, crest=energy*.77+cross*.23;
    if(dep<87&&crest>.69&&grain>.33+(dep/120)*.18){

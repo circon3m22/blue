@@ -2,7 +2,7 @@
 // Screen origin/projection are owned by runtime, so the art never influences physics.
 import {districts,districtAt,discoveries,landAt,terrainAt,hash,unlocked,TILE,creekAt} from './world-geo.mjs';
 import {rect,path,line,oval,fixture} from './world-props';
-import {paintCoast,palmShadow,landingBoard,coastHeight} from './coast-art';
+import {paintCoast,palmShadow,coastHeight} from './coast-art';
 import {paintLand,drawBrackishPlant,drawGroundRelic,drawCoastalReeds,drawWindTree,drawPlantGroundShadow,onPlankedDeck} from './land-art';
 import {applyFoliagePose,foliageCutMark} from './foliage-motion';
 import {drawSurfaceMotion} from './surface-motion';
@@ -208,7 +208,7 @@ function drawStaticProp(c:C,p:Prop,t:number,night:boolean,state:any){
  if(p.kind==='buggy'){drawIslandBuggy(c,state,false);c.restore();return;}
  c.scale(p.s,p.s/.72);
  if(applyFoliagePose(c,p,state?.foliage)){
-  if(p.kind==='landingBoard')landingBoard(c);
+  if(p.kind==='landingBoard')fixture(c,'landing-sign',p.v,t,night);
   else if(p.kind==='shelf'||p.kind==='driftwood')drawGroundRelic(c,p.kind,p.v);
   else if(p.kind==='palm'&&p.v<4)drawKordaPalm(c,p,t);
   else if(p.kind==='palm'&&p.v>=6)drawWindTree(c,p.v,t);

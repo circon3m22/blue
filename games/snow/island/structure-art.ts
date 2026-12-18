@@ -193,6 +193,56 @@ function lighthouse(c:C,night:boolean){
  px(c,red[0],-24,-152,49,3);px(c,red[4],-24,-152,47);px(c,iron[1],-1,-175,3,11);oval(c,ivory[2],0,-167,2,2);
  path(c,iron[1],[[-7,-172],[6,-172],[9,-174]]);face(c,red[3],[[-8,-175],[-3,-172],[-8,-170]]);
 }
+// Three working skiffs, each drawn around the same existing mooring anchor.
+function inletSkiff(c:C,v:number){
+ const family=v%3,R=rng(5653+family*5119),ink=[red,sea,wood][family];
+ const hull:Pt[][]=[
+  [[-42,-16],[-34,-22],[-13,-24],[13,-25],[32,-23],[44,-27],[40,-15],[29,-6],[13,-1],[-20,1],[-37,-4]],
+  [[-43,-22],[-26,-26],[-8,-24],[23,-21],[39,-19],[42,-14],[35,-4],[14,2],[-15,0],[-32,-7]],
+  [[-40,-17],[-31,-23],[-12,-23],[15,-21],[38,-23],[43,-17],[37,-7],[23,-1],[-20,1],[-34,-6]],
+ ];
+ const deck:Pt[][]=[
+  [[-39,-16],[-33,-21],[-11,-23],[13,-24],[30,-22],[42,-25],[34,-16],[24,-13],[1,-10],[-26,-11]],
+  [[-40,-21],[-25,-25],[-8,-23],[23,-20],[38,-18],[40,-14],[29,-10],[3,-10],[-22,-13]],
+  [[-38,-17],[-30,-22],[-11,-22],[15,-20],[36,-22],[40,-17],[31,-12],[10,-10],[-21,-11]],
+ ];
+ const rv=family===1?-1:1;
+ oval(c,'#20485440',2,5,39,7);oval(c,'#25636c52',5,4,34,4);
+ const H=hull[family],D=deck[family];
+ face(c,wood[0],H);
+ face(c,ink[2],[[H[0][0]+2,H[0][1]+2],[H[1][0],H[1][1]+3],[-15,-16],[18,-15],[H[5][0]-2,H[5][1]+2],[34,-7],[22,-3],[-18,-1],[-35,-5]]);
+ face(c,ink[1],[[-40,-10],[-23,-7],[-2,-7],[24,-10],[40,-19],[34,-8],[25,-4],[12,-2],[-16,0],[-34,-4]]);
+ path(c,ink[4],[[-39,-13],[-26,-10],[-10,-9],[16,-10],[29,-13],[40,-20]]);
+ path(c,ink[3],[[-36,-9],[-22,-6],[0,-5],[20,-7],[30,-10]]);
+ for(let j=0;j<20;j++){const x=Math.round(R()*62-33),y=Math.round(-5+R()*3-Math.abs(x)*.065);if(R()<.78)px(c,R()<.37?ink[4]:ink[1],x,y,1+Math.round(R()*2));}
+ face(c,wood[1],D);
+ face(c,wood[3],D.map(([x,y])=>[x*.87,y*.83-3] as Pt));
+ path(c,wood[5],D.slice(0,6));path(c,ivory[4],D.slice(5).concat([D[0]]));
+ path(c,wood[2],D.slice(5).map(([x,y])=>[x,y+2] as Pt));
+ for(let j=0;j<5;j++){const x=-24+j*11;line(c,wood[5],x+4,-20+(family===1?j*.45:0),x,-13);line(c,wood[1],x+2,-19+(family===1?j*.45:0),x-1,-12);}
+ if(family===0){
+  face(c,wood[1],[[-15,-22],[-5,-22],[-8,-10],[-19,-10]]);face(c,ivory[2],[[-14,-23],[-6,-23],[-8,-14],[-16,-14]]);
+  path(c,ivory[4],[[-14,-23],[-6,-23],[-8,-15]]);px(c,red[1],-12,-19,3,2);
+  face(c,'#b4663f',[[4,-19],[17,-20],[20,-15],[18,-12],[5,-13],[2,-16]]);px(c,'#dda767',5,-20,11,3);px(c,wood[0],9,-17,2,4);px(c,ivory[3],10,-16,3,2);
+  px(c,wood[1],31,-22,5,5);px(c,'#e3ac63',31,-24,5,4);px(c,'#ffecaa',32,-24,2,2);
+  lettering(c,'Р7',12,-9,ivory[4]);
+ }else if(family===1){
+  const mesh:Pt[]=[[-24,-22],[-12,-26],[-2,-24],[3,-18],[-3,-13],[-12,-14],[-20,-16]];
+  face(c,iron[0],mesh);face(c,sea[1],mesh.map(([x,y])=>[x*.94,y*.85-2] as Pt));
+  for(let j=0;j<7;j++){const x=-20+j*3,y=-20+Math.abs(j-2)*.7;
+   path(c,j%2?iron[3]:sea[2],[[x,y],[x+5,y+5],[x+8,y+5]]);px(c,ivory[3],x,y-2,2,2);}
+  path(c,wood[4],[[7,-26],[12,-22],[29,-11]],2);px(c,iron[1],27,-13,4,4);
+  ring(c,18,-6,4,true);ring(c,30,-8,3,true);px(c,ivory[3],-33,-19,3,1);
+ }else{
+  crate(c,-5,-12,14,9);crate(c,8,-13,11,7);face(c,sea[0],[[-10,-17],[-5,-24],[10,-24],[18,-21],[20,-15],[6,-17]]);
+  face(c,sea[2],[[-8,-18],[-5,-23],[9,-23],[17,-20],[15,-18],[5,-20]]);
+  path(c,sea[3],[[-5,-22],[2,-22],[8,-21],[17,-19]]);path(c,ivory[3],[[-1,-23],[2,-18],[1,-15]]);path(c,wood[0],[[12,-22],[15,-18],[14,-15]]);
+  coil(c,-22,-15,6);px(c,red[4],33,-14,3,2);
+ }
+ const sx=rv*-30,sy=family===1?-21:-16;
+ px(c,wood[1],sx-2,sy-2,5,3);px(c,iron[3],sx-2,sy-3,5,1);
+ path(c,wood[3],[[sx-1,sy],[sx-7*rv,sy+8],[sx-13*rv,sy+13]]);path(c,ivory[2],[[sx-1,sy],[sx-7*rv,sy+7],[sx-13*rv,sy+12]]);
+}
 function vessel(c:C,v:number,ferry:boolean,lit:boolean){
  const R=rng(73+v*89),w=ferry?63:44,h=ferry?11:7;
  oval(c,'#21475540',4,4,w-2,7);
@@ -392,10 +442,34 @@ function machine(c:C,k:string,v:number,lit:boolean){
  if(k==='cleat'){oval(c,iron[0],1,2,13,4);oval(c,iron[2],0,0,13,4);px(c,iron[0],-4,-11,9,12);px(c,iron[3],-3,-10,4,9);px(c,iron[1],-10,-13,20,5);px(c,iron[4],-10,-13,19);coil(c,7,3,5);return;}
  if(k==='gauge'){patchWall(c,-11,-24,24,26,wood,rng(401));px(c,wood[0],-13,-26,28,4);line(c,ivory[5],-10,-15,11,-16,3);line(c,iron[1],-9,-11,8,-12);return;}
 }
+// Salt-worn cedar, enamel and paper. Keep the existing interaction anchor.
+function arrivalNotice(c:C,lit:boolean){
+ oval(c,'#654c3e37',6,1,25,4);oval(c,'#52423e40',-13,1,5,3);oval(c,'#52423e40',16,0,6,3);
+ for(const [x,y] of [[-16,3],[13,1]]){
+  pile(c,x,y,40,6);px(c,wood[2],x-2,y-13,2,7);px(c,wood[5],x-2,y-8,1,5);
+ }
+ face(c,wood[0],[[-25,-45],[17,-45],[23,-40],[21,-14],[-22,-12],[-25,-16]]);
+ face(c,wood[3],[[-23,-43],[17,-43],[21,-39],[19,-16],[-22,-14]]);
+ path(c,wood[6],[[-23,-42],[16,-42],[20,-38]]);path(c,wood[1],[[20,-37],[19,-16],[-21,-14]]);
+ for(const [x,y] of [[-20,-41],[-20,-18],[17,-35],[17,-18]]){px(c,iron[0],x,y,2,2);px(c,ivory[2],x,y,1,1);}
+ face(c,wood[2],[[-17,-36],[8,-37],[12,-34],[12,-19],[-17,-17]]);
+ face(c,lit?'#e4be84':'#f5e1b5',[[-16,-35],[7,-36],[10,-32],[10,-20],[-16,-18]]);
+ face(c,ivory[1],[[5,-36],[10,-34],[10,-30],[6,-32]]);
+ px(c,iron[1],-15,-34,2,1);px(c,iron[1],5,-34,2,1);
+ px(c,'#39736e',-13,-31,10,2);px(c,'#b2604a',-3,-31,7,2);
+ for(let j=0;j<3;j++){px(c,ivory[1],-13,-28+j*3,9-(j%2)*2);px(c,iron[2],-2+j%2,-28+j*3,6-j);}
+ px(c,red[0],-21,-44,34,8);px(c,red[3],-21,-44,33,1);px(c,red[1],-20,-43,32,5);
+ lettering(c,'ЧЕТВЕРГ',-18,-43,ivory[4]);px(c,wood[0],-19,-45,1,1);px(c,wood[0],10,-45,1,1);
+ path(c,iron[0],[[16,-37],[15,-24],[15,-14]]);px(c,sea[3],15,-31,2,4);px(c,red[4],15,-24,2,3);
+ ring(c,16,-12,3,true);path(c,wood[3],[[16,-12],[21,-7],[19,-2],[14,2]]);px(c,wood[5],20,-6,1,2);
+ px(c,ivory[3],21,2,4,2);px(c,ivory[5],22,1,2,1);px(c,red[3],21,3,2,1);
+}
 function paint(c:C,k:string,v:number,f:number,night:boolean){
  if(['house','booth','saltshed','workshop'].includes(k))building(c,k,v,night);
  else if(k==='tower')lighthouse(c,night);
- else if(k==='boat'||k==='ferry')vessel(c,v,k==='ferry',night);
+ else if(k==='boat')inletSkiff(c,v);
+ else if(k==='ferry')vessel(c,v,true,night);
+ else if(k==='landing-sign')arrivalNotice(c,night);
  else if(k==='bluff'||k==='cairn')outcrop(c,v,k==='cairn');
  else if(k==='dockhand')dockhand(c,v);
  else if(['keeper','lock','cleat','gauge'].includes(k))machine(c,k,v,night);
@@ -403,14 +477,14 @@ function paint(c:C,k:string,v:number,f:number,night:boolean){
 }
 const bounds:Record<string,[number,number,number,number]>={
  tower:[84,191,39,180],booth:[86,75,37,62],house:[119,99,51,87],saltshed:[129,83,56,70],workshop:[158,101,67,86],
- ferry:[145,76,71,57],boat:[103,48,51,32],bluff:[113,68,56,54],cairn:[56,48,28,37],gate:[116,112,54,99],crane:[92,120,31,105],
+ ferry:[145,76,71,57],boat:[103,48,51,32],'landing-sign':[64,56,29,48],bluff:[113,68,56,54],cairn:[56,48,28,37],gate:[116,112,54,99],crane:[92,120,31,105],
  market:[96,76,45,64],goal:[82,51,36,39],sleeve:[51,66,8,56],raft:[120,80,60,40],rack:[84,33,42,18],worktable:[96,44,48,25],keeper:[259,105,129,93],lock:[64,151,23,75],
 };
 const animated=new Set(['sleeve']);
 export function drawKordaStructure(c:C,k:string,variant:number,time:number,night=false){
  const v=Math.abs(Math.trunc(variant))%12,t=Number.isFinite(time)?time:0;
  const fr=animated.has(k)?Math.floor(t*4+v)%8:0;
- const light=night&&['house','booth','workshop','tower','ferry','boat','beacon','lantern','post','peg','lock'].includes(k);
+ const light=night&&['house','booth','workshop','tower','ferry','boat','beacon','lantern','post','peg','lock','landing-sign'].includes(k);
  const bob=k==='buoy'?Math.round(Math.sin(t*1.9+v)*1.5):k==='boat'||k==='ferry'?Math.round(Math.sin(t*1.6+v)*1.3):0;
  if(typeof document==='undefined'){c.save();c.translate(0,bob);paint(c,k,v,fr,light);c.restore();return;}
  const key=k+':'+v+':'+fr+':'+Number(light);let a=cache.get(key);

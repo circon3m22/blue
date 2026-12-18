@@ -1,11 +1,19 @@
 // Adapt lab/buggy.ts, not the movement-stick locomotion. Dynamics work in
 // unprojected chassis units; Korda's renderer applies DEPTH to the world.
-import {abs,clamp,cos,DEPTH,hypot,max,mix,noise,sin,TAU} from '../lab/math';
+import {abs,ACTOR,clamp,cos,hypot,max,mix,noise,sin,TAU} from '../lab/math';
 
 type XY={x:number;y:number};
 export type BuggyInput={dx:number;dy:number;stick?:boolean;gas?:boolean;reverse?:boolean;brake?:boolean;steerOnly?:boolean;keyboardThrottle?:number};
 export type BuggyWheel={f:number;s:number;z:number;spin:number};
 export type BuggyObstacle=XY&{r:number};
+export const KORDA_BUGGY_ART_UNIT=(77/108)/ACTOR;
+export type BuggyTyrePose=Pick<BuggyMotion,'yaw'|'wheels'>;
+/** Rear tread centres in unprojected world units, matching BuggyArt.
+ * The world camera applies depth compression once, after this calculation. */
+export function rearBuggyContacts(b:BuggyTyrePose,x:number,y:number):XY[]{
+ const c=cos(b.yaw)*KORDA_BUGGY_ART_UNIT,s=sin(b.yaw)*KORDA_BUGGY_ART_UNIT;
+ return b.wheels.filter(q=>q.f<0).map(q=>({x:x+c*q.f-s*q.s,y:y+s*q.f+c*q.s}));
+}
 export type BuggyMotion=XY&{
  riding:boolean;angle:number;yaw:number;vx:number;vy:number;turn:number;steer:number;
  heave:number;pitch:number;bank:number;spring:number;pitchRate:number;bankRate:number;

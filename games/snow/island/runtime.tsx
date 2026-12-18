@@ -34,7 +34,7 @@ export function IslandGame({session:s,onSnow,onReplayPassage,onSoundChange,sound
  const syncAudio=()=>{const p=s.player;
   const onBoat=s.mission.stage==='raft'||s.mission.ride>0;
   audio.update({x:p.x,y:p.y,time:s.time,riding:s.buggy.riding,moving:s.moving,immersion:s.surface.immersion,
-   speed:s.soundSpeed,onBoat,outdoors:onBoat||!missionEpisode(s.mission),occluders:islandSoundOcclusion(p.x,p.y)});
+   speed:s.soundSpeed,wetFeet:s.surface.wetFeet,onBoat,outdoors:onBoat||!missionEpisode(s.mission),occluders:islandSoundOcclusion(p.x,p.y)});
  };
  const resumeSound=()=>{if(quiet.current||document.hidden||active.current)return;audio.pause(false);audio.start();syncAudio();};
  const changeSoundMuted=(next:boolean)=>{quiet.current=next;audio.mute(next);onSoundChange(!next);if(!next)resumeSound();};

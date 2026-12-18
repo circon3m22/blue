@@ -4,7 +4,7 @@ import {build} from 'esbuild';
 import {shore,lagoon,landAt,terrainAt,moveOnIsland} from '../island/world-geo.mjs';
 const src="export * from './island/surface-motion';export * from './island/coast-art';";
 const {outputFiles}=await build({stdin:{contents:src,resolveDir:new URL('../',import.meta.url).pathname},bundle:true,format:'esm',write:false});
-const {coastalSample,coastHeight,coastPhase,tideHeight,stepSurfaceMotion,createSurfaceMotion}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+const {coastalSample,coastHeight,coastPhase,tideHeight,stepSurfaceMotion,createSurfaceMotion,coastDampness,shorePrintExposure,shorePrintWear,drawSurfaceMotion}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 const cycle=Array.from({length:32},(_,i)=>i/11+.002);
 const asXY=([x,y])=>({x,y});
 function section(pts,i){
@@ -82,4 +82,29 @@ test('eastern shelves run up a real inner bank; secondary lagoon coves respond w
  }
  assert(cove>=140&&deck>0);
  t.diagnostic('inner swash '+wetBanks+'/'+shoal+' shoal cross-sections ('+protectedBanks+' engineered crossings dry); '+cove+'/'+lagoon.length+' lagoon coves reacted; '+deck+' paths stayed dry');
+});
+
+test('ebb dampens only reached sand and drains on the same shoreline phase clock',()=>{
+ let receded=0,neverReached=0;
+ for(let phase=0;phase<256;phase+=4)for(let beat=0;beat<32;beat++){
+  const t=(beat+.02)/11,h=2,last=h+tideHeight(phase,t-1/11),now=h+tideHeight(phase,t),damp=coastDampness(h,phase,t);
+  assert.equal(coastDampness(18,phase,t),0);
+  assert(Math.abs(damp-coastDampness(h,phase,t+32/11))<1e-8);
+  if(now>0&&last<-1.5){
+   receded++;assert(damp>.1);assert(Array.from({length:7},(_,i)=>coastDampness(h,phase,t+(i+1)/11)).some(level=>level<damp*.5));
+  }
+  if(Array.from({length:9},(_,i)=>h+tideHeight(phase,t-i/11)).every(level=>level>0)){
+   neverReached++;assert.equal(damp,0);
+  }
+ }
+ assert(receded>20&&neverReached>600);
+});
+test('a live wave hides the pixel mark in the renderer and depth controls erosion',()=>{
+ const fx=createSurfaceMotion(),alpha=[],ctx={globalAlpha:1,fillStyle:'',save(){},restore(){},fillRect(){alpha.push(this.globalAlpha);}};
+ fx.prints.push({x:7,y:8,ux:0,uy:1,born:0,life:38,phase:0,height:2,wear:1,tire:false,wet:.2});
+ const beats=Array.from({length:32},(_,i)=>(i+.02)/11);
+ drawSurfaceMotion(ctx,fx,beats.find(t=>2+tideHeight(0,t)<-2));assert.equal(alpha.length,0);
+ drawSurfaceMotion(ctx,fx,beats.find(t=>2+tideHeight(0,t)>5));assert(alpha.length>0&&alpha.every(a=>a>.5));
+ assert.equal(shorePrintExposure(0),0);assert(shorePrintExposure(1.5)>0&&shorePrintExposure(1.5)<1);
+ assert.equal(shorePrintWear(.8,2),.8);assert(shorePrintWear(.8,-.25)>.73&&shorePrintWear(.8,-8)<.58);
 });

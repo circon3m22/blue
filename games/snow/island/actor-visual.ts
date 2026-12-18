@@ -2,7 +2,8 @@
 import {Puppet,type BeachPoseFrame} from '../lab/actor';
 import {BuggyArt,type BuggyTiles,type BuggyModel} from '../lab/buggy-art';
 import type {Sprite} from '../lab/batch';
-import {ACTOR,DEPTH,stride,TAU} from '../lab/math';
+import {DEPTH,stride,TAU} from '../lab/math';
+import {KORDA_BUGGY_ART_UNIT as artUnit} from './korda-buggy';
 import {rollDuration,rollTransform} from '../lab/roll';
 import type {IslandSession} from './session';
 import {missionEpisode} from './missions';
@@ -46,9 +47,6 @@ export function drawPortActorShadow(g:CanvasRenderingContext2D,s?:IslandSession&
   g.restore();
 }
 
-// Preserve the design-unit scale used by the story rig. In the original beach the
-// car's pixel scale is the actor's unit scale divided by ACTOR; keep that ratio.
-const rigUnit=77/108,artUnit=rigUnit/ACTOR;
 type Tile=Sprite&{canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D};
 function tile(w:number,h:number,ox:number,oy:number,u:number):Tile{
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;

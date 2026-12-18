@@ -26,3 +26,13 @@ test('four house variants, two lamp states, rocking buoy and blowing pennant vis
  assert.notDeepEqual(trace('buoy',0,0),trace('buoy',0,.75));
  assert.notDeepEqual(trace('sleeve',0,0),trace('sleeve',0,.75));
 });
+
+test('arrival timetable and working skiffs have separate native pixel art and stable anchors',()=>{
+ const s=[0,1,2].map(v=>trace('boat',v).filter(r=>r[0]==='rect'));
+ assert.equal(new Set(s.map(a=>JSON.stringify(a))).size,3);
+ for(const a of s){assert(a.length>180);for(const [, ,x,y,w,h] of a){assert([x,y,w,h].every(Number.isInteger));assert(x>=-51&&x+w<=52&&y>=-32&&y+h<=16);}}
+ assert.notEqual(s[0].length,s[2].length,'separate cargo silhouettes, not three recolours');
+ const sign=trace('landing-sign',0,0,false).filter(r=>r[0]==='rect');
+ assert(sign.length>110);assert(sign.every(([, ,x,y,w,h])=>x>=-29&&x+w<=35&&y>=-48&&y+h<=8));
+ assert.notDeepEqual(trace('landing-sign',0,0,false),trace('landing-sign',0,0,true));
+});

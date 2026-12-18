@@ -23,8 +23,8 @@ const lights=(obj:string,at:MP,label:string,prompt:string)=>beat('lights_out','�
 const ticket=(obj:string,at:MP,label:string,prompt:string)=>beat('return_ticket','Первый обратный',obj,at,label,prompt);
 const B={
  land:beat('arrival','Никакой это не день недели','Прочитай расписание у шлюпки.','land','Расписание','Прочитать расписание'),
- meet:beat('arrival','Никакой это не день недели','Найди Иву у красного навеса на плавучем рынке.','iva','Ива','Окликнуть Иву'),
- board:drift('От рыночной площади спустись к входу в протоку. Вода уже тащит кассу.','inlet','Полосатый поплавок','Прыгнуть на кассу'),
+ meet:beat('arrival','Никакой это не день недели','Иди к рынку. Ива ждёт у красной ленты.','iva','Ива · красная лента','Окликнуть Иву'),
+ board:drift('Иди вверх по настилу к билетной кассе.','inlet','Билетная касса','Схватиться за поручень'),
  raft:drift('Держись верхнего или нижнего края кассы: её понесёт под твоим весом. Проходи между красными вехами.','moor','Окно между вехами','Взяться за стропу'),
  moor:drift('Прижми кассу к жёлтой балке и набрось стропу.','moor','Жёлтая балка','Набросить стропу'),
  balance:drift('Уравновесь баржу: на каждом борту должно быть по 3 деления. Левый груз сойдёт первым.','moor','Спасённый груз','Взять груз'),
@@ -186,8 +186,8 @@ export function stepMission(m:MissionState,c:MissionContext){
  const dt=clamp(finite(c.dt)?c.dt:0,0,.1),p=c.player,near=(v:Point,r=57)=>inRange(p,v,r),e=c.interact;
  m.clock+=dt;
  switch(m.stage){
- case 'land':if(e&&near(A.land,112))go(m,c,'meet','На доске: «Четверг». Кнопик: «Но сегодня пятница». С рейда Ада ответила: «Это название. Баркас довезёт; большой паром ждёт света».');break;
- case 'meet':if(e&&near(A.iva))go(m,c,'board','Ива: «Смотри, настил пошёл! Не дверь лови. Прыгай на пустой угол». С билетной кассы разматывается длинная лента.');break;
+ case 'land':if(e&&near(A.land,112))go(m,c,'meet','На доске: «Четверг». Кнопик: «Но сегодня пятница». Ада: «Это паром. Пока он ждёт света, спроси Иву про билет. Найдёшь её у красной ленты».');break;
+ case 'meet':if(e&&near(A.iva))go(m,c,'board','Ива: «Кассу сорвало со свай! Беги по настилу к белой будке. Схватись за поручень, не за дверь».');break;
  case 'board':if(e&&near(A.inlet)){m.raftX=A.inlet.x;m.raftY=A.inlet.y;go(m,c,'raft','Касса несётся вправо. Перейди на верхний край, чтобы попасть в верхний просвет. После него держись нижнего.',A.inlet);}break;
  case 'raft':{
   const rx=m.raftX,ry=m.raftY;const side=clamp((p.y-ry)/24,-1,1);
@@ -351,7 +351,25 @@ export function drawMission(g:C2,m:MissionState,v:View,state:{player?:Point}={})
   if(gangplank&&['punch','free'].includes(m.stage)&&!m.ride){g.save();g.translate(-30,16);g.rotate(-.94);g.scale(1,.74);art('plank');g.restore();}
  });
  const k=m.stage,at=keys.indexOf(k),view=missionView(m);
- if(at<=keys.indexOf('board')){person(A.iva,'#438e84','#a54e36');office(A.inlet);}
+ if(at<=keys.indexOf('board')){
+  person(A.iva,'#438e84','#a54e36');office(A.inlet);
+  // A real dockside landmark next to Iva, distinct from the market canopies.
+  piece(pt(A.iva.x+20,A.iva.y+6),()=>{
+   oval(2,2,7,3,'#49384750');
+   rect(-2,-66,4,68,'#684331');rect(-2,-65,1,65,'#d9b685');
+   const lift=Math.round(Math.sin(v.time*4)*2);
+   poly([[0,-62],[14,-64+lift],[30,-60+lift],[28,-50+lift],[13,-51+lift],[0,-49]],'#84404a');
+   poly([[1,-61],[14,-63+lift],[29,-59+lift],[26,-53+lift],[13,-54+lift],[1,-52]],'#c35558');
+   line(1,-60,14,-62+lift,'#ee9677',1);rect(-3,-63,5,3,'#f3d9a8');
+  });
+  // Portal hardware, not an unexplained invisible "jump" at this coordinate.
+  piece(A.inlet,()=>{
+   oval(-27,13,16,4,'#42383c42');
+   for(const [x,y] of [[-42,5],[-14,13]]){rect(x-2,y-19,4,21,'#704f44');rect(x-2,y-18,1,17,'#e1ba7d');rect(x-3,y-20,6,3,'#9b7955');}
+   line(-42,-14,-14,-6,'#493b3b',5);line(-42,-15,-14,-7,'#e9c686',2);
+   poly([[-35,-12],[-28,-11],[-28,-1],[-32,-2],[-35,-4]],'#efe2c4');
+  });
+ }
  if(k==='raft'||k==='moor'){
   for(const [i,p] of gates.entries()){post(pt(p.x,p.y-52),i<m.gate,true);post(pt(p.x,p.y+52),i<m.gate,true);}
   office(k==='raft'?pt(m.raftX,m.raftY):A.moor,true);person(pt(A.moor.x+36,A.moor.y-34),'#438e84','#a54e36');

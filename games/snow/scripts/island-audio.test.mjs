@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 const {outputFiles}=await build({entryPoints:[new URL('../island/spatial-audio.ts',import.meta.url).pathname],bundle:true,format:'esm',write:false});
-const {KordaAudio,audioProfile,nearestKordaWater}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
+const {KordaAudio,audioProfile,nearestKordaWater,spreadKordaWater,kordaAir,makeAmbientLoop}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
 
 test('screen-oriented left/right, distance fade, elevation-safe input and occlusion',()=>{
  const origin={x:1000,y:4000};
@@ -23,6 +23,38 @@ test('shore, lagoon and creeks are genuine nearest points and respond to travel'
  assert(q.creek.distance>320);
 });
 
+test('shoreline bearing stays continuous when the nearest real bank flips across the salt pier',()=>{
+ const a={x:5474,y:3804},b={x:5481,y:3804},qa=nearestKordaWater(a.x,a.y).ocean,qb=nearestKordaWater(b.x,b.y).ocean;
+ const da=spreadKordaWater(a,'ocean',qa,82),db=spreadKordaWater(b,'ocean',qb,82);
+ assert(Math.hypot(qa.x-qb.x,qa.y-qb.y)>900);
+ assert(Math.hypot(da.x-db.x,da.y-db.y)<170);
+ assert(Math.abs(audioProfile(a,da).pan-audioProfile(b,db).pan)<.29);
+ const sea=nearestKordaWater(5794,2713).ocean,coast=spreadKordaWater({x:5794,y:2713},'ocean',sea,82);
+ assert(coast.x>5794&&coast.x>sea.x-35,'open coast must still pan toward the actual water');
+});
+test('wind smoothly changes between brackish shelter and exposed ridge without a weather threshold',()=>{
+ const mangrove=kordaAir({x:2240,y:3000}),ridge=kordaAir({x:3500,y:1370});
+ assert(mangrove.gain<ridge.gain*.63&&mangrove.cutoff+1500<ridge.cutoff);
+ let rise=0;for(let x=1560;x<3570;x+=8){
+  const a=kordaAir({x,y:2600}),b=kordaAir({x:x+8,y:2600});rise=Math.max(rise,Math.abs(a.gain-b.gain));
+ }
+ assert(rise<.02);
+});
+test('long original stereo recordings loop through consecutive head samples without a padded seam',()=>{
+ const make=(count,len,sampleRate)=>{const channels=Array.from({length:count},()=>new Float32Array(len));
+  return {length:len,sampleRate,numberOfChannels:count,getChannelData:i=>channels[i]};};
+ const ctx={createBuffer:make},sr=2000,b=make(2,sr*6,sr);
+ for(let c=0;c<2;c++)for(let i=0;i<b.length;i++)b.getChannelData(c)[i]=(.22+i/b.length*.43)*(c?-.46:1);
+ const tail=makeAmbientLoop(ctx,b),edge=Math.round(sr*.08),fade=Math.round(sr*.24);
+ assert.equal(tail.length,b.length-edge*2-fade);assert.equal(tail.numberOfChannels,2);
+ for(let c=0;c<2;c++){
+  const inp=b.getChannelData(c),out=tail.getChannelData(c);
+  assert.equal(out[0],inp[edge+fade]);assert.equal(out.at(-1),inp[edge+fade-1]);
+  assert(Math.abs(out[0]-out.at(-1))<.00005);
+  assert.equal(out[100],inp[edge+fade+100]);
+ }
+ const transient=make(1,sr,sr);assert.equal(makeAmbientLoop(ctx,transient),transient);
+});
 class Param{
  constructor(value=0){this.value=value;this.events=[];}
  cancelScheduledValues(){}
@@ -91,3 +123,24 @@ test('missing browser API and rejecting autoplay or a late decode cannot throw o
   await settle();assert.equal(calls,0);
  }finally{globalThis.AudioContext=original;globalThis.webkitAudioContext=apple;globalThis.fetch=fetch;}
 });
+
+test('one foliage channel follows planted groves, shelter fades indoors, and wet prints use damp sand',async()=>env(async seen=>{
+ const mix=new KordaAudio(),where=(x,y,time,wetFeet=0,outdoors=true)=>mix.update({x,y,time,wetFeet,outdoors});
+ mix.start();const ctx=Mock.instances.at(-1);
+ await settle();where(810,3865,1);
+ const beds=()=>ctx.graph.filter(n=>n.kind==='source'&&n.loop);
+ const b0=beds(),leaves=b0.at(-1),panner=leaves.to[0].to[0],gain=panner.to[0].to[0].gain;
+ assert(panner.positionX.value>0&&gain.value>.015);
+ where(2300,2890,2);assert(panner.positionX.value<0&&gain.value>.03);
+ where(2820,1500,3);assert(panner.positionX.value>0&&gain.value>.02);
+ assert(beds().includes(leaves)&&seen.filter(r=>r.url.endsWith('/forest.mp3')).length===1);
+ assert(beds().length<=5,'landscape started additional permanent sources');
+ where(2820,1500,4,0,false);assert.equal(gain.value,0);
+ where(810,3865,4.2,0);mix.play('step_sand');
+ const shots=()=>ctx.graph.filter(n=>n.kind==='source'&&!n.loop),dry=shots().at(-1).to[0].frequency.value;
+ ctx.currentTime=.5;where(810,3865,4.4,1);mix.play('step_sand');
+ assert(shots().at(-1).to[0].frequency.value<dry*.4);
+ mix.mute(true);where(810,3865,5);const silentSources=beds().length;
+ mix.mute(false);where(810,3865,5.2);assert.equal(beds().length,silentSources);
+ mix.dispose();
+}));

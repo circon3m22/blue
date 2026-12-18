@@ -1,6 +1,6 @@
 // Korda's open-air mix. The listener faces screen north: sounds stay on the
 // same side of the screen when Knopik turns. No sound controls gameplay.
-import {shore,lagoon,creeks,solidAt,districtAt} from './world-geo.mjs';
+import {shore,lagoon,creeks,solidAt,districts} from './world-geo.mjs';
 import {coastPhase,tideHeight} from './coast-art';
 import {motor0,motor1,starter1} from '../lab/recordings.json';
 import {clamp,mix} from '../lab/math';
@@ -9,7 +9,7 @@ type XY={x:number;y:number};
 type Blocker=XY & {radius:number;absorption?:number};
 export type IslandAudioState=XY & {
  time:number; outdoors?:boolean; onBoat?:boolean; riding?:boolean; moving?:boolean;
- speed?:number; immersion?:number; occluders?:readonly Blocker[];
+ speed?:number; immersion?:number; wetFeet?:number; occluders?:readonly Blocker[];
 };
 type Point=XY & {z?:number};
 type SourceProfile={gain:number;cutoff:number;pan:number;ox:number;oz:number;cover:number};
@@ -32,14 +32,17 @@ function blockAmount(a:XY,b:XY,extras:readonly Blocker[]){
  }
  return clamp(cover);
 }
+function direction(listener:XY,point:Point){
+ const dx=point.x-listener.x,dy=(point.y-listener.y)*.72;
+ return {pan:clamp(dx/(Math.abs(dx)+Math.abs(dy)*.73+36),-.94,.94),ox:dx/72,oz:dy/72-.14};
+}
 export function audioProfile(listener:XY,point:Point,range=320,blockers:readonly Blocker[]=[],walls=true):SourceProfile{
- const dx=point.x-listener.x,dy=(point.y-listener.y)*.72,r=Math.hypot(dx,dy),u=clamp(r/range);
+ const r=projected(point.x-listener.x,point.y-listener.y),u=clamp(r/range);
  const cover=r<range&&walls?blockAmount(listener,point,blockers):0;
  return {
   gain:(1-u*u)**2/(1+(r/155)**1.5)*(1-cover*.52),
   cutoff:mix(mix(14700,4550,u),670,cover*.88),
-  pan:clamp(dx/(Math.abs(dx)+Math.abs(dy)*.73+36),-.94,.94),
-  ox:dx/72,oz:dy/72-.14,cover,
+  ...direction(listener,point),cover,
  };
 }
 type Segment={x:number;y:number;dx:number;dy:number;q:number};
@@ -61,6 +64,48 @@ function nearest(x:number,y:number,s:Segment[]){
 }
 export function nearestKordaWater(x:number,y:number){
  return {ocean:nearest(x,y,edges.ocean),lagoon:nearest(x,y,edges.lagoon),creek:nearest(x,y,edges.creek)};
+}
+// Crests occupy a stretch of beach, not the single mathematical closest point.
+// Use a smooth, length-weighted directional blend near ties between banks.
+// Distance, the real contact texture and walls still use the nearest bank.
+export function spreadKordaWater(listener:XY,kind:keyof typeof edges,near:XY&{distance:number},width:number):XY{
+ if(!finite(listener.x,listener.y)||!Number.isFinite(near.distance)||!(width>0))return near;
+ const {x,y}=listener,max=near.distance+width;
+ let weight=0,sx=0,sy=0;
+ for(const {x:a,y:b,dx,dy,q} of edges[kind]){
+  const u=clamp(((x-a)*dx+(y-b)*dy*.72**2)/q),px=a+dx*u,py=b+dy*u;
+  const r2=(x-px)**2+(y-py)**2*.72**2;if(r2>=max*max)continue;
+  const w=Math.sqrt(q)*((max-Math.sqrt(r2))/width)**3;
+  weight+=w;sx+=px*w;sy+=py*w;
+ }
+ return weight>1e-8?{x:sx/weight,y:sy/weight}:near;
+}
+// Shift the *existing* wind recording between open headlands and shelter,
+// rather than switching level/EQ on a district polygon boundary.
+const airTones:Record<string,[number,number]>={mangroves:[.34,2900],floating:[.53,3300],ridge:[1,6400],lighthouse:[.94,5500],sluice:[.76,3700]};
+export function kordaAir(listener:XY){
+ let w=0,gain=0,cutoff=0;
+ for(const {id,x,y} of districts){
+  const n=1/(1+((x-listener.x)**2+((y-listener.y)*.72)**2)/430**2)**3;
+  const [trim,low]=airTones[id]??[1,3950];w+=n;gain+=trim*n;cutoff+=low*n;
+ }
+ return w>0?{gain:gain/w,cutoff:cutoff/w}:{gain:1,cutoff:3950};
+}
+export const isAmbientRecording=(id:string)=>id==='waves'||id==='forest'||id==='wind';
+export function makeAmbientLoop(ctx:BaseAudioContext,original:AudioBuffer){
+ const {length,sampleRate,numberOfChannels}=original;
+ if(!Number.isFinite(length)||!Number.isFinite(sampleRate)||numberOfChannels<1||length<3*sampleRate)return original;
+ const edge=Math.round(sampleRate*.08),fade=Math.round(sampleRate*.24),end=length-edge,n=end-edge-fade;
+ if(fade<2||n<=fade)return original;
+ // Lay the loop head over the tail with a raised cosine; the last output
+ // sample connects to the next original head sample at wrap. No fade to zero.
+ const loop=ctx.createBuffer(numberOfChannels,n,sampleRate);
+ for(let c=0;c<numberOfChannels;c++){
+  const raw=original.getChannelData(c),out=loop.getChannelData(c);
+  out.set(raw.subarray(edge+fade,end));
+  for(let i=0;i<fade;i++){const j=n-fade+i,w=.5-.5*Math.cos(Math.PI*i/(fade-1));out[j]=mix(out[j],raw[edge+i],w);}
+ }
+ return loop;
 }
 
 type Cue={clip:string;takes:number;gain:number;range:number;rate:number;low?:number;elev?:number;reflect?:number};
@@ -98,6 +143,12 @@ type Chain={nodes:AudioNode[];pan:Pan;gain:GainNode;filter:BiquadFilterNode;send
 type Voice=Chain & {source:AudioBufferSourceNode;point:Point;cue:Cue;priority:number;energy:number};
 type Bed=Chain & {source:AudioBufferSourceNode};
 const docks:XY[]=[{x:698,y:3834},{x:815,y:3663},{x:790,y:3744},{x:1280,y:3380},{x:1680,y:3410},{x:5390,y:2670},{x:5355,y:3845},{x:5140,y:3900},{x:5035,y:4273},{x:5590,y:4075}];
+// Actual tree stands in world.ts. One recording/panner serves all three.
+const groves=[
+ [{x:867,y:3866,z:.85},.055,480,4250,.20],
+ [{x:2230,y:2890,z:.9},.12,930,4600,.45],
+ [{x:2878,y:1502,z:.85},.056,490,4930,.70],
+] as const;
 const embedded:Record<string,string>={motor0,motor1,starter1};
 
 function stop(source:AudioBufferSourceNode){try{source.stop()}catch{}}
@@ -197,7 +248,8 @@ export class KordaAudio {
    try{
     const reply=await fetch(localClip(id),{signal:this.abort.signal});if(!reply.ok)throw Error('Missing audio');
     const data=await reply.arrayBuffer();if(this.ctx!==ctx||this.disposed||ctx.state==='closed')return;
-    const buffer=await decode(ctx,data);if(this.ctx!==ctx||this.disposed)return;
+    const original=await decode(ctx,data);if(this.ctx!==ctx||this.disposed)return;
+    let buffer=original;if(isAmbientRecording(id))try{buffer=makeAmbientLoop(ctx,original);}catch{}
     this.buffers.set(id,buffer);return buffer;
    }catch{if(this.ctx===ctx&&!this.disposed)this.failed.add(id);}
    finally{this.loading.delete(id);}
@@ -239,19 +291,33 @@ export class KordaAudio {
   const buffer=this.buffers.get(id);if(!buffer){if(!this.loading.has(id)&&!this.failed.has(id))void this.get(id);return;}
   const ctx=this.ctx!,source=ctx.createBufferSource();
   const bed={source,...this.chain(source,point,0)};source.buffer=buffer;source.loop=true;
-  // Skip file-edge padding. The shipped atmospheres are long recordings;
-  // motor loops are already closely edited and retain their original bounds.
-  if(buffer.duration>3){source.loopStart=.08;source.loopEnd=buffer.duration-.08;}
-  try{source.start(0,Math.max(0,(source.loopStart??0)+offset*(buffer.duration-.18)));}
+  // Ambience buffers already have a seamless boundary; never trim that edit.
+  // Leave the native motor loop bounds untouched.
+  try{source.start(0,Math.max(0,offset*buffer.duration));}
   catch{unplug(bed.nodes);return;}
   this.beds.set(name,bed);return bed;
  }
- private bed(name:string,id:string,point:Point|null,gain:number,cutoff:number,range:number,offset:number,rate=1,walls=true){
-  if(gain===0&&!this.beds.has(name))return;
+ private bed(name:string,id:string,point:Point|null,gain:number,cutoff:number,range:number,offset:number,rate=1,walls=true,aim?:XY){
+  const s=this.state;
+  const p=point?audioProfile(s,point,range,s.occluders,walls):{gain:1,cutoff,pan:0,ox:0,oz:-.6,cover:0};
+  if(gain*p.gain<=.001&&!this.beds.has(name))return;
   const b=this.makeBed(name,id,point!==null,offset);if(!b)return;
-  const s=this.state;const p=point?audioProfile(s,point,range,s.occluders,walls):{gain:1,cutoff,pan:0,ox:0,oz:-.6,cover:0};
+  if(aim)Object.assign(p,direction(s,aim));
   this.locate(b,p,gain,cutoff,point?.z??0,0,.14);
   set(b.source.playbackRate,rate,this.ctx!.currentTime,.14);
+ }
+ private foliage(s:IslandAudioState,outside:boolean,t:number){
+  let level=0,pan=0,ox=0,oz=0,z=0,cutoff=0;
+  if(outside)for(const [point,volume,range,low,offset] of groves){
+   const p=audioProfile(s,point,range,s.occluders),w=p.gain*volume*(.86+.14*Math.sin(t*.78+offset*7));
+   level+=w;pan+=p.pan*w;ox+=p.ox*w;oz+=p.oz*w;z+=point.z*w;cutoff+=Math.min(p.cutoff,low)*w;
+  }
+  if(level<=.001&&!this.beds.has('leaves'))return;
+  const bed=this.makeBed('leaves','forest',true,.45);if(!bed)return;
+  // Share one graph on low-power phones. Both stand weights fade to zero
+  // before the source becomes silent, so a walk between groves doesn't pop.
+  if(level>1e-8)this.locate(bed,{gain:1,cutoff:cutoff/level,pan:pan/level,ox:ox/level,oz:oz/level,cover:0},Math.min(.13,level),5000,z/level,0,.14);
+  else set(bed.gain.gain,0,this.ctx!.currentTime,.14);
  }
  private drop(v:Voice,stopNow:boolean){if(!this.voices.delete(v))return;v.source.onended=null;if(stopNow)stop(v.source);unplug(v.nodes);}
  private render(cue:Cue,point:Point,buffer:AudioBuffer,energy:number){
@@ -273,7 +339,11 @@ export class KordaAudio {
  play(kind:string,x=this.state.x,y=this.state.y){
   const ctx=this.ctx;
   if(!ctx||ctx.state==='closed'||this.disposed||this.muted||this.paused||!finite(x,y))return;
-  const name=aliases[kind]??kind,cue=sounds[name];if(!cue||projected(x-this.state.x,y-this.state.y)>cue.range)return;
+  const name=aliases[kind]??kind,base=sounds[name];if(!base||projected(x-this.state.x,y-this.state.y)>base.range)return;
+  const wet=name==='step_sand'?clamp(this.state.wetFeet??0):0;
+  // Water-darkened prints outlive wading. Damp the same sand recording
+  // briefly after exit rather than playing a second step or a fake splash.
+  const cue=wet>0?{...base,low:mix(base.low??15800,4350,wet),rate:base.rate*(1-.09*wet),gain:base.gain*(1-.13*wet)}:base;
   const t=ctx.currentTime;if(t-(this.lastCue.get(name)??-Infinity)<(name.startsWith('step')?.065:.095))return;
   this.lastCue.set(name,t);
   this.serial++;const n=(Math.imul(this.serial,1664525)+1013904223)>>>0,r=(n&65535)/65536;
@@ -287,7 +357,7 @@ export class KordaAudio {
  update(state:IslandAudioState){
   if(this.disposed||!finite(state.x,state.y)||!Number.isFinite(state.time))return;
   this.state=state;
-  if(this.muted||this.paused||!this.ctx||this.ctx.state!=='running')return;
+  if(this.muted||this.paused||!this.ctx||this.ctx.state!=='running'){this.lastRide=!!state.riding;return;}
   const t=state.time;
   if(t+.1<this.lastT){this.updateAt=-Infinity;this.gullAt=t+3;this.creakAt=t+1.6;this.lapAt=t+1;}
   this.lastT=t;if(t<this.updateAt)return;this.updateAt=t+.095;
@@ -295,16 +365,17 @@ export class KordaAudio {
   const wet=clamp(state.immersion??0);
   const silent=outside?1:0;
   const terrain=nearestKordaWater(state.x,state.y);
-  for(const [name,q,volume,range,offset,base] of [
-   ['ocean',terrain.ocean,.33,1080,.19,10900],['lagoon',terrain.lagoon,.22,665,.56,7400],['creek',terrain.creek,.075,265,.79,5400],
+  for(const [name,q,volume,range,offset,base,width] of [
+   ['ocean',terrain.ocean,.33,1080,.19,10900,82],['lagoon',terrain.lagoon,.22,665,.56,7400,62],['creek',terrain.creek,.075,265,.79,5400,35],
   ] as const){
    const phase=coastPhase(q.x,q.y);
    const crest=clamp((tideHeight(phase,t-.25)-tideHeight(phase,t))/11,0,1);
-   this.bed(name,'waves',q, (volume*(.76+crest*.24)+wet*.018)*silent,base*(1-wet*.23),range,offset);
+   const aim=outside&&q.distance<range?spreadKordaWater(state,name,q,width):undefined;
+   this.bed(name,'waves',q,(volume*(.76+crest*.24)+wet*.018)*silent,base*(1-wet*.23),range,offset,1,true,aim);
   }
-  const district=districtAt(state.x,state.y),shelter=district==='mangroves'?.34:district==='floating'?.53:1;
-  this.bed('wind','wind',null,(.060+.018*Math.sin(t*.62))*shelter*silent,district==='ridge'?6400:3950,1,.27);
-  this.bed('leaves','forest',{x:2210,y:2840,z:.9},(.10+.038*Math.sin(t*.78))*silent,4600,1100,.45);
+  const air=kordaAir(state);
+  this.bed('wind','wind',null,(.060+.018*Math.sin(t*.62))*air.gain*silent,air.cutoff,1,.27);
+  this.foliage(state,outside,t);
   const rpm=state.riding?clamp((state.speed??(state.moving?260:0))/398):0;
   if(state.riding&&!this.lastRide)this.play('motor_start',state.x,state.y);
   this.lastRide=!!state.riding;
