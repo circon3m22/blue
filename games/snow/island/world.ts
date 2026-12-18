@@ -6,7 +6,10 @@ import {paintCoast,palmShadow,landingBoard,coastHeight} from './coast-art';
 import {paintLand,drawBrackishPlant,drawGroundRelic,drawCoastalReeds,drawWindTree,drawPlantGroundShadow,onPlankedDeck} from './land-art';
 import {applyFoliagePose,foliageCutMark} from './foliage-motion';
 import {drawSurfaceMotion} from './surface-motion';
-import {drawIslandBuggy} from './actor-visual';
+import {drawIslandBuggy,drawIslandBuggyShadow,drawPortActorShadow} from './actor-visual';
+import {drawKordaPalm,drawKordaPalmShadow} from './palm-depth';
+import {drawMangrove,drawMangroveShadow} from './mangrove-depth';
+import {missionEpisode} from './missions';
 import {drawSideTrips} from './world-sidetrips';
 import {fieldVisual} from './world-fieldnotes.mjs';
 export {moveOnIsland,terrainAt,districtAt,districtName,localDiscovery,districts} from './world-geo.mjs';
@@ -171,7 +174,82 @@ export function islandPlantsNear(x:number,y:number,r:number){const out:Prop[]=[]
   for(const p of cluster(a,b))if(plant(p.kind)&&(p.x-x)**2+(p.y-y)**2<=r*r)out.push(p);
  }return out;
 }
-export function drawWorld(c:C,v:V,state:any){
+// Actor and every scenery sprite share one depth pivot. The original beach
+// uses a two-art-pixel allowance at the feet; .72 is this island's projection.
+type DepthState={player?:{y:number};buggy?:{y:number;riding?:boolean}};
+export const propInFront=(groundY:number,state:DepthState):boolean=>{
+ const pivot=state.buggy?.riding?state.buggy.y:state.player?.y;
+ return typeof pivot==='number'&&Number.isFinite(pivot)&&groundY>pivot+2/.72;
+};
+function visibleProps(v:V,state:any){
+ const items:Prop[]=[];
+ // Fronds can fall sideways and cast long shadows beyond the visible trunk.
+ for(let b=Math.floor((v.top-130)/TILE);b<=Math.floor((v.bottom+375)/TILE);b++)
+ for(let a=Math.floor((v.left-265)/TILE);a<=Math.floor((v.right+265)/TILE);a++){
+  if(a<0||b<0||a>25||b>19)continue;
+  for(const p of cluster(a,b)){
+   const palmOrRoots=p.kind==='palm'||p.kind==='roots';
+   const fall=palmOrRoots?(state?.foliage?.pose?.(p)?.fall??-1):-1;
+   const plantWidth=palmOrRoots&&fall>=0&&fall<1?167:p.kind==='palm'&&p.v<4?155:p.kind==='roots'?128:95;
+   if(inView(v,p.x,p.y,plantWidth*p.s,(p.kind==='tower'?253:200)*p.s)&&unlocked(p.gate,state))items.push(p);
+  }
+ }
+ const ferryDone=unlocked('lights_out',state),salt=(state?.hud?.branch??state?.mission?.branch)==='salt_steps';
+ // The mission renderer owns the single moving ferry, not the static prop atlas.
+ if(ferryDone){
+  const x=salt?5030:5560,y=salt?4020:3950;
+  if(inView(v,x,y,200,160))items.push({kind:'market',x,y,s:1.26,v:2},{kind:'net',x:x+68,y:y+11,s:.9,v:3},{kind:'chair',x:x-48,y:y+24,s:1.15,v:1});
+ }
+ if(state?.buggy&&inView(v,state.buggy.x,state.buggy.y,118,156))items.push({kind:'buggy',x:state.buggy.x,y:state.buggy.y,s:1,v:0});
+ return items.sort((p,q)=>p.y-q.y);
+}
+function drawStaticProp(c:C,p:Prop,t:number,night:boolean,state:any){
+ c.save();c.translate(p.x,p.y);
+ if(p.kind==='buggy'){drawIslandBuggy(c,state,false);c.restore();return;}
+ c.scale(p.s,p.s/.72);
+ if(applyFoliagePose(c,p,state?.foliage)){
+  if(p.kind==='landingBoard')landingBoard(c);
+  else if(p.kind==='shelf'||p.kind==='driftwood')drawGroundRelic(c,p.kind,p.v);
+  else if(p.kind==='palm'&&p.v<4)drawKordaPalm(c,p,t);
+  else if(p.kind==='palm'&&p.v>=6)drawWindTree(c,p.v,t);
+  else if(p.kind==='fern'&&p.v>=8)drawCoastalReeds(c,p.v,t);
+  else if(p.kind==='roots')drawMangrove(c,p,t);
+  else if(p.kind==='fern')drawBrackishPlant(c,p.kind,p.v,t);
+  else fixture(c,p.kind,p.v,t,night);
+  foliageCutMark(c,p,state?.foliage);
+ }
+ c.restore();
+}
+function propShadows(c:C,items:Prop[],state:any,t:number){
+ for(const p of items){
+  if(p.kind==='buggy'){c.save();c.translate(p.x,p.y);drawIslandBuggyShadow(c,state);c.restore();continue;}
+  if(p.kind!=='palm'&&p.kind!=='parasol'&&p.kind!=='roots'&&p.kind!=='fern')continue;
+  const shade=state?.foliage?.shadowScale(p)??1;if(shade<=0)continue;
+  c.save();c.translate(p.x,p.y);c.scale(p.s,p.s/.72);
+  if(p.kind==='palm'&&p.v<4)drawKordaPalmShadow(c,p,t,shade,Math.max(0,Math.min(1,(24-coastHeight(p.x,p.y))/24)));
+  else if(p.kind==='roots')drawMangroveShadow(c,p,t,shade,Math.max(0,Math.min(1,(39-coastHeight(p.x,p.y))/40)));
+  else{
+   c.globalAlpha*=shade;
+   if(p.kind==='palm'&&p.v>=6||p.kind==='fern')drawPlantGroundShadow(c,p.kind,p.v);
+   else palmShadow(c,p.v,p.kind==='parasol');
+  }
+  c.restore();
+ }
+}
+// Shared per frame (the runtime passes the same immutable view to both canvases).
+// The two layers agree on order, shadow anchors and simulation time; no DOM mirror.
+const sortedFrame=new WeakMap<V,Prop[]>();
+export function drawForegroundProps(c:C,v:V,state:any){
+ const items=sortedFrame.get(v)??visibleProps(v,state);sortedFrame.delete(v);
+ if(!state||!Number.isFinite(state.buggy?.riding?state.buggy.y:state.player?.y))return;
+ const t=Number(v.time??state.time??0),night=unlocked('lighthouse_sled',state);
+ c.save();c.imageSmoothingEnabled=false;
+ for(const p of items)if(propInFront(p.y,state))drawStaticProp(c,p,t,night,state);
+ // Tint only the foreground sprites at dusk; the clear layer never veils the actor/HUD.
+ if(night){c.globalCompositeOperation='source-atop';rect(c,unlocked('lights_out',state)?'#263c6130':'#3e446627',v.left,v.top,v.right-v.left,v.bottom-v.top);}
+ c.restore();
+}
+export function drawWorld(c:C,v:V,state:any,splitDepth=false){
  const t=Number(v.time??state?.time??0);const night=unlocked('lighthouse_sled',state);
  c.save();c.imageSmoothingEnabled=false;
  paintCoast(c,v,t);paintLand(c,v,state);if(state?.surface)drawSurfaceMotion(c,state.surface,t);
@@ -184,28 +262,12 @@ export function drawWorld(c:C,v:V,state:any){
  drawSideTrips(c,v,state,t);
  // Two distant breakwaters visibly mark the two possible approaches.
  if(inView(v,5065,4034,100,120))for(let i=10;i>=0;i--){const x=5020+i*10;c.save();c.translate(x,4071-i*4+hash(i,8)*4);c.scale(.9+hash(i,3)*.35,.95);fixture(c,'stone',i%4,t,night);c.restore();}
- const items:Prop[]=[];
- for(let b=Math.floor((v.top-34)/TILE);b<=Math.floor((v.bottom+275)/TILE);b++)
- for(let a=Math.floor((v.left-120)/TILE);a<=Math.floor((v.right+120)/TILE);a++){
- if(a<0||b<0||a>25||b>19)continue;
- for(const p of cluster(a,b))if(inView(v,p.x,p.y,95*p.s,200*p.s)&&unlocked(p.gate,state))items.push(p);
- }
- const ferryDone=unlocked('lights_out',state),salt=(state?.hud?.branch??state?.mission?.branch)==='salt_steps';
- // The mission renderer drives the single actual ferry; the chosen market moves with its berth.
- if(ferryDone){
- const x=salt?5030:5560,y=salt?4020:3950;
- if(inView(v,x,y,200,160))items.push({kind:'market',x,y,s:1.26,v:2},{kind:'net',x:x+68,y:y+11,s:.9,v:3},{kind:'chair',x:x-48,y:y+24,s:1.15,v:1});
- }
-
- if(state?.buggy&&inView(v,state.buggy.x,state.buggy.y))items.push({kind:'buggy',x:state.buggy.x,y:state.buggy.y,s:1.15,v:0});
- items.sort((p,q)=>p.y-q.y);
- for(const p of items){if(p.kind!=='palm'&&p.kind!=='parasol'&&p.kind!=='roots'&&p.kind!=='fern')continue;
-  c.save();c.translate(p.x,p.y);c.scale(p.s,p.s/.72);const shade=state?.foliage?.shadowScale(p)??1;
-  if(shade>0){c.globalAlpha*=shade;if(p.kind==='palm'&&p.v>=6||p.kind==='roots'||p.kind==='fern')drawPlantGroundShadow(c,p.kind,p.v);else palmShadow(c,p.v,p.kind==='parasol');}c.restore();}
- 
- for(const p of items){
- c.save();c.translate(p.x,p.y);if(p.kind==='buggy'){drawIslandBuggy(c,state);c.restore();continue;}
- c.scale(p.s,p.s/.72);if(applyFoliagePose(c,p,state?.foliage)){if(p.kind==='landingBoard')landingBoard(c);else if(p.kind==='shelf'||p.kind==='driftwood')drawGroundRelic(c,p.kind,p.v);else if(p.kind==='palm'&&p.v>=6)drawWindTree(c,p.v,t);else if(p.kind==='fern'&&p.v>=8)drawCoastalReeds(c,p.v,t);else if(p.kind==='roots'||p.kind==='fern')drawBrackishPlant(c,p.kind,p.v,t);else fixture(c,p.kind,p.v,t,night);foliageCutMark(c,p,state?.foliage);}c.restore();}
+ const items=visibleProps(v,state),ferryDone=unlocked('lights_out',state);
+ if(splitDepth)sortedFrame.set(v,items);
+ // Contacts and all cast shadows stay on the ground, regardless of who draws in front.
+ if(state?.player&&(!state.mission||!missionEpisode(state.mission)))drawPortActorShadow(c,state);
+ propShadows(c,items,state,t);
+ for(const p of items)if(!splitDepth||!state||!propInFront(p.y,state))drawStaticProp(c,p,t,night,state);
  state?.foliage?.drawDebris(c,v);
  // Light belongs to the world, not a floating HUD panel.
  const lampY=TOWER.y-TOWER.lens*TOWER.scale/.72;

@@ -5,7 +5,9 @@
  outline:0;user-select:none;-webkit-user-select:none;touch-action:none;
 }
 .kd-world{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
-.kd-actor{position:absolute;transform:translate(-50%,-83.48%);pointer-events:none;filter:drop-shadow(0 1px 1px #16363566);overflow:visible}
+.kd-world.kd-foreground{z-index:1;pointer-events:none}
+.korda #hud{z-index:2}
+.kd-actor{position:absolute;transform:translate(-50%,-83.48%);pointer-events:none;overflow:visible}
 .korda #health{pointer-events:none}
 .korda .kd-route{
  position:absolute;z-index:2;left:var(--left);top:calc(var(--top) + 52px);
@@ -96,6 +98,15 @@
 .kd-history{color:#c4d2e0}.kd-history summary{cursor:pointer;padding:7px 0}
 
 .snow-port-continue{position:absolute;z-index:15;top:24%;left:50%;transform:translateX(-50%);border:1px solid #ffdfad;color:#fdf0cd;background:#1a3744ee;border-radius:7px;padding:10px 16px;font-weight:bold;max-width:70vw}.snow-port-continue small{display:block;font-size:.73em;color:#d7e7e4;font-weight:normal}
-.kd-passage{position:fixed;inset:0;background:#182c32;color:#fff4d8;z-index:90;overflow:hidden;font-family:Georgia,serif}.kd-passage svg{display:block;width:100%;height:100%;animation:kd-reveal .6s ease both}.kd-passage::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#0c212ade 0%,transparent 55%,#142a3b33)}.kd-caption{z-index:1;position:absolute;left:max(5vw,25px);bottom:max(9vh,60px);max-width:min(620px,85vw);text-shadow:0 2px 6px #19313c}.kd-caption small{font:700 11px system-ui;letter-spacing:.14em;color:#ffdda5}.kd-caption h2{color:#fff3d4;font:700 clamp(26px,5vw,62px)/1.07 Georgia,serif;margin:8px 0}.kd-caption p{font:500 clamp(13px,1.9vw,19px)/1.45 system-ui}.kd-passage button{z-index:2;position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));border:1px solid #efdaa566;background:#193238dd;color:#fff0c8;padding:9px 13px;border-radius:4px;font:600 13px system-ui}.kd-distant{animation:kd-pan 8s linear infinite alternate}.kd-steam{animation:kd-reveal 2.5s ease infinite alternate}@keyframes kd-pan{to{transform:translateX(-22px)}}@keyframes kd-reveal{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){.kd-passage *{animation:none!important}}
 
 .kd-vehicle-action{position:absolute;left:var(--left);top:calc(var(--top) + 108px);min-height:44px;max-width:calc(100% - var(--left) - var(--right));text-wrap:balance}
+
+.korda .kd-read-goal[data-compact]{min-width:44px;width:44px;justify-content:center;padding:0}
+.korda #hud[data-driving=true] #move .adventure-stick-arrows{clip-path:inset(34% 0)}
+.korda #hud[data-driving=true] #touch #reverse{
+ display:grid;place-items:center;right:4px;bottom:91px;width:74px;height:53px;
+ color:#f9edd4;background:#344462;border:3px solid #222941;font-size:17px;
+ box-shadow:inset 0 4px #7385a1,inset 0 -5px #1f2c46;
+}
+.korda #hud[data-driving=true] #touch #reverse:active{background:#465b7b;box-shadow:inset 0 5px #253550}
+@media(any-pointer:coarse) and (max-height:360px){.korda #hud[data-driving=true] #touch #reverse{bottom:83px}}

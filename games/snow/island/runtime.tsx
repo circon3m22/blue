@@ -1,12 +1,12 @@
 import {memo,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AnimatedAdventureKnopik} from '../go/app/knopik-adventure-art';
-import {PortActor} from './actor-visual';
+import {PortActor,drawPortActorShadow} from './actor-visual';
 import {snowKnopikArtwork} from '../src/snow-knopik-art';
 import {Icon,Vitality} from '../lab/pixel-ui';
 import {StickFace} from '../go/app/game-movement-stick';
 import {IslandControls,type Command} from './controls';
 import {IslandSession} from './session';
-import {drawWorld,drawMap,districtAt,districtName,fieldNoteHint,fieldNoteEntries,FIELD_NOTE_COUNT} from './world';
+import {drawWorld,drawForegroundProps,drawMap,districtAt,districtName,fieldNoteHint,fieldNoteEntries,FIELD_NOTE_COUNT} from './world';
 import {missionEpisode,drawMission} from './missions';
 import {drawCombat} from './combat';
 import {KordaAudio} from './spatial-audio';
@@ -24,9 +24,9 @@ function CommandIcon({command}:{command:Command}){
 }
 const codes={interact:'E',attack:'J',roll:'Q',pulse:'R',buggy:'B'};
 export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandSession,onSnow:()=>void,soundEnabled?:boolean}){
- const ref=useRef<HTMLCanvasElement>(null),actor=useRef<SVGSVGElement>(null),map=useRef<HTMLCanvasElement>(null),stick=useRef<HTMLButtonElement>(null),holder=useRef<HTMLDivElement>(null);
+ const ref=useRef<HTMLCanvasElement>(null),foreground=useRef<HTMLCanvasElement>(null),actor=useRef<SVGSVGElement>(null),map=useRef<HTMLCanvasElement>(null),stick=useRef<HTMLButtonElement>(null),holder=useRef<HTMLDivElement>(null);
  const [input]=useState(()=>new IslandControls()),[panel,panelState]=useState<Panel>(null),[muted,setMuted]=useState(!soundEnabled);
- const [revision,tick]=useState(0),lastHud=useRef(''),[audio]=useState(()=>new KordaAudio()),quiet=useRef(muted);
+ const [revision,tick]=useState(0),lastHud=useRef(''),objectivePreview=useRef({key:'',until:0}),[audio]=useState(()=>new KordaAudio()),quiet=useRef(muted);
  const active=useRef<Panel>(null),dialog=useRef<HTMLDialogElement>(null),savedFocus=useRef<HTMLElement|null>(null);
  const open=(v:Panel)=>{if(v&&!active.current)savedFocus.current=document.activeElement as HTMLElement;active.current=v;s.paused=!!v;input.clear();panelState(v);audio.pause(!!v||document.hidden);if(v){s.flush();}else {resumeSound();requestAnimationFrame(()=>savedFocus.current?.isConnected?savedFocus.current.focus({preventScroll:true}):holder.current?.focus());}};
  const syncAudio=()=>{const p=s.player;
@@ -39,18 +39,18 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  useEffect(()=>{audio.mute(quiet.current);},[audio]);
  useEffect(()=>{const d=dialog.current;if(!d)return;if(panel){if(!d.open)d.showModal();d.scrollTop=0;d.querySelector<HTMLButtonElement>('.kd-bar button')?.focus({preventScroll:true});}else if(d.open)d.close();},[panel]);
  useEffect(()=>{
-   const c=ref.current!,g=c.getContext('2d')!,hero=new PortActor(actor.current!),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const c=ref.current!,g=c.getContext('2d')!,front=foreground.current!,fg=front.getContext('2d')!,hero=new PortActor(actor.current!),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
    let id=0,time=0,lag=0,cx=s.player.x,cy=s.player.y,width=0,height=0,zoom=1,rasterX=1,rasterY=1,prevHUD=-1e4,prevAudio=-1e4,rigTime=0,paintedPause=false;
    const resize=()=>{
      paintedPause=false;
      width=Math.max(1,c.clientWidth);height=Math.max(1,c.clientHeight);
      // Keep the beach's close camera and deliberately coarse Canvas sampling.
      // The touch UI and collision coordinates remain in their original spaces.
-     zoom=Math.min(1.66,Math.max(.94,Math.min(width/294,height/324)));
+     zoom=Math.min(1.82,Math.max(1.03,Math.min(width/269,height/298)));
      const pixel=Math.min(2.5,Math.max(1.85,Math.min(width/390,height/288)));
-     c.width=Math.max(1,Math.round(width/pixel));c.height=Math.max(1,Math.round(height/pixel));
+     front.width=c.width=Math.max(1,Math.round(width/pixel));front.height=c.height=Math.max(1,Math.round(height/pixel));
      rasterX=c.width/width;rasterY=c.height/height;
-     g.imageSmoothingEnabled=false;
+     g.imageSmoothingEnabled=fg.imageSmoothingEnabled=false;
    };
    s.mobile=matchMedia("(pointer:coarse)").matches;s.visible=(x,y)=>Math.abs(x-cx)<width/(2*zoom)+12&&Math.abs(y-cy)<height/(2*.72*zoom)+12;resize();const observer=new ResizeObserver(resize);observer.observe(c);
    const clear=()=>{input.clear();stick.current?.style.removeProperty('--stick');};
@@ -81,14 +81,22 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
     const f=reduced?1:1-Math.exp(-dt*12);cx+=(s.player.x-cx)*f;cy+=(s.player.y-cy)*f;
     const left=cx-vw/2,top=cy-vh*.53,view={left,top,right:left+vw,bottom:top+vh,time:s.time};
     g.setTransform(rasterX,0,0,rasterY,0,0);g.fillStyle='#194e58';g.fillRect(0,0,width,height);g.scale(zoom,zoom*.72);g.translate(-left,-top);
-    g.save();drawWorld(g,view,s);g.restore();g.save();drawMission(g,s.mission,view,s);g.restore();g.save();drawCombat(g,s.combat,view,s);g.restore();
+    g.save();drawWorld(g,view,s,true);g.restore();
+    g.save();drawMission(g,s.mission,view,s);g.restore();
+    if(missionEpisode(s.mission)){g.save();drawPortActorShadow(g,s);g.restore();}
+    g.save();drawCombat(g,s.combat,view,s);g.restore();
     // A small pennant marks the objective itself; the compass points off screen.
     const dest=s.target;
     if(dest&&Number.isFinite(dest.x)){g.save();g.translate(dest.x,dest.y-12);g.scale(1,1/.72);g.strokeStyle='#072c37';g.lineWidth=3;g.fillStyle='#ffd377';g.beginPath();g.moveTo(-2,0);g.lineTo(-2,-24);g.lineTo(13,-19);g.lineTo(0,-14);g.closePath();g.fill();g.stroke();g.restore();}
     const p=s.player;
     hero.place(s,left,top,zoom);
     if(now-rigTime>=1000/40){rigTime=now;hero.paint(s,reduced);}
-    if(now-prevHUD>100){prevHUD=now;const key=JSON.stringify([fieldNoteHint(s),s.hud,s.cv.hp,s.cv.points,s.cv.assist,s.cv.prompt,s.cv.urgentPrompt,s.cv.pulseReady,s.cv.skills,s.vehicle(),s.buggy.riding,s.notice,s.time<s.toastUntil?s.toast:'',Math.round(p.x/14),Math.round(p.y/14)]);
+    fg.setTransform(1,0,0,1,0,0);fg.clearRect(0,0,front.width,front.height);
+    fg.setTransform(rasterX,0,0,rasterY,0,0);fg.scale(zoom,zoom*.72);fg.translate(-left,-top);
+    fg.save();drawForegroundProps(fg,view,s);fg.restore();
+    if(now-prevHUD>100){prevHUD=now;
+      if(objectivePreview.current.key!==s.hud.objective)objectivePreview.current={key:s.hud.objective,until:s.time+6};
+      const key=JSON.stringify([s.time<objectivePreview.current.until,fieldNoteHint(s),s.hud,s.cv.hp,s.cv.points,s.cv.assist,s.cv.prompt,s.cv.urgentPrompt,s.cv.pulseReady,s.cv.skills,s.vehicle(),s.buggy.riding,s.swim.swimming,s.notice,s.time<s.toastUntil?s.toast:'',Math.round(p.x/14),Math.round(p.y/14)]);
       if(key!==lastHud.current){lastHud.current=key;tick(n=>n+1);}}
    };
    s.paused=false;s.flush();id=requestAnimationFrame(frame);
@@ -98,17 +106,17 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  const st=(e:React.PointerEvent<HTMLButtonElement>,start=false)=>{
    const b=e.currentTarget,r=b.getBoundingClientRect(),radius=r.width*.36;
    if(start){if(input.thumb!==-1||e.button!==0)return;e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch{return;}resumeSound();}
-   const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-   input.stick(e.pointerId,Math.hypot(x,y)>5?x/radius:0,Math.hypot(x,y)>5?y/radius:0,start);
+   const x=e.clientX-r.left-r.width/2,y=s.buggy.riding?0:e.clientY-r.top-r.height/2,travel=Math.hypot(x,y);
+   input.stick(e.pointerId,travel>5?x/radius:0,travel>5?y/radius:0,start);
    b.style.setProperty('--stick','translate('+input.x*radius+'px,'+input.y*radius+'px)');
  };
  const endStick=(e:React.PointerEvent<HTMLButtonElement>)=>{
    if(input.thumb!==e.pointerId)return;input.release(e.pointerId);e.currentTarget.style.removeProperty('--stick');
  };
  const action=(a:Command)=>{
-   resumeSound();input.edges.add(a);
+   resumeSound();if(!s.swim.swimming)input.edges.add(a);
  };
- const beginPedal=(kind:'gas'|'brake',e:React.PointerEvent<HTMLButtonElement>)=>{
+ const beginPedal=(kind:'gas'|'reverse'|'brake',e:React.PointerEvent<HTMLButtonElement>)=>{
    if(e.button!==0||!s.buggy.riding)return;e.preventDefault();
    try{e.currentTarget.setPointerCapture(e.pointerId);}catch{return;}
    input.pedal(kind,e.pointerId);resumeSound();
@@ -119,13 +127,14 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  const bearing=['восток','юго-восток','юг','юго-запад','запад','северо-запад','север','северо-восток'][(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
  const goalPlace=dest?districtName(districtAt(dest.x,dest.y)):'';
  const pulseHint=!!hud.prompt&&(/импульс/i.test(hud.prompt)||s.mission.stage==='gateA'||s.mission.stage==='gateB');
- const command=pulseHint?'pulse':hud.prompt||field?'interact':null;
+ const command=s.swim.swimming?null:pulseHint?'pulse':hud.prompt||field?'interact':null;
  const cue=(hud.prompt||field||cv.prompt||'').replace(/\s*· R$/,'');
  const urgent=cv.urgentPrompt?cv.prompt:'';
  // One instruction on approach. At a mission target the action goes into the same
  // journal strip, not another banner; full objective stays inside the journal.
  const localMission=!!hud.prompt&&!!command;
  const routeText=localMission?cue:hud.objective;
+ const revealObjective=localMission||s.time<objectivePreview.current.until;
  const extraCue=localMission?'':cue;
  // The gold lower-right control remains the beach paw; the island's real
  // actions use spare slots rather than pretending to jump, throw, or shoot.
@@ -137,9 +146,10 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  ];
  const vehicleLabel=s.buggy.riding?'Выйти из багги':'Сесть в багги';
  const recent=s.log.filter(x=>x!==hud.journal).slice(-5).reverse();
- return <main className="korda" ref={holder} aria-label="Knopik SNOW: остров Корда" tabIndex={-1} data-chapter={hud.chapter}>
+ return <main className="korda" ref={holder} aria-label="Knopik SNOW: остров Корда" tabIndex={-1} data-chapter={hud.chapter} data-swimming={s.swim.swimming}>
  <canvas ref={ref} className="kd-world" aria-label="Остров Корда"/>
  <svg ref={actor} className="kd-actor" viewBox="-54 -96 108 115" aria-hidden="true" shapeRendering="crispEdges"><g data-body=""><Body/></g></svg>
+ <canvas ref={foreground} className="kd-world kd-foreground" aria-hidden="true"/>
  <div id="hud" data-slot="paw" data-driving={s.buggy.riding} data-mute={muted} inert={!!panel}>
  <Vitality hp={Math.max(0,Math.min(3,cv.hp))}/>
  <nav id="tools" aria-label="Инструменты">
@@ -147,8 +157,8 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
    <button type="button" className="tool" title="Пауза · Esc" aria-label="Пауза" onClick={()=>open('pause')}><Icon name="pause"/></button>
  </nav>
  <div className="kd-route">
-   <button type="button" className="kd-read-goal" data-at-goal={localMission||undefined} aria-label={'Открыть путевой журнал: '+routeText} title={routeText+' · Журнал · L'} onClick={()=>open('journal')}>
-     <Icon name="book"/><strong>{routeText}</strong>
+   <button type="button" className="kd-read-goal" data-at-goal={localMission||undefined} data-compact={!revealObjective||undefined} aria-label={'Открыть путевой журнал: '+routeText} title={routeText+' · Журнал · L'} onClick={()=>open('journal')}>
+     <Icon name="book"/>{revealObjective&&<strong>{routeText}</strong>}
    </button>
    <button type="button" className="kd-map-link" aria-label={'Карта острова'+(dest?': '+dest.label+', '+meters+' м':'' )} title="Карта острова · M" onClick={()=>open('map')}>
      {dest&&meters>3?<span className="kd-bearing"><svg viewBox="0 0 12 12" aria-hidden="true" shapeRendering="crispEdges" style={{transform:'rotate('+Math.atan2(dy*.72,dx)+'rad)'}}><path fill="currentColor" d="M1 1h2v1h2v1h2v1h2v1h2v2H9v1H7v1H5v1H3v1H1l3-5Z"/></svg>{meters} м</span>:<svg className="glyph" viewBox="0 0 12 12" aria-hidden="true" fill="currentColor" fillRule="evenodd" shapeRendering="crispEdges"><path d="M0 3h2V2h2v1h2v1h2V3h2V2h2v8h-2v1H8v1H6v-1H4v-1H2v1H0ZM1 4v5h1V8h1V3H2v1Zm4 0v5h1v1h1V5H6V4Zm4 1v5h1V9h1V4h-1v1Z"/></svg>}
@@ -159,10 +169,11 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  {command&&!s.buggy.riding&&<button type="button" className="kd-desktop-action primary" onClick={()=>action(command)}><kbd>{codes[command]}</kbd>{cue}</button>}
  {command==='interact'&&s.buggy.riding&&<button type="button" className="kd-vehicle-action primary" onClick={()=>action('interact')}><Icon name="goal"/>{cue}</button>}
  <footer id="touch" aria-label="Управление касанием">
-   <button type="button" id="move" className="pad kd-stick" ref={stick} aria-label="Джойстик движения" onPointerDown={e=>st(e,true)} onPointerMove={e=>{if(input.thumb===e.pointerId)st(e)}} onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}><StickFace/></button>
+   <button type="button" id="move" className="pad kd-stick" ref={stick} aria-label={s.buggy.riding?"Руль: влево или вправо":"Джойстик движения"} onPointerDown={e=>st(e,true)} onPointerMove={e=>{if(input.thumb===e.pointerId)st(e)}} onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}><StickFace/></button>
    {s.buggy.riding&&<>
      <button id="brake" type="button" aria-label="Тормоз" onPointerDown={e=>beginPedal('brake',e)} onPointerUp={endPedal} onPointerCancel={endPedal} onLostPointerCapture={endPedal}>Тормоз</button>
      <button id="fire" type="button" aria-label="Газ" onPointerDown={e=>beginPedal('gas',e)} onPointerUp={endPedal} onPointerCancel={endPedal} onLostPointerCapture={endPedal}/>
+     <button id="reverse" type="button" aria-label="Реверс" onPointerDown={e=>beginPedal('reverse',e)} onPointerUp={endPedal} onPointerCancel={endPedal} onLostPointerCapture={endPedal}>Реверс</button>
    </>}
    {slots.filter(({when})=>when).map(({a,id})=>{
      const title=a==='buggy'?vehicleLabel:keyNames[a],localized=a===command&&cue||title;
@@ -181,6 +192,6 @@ export function IslandGame({session:s,onSnow,soundEnabled=true}:{session:IslandS
  panel==='skills'?<><h2 id="kd-panel-title">Навыки Кнопика</h2><p>Свободные метки: {cv.points}. Метки дают за сюжетные открытия.</p><div className="kd-skills">{cv.skills.map(x=><button disabled={x.owned||!cv.points||x.available===false} key={x.id} onClick={()=>{s.skill(x.id);tick(n=>n+1);}}><b>{x.owned?'✓ ':''}{x.name}</b><span>{x.label}</span></button>)}</div><button onClick={()=>{s.respec();tick(n=>n+1)}}>Перераспределить метки</button></>:
  panel==='journal'?<><h2 id="kd-panel-title">{hud.title}</h2><p>{district} · {hud.objective}</p><ol>{(Array.isArray(hud.journal)?hud.journal:[]).filter((x:any)=>typeof x==='string').map((x:string,i:number)=><li key={i}>{x}</li>)}</ol>{typeof hud.journal==='string'&&hud.journal&&<p>{hud.journal}</p>}<p>Полевые записи: {s.notes.size} / {FIELD_NOTE_COUNT}</p>{fieldNoteEntries(s.notes).map(n=><p key={n.title}><b>{n.title}.</b> {n.text}</p>)}{!!recent.length&&<details className="kd-history"><summary>Недавние реплики · {recent.length}</summary>{recent.map((x,i)=><p key={i}>{x}</p>)}</details>}</>:
  <><h2 id="kd-panel-title">Последний четверг</h2><p>{hud.objective}</p><button className="kd-primary" onClick={()=>open(null)}>Продолжить</button><button onClick={()=>open('journal')}>Прочитать журнал</button><button onClick={()=>open('map')}>Карта острова</button><button onClick={()=>open('skills')}>Навыки · {cv.points}</button>{missionEpisode(s.mission)&&<button onClick={()=>{s.exitEpisode();open(null);}}>Покинуть эпизод</button>}<button onClick={()=>{s.assist(!cv.assist);tick(n=>n+1);}}>Помощь в бою: {cv.assist?'вкл.':'выкл.'}</button><button onClick={()=>changeSoundMuted(!muted)}>Звук: {muted?'выкл.':'вкл.'}</button><button onClick={onSnow}>Вернуться на снежный берег</button>
- <small>WASD или стрелки — движение, Shift — бег. J — лапа, Q — кувырок, R — резонатор, E — действие, B — сесть/выйти из багги. За рулём: W/S — газ и задний ход, A/D — поворот, пробел — тормоз. На телефоне держи газ и направляй стик.</small></>}
+ <small>WASD или стрелки — движение, Shift — бег. J — лапа, Q — кувырок, R — резонатор, E — действие, B — сесть/выйти из багги. За рулём: W/S — газ и задний ход, A/D — поворот, пробел — тормоз. На телефоне «Газ» едет вперёд, «Реверс» назад. Стик только поворачивает.</small></>}
  {s.notice&&<p role="status">{s.notice}</p>}</article></dialog></main>;
 }

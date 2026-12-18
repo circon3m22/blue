@@ -1,6 +1,7 @@
 // Korda's ground is painted at the same two-world-unit pixel pitch as the shore.
 // This layer is transparent outside a footprint: water and dry beach keep their own grain.
 import {routes,routeOpen,landAt,creekAt,districtAt,hash} from './world-geo.mjs';
+import {drawMangrove} from './mangrove-depth';
 import {noise,rng} from '../lab/math';
 type C=CanvasRenderingContext2D;type View={left:number;right:number;top:number;bottom:number};
 const SIZE=192,N=96,PX=SIZE/N;
@@ -191,40 +192,18 @@ export function paintLand(c:C,v:View,state:any){
  }
  c.restore();
 }
-// A botanical pair for the brackish interior. Each leaflet, root & bark scar is drawn
-// on integer source pixels; the rooted prop is a single cached sprite for contact physics.
+// Native-pixel forest floor atlas. The canopy and stilt roots use mangrove-depth
+// above, independent of the compact bracken drawn here.
 const plants=new Map<string,HTMLCanvasElement>();
-function plantArt(kind:string,v:number){
- const id=kind+(v%8);let old=plants.get(id);if(old)return old;
- const c=document.createElement('canvas'),m=kind==='roots';c.width=m?116:68;c.height=m?112:53;const g=c.getContext('2d')!,R=rng((v%8)*3203+(m?845:923));
- const bx=Math.floor(c.width/2),by=c.height-11;
+function fernArt(v:number){
+ const id='bracken'+v%8;let old=plants.get(id);if(old)return old;
+ const c=document.createElement('canvas');c.width=68;c.height=53;const g=c.getContext('2d')!,R=rng((v%8)*3203+923);
+ const bx=34,by=42;
  const dot=(x:number,y:number,w:number,h:number,col:string)=>{g.fillStyle=col;g.fillRect(bx+Math.round(x),by+Math.round(y),w,h);};
  const stroke=(x:number,y:number,ex:number,ey:number,width:number,col:string)=>{const n=Math.max(Math.abs(ex-x),Math.abs(ey-y));for(let i=0;i<=Math.ceil(n);i++){const f=i/Math.max(1,n);dot(x+(ex-x)*f,y+(ey-y)*f,width,width,col);}};
  const foliage=['#173f40','#205745','#31744a','#4a9351','#75ad50','#a9c45a','#d7de7a'];
- if(m){
-  const lean=(R()-.5)*12,rootY=-18-Math.floor(R()*5),high=54+Math.floor(R()*8);
-  // Negative spaces under forked roots distinguish mangroves from a palm with a new crown.
-  for(let i=0;i<14;i++){const side=i%2?1:-1,x=side*(8+R()*28),cy=(R()-.5)*10,y=rootY-R()*11,knee=x*(.65+R()*.12),cY=-14-R()*4;
-   stroke(lean*.22,y,knee,cY,4,'#503d37');stroke(knee,cY,x,cy,3,'#493c35');stroke(lean*.22,y,knee,cY-1,2,'#aa7247');stroke(knee,cY,x,cy-1,1,'#c38f56');
-   dot(knee,cY-2,3,2,'#d7a164');if(i%3===0){stroke(x,cy,x+side*4,cy+1,2,'#705a43');dot(x,cy-1,2,1,'#c0aa67');}}
-  for(let i=0;i<high-15;i++){const t=i/(high-15),x=lean*t,y=-i-14,w=Math.max(2,Math.round(7-4*t));for(let k=-w;k<=w;k++){
-   const sel=k>1?1:k<-3?2:3;dot(x+k,y,1,1,['#513e35','#69503b','#a77146','#b78550','#bda163'][Math.max(0,Math.min(4,sel+(R()<.13?-1:0)+(i>24&&R()<.09?1:0)))]);
-  }}
-  const branches:{x:number;y:number}[]=[];
-  for(let j=0;j<9;j++){const a=j/8*Math.PI+.08*(R()-.5),x=Math.cos(a)*(26+R()*7)+lean,y=-high-Math.sin(a)*(9+R()*11)+R()*4;
-   const bendX=x*.57,bendY=-high+4+R()*6;stroke(lean*.65,-high+18,bendX,bendY,4,'#765c43');stroke(bendX,bendY,x,y,3,'#705943');stroke(lean*.65-1,-high+18,bendX-1,bendY,1,'#d4a36a');branches.push({x,y});}
-  // Deep, offset masses of waxy leaves. Backlit edges, a stroke on the midrib, and
-  // strips of sky between adjacent crowns keep the outline ragged rather than circular.
-  branches.sort((a,b)=>a.y-b.y);
-  for(const br of branches){const z=Math.floor(R()*2);for(let n=0;n<28;n++){
-    const a=R()*Math.PI*2,l=Math.sqrt(R()),x=br.x+Math.cos(a)*13*l,y=br.y+Math.sin(a)*9*l,side=R()>.42?1:-1,ll=3+Math.floor(R()*6),vertical=R()>.72,up=-Math.floor(R()*3);
-    for(let i=0;i<ll;i++){const f=i/(ll-1),w=1+Math.round(Math.sin(Math.PI*f)*(1.2+z*.5)),xx=x+(vertical?i*.42:i)*side,yy=y+(vertical?i*.88:Math.sin(Math.PI*f)*up+f*3);
-     const light=(y<br.y?1:0)+(n>19?1:0);dot(xx,yy-w,w+1,w*2,foliage[Math.min(4,light+z)]);dot(xx,yy-w,w,w,foliage[Math.min(6,light+z+2)]);
-     if(i%3===1&&n%4===0)dot(xx,yy-w,1,1,foliage[6]);}
-   }if(R()>.5){stroke(br.x+2,br.y+3,br.x-1,br.y+19,1,'#687a48');dot(br.x-1,br.y+16,2,5,'#8e9255');}}
- }else{
-  // Feathered fronds taper leaflet by leaflet; a younger coiled fiddlehead at the centre.
-  const size=19+R()*5;for(let j=0;j<11;j++){
+ // Feathered fronds taper leaflet by leaflet; a younger coiled fiddlehead at the centre.
+ const size=19+R()*5;for(let j=0;j<11;j++){
    const side=j%2?1:-1,f=j/10,lx=side*(5+f*size+R()*3),ly=-21+f*18+R()*3,h=4+R()*5;
    const count=9+Math.floor(Math.abs(lx)*.2);let px=0,py=0;
    for(let i=1;i<=count;i++){const t=i/count,x=lx*t,y=ly*t-Math.sin(Math.PI*t)*h;
@@ -232,10 +211,9 @@ function plantArt(kind:string,v:number){
     stroke(x,y,x-side*leaf*.11,y-leaf,2,foliage[j<4?2:4]);stroke(x,y,x+side*leaf*.72,y+leaf*.53,1,foliage[j<4?3:5]);
     if(i>2&&i%2===0)dot(x-side*leaf*.11,y-leaf,1,1,foliage[j<4?5:6]);px=x;py=y;
    }}stroke(1,0,2,-13,1,'#abc969');stroke(2,-13,4,-16,1,'#cddd8a');dot(4,-16,3,1,'#cfdf80');dot(6,-15,1,3,'#73a553');dot(4,-13,2,1,'#88b758');
- }
  plants.set(id,c);return c;
 }
-export function drawBrackishPlant(c:C,kind:string,v:number,t:number){const s=plantArt(kind,v);c.save();const lean=Math.sin(t*1.14+v*1.71)*.012+Math.sin(t*.57+v)*.006;c.transform(1,0,lean,1,0,0);c.drawImage(s,-Math.floor(s.width/2),11-s.height);c.restore();}
+export function drawBrackishPlant(c:C,kind:string,v:number,t:number){if(kind==='roots'){drawMangrove(c,{v},t);return;}const s=fernArt(v);c.save();const lean=Math.sin(t*1.14+v*1.71)*.012+Math.sin(t*.57+v)*.006;c.transform(1,0,lean,1,0,0);c.drawImage(s,-Math.floor(s.width/2),11-s.height);c.restore();}
 export const onPlankedDeck=(x:number,y:number)=>decks.some(([a,b,w,h],j)=>x>=a&&y>=b&&x<a+w&&(y<b+deckEdge(j,x-a,w,h)||j===5&&apron(x-a,y-b)));
 // Wrack above the tide and weathered rock at altitude read from their silhouettes,
 // not a recolouring of a beach pebble. Their low profiles do not imply collision walls.

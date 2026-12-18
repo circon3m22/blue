@@ -5,10 +5,10 @@ const bindings:Record<string,Command>={KeyE:'interact',KeyJ:'attack',KeyF:'attac
 const dirs=(k:Set<string>,a:string,b:string)=>Number(k.has(a)||k.has(b));
 export class IslandControls {
  held=new Set<string>(); edges=new Set<Command>(); thumb=-1; x=0;y=0;
- private pedals={gas:-1,brake:-1};
- pedal(kind:'gas'|'brake',id:number){if(this.pedals[kind]<0&&this.pedals[kind==='gas'?'brake':'gas']!==id)this.pedals[kind]=id;}
- releasePedal(id:number){for(const key of ['gas','brake'] as const)if(this.pedals[key]===id)this.pedals[key]=-1;}
- clearPedals(){this.pedals.gas=this.pedals.brake=-1;}
+ private pedals={gas:-1,reverse:-1,brake:-1};
+ pedal(kind:'gas'|'reverse'|'brake',id:number){if(this.pedals[kind]<0&&!Object.values(this.pedals).includes(id))this.pedals[kind]=id;}
+ releasePedal(id:number){for(const key of ['gas','reverse','brake'] as const)if(this.pedals[key]===id)this.pedals[key]=-1;}
+ clearPedals(){this.pedals.gas=this.pedals.reverse=this.pedals.brake=-1;}
  clear(){this.held.clear();this.edges.clear();this.thumb=-1;this.x=this.y=0;this.clearPedals();}
  key(code:string,down:boolean,repeat=false){
   if(!(code in bindings)&&!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowUp','ArrowDown','ArrowRight','ShiftLeft','ShiftRight'].includes(code))return false;
@@ -22,5 +22,5 @@ export class IslandControls {
  }
  release(id:number){if(this.thumb===id){this.thumb=-1;this.x=this.y=0;}}
  sample(){const k=this.held,x=this.x+dirs(k,'KeyD','ArrowRight')-dirs(k,'KeyA','ArrowLeft'),y=this.y+dirs(k,'KeyS','ArrowDown')-dirs(k,'KeyW','ArrowUp'),m=Math.max(1,Math.hypot(x,y));
-  const result={dx:x/m,dy:y/m,driveX:x,driveY:y,stick:this.thumb>=0,gas:this.pedals.gas>=0,brake:this.pedals.brake>=0||k.has('Space'),sprint:k.has('ShiftLeft')||k.has('ShiftRight')||Math.hypot(this.x,this.y)>.9,interact:this.edges.has('interact'),attack:this.edges.has('attack'),roll:this.edges.has('roll'),pulse:this.edges.has('pulse'),buggy:this.edges.has('buggy')};this.edges.clear();return result;}
+  const result={dx:x/m,dy:y/m,driveX:x,driveY:y,stick:this.thumb>=0,gas:this.pedals.gas>=0,reverse:this.pedals.reverse>=0,brake:this.pedals.brake>=0||k.has('Space'),sprint:k.has('ShiftLeft')||k.has('ShiftRight')||Math.hypot(this.x,this.y)>.9,interact:this.edges.has('interact'),attack:this.edges.has('attack'),roll:this.edges.has('roll'),pulse:this.edges.has('pulse'),buggy:this.edges.has('buggy')};this.edges.clear();return result;}
 }

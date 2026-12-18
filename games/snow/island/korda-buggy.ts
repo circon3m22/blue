@@ -3,7 +3,7 @@
 import {abs,clamp,cos,DEPTH,hypot,max,mix,noise,sin,TAU} from '../lab/math';
 
 type XY={x:number;y:number};
-export type BuggyInput={dx:number;dy:number;stick?:boolean;gas?:boolean;brake?:boolean};
+export type BuggyInput={dx:number;dy:number;stick?:boolean;gas?:boolean;reverse?:boolean;brake?:boolean;steerOnly?:boolean};
 export type BuggyWheel={f:number;s:number;z:number;spin:number};
 export type BuggyObstacle=XY&{r:number};
 export type BuggyMotion=XY&{
@@ -51,17 +51,14 @@ export function buggyExitPoint(b:BuggyMotion,move:Move,stand:(x:number,y:number)
  return null;
 }
 function advance(b:BuggyMotion,k:BuggyInput,dt:number,env:BuggyEnvironment){
- let gas=clamp(-k.dy,-1,1),steering=clamp(k.dx,-1,1);
- if(k.stick||k.gas){
-  const directed=k.stick&&hypot(k.dx,k.dy)>.16;
-  const angle=directed?wrap(Math.atan2(k.dy/DEPTH,k.dx)-b.yaw):0;
-  if(!k.gas||k.brake)b.reversing=false;
-  else if(b.speed<9&&abs(angle)>2.48)b.reversing=true;
-  else if(directed&&abs(angle)<1.36)b.reversing=false;
-  steering=directed?clamp((b.reversing?wrap(Math.PI-angle):angle)*1.8,-1,1):0;
-  gas=k.gas?(b.reversing?-.78:1):0;
- }else b.reversing=false;
- b.brake=!!k.brake;
+ const pedals=!!(k.stick||k.steerOnly||k.gas||k.reverse),conflict=!!(k.gas&&k.reverse);
+ const steering=clamp(k.dx,-1,1);
+ b.brake=!!k.brake||conflict;
+ b.reversing=pedals&&!!k.reverse&&!b.brake;
+ // Korda's touch board has independent pedals. The stick cannot decide the
+ // direction of motion: its horizontal component steers, vertical is unused.
+ // Keyboard W/S keep their original throttle behavior.
+ const gas=pedals?(b.brake?0:b.reversing?-.78:k.gas?1:0):clamp(-k.dy,-1,1);
  b.steer=mix(b.steer,steering*.62,dt*11);
  const {paved,wet}=material(env.terrain(b.x,b.y));
  const c=cos(b.yaw),s=sin(b.yaw);

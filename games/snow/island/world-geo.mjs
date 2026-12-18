@@ -55,6 +55,7 @@ function edges(p){const rows=new Map();for(let i=0;i<p.length;i++){const a=p[i],
 const shoreRows=edges(shore),lagoonRows=edges(lagoon);
 function onside(x,y,rows){let out=false;for(const [a,b] of rows.get(Math.floor(y/128))??[]){if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])out=!out;}return out;}
 export function landAt(x,y){return onside(x,y,shoreRows)&&!onside(x,y,lagoonRows);}
+export function lagoonAt(x,y){return onside(x,y,lagoonRows);}
 export function terrainAt(x,y,state){
  const r=roadAt(x,y,state);if(r)return r.kind;
  if(!landAt(x,y))return 'water';if(creekAt(x,y))return 'shallow';

@@ -85,7 +85,7 @@ function App(){
     setPassage(travelScene&&firstEntry);allow.current=true;setTestStage(null);setSettings(null);setOnIsland(true);
     if(location.hash!=="#island")location.hash="island";
   };
-  if(onIsland&&passage)return <Passage land={land}/>;
+  if(onIsland&&passage)return <Passage land={land} soundEnabled={preferences.sound}/>;
   if(onIsland&&island.current)return <IslandGame session={island.current} soundEnabled={preferences.sound} onSnow={()=>{
     const crossed=loadSnowCheckpoint()==="crossed";
     returned.current=crossed;island.current?.flush();setOnIsland(false);setTestStage(null);setIntro(!crossed&&needsIntro());location.hash="snow";

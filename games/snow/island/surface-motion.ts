@@ -2,27 +2,30 @@
 // belongs exclusively to moveOnIsland. All of these arrays are ephemeral.
 import {coastHeight,coastPhase,tideHeight,coastBeat} from './coast-art';
 import {districtAt,terrainAt} from './world-geo.mjs';
+import {swimWaterAt,createSwimState} from './swim-geo.mjs';
 import {clamp,hash,mix} from '../lab/math';
 
 type XY={x:number;y:number};
-type State={time?:number};
+type State={time?:number;swim?:ReturnType<typeof createSwimState>};
 type Ground='water'|'sand'|'none';
 type Material={kind:Ground;depth:number;soft:number;height:number;phase:number};
 const inert:Material={kind:'none',depth:0,soft:0,height:100,phase:0};
 function material(x:number,y:number,state:State,t:number):Material{
  const tile=terrainAt(x,y,state);
- if(tile==='bridge'||tile==='water')return inert;
+ if(tile==='bridge'||tile==='water'&&!swimWaterAt(state?.swim,x,y,state))return inert;
  if(tile==='trail'&& !['landing','floating','shoal','pier'].includes(districtAt(x,y)))return inert;
  // Authored paths have hardened bedding. Never immerse a player on a road
  // that the navigation map uses as a dry crossing over open water.
  if(tile==='trail')return {kind:'sand',depth:0,soft:.18,height:100,phase:0};
- const h=coastHeight(x,y);if(tile!=='sand'&&tile!=='shallow'&&h>15)return inert;
+ const h=coastHeight(x,y);if(tile!=='sand'&&tile!=='shallow'&&tile!=='water'&&h>15)return inert;
  const phase=coastPhase(x,y),depth=clamp(-(h+tideHeight(phase,t))/48);
  if(depth>.025)return {kind:'water',depth,soft:0,height:h,phase};
  return {kind:'sand',depth:0,soft:mix(.43,.88,clamp((h+4)/47)),height:h,phase};
 }
 export function surfaceTravelScale(x:number,y:number,state:State,riding=false){
  const m=material(x,y,state,state?.time??0);
+ if(!riding&&state?.swim?.swimming&&m.depth>.025)
+  return mix(.92,.56,clamp((m.depth-.025)/.78));
  return 1-(m.kind==='water'?(.045+.20*m.depth)*(riding?.62:1):m.soft*(riding?.035:.055));
 }
 
@@ -116,7 +119,7 @@ function contact(fx:SurfaceMotion,x:number,y:number,ux:number,uy:number,m:Materi
   if(under.kind==='none'){if(m.kind!=='water')return;px=x;py=y;under=m;}
   if(under.kind==='water'){
    fx.wake.center(px,py,t);fx.wake.impulse(px,py,(riding?1.87:1.75)+under.depth*1.1,true);
-   spray(fx,px,py,ux,uy,true,under.depth+(riding?.26:0));fx.wetFeet=1;fx.splashes++;
+   spray(fx,px,py,ux,uy,true,under.depth+(riding?.26:0)+(!riding&&state?.swim?.swimming ? .19 : 0));fx.wetFeet=1;fx.splashes++;
   }else{
    const {height,phase}=under;fx.prints.push({x:px,y:py,ux,uy,born:t,life:riding?26:38,phase,height,
     wear:1,tire:riding,wet:Math.max(fx.wetFeet,clamp((21-height)/24)*.67)});

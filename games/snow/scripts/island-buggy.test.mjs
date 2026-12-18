@@ -16,16 +16,29 @@ const car=(p={x:0,y:0},yaw=0)=>{const b=createKordaBuggy(p,yaw);b.riding=true;re
 const flat={move:(x,y,dx,dy)=>({x:x+dx,y:y+dy}),terrain:()=>'sand'};
 function ticks(b,n,k,env=flat,step=dt){for(let i=0;i<n;i++)stepKordaBuggy(b,k,step,env);return b;}
 
-test('matches native beach acceleration, steering, braking and reverse component for component',()=>{
- const lab=new BeachBuggy();Object.assign(lab,{x:13,y:-52,yaw:.0,driving:true});
+test('matches native beach chassis dynamics when given the same forward/steer/brake/reverse command',()=>{
+ const lab=new BeachBuggy();Object.assign(lab,{x:13,y:-200,yaw:.0,driving:true});
  const w={time:0,ticks:1,objects:[],balls:[],chairs:[],burst(){},emit(){},ripples:{impulse(){},step(){}}};
  const b=car({x:lab.x,y:lab.y/DEPTH},lab.yaw);
  const env={...flat,terrain:(x,y)=>({paved:asphalt(x,y*DEPTH),wet:clamp(depth(x,y*DEPTH,w.time)/13)})};
  const close=(a,n)=>assert.ok(Math.abs(a-n)<1e-8,a+' != '+n);
- for(const [x,y,brake,stick,gas,n] of [[.28,-1,false,false,false,130],[0,0,false,false,false,25],[0,0,true,false,false,75],
-   [-1,0,false,true,true,50],[1,0,false,true,true,40],[0,0,true,false,false,55],[-.2,1,false,false,false,40]]){
-  for(let i=0;i<n;i++){w.time+=dt;lab.step(w,{x,y,brake,stick,gas},dt);stepKordaBuggy(b,{dx:x,dy:y,brake,stick,gas},dt,env);
-   for(const k of ['x','vx','vy','yaw','steer','turn','throttle','slip','speed'])close(b[k],lab[k]);
+ // Native straight gas and Korda's separate gas agree exactly; reverse
+ // is now chosen explicitly on Korda but runs the identical drivetrain.
+ for(const [{x,y,brake=false,stick=false,gas=false,n},controls] of [
+  [{x:.28,y:-1,n:130},{dx:.28,dy:-1}],
+  [{x:0,y:0,n:25},{dx:0,dy:0}],
+  [{x:0,y:0,brake:true,n:75},{dx:0,dy:0,brake:true}],
+  [{x:0,y:0,gas:true,n:70},{dx:0,dy:1,stick:true,gas:true}],
+  [{x:0,y:0,brake:true,n:90},{dx:0,dy:1,stick:true,brake:true}],
+  [{x:-1,y:0,stick:true,gas:true,n:40},{dx:0,dy:-1,stick:true,reverse:true}],
+  [{x:-.2,y:1,n:40},{dx:-.2,dy:1}]
+ ]){
+  // Align the lab stick with the opposite heading in the explicit reverse
+  // case so its old auto-reverse sends the same internal steering/throttle.
+  for(let i=0;i<n;i++){w.time+=dt;
+   const k=controls.reverse?{x:-Math.cos(lab.yaw),y:-Math.sin(lab.yaw)*DEPTH,brake,stick,gas}:{x,y,brake,stick,gas};
+   lab.step(w,k,dt);stepKordaBuggy(b,controls,dt,env);
+   for(const k of ['x','vx','vy','yaw','steer','turn','throttle','slip','speed'])assert.ok(Math.abs(b[k]-lab[k])<1e-8,JSON.stringify({k,a:b[k],b:lab[k],controls,i,labSpeed:lab.speed}));
    close(b.y*DEPTH,lab.y);for(let q=0;q<4;q++)close(b.wheels[q].spin,lab.wheels[q].spin);
   }
  }
@@ -42,12 +55,21 @@ test('is a vehicle rather than a walking sprite: progressive throttle, wet grip,
  assert.ok(new Set(sand.wheels.map(w=>w.z)).size>1&&Math.abs(sand.pitch)<1&&Math.abs(sand.bank)<1);
 });
 
-test('thumb aims without moving and gas chooses slow reverse only from rest',()=>{
- const b=car();ticks(b,120,{dx:0,dy:-1,stick:true});assert.equal(b.x,0);assert.equal(b.y,0);
- ticks(b,150,{dx:-1,dy:0,stick:true,gas:true});assert.equal(b.reversing,true);assert.ok(b.x< -60);
- const forward=ticks(car(),120,{...idle,gas:true});assert.equal(forward.reversing,false);assert.ok(forward.x>100);
- ticks(forward,12,{dx:-1,dy:0,stick:true,gas:true});assert.equal(forward.reversing,false,'turning at speed cannot shift to reverse');
- const up=ticks(car(),120,{dx:0,dy:-1,stick:true,gas:true});assert.ok(up.y< -45&&up.yaw< -.45);
+test('thumb steers but never controls a pedal; gas is always forward, reverse explicitly separate',()=>{
+ const neutral=car(),up=car(),down=car(),explicit=car();
+ ticks(neutral,120,{dx:0,dy:-1,stick:true});assert.equal(neutral.x,0);assert.equal(neutral.y,0);
+ ticks(up,120,{dx:0,dy:-1,stick:true,gas:true});ticks(down,120,{dx:0,dy:1,stick:true,gas:true});
+ assert.deepEqual(up,down);assert.ok(down.x>100&&down.reversing===false);
+ ticks(explicit,120,{dx:0,dy:-1,reverse:true});assert.ok(explicit.x<-40&&explicit.reversing);
+ const a=ticks(car({x:0,y:0},Math.PI/2),80,{dx:-1,dy:1,stick:true,gas:true}),b=ticks(car({x:0,y:0},Math.PI/2),80,{dx:-1,dy:-1,stick:true,gas:true});
+ assert.deepEqual(a,b);assert.ok(a.yaw<Math.PI/2-.25&&a.x>5);
+ const centered=ticks(car(),120,{dx:0,dy:1,steerOnly:true});assert.equal(centered.speed,0);
+});
+
+test('both touch pedals brake just like the brake key and cannot choose a direction',()=>{
+ const initial=ticks(car(),120,{...idle,gas:true}),ab=ticks(structuredClone(initial),75,{dx:.2,dy:1,gas:true,reverse:true}),braked=ticks(structuredClone(initial),75,{dx:.2,dy:-1,steerOnly:true,brake:true});
+ assert.deepEqual(ab,braked);assert.ok(ab.speed<initial.speed*.10);assert.ok(ab.brake);assert.equal(ab.throttle,0);assert.equal(ab.reversing,false);
+ const still=ticks(car(),120,{...idle,gas:true,reverse:true});assert.equal(still.x,0);assert.equal(still.speed,0);
 });
 
 test('cannot bypass a closed authored boardwalk or water, and can drive along the same route when unlocked',()=>{
