@@ -23,7 +23,7 @@ import {creekCenter,riverEdge,riverFarBank,SKI_START} from "../../src/snow-ski-c
 import {ease} from "../../src/snow-route";
 import { runnerFramePainted, runnerFrameRateActive } from "./frame-rate";
 import {FramePaintLimiter,type FpsLimit} from "./render-preferences";
-type Props = SnowWeather & {fpsLimit: FpsLimit; soundEnabled: boolean; intro:boolean; testStage:SnowTestStage|null; onIntroComplete:()=>void; onReplayIntro:()=>void; onWeatherChange:(weather:SnowWeather)=>void};
+type Props = SnowWeather & {fpsLimit: FpsLimit; soundEnabled: boolean; intro:boolean; testStage:SnowTestStage|null; returnedFromIsland?:boolean; onIsland:()=>void; onIntroComplete:()=>void; onReplayIntro:()=>void; onWeatherChange:(weather:SnowWeather)=>void};
 import {useDesktopMode} from "./desktop-experience";
 const silent={change(){},progress(){},home(){},run(){},sound(){}};
 function SnowActionButton({engine,action,poles,swimming,disabled}:{engine:SnowEngine;action:SnowAction;poles?:boolean;swimming?:boolean;disabled:boolean}){
@@ -76,7 +76,7 @@ export function SnowGame(props:Props){
   const preferences=useGameSettingsAccess(),preferencesRef=useRef(preferences.active);
 
   const prefix=`snow-${useId().replaceAll(":","")}`;
-  const [engine] = useState(() => props.testStage?SnowEngine.forTest(defaultNeighborhoodProgress(),silent,props.testStage):new SnowEngine(defaultNeighborhoodProgress(),silent,props.intro,undefined,loadSnowCheckpoint()));
+  const [engine] = useState(() => props.testStage?SnowEngine.forTest(defaultNeighborhoodProgress(),silent,props.testStage):new SnowEngine(defaultNeighborhoodProgress(),silent,props.intro,undefined,props.returnedFromIsland?"crossed":loadSnowCheckpoint()));
   const engineRef = useRef(engine);
   const winterWorld=useRef<WinterJourney["world"]|undefined>(undefined);
   const propsRef = useRef<Props & {manualWeather?:boolean}>(props);
@@ -257,6 +257,9 @@ export function SnowGame(props:Props){
         }
         return;
       }
+      if(engine.stage==="free"&&engine.view().chapter==="crossed"&&!propsRef.current.testStage&&e.code==="KeyE"&&!e.repeat){
+        e.preventDefault();clear();propsRef.current.onIsland();return;
+      }
       if(engine.stage==="free"&&e.code==="KeyE"&&!e.repeat&&engine.interact()){e.preventDefault();clear();sound.uiPress();}
     };
     const up=(e:KeyboardEvent)=>{
@@ -289,6 +292,7 @@ export function SnowGame(props:Props){
         <button type="button" className="tool snow-quick-settings" aria-label="Настройки" onClick={preferences.open}><Icon name="settings"/></button>
         <button type="button" className="tool" aria-label="Пауза" title="Пауза · Esc" onClick={pause}><Icon name="pause"/></button>
       </div>}
+      {!intro&&view.chapter==="crossed"&&!props.testStage&&!disabled&&!cinematic&&<button type="button" className="snow-port-continue" onClick={()=>{clear();props.onIsland();}}>Идти к дороге → <small>Последний автобус с перевала · E</small></button>}
       {!intro&&view.task&&!view.interaction&&!view.working&&!disabled&&!cinematic&&<div key={view.task} className="snow-task" data-snow-done={view.chapter==="crossed"}>
         <Icon name="goal"/>
         <strong role="status">{view.task}</strong>

@@ -13,7 +13,7 @@ const head=`<!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#17253c">
-<title>Knopik SNOW · Северный перевал и пляж</title>
+<title>Knopik SNOW · Последний четверг</title>
 <link rel="icon" href="data:,">
 <script>
 const story=location.hash!=='#beach';

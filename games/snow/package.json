@@ -7,7 +7,7 @@
     "build": "node scripts/build.mjs",
     "lab": "node scripts/lab.mjs",
     "lab:offline": "node scripts/lab.mjs --offline",
-    "test": "node --test scripts/physics.test.mjs"
+    "test": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "react": "19.2.6",

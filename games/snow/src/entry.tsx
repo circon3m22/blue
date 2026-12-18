@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {createRoot} from "react-dom/client";
 import {SnowGame} from "../go/app/snow-game";
 import {DesktopExperience,selectDesktopUltra,useDesktopMode} from "../go/app/desktop-experience";
@@ -9,7 +9,12 @@ import {setGraphicsQuality, type GraphicsPreset} from "../go/app/graphics-qualit
 import {Icon} from "../lab/pixel-ui";
 import {setFrameRateVisible} from "../go/app/frame-rate-visibility";
 import type {FpsLimit} from "../go/app/render-preferences";
-import {saveSnowCheckpoint,testChapterStages,testPrologueStages,type SnowTestStage} from "./snow-story";
+import {Passage} from "../island/passage";
+import {IslandGame} from "../island/runtime";
+import {IslandSession} from "../island/session";
+import {campaignStore,islandRoute} from "../island/save";
+import {validMissionSave} from "../island/missions";
+import {loadSnowCheckpoint,saveSnowCheckpoint,testChapterStages,testPrologueStages,type SnowTestStage} from "./snow-story";
 import type {SnowWeather} from "./snow-atmosphere";
 import "./styles.css";
 
@@ -39,9 +44,17 @@ setFrameRateVisible(initial.showFps);
 
 function App(){
   const {desktop,ultra}=useDesktopMode();
+  const [book]=useState(()=>campaignStore(()=>localStorage,validMissionSave));
+  const allow=useRef(false),returned=useRef(false),island=useRef<IslandSession|null>(null);
+  const readRoute=()=>islandRoute(location.hash,Boolean(book.initial||island.current),loadSnowCheckpoint()==="crossed",allow.current);
+  const [onIsland,setOnIsland]=useState(readRoute);
+  const [passage,setPassage]=useState(()=>readRoute()&&!book.initial);
+  const land=useCallback(()=>setPassage(false),[]);
+  useEffect(()=>{const refresh=()=>setOnIsland(readRoute());window.addEventListener("hashchange",refresh);return()=>window.removeEventListener("hashchange",refresh);},[book]);
+  if(onIsland&&!island.current)island.current=new IslandSession(book);
   const [preferences,setPreferences]=useState(initial);
   const [settings,setSettings]=useState<"testing"|"preferences"|null>(null);
-  const [intro,setIntro]=useState(needsIntro);
+  const [intro,setIntro]=useState(()=>loadSnowCheckpoint()==="crossed"?false:needsIntro());
   const [run,setRun]=useState(0);
   const [testStage,setTestStage]=useState<SnowTestStage|null>(null);
   const [pickedStage,setPickedStage]=useState<SnowTestStage>("intro:approach");
@@ -62,12 +75,15 @@ function App(){
     try{localStorage.setItem(storageKey,JSON.stringify(preferences));}catch{/* Preferences still apply for this session. */}
   },[preferences]);
   const update=(patch:Partial<Preferences>)=>setPreferences(value=>({...value,...patch}));
+  if(onIsland&&passage)return <Passage land={land}/>;
+  if(onIsland&&island.current)return <IslandGame session={island.current} soundEnabled={preferences.sound} onSnow={()=>{returned.current=true;island.current?.flush();setOnIsland(false);setTestStage(null);setIntro(false);location.hash="snow";}}/>;
   return <GameSettingsAccess.Provider value={{active:settings!==null,open:()=>setSettings("testing")}}>
     <DesktopExperience/><GameInputMode/>
-    <SnowGame key={run} intro={intro} testStage={testStage} onIntroComplete={()=>{
+    <SnowGame key={run} returnedFromIsland={returned.current} onIsland={()=>{if(testStage)return;setPassage(!book.initial&&!island.current);allow.current=true;setSettings(null);setOnIsland(true);if(location.hash!=="#island")location.hash="island";}} intro={intro} testStage={testStage} onIntroComplete={()=>{
       try{localStorage.setItem(introKey,"completed");}catch{/* The session stays playable. */}
       setIntro(false);
     }} onReplayIntro={()=>{
+      returned.current=false;
       try{localStorage.removeItem(introKey);}catch{/* The new run starts in this session. */}
       saveSnowCheckpoint("journal");
       setIntro(true);
