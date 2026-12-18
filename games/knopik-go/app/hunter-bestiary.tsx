@@ -19,7 +19,7 @@ export function SahurPortrait({kind}:{kind:SahurKind}){
  const prefix='journal-sahur-'+useId().replaceAll(':','');
  return <svg viewBox="-90 -130 180 180" shapeRendering="crispEdges" aria-hidden="true" data-journal-portrait={kind}>
   <path d="M-90-130H90V50H-90Z" fill="#21383e"/><path d="M-80-120H80V-117H-80ZM-80 37H80V40H-80Z" fill="#385459"/>
-  <SahurRigDefs prefix={prefix} models={[{kind,zone:7}]} onlyView="quarter"/><SahurRig prefix={prefix} kind={kind} zone={7}/>
+  <SahurRigDefs prefix={prefix} models={[{kind,zone:7}]} onlyView="front"/><SahurRig prefix={prefix} kind={kind} zone={7}/>
  </svg>;
 }
 function JournalHeading({eyebrow,title,copy,count}:{eyebrow:string;title:string;copy:string;count?:string}){

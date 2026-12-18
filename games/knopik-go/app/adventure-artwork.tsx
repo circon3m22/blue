@@ -281,7 +281,7 @@ export class AdventureRenderer {
       setSvgAttribute(this.one(node,"[data-gun-warning]"), "transform", e.role==="marksman"?"scale(2.23 1)":"scale(1)");
       setSvgAttribute(this.one(node,"[data-bat-warning]"), "display", e.kind === "bat" && !e.boss&&e.role!=="charger"&&e.role!=="stalker" ? "inline" : "none");setSvgAttribute(this.one(node,"[data-charge-warning]"), "display", e.role==="charger"||e.role==="stalker"?"inline":"none"); setSvgAttribute(this.one(node,"[data-gun-warning]"), "display", e.kind === "gun" || e.boss && engine.levelData.zone>=2 ? "inline" : "none"); setSvgAttribute(this.one(node,"[data-boss-warning]"), "display", e.boss?"inline":"none");setSvgAttribute(this.one(node,"[data-boss-warning]"), "r", engine.levelData.zone===4?"166":"104");
       setSvgAttribute(this.one(node,"[data-enemy-health]"), "display", e.maxHp<=3 && e.hp>0?"inline":"none");
-      const extraHealth=this.one(node,"[data-extra-health]"); setSvgAttribute(extraHealth, "display", e.maxHp>3 && e.hp>0?"inline":"none"); setSvgAttribute(extraHealth, "transform", `translate(0 ${e.boss?-119:-89})`); setSvgAttribute(this.one(node,"[data-health-width]"), "width", String(44*Math.max(0,e.hp)/e.maxHp));
+      const extraHealth=this.one(node,"[data-extra-health]"); setSvgAttribute(extraHealth, "display", e.maxHp>3 && e.hp>0?"inline":"none"); setSvgAttribute(extraHealth, "transform", `translate(0 ${e.boss?-139:e.role==="armored"?-103:-89})`); setSvgAttribute(this.one(node,"[data-health-width]"), "width", String(44*Math.max(0,e.hp)/e.maxHp));
       for (const hp of this.all(node,"[data-hp]")) setSvgAttribute(hp, "display", Number(hp.getAttribute("data-hp")) < e.hp ? "inline" : "none");
 
     }
