@@ -63,6 +63,7 @@ import "./desktop.css";
 import "./mobile-runtime.css";
 import "./desktop-workspace.css";
 import "./go-menu-computer.css";
+import "./departure-menu.css";
 import "./zone-gallery.css";
 import "./tap-cabinet.css";
 import "./console-menus.css";

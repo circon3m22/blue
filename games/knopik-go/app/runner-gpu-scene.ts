@@ -194,14 +194,33 @@ export class RunnerGpuScene {
   }
   private rasterPath(node:RunnerSceneNode,state:State,commands:GpuCommand[],key:string) {
     const bounds=runnerPathBounds(key);if(!bounds)throw Error("Unsupported runner path bounds");
-    const pad=state.stroke==="none"?3:state.width*10+3,box={x:bounds.x-pad,y:bounds.y-pad,width:bounds.width+pad*2,height:bounds.height+pad*2},scale=this.scale(state);
+    const pad=state.stroke==="none"?3:state.width*10+3,scale=this.scale(state);
+    let box={x:bounds.x-pad,y:bounds.y-pad,width:bounds.width+pad*2,height:bounds.height+pad*2};
     const corners:GpuPoint[]=[[box.x,box.y],[box.x+box.width,box.y],[box.x+box.width,box.y+box.height],[box.x,box.y+box.height]].map(p=>gpuPoint(state.matrix,p as GpuPoint));
     // Reject invisible fallback paths before creating a Retina-sized surface
     // or texture. emit() clipping alone ran only after the expensive raster.
     if(Math.max(...corners.map(p=>p[0]))<0||Math.min(...corners.map(p=>p[0]))>this.width||Math.max(...corners.map(p=>p[1]))<0||Math.min(...corners.map(p=>p[1]))>this.height){this.stats.culled++;return;}
+    // Compound projected strips and shapes near the camera can extend well
+    // beyond the screen. Keep their exact path and texel grid but allocate
+    // only the visible portion. Align to the original raster origin and leave
+    // one guard texel at each cropped edge; rotated/sheared art keeps its
+    // existing bounds. A crop is part of texture identity across frames.
+    const [sx,skewY,skewX,sy,tx,ty]=state.matrix;
+    let crop="";
+    if(skewX===0&&skewY===0&&sx!==0&&sy!==0){
+      const vx0=-tx/sx,vx1=(this.width-tx)/sx,vy0=-ty/sy,vy1=(this.height-ty)/sy;
+      const w=Math.ceil(box.width*scale),h=Math.ceil(box.height*scale);
+      const left=Math.max(0,Math.floor((Math.min(vx0,vx1)-box.x)*scale)-1),right=Math.min(w,Math.ceil((Math.max(vx0,vx1)-box.x)*scale)+1);
+      const top=Math.max(0,Math.floor((Math.min(vy0,vy1)-box.y)*scale)-1),bottom=Math.min(h,Math.ceil((Math.max(vy0,vy1)-box.y)*scale)+1);
+      if(right<=left||bottom<=top){this.stats.culled++;return;}
+      if(left||top||right!==w||bottom!==h){
+        crop=`|${left},${top},${right},${bottom}`;
+        box={x:box.x+left/scale,y:box.y+top/scale,width:(right-left)/scale,height:(bottom-top)/scale};
+      }
+    }
     if(box.width*scale>this.maxTexture||box.height*scale>this.maxTexture)throw Error("Runner raster fallback exceeds device texture limit");
     const clone=node.ownerDocument.createElementNS("",node.tag);for(const [k,v] of node.attrs)if(k!=="id")clone.setAttribute(k,v);clone.removeAttribute("transform");clone.removeAttribute("opacity");clone.setAttribute("fill",state.fill);clone.setAttribute("stroke",state.stroke);clone.setAttribute("stroke-width",String(state.width));
-    const texture=this.texture(`path|${key}|${scale}|${state.fill}|${state.stroke}|${state.width}|${state.join}|${state.cap}`,box,scale,state,clone),previous=this.fallbackTextures.get(node);
+    const texture=this.texture(`path|${key}|${scale}|${state.fill}|${state.stroke}|${state.width}|${state.join}|${state.cap}${crop}`,box,scale,state,clone),previous=this.fallbackTextures.get(node);
     // A projected fallback can change coordinates every frame. Its old camera
     // versions are not reusable art: retire them after presentation instead of
     // letting them evict static sprites from the bounded cache.

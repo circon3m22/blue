@@ -82,6 +82,25 @@ test('unsupported paths outside the screen never allocate a raster surface or ev
  const compiler=new RunnerGpuScene(root,unusedSurface,()=>{}),frame=compiler.prepare(3);assert.equal(frame.textures.length,0);assert.equal(compiler.stats.rasterized,0);assert.equal(compiler.stats.culled,1);compiler.dispose();
 });
 
+test('wide raster fallbacks fit the viewport without shifting the original texel grid',()=>{
+ const original=globalThis.Path2D;globalThis.Path2D=class {};
+ const surface=()=>{const transforms=[],ctx=new Proxy({globalAlpha:1,setTransform(...args){transforms.push(args);}},{get:(target,key)=>key in target?target[key]:()=>{}});return {width:1,height:1,transforms,getContext:()=>ctx};};
+ const root=scene(),path=node(root,'path',{d:'M-5000.25 20Q-3500 40 400 50L400 75L-5000.25 75Z',fill:'#abc'});
+ const compiler=new RunnerGpuScene(root,surface,()=>{},512);
+ try{
+  const a=compiler.prepare(1),tex=a.textures[0];
+  assert.equal(tex.width,363);assert.ok(tex.height<100);
+  const imageTransform=tex.source.transforms[0];
+  assert.equal(imageTransform[0],1);assert.equal(imageTransform[4],1.25);
+  path.setAttribute('transform','translate(4 0)');
+  const moved=compiler.prepare(1).textures[0];
+  assert.notEqual(moved.key,tex.key);assert.equal(moved.width,tex.width);
+  assert.equal(moved.source.transforms[0][4],imageTransform[4]+4);
+  path.setAttribute('transform','translate(0 1000)');
+  const absent=compiler.prepare(1);assert.equal(absent.textures.length,0);assert.equal(compiler.stats.rasterized,0);
+ }finally{compiler.dispose();globalThis.Path2D=original;}
+});
+
 test('old camera versions of an exact fallback are retired after presentation instead of filling the sprite cache',()=>{
  const original=globalThis.Path2D;globalThis.Path2D=class {};
  const ctx=new Proxy({globalAlpha:1},{get:(target,key)=>key in target?target[key]:()=>{}}),surface=()=>({width:1,height:1,getContext:()=>ctx});

@@ -554,32 +554,58 @@ export class AdventureEngine {
   }
   private collisionIndex:WorldCollisionIndex|null=null;
   private collisionLayout:AdventureLevel|null=null;
-  private collisionSolidsCount=0;
+  private collisionCounts=[0,0,0,0];
   canStand(x: number, y: number, radius = 13) {
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(radius)||radius<0)return false;
-    if(this.area==="apartment"&&this.expandedHome&&homeDoorBlocks(this.homeDoors,x,y,radius))return false;
+    const area=this.area,sewer=area==="sewer",expanded=area==="apartment"&&this.expandedHome;
+    if(expanded&&homeDoorBlocks(this.homeDoors,x,y,radius))return false;
+    const level=sewer?this.levelData:null,runtime=this.dungeon;
     let cell:ReturnType<WorldCollisionIndex['at']>;
-    if(this.area==="sewer"&&radius<=64){
-      const layout=this.levelData;
-      if(this.collisionLayout!==layout||this.collisionSolidsCount!==layout.solids.length){this.collisionLayout=layout;this.collisionSolidsCount=layout.solids.length;this.collisionIndex=new WorldCollisionIndex(layout.floors,layout.solids);}
+    if(level&&radius<=64){
+      const counts=this.collisionCounts;
+      if(this.collisionLayout!==level||counts[0]!==level.floors.length||counts[1]!==level.solids.length||counts[2]!==level.gates.length||counts[3]!==level.tasks.length){
+        this.collisionLayout=level;this.collisionCounts=[level.floors.length,level.solids.length,level.gates.length,level.tasks.length];
+        this.collisionIndex=new WorldCollisionIndex(level.floors,level.solids,level.gates,level.tasks);
+      }
       cell=this.collisionIndex!.at(x,y);if(!cell)return false;
     }
-    const floors = cell?.floors??(this.area === "sewer" ? this.levelData.floors : this.area==="apartment"&&this.expandedHome?HOME_FLOORS:[this.area === "apartment" ? { x: 28, y: 108, w: 424, h: 440 } : { x: 36, y: 102, w: 408, h: 352 }]);
-    // Most probes are wholly inside one room. Only seams need eight union checks.
-    if(!floors.some(r=>x-radius>=r.x-1e-7&&x+radius<=r.x+r.w+1e-7&&y-radius>=r.y-1e-7&&y+radius<=r.y+r.h+1e-7))
-      for (const direction of COLLISION_DIRECTIONS) if (!floors.some(r => inside(x + direction.x * radius, y + direction.y * radius, r))) return false;
-    const solids = this.area === "apartment" ? this.expandedHome?HOME_SOLIDS:APARTMENT_SOLIDS : this.area === "basement" ? BASEMENT_SOLIDS : this.levelData.solids;
-    if (cell?cell.solids.some(({rect:r,index:i})=>!this.dungeon?.destroyed[i]&&overlap(x,y,radius,r)):solids.some((r,i) => !(this.area==="sewer"&&this.dungeon?.destroyed[i])&&overlap(x, y, radius, r))) return false;
-    if (this.area === "sewer") {
-      const level=this.levelData;
-      for (let i = 0; i < level.gates.length; i++) if (overlap(x,y,radius,level.gates[i]) && !this.gateOpen(i)) return false;
-      const barrelRadius=radius+12,barrelRadius2=barrelRadius*barrelRadius;
-      for(const b of this.barrels){if(!b.active)continue;const dx=b.x-x,dy=b.y-y;if(dx*dx+dy*dy<barrelRadius2)return false;}
-      for(const c of this.chests)if(overlapBounds(x,y,radius,c.x-24,c.y-14,48,28))return false;
-      for(let i=0;i<level.tasks.length;i++){const t=level.tasks[i];if(overlapBounds(x,y,radius,t.x-21,t.y-16,42,25)&&!((t.kind==="key"||t.kind==="charge")&&this.dungeon?.tasks[i].done))return false;}
-      if(overlapBounds(x,y,radius,level.exit.x-45,level.exit.y-12,90,22))return false;
+    const floors=cell?.floors??level?.floors??(expanded?HOME_FLOORS:[area==="apartment"?{x:28,y:108,w:424,h:440}:{x:36,y:102,w:408,h:352}]);
+    // Most probes are wholly inside one room. Only seams need the exact eight union checks.
+    let contained=false;
+    const left=x-radius,right=x+radius,top=y-radius,bottom=y+radius;
+    for(const r of floors)if(left>=r.x-1e-7&&right<=r.x+r.w+1e-7&&top>=r.y-1e-7&&bottom<=r.y+r.h+1e-7){contained=true;break;}
+    if(!contained)for(const direction of COLLISION_DIRECTIONS){
+      const px=x+direction.x*radius,py=y+direction.y*radius;
+      let onFloor=false;for(const r of floors)if(inside(px,py,r)){onFloor=true;break;}
+      if(!onFloor)return false;
     }
-    return true;
+    if(cell){
+      for(const {rect,index} of cell.solids)if(!runtime?.destroyed[index]&&overlap(x,y,radius,rect))return false;
+    }else{
+      const solids=level?.solids??(area==="apartment"?expanded?HOME_SOLIDS:APARTMENT_SOLIDS:BASEMENT_SOLIDS);
+      for(let i=0;i<solids.length;i++)if(!(sewer&&runtime?.destroyed[i])&&overlap(x,y,radius,solids[i]))return false;
+    }
+    if(!level)return true;
+    if(cell){
+      for(const {rect,index} of cell.gates)if(overlap(x,y,radius,rect)&&!this.gateOpen(index))return false;
+    }else{
+      for(let i=0;i<level.gates.length;i++)if(overlap(x,y,radius,level.gates[i])&&!this.gateOpen(i))return false;
+    }
+    const barrelRadius=radius+12,barrelRadius2=barrelRadius*barrelRadius;
+    for(const b of this.barrels){if(!b.active)continue;const dx=b.x-x,dy=b.y-y;if(dx*dx+dy*dy<barrelRadius2)return false;}
+    for(const c of this.chests)if(overlapBounds(x,y,radius,c.x-24,c.y-14,48,28))return false;
+    if(cell){
+      for(const {rect,index} of cell.tasks){
+        const t=level.tasks[index];
+        if(overlap(x,y,radius,rect)&&!((t.kind==="key"||t.kind==="charge")&&runtime?.tasks[index].done))return false;
+      }
+    }else{
+      for(let i=0;i<level.tasks.length;i++){
+        const t=level.tasks[i];
+        if(overlapBounds(x,y,radius,t.x-21,t.y-16,42,25)&&!((t.kind==="key"||t.kind==="charge")&&runtime?.tasks[i].done))return false;
+      }
+    }
+    return !overlapBounds(x,y,radius,level.exit.x-45,level.exit.y-12,90,22);
   }
   protected move(actor: AdventureActor, dx: number, dy: number, radius = 13) {
     // Small substeps stop both dashes and fast projectiles tunnelling through walls.

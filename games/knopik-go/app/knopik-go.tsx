@@ -340,6 +340,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     const [adventureOpen, setAdventureOpen] = useState(false);
     const [coopOpen,setCoopOpen]=useState(false);
     useEffect(()=>{if(new URLSearchParams(window.location.search).has("coop"))setCoopOpen(true);},[]);
+    const menuRunOrigin=useRef(false);
     const [launchStarted,setLaunchStarted]=useState(()=>runnerEntry||earlyPlayRequested());
     const [computerOpen,setComputerOpen]=useState(false);
     const [fromComputer,setFromComputer]=useState(false);
@@ -2737,7 +2738,12 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         "--fatigue-angle": `${Math.round(fatigueCountdownRatio * 360)}deg`,
     } as CSSProperties;
     useEffect(() => {
-        const pop = () => setRunnerOpen(window.location.pathname.replace(/\/$/, "").endsWith("/run"));
+        const pop = () => {
+            const isRun = window.location.pathname.replace(/\/$/, "").endsWith("/run");
+            if (isRun && window.history.state?.knopikMenuRun === true) { menuRunOrigin.current = true; setLaunchStarted(true); }
+            else if (!isRun && menuRunOrigin.current) { menuRunOrigin.current = false; setLaunchStarted(false); }
+            setRunnerOpen(isRun);
+        };
         window.addEventListener("popstate", pop);
         return () => window.removeEventListener("popstate", pop);
     }, []);
@@ -2874,16 +2880,21 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     const settingsAccess=useMemo(()=>({active:settingsOpen,open:()=>setSettingsOpen(true)}),[settingsOpen]);
     if(launchStarted&&!hydrated)return <GameLoadingScreen starting/>;
     if(coopOpen)return <ModeBoundary onExit={()=>setCoopOpen(false)}><CoopLobby seenSahurs={seenSahurs} onDiscoverSahur={discoverSahur} balance={coins.walletCoins} equipment={{weaponUpgrades:equipmentWeaponUpgrades(weaponUpgrades),skin:activeSkin,hat:hatOwned&&hatEquipped,mohawk:mohawkOwned&&mohawkEquipped,accessory:equippedCosmetic}} account={account} theme={activeTheme} fpsLimit={settings.fpsLimit} worldGraphics={graphicsModes(settings.graphicsQuality).world} onSound={kind=>getSound().adventure(kind)} onClose={()=>setCoopOpen(false)}/></ModeBoundary>;
-    if(!launchStarted)return <><GameLaunch onPlay={()=>{getSound().unlock();setLaunchStarted(true);}} onCoop={()=>{getSound().unlock();setCoopOpen(true);}} onSettings={()=>setSettingsOpen(true)}/>{settingsDialog}</>;
+    if(!launchStarted)return <><GameLaunch progress={hydrated ? {completed:storyCompletedLevel,started:storyCompletedLevel>0||storyCheckpoint>0,best:runnerStats.runnerBest} : undefined} onRun={()=>{getSound().unlock();menuRunOrigin.current=true;window.history.pushState({knopikMenuRun:true},"",(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/run/");setRunnerOpen(true);setLaunchStarted(true);}} onPlay={()=>{getSound().unlock();setLaunchStarted(true);}} onCoop={()=>{getSound().unlock();setCoopOpen(true);}} onSettings={()=>setSettingsOpen(true)}/>{settingsDialog}</>;
+    const leaveRunner = () => {
+      setRunnerOpen(false);
+      if (menuRunOrigin.current) {
+        menuRunOrigin.current=false;
+        setLaunchStarted(false);
+        if (window.history.state?.knopikMenuRun === true) { window.history.back(); return; }
+      } else if (!neighborhoodOpen) setAdventureOpen(true);
+      window.history.replaceState(null,"",(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/");
+    };
     if (runnerOpen) return <GameSettingsAccess.Provider value={settingsAccess}><main className="runner-isolated-page">
-      <ModeBoundary onExit={()=>{setRunnerOpen(false);window.history.replaceState(null,"",(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/");if(!neighborhoodOpen)setAdventureOpen(true);}}><RunnerGame fromStreet={neighborhoodOpen} balance={coins.walletCoins} best={runnerStats.runnerBest} boostUntil={boostUntil}
+      <ModeBoundary onExit={leaveRunner}><RunnerGame fromStreet={neighborhoodOpen} balance={coins.walletCoins} best={runnerStats.runnerBest} boostUntil={boostUntil}
         options={{skin:activeSkin,accessory:equippedCosmetic,night:(activeTheme==="night"||activeTheme==="observatory"), collar:equippedCosmetic==="charm", collarLevel:cosmeticLevels.charm, immortal:account.isAdmin&&settings.suliman, magnet:account.isAdmin&&runnerCheats.magnet, turbo:account.isAdmin&&runnerCheats.turbo, homeShield:vitaPowerShield}}
         graphics={graphicsModes(settings.graphicsQuality).runner} fpsLimit={settings.fpsLimit} vibration={settings.vibration} getSound={getSound} onCollect={collectRunnerCoins} onFinish={finishRunner} onHomeShieldUsed={consumeActiveShield}
-        onClose={() => {
-          setRunnerOpen(false);
-          window.history.replaceState(null, "", (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/");
-          if (!neighborhoodOpen) setAdventureOpen(true);
-        }}/></ModeBoundary>
+        onClose={leaveRunner}/></ModeBoundary>
     </main>{settingsDialog}</GameSettingsAccess.Provider>;
     const barStock={food:foodCount,zhivchik:drinkCount,pepsi:vitaPowerCount,heal:healCount,pitbull:pitbullCount,cocoa:colaCount,bergamot:teaCount,lime:limeCount,matcha:matchaCount,...brainrotInventory,...casinoInventory};
     const apartmentShelf=<ApartmentBottleShelf>{barDrinks.map(kind=>{

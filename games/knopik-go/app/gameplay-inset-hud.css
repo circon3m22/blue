@@ -10,3 +10,12 @@
 :root .adventure-game.pixel-game .adventure-layout>.adventure-controls{position:relative;z-index:5;color:var(--play-text)!important;background:none!important;border-color:transparent!important;box-shadow:none!important}
 :root:is([data-knopik-graphics="low"],[data-knopik-graphics="medium"]) .adventure-layout::before,
 :root:is([data-knopik-graphics="low"],[data-knopik-graphics="medium"]) .adventure-layout::after{display:none!important}
+
+/* Keep the optional bottom readout off the dodge button. Only move the controls
+   inside their existing row: the playfield geometry and camera don't change. */
+@media (orientation: portrait) and (max-width: 600px) {
+  :root[data-knopik-show-fps="on"]:not([data-knopik-fps-position="top"]) .adventure-game
+  > .adventure-layout[data-dungeon-mobile="true"][data-world-chrome-hidden="false"] > .adventure-controls > .adventure-controller-row {
+    translate: 0 -12px;
+  }
+}

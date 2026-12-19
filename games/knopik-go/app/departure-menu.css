@@ -1,0 +1,66 @@
+/* Knopik's departure board only; no gameplay, overlay, or launcher selectors. */
+/* Hide the root FPS badge on the title screen, including save loading. */
+body:has(> main.go-departure) > .game-frame-rate{visibility:hidden}
+.go-main-menu.pixel-game.go-departure {
+  --dep-ground:#19232c; --dep-ink:#fff0d6; --dep-muted:#c6c3b9; --dep-line:#455059;
+  --dep-ticket:#ffcd90; --dep-quiet:#92b3ae;
+  height:100vh; height:100dvh; min-height:0; width:100%; max-width:none; margin:0;
+  display:block; overflow:auto; overscroll-behavior:contain;
+  padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
+  background:var(--dep-ground);color:var(--dep-ink);text-align:left;
+  font-family:"Knopik Pixel",monospace; line-height:1.15;
+}
+.go-departure *, .go-departure *::after,.go-departure *::before {box-sizing:border-box}
+.departure-shell{width:min(100%,1080px);min-height:100%;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:clamp(21px,3.8vw,46px)}
+.departure-mast{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--dep-line);padding:0 0 clamp(16px,2.4vw,25px)}
+.departure-mast h1{width:clamp(150px,23vw,245px);margin:0;line-height:0;color:var(--dep-ink)}
+.go-departure .departure-mast .pixel-logo{display:block;width:100%;height:auto;color:inherit;image-rendering:pixelated}
+.go-departure .departure-version{color:var(--dep-muted);font:500 12px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.departure-grid{display:grid;grid-template-columns:minmax(0,1.56fr) minmax(0,1fr);align-items:center;gap:clamp(22px,4.5vw,68px)}
+.departure-scene{margin:0;min-width:0}
+.departure-scene img{display:block;width:100%;height:auto;aspect-ratio:336/196;object-fit:contain;image-rendering:pixelated;background:#525766}
+.departure-board{min-width:0;display:grid;align-content:center;gap:12px}
+.departure-modes{display:grid;gap:0;min-width:0}
+.go-departure button {font:inherit;cursor:pointer;touch-action:manipulation;appearance:none;border-radius:0;text-transform:none;letter-spacing:normal}
+.go-departure button:focus-visible{outline:3px solid #99dfd0;outline-offset:3px;position:relative;z-index:1}
+.go-departure .go-menu-play {display:flex;align-items:center;justify-content:space-between;width:100%;min-height:87px;gap:12px;background:var(--dep-ticket);color:#322a2b;border:0;border-bottom:4px solid #c08964;text-align:left;padding:13px 15px 13px 20px;box-shadow:none}
+.departure-main-copy,.departure-mode-copy {display:grid;gap:4px;min-width:0}
+.departure-main-copy small {color:#624a40;font:650 12px/1.25 system-ui,sans-serif}
+.departure-main-copy strong {font:400 clamp(29px,3vw,40px)/1 "Knopik Pixel",monospace;color:#33292c;}
+.departure-completed {white-space:nowrap}
+.departure-next{flex:none;padding-inline:12px 0;border-left:2px dashed #aa7c59;font:400 28px/1.2 system-ui,sans-serif}
+.go-departure .departure-mode {display:flex;width:100%;align-items:center;gap:14px;min-height:72px;margin:0;padding:13px 6px;border:0;border-bottom:1px solid var(--dep-line);box-shadow:none;text-align:left;color:var(--dep-ink);background:transparent}
+.departure-mode-copy b{font:400 clamp(19px,2vw,25px)/1.05 "Knopik Pixel",monospace}
+.departure-mode-copy small,.go-departure .departure-record {font:500 13px/1.35 system-ui,sans-serif;color:var(--dep-muted)}
+.departure-record {margin:0;padding:7px 0 3px}
+.departure-mode i{margin-left:auto;padding:0 6px;font:400 24px/1 system-ui,sans-serif;color:var(--dep-quiet)}
+.departure-icon{color:var(--dep-quiet);display:grid;place-items:center;flex:none;width:29px;height:30px}
+.departure-icon svg{width:24px;height:24px}
+.departure-tools{display:flex;flex-wrap:wrap;gap:0 16px}
+.go-departure .departure-tools button,.go-departure .departure-retry{min-width:44px;min-height:44px;padding:8px 2px;border:0;color:var(--dep-muted);background:transparent;box-shadow:none;font:550 14px/1.3 system-ui,sans-serif;text-align:left}
+.go-departure .departure-retry{text-decoration:underline}
+.go-departure [disabled]{opacity:.66;cursor:wait}
+@media (hover:hover) {
+  .go-departure .go-menu-play:enabled:hover{background:#ffdfaa}
+  .go-departure .departure-mode:hover{background:#24323b}
+  .go-departure .departure-tools button:hover{color:#fff3df;text-decoration:underline}
+}
+@media(max-width:680px) and (orientation:portrait){
+  .go-main-menu.pixel-game.go-departure{padding:max(20px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+  .departure-shell{width:min(100%,470px);gap:17px}
+  .departure-grid{grid-template-columns:minmax(0,1fr);gap:17px}
+  .departure-mast{padding-bottom:14px}.departure-mast h1{width:clamp(146px,42vw,188px)}
+  .go-departure .go-menu-play{min-height:67px;padding-block:9px}
+  .go-departure .departure-mode{min-height:59px;padding:9px 5px}
+  .departure-board{gap:4px}
+}
+@media(orientation:landscape) and (max-height:510px){
+  .go-main-menu.pixel-game.go-departure{padding:max(10px,env(safe-area-inset-top)) max(21px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(21px,env(safe-area-inset-left))}
+  .departure-shell{gap:12px;max-width:920px}.departure-mast{padding-bottom:8px}.departure-mast h1{width:128px}
+  .departure-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px}
+  .departure-board{gap:0}
+  .go-departure .go-menu-play{min-height:56px;padding:5px 12px}.departure-main-copy strong{font-size:27px}
+  .go-departure .departure-mode{min-height:48px;padding:3px 4px;gap:10px}.departure-mode-copy b{font-size:19px}.departure-mode-copy small{font-size:12px}
+  .departure-tools{gap:0 12px}.departure-record{padding:3px 0 1px}
+}
+@media(max-width:550px) and (orientation:landscape){.departure-grid{grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:13px}}

@@ -47,7 +47,14 @@
 .runner-best strong span { font-size: 20px; color: #c9d2d9; }
 .pixel-game .runner-game .runner-primary { min-width: 170px; color: #383145; background: #ffdb83; border: 3px solid #48394c; box-shadow: inset 0 -4px 0 #db9d60, 4px 4px 0 #48394c; font-size: 26px; padding: 10px 24px 14px; text-shadow: none; }
 .runner-primary span { margin-inline-start: 10px; font-size: 18px; }
-.runner-howto { display: flex; gap: 12px; margin-top: 9px; color: #fff1d1; font-size: 16px; }
+/* Directions sit over moving road markings. A small opaque backing keeps the
+   controls readable without dimming the city or changing the camera. */
+.runner-howto {
+  display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 12px;
+  max-width: calc(100% - 24px); margin-top: 9px; padding: 2px 6px;
+  color: #fff1d1; background: #283348; font-size: 16px; text-shadow: none;
+}
+.runner-howto > span { white-space: nowrap; }
 .runner-district { position: absolute; z-index: 4; top: max(72px, calc(env(safe-area-inset-top) + 62px)); inset-inline: 20px; text-align: center; margin: 0; color: #fff1d1; font-size: 17px; text-shadow: 2px 2px 0 #343041; animation: runner-district-arrive 3.5s steps(10,end) both; pointer-events: none; }
 .runner-sahur-call { position: absolute; z-index: 7; top: 43%; left: 9%; max-width: 80%; padding: 5px 9px; border: 3px solid #432f3f; background: #fff1d1; color: #7a3c48; font-size: 24px; animation: runner-sahur-call 3s steps(12,end) both; pointer-events: none; }
 .runner-overlay { position: absolute; z-index: 8; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; padding: max(22px, env(safe-area-inset-top)) 24px max(22px, env(safe-area-inset-bottom)); background: #25283bdf; text-align: center; }
