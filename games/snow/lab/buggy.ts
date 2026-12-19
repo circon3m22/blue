@@ -35,7 +35,7 @@ export class Buggy{
       for(const offset of [1.57,-1.57,2.1,-2.1,1,-1,0,Math.PI]){
         const d=abs(cos(offset))>.7?52:39;
         const x=this.x+cos(this.yaw+offset)*d,y=this.y+sin(this.yaw+offset)*d*DEPTH;
-        if(abs(x)>limit||y<north||y>480||depth(x,y,w.time)>12||
+        if(abs(x)>limit||y<north||y>480||depth(x,y,w.time,w.rescue?.storm)>12||
           w.nearby(x,y,128).some(o=>o.kind==='hut'||o.kind==='tower'?
             abs(o.x-x)<o.r+11&&y>o.y-69&&y<o.y+11:o.r&&hypot(o.x-x,(o.y-y)/DEPTH)<o.r+7)||
           w.chairs.some(o=>!o.broken&&abs(o.x-x)<15&&abs(o.y-y)<20))continue;
@@ -92,7 +92,7 @@ export class Buggy{
     const returning=abs(steering)<.04||this.steer*steering<0;
     this.steer=mix(this.steer,steering*lock,dt*(returning?29:touch?17:11));
     const packed=onTrail(this.x,this.y);
-    const wet=clamp(depth(this.x,this.y,w.time)/13);
+    const wet=clamp(depth(this.x,this.y,w.time,w.rescue?.storm)/13);
     const c=cos(this.yaw),s=sin(this.yaw);
     const velocity=c*this.vx+s*this.vy;
     const slip=-s*this.vx+c*this.vy;
@@ -202,7 +202,7 @@ export class Buggy{
       q.z=bump(x,y)*(packed?.32:1);
       h+=q.z*.25;pitch+=(q.z+surface)*.25/q.f;roll+=(q.z+surface)*.25/q.s;
       if(!track||q.f>0)continue;
-      const spray=depth(x,y,w.time)>1;
+      const spray=depth(x,y,w.time,w.rescue?.storm)>1;
       if(spray){w.ripples.impulse(x,y,3);w.burst(x,y,2,'spray',5,74)}
       else{
         this.tracks.push({x,y,age:0,yaw:this.yaw,slip:clamp(abs(slip)/40)});

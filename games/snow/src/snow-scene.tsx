@@ -19,7 +19,7 @@ import { SnowPanorama } from './snow-panorama';
 import { SnowTimberline } from './snow-timberline';
 import { SnowScenery } from './snow-scenery';
 import { SkiBoardArt, SkiPoleArt, SnowSkiDetails } from './snow-ski-art';
-import {drawKeeperTrail} from './snow-waymark-art';
+import {drawKeeperTrail,drawWinterRoute} from './snow-waymark-art';
 import { SnowGroundPainter } from './snow-ground';
 import { SnowAtmosphere, type SnowWeather } from './snow-atmosphere';
 
@@ -207,6 +207,7 @@ export class SnowRenderer {
     this.ground.paint(engine,view,fit,snap);
     this.ground.compose(this.back);
     this.skiDetails.drawWater(this.back,view,fit,engine);
+    drawWinterRoute(this.back,engine,view,fit);
     drawKeeperTrail(this.back,engine,view,fit);
     this.atmosphere.groundLight(this.back,view,fit,engine.inside,air);
     this.scenery.paint(engine,view,fit,snowHeight-buried+pose.lift,air,snap);

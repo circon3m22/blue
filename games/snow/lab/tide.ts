@@ -3,13 +3,14 @@ import {abs,clamp,cos,ease,floor,mix,noise,round,sin,TAU} from './math';
 
 import {seaDistance,delta,onPier} from './coast';
 export {shore} from './coast';
-export function swash(x:number,t:number){
-  return 10*sin(t*1.6+x*.012)+5*sin(t*2.35-x*.019)+2*sin(t*3.3+x*.058);
+export function swash(x:number,t:number,storm=0){
+  const wave=10*sin(t*1.6+x*.012)+5*sin(t*2.35-x*.019)+2*sin(t*3.3+x*.058);
+  return wave*(1.15+storm*.67)+storm*(7+11*sin(t*1.93+x*.016+sin(x*.037)));
 }
-export function depth(x:number,y:number,t:number){
+export function depth(x:number,y:number,t:number,storm=0){
   if(onPier(x,y))return 0;
   const d=seaDistance(x,y);
-  return Math.max(0,d+swash(x,t)*ease(64,0,d))*.43;
+  return Math.max(0,d+swash(x,t,storm)*ease(76,0,d)+storm*ease(0,25,d)*swell(x,d,t)*2.5)*.43;
 }
 export function swell(x:number,d:number,t:number){
   return sin(d*.129+t*2.05+x*.012)*1.8+1.15*sin(d*.094+t*1.56-x*.022);
@@ -119,7 +120,7 @@ export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,
   if(!causticsReady)bakeCaustics();
   const u=round(t*4),v=round(t*7),phase=t*2.05,drift=round(t*2);
   for(let i=0;i<w;i++){
-    const x=left+i,wash=swash(x,t);
+    const x=left+i,wash=swash(x,t,storm);
     const wiggle=sin(x*.068+t*1.36)*2+sin(x*.135+t*2.3);
     const slope=wiggle-wash;
     const swellX=x*.012+phase+sin(x*.046+t)*.36;
@@ -151,6 +152,11 @@ export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,
         +peak*(.48+n2*.71+net*.36)+clamp((abs(r)-.75)*.32);
       // Wind-driven whitecaps travel shoreward in groups. Only the steep
       // windward slopes break. Advection makes the trailing foam disperse.
+      if(storm){
+        const breaker=clamp((a-.45)*2)*ease(0,20,d)*ease(126,46,d);
+        lum+=storm*(breaker*66-18+27*cross);
+        foam+=storm*(breaker*(.4+n2+.48*net)+ease(21,1,d)*.38);
+      }
       if(storm&&mean>9){
         const windSea=storm*ease(9,50,mean);
         const group=sin(mean*.054+t*1.84+y*.024-x*.017+n*.28);

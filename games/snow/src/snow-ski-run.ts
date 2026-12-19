@@ -6,7 +6,7 @@ import {detailAt,detailRibs,detailWeight} from './snow-ski-terrain';
 type Player={x:number;y:number;angle:number};
 type Input={x:number;y:number};
 export const SKI_TOP_SPEED=500;
-const RIVER_BRAKING_DISTANCE=786;
+
 export type SkiTrack={x:number;y:number;angle:number;spread:number;stride:number;pressure:number;
   edge?:number;plow?:number;slip?:number;firm?:number;powder?:number};
 type PolePlant={x:number;y:number};
@@ -66,6 +66,16 @@ export class SnowSkiRun {
   get polePhase(){return this.lift>0||this.spill?1:clamp((this.seconds-this.poleAt)/POLE_CYCLE,0,1);}
   get polePlants(){return this.polePhase<.61?this.planted:null;}
   get stride(){return Math.sin(this.stepDistance/7)*this.strideWeight;}
+  canDismount(player:Player){
+    return this.onSkis&&!this.finished&&!this.lift&&riverEdge(player.x)-player.y<215;
+  }
+  dismountHere(player:Player){
+    if(!this.canDismount(player))return;
+    this.speed=this.vx=this.vy=0;
+    this.poleDrive=this.planted=null;
+    this.finished=true;this.dismountAt=this.seconds;
+    this.spray(player,'powder');
+  }
   get dismount(){return this.finished&&!this.parked?Math.sin(ease(0,.86,this.seconds-this.dismountAt)*Math.PI):0;}
   get suspension(){
     if(!this.onSkis||this.lift>0)return 0;
@@ -157,13 +167,13 @@ export class SnowSkiRun {
     const airborne=this.lift>0;
     const flow=snowFlow*(1-ease(8,36,this.lift));
     const remaining=riverEdge(x)-y;
-    const autoStop=ease(RIVER_BRAKING_DISTANCE,65,remaining);
+
     const magnitude=Math.hypot(input.x,input.y);
     const active=magnitude>.09;
     const steering=input.x/Math.max(1,magnitude),vertical=input.y/Math.max(1,magnitude);
-    const downhill=grade>.19||autoStop>0||(y>SKI_START.y+230&&x>SKI_START.x-930);
-    const plow=Math.max(autoStop,downhill?Math.max(0,-vertical):0);
-    const tuck=downhill?Math.max(0,vertical)*(1-autoStop):0;
+    const downhill=grade>.19||(y>SKI_START.y+230&&x>SKI_START.x-930);
+    const plow=downhill?Math.max(0,-vertical):0;
+    const tuck=downhill?Math.max(0,vertical):0;
     this.brake+=(plow-this.brake)*Math.min(1,dt*7);
     this.tuck+=(tuck-this.tuck)*Math.min(1,dt*6);
 
@@ -199,7 +209,7 @@ export class SnowSkiRun {
     this.crust+=(crust-this.crust)*Math.min(1,dt*13);
     this.wetness+=(water-this.wetness)*Math.min(1,dt*14);
     const flat=1-ease(.07,.38,grade);
-    const flatResistance=flat*ease(123,185,this.speed)*.91;
+    const flatResistance=flat*ease(123,185,this.speed)*.91*ease(20,800,remaining);
     const edgeDrag=downhill?this.edge**2*.078:Math.abs(this.edge)*.15;
     const glideDrag=(.453+flatResistance-(1-flat)*.032-this.tuck*.095+this.brake*1.37+water*1.42
       +edgeDrag-ice*.092-crust*.038+powder*.205+Math.abs(flow)*2.5+roughness*.22)*(airborne?.39:1);
@@ -218,13 +228,12 @@ export class SnowSkiRun {
     const gravity=grade*204;
     this.vx=(this.vx+uy*forced+ux*drive+dt*(crossfall*109+flow*166+(wind?.x??0)*.33))*(1-skisDrag);
     this.vy=(this.vy-ux*forced+uy*drive+dt*(gravity+(wind?.y??0)*.22))*(1-skisDrag);
-    if(remaining<RIVER_BRAKING_DISTANCE-39&&remaining>99&&this.vy>=0&&this.vy<21)this.vy=21;
     const speed=Math.hypot(this.vx,this.vy);
     if(speed>SKI_TOP_SPEED){this.vx*=SKI_TOP_SPEED/speed;this.vy*=SKI_TOP_SPEED/speed;}
-    if(!active&&grade<.2&&speed<2&&autoStop===0){this.vx=0;this.vy=0;}
+    if(!active&&grade<.2&&speed<2){this.vx=0;this.vy=0;}
     const nx=clamp(x+this.vx*dt,15,EAST_WORLD_EDGE-15),stopAt=riverEdge(nx)-45;
     let ny=Math.min(stopAt,y+this.vy*dt);
-    if(autoStop<.55){
+    if(remaining>55){
       for(const prop of nearbySkiProps(nx,ny)){
         if(this.felled?.has(prop))continue;
         if(prop.kind==='log'){
@@ -302,13 +311,10 @@ export class SnowSkiRun {
         }
       }
     }
-    if((remaining<122&&this.speed<24&&autoStop>.51)||player.y>=stopAt-.4){
-      this.speed=this.vx=this.vy=this.lift=0;
-      this.poleDrive=null;
-      this.planted=null;
-      this.finished=true;
-      this.dismountAt=this.seconds;
-      this.spray(player,'powder');
+    // Skis can still traverse along the lip until the player unclips.
+    if(player.y>=stopAt-.4&&this.vy>0){
+      if(this.vy>65)this.spray(player,'powder');
+      this.vy=0;this.speed=Math.abs(this.vx);
     }
   }
 

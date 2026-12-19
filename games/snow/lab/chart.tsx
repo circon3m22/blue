@@ -2,6 +2,7 @@ import {useLayoutEffect,useRef,useState} from 'react';
 import {drawChart,stops,unit,ox,oy} from './cartography';
 import {clamp,type XY} from './math';
 import {north,limit} from './coast';
+import {road} from './rescue';
 import {clouds} from './exploration';
 import {forestRoute,gift,camp} from './patrol';
 import {Icon} from './pixel-ui';
@@ -15,6 +16,9 @@ export function Chart({world,close}:{world:World;close:()=>void}){
  const [sky]=useState(()=>world.exploration?clouds().toDataURL():null);
  const origin=()=>pin({x:-ox*unit,y:-oy*unit});
  const [view,setView]=useState<View>(()=>{
+   if(world.rescue?.stage==='run'&&Math.abs(world.x-700)<990&&Math.abs(world.y+400)<690){
+     return {x:700,y:-400,scale:Math.min(innerWidth/2220,innerHeight/1520)};
+   }
    if(world.patrol?.stage!=='road')return {...center,scale:measure()};
    const x=(gift.x+camp.x)/2+60,y=(gift.y+camp.y)/2;
    const scale=Math.min(innerWidth/1860,innerHeight/1370);
@@ -43,9 +47,11 @@ export function Chart({world,close}:{world:World;close:()=>void}){
    const c=ref.current!.getContext('2d')!;
    drawChart(c);
    world.exploration?.paint(c);
-   if(world.patrol?.stage==='road'){
-     c.beginPath();c.moveTo(ox+gift.x/unit,oy+gift.y/unit);
-     for(const p of forestRoute)c.lineTo(ox+p.x/unit,oy+p.y/unit);
+   const run=world.rescue?.stage==='run';
+   if(world.patrol?.stage==='road'||run){
+     const start=run?{x:13,y:-52}:gift;
+     c.beginPath();c.moveTo(ox+start.x/unit,oy+start.y/unit);
+     for(const p of run?road:forestRoute)c.lineTo(ox+p.x/unit,oy+p.y/unit);
      c.setLineDash([6,4]);c.lineWidth=5;c.strokeStyle='#fff4c4';c.stroke();
      c.lineWidth=3;c.strokeStyle='#bd3c29';c.stroke();c.setLineDash([]);
    }
@@ -113,6 +119,6 @@ export function Chart({world,close}:{world:World;close:()=>void}){
     </nav>
     <footer>{goal?<><button className="primary" onClick={close}>К цели · {goal.name}</button><button aria-label="Убрать метку" onClick={()=>select()}><Icon name="reset"/></button></>:<>
      <span><i className="map-here"/> Кнопик</span><span><b>▰</b> Багги</span>
-     <small>{world.patrol?.stage==='road'?'Красный пунктир ведёт к поселению':'Нажми на карту, чтобы поставить метку'}</small></>}</footer>
+     <small>{world.rescue?.stage==='run'?'Красный пунктир ведёт к пирсу':world.patrol?.stage==='road'?'Красный пунктир ведёт к поселению':'Нажми на карту, чтобы поставить метку'}</small></>}</footer>
  </section>;
 }

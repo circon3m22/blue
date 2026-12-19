@@ -15,7 +15,7 @@ import {knopikPawContact} from '../go/app/knopik-gait';
 import {SnowRiverCrossing} from './snow-river-crossing';
 import {SnowWildlife} from './snow-wildlife';
 import { NeighborhoodEngine, type NeighborhoodView } from '../go/app/neighborhood-engine.ts';
-import { CABIN_FURNITURE, HUT, LOGBOOK, SKIS, SPAWN, WIND, WORLD, canStand as canStandOnMap, inShelter, inShelterForest, ridgeY, trailDistance } from './snow-map.ts';
+import { CABIN_FURNITURE, HUT, LOGBOOK, SKIS, SPAWN, WIND, WORLD, canStand as canStandOnMap, inShelter, ridgeY, trailDistance } from './snow-map.ts';
 import {LEGACY_X, INTRO_START, LOG, ROUTE_LENGTH, TRAIL_END, GORGE_ENTRY, GORGE_EXIT, SHELF_START, routeAt, routePoint, forestSnow, ease} from './snow-route.ts';
 
 const CELL=6, COLS=Math.ceil(WORLD.w/CELL)+1, ROWS=Math.ceil(WORLD.h/CELL)+1;
@@ -50,6 +50,9 @@ function untouched(x:number,y:number) {
   // The clearing in front of the hut is sheltered from the prevailing wind.
   const pad=Math.max(Math.abs(x-HUT.x)-HUT.w/2,Math.abs(y-HUT.y)-18);
   h*=.28+.72*smooth(0,52,pad);
+  if(x>HUT.x&&x<=SKI_START.x&&y<1110){
+    h*=.34+.66*ease(21,46,Math.abs(y-skiApproachY(x)));
+  }
   if(hillside>0)h+=(slopeSnow(x,y)-h)*hillside;
   return forestWeight===0?h:h+(forestSnow(x,y)-h)*forestWeight;
 }
@@ -673,11 +676,6 @@ export class SnowEngine extends NeighborhoodEngine {
     if(this.riverRun)return this.riverRun.canStand(x,y);
     if(!canStandOnMap(x,y,r,this.felled))return false;
     if(this.stage==='free')return true;
-    const shelterWoods=(this.stage==='shelter'||this.stage==='arrival')&&inShelterForest(x,y,r);
-    if(!shelterWoods){
-      const lane=routeAt(x,y);
-      if(lane.distance>lane.width-r*.6)return false;
-    }
     return !this.overlapsLog(x,y,r)||this.jumpLift>19;
   }
   private overlapsLog(x:number,y:number,r:number){
@@ -687,6 +685,7 @@ export class SnowEngine extends NeighborhoodEngine {
   goal(){
     if(this.stage!=='free')return null;
     switch(this.chapter){
+      case 'crossed':return {...this.riverRun!.stop,label:'Автобусная остановка'};
       case 'journal':case 'record':return {...LOGBOOK,label:'Путевой журнал'};
       case 'wind':return {...WIND,label:'Ветряк'};
       case 'sleep':return {...CABIN_FURNITURE[0],label:'Кровать'};
@@ -705,12 +704,14 @@ export class SnowEngine extends NeighborhoodEngine {
     if(this.stage!=='free'||this.storyWork||this.cinematic)return '';
     const close=(p:{x:number;y:number},radius:number)=>Math.hypot(this.player.x-p.x,this.player.y-p.y)<radius;
     switch(this.chapter){
+      case 'crossed':return this.riverRun?.atStop(this.player)?'Ждать автобус':'';
+      case 'descent':if(this.skiRun?.canDismount(this.player))return 'Снять лыжи';return this.skiRun?.canCollect(this.player)?'Поднять лыжи':'';
       case 'journal':return this.inside&&close(LOGBOOK,76)?'Прочитать журнал':'';
       case 'record':return this.inside&&close(LOGBOOK,76)?'Записать наблюдение':'';
       case 'wind':return close(WIND,76)?'Проверить ветер':'';
       case 'sleep':return this.inside&&close(CABIN_FURNITURE[0],67)?'Лечь спать':'';
       case 'clean':case 'equip':return !this.inside&&close(SKIS,65)?this.chapter==='clean'?'Почистить лыжи':'Надеть лыжи':'';
-      case 'approach':case 'descent':return this.skiRun?.canCollect(this.player)?'Поднять лыжи':'';
+      case 'approach':return this.skiRun?.canCollect(this.player)?'Поднять лыжи':'';
       default:return '';
     }
   }
@@ -744,7 +745,10 @@ export class SnowEngine extends NeighborhoodEngine {
         this.mountSkis();
         this.showHint('ski',11);
         break;
-      case 'approach':case 'descent':this.skiRun?.collect(this.player);break;
+      case 'approach':case 'descent':
+        if(this.skiRun?.canDismount(this.player))this.skiRun.dismountHere(this.player);
+        else this.skiRun?.collect(this.player);
+        break;
     }
     this.notify();
     return true;
@@ -773,10 +777,6 @@ export class SnowEngine extends NeighborhoodEngine {
       }
     }
     const input={...this.rawInput};
-    if(this.chapter==='approach'&&!run.spill&&input.x>.22&&Math.abs(input.y)<.22){
-      const offset=skiApproachY(this.player.x+29)-this.player.y;
-      if(this.player.x<SKI_START.x-45)input.y+=clamp(offset*.007,-.44,.44)*input.x;
-    }
     run.step(dt,this.player,input,this.slopeWind,snowFlow);
     const {x,y}=this.player;
     if(run.onSkis){
@@ -1071,21 +1071,6 @@ export class SnowEngine extends NeighborhoodEngine {
       return;
     }
     const input={...this.rawInput};
-    if(this.stage!=='shelter'||!inShelterForest(x,y)){
-      const look=routePoint(route.along+49);
-      // A slight assist at the edge helps a straight joystick push follow a
-      // bend. Moving across the woods uses the player's own direction.
-      if(look.ux>.55&&input.x>.18&&Math.abs(input.y)<.2){
-        const offset=look.y-y,extra=Math.max(0,Math.abs(offset)-look.width*.22);
-        input.y+=Math.sign(offset)*Math.min(.56,extra*.010)*input.x;
-      }
-      if(look.uy<-.69&&input.y<-.18&&Math.abs(input.x)<.2){
-        const offset=look.x-x,extra=Math.max(0,Math.abs(offset)-20);
-        input.x+=Math.sign(offset)*Math.min(.62,extra*.013)*-input.y;
-      }
-    }else if(y>HUT.front&&y<HUT.front+87&&Math.abs(x-HUT.x)<45&&input.y<-.3&&Math.abs(input.x)<.42){
-      input.x+=clamp((HUT.x-x)*.013,-.40,.40)*-input.y;
-    }
     this.skirtObstacle(input);
     this.walkToward(input.x,input.y,dt);
   }

@@ -128,7 +128,7 @@ export class Controls {
     },options);
     let lastWheel=-Infinity;
     window.addEventListener('wheel',e=>{
-      if(!this.enabled()||!e.deltaY||e.ctrlKey||e.metaKey)return;
+      if(!this.enabled()||this.hud.dataset.mode==='ice'||!e.deltaY||e.ctrlKey||e.metaKey)return;
       e.preventDefault();
       if(e.timeStamp-lastWheel<70&&Math.abs(e.deltaY)<45)return;
       lastWheel=e.timeStamp;
@@ -173,6 +173,7 @@ export class Controls {
       const k=e.code;
       if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();
       if(e.repeat)return;
+      if(this.hud.dataset.mode==='ice'&&!['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space'].includes(k))return;
       this.keys.add(k);
       if(k==='KeyB'){this.menu.dataset.fan='false';this.pick(1,true,'toss')}
       if(scene.world.buggy?.driving&&['KeyG','KeyQ','Space','KeyF'].includes(k))return;
@@ -314,6 +315,7 @@ export class Controls {
     k.x=has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+this.stickX;
     k.y=has('KeyS','ArrowDown')-has('KeyW','ArrowUp')+this.stickY;
     k.sprint=!!has('ShiftLeft','ShiftRight')||hypot(this.stickX,this.stickY)>.82;
+    if(this.hud.dataset.mode==='ice')return k;
     k.fire=!this.scene.world.buggy?.driving&&!this.choosing&&(k.fire||this.pointerDown||this.touchFire||this.keys.has('KeyJ'));
     k.focus=this.focus;
     const {W,H,left,top,world:w}=this.scene;

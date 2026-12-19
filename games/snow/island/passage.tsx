@@ -6,11 +6,11 @@ import {drawPassageSea} from './passage-sea';
 import './passage.css';
 
 const shots=[
- {time:5.7,place:'СЕВЕРНЫЙ ПЕРЕВАЛ',title:'За рекой',caption:'Наконец-то дорога. За поворотом мигают фары последнего автобуса до порта.'},
- {time:6,place:'НОЧНОЙ РЕЙС',title:'Звонок Ады',caption:'«Кнопик, это Ада. После шторма на Корде кончаются лекарства. Поможешь доставить груз?»'},
- {time:6,place:'УТРО  ·  СЕВЕРНЫЙ ПОРТ',title:'На борт «Четверга»',caption:'Капитан Ада ждёт у причала. Ещё один ящик на борт «Четверга» — и курс на юг!'},
- {time:6.5,place:'ШЕСТЬ ДНЕЙ СПУСТЯ  ·  КОРДА',title:'Маяк погас',caption:'«Маяк погас! Кнопик, видишь рифы? Без огня на пирсе я не пройду. Бери шлюпку!»'},
- {time:7,place:'РАССВЕТ  ·  ЮЖНАЯ БУХТА',title:'Три вспышки',caption:'«Я останусь с грузом за рифами. У красного багги рация. Вызови меня с берега!»'},
+ {time:7.1,place:'СЕВЕРНЫЙ ПЕРЕВАЛ',title:'Последний автобус',caption:'Последний рейс до порта. Успел!'},
+ {time:5.2,place:'НОЧНОЙ РЕЙС',title:'Дорога к морю',caption:'Ада по рации · «Жду у третьего причала. Везём лекарства на Корду». '},
+ {time:6.4,place:'СЕВЕРНЫЙ ПОРТ',title:'На борт «Четверга»',caption:'«Трап качается, Кнопик! Держись за поручень». '},
+ {time:7,place:'ШЕСТОЙ ДЕНЬ В ОКЕАНЕ',title:'Шторм у Корды',caption:'Ада · «Маяк погас! Дальше рифы. На шлюпке пройдёшь, а я останусь с грузом». '},
+ {time:8,place:'КОРДА  ·  ЮЖНАЯ БУХТА',title:'Высадка',caption:'«На пляже красный багги. Как выберешься на берег, ответь по рации!»'},
 ] as const;
 const last=shots.length-1;
 const starts=shots.map((_,i)=>shots.slice(0,i).reduce((a,c)=>a+c.time,0));
@@ -28,13 +28,13 @@ export function Passage({land,soundEnabled=true,replay=false}:{land:()=>void;sou
   const player=passagePlayer(body);
   const paint=(i:number,t:number)=>{
     front.clearRect(0,0,front.canvas.width,front.canvas.height);
-    body.style.display=i===2||i===3?'none':'';
+    body.style.display=i===1||i===3?'none':'';
     if(i<2)drawPassageWinter(g,i,t,front,player);
     else drawPassageSea(g,i,t,front,player);
   };
   const size=()=>{
     const ratio=innerWidth/innerHeight;
-    g.canvas.width=Math.min(840,Math.max(244,Math.round(284*ratio)));
+    g.canvas.width=Math.min(920,Math.max(284,Math.round(334*ratio)));
     g.canvas.height=Math.round(g.canvas.width/ratio);
     front.canvas.width=g.canvas.width;front.canvas.height=g.canvas.height;
     g.imageSmoothingEnabled=front.imageSmoothingEnabled=false;
@@ -49,7 +49,7 @@ export function Passage({land,soundEnabled=true,replay=false}:{land:()=>void;sou
   };
   const wind=soundEnabled?audio('wind'):undefined,sea=soundEnabled?audio('waves'):undefined;
   const cues:[number,number,string,number,number][]=[
-   [0,.8,'ice1',.1,1],[0,1.45,'ice2',.09,1],[0,2.1,'ice3',.08,1],
+   [0,2.88,'tool1',.3,.73],[0,3.54,'snow2',.14,.93],[0,4.62,'tool3',.32,.82],
    [2,.72,'gull2',.14,.94],[2,5.26,'choppy1',.25,.75],
    [3,1.27,'splash3',.32,.72],[3,3.85,'splash1',.32,.71],
    [4,.54,'gull1',.12,1],[4,1.64,'splash2',.11,.9],[4,3.21,'splash4',.13,1],
@@ -77,7 +77,7 @@ export function Passage({land,soundEnabled=true,replay=false}:{land:()=>void;sou
    if(now-lastPaint>=32){
     if(wind&&sea){
      const x=Math.max(0,Math.min(1,(time-starts[2]+.55)/1.1)),quiet=Math.max(0,Math.min(1,time/.65,(end-time)/.8));
-     const gale=Math.max(0,Math.min(1,time-starts[3]+.5,starts[4]-time+.5));
+     const gale=Math.max(0,Math.min(1,time-starts[3]+.5,end-time+.5));
      wind.volume=quiet*((1-x)*(index===0?.14:.053)+.26*gale);
      sea.volume=x*quiet*((index===last?.15:.19)+.17*gale);
      for(const [i,at,name,level,rate] of cues){

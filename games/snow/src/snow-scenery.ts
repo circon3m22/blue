@@ -95,7 +95,8 @@ export class SnowScenery {
     const tick=Math.floor(engine.time*(air.storm>.46||air.wind.strength>.36?12:8));
     // A cached foreground and its dirty rectangles must use the same depth
     // cut. Redraw both layers when a visible sprite crosses the character.
-    const visible=this.visible.filter(({prop})=>!prop||(!(engine.inside&&prop.kind==='lamp')&&
+    const visible=this.visible.filter(({prop})=>!prop||(!(engine.riverRun&&prop.y>engine.riverRun.stop.y-370&&Math.abs(prop.x-engine.riverRun.stop.x+38)<193)&&
+      !(engine.inside&&prop.kind==='lamp')&&
       !(engine.journey?.active&&(isSnowTree(prop.kind)&&prop.kind!=='shrub'))));
     const split=visible.findIndex(o=>o.depth>engine.player.y);
     const airborne=engine.jumpLift>19;

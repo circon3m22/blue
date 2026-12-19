@@ -39,7 +39,7 @@ export class WinterJourney {
       const original=originals.get(key(p.x,p.y));
       if(original)engine.felled.add(original);
     };
-    this.controls=new Controls(this.scene,()=>{},wake,()=>this.active&&!this.engine.talking&&!this.engine.paused&&!blocked(),()=>!engine.view().interaction);
+    this.controls=new Controls(this.scene,()=>{},wake,()=>this.controlled&&!this.engine.talking&&!this.engine.paused&&!blocked(),()=>!engine.view().interaction);
     this.lastStep=engine.time;
     this.sync(0);
   }
@@ -51,12 +51,14 @@ export class WinterJourney {
   }
   get active(){
     const e=this.engine;
-    return !e.inside&&!e.wearingSkis&&!e.riverRun&&e.chapter!=='descent'&&e.chapter!=='approach';
+    return !e.inside&&!e.wearingSkis&&!e.riverRun&&e.chapter!=='river'&&e.chapter!=='descent'&&e.chapter!=='approach';
   }
+  get riverControls(){return this.engine.chapter==='river'||!!this.engine.riverRun}
+  get controlled(){return this.active||this.riverControls}
   clear(){this.controls.clear();this.running=false}
   destroy(){this.controls.destroy()}
   advance(dt:number){
-    const e=this.engine,w=this.world,active=this.active&&!e.paused&&!e.talking&&!this.blocked();
+    const e=this.engine,w=this.world,active=this.controlled&&!e.paused&&!e.talking&&!this.blocked();
     if(this.wasActive&&!active)this.clear();
     this.wasActive=active;
     const k=active?this.controls.sample():input();
@@ -72,7 +74,10 @@ export class WinterJourney {
     e.advance(dt*(this.controls.choosing?.12:1));
     if(e.time===before)return;
     this.sync(e.time-before);
-    if(active&&!this.active){this.clear();k.toss=null;k.release=false}
+    if(active&&!this.controlled){this.clear();k.toss=null;k.release=false}
+    // Keep the stick captured across the shoreline. Ice and swimming are
+    // integrated by the snow engine, so no combat tick consumes this input.
+    if(this.riverControls){k.jump=false;this.lastStep=e.time;return}
     // Two 120 Hz physics steps per terrain step, even at low display rates.
     while(this.lastStep+1/120<=e.time+1e-8){
       w.step(k);k.fire=k.release=false;
@@ -100,7 +105,7 @@ export class WinterJourney {
   paint(view:View,darkness:number,snow:SnowSurface){
     const root=this.scene.root,active=this.active;
     root.hidden=!active;
-    const mode=active?(this.world.armed?'aim':'walk'):'story';
+    const mode=this.riverControls?'ice':active?(this.world.armed?'aim':'walk'):'story';
     this.hud.dataset.mode=root.dataset.mode=mode;
     this.hud.dataset.blocked=String(this.engine.talking||this.engine.paused||this.blocked());
     root.parentElement!.dataset.expedition=String(active);

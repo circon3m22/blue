@@ -275,7 +275,7 @@ export class World{
       if(!this.patrol.issued)this.paw=true;
     }
     const t=this.time;
-    if(!this.winter)this.wind=.46+.23*sin(t*.71)+.14*sin(t*1.41)+.09*sin(t*3);
+    if(!this.winter)this.wind=.46+.23*sin(t*.71)+.14*sin(t*1.41)+.09*sin(t*3)+(this.rescue?.storm??0)*(1.12+.32*sin(t*2.36));
     const ox=this.x,oy=this.y;
     const length=hypot(keys.x,keys.y),dx=keys.x/max(1,length),dy=keys.y/max(1,length);
     if(this.buggy?.driving){
@@ -287,7 +287,7 @@ export class World{
       this.environment();
       return;
     }
-    this.water=this.winter?0:depth(ox,oy,t);
+    this.water=this.winter?0:depth(ox,oy,t,this.rescue?.storm);
     this.swimming=this.water>(this.swimming?13:17)&&!this.jump;
 
     this.wet=this.water>1?1:max(0,this.wet-dt*.24);
@@ -427,8 +427,20 @@ export class World{
       if(this.jump>=.63){this.jump=this.z=0;this.land=1;this.contact(0,true)}
     }
     const current=this.water>3&&!this.jump?(-6+11*cos(t*1.6+ox*.012))*ease(3,14,this.water):0;
-    this.x=clamp(ox+dt*(this.vx+current*.26),-MAX_X,MAX_X);
-    this.y=clamp(oy+dt*(this.vy*DEPTH+current),north,MAX_Y);
+    // Wave momentum points up the local beach slope. The weaker return
+    // flow pulls away from shore as the surf drains around the player.
+    let pushX=0,pushY=0;
+    if(!this.winter&&this.water>1&&!this.jump){
+      const storm=this.rescue?.storm??0,d=seaDistance(ox,oy);
+      const gradientX=(seaDistance(ox+2,oy)-seaDistance(ox-2,oy))*.25;
+      const gradientY=(seaDistance(ox,oy+2)-seaDistance(ox,oy-2))*.25;
+      const phase=sin(d*.129+t*2.05+ox*.012);
+      const push=(11+storm*37)*ease(1,9,this.water)*(clamp((phase-.34)*1.6)-.22);
+      pushX=-gradientX*push;pushY=-gradientY*push;
+      if(storm&&phase>.86&&this.ticks%9===0)this.burst(ox,oy,5,'spray',5,52);
+    }
+    this.x=clamp(ox+dt*(this.vx+pushX+current*.26),-MAX_X,MAX_X);
+    this.y=clamp(oy+dt*(this.vy*DEPTH+pushY+current),north,MAX_Y);
     const wall=escarpment(this.x,this.y);
     if(wall){
       const cross=this.vx*wall.x+this.vy*wall.y;
@@ -439,7 +451,7 @@ export class World{
     }
     if(this.rescue){
       const hull=this.rescue.ship;
-      this.collide(hull.x,hull.y-7,9,74,13);
+      this.collide(hull.x,hull.y-12,9,122,16);
     }
     for(const chair of this.chairs){
       if(this.z<14&&!chair.broken)this.collide(chair.x,chair.y,8,10,21);
@@ -488,7 +500,7 @@ export class World{
         this.emit('splash',ox-fy*sign*16,oy,.1+walk*.16,1.23);
       }
     }
-    this.immersion=mix(this.immersion,clamp(this.water,0,17)+(this.swimming?swell(ox,seaDistance(ox,oy),t)*.64:0),dt*13);
+    this.immersion=mix(this.immersion,clamp(this.water,0,17)+(this.swimming?swell(ox,seaDistance(ox,oy),t)*(.72+(this.rescue?.storm??0)*1.5):0),dt*13);
     if(this.ticks%3===0&&seaDistance(this.x,this.y)>-150)this.ripples.step(this.x,this.y,t);
     if(this.ticks%6===0){
       for(const p of this.nearby(this.x,this.y,350)){
@@ -497,7 +509,8 @@ export class World{
         if(d<0||sin(d*.129+t*2.05+p.x*.012)<.74)continue;
         const xx=p.x+p.r*(this.random()-.45),yy=p.y+p.r*.6;
         if(this.reef.distance(xx,yy)<-2)continue;
-        this.burst(xx,yy,2,'surf',2,46+this.random()*42);
+        const storm=this.rescue?.storm??0;
+        this.burst(xx,yy,2,'surf',2+round(storm*5),46+storm*56+this.random()*42);
         this.ripples.impulse(xx,yy,1.3);
         if(this.random()<.033)this.emit('splash',xx,yy,.17,.81);
       }

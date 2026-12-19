@@ -98,7 +98,8 @@ export class Scene{
       b.draw(s.get(kind+k)!,x,y,scale*(1+.18*p.compression),1,0,1,front,scale*(1-.68*p.compression),-p.bend-breeze);
       return;
     }
-    const turn=kind==='palm'?treeAngle(p):kind==='towel'?.22:kind==='board'?-.26:0;
+    const gale=w.rescue?.storm??0;
+    const turn=kind==='palm'?treeAngle(p)-gale*(1-p.fall)*(.13+.068*sin(t*2.4+x*.009)+.026*sin(t*4.83+p.phase)):kind==='towel'?.22:kind==='board'?-.26:0;
     if(kind==='fir')fir(b,p,front);
     else if(kind==='hut')b.draw(s.get(kind+k)!,x,y,scale*.5,alpha,0,1,front);
     else if(kind==='boat')b.draw(s.get(kind+k)!,x,y+sin(t*2+p.phase)*1.8,scale,1,sin(t*1.6+p.phase)*.045,1,front);
@@ -113,7 +114,7 @@ export class Scene{
       for(let j=0;j<12;j++){
         const side=j%2===0?1:-1;
         b.draw(s.get('leaf'+(j%4))!,xx,yy,scale*(.77+.22*cos(j*2.7)),alpha,
-          turn+side*(-.62+j*.132)+sin(t*1.63+j+p.phase)*.053*w.wind+p.bend*.012,side,front);
+          turn+side*(-.62+j*.132)+sin(t*(1.63+gale*1.3)+j+p.phase)*.067*w.wind+gale*(.08*sin(t*6+j)+.12*side)+p.bend*.012,side,front);
       }
       b.draw(s.get('coconut')!,xx-4*sin(turn),yy+4*cos(turn),scale,alpha,turn,1,front);
     }

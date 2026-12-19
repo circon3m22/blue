@@ -4,7 +4,7 @@ import {snowKnopikArtwork} from '../src/snow-knopik-art';
 import {snowKnopikMotion} from '../src/snow-knopik-motion';
 import {ease,round,sin,cos} from '../lab/math';
 
-type Action='walk'|'call'|'row';
+type Action='wait'|'walk'|'call'|'row';
 const artwork:KnopikBodyArtwork={...snowKnopikArtwork,Hand(props){
   return <>
     {props.direction==='front-diagonal'&&props.side==='near'&&
@@ -53,12 +53,12 @@ export function passagePlayer(body:SVGGElement){
   return (mode:Action,x:number,y:number,scale:number,time:number,distance=0)=>{
     action=mode;
     const walking=mode==='walk';
-    const angle=walking?0:mode==='call'?Math.PI/4:Math.PI/2;
+    const angle=walking||mode==='wait'?0:mode==='call'?Math.PI/4:Math.PI/2;
     body.dataset.action=mode;
     body.setAttribute('transform',`translate(${x} ${y}) scale(${scale})`);
     animator.paint({
       player:{x,y,angle,hp:3},area:'apartment',weapon:'fist',checkpoint:1,tutorialOpened:true,
-      moving:walking,time,walkDistance:distance,gaitWeight:walking?ease(0,.6,time)*ease(5.7,5,time):0,
+      moving:walking,time,walkDistance:distance,gaitWeight:walking?1:0,
       windMotion:walking?.6:.12,punchTime:0,punchSerial:1,dodgeTime:0
     },false,angle);
   };

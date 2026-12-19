@@ -55,7 +55,7 @@ export function PausePanel({winter=false,onResume,children}:PauseProps){
  </section>
 }
 
-export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
+export function HUD({winter=false,hp=3,ice}:{winter?:boolean;hp?:number;ice?:{swimming:boolean;ready:boolean}}={}){
  return <div id="hud" data-winter={winter}>
  {!winter&&<i id="bearing" hidden/>}
  <Vitality hp={hp}/>{!winter&&<output id="place" hidden/>}
@@ -74,7 +74,7 @@ export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
    <button id="fire" aria-label="Стрелять"><Icon name="fire"/><Icon name="melee"/></button>
    <button id="toss" aria-label="Бросок, удерживай для выбора">{payloads.map(id=><Throwable id={id} key={id}/>)}</button>
    <button id="roll" aria-label="Кувырок"><Icon name="roll"/></button>
-   <button id="jump" aria-label="Прыжок"><Icon name="jump"/></button>
+   <button id="jump" aria-label={ice?.swimming?"Залезть на лёд":"Прыжок"} aria-disabled={ice&&!ice.ready} data-climb={ice?.swimming}><Icon name={ice?.swimming?'climb':'jump'}/></button>
  </div>
  </div>
 }

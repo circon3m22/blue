@@ -1,4 +1,4 @@
-import {riverEdge,riverFarBank} from './snow-ski-course';
+import {riverEdge,riverFarBank,RIVER_Y} from './snow-ski-course';
 import {clamp,ease} from './snow-route';
 import {snowRandom} from './snow-random';
 import {SnowIceSheet,iceHeight,onIcePiece,riverCrossCurrent,riverCurrent,type IceEventKind,type IcePiece} from './snow-ice-sheet';
@@ -11,6 +11,7 @@ type WaterBurst=Point & {at:number;power:number;kind:BurstKind;seed:number;angle
 type AudioCue=Point & {serial:number;at:number;power:number;kind:RiverCueKind;seed:number;span:number};
 type Climb=Point & {piece?:IcePiece};
 type Leap={at:number;length:number;from:Point;vx:number;vy:number;target:Climb|null};
+export const roadY=RIVER_Y+3660;
 const BREAK_DEPTH=600,DRIFT_LIMIT=738;
 const FROST_AFTER=3,DAMAGE_AFTER=7,DAMAGE_INTERVAL=2.5;
 const aboveIce=(x:number,y:number)=>y>=riverEdge(x)&&y<riverFarBank(x);
@@ -94,10 +95,14 @@ export class SnowRiverCrossing{
     for(const [dx,dy] of ambienceProbes)if(!this.safe(x+dx,y+dy)&&!this.ice.supportAt(x+dx,y+dy))open++;
     return open/ambienceProbes.length;
   }
+  get stop(){return {x:this.center,y:roadY-100}}
+  atStop(p:Point){
+    return this.finished&&!this.swimming&&!this.jumping&&!this.down&&Math.hypot(p.x-this.stop.x,p.y-this.stop.y)<80;
+  }
   get status(){
     if(this.down)return 'К берегу…';
-    if(this.swimming)return 'У кромки льдины нажми «Залезть»';
-    if(this.finished)return 'Дальний берег · Дорога к порту';
+    if(this.swimming)return this.nearLedge?'Нажми прыжок, чтобы выбраться':'Подплыви к кромке льдины';
+    if(this.finished)return 'Спустись к автобусной остановке';
     if(this.broken)return 'Прыгай по льдинам к дальнему берегу';
     if(this.crackOrigin)return 'Лёд трещит!';
     return 'Перейти реку по льду';
@@ -108,7 +113,7 @@ export class SnowRiverCrossing{
   }
   canStand(x:number,y:number){
     return Number.isFinite(x+y)&&Math.abs(x-this.center)<=DRIFT_LIMIT
-      &&y>=riverEdge(x)-150&&y<=riverFarBank(x)+138
+      &&y>=riverEdge(x)-150&&y<=roadY+145
       &&(this.safe(x,y)||!!this.ice.supportAt(x,y));
   }
   private climbTarget(p:Player,input?:Point):Climb|null{
@@ -245,13 +250,13 @@ export class SnowRiverCrossing{
     if(this.swimming)this.stroke+=dt*(run?10.4:7.6)*(.62+effort*.38);
     const pulse=.90+.18*Math.pow(.5+.5*Math.sin(this.stroke),3);
     const speed=this.swimming?(run?126:77)*pulse*ease(.08,.51,age):run?193:137;
-    const response=1-Math.exp(-dt*(this.swimming?3.4:effort>.08?9.8:5.7));
+    const response=1-Math.exp(-dt*(this.swimming?6.8:effort>.08?23:36));
     this.vx+=(ix*speed+flow-this.vx)*response;
     const acrossFlow=this.swimming?riverCrossCurrent(this.seconds,p.x,p.y)+(swell?.vy??0)*.62:0;
     this.vy+=(iy*speed+acrossFlow-this.vy)*response;
     if(this.swimming)this.swimmerContact(p);
     const left=this.center-DRIFT_LIMIT,right=this.center+DRIFT_LIMIT;
-    let x=clamp(p.x+this.vx*dt,left,right),y=clamp(p.y+this.vy*dt,riverEdge(x)-150,riverFarBank(x)+138);
+    let x=clamp(p.x+this.vx*dt,left,right),y=clamp(p.y+this.vy*dt,riverEdge(x)-150,roadY+145);
     const drift=this.ice.supportAt(x,y);
     if(this.swimming&&(drift||this.safe(x,y))){
       const side=this.ice.supportAt(p.x,y);
@@ -309,7 +314,7 @@ export class SnowRiverCrossing{
         leap.vy+=(input.y/Math.max(1,amount)*228-leap.vy)*blend;
       }
       p.x=clamp(p.x+leap.vx*dt,this.center-DRIFT_LIMIT,this.center+DRIFT_LIMIT);
-      p.y=clamp(p.y+leap.vy*dt,riverEdge(p.x)-150,riverFarBank(p.x)+138);
+      p.y=clamp(p.y+leap.vy*dt,riverEdge(p.x)-150,roadY+145);
       this.lift=49*4*phase*(1-phase);
     }
     if(phase<1)return;

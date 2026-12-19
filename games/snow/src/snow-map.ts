@@ -205,7 +205,7 @@ function scatter() {
     [3359,1551,1.02,8],[3526,1228,.89,2],[3886,1166,.83,6],[3995,1137,.83,1],
     [4117,853,1.11,7],[4436,946,1.03,5],[4819,696,.88,2],[5275,950,.84,4],
     [5811,673,1.13,6],[6354,985,.87,0],[7207,676,.65,3],[7354,888,1.07,7],
-    [7506,572,.80,5],[8017,648,.73,0],[7987,701,.59,4],[8201,478,.94,8],
+    [7506,572,.80,5],[8017,728,.73,0],[7987,701,.59,4],[8201,478,.94,8],
   ]){
     if(spaced(x,y,44))place('rock',x,y,scale,variant);
   }
@@ -236,13 +236,13 @@ function scatter() {
   place('grass',7139,713,.87,2);
   place('grass',7496,757,.82,1);
   place('grass',7654,616,.86,1);
-  place('stump',HUT.x+189,HUT.front+83,.94,1);
+  place('stump',HUT.x+189,HUT.front+154,.94,1);
   for(const p of slopeProps()){
     if(spaced(p.x,p.y,51))place(p.kind,p.x,p.y,p.scale,p.variant);
   }
   for(let i=0;i<44;i++){
     const x=SKI_START.x-1020+i*52+(rand()-.5)*34;
-    const y=riverFarBank(x)+148+rand()*222;
+    const y=riverFarBank(x)+48+rand()*70;
     const kind=i%5===0?'rock':i%3===0?'tree':'fir';
     place(kind,x,y,.54+rand()*.83,i%4);
   }

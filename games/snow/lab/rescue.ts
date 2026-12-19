@@ -8,7 +8,7 @@ import type {World,Prop} from './world';
 const key='korda.storm.v1';
 const radio={x:33,y:-7},dock={x:pier.x,y:pier.y};
 export const lamp={x:1692,y:pier.y};
-const road=[...routes[0].filter(p=>p[1]>-520),...routes[1]].map(([x,y])=>({x,y}));
+export const road=[...routes[0].filter(p=>p[1]>-520),...routes[1]].map(([x,y])=>({x,y}));
 const dist=(a:XY,b:XY)=>hypot(a.x-b.x,(a.y-b.y)/DEPTH);
 type Stage='call'|'run'|'pier'|'signal'|'arrival'|'done';
 type Save=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
@@ -19,7 +19,9 @@ export class Rescue{
   target:XY=radio;
   pulses=0;
   cooldown=0;
-  storm=0;
+  storm=1;
+  flash=0;
+  routeIndex=0;
   crest=0;
   private swept=false;
   private checkpoint=false;
@@ -33,7 +35,7 @@ export class Rescue{
       if(reset){this.save.removeItem(key);this.save.removeItem(patrolKey)}
       saved=this.save.getItem(key)??'';
     }catch{}
-    if(saved==='done'){this.stage='done';this.checkpoint=true;this.restore(w);w.patrol=new Patrol(w,this.save)}
+    if(saved==='done'){this.storm=0;this.stage='done';this.checkpoint=true;this.restore(w);w.patrol=new Patrol(w,this.save)}
     if(saved==='arrival'){this.checkpoint=true;this.restore(w);w.x=1670;this.enter(w,'arrival')}
     if(saved==='run')this.enter(w,'run');
     if(saved==='pier'||saved==='signal'){
@@ -70,17 +72,20 @@ export class Rescue{
         this.cargo.push(p);
       }
     }
-    if(stage==='signal')w.hp=3;
+    if((stage==='pier'||stage==='signal')&&!this.crest)this.crest=1780;
     if(stage==='done')w.patrol=new Patrol(w,this.save);
-    if(stage==='arrival')w.emit('signal',w.x,w.y,.9,1.4);
+    if(stage==='arrival')this.target=lamp;
     try{this.save?.setItem(key,stage==='arrival'?'done':stage)}catch{}
   }
   get ship(){
-    const q=this.stage==='done'?1:this.stage==='arrival'?ease(0,8.4,this.elapsed):0;
-    return {x:1718+436*(1-q),y:-840-86*(1-q)**2,speed:4*q*(1-q)};
+    const q=this.stage==='done'?1:this.stage==='arrival'?ease(.6,10.6,this.elapsed):0;
+    return {x:1690+488*(1-q),y:-827-125*(1-q)**2,speed:4*q*(1-q)};
   }
-  get surge(){return this.stage==='pier'?1:this.stage==='signal'?ease(1.25,0,this.elapsed):0}
-  get needle(){return .5-.5*cos(this.elapsed*3.1)}
+  get surge(){
+    return this.stage==='arrival'?ease(3,0,this.elapsed):this.stage==='done'?0:1;
+  }
+  get needle(){return .5-.5*cos(this.elapsed*1.91)}
+  get danger(){return this.crest>0&&this.crest<1810&&this.surge>.5}
   get aligned(){return Math.abs(this.needle-.5)<.2}
   prompt(w:World){
     if(w.room||w.revive||w.buggy?.driving||w.swimming)return '';
@@ -93,9 +98,9 @@ export class Rescue{
     if(this.stage==='call'){
       this.enter(w,'run');w.emit('signal',w.x,w.y,.7);
     }else if(!this.cooldown){
-      this.cooldown=.36;
+      this.cooldown=.22;
       if(this.aligned){
-        this.pulses++;
+        this.pulses++;this.flash=.82;this.cooldown=.84;
         w.burst(lamp.x,lamp.y,25,'star',16,58);
         w.emit('signal',lamp.x,lamp.y,.8,1+this.pulses*.13);
         if(this.pulses===3)this.enter(w,'arrival');
@@ -105,12 +110,12 @@ export class Rescue{
   }
   private wave(w:World,dt:number){
     if(!this.crest){
-      if(w.x<1420||w.x>1700||Math.abs(w.y+800)>55)return;
-      this.crest=1770;this.swept=false;
+      if(w.x<1060||w.x>2050||Math.abs(w.y+800)>360)return;
+      this.crest=1810;this.swept=false;
       w.emit('splash',w.x+50,-800,.45,.6);
     }
     const prev=this.crest;
-    this.crest-=dt*(84+27*ease(1420,1710,this.crest));
+    this.crest-=dt*(99+35*ease(1420,1710,this.crest));
     if(w.ticks%4===0){
       for(const side of [-1,1]){
         const y=-800+side*24;
@@ -135,11 +140,11 @@ export class Rescue{
     }
     if(prev>1700&&this.crest<=1700)w.emit('splash',1650,-800,.87,.66);
     const dx=w.x-front(this.crest,w.y,this.cargo);
-    if(!this.swept&&Math.abs(dx)<13&&Math.abs(w.y+800)<33&&waveEnergy(this.crest,w.y)>.25){
+    if(!this.swept&&this.stage!=='arrival'&&Math.abs(dx)<13&&Math.abs(w.y+800)<45&&waveEnergy(this.crest,w.y)>.25){
       this.swept=true;
       w.burst(w.x,w.y,3,'spray',27,85);
-      if(!w.buggy?.driving&&!w.roll&&w.z<6&&!w.invulnerable){
-        w.hurt(-1,0);w.vx=-248;
+      if(!w.buggy?.driving&&w.z<11&&!w.invulnerable){
+        w.hurt(-1,0);w.vx=-288;w.shakeCam=3.1;
       }
     }
     if(this.crest<1410)this.crest=0;
@@ -154,27 +159,22 @@ export class Rescue{
     const prev=this.elapsed;
     this.elapsed+=dt;
     this.cooldown=Math.max(0,this.cooldown-dt);
+    this.flash=Math.max(0,this.flash-dt);
+    if(this.crest||this.stage!=='arrival')this.wave(w,dt);
     if(this.stage==='call')return;
     if(this.stage==='arrival'){
-      this.storm=1-ease(0,5,this.elapsed);
+      this.storm=1-ease(1,12,this.elapsed);
       for(const at of [1,2.1,3.4,4.2])if(prev<at&&this.elapsed>=at)w.emit('splash',lamp.x+40,lamp.y,.65);
-      if(prev<6.6&&this.elapsed>=6.6)w.emit('horn',lamp.x,lamp.y,.75);
+      if(prev<8.5&&this.elapsed>=8.5)w.emit('horn',lamp.x,lamp.y,.75);
       if(this.elapsed>13)this.enter(w,'done');
       return;
     }
-    this.storm=Math.min(1,this.storm+dt*.22);
-    if(this.stage==='signal'){
-      // Residual whitewater drains off the planks without another hit.
-      if(this.crest){
-        this.crest-=dt*67*this.surge;
-        if(!this.surge||this.crest<1410)this.crest=0;
-      }
-      return;
-    }
+    if(this.stage==='signal')return;
     if(this.stage==='run'){
       if(w.ticks%12===0){
         let best=Infinity,nearest=0;
         road.forEach((p,i)=>{const d=dist(w,p);if(d<best){best=d;nearest=i}});
+        this.routeIndex=nearest;
         this.target=road[Math.min(road.length-1,nearest+(best>125?0:3))];
       }
       if(dist(w,dock)<105||w.x>1390&&w.x<1760&&Math.abs(w.y+800)<66){
@@ -184,13 +184,16 @@ export class Rescue{
       const blocked=this.cargo.filter(p=>p.hp>0);
       this.target=blocked.reduce<XY>((a,b)=>dist(w,a)<dist(w,b)?a:b,blocked[0]??lamp);
       if(!blocked.length){this.enter(w,'signal');return}
-      this.wave(w,dt);
     }
   }
   get active(){return this.stage!=='done'&&this.stage!=='arrival'}
   get mapPoint(){return this.stage==='call'?radio:this.stage==='signal'?lamp:dock}
   caption(w:World){
     const t=this.elapsed;
+    if(this.danger&&(this.stage==='signal'||this.stage==='pier')&&Math.abs(w.y+800)<45){
+      const ahead=front(this.crest,w.y,this.cargo)-w.x;
+      if(ahead>0&&ahead<116)return [ahead>56?'ВОЛНА НА ПОДХОДЕ':'ПРЫГАЙ!',this.stage==='signal'?'Сигнал '+this.pulses+' / 3  ·  Берегись гребня!':'Перепрыгни гребень или отбеги на берег'];
+    }
     switch(this.stage){
       case 'call':return t<5?['01   ТРИ ВСПЫШКИ','Ада вызывает тебя по рации…']:['01   ТРИ ВСПЫШКИ','Ответь на вызов у багги'];
       case 'run':
@@ -200,10 +203,10 @@ export class Rescue{
       case 'pier':
         if(dist(w,dock)>365)return ['ВОСТОЧНЫЙ ПИРС','Вернись к причалу в деревне'];
         if(w.buggy?.driving)return ['ВОСТОЧНЫЙ ПИРС','Выйди из багги у причала'];
-        if(this.crest&&Math.abs(w.y+800)<42&&Math.abs(front(this.crest,w.y,this.cargo)-w.x-36)<48)return ['ВОЛНА!','Прыгай или сделай кувырок!'];
+
         return ['РАСЧИСТИ ПИРС   '+this.cargo.filter(p=>p.hp<=0).length+' / 3','Разбей завалы лапой или оружием'];
       case 'signal':return ['СИГНАЛ   '+this.pulses+' / 3',dist(w,lamp)<40?'Нажимай в зелёной зоне':'Доберись до огня в конце пирса'];
-      case 'arrival':return t<7?['АДА  •  «ЧЕТВЕРГ»','Вижу три вспышки! Иду на твой свет.']:t<10?['01   МИССИЯ ВЫПОЛНЕНА','«Четверг» прошёл рифы.']:['АДА  •  ВОСТОЧНЫЙ ПИРС','Спасибо, Кнопик. Теперь лекарства попадут в деревню.'];
+      case 'arrival':return t<10.6?['АДА  •  «ЧЕТВЕРГ»','Вижу три вспышки! Иду на твой свет.']:t<12?['01   МИССИЯ ВЫПОЛНЕНА','«Четверг» прошёл рифы.']:['АДА  •  ВОСТОЧНЫЙ ПИРС','Спасибо, Кнопик. Теперь лекарства попадут в деревню.'];
       default:return ['',''];
     }
   }

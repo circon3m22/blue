@@ -1,6 +1,8 @@
 import {box,line,oval,type Ctx} from './ground';
 import {sin,cos,round,clamp,ease,hash} from './math';
 import {thursday} from '../island/thursday';
+import {halo} from '../island/pixels';
+import {road} from './rescue';
 import {breaker} from './breaker';
 import type {World} from './world';
 
@@ -8,8 +10,9 @@ const ink='#211e38',steel='#797d99',gold='#ffb745',cream='#fff4c5',red='#fe443b'
 function cutter(c:Ctx,w:World){
  const {x,y,speed}=w.rescue!.ship,t=w.time;
  if(Math.abs(x-w.x)>760||Math.abs(y-w.y)>550)return;
- const bob=sin(t*2.1)*1.3+sin(t*3.7)*.6;
- c.save();c.translate(round(x),round(y));
+ const swell=w.rescue!.storm;
+ const bob=sin(t*2.1)*(1.3+swell*3.8)+sin(t*3.7)*(.6+swell*1.6);
+ c.save();c.translate(round(x),round(y));c.scale(1.53,1.53);
  oval(c,'#06244775',4,2,86,10);
  // Bands of reflected paint separate and fade in the disturbed surface.
  for(let i=0;i<33;i++){
@@ -24,7 +27,7 @@ function cutter(c:Ctx,w:World){
    box(c,i%4?'#a9faf0':'#ffffff',u,v+sin(t*4+i)*3,6+k*7,2);
  }
  c.globalAlpha=1;
- c.save();c.translate(0,round(bob));c.rotate(sin(t*1.7)*.018-speed*.026);c.scale(.94,.94);
+ c.save();c.translate(0,round(bob));c.rotate(sin(t*1.7)*(.014+swell*.047)-speed*.026);c.scale(.94,.94);
  thursday(c,t,true);c.restore();
  for(let i=0;i<75;i++){
    const k=(t*.83+hash(i,0))%1;
@@ -33,6 +36,17 @@ function cutter(c:Ctx,w:World){
    if(i%2&&speed>.1)box(c,cream,-82+k*25,3-42*k*(1-k)*speed*hash(i,1),3);
  }
  c.restore();
+ const alongside=w.rescue!.stage==='done'?1:w.rescue!.stage==='arrival'?ease(10,11.8,w.rescue!.elapsed):0;
+ if(alongside){
+   for(const side of [-1,1]){
+     const ax=x+side*64,ay=y-16+bob;
+     const bx=ax+(side<0?-8:-54)*alongside,by=ay+(-818-ay)*alongside;
+     for(let i=0;i<15;i++){
+       const q=i/14;
+       box(c,'#f3d9a1',ax+(bx-ax)*q,ay+(by-ay)*q+q*(1-q)*20,3,3);
+     }
+   }
+ }
 }
 
 export function rescueArt(c:Ctx,f:Ctx,w:World){
@@ -57,12 +71,21 @@ export function rescueArt(c:Ctx,f:Ctx,w:World){
    for(let i=0;i<6;i++)box(f,gold,x-5+i,y+i,11-2*i,2);
  }
  if(m.stage==='run'){
-   const a=Math.atan2(m.target.y-w.y,m.target.x-w.x);
-   for(let j=0;j<3;j++){
-     const r=47+j*9,x=w.x+r*cos(a),y=w.y+r*sin(a);
-     for(const d of [-1,1]){
-       const u=x-5*cos(a)+d*5*sin(a),v=y-5*sin(a)-d*5*cos(a);
-       line(c,'#613647bb',x-1,y,u-1,v,3);line(c,j===Math.floor(t*5)%3?cream:gold,x,y,u,v,2);
+   for(let i=m.routeIndex;i<Math.min(road.length-1,m.routeIndex+24);i++){
+     const a=road[i],b=road[i+1];
+     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;
+     const u=dx/d,v=dy/d;
+     for(const side of [-1,1]){
+       const x=a.x-u*6+v*side*5,y=a.y-v*6-u*side*5;
+       line(c,'#362439bf',x-1,y-1,a.x-1,a.y-1,5);
+       line(c,(i-Math.floor(t*5))%5===0?'#ffffff':'#ffce57',x,y,a.x,a.y,3);
+     }
+   }
+   if(Math.hypot(w.x-road[m.routeIndex].x,w.y-road[m.routeIndex].y)>54){
+     const a=Math.atan2(m.target.y-w.y,m.target.x-w.x);
+     for(const side of [-1,1]){
+       const u=w.x+60*cos(a),v=w.y+60*sin(a);
+       line(c,cream,u,v,u-8*cos(a)+side*6*sin(a),v-8*sin(a)-side*6*cos(a),3);
      }
    }
  }
@@ -75,19 +98,17 @@ export function rescueArt(c:Ctx,f:Ctx,w:World){
  box(f,ink,x-7,y-36,15,14);box(f,arrival?mint:gold,x-5,y-34,11,10);
  box(f,cream,x-3,y-34,3,8);
  oval(f,arrival?'#49ffe943':'#ffd14345',x,y-30,16+sin(t*6)*3,14);
- if(m.stage==='arrival'){
-   f.save();f.globalCompositeOperation='lighter';
-   for(let j=0;j<3;j++){
-     const age=m.elapsed-j*.64;
-     if(age<0||age>5)continue;
-     const k=clamp(age/.85),u=x+(j-1)*55*k,v=y-30-69*k;
-     if(k<1)line(f,cream,u,v,u-(j-1)*4,v+9,2);
-     for(let i=0;i<72;i++){
-       const a=i*2.4,r=(1-Math.exp(-3*Math.max(0,age-.85)))*(12+i%35);
-       f.globalAlpha=clamp(2.8-age+i%8*.15);
-       box(f,[mint,cream,gold][j],u+cos(a)*r,v+sin(a)*r+8*age*age,2,2);
-     }
+ if(m.flash>0){
+   const q=m.flash/.82;
+   f.save();f.globalCompositeOperation='lighter';f.globalAlpha=ease(0,.8,q);
+   halo(f,x,y-30,138,'#ffb643c9');
+   halo(f,x,y-30,58,'#ffef9aff');
+   for(let i=0;i<18;i++){
+     const a=i*2.4,r=(.56+hash(i,m.pulses)*.54)*(124-64*q);
+     line(f,'#fff9cead',x,y-30,x+r*cos(a),y-30+r*sin(a)*.78,i%4?1:3);
    }
+   line(f,cream,x-79,y-30,x+79,y-30,2);
+   oval(f,'#fff',x,y-30,12*q+4,12*q+4);
    f.restore();
  }
 }
@@ -98,7 +119,7 @@ export function weather(c:Ctx,w:World,x:number,y:number,W:number,H:number){
  const sky=c.createLinearGradient(0,y,0,y+H);
  sky.addColorStop(0,'#14245097');sky.addColorStop(.67,'#23235253');sky.addColorStop(1,'#25477480');
  c.globalAlpha=intensity;c.fillStyle=sky;c.fillRect(x,y,W,H);
- const phase=t%7.5;
+ const phase=(t+3.1)%7.5;
  if(phase<.28&&phase>.09){c.fillStyle='#bceaff36';c.fillRect(x,y,W,H)}
  const wrap=(v:number,n:number)=>((v%n)+n)%n;
  for(let i=0;i<W*H/470;i++){

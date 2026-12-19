@@ -97,3 +97,15 @@ body:has(.snow-settings) .snow-session :is(#hud,.snow-journey-menu,.snow-task,.a
 .snow-island-shortcut button{min-height:44px}.snow-island-shortcut small{font:500 13px/1.35 system-ui;color:#d7deee}
 .snow-port-continue{position:absolute;z-index:15;top:24%;left:50%;transform:translateX(-50%);flex-direction:column;gap:4px;padding:10px 16px;max-width:80vw;white-space:nowrap;background:var(--board);border-color:var(--night);color:var(--gold)}
 .snow-port-continue small{font-size:.76em;color:var(--cream)}
+
+/* The ice crossing keeps the expedition pad, including sprint at full throw. */
+#hud[data-mode=ice] #ammo,
+#hud[data-mode=ice] #touch button:not(#move,#jump){display:none}
+#hud[data-mode=ice] #touch #jump{
+  right:4px;bottom:5px;width:78px;height:78px;color:var(--night);background:var(--gold);
+  box-shadow:inset 0 -7px #d88842,inset 0 4px #ffeaa9;
+}
+#hud[data-mode=ice] #jump svg{width:34px;height:34px}
+#hud[data-mode=ice] #touch #jump[aria-disabled=true]{background:#253452;color:#a8bed6;box-shadow:inset 0 3px #7185a5,inset 0 -6px #10162b}
+#hud[data-mode=ice] #touch #jump[data-climb=true][aria-disabled=false]{background:#8ff6df;box-shadow:inset 0 4px #defff8,inset 0 -7px #339caa}
+#hud[data-mode=ice] #touch #jump:active{transform:translateY(3px)}

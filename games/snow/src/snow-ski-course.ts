@@ -44,7 +44,7 @@ export function skiApproachY(x:number){
 export function skiSlope(x:number,y:number){
   const distance=y-SKI_START.y;
   const entry=ease(SKI_START.x-515,SKI_START.x-85,x)*ease(12,185,distance);
-  const bottom=1-ease(SKI_LENGTH-910,SKI_LENGTH-300,distance);
+  const bottom=1-ease(SKI_LENGTH-225,SKI_LENGTH-20,distance);
   const headwall=band(distance,330,900,3260,4250);
   const rockBench=band(distance,4110,4850,6840,7500);
   const creekBanks=band(distance,7430,7890,8650,9070);

@@ -16,13 +16,13 @@ const compiled=await build({
     export {depth} from './lab/tide';
     export {defaultNeighborhoodProgress} from './go/app/neighborhood-progress';
     export {props,HUT,WIND,SKIS,LOGBOOK} from './src/snow-map';
-    export {SKI_START} from './src/snow-ski-course';
+    export {SKI_START,riverEdge} from './src/snow-ski-course';
     export {routeAt,routePoint,LOG} from './src/snow-route';
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
 const {Exploration,SnowField,SnowEngine,World,input,woodFront,woodBack,woodColors,Rescue,front,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
-  props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
+  props,HUT,WIND,SKIS,LOGBOOK,SKI_START,riverEdge,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
 const events={change(){},progress(){},home(){},run(){},sound(){}};
@@ -606,16 +606,49 @@ test('pier obstacles deflect the crest until the final piece is broken',()=>{
   }
 });
 
-test('the last breaker drains away harmlessly after the pier is clear',()=>{
+test('storm is already active on landing and boats have a clear berth',()=>{
+  const w=new World(false),m=w.rescue=new Rescue(w);
+  assert.equal(m.storm,1);
+  w.step(input());assert.ok(w.wind>1);
+  assert.ok(w.objects.every(p=>p.kind!=='boat'||Math.abs(p.y+827)>52||Math.abs(p.x-1690)>166));
+  m.use(w);w.x=1180;w.y=-800;
+  w.step(input());assert.equal(m.stage,'run');assert.ok(m.crest>1700);
+});
+
+test('breakers continue after clearing the pier, can be jumped and can kill at the lamp',()=>{
   const w=new World(false),m=w.rescue=new Rescue(w,false,{getItem:()=> 'pier',setItem(){},removeItem(){}});
-  w.x=1570;w.y=-800;m.crest=1592;
   for(const p of m.cargo)w.damage(p,3,1);
-  m.step(w,1/120);
+  w.x=1678;w.y=-800;m.crest=1725;
+  const jump=input();jump.jump=true;w.step(jump);
   assert.equal(m.stage,'signal');assert.equal(m.surge,1);
-  for(let i=0;i<69;i++)m.step(w,1/120);
-  assert.ok(m.crest<w.x&&m.crest>0&&m.surge>0&&m.surge<1);
-  for(let i=0;i<120;i++)m.step(w,1/120);
-  assert.equal(m.crest,0);assert.equal(w.hp,3);
+  for(let i=0;i<80;i++)w.step(input());
+  assert.ok(m.crest<w.x);assert.equal(w.hp,3);
+  assert.ok(m.aligned);assert.ok(m.use(w));assert.equal(m.pulses,1);assert.ok(m.flash>.8);
+  for(let i=0;i<450&&w.hp===3;i++)w.step(input());
+  assert.equal(m.flash,0);assert.equal(w.hp,2);assert.equal(m.pulses,1);
+  for(let i=0;i<1050&&!w.revive;i++)w.step(input());
+  assert.ok(w.revive>0);
+});
+
+test('skis retain momentum on the runout and only unclip on request',()=>{
+  const e=SnowEngine.forTest(defaultNeighborhoodProgress(),events,'chapter:descent');
+  const s=e.skiRun;
+  e.player.y=riverEdge(e.player.x)-440;s.vy=280;e.player.angle=Math.PI/2;
+  e.setInput(0,1);tick(e,60);
+  assert.ok(s.speed>200);assert.ok(s.brake<.01);
+  tick(e,120);
+  assert.ok(e.wearingSkis);assert.equal(e.view().interaction,'Снять лыжи');
+  assert.ok(e.interact());tick(e,63);
+  assert.equal(e.chapter,'river');assert.ok(!e.wearingSkis);
+});
+
+test('the arrival shore requires walking down to the bus stop',()=>{
+  const e=SnowEngine.forTest(defaultNeighborhoodProgress(),events,'chapter:crossed');
+  assert.equal(e.view().interaction,'');e.setInput(0,1);
+  for(let i=0;i<220&&!e.view().interaction;i++)tick(e,1);
+  assert.equal(e.view().interaction,'Ждать автобус');
+  e.setInput(1,0);tick(e,65);
+  assert.equal(e.view().interaction,'');
 });
 
 test('the cutter approaches continuously after the third flash and stops alongside the pier',()=>{
