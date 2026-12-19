@@ -267,6 +267,11 @@ export class World{
     }
     this.rescue?.step(this,dt);
     this.patrol?.step(this,dt);
+    if(this.patrol?.active){
+      keys.toss=null;keys.release=false;this.bursts.cancel();
+      this.gun='old';
+      if(!this.patrol.issued)this.paw=true;
+    }
     const t=this.time;
     if(!this.winter)this.wind=.46+.23*sin(t*.71)+.14*sin(t*1.41)+.09*sin(t*3);
     const ox=this.x,oy=this.y;

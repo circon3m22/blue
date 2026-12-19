@@ -78,7 +78,7 @@ export function Equipped({view,pistol}:{view:KnopikRigDirection;pistol:React.Rea
 type Slot=Gun|'paw';
 const labels:Record<Slot|Payload,string>={old:'Старый',glock:'Glock',ak:'Калашников',scatter:'Дробовик',paw:'Лапа',lemon:'Лимонка',fire:'Молотов',smoke:'Дымовая'};
 export const slots:Slot[]=['glock','ak','scatter','paw'];
-export const allSlots:Slot[]=['glock','old','ak','scatter','paw'],duelSlots:Slot[]=['glock','old','paw'];
+export const allSlots:Slot[]=['glock','old','ak','scatter','paw'],duelSlots:Slot[]=['old','paw'],emptySlots:Slot[]=['paw'];
 export const payloads:Payload[]=['lemon','fire','smoke'];
 
 export function Throwable({id}:{id:Payload}){

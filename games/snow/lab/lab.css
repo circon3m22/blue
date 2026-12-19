@@ -231,3 +231,4 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 .stage-picker{display:grid;gap:12px;min-width:0;text-align:left}
 .stage-picker select{width:100%;min-width:0;font:18px Tiny,monospace}
 .stage-picker small{font:17px/1.2 Tiny,monospace;color:var(--light)}
+#hud[data-limited=true] #toss{display:none}

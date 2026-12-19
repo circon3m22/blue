@@ -1,6 +1,7 @@
 import {dot,disk,stroke,poly,type C} from '../island/pixels';
 import {rng,round,abs,sin,DEPTH} from './math';
 import {gift,medicine,type Patrol} from './patrol';
+import {pattern} from './sahur';
 import {pose} from './sahur-art';
 import type {World} from './world';
 
@@ -86,14 +87,15 @@ export function campArt(c:C,f:C,w:World,m:Patrol){
     if(!e.hp)continue;
     if(e.state==='aim'){
       const {muzzle}=pose(e);
-      const n=Math.ceil(Math.hypot(muzzle.x-e.aim.x,muzzle.y-e.aim.y)/6);
-      for(let j=1;j<=n;j++){
-        const u=j/n;
-        dot(f,e.left<.4?'#ff492f':'#ffb644cc',muzzle.x+(e.aim.x-muzzle.x)*u,muzzle.y+(e.aim.y-muzzle.y)*u,2,2);
+      const a=Math.atan2((e.aim.y-muzzle.y)/DEPTH,e.aim.x-muzzle.x);
+      for(const offset of [pattern[0],0,pattern[pattern.length-1]]){
+        for(let d=8;d<163;d+=offset?11:7){
+          dot(f,e.left<.4?'#ff492f':'#ffb644cc',muzzle.x+Math.cos(a+offset)*d,muzzle.y+Math.sin(a+offset)*DEPTH*d,offset?1:2,2);
+        }
       }
     }
     if(e.state==='windup'||e.state==='aim'){
-      dot(f,ink,e.x-3,e.y-72,6,14);dot(f,'#ffe079',e.x-1,e.y-70,2,6);dot(f,cream,e.x-1,e.y-62,2,2);
+      dot(f,ink,e.x-3,e.y-62,6,14);dot(f,'#ffe079',e.x-1,e.y-60,2,6);dot(f,cream,e.x-1,e.y-52,2,2);
     }
   }
   for(const r of m.rounds){

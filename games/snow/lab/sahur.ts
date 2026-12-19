@@ -3,7 +3,8 @@ import type {World} from './world';
 import {pose} from './sahur-art';
 
 type State='patrol'|'approach'|'aim'|'reload'|'windup'|'strike'|'rest'|'stun'|'down';
-export type Round=XY & {dx:number;dy:number;life:number};
+export const pattern=[-.22,-.11,0,.11,.22];
+export type Round=XY & {dx:number;dy:number;life:number;impacts:Set<XY>};
 export const distance=(a:XY,b:XY)=>hypot(a.x-b.x,(a.y-b.y)/DEPTH);
 
 export class Sahur{
@@ -78,11 +79,15 @@ export class Sahur{
       // Being pushed past the fixed aim point cancels the shot.
       if(dx*cos(this.angle)+dy*sin(this.angle)<1){this.enter('rest',.3);return}
       const length=hypot(dx,dy);
-      rounds.push({...muzzle,dx:dx/length,dy:dy/length,life:1.04});
+      const impacts=new Set<XY>();
+      for(const spread of pattern){
+        const angle=Math.atan2(dy,dx)+spread;
+        rounds.push({...muzzle,dx:cos(angle),dy:sin(angle),life:.66,impacts});
+      }
       this.enter('reload',1.52);
-      w.particles.push({kind:'brass',x:muzzle.x-dx/length*11,y:muzzle.y+21-dy/length*8,z:21,
+      w.particles.push({kind:'shell',x:muzzle.x-dx/length*11,y:muzzle.y+21-dy/length*8,z:21,
         vx:-dy/length*45,vy:dx/length*28,vz:55,life:1.35,age:0,seed:w.random()});
-      w.emit('pop',this.x,this.y,.54,.8);return;
+      w.emit('thump',this.x,this.y,.78,.87);return;
     }
     if(this.state==='windup'){
       if(!this.left){this.enter('strike',.34);this.swing=true;w.emit('swing',this.x,this.y,.47)}
@@ -106,8 +111,8 @@ export class Sahur{
       return;
     }
     this.angle=Math.atan2((w.y-this.y)/DEPTH,w.x-this.x);
-    if(this.shooter&&range<175){
-      if(range<49){
+    if(this.shooter&&range<149){
+      if(range<55){
         this.move(w,this.angle+PI,53,dt);
         return;
       }
@@ -116,7 +121,7 @@ export class Sahur{
         return;
       }
       this.aim={x:w.x,y:w.y-15};
-      this.enter('aim',1.12);
+      this.enter('aim',1.25);
       w.emit('action1',this.x,this.y,.34,.8);
     }else if(!this.shooter&&range<40){
       this.enter('windup',.62);w.emit('tool',this.x,this.y,.32,.72);

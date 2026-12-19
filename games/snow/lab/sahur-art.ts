@@ -111,33 +111,27 @@ function club(c:C,grip:Pt,angle:number){
  }
  c.restore();
 }
-function pistol(c:C,grip:Pt,a:number,flash:number){
+function shotgun(c:C,grip:Pt,a:number,flash:number){
  const dx=cos(a),dy=sin(a)*DEPTH;
- const x=grip[0],y=grip[1],u=x+13*dx,v=y+13*dy;
- // The slide travels independently from the frame, sight and grip.
- const steel='#211e2c',slide=flash*2.7;
+ const x=grip[0],y=grip[1],u=x+23*dx,v=y+23*dy;
+ const steel='#211e2c';
  const rail=(color:string,start:number,end:number,height:number,size:number)=>{
    stroke(c,color,x+dx*start-size/2,y+dy*start+height-size/2,
      x+dx*end-size/2,y+dy*end+height-size/2,size);
  };
- rail(steel,-1,12,0,5);
- rail(steel,-1-slide,11-slide,-1,5);
- rail('#606276',-1-slide,11-slide,-1,3);
- rail('#b5bdc0',-1-slide,11-slide,-2,1);
- rail(steel,10-slide,11-slide,-3,1.5);
- rail('#f8c46a',3-slide,5-slide,-1,1);
- rail(steel,5,6,2,2);
- rail(steel,1,6,3,1);
- stroke(c,steel,x-2,y-1,x-3*dx-2,y+4,4);
- stroke(c,'#85482f',x-1,y,x-3*dx-1,y+5,2);
- dot(c,steel,u-1,v-1,2,3);
+ rail(steel,-10,0,1,6);rail('#99502e',-10,0,1,4);rail('#eba153',-11,-3,0,1);
+ rail(steel,-2,21,0,5);rail('#666373',-2,21,-1,2);
+ rail('#d7d4be',0,21,-2,1);rail(steel,20,21,-3,1);
+ rail(steel,6,16,2,4);rail('#a04b26',6,16,2,2);
+ rail('#f5a652',6,15,1,1);rail('#f95333',1,3,0,2);
+ rail(steel,-1,0,4,3);
  if(flash>0){
    const reach=4+flash*9;
    disk(c,'#ff7625',u,v,4);stroke(c,'#ffbf43',u,v,u+dx*reach,v+dy*reach,3);
    stroke(c,'#fffada',u,v,u+dx*reach*.72,v+dy*reach*.72,2);
  }
 }
-export const sahurScale=1.16;
+export const sahurScale=.98;
 export function pose(e:Sahur){
  const cycle=e.stride,walk=e.walk;
  const oct=(round(e.angle*4/PI)+8)%8,flip=oct===4||oct===3||oct===7?-1:1;
@@ -175,7 +169,7 @@ export function pose(e:Sahur){
    }else if(e.shooter&&ready){
      // The other hand supports the barrel, dips to fetch a cartridge
      // and returns to the breech as the firing arm lowers.
-     const reach=dx*(16-6*load)-arm*(1-abs(dx))*8;
+     const reach=dx*(29-14*load)-arm*(1-abs(dx))*8;
      const insert=load*ease(1.09,.77,e.left)*ease(.35,.68,e.left);
      x=reach+arm*(1-insert)*load*6;
      y=-23+dy*7+load*15-insert*9+bob;
@@ -190,7 +184,7 @@ export function pose(e:Sahur){
    (e.aim.x-e.x)*flip/sahurScale-hand[0]):Math.atan2(dy,dx);
  const weapon=e.shooter?sight+(1-raise)*.77-recoil*.15:
     tilt*(1-smash)-winding*dx*.9+smash*(dx*1.52+dy*weaponSide*2.35);
- const muzzle={x:e.x+flip*(hand[0]+13*cos(weapon))*sahurScale,y:e.y+(hand[1]+13*sin(weapon)*DEPTH)*sahurScale};
+ const muzzle={x:e.x+flip*(hand[0]+23*cos(weapon))*sahurScale,y:e.y+(hand[1]+23*sin(weapon)*DEPTH)*sahurScale};
  return {hands,view,flip,back,dx,dy,bob,weapon,muzzle,recoil,hurt,side,load};
 }
 export function drawSahur(c:C,e:Sahur){
@@ -216,14 +210,14 @@ export function drawSahur(c:C,e:Sahur){
    const joint=hands[i];
    limb(c,joint.shoulder,joint.elbow,joint.hand,i===1);
    if(!i&&!down){
-     if(e.shooter)pistol(c,joint.hand,weapon,recoil);
+     if(e.shooter)shotgun(c,joint.hand,weapon,recoil);
      else club(c,joint.hand,weapon);
    }
-   if(i&&a.load>.58)dot(c,'#ffde84',joint.hand[0],joint.hand[1]-4,2,3);
+   if(i&&a.load>.58)dot(c,'#ff473b',joint.hand[0],joint.hand[1]-4,2,4);
    hand(c,joint.hand);
  };
  if(dy*sin(e.stride)>0){leg(0);leg(1)}else{leg(1);leg(0)}
- const reloadHand=e.shooter&&a.load>.1&&view<3;
+ const reloadHand=e.shooter&&(a.load>.1||e.state==='aim'||e.state==='reload')&&view<3;
  if(hiddenGrip)arm(0);else if(!reloadHand&&(a.side||view===3||view===1&&a.flip<0))arm(1);
  if(view===4)arm(0);
  c.drawImage(log(view),-10.5,-48+bob);

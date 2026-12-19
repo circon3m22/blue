@@ -1,6 +1,6 @@
 import {entrance,interact} from './buildings';
 import {clamp,DEPTH,hypot} from './math';
-import {payloads,slots,allSlots,duelSlots} from './gear';
+import {payloads,slots,allSlots,duelSlots,emptySlots} from './gear';
 import {input} from './world';
 import type {Scene} from './scene';
 
@@ -34,7 +34,7 @@ export class Controls {
   get choosing(){return this.selected>=0}
   private get weapons(){
     const m=this.scene.world.patrol;
-    return !m?.issued?slots:m.active?duelSlots:allSlots;
+    return !m?slots:!m.issued?emptySlots:m.active?duelSlots:allSlots;
   }
   private get spacing(){return this.options.length>4?.62:.8}
   private get options(){return this.group==='gear'?this.weapons:payloads}
@@ -50,6 +50,7 @@ export class Controls {
   private pick(delta:number,auto:boolean,group=this.choosing?this.group:'gear' as const){
     const w=this.scene.world;
     if(!this.enabled()||w.room||w.swimming||w.buggy?.driving||this.tossing)return;
+    if(group==='toss'&&w.patrol?.active)return;
     const same=this.choosing&&this.group===group;
     this.group=group;
     const start=same?this.selected:group==='gear'?this.weapons.indexOf(w.paw?'paw':w.gun):payloads.indexOf(w.bursts.payload);
@@ -279,6 +280,7 @@ export class Controls {
     if(w.buggy&&(w.buggy.driving||w.buggy.nearby(w))){
       this.clear();w.buggy.toggle(w);return;
     }
+    if(w.patrol&&!w.patrol.issued)return;
     if(w.armed||w.equip){w.reload=undefined;w.equip=false;w.sinceShot=10}
     else{w.paw=false;w.equip=true}
   }
@@ -314,6 +316,8 @@ export class Controls {
     k.fire=!this.scene.world.buggy?.driving&&!this.choosing&&(k.fire||this.pointerDown||this.touchFire||this.keys.has('KeyJ'));
     k.focus=this.focus;
     const {W,H,left,top,world:w}=this.scene;
+    const limited=String(!!w.patrol?.active);
+    if(this.hud.dataset.limited!==limited)this.hud.dataset.limited=limited;
     k.stick=this.touchMove;k.gas=this.touchFire&&!!w.buggy?.driving;
     k.brake=this.keys.has('Space')||this.brakeId>=0;
     if(w.buggy){
@@ -351,6 +355,7 @@ export class Controls {
     }
     // A render tick can occur without a terrain step. Preserve the edge
     // and aim until World.step has actually consumed the release.
+    if(w.patrol?.active){this.tossing=this.release=k.release=false;k.toss=null;return k}
     if(k.release)return k;
     k.toss=null;
     if(this.tossing){
