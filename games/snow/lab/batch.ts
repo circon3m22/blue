@@ -49,9 +49,9 @@ in float opacity;
 out vec4 color;
 void main(){color=texture(atlas,uv)*opacity;}`;
 
-// World sprites share a texture, a strip and one instanced draw per frame.
-// Only the small area where a sprite can cover the SVG gets a foreground pass.
-export class Batch {
+// Both sides of the SVG character use exactly the same sampling and
+// pixel grid. The depth test belongs to a whole object, never to its parts.
+class SpriteLayer {
   private gl:WebGL2RenderingContext|null;
   private fallback?:Ctx;
   private buffer?:WebGLBuffer;
@@ -60,9 +60,7 @@ export class Batch {
   private count=0;
   private dirty=true;
   private left=0;private top=0;
-  private ax=0;private ay=0;
-  atlas=new Atlas();
-  constructor(private canvas:HTMLCanvasElement,private front:Ctx){
+  constructor(private canvas:HTMLCanvasElement,private atlas:Atlas){
     const gl=this.gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false});
     if(gl){
       this.init(gl);
@@ -95,40 +93,24 @@ export class Batch {
     g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);
     this.dirty=true;
   }
-  reset(){this.atlas=new Atlas();this.dirty=true}
-  // Only upload newly exposed wood, keeping the rest of the atlas resident.
-  addStump(id:string,paint:(c:Ctx)=>void){
-    const cached=this.atlas.entries.get(id);
-    if(cached)return cached;
-    const s=this.atlas.add(id,48,42,24,33,paint);
-    const g=this.gl;
-    if(g&&!this.dirty&&!g.isContextLost()){
-      const pixels=this.atlas.c.getImageData(s.u,s.v,s.w,s.h);
-      g.texSubImage2D(g.TEXTURE_2D,0,s.u,s.v,g.RGBA,g.UNSIGNED_BYTE,pixels);
-    }
-    return s;
-  }
-  update(s:Sprite,pixels:ImageData){
-    this.atlas.c.putImageData(pixels,s.u,s.v);
+  reset(atlas:Atlas){this.atlas=atlas;this.dirty=true}
+  patch(s:Sprite,pixels:ImageData){
     const gl=this.gl;
     if(gl&&!this.dirty&&!gl.isContextLost())gl.texSubImage2D(gl.TEXTURE_2D,0,s.u,s.v,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
   }
-  begin(x:number,y:number,ax:number,ay:number){
-    this.count=0;this.left=x;this.top=y;this.ax=ax;this.ay=ay;
+  begin(x:number,y:number){
+    this.count=0;this.left=x;this.top=y;
     if(this.fallback){this.fallback.clearRect(0,0,this.canvas.width,this.canvas.height);this.fallback.imageSmoothingEnabled=false}
   }
   private copy(c:Ctx,s:Sprite,x:number,y:number,scale:number,a:number,angle:number,flip:number,sy:number,shear:number){
-    c.save();c.translate(x,y);c.rotate(angle);c.transform(scale*flip,0,shear*sy,sy,0,0);c.globalAlpha=a;
+    c.save();c.translate(x,y);const cos=Math.cos(angle),sin=Math.sin(angle);
+    c.transform(scale*flip*cos,scale*flip*sin,sy*(shear-sin),sy*cos,0,0);c.globalAlpha=a;
     c.drawImage(this.atlas.surface,s.u,s.v,s.w,s.h,-s.ox,-s.oy,s.w,s.h);
     c.restore();
   }
-  draw(s:Sprite,x:number,y:number,scale=1,opacity=1,angle=0,flip=1,over=false,sy=scale,shear=0){
+  draw(s:Sprite,x:number,y:number,scale=1,opacity=1,angle=0,flip=1,sy=scale,shear=0){
     if(opacity<=0)return;
     const dx=round(x-this.left),dy=round(y-this.top);
-    if(over&&Math.abs(x-this.ax)<s.w*scale+32&&Math.abs(y-this.ay)<s.h*scale+95){
-      // A sprite in front of the actor belongs to exactly one layer.
-      this.copy(this.front,s,x,y,scale,opacity,angle,flip,sy,shear);return;
-    }
     if(this.fallback){this.copy(this.fallback,s,dx,dy,scale,opacity,angle,flip,sy,shear);return}
     const data=this.data,i=this.count++*12,cos=Math.cos(angle),sin=Math.sin(angle);
     if(i>=data.length)throw Error('Exceeded visible instance limit');
@@ -149,4 +131,37 @@ export class Batch {
     g.bufferSubData(g.ARRAY_BUFFER,0,this.data,0,this.count*12);
     g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,this.count);
   }
+}
+
+// One CPU atlas, with resident textures on either side of the actor.
+// Both textures receive only the changed area for a stump or buggy frame.
+export class Batch {
+  atlas=new Atlas();
+  private back:SpriteLayer;
+  private front:SpriteLayer;
+  constructor(back:HTMLCanvasElement,front:HTMLCanvasElement){
+    this.back=new SpriteLayer(back,this.atlas);
+    this.front=new SpriteLayer(front,this.atlas);
+  }
+  reset(){
+    this.atlas=new Atlas();
+    this.back.reset(this.atlas);this.front.reset(this.atlas);
+  }
+  addStump(id:string,paint:(c:Ctx)=>void){
+    const cached=this.atlas.entries.get(id);
+    if(cached)return cached;
+    const s=this.atlas.add(id,48,42,24,33,paint);
+    const pixels=this.atlas.c.getImageData(s.u,s.v,s.w,s.h);
+    this.back.patch(s,pixels);this.front.patch(s,pixels);
+    return s;
+  }
+  update(s:Sprite,pixels:ImageData){
+    this.atlas.c.putImageData(pixels,s.u,s.v);
+    this.back.patch(s,pixels);this.front.patch(s,pixels);
+  }
+  begin(x:number,y:number){this.back.begin(x,y);this.front.begin(x,y)}
+  draw(s:Sprite,x:number,y:number,scale=1,opacity=1,angle=0,flip=1,over=false,sy=scale,shear=0){
+    (over?this.front:this.back).draw(s,x,y,scale,opacity,angle,flip,sy,shear);
+  }
+  flush(){this.back.flush();this.front.flush()}
 }

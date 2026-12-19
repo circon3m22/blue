@@ -62,7 +62,7 @@ export const SnowScene=memo(forwardRef<SVGSVGElement,SnowWeather & {prefix:strin
      </svg>
      <canvas data-snow-front=""/>
      <svg data-shake-cloud="" width="1" height="1" shapeRendering="crispEdges"><path fill="#aac0cf"/><path fill="#f3f5ec"/></svg>
-     <div id="world" hidden><canvas id="base"/><canvas id="props"/><Actor/><canvas id="front"/></div>
+     <div id="world" hidden><canvas id="base"/><canvas id="props"/><Actor/><canvas id="foam"/><canvas id="canopy"/><canvas id="front"/></div>
      <canvas data-snow-weather=""/>
      <RiverFrost/>
      <div className="snow-river-hurt"/>

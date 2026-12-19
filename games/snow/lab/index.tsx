@@ -116,7 +116,7 @@ function App(){
  useLayoutEffect(()=>{command.current=boot(setPaused,setChart)},[]);
  const resume=()=>command.current('pause');
  return <>
- <div id="world"><canvas id="base"/><canvas id="props"/><Actor/><canvas id="front"/></div>
+ <div id="world"><canvas id="base"/><canvas id="props"/><Actor/><canvas id="foam"/><canvas id="canopy"/><canvas id="front"/></div>
  <HUD/>
  <aside id="rescue" hidden={paused} style={{display:paused?'none':undefined}}>
    <strong/><span/><i id="course"/><div id="frequency" hidden><i/></div>

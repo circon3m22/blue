@@ -20,13 +20,14 @@ export type SnowSurface={
 export class Scene{
   private vehicle?:BuggyArt;
   ground=new Ground();batch:Batch;
-  back:Ctx;front:Ctx;actor:Puppet;
+  back:Ctx;front:Ctx;foam:Ctx;actor:Puppet;
   W=0;H=0;scale=0;touch=false;
   camX=0;camY=0;left=0;top=0;
   constructor(public root:HTMLElement,public world:World){
     this.back=root.querySelector<HTMLCanvasElement>('#base')!.getContext('2d',{alpha:world.winter})!;
     this.front=root.querySelector<HTMLCanvasElement>('#front')!.getContext('2d')!;
-    this.batch=new Batch(root.querySelector('#props')!,this.front);
+    this.foam=root.querySelector<HTMLCanvasElement>('#foam')!.getContext('2d')!;
+    this.batch=new Batch(root.querySelector('#props')!,root.querySelector('#canopy')!);
     this.actor=new Puppet(root.querySelector('.actor')!);
     this.reset(world);
   }
@@ -91,7 +92,7 @@ export class Scene{
       return;
     }
     const turn=kind==='palm'?treeAngle(p):kind==='towel'?.22:kind==='board'?-.26:0;
-    if(kind==='fir')fir(b,w,p,front);
+    if(kind==='fir')fir(b,p,front);
     else if(kind==='hut')b.draw(s.get(kind+k)!,x,y,scale*.5,alpha,0,1,front);
     else if(kind==='boat')b.draw(s.get(kind+k)!,x,y+sin(t*2+p.phase)*1.8,scale,1,sin(t*1.6+p.phase)*.045,1,front);
     else b.draw(s.get(kind+k)!,x,y,scale,alpha,turn,1,front);
@@ -154,12 +155,14 @@ export class Scene{
       ammo.style.setProperty('--loaded',String(w.reload?Math.min(1,w.reloadPhase):w.ammo[w.gun]/w.capacity));
       if(ammo.dataset.loading!==String(!!w.reload))ammo.dataset.loading=String(!!w.reload);
     }
+    const foam=this.foam;
+    foam.setTransform(1,0,0,1,0,0);foam.clearRect(0,0,W,H);
     if(w.room){
       this.camX=mix(this.camX,w.x,1-Math.exp(-11*dt));
       const range=max(0,182-W/2);
       const x=this.left=round(clamp(this.camX,-range,range)-W/2),y=this.top=-round(H/2)-29;
       for(const ctx of [c,f])ctx.setTransform(1,0,0,1,-x,-y);
-      f.clearRect(x,y,W,H);batch.begin(x,y,w.x,w.y);batch.flush();
+      f.clearRect(x,y,W,H);batch.begin(x,y);batch.flush();
       paintRoom(c,f,w,w.room);
       this.positionActor(w,x,y,w.x,w.y,0);
       return;
@@ -182,7 +185,7 @@ export class Scene{
     else this.ground.paint(c,w,x,y,W,H);
     if(w.buggy)tyreMarks(c,w.buggy);
     w.bursts.ground(c,w);
-    batch.begin(x,y,w.x,w.y);
+    batch.begin(x,y);
     const items=w.objects.filter(p=>!(p.kind==='gear'&&p.hp<=0)&&p.x>x-(p.fall?450:128)&&p.x<x+W+(p.fall?450:128)&&p.y>y-110&&p.y<y+H+(p.kind==='tower'||p.kind==='fir'&&p.variant>=18?450:223));
     const shade=w.winter?'#30548645':'#82463338';
     for(const p of items){
@@ -256,15 +259,16 @@ export class Scene{
     const footX=snow?snow.x*.5:w.x,footY=snow?(snow.y-snow.height)*.5:w.y;
     const lift=snow?snow.lift*.5:w.z;
     if(!car?.driving&&!w.swimming&&!snow?.inDrift)oval(c,snow?'#3054864d':'#553e5650',footX+3,footY+1,13-lift*.14,4-lift*.04);
+    foam.translate(-x,-y);
     // The waterline covers the puppet, but sits behind foreground foliage.
     if(w.immersion>1&&!w.jump){
       for(let j=-13;j<=13;j++){
         const dy=sin(j*.37+t*4)+sin(j*.77-t*4);
-        box(f,j%3?'#efffff':'#9af8f6',w.x+j,w.y+dy*.58+2,1,2);
-        if(cos(j*.2+t)>0)box(f,'#fff9',w.x+j,w.y+dy+5);
+        box(foam,j%3?'#efffff':'#9af8f6',w.x+j,w.y+dy*.58+2,1,2);
+        if(cos(j*.2+t)>0)box(foam,'#fff9',w.x+j,w.y+dy+5);
       }
     }
-    for(const s of w.bursts.splashes)list.push({y:s.y,paint:over=>s.paint(over?f:c)});
+    for(const s of w.bursts.splashes)list.push({y:s.y,paint:over=>s.paint(over?foam:c)});
     for(const p of w.particles){
       if(p.kind!=='spray'&&p.kind!=='surf')continue;
       const drop=batch.atlas.entries.get('drop'+round(1+p.seed*2))!;
