@@ -175,6 +175,9 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 #hud[data-indoor=true] #ride{background:#ffcf74;color:#261c34}
 .map-overlay[open],.chart{width:100%;height:100%;inset:0;position:absolute;overflow:hidden;background:#136783;touch-action:none}
 .chart{isolation:isolate;cursor:grab}
+.map-sky{position:absolute;inset:0;image-rendering:pixelated;pointer-events:none}
+.chart:has(.map-sky) header,.chart:has(.map-sky) footer,.chart:has(.map-sky) .map-key,.chart:has(.map-sky) .rose{color:#1b3952;text-shadow:0 2px white}
+.chart:has(.map-sky) small{color:#305979}
 .chart:active{cursor:grabbing}
 .chart canvas{position:absolute;image-rendering:pixelated;pointer-events:none}
 .chart header,.chart nav,.chart footer,.chart .map-close,.rose{position:absolute}
@@ -232,3 +235,6 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 .stage-picker select{width:100%;min-width:0;font:18px Tiny,monospace}
 .stage-picker small{font:17px/1.2 Tiny,monospace;color:var(--light)}
 #hud[data-limited=true] #toss{display:none}
+#hud #map.map-invite{color:#172039;background:#ffcd62;animation:invite 1s steps(4) infinite alternate}
+@keyframes invite{to{background:#fff5c3}}
+@media(prefers-reduced-motion:reduce){#hud #map.map-invite{animation:none}}

@@ -253,6 +253,7 @@ export class Controls {
       if(!this.enabled()||owner!==null)return;
       e.preventDefault();toss.setPointerCapture(e.pointerId);owner=e.pointerId;
       this.tossing=true;this.gesture=null;
+      if(scene.world.patrol?.canThrow)return;
       this.hold=window.setTimeout(()=>{
         if(owner!==e.pointerId||this.gesture||!this.tossing)return;
         this.tossing=false;this.value.toss=null;
@@ -316,7 +317,8 @@ export class Controls {
     k.fire=!this.scene.world.buggy?.driving&&!this.choosing&&(k.fire||this.pointerDown||this.touchFire||this.keys.has('KeyJ'));
     k.focus=this.focus;
     const {W,H,left,top,world:w}=this.scene;
-    const limited=String(!!w.patrol?.active);
+    const locked=!!w.patrol?.active&&(!w.patrol.canThrow||w.bursts.flights.length>0);
+    const limited=String(locked);
     if(this.hud.dataset.limited!==limited)this.hud.dataset.limited=limited;
     k.stick=this.touchMove;k.gas=this.touchFire&&!!w.buggy?.driving;
     k.brake=this.keys.has('Space')||this.brakeId>=0;
@@ -355,11 +357,13 @@ export class Controls {
     }
     // A render tick can occur without a terrain step. Preserve the edge
     // and aim until World.step has actually consumed the release.
-    if(w.patrol?.active){this.tossing=this.release=k.release=false;k.toss=null;return k}
+    if(locked){this.tossing=this.release=k.release=false;k.toss=null;return k}
     if(k.release)return k;
     k.toss=null;
     if(this.tossing){
-      k.toss=this.gesture??offset??{x:Math.cos(w.angle)*83,y:Math.sin(w.angle)*83*DEPTH};
+      const target=w.patrol?.canThrow?w.patrol.huts.reduce((a,b)=>
+        hypot(a.x-w.x,(a.y-w.y)/DEPTH)<hypot(b.x-w.x,(b.y-w.y)/DEPTH)?a:b):null;
+      k.toss=this.gesture??offset??(target?{x:target.x-w.x,y:target.y-w.y}:{x:Math.cos(w.angle)*83,y:Math.sin(w.angle)*83*DEPTH});
       if(this.release){k.release=true;this.release=this.tossing=false;this.gesture=null}
     }
     return k;

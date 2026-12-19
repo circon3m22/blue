@@ -1,4 +1,5 @@
 import {sahurSprite} from './sahur-art';
+import {burningHut} from './camp-fire';
 import {campArt} from './camp-art';
 import {rescueArt,weather} from './rescue-art';
 import {paintRoom} from './interior';
@@ -81,6 +82,10 @@ export class Scene{
   props(p:Prop,front:boolean){
     const w=this.world,t=w.time,b=this.batch,s=b.atlas.entries;
     const {x,y,kind,variant:k,scale}=p;
+    if(kind==='gear'&&k>=15&&w.patrol){
+      const i=w.patrol.huts.indexOf(p),age=w.patrol.fireAge[i];
+      if(age>=0){burningHut(b,p,i,age,front);return}
+    }
     const near=front?ease(7,28,Math.abs(w.x-x)+Math.abs(y-w.y-38)*.33):1;
     const alpha=kind==='parasol'?mix(.36,1,near):1;
     if(kind==='stump'||p.fall){
@@ -250,7 +255,7 @@ export class Scene{
       }
     }
     for(const e of w.patrol?.enemies??[]){
-      if(!e.hp&&!e.left||e.x<x-65||e.x>x+W+65||e.y<y-20||e.y>y+H+82)continue;
+      if(!e.emerging||!e.hp&&!e.left||e.x<x-65||e.x>x+W+65||e.y<y-20||e.y>y+H+82)continue;
       oval(c,shade,e.x+3,e.y,16,5);
       list.push({y:e.y,paint:over=>sahurSprite(batch,e,over)});
     }

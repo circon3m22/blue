@@ -66,6 +66,7 @@ export class Bursts{
   release(w:World,offset:XY,payload=this.payload){
     this.preview=undefined;
     if(w.swimming||w.revive)return;
+    if(w.patrol?.active&&(!w.patrol.canThrow||payload!=='fire'||this.flights.length))return;
     const flight=throwPath(w,offset);flight.payload=payload;
     if(this.wait||w.roll){
       // Buffer one action, keeping the selected ground point while moving.
@@ -80,6 +81,7 @@ export class Bursts{
     const wet=water>1&&w.reef.distance(x,y)>0;
     if(at.payload!=='lemon'){
       const smoke=at.payload==='smoke';
+      if(!smoke)w.patrol?.impact(w,at);
       if(wet){
         w.ripples.impulse(x,y,5);w.burst(x,y,2,'spray',30,95);
         w.emit('splash',x,y,.78,.85);

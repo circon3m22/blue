@@ -3,6 +3,7 @@ import {useLayoutEffect,useRef,useState} from 'react';
 import {Actor} from './actor';
 import {Scene} from './scene';
 import {selection,stageStorage} from './stages';
+import {Exploration} from './exploration';
 import {Rescue} from './rescue';
 import {World} from './world';
 import {AudioScene} from './sound';
@@ -21,6 +22,9 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
       w.rescue=new Rescue(w,false,selection?stageStorage(selection):undefined);
       if(!selection)try{localStorage.setItem('knopik-snow-crossing-film-v1','completed')}catch{}
     }
+    let storage:Storage|undefined;
+    try{if(!selection)storage=localStorage}catch{}
+    w.exploration=new Exploration(storage);w.exploration.visit(w);
     return w;
   }
   const scene=new Scene(get('world'),island());
@@ -48,6 +52,7 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
       }catch{}
     }
     else{
+      if(id==='map'&&!paused&&scene.world.patrol)scene.world.patrol.offerMap=false;
       setChart(id==='map'&&!paused?scene.world:null);
       if(id==='pause'||id==='map')paused=!paused;
       else paused=false;
@@ -84,6 +89,7 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
         arrow.style.transform='rotate('+angle+'rad)';arrow.title=w.destination.name;
       }
       arrow.hidden=!w.destination||!!w.room;
+      get('map').classList.toggle('map-invite',!!w.patrol?.offerMap);
       const quest=w.patrol??w.rescue,panel=get('rescue');
       panel.hidden=!quest||quest.stage==='done'||!!w.room;
       if(quest&&!panel.hidden){

@@ -131,7 +131,7 @@ function shotgun(c:C,grip:Pt,a:number,flash:number){
    stroke(c,'#fffada',u,v,u+dx*reach*.72,v+dy*reach*.72,2);
  }
 }
-export const sahurScale=.98;
+export const sahurScale=.89;
 export function pose(e:Sahur){
  const cycle=e.stride,walk=e.walk;
  const oct=(round(e.angle*4/PI)+8)%8,flip=oct===4||oct===3||oct===7?-1:1;
@@ -236,7 +236,16 @@ export function sahurSprite(b:Batch,e:Sahur,over:boolean){
  if(!buffer){buffer=sheet(232,168,{willReadFrequently:true});buffer.scale(2,2);buffer.translate(58,70)}
  const slot=b.atlas.add('sahur'+e.id,232,168,116,140,()=>{});
  buffer.clearRect(-58,-70,116,84);
- drawSahur(buffer,e);
+ buffer.save();
+ if(e.inside){
+   // Step out from the dark doorway, widening the visible silhouette
+   // as the arms and weapon clear the door posts.
+   const progress=e.emerging,width=13+38*progress*progress;
+   buffer.beginPath();buffer.rect(-width,-51,2*width,58);buffer.clip();
+   buffer.globalAlpha=Math.min(1,progress*3);
+   buffer.scale(.82+.18*progress,.82+.18*progress);
+ }
+ drawSahur(buffer,e);buffer.restore();
  b.update(slot,buffer.getImageData(0,0,232,168));
  b.draw(slot,e.x,e.y,sahurScale/2,e.hp?1:ease(0,.23,e.left),0,1,over);
 }

@@ -31,13 +31,22 @@ export class Sahur{
     this.flank=0;
     return false;
   }
-  constructor(public id:number,public x:number,public y:number,public shooter:boolean){
+  exitTime=0;
+  exit(dt:number){
+    this.exitTime+=dt;
+    const t=clamp((this.exitTime-1-(this.id*7%5)*.81)/1.52);
+    if(!t)return;
+    this.walk=.8;this.stride=t*9;this.angle=PI/2;this.y=this.home.y+41*t;
+    if(t===1){this.inside=false;this.home.y=this.y}
+  }
+  get emerging(){return this.inside?clamp((this.y-this.home.y)/23):1}
+  constructor(public id:number,public x:number,public y:number,public shooter:boolean,public inside=false){
     this.hp=shooter?3:2;
     this.home={x,y};
   }
   private enter(state:State,left=0){this.state=state;this.left=left}
   hit(w:World,power:number,dx:number,dy:number){
-    if(!this.hp)return;
+    if(!this.hp||this.inside)return;
     this.hp=max(0,this.hp-power);
     this.enter(this.hp?'stun':'down',this.hp?.29:.54);
     this.x+=dx*5;this.y+=dy*5*DEPTH;

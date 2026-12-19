@@ -10,8 +10,8 @@ const groups=[
     ['call','Рация на берегу'],['run','Дорога к пирсу'],['pier','Завалы на пирсе'],
     ['signal','Сигнальные огни'],['arrival','Прибытие «Четверга»']]],
   ['02 · Стук в чаще','patrol',[
-    ['gift','Взять старый пистолет'],['road','Дорога в лес'],['fight','Лесной дозор'],['fight1','Бой у хижин'],['fight2','Охрана груза'],
-    ['recover','Забрать лекарства'],['done','Свободная игра']]]
+    ['gift','Взять старый пистолет'],['road','Дорога в лес'],['fight','Лесной дозор'],
+    ['recover','Забрать аптечку'],['bottle','Найти бутылку'],['ignite','Поджечь хижину'],['burn','Пожар в поселении'],['done','Свободная игра']]]
 ] as const;
 const ids=groups.flatMap(([,prefix,items])=>items.map(([id])=>prefix+':'+id));
 const search=new URLSearchParams(location.search);
@@ -48,7 +48,7 @@ export function savedRoute(){
   return '';
 }
 export function newJourney(){
-  try{for(const key of journeyKeys)localStorage.removeItem(key)}catch{}
+  try{for(const key of [...journeyKeys,'korda.explored.v1'])localStorage.removeItem(key)}catch{}
   navigate('snow');
 }
 export function StagePicker(){

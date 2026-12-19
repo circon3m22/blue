@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 const compiled=await build({
   stdin:{contents:`
     export {SnowField,SnowEngine} from './src/snow-engine';
+    export {Exploration} from './lab/exploration';
     export {World,input} from './lab/world';
     export {front} from './lab/breaker';
     export {woodFront,woodBack,woodColors} from './lab/sahur-body';
@@ -20,7 +21,7 @@ const compiled=await build({
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {SnowField,SnowEngine,World,input,woodFront,woodBack,woodColors,Rescue,front,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
+const {Exploration,SnowField,SnowEngine,World,input,woodFront,woodBack,woodColors,Rescue,front,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
   props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
@@ -686,20 +687,20 @@ test('buggy can follow the forest trail and the mission survives a defeat',()=>{
     k.x=dx/d;k.y=dy/d;w.step(k);
   }
   assert.equal(m.stage,'fight','car reached '+w.x+','+w.y);
-  assert.equal(m.enemies.length,2);assert.equal(load().patrol.stage,'fight');
+  assert.equal(m.enemies.length,8);assert.equal(load().patrol.stage,'fight');
   w.hp=1;w.hurt(1,0);
   for(let i=0;i<140;i++)w.step(input());
   assert.equal(car.driving,false);assert.equal(w.hp,3);
-  assert.equal(w.gun,'old');assert.ok(w.x<850);
+  assert.equal(w.gun,'old');assert.ok(w.x<650);
 });
 
 test('Sahurs lock aim, fire after warning, and a crate absorbs their bullet',()=>{
   const w=forestSave()(),m=w.patrol,k=input();
-  m.use(w);w.x=605;w.y=-1250;w.step(k);
+  m.use(w);w.x=380;w.y=-1390;w.step(k);
   m.enemies=m.enemies.filter(e=>e.id===1);
-  const guard=m.enemies[0];guard.x=725;guard.y=w.y;m.elapsed=3;
+  const guard=m.enemies[0];guard.x=500;guard.y=w.y;m.elapsed=3;
   w.step(k);assert.equal(guard.state,'aim');
-  const cover=w.cargo(650,w.y,1.5,1);
+  const cover=w.cargo(425,w.y,1.5,1);
   for(let i=0;i<146;i++)w.step(k);
   assert.equal(m.rounds.length,0);
   for(let i=0;i<8;i++)w.step(k);
@@ -713,10 +714,10 @@ test('Sahurs lock aim, fire after warning, and a crate absorbs their bullet',()=
 
 test('the forest can be cleared with only the old pistol and the medicine stays collected',()=>{
   const load=forestSave(),w=load(),k=input(),m=w.patrol;
-  m.use(w);w.x=790;w.y=-1250;w.step(k);
+  m.use(w);w.x=565;w.y=-1390;w.step(k);
   let deaths=0;
   for(let i=0;i<6000&&m.stage==='fight';i++){
-    const live=m.enemies.filter(e=>e.hp);
+    const live=m.enemies.filter(e=>e.hp&&!e.inside);
     live.sort((a,b)=>Math.hypot(w.x-a.x,w.y-a.y)-Math.hypot(w.x-b.x,w.y-b.y));
     const e=live[0];
     k.fire=false;
@@ -725,7 +726,7 @@ test('the forest can be cleared with only the old pistol and the medicine stays 
       k.aim=Math.atan2((k.target.y-w.y+15)/.72,e.x-w.x);
       k.fire=!w.reload&&!!w.ammo.old;
       if(!w.ammo.old)w.startReload();
-      k.x=w.x>646?-.46:0;
+      k.x=w.x>421?-.46:0;
       k.y=i%440<220?.54:-.54;
     }
     w.step(k);
@@ -735,8 +736,10 @@ test('the forest can be cleared with only the old pistol and the medicine stays 
   assert.equal(m.stage,'recover',JSON.stringify(m.enemies));
   assert.equal(load().patrol.stage,'recover');
   assert.equal(m.use(w),false);w.x=m.target.x;w.y=m.target.y;
-  assert.ok(m.use(w));assert.equal(m.stage,'complete');
-  assert.equal(load().patrol.stage,'done');
+  assert.ok(m.use(w));assert.equal(m.stage,'bottle');
+  assert.equal(load().patrol.stage,'bottle');
+  assert.equal(w.hp,3);
+  assert.equal(m.canThrow,false);
 });
 
 test('no Glock or thrown items in the mission, including after reload',()=>{
@@ -753,7 +756,7 @@ test('no Glock or thrown items in the mission, including after reload',()=>{
 
 test('a roll during the swing dodges the club, while standing still takes a hit',()=>{
   const w=forestSave()(),m=w.patrol,k=input();
-  m.use(w);w.x=719;w.y=-1250;w.step(k);
+  m.use(w);w.x=494;w.y=-1390;w.step(k);
   m.enemies=m.enemies.slice(0,1);w.step(k);
   const e=m.enemies[0];
   assert.equal(e.state,'windup');
@@ -768,27 +771,73 @@ test('a roll during the swing dodges the club, while standing still takes a hit'
 
 test('a gunner flanks solid cover and creates space before aiming',()=>{
   const w=forestSave()(),m=w.patrol,k=input();
-  m.use(w);w.x=605;w.y=-1250;w.step(k);
-  const guard=m.enemies[1];m.enemies=[guard];m.elapsed=4;
-  guard.x=633;guard.y=w.y;
+  m.use(w);w.x=380;w.y=-1390;
+  const guard=m.enemies[1];m.enemies=[guard];
+  guard.x=408;guard.y=w.y;
   for(let i=0;i<30;i++)w.step(k);
-  assert.ok(guard.x>642);assert.notEqual(guard.state,'aim');
-  const obstacle=w.cargo(628,w.y,1,0);obstacle.hp=Infinity;
+  assert.ok(guard.x>417);assert.notEqual(guard.state,'aim');
+  const obstacle=w.cargo(403,w.y,1,0);obstacle.hp=Infinity;
   for(let i=0;i<40;i++)w.step(k);
   assert.ok(Math.abs(guard.y-w.y)>2);assert.equal(m.rounds.length,0);
 });
 
-test('forest ambush saves each cleared group and respawns only the current guard detail',()=>{
+test('residents leave their own huts on alarm without waiting for kills',()=>{
   const load=forestSave(),w=load(),m=w.patrol;
-  m.use(w);w.x=791;w.y=-1250;w.step(input());
-  for(const wave of [1,2]){
-    for(const enemy of m.enemies)enemy.hit(w,5,0,0);
-    w.step(input());
-    const restored=load();
-    assert.equal(restored.patrol.wave,wave);
-    assert.equal(restored.patrol.enemies.length,3);
-    assert.equal(restored.gun,'old');
-    assert.ok(m.breakTime>0);
-    for(let i=0;i<320;i++)w.step(input());
+  const original=m.enemies.slice();w.invulnerable=12;
+  assert.equal(original.filter(e=>e.inside).length,4);
+  m.use(w);w.x=507;w.y=-1400;w.step(input());
+  for(let i=0;i<220;i++)w.step(input());
+  assert.ok(original.some(e=>e.emerging>0&&e.inside));
+  for(let i=0;i<510;i++)w.step(input());
+  assert.ok(original.every(e=>m.enemies.includes(e)&&!e.inside));
+  original[3].hit(w,5,0,0);w.step(input());
+  const restored=load().patrol;
+  assert.equal(restored.enemies.length,7);
+  assert.ok(restored.enemies.every(e=>e.id!==3));
+});
+
+test('one bottle, retry on miss, spreading fire and persistent ruins',()=>{
+  const load=forestSave(),w=load(),m=w.patrol;
+  m.use(w);w.x=507;w.y=-1400;w.step(input());
+  for(const enemy of m.enemies){enemy.inside=false;enemy.hit(w,5,0,0)}
+  w.step(input());
+  for(const stage of ['recover','bottle']){
+    assert.equal(m.stage,stage);
+    w.x=m.target.x;w.y=m.target.y;
+    assert.ok(m.use(w));
   }
+  assert.equal(m.stage,'ignite');
+  assert.equal(w.bursts.payload,'fire');
+  w.bursts.release(w,{x:95,y:34});
+  w.bursts.release(w,{x:80,y:0});
+  assert.equal(w.bursts.flights.length,1);
+  for(let i=0;i<120;i++)w.step(input());
+  assert.equal(m.stage,'bottle');assert.ok(m.use(w));
+  const hut=m.huts[2],k=input();
+  k.toss={x:hut.x-w.x,y:hut.y-w.y};k.release=true;w.step(k);
+  for(let i=0;i<120;i++)w.step(input());
+  assert.equal(m.stage,'burn');
+  assert.ok(m.fireAge[2]>0);assert.ok(m.fireAge[0]<0);
+  const resumed=load().patrol;
+  assert.equal(resumed.stage,'burn');
+  assert.ok(resumed.fireAge[2]===0);assert.ok(resumed.fireAge[0]<0);
+  for(let i=0;i<840;i++)w.step(input());
+  assert.equal(hut.r,0);assert.ok(m.huts[0].r>0);
+  for(let i=0;i<2700;i++)w.step(input());
+  for(const patrol of [m,load().patrol]){
+    assert.equal(patrol.stage,'done');
+    assert.ok(patrol.huts.every(h=>!h.r));assert.ok(patrol.fireAge.every(t=>t>=20));
+  }
+});
+
+test('chart remembers land and water independently of a stage preview',()=>{
+  const saved=new Map(),storage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)};
+  const map=new Exploration(storage),village={x:1429,y:-801},ocean={x:0,y:440};
+  map.visit(village);assert.ok(map.seen(village));assert.ok(!map.seen(ocean));
+  const preview=new Exploration();preview.visit(ocean);
+  assert.ok(!new Exploration(storage).seen(ocean));
+  map.visit(ocean);
+  const loaded=new Exploration(storage);
+  assert.ok(loaded.seen(ocean)&&loaded.seen(village));
+  assert.ok(!loaded.seen({x:375,y:-1400}));
 });

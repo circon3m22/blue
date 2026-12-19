@@ -35,8 +35,9 @@ const dt=1/120;
 export const MAX_X=limit,MAX_Y=480;
 export class World{
   private held=false;
+  exploration?:import('./exploration').Exploration;
   patrol?:import('./patrol').Patrol;
-  get targets(){return this.patrol?.enemies.length?[...this.crabs,...this.patrol.enemies]:this.crabs}
+  get targets(){return this.patrol?.enemies.length?[...this.crabs,...this.patrol.enemies.filter(e=>!e.inside)]:this.crabs}
   rescue?:import('./rescue').Rescue;
   room?:Room;
   destination?:XY&{name:string};
@@ -254,6 +255,7 @@ export class World{
     const trigger=keys.fire&&!this.held;this.held=keys.fire;
     if(this.room){this.time+=dt;this.room.move(this,keys,dt);return}
     this.time+=dt;this.ticks++;
+    if(this.ticks%12===1)this.exploration?.visit(this);
     for(let i=this.flashes.length-1;i>=0;i--)if((this.flashes[i].age+=dt)>.35)this.flashes.splice(i,1);
     this.invulnerable=max(0,this.invulnerable-dt);
     if(this.revive){
@@ -268,7 +270,7 @@ export class World{
     this.rescue?.step(this,dt);
     this.patrol?.step(this,dt);
     if(this.patrol?.active){
-      keys.toss=null;keys.release=false;this.bursts.cancel();
+      if(!this.patrol.canThrow){keys.toss=null;keys.release=false;this.bursts.cancel()}else this.bursts.payload='fire';
       this.gun='old';
       if(!this.patrol.issued)this.paw=true;
     }

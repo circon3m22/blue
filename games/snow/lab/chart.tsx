@@ -2,6 +2,8 @@ import {useLayoutEffect,useRef,useState} from 'react';
 import {drawChart,stops,unit,ox,oy} from './cartography';
 import {clamp,type XY} from './math';
 import {north,limit} from './coast';
+import {clouds} from './exploration';
+import {forestRoute,gift,camp} from './patrol';
 import {Icon} from './pixel-ui';
 import type {World} from './world';
 
@@ -10,9 +12,18 @@ const center={x:0,y:-1560};
 const measure=()=>Math.min(innerWidth/4700,innerHeight/4020);
 export function Chart({world,close}:{world:World;close:()=>void}){
  const ref=useRef<HTMLCanvasElement>(null);
- const [view,setView]=useState<View>(()=>({...center,scale:measure()}));
+ const [sky]=useState(()=>world.exploration?clouds().toDataURL():null);
+ const origin=()=>pin({x:-ox*unit,y:-oy*unit});
+ const [view,setView]=useState<View>(()=>{
+   if(world.patrol?.stage!=='road')return {...center,scale:measure()};
+   const x=(gift.x+camp.x)/2+60,y=(gift.y+camp.y)/2;
+   const scale=Math.min(innerWidth/1860,innerHeight/1370);
+   if(Math.abs(world.x-x)>825||Math.abs(world.y-y)>570)return {...center,scale:measure()};
+   return {x,y,scale};
+ });
  const [goal,choose]=useState(world.destination);
  const here=world.room?.home??world;
+ const visible=stops.filter(s=>!world.exploration||world.exploration.seen(s));
  const pin=(p:XY)=>({left:innerWidth/2+(p.x-view.x)*view.scale,top:innerHeight/2+(p.y-view.y)*view.scale});
  const project=(x:number,y:number)=>({x:view.x+(x-innerWidth/2)/view.scale,y:view.y+(y-innerHeight/2)/view.scale});
  const move=(x:number,y:number,scale:number)=>setView({x:clamp(x,-limit,limit),y:clamp(y,north,480),scale});
@@ -29,7 +40,15 @@ export function Chart({world,close}:{world:World;close:()=>void}){
    return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
  };
  useLayoutEffect(()=>{
-   drawChart(ref.current!.getContext('2d')!);
+   const c=ref.current!.getContext('2d')!;
+   drawChart(c);
+   world.exploration?.paint(c);
+   if(world.patrol?.stage==='road'){
+     c.beginPath();c.moveTo(ox+gift.x/unit,oy+gift.y/unit);
+     for(const p of forestRoute)c.lineTo(ox+p.x/unit,oy+p.y/unit);
+     c.setLineDash([6,4]);c.lineWidth=5;c.strokeStyle='#fff4c4';c.stroke();
+     c.lineWidth=3;c.strokeStyle='#bd3c29';c.stroke();c.setLineDash([]);
+   }
    const reset=()=>setView({...center,scale:measure()});
    window.addEventListener('resize',reset);
    return()=>window.removeEventListener('resize',reset);
@@ -66,14 +85,17 @@ export function Chart({world,close}:{world:World;close:()=>void}){
       const label=document.elementFromPoint(e.clientX,e.clientY)?.closest('button');
       if(label?.matches('.map-label,.map-car')){label.click();start.current=undefined;return}
       const point=project(e.clientX,e.clientY);
-      const site=stops.find(s=>Math.hypot(s.x-point.x,s.y-point.y)<190);
-      if(site)select(site);
+      const site=visible.find(s=>Math.hypot(s.x-point.x,s.y-point.y)<190);
+      const quest=world.patrol;
+      if(quest?.stage==='road'&&Math.hypot(point.x-quest.mapPoint.x,point.y-quest.mapPoint.y)<210)select({...quest.mapPoint,name:'Поселение'});
+      else if(site)select(site);
       else if(Math.abs(point.x)<limit&&point.y>=north&&point.y<=480)select({...point,name:'Метка'});
       start.current=undefined;
     }}
     onPointerCancel={()=>{fingers.current.clear();start.current=undefined;pinching.current=undefined}}>
-    <canvas ref={ref} width={1000} height={835} style={{...pin({x:-ox*unit,y:-oy*unit}),width:1000*unit*view.scale}}/>
-    {stops.map(s=><button key={s.name} className="map-label" aria-pressed={goal?.name===s.name} style={{...pin(s),
+     {sky&&<div className="map-sky" style={{backgroundImage:'url('+sky+')',backgroundSize:1000*unit*view.scale+'px '+836*unit*view.scale+'px',backgroundPosition:origin().left+'px '+origin().top+'px'}}/>}
+    <canvas ref={ref} width={1000} height={836} style={{...origin(),width:1000*unit*view.scale}}/>
+    {visible.map(s=><button key={s.name} className="map-label" aria-pressed={goal?.name===s.name} style={{...pin(s),
       translate:(s.dx*Math.min(1,view.scale*7))+'px '+(s.dy*Math.min(1,view.scale*7))+'px'}} onClick={()=>select(s)}>{s.name}</button>)}
     {car&&!car.driving&&<button className="map-car" aria-label="Найти багги" style={{...pin(car),marginLeft:near?30:0}} onClick={()=>select({x:car.x,y:car.y,name:'Багги'})}>▰</button>}
     {(world.patrol??world.rescue)?.active&&<i className="sos-map" style={pin((world.patrol??world.rescue)!.mapPoint)}>!</i>}
@@ -91,6 +113,6 @@ export function Chart({world,close}:{world:World;close:()=>void}){
     </nav>
     <footer>{goal?<><button className="primary" onClick={close}>К цели · {goal.name}</button><button aria-label="Убрать метку" onClick={()=>select()}><Icon name="reset"/></button></>:<>
      <span><i className="map-here"/> Кнопик</span><span><b>▰</b> Багги</span>
-     <small>Нажми на карту, чтобы поставить метку</small></>}</footer>
+     <small>{world.patrol?.stage==='road'?'Красный пунктир ведёт к поселению':'Нажми на карту, чтобы поставить метку'}</small></>}</footer>
  </section>;
 }
