@@ -684,7 +684,7 @@
     }
   }
   function move(event) {
-    if(event.pointerType==="touch" && !event.buttons)return;
+    if(secondaryTouch(event) || event.pointerType==="touch" && !event.buttons)return;
     if(event.ctrlKey)noteControl();
     else if(event.pointerType==="mouse")controlDown=heldControlKeys.size>0;
     const point={x:event.clientX,y:event.clientY};
@@ -705,6 +705,10 @@
     if(last && (mode==="hard" || !profile.settings().proclick))sweepHover(last,point,box);
     else checkHover(point.x,point.y);
   }
+  function secondaryTouch(event) {
+    // One finger owns the maze cursor. Never sweep a line between two fingers.
+    return event.pointerType==="touch" && !event.isPrimary;
+  }
   function reprojectCursor(point,box) {
     const from=point?.box;
     if(!from || !from.width || !from.height || !box.width || !box.height ||
@@ -715,9 +719,9 @@
       y:box.top+(point.y-from.top)*box.height/from.height,box};
   }
   window.addEventListener("pointermove",move,{passive:true});
-  window.addEventListener("pointerout",event=>{if(!event.relatedTarget)clearPointer();});
-  window.addEventListener("pointerup",event=>{if(event.pointerType==="touch")clearPointer();});
-  window.addEventListener("pointercancel",clearPointer);
+  window.addEventListener("pointerout",event=>{if(!secondaryTouch(event) && !event.relatedTarget)clearPointer();});
+  window.addEventListener("pointerup",event=>{if(event.pointerType==="touch" && event.isPrimary)clearPointer();});
+  window.addEventListener("pointercancel",event=>{if(!secondaryTouch(event))clearPointer();});
   window.addEventListener("resize",()=>{
     if(!scene || !cursor)return;
     cursor=reprojectCursor(cursor,viewport.getBoundingClientRect());
@@ -726,6 +730,7 @@
   window.addEventListener("blur",resetControl);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)resetControl();});
   viewport.addEventListener("pointerdown",event=>{
+    if(secondaryTouch(event))return;
     if(event.ctrlKey)noteControl();
     cursor={x:event.clientX,y:event.clientY,box:viewport.getBoundingClientRect()};
     if(event.pointerType==="touch" && scene?.data.hasHover){
