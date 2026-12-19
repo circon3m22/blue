@@ -1,6 +1,6 @@
 import {entrance,interact} from './buildings';
 import {clamp,DEPTH,hypot} from './math';
-import {payloads,slots} from './gear';
+import {payloads,slots,allSlots,duelSlots} from './gear';
 import {input} from './world';
 import type {Scene} from './scene';
 
@@ -32,10 +32,16 @@ export class Controls {
   private hud=document.getElementById('hud')!;
   private fire=document.getElementById('fire')!;
   get choosing(){return this.selected>=0}
-  private get options(){return this.group==='gear'?slots:payloads}
+  private get weapons(){
+    const m=this.scene.world.patrol;
+    return !m?.issued?slots:m.active?duelSlots:allSlots;
+  }
+  private get spacing(){return this.options.length>4?.62:.8}
+  private get options(){return this.group==='gear'?this.weapons:payloads}
   private select(index:number){
     this.selected=index;
     this.menu.querySelectorAll('button').forEach(el=>{
+      el.hidden=!this.options.some(id=>id===el.dataset.choice);
       el.setAttribute('aria-pressed',String(el.dataset.choice===this.options[index]));
     });
     const w=this.scene.world;
@@ -46,8 +52,9 @@ export class Controls {
     if(!this.enabled()||w.room||w.swimming||w.buggy?.driving||this.tossing)return;
     const same=this.choosing&&this.group===group;
     this.group=group;
-    const start=same?this.selected:group==='gear'?slots.indexOf(w.paw?'paw':w.gun):payloads.indexOf(w.bursts.payload);
+    const start=same?this.selected:group==='gear'?this.weapons.indexOf(w.paw?'paw':w.gun):payloads.indexOf(w.bursts.payload);
     this.menu.dataset.group=group;
+    this.menu.dataset.count=String(this.options.length);
     this.menu.setAttribute('aria-hidden','false');
     this.gear.setAttribute('aria-expanded',String(group==='gear'));
     this.select((start+this.options.length+delta)%this.options.length);
@@ -62,7 +69,7 @@ export class Controls {
       const w=this.scene.world;
       if(this.group==='toss')w.bursts.payload=payloads[this.selected];
       else{
-        const choice=slots[this.selected];
+        const choice=this.weapons[this.selected];
         w.paw=choice==='paw';w.equip=!w.paw;
         if(choice!=='paw')w.gun=choice;
         else{w.armed=false;w.sinceShot=10}
@@ -85,7 +92,7 @@ export class Controls {
     const radius=Math.min(128,x-m.left-50);
     this.options.forEach((key,i)=>{
       const el=this.menu.querySelector<HTMLElement>('[data-choice='+key+']')!;
-      const angle=(i-(this.options.length-1)/2)*.8;
+      const angle=(i-(this.options.length-1)/2)*this.spacing;
       el.style.setProperty('--dx',Math.round(-radius*Math.cos(angle))+'px');
       el.style.setProperty('--dy',Math.round(radius*Math.sin(angle))+'px');
     });
@@ -94,7 +101,7 @@ export class Controls {
     if(e.pointerId!==this.dragId)return;
     const dx=e.clientX-this.center.x,dy=e.clientY-this.center.y;
     const angle=Math.atan2(dy,-dx);
-    const i=Math.round(angle/.8+(this.options.length-1)/2);
+    const i=Math.round(angle/this.spacing+(this.options.length-1)/2);
     this.candidate=hypot(dx,dy)>29&&i>=0&&i<this.options.length?i:-1;
     this.menu.dataset.neutral=String(this.candidate<0);
     if(this.candidate>=0&&i!==this.selected)this.select(i);
@@ -268,7 +275,7 @@ export class Controls {
   }
   equip(){
     const w=this.scene.world;
-    if(w.rescue?.use(w)||interact(w)){this.clear();return}
+    if(w.patrol?.use(w)||w.rescue?.use(w)||interact(w)){this.clear();return}
     if(w.buggy&&(w.buggy.driving||w.buggy.nearby(w))){
       this.clear();w.buggy.toggle(w);return;
     }
@@ -313,7 +320,7 @@ export class Controls {
       const driving=w.buggy.driving;
       const ride=document.getElementById('ride')!;
       const prompt=w.room?w.room.prompt(w):entrance(w)?.name;
-      const label=w.rescue?.prompt(w)||(prompt?(w.room?prompt:'Войти · '+prompt):w.room?'':driving?'Выйти':w.buggy.nearby(w)?'Сесть в багги':'');
+      const label=w.patrol?.prompt(w)||w.rescue?.prompt(w)||(prompt?(w.room?prompt:'Войти · '+prompt):w.room?'':driving?'Выйти':w.buggy.nearby(w)?'Сесть в багги':'');
       if(ride.hidden===!!label)ride.hidden=!label;
       const title=ride.querySelector('span')!;
       if(title.textContent!==label)title.textContent=label;

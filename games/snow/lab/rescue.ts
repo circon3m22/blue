@@ -1,3 +1,4 @@
+import {Patrol,patrolKey} from './patrol';
 import {front,waveEnergy} from './breaker';
 import {routes,pier} from './coast';
 import {cos,DEPTH,hypot,ease} from './math';
@@ -29,10 +30,10 @@ export class Rescue{
     let saved='';
     try{
       this.save=storage??localStorage;
-      if(reset)this.save.removeItem(key);
+      if(reset){this.save.removeItem(key);this.save.removeItem(patrolKey)}
       saved=this.save.getItem(key)??'';
     }catch{}
-    if(saved==='done'){this.stage='done';this.checkpoint=true;this.restore(w)}
+    if(saved==='done'){this.stage='done';this.checkpoint=true;this.restore(w);w.patrol=new Patrol(w,this.save)}
     if(saved==='run')this.enter(w,'run');
     if(saved==='pier'||saved==='signal'){
       this.checkpoint=true;
@@ -69,6 +70,7 @@ export class Rescue{
       }
     }
     if(stage==='signal')w.hp=3;
+    if(stage==='done')w.patrol=new Patrol(w,this.save);
     if(stage==='arrival')w.emit('signal',w.x,w.y,.9,1.4);
     try{this.save?.setItem(key,stage==='arrival'?'done':stage)}catch{}
   }

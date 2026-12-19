@@ -148,7 +148,7 @@ export class Puppet{
       }else if((w.bursts.preview||w.bursts.wait>.38)&&i===1){
         const lift=w.bursts.preview?1:ease(.38,.60,w.bursts.wait);
         arm.hand=point(rootX+13+dx*(17-42*lift),-50-lift*26+dy*12);
-      }else if(w.armed&&w.gun!=='glock'){
+      }else if(w.armed&&w.gun!=='glock'&&w.gun!=='old'){
         const reach=i?18:42;
         const pump=w.gun==='scatter'?w.pump:0;
         arm.hand=point((side?reach:back?29:19)+leanX*.6-dx*kick*8-(i?0:pump*11),
@@ -189,6 +189,7 @@ export class Puppet{
     const seated=!!w.buggy?.driving;
     const a=seated?round(w.angle*8/TAU)*TAU/8:w.angle;
     if(svg.dataset.seated!==String(seated))svg.dataset.seated=String(seated);
+    if(w.gun==='old')svg.style.setProperty('--hinge',w.pump*35+'deg');
     if(svg.dataset.gear!==w.gun)svg.dataset.gear=w.gun;
     if(w.gun==='scatter')svg.style.setProperty('--slide',-round(w.pump*11)+'px');
     svg.dataset.equipped=String(w.armed&&!w.roll);svg.dataset.toss=String(!!w.bursts.preview);

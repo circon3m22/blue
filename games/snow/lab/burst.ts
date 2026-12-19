@@ -102,7 +102,7 @@ export class Bursts{
     }
     const force=(p:XY)=>clamp(1-hypot(p.x-x,(p.y-y)/DEPTH)/81);
     w.shakeCam=1+3.1*force(w);
-    for(const e of w.crabs){
+    for(const e of w.targets){
       const k=force(e);
       if(!e.hp||!k)continue;
       const a=Math.atan2(e.y-y,e.x-x);

@@ -8,6 +8,7 @@ const compiled=await build({
     export {SnowField,SnowEngine} from './src/snow-engine';
     export {World,input} from './lab/world';
     export {front} from './lab/breaker';
+    export {woodFront,woodBack,woodColors} from './lab/sahur-body';
     export {Rescue} from './lab/rescue';
     export {homes,interact} from './lab/buildings';
     export {routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,trail,escarpment} from './lab/coast';
@@ -19,7 +20,7 @@ const compiled=await build({
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {SnowField,SnowEngine,World,input,Rescue,front,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
+const {SnowField,SnowEngine,World,input,woodFront,woodBack,woodColors,Rescue,front,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
   props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
@@ -636,4 +637,145 @@ test('the cutter approaches continuously after the third flash and stops alongsi
   }
   assert.equal(m.stage,'done');assert.equal(m.ship.speed,0);
   assert.ok(waiting.x-m.ship.x>400);
+});
+
+function forestSave(){
+  const data=new Map([['korda.storm.v1','done']]);
+  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  return (reset=false)=>{
+    const w=new World(false);w.rescue=new Rescue(w,reset,storage);return w;
+  };
+}
+
+test('Sahur body has two complete indexed 21 x 39 pixel grids',()=>{
+  for(const body of [woodFront,woodBack]){
+    assert.equal(body.length,39);
+    for(const row of body){
+      assert.equal(row.length,21);
+      assert.ok([...row].every(pixel=>pixel==='.'||woodColors[pixel]));
+    }
+  }
+});
+
+test('one shot per pull, manual reload on empty, no repeats on hold',()=>{
+  const load=forestSave(),w=load(),k=input();
+  assert.equal(w.patrol.stage,'gift');assert.ok(w.patrol.use(w));
+  assert.equal(w.gun,'glock');assert.equal(w.ammo.glock,17);
+  w.gun='old';assert.equal(w.capacity,1);
+  k.fire=true;w.step(k);
+  assert.equal(w.shots.length,1);
+  for(let i=0;i<220;i++)w.step(k);
+  assert.equal(w.ammo.old,0);assert.equal(w.reload,undefined);
+  k.fire=false;w.step(k);k.fire=true;w.step(k);
+  assert.equal(w.reload.gun,'old');
+  for(let i=0;i<200;i++)w.step(k);
+  assert.equal(w.ammo.old,1);assert.equal(w.shots.length,0);
+  k.fire=false;w.step(k);k.fire=true;w.step(k);
+  assert.equal(w.ammo.old,0);assert.equal(w.shots.length,1);
+  assert.equal(load().patrol.stage,'road');
+  assert.equal(load(true).patrol,undefined);
+});
+
+test('buggy can follow the forest trail and the mission survives a defeat',()=>{
+  const load=forestSave(),w=load(),k=input(),car=w.buggy,m=w.patrol;
+  m.use(w);
+  k.x=-1;
+  for(let i=0;i<180&&!car.nearby(w);i++)w.step(k);
+  assert.ok(car.toggle(w));k.stick=true;
+  for(let i=0;i<3200&&m.stage==='road';i++){
+    const dx=m.target.x-w.x,dy=m.target.y-w.y,d=Math.hypot(dx,dy)||1;
+    k.x=dx/d;k.y=dy/d;w.step(k);
+  }
+  assert.equal(m.stage,'fight','car reached '+w.x+','+w.y);
+  assert.equal(m.enemies.length,4);assert.equal(load().patrol.stage,'fight');
+  w.hp=1;w.hurt(1,0);
+  for(let i=0;i<140;i++)w.step(input());
+  assert.equal(car.driving,false);assert.equal(w.hp,3);
+  assert.equal(w.gun,'glock');assert.ok(w.y < -1500);
+});
+
+test('Sahurs lock aim, fire after warning, and a crate absorbs their bullet',()=>{
+  const w=forestSave()(),m=w.patrol,k=input();
+  m.use(w);w.x=905;w.y=-1690;w.step(k);
+  m.enemies=m.enemies.filter(e=>e.id===1);
+  const guard=m.enemies[0];guard.x=1005;guard.y=w.y;m.elapsed=3;
+  w.step(k);assert.equal(guard.state,'aim');
+  const cover=w.cargo(939,w.y,1,1);
+  for(let i=0;i<131;i++)w.step(k);
+  assert.equal(m.rounds.length,0);
+  for(let i=0;i<8;i++)w.step(k);
+  assert.equal(m.rounds.length,1);
+  for(let i=0;i<60;i++)w.step(k);
+  assert.equal(cover.hp,1);assert.equal(w.hp,3);
+  w.damage(cover,1,1);
+  for(let i=0;i<340;i++)w.step(k);
+  assert.equal(w.hp,2);
+});
+
+test('the forest can be cleared with only the old pistol and the medicine stays collected',()=>{
+  const load=forestSave(),w=load(),k=input(),m=w.patrol;
+  m.use(w);w.gun='old';w.x=911;w.y=-1651;w.step(k);
+  let deaths=0;
+  for(let i=0;i<2400&&m.stage==='fight';i++){
+    const live=m.enemies.filter(e=>e.hp);
+    live.sort((a,b)=>Math.hypot(w.x-a.x,w.y-a.y)-Math.hypot(w.x-b.x,w.y-b.y));
+    const e=live[0];
+    k.fire=false;
+    if(e){
+      k.target={x:e.x,y:e.y-22};
+      k.aim=Math.atan2((k.target.y-w.y+15)/.72,e.x-w.x);
+      k.fire=!w.reload&&!!w.ammo.old;
+      if(!w.ammo.old)w.startReload();
+      k.x=i%480<240?.46:-.46;
+      k.y=w.y>-1680?-.24:0;
+    }
+    w.step(k);
+    if(w.revive){deaths++;break}
+  }
+  assert.equal(deaths,0);
+  assert.equal(m.stage,'recover',JSON.stringify(m.enemies));
+  assert.equal(load().patrol.stage,'recover');
+  assert.equal(m.use(w),false);w.x=m.target.x;w.y=m.target.y;
+  assert.ok(m.use(w));assert.equal(m.stage,'complete');
+  assert.equal(load().patrol.stage,'done');
+});
+
+test('Ada issues a fully loaded Glock even if the player arrived with an empty magazine',()=>{
+  const w=forestSave()(),m=w.patrol,k=input();
+  w.ammo.glock=0;w.gun='ak';w.paw=true;
+  assert.ok(m.use(w));
+  assert.equal(w.gun,'glock');assert.equal(w.paw,false);assert.equal(w.ammo.glock,17);
+  k.fire=true;
+  for(let i=0;i<420&&!w.reload;i++)w.step(k);
+  assert.equal(w.ammo.glock,0);assert.equal(w.reload.gun,'glock');
+  k.fire=false;
+  for(let i=0;i<162;i++)w.step(k);
+  assert.equal(w.ammo.glock,17);
+});
+
+test('a roll during the swing dodges the club, while standing still takes a hit',()=>{
+  const w=forestSave()(),m=w.patrol,k=input();
+  m.use(w);w.x=911;w.y=-1694;w.step(k);
+  m.enemies=m.enemies.slice(0,1);w.step(k);
+  const e=m.enemies[0];
+  assert.equal(e.state,'windup');
+  for(let i=0;i<70;i++)w.step(k);
+  assert.equal(w.hp,3);
+  k.roll=true;w.step(k);
+  for(let i=0;i<30;i++)w.step(k);
+  assert.equal(w.hp,3);
+  for(let i=0;i<600&&w.hp===3;i++)w.step(k);
+  assert.equal(w.hp,2);
+});
+
+test('a gunner flanks solid cover and creates space before aiming',()=>{
+  const w=forestSave()(),m=w.patrol,k=input();
+  m.use(w);w.x=905;w.y=-1690;w.step(k);
+  const guard=m.enemies[1];m.enemies=[guard];m.elapsed=4;
+  guard.x=933;guard.y=w.y;
+  for(let i=0;i<30;i++)w.step(k);
+  assert.ok(guard.x>942);assert.notEqual(guard.state,'aim');
+  const obstacle=w.cargo(928,w.y,1,0);obstacle.hp=Infinity;
+  for(let i=0;i<40;i++)w.step(k);
+  assert.ok(Math.abs(guard.y-w.y)>2);assert.equal(m.rounds.length,0);
 });

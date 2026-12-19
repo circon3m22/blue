@@ -1,9 +1,9 @@
 export type C=CanvasRenderingContext2D;
 export type Pt=[number,number];
 const {round,ceil,floor,sqrt,min,max,abs}=Math;
-export function sheet(w:number,h:number){
+export function sheet(w:number,h:number,options?:CanvasRenderingContext2DSettings){
  const el=document.createElement('canvas');el.width=w;el.height=h;
- const g=el.getContext('2d')!;g.imageSmoothingEnabled=false;return g;
+ const g=el.getContext('2d',options)!;g.imageSmoothingEnabled=false;return g;
 }
 export function dot(g:C,color:string,x:number,y:number,w=1,h=1){
  g.fillStyle=color;g.fillRect(round(x),round(y),round(w),round(h));

@@ -1,3 +1,5 @@
+import {sahurSprite} from './sahur-art';
+import {campArt} from './camp-art';
 import {rescueArt,weather} from './rescue-art';
 import {paintRoom} from './interior';
 import {tropics} from './tropics';
@@ -122,7 +124,7 @@ export class Scene{
     };
     const {x,y}=this.actor.muzzle(w,this.buried);
     for(const delta of fan?spreadAngles:[0]){
-      const a=w.angle+delta,dx=cos(a),dy=sin(a)*.72;
+      const a=((w.gun==='old'||w.gun==='glock')&&w.patrol?w.patrol.assist(w,{x,y}):w.angle)+delta,dx=cos(a),dy=sin(a)*.72;
       const side=fan&&Math.abs(delta)<.24&&delta!==0;
       for(let d=side?distance:12;d<=distance;d+=rapid?14:9){
         const u=x+dx*d,v=y+dy*d;
@@ -247,6 +249,11 @@ export class Scene{
         c.restore();
       }
     }
+    for(const e of w.patrol?.enemies??[]){
+      if(!e.hp&&!e.left||e.x<x-65||e.x>x+W+65||e.y<y-20||e.y>y+H+82)continue;
+      oval(c,shade,e.x+3,e.y,16,5);
+      list.push({y:e.y,paint:over=>sahurSprite(batch,e,over)});
+    }
     for(const e of w.crabs){
       if(!e.hp||e.x<x-34||e.x>x+W+34||e.y<y-8||e.y>y+H+55)continue;
       oval(c,shade,e.x+2,e.y,15,4);
@@ -280,6 +287,7 @@ export class Scene{
     if(!w.winter)islandLife(f,c,w,x,y,W,H);
     this.positionActor(w,x,y,footX,footY,lift,snow);
     if(w.rescue)rescueArt(c,f,w);
+    if(w.patrol)campArt(c,f,w,w.patrol);
     if(this.touch&&w.armed&&!w.roll&&!w.punch&&!w.bursts.preview)this.guide(f);
     for(const p of w.particles){
       if(p.kind==='spray'||p.kind==='surf')continue;

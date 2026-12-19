@@ -18,9 +18,10 @@ export type Limb={height:number;x:number;stiffness:number;sign:number;phase:numb
 export type Prop=XY & {kind:PropKind;variant:number;scale:number;r:number;limbs:Limb[];hp:number;fall:number;fallDir:number;bend:number;speed:number;phase:number;compression:number;seed:number;strength:number};
 type Particle=XY & {z:number;vx:number;vy:number;vz:number;kind:string;life:number;age:number;seed:number};
 type Print=XY & {angle:number;size:number;life:number;deep:number};
-export type Gun='glock'|'ak'|'scatter';
+export type Gun='old'|'glock'|'ak'|'scatter';
 export const spreadAngles=[-.24,-.16,-.08,0,.08,.16,.24];
 const styles={
+  old:{capacity:1,reload:1.35,delay:.32,life:.86,speed:390,sound:'thump',kick:1.5},
   glock:{capacity:17,reload:1.28,delay:.196,life:.75,speed:478,sound:'pop',kick:.68},
   ak:{capacity:30,reload:1.86,delay:.104,life:.72,speed:578,sound:'rattle',kick:.46},
   scatter:{capacity:1,reload:.94,delay:.71,life:.36,speed:402,sound:'thump',kick:2.1},
@@ -33,6 +34,9 @@ export type Input=ReturnType<typeof input>;
 const dt=1/120;
 export const MAX_X=limit,MAX_Y=480;
 export class World{
+  private held=false;
+  patrol?:import('./patrol').Patrol;
+  get targets(){return this.patrol?.enemies.length?[...this.crabs,...this.patrol.enemies]:this.crabs}
   rescue?:import('./rescue').Rescue;
   room?:Room;
   destination?:XY&{name:string};
@@ -52,7 +56,7 @@ export class World{
   coat=0;sink=0;shake=0;stroke=0;immersion=0;swimming=false;wet=0;water=0;
   gun:Gun='glock';
   paw=false;
-  ammo={glock:styles.glock.capacity,ak:styles.ak.capacity,scatter:styles.scatter.capacity};
+  ammo={old:1,glock:styles.glock.capacity,ak:styles.ak.capacity,scatter:styles.scatter.capacity};
   reload?:{gun:Gun;elapsed:number};
   get capacity(){return styles[this.gun].capacity}
   get reloadPhase(){return this.reload?.gun===this.gun?this.reload.elapsed/styles[this.gun].reload:0}
@@ -247,6 +251,7 @@ export class World{
     this.vx-=speed*nx;this.vy-=speed*ny;return true;
   }
   step(keys:Input){
+    const trigger=keys.fire&&!this.held;this.held=keys.fire;
     if(this.room){this.time+=dt;this.room.move(this,keys,dt);return}
     this.time+=dt;this.ticks++;
     for(let i=this.flashes.length-1;i>=0;i--)if((this.flashes[i].age+=dt)>.35)this.flashes.splice(i,1);
@@ -256,10 +261,12 @@ export class World{
       if(!this.revive){
         this.x=this.y=this.vx=this.vy=this.z=this.roll=this.jump=this.punch=0;
         this.hp=3;this.invulnerable=2.2;
+        this.patrol?.restart(this);
         for(const c of this.crabs)if(c.hp>0){c.x=c.home;c.y=c.bank;c.state='patrol'}
       }else keys=input();
     }
     this.rescue?.step(this,dt);
+    this.patrol?.step(this,dt);
     const t=this.time;
     if(!this.winter)this.wind=.46+.23*sin(t*.71)+.14*sin(t*1.41)+.09*sin(t*3);
     const ox=this.x,oy=this.y;
@@ -316,8 +323,9 @@ export class World{
       if((this.punch+=dt)>.39)this.punch=0;
     }
     const style=styles[this.gun];
-    if(this.armed&&!this.ammo[this.gun])this.startReload();
-    if(keys.fire&&this.armed&&!this.reload&&this.sinceShot>=style.delay&&!this.punch&&!this.roll){
+    const pull=this.gun==='old'?trigger:keys.fire;
+    if(this.armed&&!this.ammo[this.gun]&&(this.gun!=='old'||trigger))this.startReload();
+    if(pull&&this.armed&&!this.reload&&this.sinceShot>=style.delay&&!this.punch&&!this.roll){
       const gun=this.gun,scatter=gun==='scatter',length=gun==='glock'?21:26;
       const z=15+this.z;
       // The sprite provides the projected tip. Lift it onto the projectile plane.
@@ -325,7 +333,7 @@ export class World{
       const x=tip.x,y=tip.y+z;
       const target=keys.target;
       const aim=target&&(target.x-x)*fx+(target.y-tip.y)*fy>2?
-        Math.atan2((target.y-tip.y)/DEPTH,target.x-x):this.angle;
+        Math.atan2((target.y-tip.y)/DEPTH,target.x-x):!target&&(gun==='old'||gun==='glock')&&this.patrol?this.patrol.assist(this,tip):this.angle;
       this.sinceShot=0;
       this.ammo[gun]--;
       const spread=scatter?spreadAngles:[gun==='ak'?(this.random()-.5)*.064:0];
@@ -337,7 +345,7 @@ export class World{
       this.particles.push({kind:scatter?'shell':'brass',x:x-fx*eject,y:y-fy*eject*DEPTH,z,
         vx:-fy*44-fx*21,vy:fx*31-fy*15,vz:55+this.random()*25,life:1.6,age:0,seed:this.random()});
       this.emit(style.sound,x,y,scatter?.95:.76);this.shakeCam=style.kick;
-      if(!this.ammo[gun])this.startReload();
+      if(gun!=='old'&&!this.ammo[gun])this.startReload();
     }
     // The prologue supplies motion from its terrain and story controller.
     // Aim, actions, hits, debris and the rendering coordinates are shared.
@@ -494,7 +502,7 @@ export class World{
       const dx=p.x-this.x,dy=(p.y-this.y)/DEPTH,len=hypot(dx,dy)-r;
       if(len<best){best=len;this.angle=Math.atan2(dy,dx)}
     };
-    for(const e of this.crabs)if(e.hp)point(e,18);
+    for(const e of this.targets)if(e.hp)point(e,18);
     for(const c of this.chairs)if(!c.broken)point(c,14);
     for(const p of this.objects)if(p.r&&(p.kind==='palm'||p.kind==='fir'))point(p,p.r);
     for(const b of this.balls)point(b,6);
@@ -502,7 +510,7 @@ export class World{
   impact(fx:number,fy:number){
     const x=this.x+fx*16,y=this.y+fy*12;
     this.emit('swing',this.x,this.y,.25);
-    for(const e of this.crabs)if(e.hp&&hypot(e.x-x,(e.y-y)/DEPTH)<22){
+    for(const e of this.targets)if(e.hp&&hypot(e.x-x,(e.y-y)/DEPTH)<22){
       e.hit(this,2,fx,fy);this.shakeCam=1.1;return;
     }
     for(const c of this.chairs){
@@ -559,8 +567,10 @@ export class World{
         return true;
       };
       let hit=false;
-      for(const e of this.crabs)if(e.hp&&s.z<29&&intersects(e,15)){
-        e.hit(this,1,dx,dy);hit=true;break;
+      for(const e of this.targets)if(e.hp&&(
+        'shooter' in e?s.z<52&&[0,17,32].some(offset=>intersects({x:e.x,y:e.y-offset},14)):
+        s.z<29&&intersects(e,15))){
+        e.hit(this,s.gun==='old'?2:1,dx,dy);hit=true;break;
       }
       if(!hit)for(const b of this.balls)if(abs(b.z-s.z)<13&&intersects(b,10)){
         b.vx=dx*189;b.vy=dy*126;b.vz=134;hit=true;break;
@@ -569,7 +579,8 @@ export class World{
         c.hit(this,s.x,s.y,dx,dy,97);hit=true;break;
       }
       if(!hit)for(const p of this.nearby(s.x,s.y,130)){
-        if(!p.r||p.kind==='stump'||!intersects(p,p.r+2))continue;
+        if(!p.r||p.kind==='stump')continue;
+        if(!intersects(p,p.r+2)&&!(this.patrol&&p.kind==='gear'&&intersects({x:p.x,y:p.y-11},p.r+2)))continue;
         p.speed=(dx||.8)*26;
         for(const limb of p.limbs)limb.speed+=23;
         this.damage(p,1,dx);this.emit('choppy',p.x,p.y,.49);hit=true;break;

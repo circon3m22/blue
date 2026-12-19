@@ -100,6 +100,8 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
  #touch #fire{width:72px;height:72px}
 }
 .actor{overflow:visible}
+.actor .breech{transform-origin:5px -9px;transform:rotate(var(--hinge,0deg))}
+.actor[data-gear=old] [data-item]:not([data-item=old]),
 .actor[data-gear=glock] [data-item]:not([data-item=glock]),
 .actor[data-gear=ak] [data-item]:not([data-item=ak]),
 .actor[data-gear=scatter] [data-item]:not([data-item=scatter]){display:none}
@@ -121,6 +123,9 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 #touch button{-webkit-touch-callout:none}
 #hud:not([data-slot=paw]) #fire .melee,#hud[data-slot=paw] #fire .fire,
 #gear-open svg,#toss svg,#gear[data-group=gear] [data-group=toss],#gear[data-group=toss] [data-group=gear],.gear-hub{display:none}
+#gear button[hidden]{display:none}
+#gear[data-count="5"]:not([data-fan=true]) button{width:min(18vw,166px)}
+#hud[data-slot=old] #gear-open [data-slot=old],
 #hud[data-slot=glock] #gear-open [data-slot=glock],#hud[data-slot=ak] #gear-open [data-slot=ak],
 #hud[data-slot=scatter] #gear-open [data-slot=scatter],#hud[data-slot=paw] #gear-open [data-slot=paw],
 #hud[data-payload=lemon] #toss [data-payload=lemon],#hud[data-payload=fire] #toss [data-payload=fire],

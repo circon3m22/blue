@@ -29,9 +29,28 @@ function LongArt({auto}:{auto:boolean}){
   </>}
  </g>
 }
+function SingleShot(){
+ return <g>
+  <path fill="#22192b" d="M-12-23h6v5h21v16H7v10H4v7h-16V7h3V-5h-3z"/>
+  <path fill="#89452c" d="M-9-15h20v10H4V6H1v6h-10V8h3V-8h-3z"/>
+  <path fill="#de8650" d="M-8-13H9v4H-4v9h-2v-9h-2z"/>
+  <path fill="#ffc365" d="M-10-19h3v7h-3zM-10 10H3v3h-13zM7-5h3v6h7v-6h3v9H7z"/>
+  <g className="breech">
+    <path fill="#251e30" d="M1-19h35v-4h5v4h5v13H1z"/>
+    <path fill="#575568" d="M4-17h39v9H4z"/><path fill="#ded7bc" d="M4-17h39v3H4z"/>
+    <path fill="#c5863d" d="M4-18h12v10H4zM36-18h5v10h-5z"/>
+    <path fill="#ffe696" d="M4-17h12v4H4zM36-17h5v4h-5z"/>
+    <g data-muzzle="" transform="translate(46 -12)"/>
+  </g>
+ </g>
+}
 export function Equipped({view,pistol}:{view:KnopikRigDirection;pistol:React.ReactNode}){
  const axial=view==='front'||view==='back';
  return <>
+ <g data-item="old" transform={axial?(view==='front'?'translate(-6 -10) rotate(90) scale(.5 .7)':'translate(7 -5) rotate(-90) scale(.7)'):
+    view==='front-diagonal'?'rotate(28) scale(.85)':view==='back-diagonal'?'rotate(-27) scale(.82)':'scale(.92)'}>
+   <SingleShot/>
+ </g>
  <g data-item="glock">{pistol}
    <g data-muzzle="" transform={view==='front'?'translate(0 1)':view==='back'?'translate(0 -34)':
      view==='side'?'translate(38 -12)':view==='front-diagonal'?'translate(31 4)':'translate(27 -27)'}/>
@@ -57,8 +76,9 @@ export function Equipped({view,pistol}:{view:KnopikRigDirection;pistol:React.Rea
  </>
 }
 type Slot=Gun|'paw';
-const labels:Record<Slot|Payload,string>={glock:'Glock',ak:'Калашников',scatter:'Дробовик',paw:'Лапа',lemon:'Лимонка',fire:'Молотов',smoke:'Дымовая'};
+const labels:Record<Slot|Payload,string>={old:'Старый',glock:'Glock',ak:'Калашников',scatter:'Дробовик',paw:'Лапа',lemon:'Лимонка',fire:'Молотов',smoke:'Дымовая'};
 export const slots:Slot[]=['glock','ak','scatter','paw'];
+export const allSlots:Slot[]=['glock','old','ak','scatter','paw'],duelSlots:Slot[]=['glock','old','paw'];
 export const payloads:Payload[]=['lemon','fire','smoke'];
 
 export function Throwable({id}:{id:Payload}){
@@ -89,7 +109,7 @@ function ItemIcon({id}:{id:Slot}){
          <path fill="#19182a" d="M1 3h2V1h2V0h5v2h2v1h1v5h-2v3H9v1H4v-1H2V8H0V4h1z"/>
          <path fill="#ffa860" d="M1 4h2v3H1zM4 2h2v3H4zM7 1h2v4H7zM10 4h2v3h-2zM5 6h3v1h1v1h1v2H3V8h1V7h1z"/>
          <path fill="#ffe5ae" d="M4 2h2v1H4zM7 1h2v1H7zM5 6h3v1H5zM4 7h3v1H4z"/>
-       </g>:id==='glock'?<g transform="translate(-6 2) scale(1.44)">
+       </g>:id==='old'?<g transform="translate(-8 3) scale(1.5)"><SingleShot/></g>:id==='glock'?<g transform="translate(-6 2) scale(1.44)">
         <path fill="#18182c" d="M-11-20h51v15H23v9H9v11H-7v-7h2V-5h-6z"/>
         <path fill="#575970" d="M-9-18h47v9H-9zM-2-6H8L5 12H-4z"/>
         <path fill="#a5b1c8" d="M-9-18h47v4H-9z"/>
@@ -99,13 +119,13 @@ function ItemIcon({id}:{id:Slot}){
 }
 export function GearButton(){
  return <button id="gear-open" aria-label="Выбор оружия" aria-controls="gear" aria-expanded="false">
-  {slots.map(id=><ItemIcon key={id} id={id}/>)}
+  {allSlots.map(id=><ItemIcon key={id} id={id}/>)}
  </button>
 }
 export function GearPicker(){
  return <div id="gear" role="group" aria-label="Выбор оружия" aria-hidden="true">
    <div className="gear-tray">
-    {slots.map(id=><button key={id} data-group="gear" data-choice={id} type="button" aria-pressed="false" tabIndex={-1}>
+    {allSlots.map(id=><button key={id} data-group="gear" data-choice={id} type="button" aria-pressed="false" tabIndex={-1}>
      <ItemIcon id={id}/>{labels[id]}
     </button>)}
     {payloads.map(id=><button key={id} data-group="toss" data-choice={id} type="button" aria-pressed="false" tabIndex={-1}>

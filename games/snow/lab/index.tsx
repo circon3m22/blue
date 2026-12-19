@@ -16,7 +16,12 @@ const get=(id:string)=>document.getElementById(id)!;
 function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void){
   function island(reset=false){
     const w=new World(false);
-    if(location.hash==='#island')w.rescue=new Rescue(w,reset);
+    if(location.hash==='#island'){
+      const preview=new URLSearchParams(location.search).get('mission')==='2';
+      w.rescue=new Rescue(w,reset,preview?{
+        getItem:key=>key==='korda.storm.v1'?'done':null,setItem(){},removeItem(){}
+      }:undefined);
+    }
     return w;
   }
   const scene=new Scene(get('world'),island());
@@ -83,7 +88,7 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
         arrow.style.transform='rotate('+angle+'rad)';arrow.title=w.destination.name;
       }
       arrow.hidden=!w.destination||!!w.room;
-      const quest=w.rescue,panel=get('rescue');
+      const quest=w.patrol??w.rescue,panel=get('rescue');
       panel.hidden=!quest||quest.stage==='done'||!!w.room;
       if(quest&&!panel.hidden){
         const [title,detail]=quest.caption(w);
@@ -91,7 +96,7 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
         if(panel.children[1].textContent!==detail)panel.children[1].textContent=detail;
         const meter=get('frequency');
         meter.hidden=quest.stage!=='signal'||!quest.prompt(w);
-        if(!meter.hidden){
+        if(!meter.hidden&&quest.stage==='signal'){
           meter.style.setProperty('--needle',quest.needle*100+'%');
           meter.dataset.hit=String(quest.aligned);
         }

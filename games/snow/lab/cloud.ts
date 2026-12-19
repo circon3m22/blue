@@ -33,7 +33,7 @@ export class Cloud{
     }
     if(floor(this.age*2)!==tick){
       w.emit('cracky',this.x,this.y,.14,.95);
-      for(const crab of w.crabs){
+      for(const crab of w.targets){
         if(crab.hp&&this.patches.some(p=>!p.done&&hypot(p.x-crab.x,p.y-crab.y)<12))crab.hit(w,1,0,0);
       }
     }
