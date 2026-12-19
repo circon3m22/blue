@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { encodeGoTile, versionBlueTile, versionGoTile } from './optimize-launcher-art.mjs';
+import { optimizeLauncherArt, versionBlueTile, versionGoTile } from './optimize-launcher-art.mjs';
 
 test('a replaced Blue Game tile gets a fresh URL without changing the wallpaper', async () => {
   const root = await mkdtemp(join(tmpdir(),'blue-tile-'));
@@ -55,17 +55,42 @@ test('Knopik GO publishes one content URL and retains the canonical URL for earl
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('Knopik GO encodes one-pixel color edges losslessly at the native square size', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'go-tile-pixels-'));
-  const src = join(root, 'knopik-go.png');
-  const dst = join(root, 'knopik-go.webp');
-  const colors = [[232, 79, 24, 255], [6, 109, 207, 255], [254, 228, 163, 255], [17, 26, 34, 255]];
-  const pixels = Buffer.from(Array.from({ length: 64 * 64 }, (_, i) => colors[(i + (i >> 6)) % colors.length]).flat());
-  const ffmpeg = args => execFileSync('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', ...args], { input: pixels });
+test('Knopik GO converts the exact restored source with the regular launcher encoder', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'go-tile-restored-'));
+  const library = join(root, 'assets', 'library');
+  const source = new URL('../launcher/assets/library/knopik-go.png', import.meta.url);
+  const compatibilityName = 'knopik-go-tile-44980c7f4470.webp';
+  const compatibility = await readFile(new URL('../launcher/assets/library/' + compatibilityName, import.meta.url));
+  const launcher = "{id:'knopik-go',art:'knopik-go.webp',wallpaper:'knopik-go-wallpaper.webp'}";
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
   try {
-    ffmpeg(['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '64x64', '-i', 'pipe:0', '-frames:v', '1', '-threads', '1', src]);
-    encodeGoTile(src, dst);
-    assert.equal((await readFile(dst)).subarray(12, 16).toString('ascii'), 'VP8L');
-    assert.deepEqual(ffmpeg(['-i', dst, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1']), pixels);
+    await mkdir(library, { recursive: true });
+    const original = await readFile(source);
+    assert.equal(digest(original), 'b6ed980252a9a978d6cc7bfb17551a9eeb5bfbd215e3da772cb0b6c9b4ddfff8');
+    assert.equal(digest(compatibility), '44980c7f44709c06c8bd1d9c0c24b29b0107d441379b14a2c736eda7031d17fb');
+    await writeFile(join(library, compatibilityName), compatibility);
+    const ffmpeg = (args, options = {}) => execFileSync('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y', ...args], options);
+    const sample = join(root, 'tiny.png');
+    ffmpeg(['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '8x8', '-i', 'pipe:0', '-frames:v', '1', '-threads', '1', sample], { input: Buffer.alloc(8 * 8 * 3, 127) });
+    const tiny = await readFile(sample);
+    const ids = ['knopik-tap', 'knopik-go', 'irbis-game', 'ottisk', 'blue-game'];
+    for (const id of ids) {
+      await writeFile(join(library, id + '.png'), id === 'knopik-go' ? original : tiny);
+      await writeFile(join(library, id + '-wallpaper.png'), tiny);
+    }
+    await writeFile(join(root, 'index.html'), launcher);
+    const reference = join(root, 'standard.webp');
+    ffmpeg(['-i', join(library, 'knopik-go.png'), '-vf', "scale='min(900,iw)':'min(900,ih)':force_original_aspect_ratio=decrease",
+      '-frames:v', '1', '-c:v', 'libwebp', '-quality', '86', '-compression_level', '5', reference]);
+    await optimizeLauncherArt(root);
+    const canonical = await readFile(join(library, 'knopik-go.webp'));
+    assert.equal(canonical.subarray(12, 16).toString('ascii'), 'VP8 ');
+    assert.deepEqual(canonical, await readFile(reference));
+    const filename = await versionGoTile(root);
+    assert.equal(filename, 'knopik-go-tile-' + digest(canonical).slice(0, 12) + '.webp');
+    assert.notEqual(filename, compatibilityName);
+    assert.deepEqual(await readFile(join(library, compatibilityName)), compatibility);
+    assert.deepEqual(await readFile(join(library, filename)), canonical);
+    assert.equal(await readFile(join(root, 'index.html'), 'utf8'), launcher.replace("art:'knopik-go.webp'", "art:'" + filename + "'"));
   } finally { await rm(root, { recursive: true, force: true }); }
 });

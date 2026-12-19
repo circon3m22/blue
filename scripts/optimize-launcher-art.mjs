@@ -14,27 +14,13 @@ export async function optimizeLauncherArt(target) {
     const source = join(library, name + '.png');
     const output = join(library, name + '.webp');
     // Keep originals in the repository. Only the Pages artifact is converted.
-    if (name === 'knopik-go') {
-      // Preserve the cover's pixel edges and exact colors (no YUV subsampling).
-      encodeGoTile(source, output, maxEdge);
-    } else {
-      execFileSync('ffmpeg', [
-        '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', source,
-        '-vf', `scale='min(${maxEdge},iw)':'min(${maxEdge},ih)':force_original_aspect_ratio=decrease`,
-        '-frames:v', '1', '-c:v', 'libwebp', '-quality', '86', '-compression_level', '5', output,
-      ], { stdio: 'inherit' });
-    }
+    execFileSync('ffmpeg', [
+      '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', source,
+      '-vf', `scale='min(${maxEdge},iw)':'min(${maxEdge},ih)':force_original_aspect_ratio=decrease`,
+      '-frames:v', '1', '-c:v', 'libwebp', '-quality', '86', '-compression_level', '5', output,
+    ], { stdio: 'inherit' });
     await unlink(source);
   }
-}
-
-export function encodeGoTile(source, output, maxEdge = 900) {
-  execFileSync('ffmpeg', [
-    '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', source,
-    '-vf', `scale='min(${maxEdge},iw)':'min(${maxEdge},ih)':force_original_aspect_ratio=decrease:flags=neighbor`,
-    '-frames:v', '1', '-c:v', 'libwebp',
-    '-pix_fmt', 'bgra', '-lossless', '1', '-quality', '100', '-compression_level', '6', output,
-  ], { stdio: 'inherit' });
 }
 
 // A fresh URL avoids reusing artwork from a prior release's HTTP cache.
