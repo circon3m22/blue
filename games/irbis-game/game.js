@@ -689,8 +689,9 @@
     else if(event.pointerType==="mouse")controlDown=heldControlKeys.size>0;
     const point={x:event.clientX,y:event.clientY};
     if(!scene) {cursor=point;return;}
-    const last=cursor;
-    cursor=point;
+    const box=viewport.getBoundingClientRect();
+    const last=reprojectCursor(cursor,box);
+    cursor={...point,box};
     if(event.pointerType==="mouse" && event.ctrlKey!==protectedCursor)protect(event.ctrlKey);
     queueRefraction();
     if(last&&last.x===point.x&&last.y===point.y)return;
@@ -700,20 +701,33 @@
       queueFrame();
       return;
     }
-    const box=viewport.getBoundingClientRect();
     trackMovement(last,point,box.width/width);
     if(last && (mode==="hard" || !profile.settings().proclick))sweepHover(last,point,box);
     else checkHover(point.x,point.y);
+  }
+  function reprojectCursor(point,box) {
+    const from=point?.box;
+    if(!from || !from.width || !from.height || !box.width || !box.height ||
+       from.left===box.left && from.top===box.top && from.width===box.width && from.height===box.height)return point;
+    // Keep the last board-relative position when orientation changes. HARD
+    // must still sweep from it, even on the first move in the new viewport.
+    return {x:box.left+(point.x-from.left)*box.width/from.width,
+      y:box.top+(point.y-from.top)*box.height/from.height,box};
   }
   window.addEventListener("pointermove",move,{passive:true});
   window.addEventListener("pointerout",event=>{if(!event.relatedTarget)clearPointer();});
   window.addEventListener("pointerup",event=>{if(event.pointerType==="touch")clearPointer();});
   window.addEventListener("pointercancel",clearPointer);
+  window.addEventListener("resize",()=>{
+    if(!scene || !cursor)return;
+    cursor=reprojectCursor(cursor,viewport.getBoundingClientRect());
+    drawRefraction();
+  });
   window.addEventListener("blur",resetControl);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)resetControl();});
   viewport.addEventListener("pointerdown",event=>{
     if(event.ctrlKey)noteControl();
-    cursor={x:event.clientX,y:event.clientY};
+    cursor={x:event.clientX,y:event.clientY,box:viewport.getBoundingClientRect()};
     if(event.pointerType==="touch" && scene?.data.hasHover){
       armed=true;
       queueFrame();
@@ -723,7 +737,7 @@
   viewport.addEventListener("click",event=>{
     if(!scene)return;
     if(event.ctrlKey)noteControl();
-    cursor={x:event.clientX,y:event.clientY};
+    cursor={x:event.clientX,y:event.clientY,box:viewport.getBoundingClientRect()};
     if(musicBlocked && !muted)playMusic();
     const item=matching(event.clientX,event.clientY,"click");
     if(item){
