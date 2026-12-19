@@ -207,6 +207,7 @@ export class AdventureEngine {
   protected dodgeX = 0;
   protected dodgeY = 0;
   private accumulator = 0;
+  private attackRequested = false;
   private lastView: AdventureView | null = null;
   viewRevision=0;
   private pausedPhase: AdventurePhase = "playing";
@@ -296,10 +297,14 @@ export class AdventureEngine {
     if (!Number.isFinite(x) || !Number.isFinite(y)) { x = 0; y = 0; }
     const n = Math.max(1, length(x, y)); this.input = { x: x / n, y: y / n, attack };
   }
+  // A short button press can start and end between fixed simulation steps.
+  // Consume it on the next step only: no extra step, repeat, or cooldown buffer.
+  requestAttack() { if (this.phase === "playing") this.attackRequested = true; }
+  cancelAttackRequest() { this.attackRequested = false; }
   setImmortal(enabled: boolean) { this.immortal = enabled === true; }
   pause() {
     if (!["playing", "dialogue", "opening"].includes(this.phase)) return;
-    this.pausedPhase = this.phase; this.phase = "paused"; this.setInput(0, 0, false); this.accumulator = 0; this.notify();
+    this.pausedPhase = this.phase; this.phase = "paused"; this.setInput(0, 0, false); this.cancelAttackRequest(); this.accumulator = 0; this.notify();
   }
   resume() { if (this.phase === "paused") { this.phase = this.pausedPhase; this.accumulator = 0; this.notify(); } }
   private spawn(id: number, kind: "bat" | "gun", room: number, x: number, y: number): AdventureEnemy {
@@ -308,7 +313,7 @@ export class AdventureEngine {
   }
   protected loadArea(area: AdventureArea, preserveChests = false) {
     if(area!=="sewer"){this.endlessData=null;this.arcadeData=null;this.level=Math.min(35,this.level);}
-    this.manualAim=null; this.area = area; this.phase = "playing"; this.room = 0; this.enemies = []; this.moving = false; this.walkDistance = 0; this.punchSerial = 0;
+    this.manualAim=null; this.cancelAttackRequest(); this.area = area; this.phase = "playing"; this.room = 0; this.enemies = []; this.moving = false; this.walkDistance = 0; this.punchSerial = 0;
     this.player = { x: area==="sewer"?this.levelData.spawn.x:240, y: area === "sewer" ? this.levelData.spawn.y : area === "basement" ? 410 : 421, angle: -Math.PI / 2, hp: 3 };
     if(area==="apartment"&&this.expandedHome)Object.assign(this.player,HOME_SPAWN);
     this.homeDoors=createHomeDoors();this.homeExitGrace=0;this.leavingHome=false;
@@ -795,6 +800,7 @@ export class AdventureEngine {
     this.notify();
   }
   protected step(dt: number) {
+    const attackRequested = this.attackRequested; this.attackRequested = false;
     const previousX = this.player.x, previousY = this.player.y;
     if(this.area==="apartment"&&this.expandedHome){
       this.homeExitGrace=Math.max(0,this.homeExitGrace-dt);
@@ -817,7 +823,7 @@ export class AdventureEngine {
       const current = this.area === "sewer" ? this.levelData.currents.find(r=>inside(this.player.x,this.player.y,r)&&(r.disabledBy===undefined||!this.dungeon?.tasks[r.disabledBy].done)) : undefined;
       this.move(this.player, this.input.x * 154 * dt*(this.surgeTime>0?1.5:1)*(current ? .72 : 1), this.input.y * 154 * dt*(this.surgeTime>0?1.5:1)*(current ? .72 : 1));
       if (current) this.move(this.player,current.dx*30*dt,current.dy*30*dt);
-      if (this.input.attack) this.punch();
+      if (this.input.attack || attackRequested) this.punch();
     }
     const moved = length(this.player.x - previousX, this.player.y - previousY); this.moving = moved > .05; this.walkDistance += moved;
     if(this.area==="apartment"&&this.expandedHome&&!this.leavingHome&&this.homeExitGrace<=0&&this.input.y>.1&&Math.abs(this.player.x-692)<35&&this.player.y>=1080&&Math.abs(this.homeDoors[5].angle)>.74){

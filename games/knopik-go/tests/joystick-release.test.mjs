@@ -73,3 +73,14 @@ test("an orientation change clears active controls, and unmount removes its list
  media.dispatchEvent(new Event("change"));assert.equal(clears,1);
  stop();media.dispatchEvent(new Event("change"));assert.equal(clears,1);
 });
+
+test('distinguishes a completed quick attack contact from pointer or system interruption',()=>{
+ const win=new EventTarget(),calls=[];let id=41;
+ const off=observeJoystickRelease(win,()=>id,()=>{id=null;calls.push('up');},()=>true,()=>{id=null;calls.push('cancel');});
+ const send=(type,props={})=>win.dispatchEvent(Object.assign(new Event(type),props));
+ send('pointerup',{pointerId:45});assert.deepEqual(calls,[]);
+ send('pointerup',{pointerId:41});send('lostpointercapture',{pointerId:41});assert.deepEqual(calls,['up']);
+ id=42;send('touchcancel',{touches:[]});id=43;send('lostpointercapture',{pointerId:43});
+ id=44;send('pagehide');id=46;send('touchend',{touches:[]});
+ assert.deepEqual(calls,['up','cancel','cancel','cancel','up']);off();
+});

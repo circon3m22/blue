@@ -7,19 +7,20 @@ export function observeJoystickRelease(
   target:Pick<Window,"addEventListener"|"removeEventListener">,
   activePointer:()=>number|null,
   release:()=>void,
-  ownsTouch:()=>boolean=()=>true
+  ownsTouch:()=>boolean=()=>true,
+  cancel:()=>void=release
 ):()=>void{
   const pointerEnded=(event:Event)=>{
     const active=activePointer();
-    if(active!==null&&(event as PointerEvent).pointerId===active)release();
+    if(active!==null&&(event as PointerEvent).pointerId===active)(event.type==="pointerup"?release:cancel)();
   };
   const lastTouchEnded=(event:Event)=>{
     const active=activePointer(),touches=(event as TouchEvent).touches;
-    if(active!==null&&ownsTouch()&&touches?.length===0)release();
+    if(active!==null&&ownsTouch()&&touches?.length===0)(event.type==="touchend"?release:cancel)();
   };
   // Capturing at window level catches releases which miss the joystick button.
   // The controls also watch for interruptions and a fresh primary pointer.
-  const interrupted=()=>{if(activePointer()!==null)release();};
+  const interrupted=()=>{if(activePointer()!==null)cancel();};
   // Child controls also emit blur: only interruption of the window clears a held input.
   target.addEventListener("blur",interrupted);
   target.addEventListener("pagehide",interrupted,{capture:true});

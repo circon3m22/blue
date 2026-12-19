@@ -28,3 +28,33 @@ test('paused or recharging dodge controls ignore touch and keyboard activation',
   const enabled=AdventureDodgeButton({disabled:false,ready:true,onDodge:()=>uses++});
   enabled.props.onPointerDown({button:2,preventDefault(){}});assert.equal(uses,0);
 });
+
+test('a short attack press between fixed steps fires exactly once, without an extra simulation step',()=>{
+  const e=game(),time=e.time;
+  e.setInput(0,0,true);e.requestAttack();e.setInput(0,0,false);
+  assert.equal(e.time,time);assert.equal(e.punchSerial,0);
+  e.advance(ADVENTURE_STEP/2);assert.equal(e.punchSerial,0);
+  e.advance(ADVENTURE_STEP/2);assert.equal(e.punchSerial,1);
+  tick(e,2);assert.equal(e.punchSerial,1);
+});
+test('cooldown and dodge still gate quick taps; held attacks repeat at the normal cadence',()=>{
+  const e=game();e.requestAttack();e.setInput(0,0,true);tick(e,2);assert.ok(e.punchSerial>=2);
+  e.setInput(0,0,false);const strikes=e.punchSerial;assert.ok(e.punchCooldown>ADVENTURE_STEP);
+  e.requestAttack();tick(e,2);assert.equal(e.punchSerial,strikes,'do not replay a tap after cooldown');
+  e.setInput(1,0,false);e.dodge();assert.ok(e.dodgeTime>0);e.requestAttack();tick(e,1);
+  assert.equal(e.punchSerial,strikes,'do not replay a tap after dodge');
+});
+test('cancelled and interrupted attacks cannot fire on a later step or after resume',()=>{
+  const e=game();e.requestAttack();e.cancelAttackRequest();e.advance(ADVENTURE_STEP);
+  assert.equal(e.punchSerial,0);
+  e.requestAttack();e.pause();e.requestAttack();e.resume();e.advance(ADVENTURE_STEP);
+  assert.equal(e.punchSerial,0);
+  e.requestAttack();e.advance(ADVENTURE_STEP);assert.equal(e.punchSerial,1);
+});
+
+test('a pending apartment attack is discarded at real campaign entry',()=>{
+  const e=new AdventureEngine(3,{change(){},checkpoint(){},sound(){},run(){},bar(){}},{completedLevel:1});
+  e.requestAttack();assert.equal(e.selectLevel(2),true);assert.equal(e.area,'sewer');
+  tick(e,.2);assert.equal(e.punchSerial,0);
+  e.requestAttack();tick(e,.05);assert.equal(e.punchSerial,1);
+});

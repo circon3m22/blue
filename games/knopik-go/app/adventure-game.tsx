@@ -109,7 +109,7 @@ export function AdventureGame(props: Props) {
   const clearInput = useCallback(() => {
     inputRef.current = { x: 0, y: 0, attack: false }; keys.current.clear();
     mouseHeld.current=false;mousePosition.current=null;engineRef.current?.setAim(null,null);
-    stickPointer.release();attackPointer.release();
+    stickPointer.release();attackPointer.release();engineRef.current?.cancelAttackRequest();
     if (nubRef.current) nubRef.current.style.transform = "translate(0, 0)";
     syncInput();
   }, [attackPointer,stickPointer,syncInput]);
@@ -118,12 +118,14 @@ export function AdventureGame(props: Props) {
     if(nubRef.current)nubRef.current.style.transform="translate(0, 0)";
     updateInput();
   },[stickPointer,updateInput]);
-  const stopAttack=useCallback((id?:number)=>{
-    if(attackPointer.release(id))updateInput();
+  const stopAttack=useCallback((id?:number,cancelled=false)=>{
+    if(!attackPointer.release(id))return;
+    if(cancelled)engineRef.current?.cancelAttackRequest();
+    updateInput();
   },[attackPointer,updateInput]);
   useEffect(()=>{
     const unwatchStick=observeJoystickRelease(window,()=>stickPointer.id,stopStick,()=>stickPointer.touch);
-    const unwatchAttack=observeJoystickRelease(window,()=>attackPointer.id,stopAttack,()=>attackPointer.touch);
+    const unwatchAttack=observeJoystickRelease(window,()=>attackPointer.id,stopAttack,()=>attackPointer.touch,()=>stopAttack(undefined,true));
     // Never cut off a stationary, still-captured thumb during normal play.
     const timer=window.setInterval(()=>{if(stickPointer.id!==null&&!stickPointer.captured&&Date.now()-stickLastActivity.current>12000)stopStick();},500);
     return ()=>{unwatchStick();unwatchAttack();window.clearInterval(timer);};
@@ -212,7 +214,7 @@ export function AdventureGame(props: Props) {
     updateInput();
   };
   const releaseStick=(event:PointerEvent<HTMLButtonElement>)=>stopStick(event.pointerId);
-  const releaseAttack=(event:PointerEvent<HTMLButtonElement>)=>stopAttack(event.pointerId);
+  const releaseAttack=(event:PointerEvent<HTMLButtonElement>)=>stopAttack(event.pointerId,event.type!=="pointerup");
   const aimMouse=(event:PointerEvent<HTMLDivElement>)=>{
     if(!desktop||preferencesRef.current||propsRef.current.suspended||event.pointerType!=="mouse"||view.phase!=="playing"||(event.target as Element).closest("button,.adventure-card,.adventure-overlay"))return;
     const r=event.currentTarget.getBoundingClientRect();mousePosition.current={x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height};
@@ -263,7 +265,7 @@ export function AdventureGame(props: Props) {
           {!view.canFinish&&<button data-game-control="interact" className="adventure-interact" type="button" disabled={view.phase !== "playing" || !view.interaction} onClick={() => engineRef.current?.interact()}><GameControlSurface/><span className="game-control-label">{view.interaction || "Действие · E"}</span></button>}
           {view.canFinish ? <button data-game-control="finish" className="adventure-primary adventure-finish" type="button" onClick={() => { clearInput(); engineRef.current?.finishLevel(); }}><GameControlSurface/><span className="game-control-label">Завершить ✓</span></button> : <div className="adventure-combat-buttons">
           <AdventureDodgeButton disabled={view.phase !== "playing" || !view.dodgeReady} ready={view.dodgeReady} onDodge={() => engineRef.current?.dodge()}/>
-          <button ref={attackButton} data-game-control="attack" className="adventure-attack adventure-cooldown-button" type="button" disabled={chromeHidden} aria-label="Атака · ЛКМ или J" onPointerDown={event=>{if(chromeHidden||!attackPointer.press(event))return;event.preventDefault();updateInput();}} onPointerUp={releaseAttack} onPointerCancel={releaseAttack} onLostPointerCapture={releaseAttack} onClick={event => { if (event.detail === 0&&!chromeHidden) { engineRef.current?.setInput(inputRef.current.x,inputRef.current.y,true); engineRef.current?.advance(1 / 60); syncInput(); } }}><GameControlSurface><span className="adventure-cooldown-fill" data-cooldown-fill=""/></GameControlSurface><AdventureWeaponArt weapon={actionWeapon} icon skin={props.equipment.skin}/><small>{actionWeapon==="sabre"?"Взмах":actionWeapon==="fist"?"Удар":actionWeapon==="arc"?"Разряд":"Выстрел"}</small></button>
+          <button ref={attackButton} data-game-control="attack" className="adventure-attack adventure-cooldown-button" type="button" disabled={chromeHidden} aria-label="Атака · ЛКМ или J" onPointerDown={event=>{if(chromeHidden||!attackPointer.press(event))return;event.preventDefault();engineRef.current?.requestAttack();updateInput();}} onPointerUp={releaseAttack} onPointerCancel={releaseAttack} onLostPointerCapture={releaseAttack} onClick={event => { if (event.detail === 0&&!chromeHidden) engineRef.current?.requestAttack(); }}><GameControlSurface><span className="adventure-cooldown-fill" data-cooldown-fill=""/></GameControlSurface><AdventureWeaponArt weapon={actionWeapon} icon skin={props.equipment.skin}/><small>{actionWeapon==="sabre"?"Взмах":actionWeapon==="fist"?"Удар":actionWeapon==="arc"?"Разряд":"Выстрел"}</small></button>
         </div>}</div>
         </div>
       </footer>
