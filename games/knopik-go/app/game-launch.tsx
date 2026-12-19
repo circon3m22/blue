@@ -8,10 +8,9 @@ import { installSnapshot, installServerSnapshot, requestGameInstall, subscribeIn
 import { ExitGameButton } from "./game-settings-access";
 import { PixelLogo } from "./pixel-artwork";
 
-// Only the title menu has a landscape illustration. Announcements and archived
-// editions keep their original, versioned covers; unknown editions use theirs.
-const menuScenes: Partial<Record<string, { src: string; alt: string }>> = {
-  "terminal-080": { src: "/ui/departure-platform.svg", alt: "Кнопик на платформе у вечерней электрички." },
+// Reserve the title scene for this presentation. Announcement art stays unchanged.
+const menuScenes: Partial<Record<string, { src: string; alt: string; width: number; height: number }>> = {
+  "terminal-080": { src: "/ui/home-departure.webp", alt: "Кнопик у двери квартиры, за которой вечерний город.", width: 640, height: 560 },
 };
 
 type LaunchProps = {
@@ -30,21 +29,31 @@ function RouteGlyph({ kind }: { kind: "run" | "coop" }) {
 export function GoMenuLayout({ children, busy }: { children: ReactNode; busy?: boolean }) {
   const scene = menuScenes[GAME_PRESENTATION.id];
   return <main className="pixel-game go-main-menu go-departure" aria-busy={busy}>
+    <figure className="departure-scene" data-home-scene={scene ? "" : undefined}>
+      {/* A static title scene: no duplicate game canvas or animation loop. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + (scene?.src ?? GAME_PRESENTATION.artwork)} width={scene?.width ?? 1080} height={scene?.height ?? 1080} fetchPriority="high" alt={scene?.alt ?? GAME_PRESENTATION.alt} />
+    </figure>
     <div className="departure-shell">
-      <header className="departure-mast">
-        <h1 aria-label="Knopik GO"><PixelLogo /></h1>
-        <span className="departure-version">Версия {GAME_VERSION}</span>
-      </header>
-      <div className="departure-grid">
-        <figure className="departure-scene">
-          {/* Native pixel art; a fixed view, not an active game canvas or a second animation loop. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + (scene?.src ?? GAME_PRESENTATION.artwork)} width={scene ? 336 : 1080} height={scene ? 196 : 1080} fetchPriority="high" alt={scene?.alt ?? GAME_PRESENTATION.alt} />
-        </figure>
-        <section className="departure-board" aria-label="Меню игры">{children}</section>
-      </div>
+      <header className="departure-mast"><h1 aria-label="Knopik GO"><PixelLogo /></h1></header>
+      <section className="departure-board" aria-label="Меню игры">{children}</section>
+      <small className="departure-version">Версия {GAME_VERSION}</small>
     </div>
   </main>;
+}
+
+export function CampaignPlay({ started, completed, pending, loading, onClick }: { started?: boolean; completed?: number; pending?: boolean; loading?: boolean; onClick: () => void }) {
+  const label = pending ? "Запускаем…" : started ? "Продолжить" : "Играть";
+  return <div className="departure-campaign">
+    <div className="departure-campaign-meta">
+      <span id="go-campaign-kind">Сюжетная кампания</span>
+      {!!completed && <span id="go-campaign-progress">Пройдено уровней: {completed}</span>}
+    </div>
+    <button type="button" className={loading ? "go-menu-play loading-quick-play" : "go-menu-play"} disabled={pending} onClick={onClick} aria-describedby={completed ? "go-campaign-kind go-campaign-progress" : "go-campaign-kind"}>
+      <strong>{label}</strong>
+      <svg viewBox="0 0 22 22" aria-hidden="true" focusable="false" shapeRendering="crispEdges"><path fill="currentColor" d="M4 10h10V8h-2V6h2v2h2v2h2v2h-2v2h-2v2h-2v-2h2v-2H4Z" /></svg>
+    </button>
+  </div>;
 }
 
 export function GameLaunch({ onPlay, onRun, onCoop, onSettings, progress }: LaunchProps) {
@@ -54,16 +63,17 @@ export function GameLaunch({ onPlay, onRun, onCoop, onSettings, progress }: Laun
   const standalone = process.env.NEXT_PUBLIC_BLUE_LAUNCHER !== "true";
   return <GoMenuLayout>
     <nav aria-label="Главное меню" className="departure-modes">
-      <button type="button" className="go-menu-play" onClick={onPlay}>
-        <span className="departure-main-copy"><small>{progress && progress.completed > 0 ? <>Кампания · <span className="departure-completed">Пройдено уровней: {progress.completed}</span></> : "Сюжетная кампания"}</small><strong>{progress?.started ? "Продолжить" : "Играть"}</strong></span>
-        <span className="departure-next" aria-hidden="true">→</span>
-      </button>
-      <button type="button" className="departure-mode" onClick={onRun}>
-        <span className="departure-icon"><RouteGlyph kind="run" /></span><span className="departure-mode-copy"><b>RUN</b><small>{progress && progress.best > 0 ? "Рекорд: " + Math.floor(progress.best) + " м" : "Забег по районам"}</small></span><i aria-hidden="true">›</i>
-      </button>
-      <button type="button" className="departure-mode" onClick={onCoop}>
-        <span className="departure-icon"><RouteGlyph kind="coop" /></span><span className="departure-mode-copy"><b>Играть вдвоём</b><small>Комната для двух игроков</small></span><i aria-hidden="true">›</i>
-      </button>
+      <CampaignPlay started={progress?.started} completed={progress?.completed} onClick={onPlay} />
+      <div className="departure-secondary">
+        <button type="button" className="departure-mode" onClick={onRun}>
+          <span className="departure-icon"><RouteGlyph kind="run" /></span>
+          <span className="departure-mode-copy"><b>RUN</b><small>{progress && progress.best > 0 ? <>Рекорд: <span className="departure-distance">{Math.floor(progress.best)} м</span></> : "Забег по районам"}</small></span>
+        </button>
+        <button type="button" className="departure-mode" onClick={onCoop}>
+          <span className="departure-icon"><RouteGlyph kind="coop" /></span>
+          <span className="departure-mode-copy"><b>Играть вдвоём</b></span>
+        </button>
+      </div>
     </nav>
     <div className="departure-tools">
       <button type="button" onClick={onSettings}>Настройки</button><ExitGameButton />

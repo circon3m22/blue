@@ -2,7 +2,6 @@ import './helpers/tsx-loader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {gzipSync} from 'node:zlib';
 import {createElement as h} from 'react';
 import {renderToStaticMarkup as render} from 'react-dom/server';
 import postcss from 'postcss';
@@ -14,8 +13,8 @@ const callbacks={onPlay(){},onRun(){},onCoop(){},onSettings(){}};
 test('a fresh or not-yet-hydrated departure board never invents campaign or RUN records',()=>{
  for(const progress of [undefined,{started:false,completed:0,best:0}]){
   const html=render(h(GameLaunch,{...callbacks,progress}));
-  assert.match(html,/>Играть</);assert.doesNotMatch(html,/Продолжить|Пройдено уровней|Рекорд:/);
-  assert.ok(html.includes(GAME_PRESENTATION.id==="terminal-080"?"/ui/departure-platform.svg":GAME_PRESENTATION.artwork));
+  assert.match(html,/>Играть</);assert.match(html,/aria-describedby="go-campaign-kind"/);assert.doesNotMatch(html,/Продолжить|Пройдено уровней|Рекорд:/);
+  assert.ok(html.includes(GAME_PRESENTATION.id==="terminal-080"?"/ui/home-departure.webp":GAME_PRESENTATION.artwork));
   assert.match(html,/>RUN</);assert.match(html,/Играть вдвоём/);assert.match(html,/Настройки/);
  }
 });
@@ -24,7 +23,7 @@ test('returning players see their real records; early checkpoints are not comple
  const partial=render(h(GameLaunch,{...callbacks,progress:{started:true,completed:0,best:0}}));
  assert.match(partial,/Продолжить/);assert.doesNotMatch(partial,/Пройдено уровней|Рекорд:/);
  const html=render(h(GameLaunch,{...callbacks,progress:{started:true,completed:8,best:1750}}));
- assert.match(html,/Пройдено уровней: 8/);assert.match(html,/Рекорд: 1750 м/);
+ assert.match(html,/aria-describedby="go-campaign-kind go-campaign-progress"/);assert.match(html,/Пройдено уровней: 8/);assert.match(html,/Рекорд: <span class="departure-distance">1750 м<\/span>/);
 });
 
 test('account bootstrap keeps one quick play intent and offers no ready-only route or fabricated record',()=>{
@@ -34,10 +33,13 @@ test('account bootstrap keeps one quick play intent and offers no ready-only rou
 });
 
 test('menu illustration is a compact local still, not a second animated scene',()=>{
- const file=readFileSync(new URL('../public/ui/departure-platform.svg',import.meta.url));
- assert.match(String(file),/viewBox="0 0 336 196"/);
- assert.doesNotMatch(String(file),/<(?:image|script|animate|filter|foreignObject)\b|\bhref=/i);
- assert.ok(gzipSync(file).length<5000);
+ const file=readFileSync(new URL('../public/ui/home-departure.webp',import.meta.url));
+ assert.equal(file.subarray(0,4).toString(),'RIFF');
+ assert.equal(file.subarray(8,16).toString(),'WEBPVP8L','lossless still, no animated WebP container');
+ assert.equal(file[20],0x2f);
+ const dimensions=file.readUInt32LE(21);
+ assert.deepEqual([(dimensions&0x3fff)+1,((dimensions>>>14)&0x3fff)+1],[640,560]);
+ assert.ok(file.length<12000);
 });
 
 test('only the document FPS meter is hidden on both departure screens',()=>{

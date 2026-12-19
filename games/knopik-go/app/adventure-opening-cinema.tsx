@@ -18,7 +18,7 @@ export function AdventureOpeningCinema({ clock }: { clock: RefObject<AdventureEn
     if (!root.current || !city.current || !home.current || !stairs.current || !tunnel.current) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let renderer = new AdventureOpeningRenderer([city.current, home.current, stairs.current, tunnel.current], motion.matches);
-    const resize = () => { const rect = root.current!.getBoundingClientRect(); renderer.resize(rect.width, rect.height); };
+    const resize = () => { const element = root.current; if (!element) return; const rect = element.getBoundingClientRect(); renderer.resize(rect.width, rect.height); };
     const change = () => { renderer = new AdventureOpeningRenderer([city.current!, home.current!, stairs.current!, tunnel.current!], motion.matches); resize(); };
     const observer = new ResizeObserver(resize); observer.observe(root.current); motion.addEventListener("change", change); resize();
     let frame = 0;

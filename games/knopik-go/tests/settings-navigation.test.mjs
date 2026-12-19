@@ -17,7 +17,8 @@ test("the requested earlier stepped blue shield and its stylesheet are restored"
 });
 test("pause settings close without navigating away or replacing the current scene",async()=>{
  const src=await read("knopik-go.tsx");
- assert.ok(src.includes("const inGameSettings=adventureOpen||neighborhoodOpen||runnerOpen;"));
+ // Restoring an adventure can set adventureOpen before Play is chosen.
+ assert.match(src,/const inGameSettings=launchStarted&&\(adventureOpen\|\|neighborhoodOpen\|\|runnerOpen\);/);
  assert.match(src,/const navigateSettings=\(index:number\)=>\{\s*if\(inGameSettings\)return;/);
  assert.ok(src.includes("{launchStarted && !inGameSettings && <BottomNavigation"));
  assert.ok(src.includes('{!inGameSettings&&<ExitGameButton className="settings-action"/>'));

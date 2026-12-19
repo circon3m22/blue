@@ -2748,7 +2748,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         return () => window.removeEventListener("popstate", pop);
     }, []);
     const barDrinks=useMemo<ArcadeDrink[]>(()=>ARCADE_DRINKS,[ ]);
-    const inGameSettings=adventureOpen||neighborhoodOpen||runnerOpen;
+    const inGameSettings=launchStarted&&(adventureOpen||neighborhoodOpen||runnerOpen);
     const navigateSettings=(index:number)=>{
       if(inGameSettings)return;
       if(holdingRef.current)stopHoldVisual("cancel");
