@@ -11,7 +11,10 @@ import {setFrameRateVisible} from "../go/app/frame-rate-visibility";
 import type {FpsLimit} from "../go/app/render-preferences";
 import {Passage} from "../island/passage";
 import {createPassageProgress} from "../island/passage-progress.mjs";
-import {loadSnowCheckpoint,saveSnowCheckpoint,testChapterStages,testPrologueStages,type SnowTestStage} from "./snow-story";
+import {StagePicker,selection,snowStage,navigate} from '../lab/stages';
+import {Title} from '../lab/title';
+import {ControlsHelp} from '../lab/hud';
+import {loadSnowCheckpoint} from "./snow-story";
 import type {SnowWeather} from "./snow-atmosphere";
 import "./styles.css";
 
@@ -39,37 +42,27 @@ const initial=loadPreferences();
 setGraphicsQuality(initial.quality);
 setFrameRateVisible(initial.showFps);
 
+const title=location.hash!=='#snow'&&location.hash!=='#passage';
+if(!title&&!selection&&location.hash==='#snow')try{localStorage.setItem('knopik-snow-started','1')}catch{}
 function App(){
   const {desktop,ultra}=useDesktopMode();
   const [film]=useState(()=>createPassageProgress(()=>localStorage));
   const returned=useRef(loadSnowCheckpoint()==="crossed"&&film.forCrossing()===null);
   const [passage,setPassage]=useState<"arrival"|"preview"|null>(()=>location.hash==="#passage"?"preview":null);
-  const land=useCallback(()=>{film.finish(passage);location.hash="island";},[film,passage]);
+  const land=useCallback(()=>{film.finish(passage);navigate("island",passage==="preview"?"storm:call":"");},[film,passage]);
   const [preferences,setPreferences]=useState(initial);
-  const [settings,setSettings]=useState<"testing"|"preferences"|null>(null);
+  const [settings,setSettings]=useState<"testing"|"preferences"|"keys"|null>(null);
   const [intro,setIntro]=useState(()=>loadSnowCheckpoint()==="crossed"?false:needsIntro());
-  const [run,setRun]=useState(0);
-  const [testStage,setTestStage]=useState<SnowTestStage|null>(null);
-  const [pickedStage,setPickedStage]=useState<SnowTestStage>("intro:approach");
-  const launchTest=()=>{
-    setTestStage(pickedStage);
-    setRun(value=>value+1);
-    setSettings(null);
-  };
-  const returnToSave=()=>{
-    setTestStage(null);
-    setIntro(needsIntro());
-    setRun(value=>value+1);
-    setSettings(null);
-  };
+
+  const testStage=snowStage;
   useEffect(()=>{
     setGraphicsQuality(preferences.quality);
     setFrameRateVisible(preferences.showFps);
     try{localStorage.setItem(storageKey,JSON.stringify(preferences));}catch{/* Preferences still apply for this session. */}
   },[preferences]);
   const update=(patch:Partial<Preferences>)=>setPreferences(value=>({...value,...patch}));
-  const enterKorda=(travelScene:boolean)=>{
-    const mode=travelScene?film.forCrossing(testStage!==null):null;
+  const enterKorda=()=>{
+    const mode=film.forCrossing(testStage!==null);
     if(mode)setPassage(mode);
     else location.hash="island";
   };
@@ -77,41 +70,23 @@ function App(){
 
   return <GameSettingsAccess.Provider value={{active:settings!==null,open:()=>setSettings("testing")}}>
     <DesktopExperience/><GameInputMode/>
-    <SnowGame key={run} returnedFromIsland={returned.current} onIsland={()=>enterKorda(true)} intro={intro} testStage={testStage} onIntroComplete={()=>{
+    {title?<Title hidden={!!settings} settings={()=>setSettings("testing")}/>:<SnowGame returnedFromIsland={returned.current} onIsland={enterKorda} intro={intro} testStage={testStage} onIntroComplete={()=>{
       try{localStorage.setItem(introKey,"completed");}catch{/* The session stays playable. */}
       setIntro(false);
-    }} onReplayIntro={()=>{
-      returned.current=false;
-      try{localStorage.removeItem(introKey);}catch{/* The new run starts in this session. */}
-      saveSnowCheckpoint("journal");
-      setIntro(true);
-      setRun(value=>value+1);
     }} fpsLimit={preferences.limit} soundEnabled={preferences.sound} night={preferences.night}
       blizzard={preferences.blizzard}
-      onWeatherChange={update}/>
+      onWeatherChange={update}/>}
     {settings&&<GameModal className="settings-backdrop pixel-game theme-classic snow-settings" label="Настройки Knopik SNOW" onDismiss={()=>setSettings(null)} hideFrameRate>
       <section className="sheet">
         <header className="sheet-heading"><h2><Icon name="settings"/>Настройки</h2><button className="tool" aria-label="Закрыть настройки" onClick={()=>setSettings(null)}><Icon name="close"/></button></header>
         <nav className="snow-settings-nav" aria-label="Разделы настроек">
-          <button type="button" aria-pressed={settings==="testing"} onClick={()=>setSettings("testing")}>Маршрут</button>
+          <button type="button" aria-pressed={settings==="testing"} onClick={()=>setSettings("testing")}>Этапы игры</button>
           <button type="button" aria-pressed={settings==="preferences"} onClick={()=>setSettings("preferences")}>Графика и звук</button>
         </nav>
         {settings==="testing"?<div key="testing" className="snow-settings-panel snow-test-settings">
-          <label htmlFor="snow-test-stage">Этап игры</label>
-          <select id="snow-test-stage" value={pickedStage} onChange={event=>setPickedStage(event.target.value as SnowTestStage)}>
-            <optgroup label="Вступление">{testPrologueStages.map(([id,label])=><option key={id} value={`intro:${id}`}>{label}</option>)}</optgroup>
-            <optgroup label="Хижина и лыжи">{testChapterStages.map(([id,label])=><option key={id} value={`chapter:${id}`}>{label}</option>)}</optgroup>
-          </select>
-          <div className="snow-test-actions">
-            <button type="button" className="snow-test-launch primary" onClick={launchTest}><Icon name="play"/>Запустить этап</button>
-            {testStage&&<button type="button" onClick={returnToSave}>Вернуться к сохранению</button>}
-          </div>
-          <div className="snow-test-actions snow-island-shortcut">
-            <button type="button" className="snow-island-launch" onClick={()=>enterKorda(false)}><Icon name="goal"/>Перейти на Корду</button>
-            <button type="button" onClick={()=>setPassage("preview")}>На Корду через порт</button>
-            <small>Без прохождения пролога. Сохранение зимы не изменится.</small>
-          </div>
-        </div>:<div key="preferences" className="snow-settings-panel">
+          <StagePicker/>
+          {title&&<button onClick={()=>setSettings("keys")}><Icon name="pad"/>Управление</button>}
+        </div>:settings==="keys"?<><ControlsHelp/><button onClick={()=>setSettings("testing")}>Назад</button></>:<div key="preferences"  className="snow-settings-panel">
           <div className="snow-settings-controls">
             <label><span>Графика</span><select value={desktop&&ultra&&preferences.quality==='ultra'?'pc':preferences.quality}
               onChange={event=>{

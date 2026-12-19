@@ -2,6 +2,7 @@ import {createRoot} from 'react-dom/client';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {Actor} from './actor';
 import {Scene} from './scene';
+import {selection,stageStorage} from './stages';
 import {Rescue} from './rescue';
 import {World} from './world';
 import {AudioScene} from './sound';
@@ -14,13 +15,11 @@ import './lab.css';
 
 const get=(id:string)=>document.getElementById(id)!;
 function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void){
-  function island(reset=false){
+  function island(){
     const w=new World(false);
     if(location.hash==='#island'){
-      const preview=new URLSearchParams(location.search).get('mission')==='2';
-      w.rescue=new Rescue(w,reset,preview?{
-        getItem:key=>key==='korda.storm.v1'?'done':null,setItem(){},removeItem(){}
-      }:undefined);
+      w.rescue=new Rescue(w,false,selection?stageStorage(selection):undefined);
+      if(!selection)try{localStorage.setItem('knopik-snow-crossing-film-v1','completed')}catch{}
     }
     return w;
   }
@@ -40,7 +39,7 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
     get('mute').setAttribute('aria-label',sound.muted?'Включить звук':'Выключить звук');
   }
   function command(id:string){
-    if(id==='snow'){location.hash='snow';return}
+
     if(id==='mute'){
       sound.mute(!sound.muted);sound.start();
       try{
@@ -51,10 +50,7 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
     else{
       setChart(id==='map'&&!paused?scene.world:null);
       if(id==='pause'||id==='map')paused=!paused;
-      else{
-        if(id==='reset')scene.reset(island(true));
-        paused=false;
-      }
+      else paused=false;
       sound.pause(paused);
       controls.clear();
     }
@@ -63,8 +59,8 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
   for(const id of ['mute','pause','map'])get(id).onclick=()=>command(id);
   window.addEventListener('keydown',e=>{
     if(!paused||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
-    if(e.code==='Digit2')command('snow');
-    if(e.code==='Digit1'||e.code==='KeyP'||e.code==='KeyM'){e.preventDefault();e.stopPropagation();command('pause')}
+
+    if(e.code==='KeyP'||e.code==='KeyM'){e.preventDefault();e.stopPropagation();command('pause')}
   },true);
   sync();
   scene.resize();window.addEventListener('resize',()=>scene.resize());
@@ -127,7 +123,7 @@ function App(){
    <strong/><span/><i id="course"/><div id="frequency" hidden><i/></div>
  </aside>
  {paused&&<GameModal className={chart?"map-overlay":"game-overlay"} label={chart?"Карта Корды":"Пауза"} onDismiss={resume} hideFrameRate>
-   {chart?<Chart world={chart} close={resume}/>:<PausePanel onResume={resume} onRestart={()=>command.current('reset')}/>}
+   {chart?<Chart world={chart} close={resume}/>:<PausePanel onResume={resume}/>}
  </GameModal>}
  </>
 }

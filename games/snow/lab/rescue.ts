@@ -34,6 +34,7 @@ export class Rescue{
       saved=this.save.getItem(key)??'';
     }catch{}
     if(saved==='done'){this.stage='done';this.checkpoint=true;this.restore(w);w.patrol=new Patrol(w,this.save)}
+    if(saved==='arrival'){this.checkpoint=true;this.restore(w);w.x=1670;this.enter(w,'arrival')}
     if(saved==='run')this.enter(w,'run');
     if(saved==='pier'||saved==='signal'){
       this.checkpoint=true;

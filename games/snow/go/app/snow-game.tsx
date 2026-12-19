@@ -23,7 +23,7 @@ import {creekCenter,riverEdge,riverFarBank,SKI_START} from "../../src/snow-ski-c
 import {ease} from "../../src/snow-route";
 import { runnerFramePainted, runnerFrameRateActive } from "./frame-rate";
 import {FramePaintLimiter,type FpsLimit} from "./render-preferences";
-type Props = SnowWeather & {fpsLimit: FpsLimit; soundEnabled: boolean; intro:boolean; testStage:SnowTestStage|null; returnedFromIsland?:boolean; onIsland:()=>void; onIntroComplete:()=>void; onReplayIntro:()=>void; onWeatherChange:(weather:SnowWeather)=>void};
+type Props = SnowWeather & {fpsLimit: FpsLimit; soundEnabled: boolean; intro:boolean; testStage:SnowTestStage|null; returnedFromIsland?:boolean; onIsland:()=>void; onIntroComplete:()=>void; onWeatherChange:(weather:SnowWeather)=>void};
 import {useDesktopMode} from "./desktop-experience";
 const silent={change(){},progress(){},home(){},run(){},sound(){}};
 function SnowActionButton({engine,action,poles,swimming,disabled}:{engine:SnowEngine;action:SnowAction;poles?:boolean;swimming?:boolean;disabled:boolean}){
@@ -241,7 +241,6 @@ export function SnowGame(props:Props){
       ["ShiftLeft","ShiftRight"].includes(code)?"run":undefined;
     const down=(e:KeyboardEvent)=>{if(preferencesRef.current||e.ctrlKey||e.metaKey||e.altKey||(e.target as HTMLElement)?.matches("input,textarea,select"))return;const engine=engineRef.current;if(!engine)return;
       if(e.code==="KeyP"&&!e.repeat&&!engine.talking){if(engine.paused)resume();else pause();return;}
-      if(e.code==="Digit1"){location.hash="beach";return;}
       if(e.code==="Escape")return;
       if(engine.journey?.active&&e.code!=="KeyE")return;
       if(e.code==="Space"&&(e.target as Element)?.closest?.('[data-snow-toggle],[data-game-control="jump"],[data-game-control="run"]'))return;
@@ -311,7 +310,7 @@ export function SnowGame(props:Props){
           </section>
         </div>}
         {view.paused&&<div className="neighborhood-overlay" data-world-menu-overlay="">
-          <PausePanel winter onResume={resume} onRestart={!intro&&!props.testStage?props.onReplayIntro:undefined}>
+          <PausePanel winter onResume={resume}>
             <button onClick={preferences.open}><Icon name="settings"/>Настройки</button>
             {view.chapter==="river"&&<div className="snow-final-weather" aria-label="Погода">
               <SnowWeatherSwitches night={manualWeather&&props.night} blizzard={manualWeather&&props.blizzard}

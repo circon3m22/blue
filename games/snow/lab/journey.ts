@@ -39,10 +39,7 @@ export class WinterJourney {
       const original=originals.get(key(p.x,p.y));
       if(original)engine.felled.add(original);
     };
-    this.controls=new Controls(this.scene,id=>{
-      if(id==='beach')location.hash='beach';
-      if(id==='reset')location.reload();
-    },wake,()=>this.active&&!this.engine.talking&&!this.engine.paused&&!blocked(),()=>!engine.view().interaction);
+    this.controls=new Controls(this.scene,()=>{},wake,()=>this.active&&!this.engine.talking&&!this.engine.paused&&!blocked(),()=>!engine.view().interaction);
     this.lastStep=engine.time;
     this.sync(0);
   }

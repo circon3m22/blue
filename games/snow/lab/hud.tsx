@@ -3,22 +3,7 @@ import {GearButton,GearPicker,payloads,Throwable} from './gear';
 import {StickFace} from '../go/app/game-movement-stick';
 import {Icon,Vitality} from './pixel-ui';
 
-function Island({snow=false}){
-  return <svg className="island" viewBox="0 0 26 24" shapeRendering="crispEdges" aria-hidden="true">
-    {snow?<><path fill="#557cac" d="M1 21v-4h3v-4h3V9h3V5h2V2h3v4h2v4h3v4h2v3h3v4z"/>
-      <path fill="#8bd3f4" d="M1 21v-3h4v-5h3v-3h3V7h3v6h-2v4H9v4z"/>
-      <path fill="#fffdf3" d="M6 14v-3h2V8h2V5h2V2h3v4h2v4h2v3h-4v-2h-2v3h-3v-2H8v2z"/>
-      <path fill="#235555" d="M16 21v-3h2v-3h2v-3h1v3h2v3h2v3z"/><path fill="#e1fff9" d="M16 18h3v-3h3v2h-2v2h-4z"/></>:
-      <><path fill="#ffb238" d="M16 3h6v2h2v5h-2v2h-6v-2h-2V5h2Z"/>
-      <path fill="#278ba9" d="M0 19h26v3H0z"/><path fill="#65e4de" d="M0 18h9v3H0zm20 0h6v2h-6z"/>
-      <path fill="#87412c" d="M8 7h3v4h2v4h2v4h-3v-3h-2v-5H8z"/>
-      <path fill="#f69745" d="M4 19h3v-2h12v2h3v2H4z"/><path fill="#fff4b1" d="M6 19h3v-2h8v2h2v1H6z"/>
-      <path fill="#126154" d="M1 11V8h2V6h3V4H4V2h5v3h2V2h5v2h-2v2h3v2h2v3h-3V9h-5V8H9v3H7v3H5v-4H3v1z"/>
-      <path fill="#4aab46" d="M2 7h5V5H5V3h3v2h2v2h3V6h3v2H9v2H6V8H2z"/></>}
-  </svg>
-}
-
-// Pixel panoramas use the same skyline at every screen size.
+import {StagePicker,mainMenu} from './stages';
 function Skyline({winter}:{winter:boolean}){
  return <svg className="skyline" aria-hidden="true" viewBox="0 0 200 34" preserveAspectRatio="none" shapeRendering="crispEdges">
    <path fill={winter?'#486388':'#a35c77'} d="M0 0h200v34H0z"/>
@@ -40,31 +25,31 @@ function Skyline({winter}:{winter:boolean}){
  </svg>
 }
 
-const hints=[['WASD','Движение'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Действие / багги / оружие'],['Колесо','Выбор оружия'],['ЛКМ','Огонь'],['R','Перезарядка'],['ПКМ','Прицел'],['G','Бросок'],['B','Предмет для броска'],['1 / 2','Смена карты']];
+const hints=[['WASD','Движение'],['Shift','Бег'],['Пробел','Прыжок'],['Q','Кувырок'],['F','Удар'],['E','Действие / багги / оружие'],['Колесо','Выбор оружия'],['ЛКМ','Огонь'],['R','Перезарядка'],['ПКМ','Прицел'],['G','Бросок'],['B','Предмет для броска']];
 const credits=window.knopikCredits?URL.createObjectURL(new Blob([window.knopikCredits],{type:'text/plain;charset=utf-8'})):'./audio/credits.txt';
-type PauseProps={winter?:boolean;onResume:()=>void;onRestart?:()=>void;children?:ReactNode};
-export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps){
- const [page,setPage]=useState<'main'|'keys'|'restart'>('main');
- const play=()=>{setPage('main');onResume()};
- const choose=(snow:boolean)=>{if(snow===winter)play();else location.hash=snow?'snow':'island'};
- return <section className="sheet pause-panel">
-   <header className="vista"><Skyline winter={winter}/><h2>{page==='keys'?'Управление':page==='restart'?'Сначала?':'Пауза'}</h2></header>
-   {page==='main'?<>
-     <button id="resume" className="primary" autoFocus onClick={play}><Icon name="play"/>Продолжить</button>
-     <div id="maps" aria-label="Локации">
-       <button id="snow" aria-pressed={winter} onClick={()=>choose(true)}><Island snow/>Снег</button>
-       <button id="beach" aria-pressed={!winter} onClick={()=>choose(false)}><Island/>Корда</button>
-     </div>
-     <button onClick={()=>setPage('keys')}><Icon name="pad"/>Управление</button>
-     {children}
-     {onRestart&&<button className="plain" id="reset" onClick={()=>setPage('restart')}><Icon name="reset"/>Начать заново</button>}
-   </>:<>
-     {page==='keys'?<>
-       <dl className="keyboard-list">{(winter?hints:[...hints,['M','Карта Корды']]).map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
+export function ControlsHelp({winter=true}:{winter?:boolean}){
+ return <>
+       <dl className="keyboard-list">{[...hints,['M','Карта Корды']].map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
        <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. Коснись счётчика патронов для перезарядки. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги направляй стик туда, куда хочешь ехать. Чем дальше отклонение, тем выше скорость. Газ даёт полный разгон. Для заднего хода остановись и отклони стик назад. На клавиатуре используй WASD и пробел для торможения.</p>
        {winter&&<p>На лыжах поворачивай влево и вправо. Вверх — тормозить, вниз — пригнуться.</p>}
        <a href={credits} target="_blank" rel="noreferrer">Звуки и лицензии</a>
-     </>:<><p>{winter?'Начать путь с лесной тропы? Текущее сохранение будет заменено.':'Вернуться на берег и начать заново? Прогресс миссии на острове будет сброшен.'}</p><button onClick={()=>{setPage('main');onRestart?.()}}>Начать заново</button></>}
+ </>
+}
+
+type PauseProps={winter?:boolean;onResume:()=>void;children?:ReactNode};
+export function PausePanel({winter=false,onResume,children}:PauseProps){
+ const [page,setPage]=useState<'main'|'keys'|'settings'>('main');
+ const play=()=>{setPage('main');onResume()};
+ return <section className="sheet pause-panel">
+   <header className="vista"><Skyline winter={winter}/><h2>{page==='settings'?'Настройки':page==='keys'?'Управление':'Пауза'}</h2></header>
+   {page==='main'?<>
+     <button id="resume" className="primary" autoFocus onClick={play}><Icon name="play"/>Продолжить</button>
+     {!winter&&<button onClick={()=>setPage('settings')}><Icon name="settings"/>Настройки</button>}
+     <button onClick={()=>setPage('keys')}><Icon name="pad"/>Управление</button>
+     {children}
+     <button onClick={mainMenu}><Icon name="book"/>Главное меню</button>
+   </>:<>
+     {page==='settings'?<StagePicker/>:<ControlsHelp winter={winter}/>}
      <button className="primary" autoFocus onClick={()=>setPage('main')}>Назад</button>
    </>}
  </section>
