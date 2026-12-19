@@ -12,7 +12,7 @@ export function GameLoadingScreen({ starting = false }: { starting?: boolean }) 
     <nav aria-label="Главное меню" className="departure-modes">
       <CampaignPlay loading pending={playRequested} onClick={requestEarlyPlay} />
     </nav>
-    <p className="departure-record" role="status">Загружаем ваш прогресс…</p>
+    <p className="departure-bootstrap-status" role="status">Загружаем ваш прогресс…</p>
     <div className="departure-tools"><ExitGameButton /></div>
   </GoMenuLayout>;
 }

@@ -59,7 +59,7 @@ test('pausing, dialogue and invalid values stop movement without replaying held 
 });
 test('Run requires the street interaction and returns with a stopped walking input',()=>{
  const {engine:e,exits}=game();assert.equal(e.interact(),true);assert.deepEqual(exits,['home']);go(e,'run');e.setInput(1,0);assert.deepEqual(exits,['home']);e.interact();assert.equal(e.paused,true);assert.deepEqual(exits,['home','run']);e.resume();const before={...e.player};e.advance(.1);assert.deepEqual(e.player,before);
- const source=readFileSync(new URL('../app/knopik-go.tsx',import.meta.url),'utf8');assert.ok(source.includes('setAdventureOpen(false); setNeighborhoodOpen(true)'));assert.ok(source.includes('suspended={runnerOpen}'));assert.ok(source.includes('if (!neighborhoodOpen) setAdventureOpen(true)'));
+ const source=readFileSync(new URL('../app/knopik-go.tsx',import.meta.url),'utf8');assert.match(source,/onRun=\{\(\)=>enterMode\("street",\(\)=>\{[^}]*setAdventureOpen\(false\);\s*setNeighborhoodOpen\(true\)/);assert.ok(source.includes('suspended={runnerOpen}'));assert.match(source,/if\(!menuRunOrigin\.current&&!neighborhoodOpen\)enterMode\("play",leave\);else leave\(\);/);
 });
 test('night streets have lit windows and pools of lantern light; the dog brightens near an actual lamp',()=>{
  const night=renderToStaticMarkup(React.createElement(NeighborhoodScene,{night:true,prefix:'night-check'})),day=renderToStaticMarkup(React.createElement(NeighborhoodScene,{night:false,prefix:'day-check'}));assert.ok(night.includes('data-ground-lights'));assert.ok(!day.includes('data-ground-lights'));assert.ok(night.includes('url(#night-check-actor-light)'));assert.ok(!day.includes('filter="url(#day-check-actor-light)"'));

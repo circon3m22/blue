@@ -1,12 +1,15 @@
-/* Mode chunks load only when opened; this top-layer status keeps the existing
-   game shell mounted and cannot leak a tap into the underlying screen. */
-:root .game-native-dialog.mobile-mode-loading{
- box-sizing:border-box;width:min(320px,calc(100vw - 32px));max-width:100%;
- padding:20px;margin:auto;border:2px solid #aebca4;background:#344d55;color:#fff1d1;
- text-align:center;box-shadow:4px 4px #182b36;
+/* A failed navigation leaves the current view usable; no loading dialog. */
+.go-mode-entry-error {
+ position:fixed;inset:auto 12px max(12px,env(safe-area-inset-bottom)) 12px;
+ max-width:32rem;margin-inline:auto;z-index:90;display:flex;flex-wrap:wrap;
+ align-items:center;justify-content:center;gap:8px 12px;padding:8px 12px;
+ background:#21313b;color:#fff0d6;border:1px solid #aebca4;font:500 14px/1.35 system-ui,sans-serif;
 }
-:root .game-native-dialog.mobile-mode-loading::backdrop{background:rgb(18 28 36 / .65)}
-:root .mobile-mode-loading p{margin:0;font:inherit;line-height:1.4}
+.go-mode-entry-error button {min-height:44px;color:inherit;background:transparent;border:0;text-decoration:underline}
+.go-departure .go-mode-entry-error {position:static;margin:8px 0 0;max-width:none;justify-content:flex-start}
+
+.departure-bootstrap-status {position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
 /* Prevent the double-tap delay on ordinary menu buttons, not game gestures,
    native sliders or the press-and-hold tap surface. Pinch zoom stays available. */
 @media (hover:none) and (pointer:coarse){

@@ -5,6 +5,7 @@ import { GAME_VERSION } from "./game-release";
 import { GAME_PRESENTATION } from "./release-presentation";
 import { retryOfflinePack, useOfflinePack } from "./offline-support";
 import { installSnapshot, installServerSnapshot, requestGameInstall, subscribeInstall } from "./game-install";
+import { ModeEntryError } from "./mode-entry";
 import { ExitGameButton } from "./game-settings-access";
 import { PixelLogo } from "./pixel-artwork";
 
@@ -16,6 +17,8 @@ const menuScenes: Partial<Record<string, { src: string; alt: string; width: numb
 type LaunchProps = {
   onPlay: () => void; onRun: () => void; onCoop: () => void; onSettings: () => void;
   progress?: { completed: number; started: boolean; best: number };
+  pending?: string;
+  error?: { retry: () => void; dismiss: () => void };
 };
 
 function RouteGlyph({ kind }: { kind: "play" | "run" | "coop" }) {
@@ -60,26 +63,26 @@ export function CampaignPlay({ started, completed, pending, loading, onClick }: 
   </button>;
 }
 
-export function GameLaunch({ onPlay, onRun, onCoop, onSettings, progress }: LaunchProps) {
+export function GameLaunch({ onPlay, onRun, onCoop, onSettings, progress, pending, error }: LaunchProps) {
   const [instructions, setInstructions] = useState(false);
   const { state, bytes, totalBytes } = useOfflinePack();
   const install = useSyncExternalStore(subscribeInstall, installSnapshot, installServerSnapshot);
   const standalone = process.env.NEXT_PUBLIC_BLUE_LAUNCHER !== "true";
   return <GoMenuLayout>
     <nav aria-label="Главное меню" className="departure-modes">
-      <CampaignPlay started={progress?.started} completed={progress?.completed} onClick={onPlay} />
-      <button type="button" className="departure-mode" onClick={onRun}>
+      <CampaignPlay started={progress?.started} completed={progress?.completed} onClick={onPlay} pending={pending === "play"} />
+      <button type="button" className="departure-mode" onClick={onRun} disabled={pending === "run"}>
         <RouteGlyph kind="run" />
         <span className="departure-mode-copy">
           <b>RUN</b>
-          <small>{progress && progress.best > 0 ? <>Рекорд: <span className="departure-distance">{Math.floor(progress.best)} м</span></> : "Забег на рекорд"}</small>
+          <small>{pending === "run" ? "Запускаем…" : progress && progress.best > 0 ? <>Рекорд: <span className="departure-distance">{Math.floor(progress.best)} м</span></> : "Забег на рекорд"}</small>
         </span>
       </button>
-      <button type="button" className="departure-mode" onClick={onCoop}>
+      <button type="button" className="departure-mode" onClick={onCoop} disabled={pending === "coop"}>
         <RouteGlyph kind="coop" />
         <span className="departure-mode-copy">
           <b>Играть вдвоём</b>
-          <small>По сети с другом</small>
+          <small>{pending === "coop" ? "Подключаем…" : "По сети с другом"}</small>
         </span>
       </button>
     </nav>
@@ -93,6 +96,7 @@ export function GameLaunch({ onPlay, onRun, onCoop, onSettings, progress }: Laun
       <ExitGameButton />
       {standalone && !install.installed && <button type="button" onClick={async () => setInstructions(await requestGameInstall() === "manual")}>Установить игру</button>}
     </div>
+    {error && <ModeEntryError retry={error.retry} dismiss={error.dismiss} />}
     {instructions && <p className="departure-record" role="status">Откройте меню браузера и выберите «На экран Домой» или «Установить приложение».</p>}
     {standalone && state === "downloading" && <progress aria-label="Загрузка офлайн-пакета" max={totalBytes || 1} value={bytes} />}
     {standalone && state === "error" && <button className="departure-retry" type="button" onClick={retryOfflinePack}>Повторить загрузку</button>}

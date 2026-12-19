@@ -3,18 +3,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=name=>readFileSync(new URL('../app/'+name,import.meta.url),'utf8');
 
-test('optional game modes are lazy and have their own loading boundaries',()=>{
- const game=source('knopik-go.tsx');
- const modes=['ArcadeLibrary','CasinoGame','MiniGamePanel','DrinkGamePanel','LimeGame','BrainrotGame','RunnerGame','PitbullGame','CoopLobby','AdventureGame','NeighborhoodGame'];
- for(const mode of modes){
-  assert.ok(game.includes('const '+mode+'=lazy(()=>import('),mode);
-  assert.match(game,new RegExp('<ModeBoundary onExit=\\{[^\\n]*?\\}><'+mode+'\\b'),mode);
- }
- assert.match(game,/function ModeLoading[\s\S]{0,300}hideFrameRate onDismiss=\{onExit\}/);
- assert.match(game,/getDerivedStateFromError\(\)/);
- assert.match(game,/fallback=\{<ModeLoading onExit=\{onExit\}\/>\}/);
- assert.match(game,/onClick=\{onExit\}>Выйти/);
- assert.match(game,/window\.location\.reload\(\)/);
+test('all eleven optional modes stay split, without a fullscreen loading fallback',()=>{
+ const game=source('knopik-go.tsx'),entry=source('mode-entry.tsx');
+ const names=['arcade-library','casino-game','mini-game-panel','drink-game-panel','lime-game','brainrot-game','runner-game','pitbull-game','coop-lobby','adventure-game','neighborhood-game'];
+ for(const name of names)assert.ok(game.includes(`defineMode(()=>import("./${name}")`),name);
+ assert.equal([...game.matchAll(/<ModeBoundary\b/g)].length,names.length);
+ assert.doesNotMatch(game+entry+source('mobile-runtime.css'), /mobile-mode-loading|Загружаем игру|<GameModal[^>]+Загрузка игры/);
+ assert.match(entry,/getDerivedStateFromError\(\)/);
+ assert.match(entry,/role="alert"/);
+ assert.doesNotMatch(entry,/<dialog|showModal|location\.reload/);
 });
 test('paused neighborhood rendering has a one second refresh budget',()=>{
  const game=source('neighborhood-game.tsx');

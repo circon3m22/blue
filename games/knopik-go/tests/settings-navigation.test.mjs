@@ -22,6 +22,6 @@ test("pause settings close without navigating away or replacing the current scen
  assert.match(src,/const navigateSettings=\(index:number\)=>\{\s*if\(inGameSettings\)return;/);
  assert.ok(src.includes("{launchStarted && !inGameSettings && <BottomNavigation"));
  assert.ok(src.includes('{!inGameSettings&&<ExitGameButton className="settings-action"/>'));
- assert.ok(src.includes("const closeSettings=()=>setSettingsOpen(false);"));
+ assert.match(src,/const closeSettings=\(\)=>\{cancelModeEntry\(\);setSettingsOpen\(false\);\};/);
  assert.ok(src.includes('label="Настройки" onDismiss={closeSettings}'));
 });
