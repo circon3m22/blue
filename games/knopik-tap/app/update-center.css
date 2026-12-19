@@ -145,7 +145,7 @@
   cursor: pointer;
 }
 .kn-release-notice button:focus-visible,
-.kn-release-dialog button:focus-visible { outline: 3px solid #9ac7ff; outline-offset: 2px; }
+.kn-release-dialog :is(button,.kn-release-history):focus-visible { outline: 3px solid #9ac7ff; outline-offset: 2px; }
 @keyframes kn-release-appear { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 390px) {
   .kn-release-notice { gap: 7px; padding: 14px 26px 14px 9px; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { ExitGameButton } from "./exit-game";
+import { useModalFocus } from "./modal-focus";
 
 import {
   useCallback,
@@ -356,6 +357,10 @@ function KnopikGame({
   const focusedHoldKey = useRef<string | null>(null);
   const activeHoldPointer = useRef<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
+  const settingsPanelRef = useRef<HTMLElement>(null);
+  const settingsCloseRef = useRef<HTMLButtonElement>(null);
+  useModalFocus(settingsOpen, settingsPanelRef, settingsCloseRef, settingsTriggerRef);
   const [adminOpen, setAdminOpen] = useState(false);
   const [releaseHistoryOpen, setReleaseHistoryOpen] = useState(false);
   const [casesOpen, setCasesOpen] = useState(false);
@@ -2903,7 +2908,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
     const desktop = window.matchMedia("(any-pointer: fine) and (any-hover: hover)");
     function press(event: globalThis.KeyboardEvent) {
       if (!desktop.matches || event.defaultPrevented || event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey || holdingRef.current) return;
-      if (event.target instanceof Element && event.target.closest("button,a,input,select,textarea,[contenteditable]")) return;
+      if (event.target instanceof Element && event.target.closest("button,a,input,select,textarea,[contenteditable],[role=dialog][aria-modal=true]")) return;
       event.preventDefault();
       if (riskPhaseRef.current === "selecting") startRiskSpin();
       else if (riskPhaseRef.current === "normal") {
@@ -3074,6 +3079,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
         )}
         <div className="top-bar">
           <button
+              ref={settingsTriggerRef}
               className="account-identity"
               type="button"
               aria-label={account.isAdmin ? "Открыть админ-панель" : "Открыть аккаунт и настройки"}
@@ -3906,12 +3912,12 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
             if (event.target === event.currentTarget) closeSettings();
           }}
         >
-          <section className="sheet settings-sheet player-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <section ref={settingsPanelRef} tabIndex={-1} className="sheet settings-sheet player-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
             <div className="admin-panel-heading player-settings-heading">
               <div>
                 <h2 id="settings-title">Настройки</h2>
               </div>
-              <button className="admin-close-button" type="button" onClick={closeSettings} aria-label="Закрыть настройки">×</button>
+              <button ref={settingsCloseRef} className="admin-close-button" type="button" onClick={closeSettings} aria-label="Закрыть настройки">×</button>
             </div>
 
             <p className="settings-section-title">Аккаунт</p>
@@ -4207,6 +4213,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
           !caseSequence && miniGame === null && riskPhase === "normal"
         }
         historyOpen={releaseHistoryOpen}
+        focusFallbackRef={settingsTriggerRef}
         onCloseHistory={closeReleaseHistory}
       />
 

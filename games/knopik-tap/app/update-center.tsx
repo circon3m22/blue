@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { useModalFocus } from "./modal-focus";
 import { GAME_VERSION, RELEASES, releaseSeenKey, releasesSince } from "./release-notes.js";
 
 type UpdateCenterProps = {
@@ -10,6 +11,7 @@ type UpdateCenterProps = {
   canShowAnnouncement: boolean;
   historyOpen: boolean;
   onCloseHistory: () => void;
+  focusFallbackRef: RefObject<HTMLButtonElement | null>;
 };
 
 export function UpdateCenter({
@@ -18,11 +20,14 @@ export function UpdateCenter({
   canShowAnnouncement,
   historyOpen,
   onCloseHistory,
+  focusFallbackRef,
 }: UpdateCenterProps) {
   const [unread, setUnread] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const isDialogOpen = historyOpen || detailsOpen;
+  useModalFocus(isDialogOpen, panelRef, closeButtonRef, focusFallbackRef);
 
   useEffect(() => {
     let previous: string | null = null;
@@ -77,7 +82,6 @@ export function UpdateCenter({
 
   useEffect(() => {
     if (!isDialogOpen) return;
-    closeButtonRef.current?.focus();
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setDetailsOpen(false);
@@ -109,7 +113,7 @@ export function UpdateCenter({
             if (event.target === event.currentTarget) closeDialog();
           }}
         >
-          <section className="kn-release-dialog" role="dialog" aria-modal="true" aria-labelledby="kn-release-title">
+          <section ref={panelRef} tabIndex={-1} className="kn-release-dialog" role="dialog" aria-modal="true" aria-labelledby="kn-release-title">
             <header className="kn-release-header">
               <div>
                 <span className="kn-release-overline">KNOPIK TAP · ОБНОВЛЕНИЯ</span>
@@ -118,7 +122,7 @@ export function UpdateCenter({
               </div>
               <button ref={closeButtonRef} className="kn-release-close" type="button" onClick={closeDialog} aria-label="Закрыть журнал обновлений">×</button>
             </header>
-            <div className="kn-release-history">
+            <div className="kn-release-history" tabIndex={0} role="region" aria-label="Список обновлений">
               {RELEASES.map((release, index) => (
                 <article className="kn-release-entry" key={release.version}>
                   <div className="kn-release-entry-header">

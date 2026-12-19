@@ -16,6 +16,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding-top: calc(env(safe-area-inset-top) + 74px);
   border: 0;
   border-radius: 0;
   padding:
@@ -37,7 +38,11 @@
 }
 
 .player-settings-sheet .player-settings-heading {
-  position: relative;
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 3;
+  background: #f0f5fa;
+  box-shadow: 0 calc(-22px - env(safe-area-inset-top)) 0 #f0f5fa;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -64,10 +69,10 @@
 
 .player-settings-sheet .player-settings-heading .admin-close-button {
   display: grid;
-  width: 42px;
-  height: 42px;
-  min-height: 42px;
-  flex: 0 0 42px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
   place-items: center;
   border: 0;
   border-radius: 13px;
