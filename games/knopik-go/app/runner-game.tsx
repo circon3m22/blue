@@ -15,7 +15,7 @@ import { RunnerEngine, type RunnerAction, type RunnerOptions, type RunnerPhase, 
 import { RunnerRenderer, RUNNER_ZONES } from "./runner-renderer";
 import { RunnerCanvasRenderer, RUNNER_CANVAS_CONTEXT } from "./runner-canvas";
 import { RunnerGpuRenderer } from "./runner-gpu";
-import { RunnerFrameBudget, type RunnerGraphicsMode } from "./runner-frame-budget";
+import { RunnerFrameClock, type RunnerGraphicsMode } from "./runner-frame-budget";
 import type {FpsLimit} from "./render-preferences";
 import { runnerFrameRateActive, runnerFramePainted } from "./frame-rate";
 import { RunnerBuffIcon } from "./runner-buff-artwork";
@@ -125,7 +125,7 @@ export function RunnerGame(props: Props) {
     let sceneElement = canvasRenderer ? canvasRenderer.canvas : svg;
     let observer:ResizeObserver|null=null;
     const paintEngine=(engine:RunnerEngine) => {
-      const ratio=budget.pixelRatio(window.devicePixelRatio||1,propsRef.current.graphics);
+      const ratio=clock.pixelRatio(window.devicePixelRatio||1,propsRef.current.graphics);
       if(!(renderer instanceof RunnerGpuRenderer))return canvasRenderer ? canvasRenderer.render(engine,ratio) : renderer.render(engine);
       try { if(renderer.render(engine,ratio)!==false)return; } catch { /* Try the next presentation backend. */ }
       // Keep the game and coin ledger. A stalled GPU must not leave the start
@@ -149,8 +149,8 @@ export function RunnerGame(props: Props) {
       }
       observer?.unobserve(previousScene);observer?.observe(sceneElement);
     };
-    let frame: number | null = null, previous = 0, accumulator = 0, hudTime = 0;
-    const budget = new RunnerFrameBudget();
+    let frame: number | null = null, hudTime = 0;
+    const clock = new RunnerFrameClock();
     const interpolation=new RunnerInterpolation();
     const hud = () => {
       updateHud(coinRef.current, runnerNumber.format(engine.coins));
@@ -172,26 +172,27 @@ export function RunnerGame(props: Props) {
       hideBuff(drinkIconRef.current,drinkSeconds<=0);
       updateHud(drinkTimerRef.current, `${drinkSeconds}с`);
     };
+    const stepFrame = (seconds: number) => {
+      if(propsRef.current.fpsLimit===120)interpolation.capture(engine);
+      engine.update(seconds);
+    };
     const tick = (now: number) => {
-      if (!previous) previous = now;
-      accumulator += Math.min(.1, (now - previous) / 1000);
-      previous = now;
-      let advanced = false;
-      const interpolate=propsRef.current.fpsLimit===120;
+      const cap=propsRef.current.fpsLimit??60,interpolate=cap===120;
       if(!interpolate)interpolation.reset();
-      while (accumulator >= 1 / 60) { if(interpolate)interpolation.capture(engine);engine.update(1 / 60); accumulator -= 1 / 60; advanced = true; }
-      // Draw each completed physics frame. A millisecond gate drifted to 48fps
-      // on 144Hz screens and could skip the final frame when a phase changed.
-      if ((advanced||propsRef.current.fpsLimit===120) && (budget.due(now,propsRef.current.fpsLimit??60) || !["intro", "running", "caught"].includes(engine.phase))) {
-        const began = performance.now(); paintEngine(propsRef.current.fpsLimit===120?interpolation.view(engine,accumulator*60):engine);
+      const fraction=clock.advance(now,stepFrame);
+      const active=isAnimatedPhase(engine.phase);
+      // The display owns its slots; physics may take zero, one or several steps.
+      if (clock.due(now,cap,active)) {
+        const began = performance.now(); paintEngine(interpolate&&active?interpolation.view(engine,fraction):engine);
         runnerFramePainted(now,performance.now()-began);
       }
       if (now - hudTime > 100) { hud(); hudTime = now; }
-      if (["intro", "running", "caught"].includes(engine.phase)) frame = requestAnimationFrame(tick);
+      if (active) frame = requestAnimationFrame(tick);
       else frame = null;
     };
+    const isAnimatedPhase=(value:RunnerPhase)=>value==="intro"||value==="running"||value==="caught";
     const frameRateOwner=Symbol('runner');
-    const schedule = () => { runnerFrameRateActive(true,frameRateOwner); if (frame === null) { previous = 0; accumulator = 0; budget.reset();interpolation.reset(); frame = requestAnimationFrame(tick); } };
+    const schedule = () => { runnerFrameRateActive(true,frameRateOwner); if (frame === null) { clock.reset();interpolation.reset(); frame = requestAnimationFrame(tick); } };
     const events: RunnerEvents = {
       phase: next => {
         gestureRef.current = null;
@@ -199,7 +200,7 @@ export function RunnerGame(props: Props) {
         setPhase(next);
         propsRef.current.getSound().setRunnerMusicPhase(next);
         if (next === "intro") { setResult(null); hud(); }
-        if (["intro", "running", "caught"].includes(next)) schedule();
+        if (isAnimatedPhase(next)) schedule();
         else { runnerFrameRateActive(false,frameRateOwner); if (frame !== null) { cancelAnimationFrame(frame); frame = null; } }
       },
       coins: amount => propsRef.current.onCollect(amount),

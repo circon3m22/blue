@@ -18,3 +18,26 @@ export class RunnerFrameBudget {
   due(now: number,cap:FpsLimit=60) { return this.limiter.due(now,cap); }
   reset() { this.limiter.reset(); }
 }
+
+// Free the paint limiter from the fixed-step simulation. Working in milliseconds
+// also avoids converting every display interval to seconds before accumulating.
+const STEP=1000/60, TOLERANCE=1e-6;
+export class RunnerFrameClock {
+  private previous: number | null = null;
+  private debt=0;
+  private budget=new RunnerFrameBudget();
+
+  advance(now:number,step:(seconds:number)=>void){
+    if(!Number.isFinite(now)||(this.previous!==null&&now<this.previous))return this.debt/STEP;
+    if(this.previous!==null)this.debt+=Math.min(100,now-this.previous);
+    this.previous=now;
+    while(this.debt+TOLERANCE>=STEP){
+      this.debt=Math.max(0,this.debt-STEP);
+      step(1/60);
+    }
+    return this.debt/STEP;
+  }
+  pixelRatio(native:number,mode?:RunnerGraphicsMode){return this.budget.pixelRatio(native,mode);}
+  due(now:number,cap:FpsLimit,active:boolean){return !active||this.budget.due(now,cap);}
+  reset(){this.previous=null;this.debt=0;this.budget.reset();}
+}
