@@ -7,11 +7,24 @@
 .tap-exit:hover,.tap-panel-close:hover { background:#7d94ae24; }
 .tap-exit:focus-visible,.tap-panel-close:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 .tap-panel-close { color:var(--ui-ink); }
-.shop-sheet .shop-hero-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.shop-sheet .shop-hero-row {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;
+  grid-template-areas:"heading wallet close"; align-items:center; gap:8px;
+}
+.shop-sheet .shop-hero-row .sheet-heading { grid-area:heading; min-width:0; margin:0; }
+.shop-sheet .shop-hero-row .shop-wallet {
+  grid-area:wallet; position:static; z-index:auto; margin:0; min-width:0; max-width:100%;
+}
+.shop-sheet .shop-hero-row .shop-wallet > span:first-child { min-width:0; overflow-wrap:anywhere; }
+.shop-sheet .shop-hero-row .tap-panel-close { grid-area:close; min-width:44px; min-height:44px; }
 @media (max-width:550px) {
   .top-bar:has(.tap-exit) .status-cluster { display:none; }
   .tap-exit { min-height:38px; }
-  .shop-sheet .shop-hero-row .shop-wallet { margin:0 0 8px; }
+  .shop-sheet .shop-hero-row {
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"heading close" "wallet wallet";
+  }
+  .shop-sheet .shop-hero-row .shop-wallet { justify-self:start; }
 }
 @media (min-width:800px) and (any-pointer:fine) and (any-hover:hover) {
   .game-shell { width:100%; min-height:540px; overflow:auto; padding:22px clamp(24px,5vw,85px); }
