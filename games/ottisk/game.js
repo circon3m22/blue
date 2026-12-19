@@ -102,7 +102,13 @@ function reset(){
   playUI?.showInk(drop.ink);playUI?.showStatus('');
 }
 function size(){
-  width=innerWidth;height=innerHeight;
+  const nextWidth=innerWidth,nextHeight=innerHeight;
+  // A mobile rotation replaces the coordinate space without necessarily
+  // cancelling captured touches. Don't steer or spend ink from old contacts.
+  const touch=playUI?.touch();
+  if(width>0&&height>0&&(width<height)!==(nextWidth<nextHeight)&&
+    (mobileView.matches||touchSteering||touch?.active||touch?.pouring))clearInput();
+  width=nextWidth;height=nextHeight;
   const limit=mobileView.matches?1_050_000:3_000_000;
   dpr=Math.min(devicePixelRatio||1,mobileView.matches?1.5:2,Math.sqrt(limit/Math.max(1,width*height)));
   canvas.width=Math.max(1,Math.round(width*dpr));canvas.height=Math.max(1,Math.round(height*dpr));
