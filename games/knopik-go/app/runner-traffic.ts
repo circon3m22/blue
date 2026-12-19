@@ -1,4 +1,4 @@
-import { setRunnerAttribute } from "./runner-svg.ts";
+import { setRunnerAttribute, setRunnerPolygons } from "./runner-svg.ts";
 import type { RunnerObject } from "./runner-engine";
 import type { WorldProject } from "./runner-architecture";
 
@@ -92,12 +92,21 @@ export class RunnerTraffic {
     };
     // Ballast and rails continue beyond the road through the reserved city gap.
     face([[-1200,-8,0],[1200,-8,0],[1200,8,0],[-1200,8,0]],"#8c8580");
-    let sleepers = "";
-    for (let x=-1200;x<=1200;x+=38) sleepers += polygon([[x-5,-6,1],[x+5,-6,1],[x+5,6,1],[x-5,6,1]].map(([xx,d,h])=>project(xx,z+d,h,0)));
-    setRunnerAttribute(mesh.paths[index], "d",sleepers); setRunnerAttribute(mesh.paths[index], "fill","#796956"); setRunnerAttribute(mesh.paths[index++], "visibility","visible");
+    const sleepers: {x:number;y:number}[][] = [];
+    for (let x=-1200;x<=1200;x+=38) sleepers.push([[x-5,-6,1],[x+5,-6,1],[x+5,6,1],[x-5,6,1]].map(([xx,d,h])=>project(xx,z+d,h,0)));
+    setRunnerPolygons(mesh.paths[index],sleepers); setRunnerAttribute(mesh.paths[index], "fill","#796956"); setRunnerAttribute(mesh.paths[index++], "visibility","visible");
+    face([[-139,-6.5,1.4],[139,-6.5,1.4],[139,6.5,1.4],[-139,6.5,1.4]],"#626d73");
     for (const d of [-4,4]) face([[-1200,d,3],[1200,d,3],[1200,d+.65,3],[-1200,d+.65,3]],"#c3c9c8");
+    // Tread plates and the line-side installation are dimensional but never obstacles.
+    const marks: {x:number;y:number}[][] = [];
+    for(let x=-128;x<=128;x+=32)for(const d of [-10.2,9.3]) marks.push([[x,d,.8],[x+16,d,.8],[x+16,d+.8,.8],[x,d+.8,.8]].map(([xx,dz,h])=>project(xx,z+dz,h,0)));
+    setRunnerPolygons(mesh.paths[index],marks);
+    setRunnerAttribute(mesh.paths[index],"fill","#c4ac7d");setRunnerAttribute(mesh.paths[index++],"visibility","visible");
+    face([[-219,2,0],[-187,2,0],[-187,2,35],[-219,2,35]],"#405661");
+    face([[-216,1.8,28],[-189,1.8,28],[-189,1.8,33],[-216,1.8,33]],"#9eb1a2");
     for (const x of [-170,170]) {
-      face([[x-3,-2,0],[x+3,-2,0],[x+3,-2,102],[x-3,-2,102]],"#463b46");
+      face([[x-6,-2,0],[x+6,-2,0],[x+6,-2,12],[x+3,-2,12],[x+3,-2,109],[x-3,-2,109],[x-3,-2,12],[x-6,-2,12]],"#40545d");
+      face([[x-16,-2,80],[x+16,-2,80],[x+16,-2,101],[x+12,-2,101],[x+12,-2,106],[x-12,-2,106],[x-12,-2,101],[x-16,-2,101]],"#403947");
       face([[x-15,-2,81],[x+15,-2,81],[x+15,-2,100],[x-15,-2,100]],"#eed8a2");
       face([[x-12,-2.1,86],[x-4,-2.1,86],[x-4,-2.1,95],[x-12,-2.1,95]],z > 28 && z < 110 ? "#e56d60" : "#6d8b67");
       face([[x+4,-2.1,86],[x+12,-2.1,86],[x+12,-2.1,95],[x+4,-2.1,95]],z > 28 && z < 110 ? "#e56d60" : "#6d8b67");

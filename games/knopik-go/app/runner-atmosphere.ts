@@ -26,3 +26,14 @@ export function runnerAtmosphere(elapsed: number, seed = 0, alwaysNight = false)
   return {...clock,sky:runnerMixColor(skies[clock.phase],skies[next],blend),cloud:runnerMixColor(clouds[clock.phase],clouds[next],blend)};
 }
 export function runnerLitColor(color: string, illumination: number) { return runnerMixColor(color, "#26334b", Math.max(0, 1 - illumination) * .78); }
+
+// The harbour's air is cooler over water, with a warmer line at dusk. Keep it
+// entirely presentation-only: the same phase clock controls rain and gameplay.
+export function runnerHarborAir(phase:number,blend:number) {
+  const match=(colors:readonly string[])=>runnerMixColor(colors[phase],colors[(phase+1)%6],blend);
+  return {
+    sky:match(["#9d7876","#1d293b","#9faeb0","#88a7b2","#3e4b5c","#627887"]),
+    cloud:match(["#dec0a0","#536476","#d5d9c9","#bfcfce","#687987","#9cafb9"]),
+    haze:match(["#deac80","#5e7688","#d7c8ac","#b6c8c4","#738493","#9eaaa9"])
+  };
+}

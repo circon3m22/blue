@@ -6,6 +6,7 @@ import {planProgressClaims,progressReward} from '../app/progress-engine.ts';
 import {RunnerEngine} from '../app/runner-engine.ts';
 import {RUNNER_ZONES,runnerUpcomingDistrict,runnerDistrictRoute} from '../app/runner-districts.ts';
 import {runnerJumpObstacle,runnerRollObstacle} from '../app/runner-surfaces.ts';
+import {runnerHasSplitGate} from '../app/runner-setpieces.ts';
 import {dungeonGame} from './helpers/dungeon-fixtures.mjs';
 test('new campaign has ten different authored objective routes and keeps old progress and Abyss access',()=>{
  assert.equal(ADVENTURE_LEVELS.length,35);assert.equal(DUNGEON_ZONES.length,7);assert.equal(WEAPON_ORDER.length,8);
@@ -38,7 +39,8 @@ test('collect all reserves combined capacity, leaves full stacks unclaimed and n
  assert.ok(plan.blocked.length>0);assert.ok(plan.levels.some(n=>progressReward(n).type==='coins'));
  const repeat=planProgressClaims(35,[2,4,...plan.levels],counts);assert.deepEqual(repeat.levels,[]);assert.deepEqual(repeat.blocked,plan.blocked);
 });
-test('three new Run districts have dedicated scenery, unique hazards and a safe lane or feasible common action',()=>{
+test('three Hunter districts have dedicated scenery and a safe lane or a feasible action in each lane',()=>{
+ let splitGates=0;
  assert.equal(RUNNER_ZONES.length,13);assert.equal(new Set(runnerDistrictRoute(543)).size,13);
  const hazards=new Set(['fallen-log','snag-arch','rockfall','stone-arch','timber-stack','saw-beam']);
  for(let district=10;district<=12;district++){
@@ -47,10 +49,23 @@ test('three new Run districts have dedicated scenery, unique hazards and a safe 
    const start=district*420;Object.assign(e,{objects:[],seed:0,distance:start,randomState:seed,nextId:0,nextRow:start+32,nextScenery:start+9,nextCrossing:start+170,rowIndex:0,sceneryIndex:0,lastRowEnd:start+12,lastMandatory:-10,safeLane:0});e.generateAhead();
    const local=e.objects.filter(o=>o.district===district);for(const o of local){seen.add(o.kind);assert.ok([o.x,o.z,o.height,o.depth].every(Number.isFinite));}
    assert.ok(!local.some(o=>['building','city-block','car','truck'].includes(o.kind)));
-   for(const o of local.filter(o=>hazards.has(o.kind))){if(runnerJumpObstacle(o.kind))assert.ok(o.height+4<485**2/(2*1280));const row=local.filter(n=>hazards.has(n.kind)&&Math.abs(n.z-o.z)<Math.max(n.depth/2,1.1));if(new Set(row.map(n=>n.x)).size===3)assert.ok(row.every(n=>n.kind===row[0].kind)&&(runnerJumpObstacle(o.kind)||runnerRollObstacle(o.kind)));}
+   for(const o of local.filter(o=>hazards.has(o.kind))){
+    if(runnerJumpObstacle(o.kind))assert.ok(o.height+4<485**2/(2*1280));
+    const row=local.filter(n=>hazards.has(n.kind)&&Math.abs(n.z-o.z)<Math.max(n.depth/2,1.1));
+    if(new Set(row.map(n=>n.x)).size===3){
+     assert.equal(row.length,3);
+     assert.ok(row.every(n=>n.z===o.z&&(runnerJumpObstacle(n.kind)||runnerRollObstacle(n.kind))));
+     if(row.some(n=>n.kind!==o.kind)){
+      assert.ok(runnerHasSplitGate(o.z));
+      assert.ok([1,2].includes(row.filter(n=>runnerJumpObstacle(n.kind)).length));
+      splitGates++;
+     }
+    }
+   }
   }
   assert.ok(seen.has(district===11?'cliff':'pine'));assert.ok(seen.has(district===10?'snag-arch':district===11?'stone-arch':'saw-beam'));
  }
+ assert.ok(splitGates>0);
  const next=runnerUpcomingDistrict(417,0);assert.equal(next.meters,3);assert.equal(next.district,1);
 });
 test('rifle penetrates distinct targets once and bolt interrupts a surviving enemy',()=>{

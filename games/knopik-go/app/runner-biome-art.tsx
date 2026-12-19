@@ -1,6 +1,9 @@
+import { RunnerNaturalSprites } from "./runner-natural-art";
+
 export function RunnerBiomeSprites({ prefix }: { prefix: string }) { return <>
+  <RunnerNaturalSprites prefix={prefix}/>
   {(["park","cherry"] as const).flatMap(kind=>[0,1,2].map(variant=><g key={`${kind}-grove-${variant}`} id={`${prefix}-${kind}-grove-${variant}`}>
-    {[-186,0,186].map((x,i)=><use key={x} href={`#${prefix}-${kind}-tree-${(i+variant)%3}`} transform={`translate(${x} ${i===1?-12:0}) scale(${i===1?1.09:.96})`} />)}
+    {[-178,-22,157].map((x,i)=><use key={x} href={`#${prefix}-${kind}-tree-${(i+variant)%3}`} transform={`translate(${x+(variant-1)*(i%2?34:-18)} ${[4,-14,0][(i+variant)%3]}) scale(${[.73,1.12,.91][(i+variant)%3]})`} />)}
   </g>))}
   <g id={`${prefix}-office-light`}>
     <path d="M-5-184H5V0H-5Zm-28-188h56v8h-56Z" fill="#344c60" /><path d="M-2-179h3V-4h-3ZM-25-185h20v3h-20Zm30 0h20v3H5Z" fill="#b7dee2" />
@@ -25,13 +28,27 @@ export function RunnerBiomeSprites({ prefix }: { prefix: string }) { return <>
     <path d="M-22-281h44v6h-44Zm5 12h34v5h-34Z" fill="#376b7e" />
   </g>
   {[0,1,2].map(variant=><g key={`cherry-${variant}`} id={`${prefix}-cherry-tree-${variant}`}>
-    <path d="M-10-185h20V0h-20Zm-21 35h19v11h-19Zm35-18h21v11H4Z" fill="#71504e" /><path d="M-7-169h4V-6h-4Zm10 13h17v4H3Z" fill="#b48475" />
-    <path d="M-30-272h60v12h28v16h19v23h13v47H76v23H51v15H-51v-15h-25v-23h-14v-47h13v-23h19v-16h28Z" fill={variant===1?'#bd7e9b':'#c48c9f'} />
-    <path d="M-24-259h50v13h29v18h16v27H49v18H18v12H-28v-17h-36v-33h19v-23h21Z" fill="#edb9ba" />
-    <path d="M-19-251h21v7h-21Zm29 19h28v8H10Zm-55 20h19v7h-19Zm13 22h16v8h-16Zm47 13h19v6H15Zm39-23h13v6H54Z" fill="#ffe0cb" />
-    <path d="M-44-235h3v8h-3Zm33-20h3v7h-3Zm52 51h3v7h-3Z" fill="#cf7796" />
+    <path d="M-50-2h101v5H-50Z" fill="#5b776659" />
+    <path d="M-13 0v-48h2v-37h-4v-41h-10v-16h-11v-23h12v14h17v24h8v-45h9v16h16v-24h13v30h-9v12H12v53H6v45h8V0Z" fill="#6d514f" />
+    <path d="M-9-5v-55h4v-48h6v61h-4v42Zm-9-130h8v24h-5v-16h-3Zm37-17h11v5H19Z" fill="#ae7f73" />
+    <path d={[
+      'M-87-183v-31h12v-19h24v-15h20v-19H7v9h24v-12h29v11h21v19h19v36h-12v20H66v21H39v9H12v-10h-23v14h-36v-11h-25v-22Z',
+      'M-94-190v-29h19v-19h25v-21h27v8h22v-25h42v8h21v19h24v17h14v43H83v17H56v16H18v-14H-9v11h-42v-11h-25v-20Z',
+      'M-94-190v-38h13v-17h29v-8h30v-10h42v9h26v-14h28v12h17v18h12v30H89v20H72v16H53v17H20v-9H-9v14h-32v-14h-26v-13h-14v-13Z',
+    ][variant]} fill={['#be7c92','#b67999','#ca8f9b'][variant]} />
+    <path d="M-80-211h20v-17h33v-16H6v7h18v-16h34v10h24v22H61v19H29v-9H10v22h-23v16h-37v-10h-27v-13h-15Z" fill={variant===1?'#e1a8b8':'#eab3b4'} />
+    <path d="M-66-212h15v-7h23v-13h21v8h20v-9h18v-12h28v6h18v12H59v9H33v-7H18v15H-2v11h-37v-6h-27Zm74 16h31v-9h23v-8h14v16H63v14H42v-8H8Zm-57 14h22v8h-22Z" fill="#f2c8bc" />
+    <path d="M-52-219h11v4h-11Zm26-14h15v5h-15Zm24 13H9v4H-2Zm34-18h12v5H32Zm25 10h12v5H57Zm9 27h10v4H66Zm-32 19h8v5h-8Zm-57-10h13v5h-13Zm-51 8h9v4h-9Z" fill="#ffe3c8" />
+    <path d="M-65-139h3v7h-3Zm107 12h4v6h-4Zm18 20h4v4h-4Zm-92-9h3v6h-3Zm83 92h5v3h-5Zm-80 17h8v3h-8Z" fill="#e6aab0" />
   </g>)}
-  <g id={`${prefix}-pond-reeds`}><path d="M-25 0h50v3h-50Z" fill="#285f7088" /><path d="M-12-56h3V0h-3Zm10-17h3V0h-3Zm12 23h3V0h-3Zm-31 32h4v18h-4Zm38-5h4v23h-4Z" fill="#65805b" /><path d="M-15-61h9v14h-9Zm10-19h9v17h-9Zm12 23h9v16H7Z" fill="#aa805c" /></g>
+  <g id={`${prefix}-pond-reeds`}>
+    <path d="M-33-2h65v4h-65Z" fill="#3e6e7466" />
+    <path d="M-4 0v-71h3V0Zm13 0v-51h3V0ZM-18 0v-52h3V0ZM23 0v-37h2V0ZM-27 0v-25h3V0Z" fill="#657e60" />
+    <path d="M-21-59h8v17h-8Zm14-18h9v20h-9Zm13 20h9v16H6Zm15 16h7v11h-7Z" fill="#98765e" />
+    <path d="M-19-58h3v10h-3Zm14-17h3v14h-3Zm13 20h3v11H8Z" fill="#c79b75" />
+    <path d="M-12 0v-15h-9v-12h-8v-9h7v8h6v11h4v-23h4V0Zm17 0v-13h7v-15h6v-8h5v13h-5v15h-7v8Zm15 0v-9h7v-14h5v23Z" fill="#91a06a" />
+    <path d="M-37 3h23v2h-23Zm44 1h32v2H7Z" fill="#bfceae" />
+  </g>
   {[0,1,2].map(variant=><g key={`office-arch-${variant}`} id={`${prefix}-office-arch-${variant}`}>
     <path d="M-36-103h8V0h-8Zm64 0h8V0h-8ZM-43-103h86v12h-86Zm5 22h76v19h-76Z" fill={variant===1?'#657a8c':'#798c92'} />
     <path d="M-31-97h3V-4h-3Zm62 0h3V-4h-3ZM-39-98h78v3h-78Zm4 22h70v3h-70Z" fill="#c6d8d0" />
@@ -65,10 +82,18 @@ export function RunnerBiomeSprites({ prefix }: { prefix: string }) { return <>
     {[-20,0,20].map(x => <g key={x}><path d={`M${x-6}-52h12v12h-12Z`} fill={variant ? '#e3d0ab' : '#718d5b'} /><path d={`M${x-4}-73h8v21h-8Z`} fill="#d1694e" /><path d={`M${x-2}-70h4v10h-4Z`} fill="#f3c776" /></g>)}
   </g>)}
   {[0,1,2].map(variant => <g key={`park-tree-${variant}`} id={`${prefix}-park-tree-${variant}`}>
-    <path d="M-9-161H9V0H-9Zm-20 69h14v9h-14Zm34-26h17v9H5Z" fill="#775843" /><path d="M-7-142h4V-7h-4Zm-9 53h13v4h-13Z" fill="#b58b58" />
-    <path d={variant===1 ? 'M-12-276h24v16h13v22h13v20h13v20h14v21h-14v22h20v21h-21v17H-50v-17h-21v-21h20v-22h-14v-21h14v-20h13v-20h13v-22h13Z' : variant===2 ? 'M-48-245h96v13h23v28h17v50H72v25H45v11H-45v-11h-27v-25h-16v-50h17v-28h23Z' : 'M-27-265h54v12h28v20h17v36h12v44H68v25H38v14H-38v-14h-30v-25h-16v-44h12v-36h17v-20h28Z'} fill={variant===1?'#345b52':'#3e704f'} />
-    <path d="M-20-243h41v12h23v18h14v31H25v10H-8v-13h-40v-31h16v-16h12Z" fill="#6b9b61" /><path d="M-14-232h26v6h-26Zm-27 30h14v7h-14Zm38 18h22v8H-3Zm44 26h12v6H41Z" fill="#a6bd70" />
-    {variant===2&&<path d="M-29-211h7v8h-7Zm45 16h8v7h-8Zm-2 42h7v7h-7Z" fill="#d99b68" />}
+    <path d="M-56-2H53v5H-56Z" fill="#4d684459" />
+    <path d="M-13 1v-83h-4v-40h-10v-18h-14v-21h12v16h13v17h9v-45H7v52h6v-21h13v-18h11v27H26v20H14v60H8v54Z" fill="#705847" />
+    <path d="M-9-5v-70h6v-41h5v54h-4v57Zm-13-129h5v7h-5Zm43-16h8v5h-8Z" fill="#aa895c" />
+    <path d={[
+      'M-92-181v-42h14v-20h20v-14h23v-12h41v10h28v-10h23v13h20v19h16v22h9v39H86v22H62v17H37v9H1v-10h-32v10h-26v-14h-18v-20Z',
+      'M-83-169v-23h15v-20h12v-20h15v-20h19v-20h33v12h22v22h15v16h18v18h14v19h14v26H78v20H55v21H26v-9H1v10h-38v-11h-22v-16h-15v-25Z',
+      'M-95-181v-33h17v-18h20v-16h32v-13h31v12h26v-11h27v12h25v17h20v32H90v25H74v19H53v17H22v-8H-4v10h-31v-10h-32v-16h-17v-19Z',
+    ][variant]} fill={['#467250','#395f53','#537957'][variant]} />
+    <path d="M-78-214h17v-17h31v-17h28v10h27v-12h32v13h19v21H59v22H36v14h-31v-9h-29v18h-33v-13h-21Z" fill={['#6f9662','#5a855e','#799a65'][variant]} />
+    <path d="M-61-216h14v-10h25v-13h17v8h24v-10h24v12h18v17H35v14H11v-8h-30v9h-28v-10h-14Zm31 21h25v7h-25Z" fill="#99b274" />
+    <path d="M-58-243h14v5h-14Zm26 50h14v5h-14Zm35-39h16v5H3Zm33 21h11v5H36Zm-82 40h20v6h-20Zm15 19h16v4h-16Zm53-12h22v5H22Zm31-22h13v5H53Zm12 39h9v4h-9Z" fill="#aac17e" />
+    {variant===2&&<path d="M-29-211h7v8h-7Zm45 16h8v7h-8Zm-2 42h7v7h-7Zm46-74h5v6h-5Z" fill="#d5a26f" />}
   </g>)}
   {[0,1,2].map(variant => <g key={`park-arch-${variant}`} id={`${prefix}-park-arch-${variant}`}>
     <path d="M-36-104h8V0h-8Zm64 0h8V0h-8Z" fill="#786448" /><path d="M-43-105h86v13h-86Zm5 20h76v22h-76Z" fill="#57754a" />

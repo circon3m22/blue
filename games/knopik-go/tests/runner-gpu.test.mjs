@@ -167,3 +167,12 @@ test('cached strokes and clips invalidate when a pooled facade moves or changes 
  rect.setAttribute('x','60');p.setAttribute('stroke-width','8');const after=Float32Array.from(compiler.prepare(2).vertices);assert.notDeepEqual(after,before);assert.ok(after.every(Number.isFinite));
  rect.setAttribute('x','30');p.setAttribute('stroke-width','2');assert.deepEqual(compiler.prepare(2).vertices,before);compiler.dispose();
 });
+
+
+test('GPU root fitting honors the negative desktop viewBox origin',()=>{
+ const doc=new RunnerSceneDocument(()=>({x:0,y:0,width:1440,height:900})),root=doc.createElementNS('','svg');
+ root.setAttribute('viewBox','-300 -5 960 600');node(root,'rect',{x:179,y:295,width:2,height:2,fill:'#fff'});
+ const compiler=new RunnerGpuScene(root,unusedSurface,()=>{}),f=compiler.prepare(1);
+ const vertices=Array.from(f.vertices),x=vertices.filter((_,i)=>i%8===0),y=vertices.filter((_,i)=>i%8===1);
+ assert.equal(f.commands.length,1);assert.equal(Math.min(...x),718.5);assert.equal(Math.max(...x),721.5);assert.equal(Math.min(...y),450);assert.equal(Math.max(...y),453);compiler.dispose();
+});

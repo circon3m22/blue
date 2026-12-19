@@ -1,3 +1,4 @@
+import { RunnerHorizonArt } from "./runner-horizon-art";
 import {BootsArt} from "./clothing-art";
 import {HunterRunnerSprites} from "./hunter-runner-art";
 import {HunterClothingArt,HUNTER_CLOTHING} from "./hunter-clothing";
@@ -9,6 +10,7 @@ import { RunnerBiomeSprites } from "./runner-biome-art";
 import { MarketCargo, SahurBack } from "./runner-characters";
 import { StreetStartBack, StreetStartFront } from "./runner-street-start";
 import { RunnerCitySprites } from "./runner-city-art";
+import { RunnerInfrastructureSprites } from "./runner-infrastructure-art";
 
 // Bump when changing the scene tree: the renderer reparents pooled SVG nodes.
 // Remount the SVG island during Fast Refresh instead of reconciling moved children.
@@ -97,6 +99,7 @@ export const RunnerScene = memo(function RunnerScene({ sceneRef, prefix }: { sce
   return <svg ref={sceneRef} className="runner-scene pixel-art" viewBox="0 0 360 680" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" aria-hidden="true">
     <defs>
       <RunnerCitySprites prefix={prefix}/>
+      <RunnerInfrastructureSprites prefix={prefix}/>
       <RunnerBarrierSprites prefix={prefix}/>
       <RunnerBiomeSprites prefix={prefix}/><HunterRunnerSprites prefix={prefix}/>
       <g id={`${prefix}-coin`}><path d="M-6-22H6v3h5v14H6v3H-6v-3h-5v-14h5Z" fill="#946044" /><path d="M-5-23H5v3h5v12H5v3H-5v-3h-5v-12h5Z" fill="#ffdb73" /><path d="M-3-20H4v2h3v8H4v2h-8v-3h-2v-7h3Z" fill="#e9a641" /><path d="M-3-18h2v4l4-4h3l-5 5 5 5H3l-4-4v4h-2Z" fill="#fff4ca" /></g>
@@ -180,19 +183,15 @@ export const RunnerScene = memo(function RunnerScene({ sceneRef, prefix }: { sce
     <path data-runner-sun d="M278 37h25v5h8v25h-8v5h-25v-5h-8V42h8Z" fill="var(--run-sun, #ffddb0)" />
     <path data-runner-moon d="M285 37h13v4h-9v7h-4v14h4v7h9v4h-13v-4h-7v-7h-4V48h4v-7h7Z" fill="#e4e5c9" opacity="0" />
     <g data-runner-bird opacity="0" fill="#394557"><path d="M-12 0h7v3h10V0h7v3H7v3H-7V3h-5Z" /><path d="M17 5h5v2h8V5h5v2h-4v3h-10V7h-4Z" opacity=".7" /></g>
-    <g data-runner-skyline><g id={`${prefix}-wide-skyline`}>
-      <path d="M0 0v-58h18v-8h28v8h16v21h13v-47h16v-10h21v10h17v56h15v-24h20v-10h26v10h16v32h15v-58h13v-9h23v9h20v43h16v-30h16v-10h24v10h16V0Z" fill="var(--run-distant, #9c8b9c)" />
-      <path d="M0 0v-23h24v-8h19v8h24v14h13v-38h35v12h13v25h28v-21h27v-10h19v31h37v-33h17v-12h32v36h21v-20h34v-8h23v12h16V0Z" fill="var(--run-mid, #797988)" />
-      {Array.from({ length: 30 }, (_, i) => <rect key={i} x={i * 13 % 360} y={-12 - i % 3 * 10} width="3" height="5" fill="var(--run-window, #ffda9b)" opacity=".65" />)}
-    </g>{[-1440,-1080,-720,-360,360,720,1080,1440].map(x=><use key={x} href={`#${prefix}-wide-skyline`} x={x}/>)}</g>
+    <RunnerHorizonArt prefix={prefix} />
     <g data-runner-flyby opacity="0"><g transform="translate(32 -32) scale(-1 1)"><BrainrotCharacter kind="bombardiro" /></g><g fill="#e3dfc5" opacity=".5">{Array.from({length:6},(_,i)=><rect key={i} x={-43-i*9} y={-4+i%2*3} width={5+i} height={3+i%2} />)}</g></g>
     <g data-runner-world>
       <path data-runner-ground fill="var(--run-ground, #9ba391)" />
-      <g data-runner-roof-walls>{Array.from({ length: 80 }, (_, i) => <g key={i}><path fill="#795d62" /><path fill="#a18171" /></g>)}</g>
       <path data-runner-sidewalk fill="var(--run-sidewalk, #dbb48c)" />
       <g data-runner-sidewalk-tiles>{Array.from({ length: 80 }, (_, i) => <g key={i}><path /><path /></g>)}</g>
       <path data-runner-road fill="var(--run-road, #5d6075)" />
       <g data-runner-road-tiles>{Array.from({ length: 80 }, (_, i) => <path key={i} fill={i % 2 ? "var(--run-road-light, #65697a)" : "var(--run-road, #5d6075)"} />)}</g>
+      <g data-runner-roof-walls>{Array.from({ length: 80 }, (_, i) => <g key={i}><path fill="#795d62" /><path fill="#a18171" /></g>)}</g>
       <g data-runner-ultra-reflections>{Array.from({length:16},(_,i)=><path key={i} fill="#b4e6ed" opacity="0"/>)}</g><g data-runner-road-details>{Array.from({length:48},(_,i)=><path key={i} opacity=".6" />)}</g>
       <g data-runner-markings fill="var(--run-stripe, #e5c9a1)">{Array.from({ length: 200 }, (_, i) => <path key={i} />)}</g>
       <g data-runner-crossings />

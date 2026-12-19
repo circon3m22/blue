@@ -26,7 +26,7 @@ export class RunnerGpuRenderer {
     this.canvas=canvas;this.onUnavailable=onUnavailable;
     const gl=canvas.getContext("webgl",RUNNER_GPU_CONTEXT);if(!gl)throw Error("Runner WebGL unavailable");this.gl=gl;
     this.bounds=canvas.getBoundingClientRect();this.model=cloneRunnerScene(svg,()=>this.bounds);
-    this.renderer=new RunnerRenderer(this.model as unknown as SVGSVGElement,prefix,reducedMotion);
+    this.renderer=new RunnerRenderer(this.model as unknown as SVGSVGElement,prefix,reducedMotion,undefined,"released-raster");
     this.batch=new RunnerGpuBatch(gl);this.compiler=this.makeCompiler();
     canvas.addEventListener("webglcontextlost",this.lostContext);
   }

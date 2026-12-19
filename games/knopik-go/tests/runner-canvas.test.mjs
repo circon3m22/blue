@@ -167,3 +167,21 @@ test('changing a Shiba skin replaces cached Run art in both Canvas and GPU, and 
   skin.paint('shiba-white');paint();assert.equal(compiler.stats.textures,initial+1,mode+' reuses the previous white coat');compiler.dispose();
  }
 }));
+
+
+test('Canvas root fitting honors the negative desktop viewBox origin',()=>withPaths(()=>{
+ const root=model(1440,900);root.setAttribute('viewBox','-300 -5 960 600');
+ node(root,'rect',{x:179,y:295,width:2,height:2,fill:'#fff'});
+ const screen=surface(),painter=new RunnerCanvasPainter(root,screen,surface);painter.paint(1);
+ assert.deepEqual(frameSurface(screen).getContext('2d').getTransform(),{a:1.5,b:0,c:0,d:1.5,e:450,f:7.5});painter.dispose();
+}));
+
+test('touch landscape retains the released upright viewport without changing portrait projection',()=>{
+ const svg=runnerSvgScene();let bounds={width:844,height:390};svg.getBoundingClientRect=()=>bounds;
+ const renderer=new RunnerRenderer(svg,'rotation',true,false);
+ const landscape=svg.getAttribute('viewBox').split(' ').map(Number);
+ assert.deepEqual(landscape,[0,0,360,470]);
+ bounds={width:390,height:844};renderer.resize();
+ const portrait=svg.getAttribute('viewBox').split(' ').map(Number);
+ assert.equal(portrait[0],0);assert.equal(portrait[2],360);
+});

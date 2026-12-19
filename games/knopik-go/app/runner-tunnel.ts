@@ -1,9 +1,11 @@
-import { setRunnerAttribute } from "./runner-svg.ts";
+import { setRunnerAttribute, setRunnerPolygons } from "./runner-svg.ts";
 import type { RunnerObject } from "./runner-engine";
 import type { WorldProject } from "./runner-architecture";
 const NS = "http://www.w3.org/2000/svg";
-const polygon = (points: { x: number; y: number }[]) => `M${points.map(p => `${p.x} ${p.y}`).join("L")}Z`;
-/** Pooled, projected tunnel sections share the same depth order as traffic. */
+type Poly = { x: number; y: number }[];
+const NEON = ["#88d0cb", "#dfb886", "#b4a1d2", "#99bbc9"];
+
+/** Pooled, projected tunnel shells. Secondary objects share the original path budget. */
 export class RunnerTunnel {
   private pool: { group: SVGGElement; surfaces: SVGPathElement[] }[];
   private used = 0;
@@ -17,47 +19,56 @@ export class RunnerTunnel {
     });
   }
   begin() { this.used = 0; }
-  draw(object: RunnerObject, z: number, project: WorldProject, clock: number, reduced: boolean) {
+  draw(object: RunnerObject, z: number, project: WorldProject, clock: number, reduced: boolean, detail = 4) {
     const mesh = this.pool[this.used++]; if (!mesh) return null;
-    const near = Math.max(-7.9, z - 14), far = z + 14;
+    const near = Math.max(-7.9, z - 15), far = z + 15;
     if (far <= -7.9) { setRunnerAttribute(mesh.group, "display", "none"); return null; }
     setRunnerAttribute(mesh.group, "display", "inline");
     const entrance=object.kind==="tunnel-entrance";
-    // A reused entrance has only eight faces. Set the final state once: showing
-    // all fifteen then hiding seven invalidated the SVG on every idle frame.
-    mesh.surfaces.forEach((path,i)=>setRunnerAttribute(path,"display",!entrance||i<8?"inline":"none"));
+    const detailed=detail>0&&z<165&&far-near>18;
+    // Keep eight portal layers. The four small wall fittings do not project past the near set.
+    mesh.surfaces.forEach((path,i)=>setRunnerAttribute(path,"display",(entrance?i<8:i<10||i===14||detailed)?"inline":"none"));
+    const paint = (i: number, fill: string, ...polys: Poly[]) => {
+      setRunnerPolygons(mesh.surfaces[i], polys);
+      setRunnerAttribute(mesh.surfaces[i],"fill",fill);
+    };
+    const face = (x1: number, x2: number, h1: number, h2: number, d = z): Poly =>
+      [project(x1,d,h1),project(x2,d,h1),project(x2,d,h2),project(x1,d,h2)];
+    const deck = (x1: number, x2: number, h: number, d1 = near, d2 = far): Poly =>
+      [project(x1,d1,h),project(x2,d1,h),project(x2,d2,h),project(x1,d2,h)];
     if(entrance) {
-      const face=(x1:number,x2:number,y1:number,y2:number)=>polygon([project(x1,z,y1),project(x2,z,y1),project(x2,z,y2),project(x1,z,y2)]);
-      const paint=(i:number,d:string,color:string)=>{setRunnerAttribute(mesh.surfaces[i],"d",d);setRunnerAttribute(mesh.surfaces[i],"fill",color);};
-      paint(0,face(-206,-154,0,416)+face(154,206,0,416)+face(-206,206,380,416),"#26354d");
-      paint(1,face(-199,-161,7,408)+face(161,199,7,408)+face(-199,199,387,408),"#576b7e");
-      paint(2,face(-163,-154,0,385)+face(154,163,0,385)+face(-163,163,380,389),"#79e5df");
-      paint(3,face(-174,-167,4,375)+face(167,174,4,375),"#d4ede2");
-      paint(4,face(-141,141,386,410),"#1d304a");
-      paint(5,[-188,179].map(x=>[28,94,160,226,292,358].map(y=>face(x,x+9,y,y+21)).join('')).join(''),"#b298dc");
-      paint(6,face(-204,-152,0,10)+face(152,204,0,10),"#9fcbcc");
-      paint(7,face(-196,-163,412,420)+face(163,196,412,420),"#8edcd7");
+      paint(0,"#374753",face(-218,-154,0,410),face(154,218,0,410),face(-218,218,380,416));
+      paint(1,"#808c8b",face(-215,-168,8,388),face(168,215,8,388),face(-215,215,393,411));
+      paint(2,"#b5b6a3",face(-209,-172,313,387),face(172,209,313,387),face(-214,214,411,418),face(-218,-160,2,14),face(160,218,2,14));
+      paint(3,"#506672",face(-211,-171,20,157),face(171,211,20,157),face(-212,-169,161,167),face(169,212,161,167),face(-212,-170,254,260),face(170,212,254,260));
+      paint(4,"#223342",face(-157,157,389,409),face(-165,-154,0,385),face(154,165,0,385),face(-168,168,378,388));
+      paint(5,"#79beb8",face(-156,156,380,384),face(-164,-160,25,378),face(160,164,25,378),face(-8,8,392,402));
+      paint(6,"#d4ad75",face(-199,-173,174,217),face(173,199,174,217),face(-96,-80,394,402),face(80,96,394,402));
+      paint(7,"#445762",face(-196,-185,183,209),face(185,196,183,209),face(-199,-190,53,142),face(190,199,53,142));
       return mesh.group;
     }
-    const p = (x: number, d: number, h = 0) => project(x, d, h);
-    const wall = (x: number, h1: number, h2: number) => polygon([p(x, near, h1), p(x, far, h1), p(x, far, h2), p(x, near, h2)]);
-    const face = (x1: number, x2: number, h1: number, h2: number, d: number) => polygon([p(x1, d, h1), p(x2, d, h1), p(x2, d, h2), p(x1, d, h2)]);
-    const shapes = [wall(-164, 0, 380), wall(164, 0, 380), polygon([p(-164, near, 380), p(164, near, 380), p(164, far, 380), p(-164, far, 380)])];
-    const colors = ["#253047", "#2d314a", "#1b2338"];
-    for (let i = 0; i < 3; i++) { setRunnerAttribute(mesh.surfaces[i], "d", shapes[i]); setRunnerAttribute(mesh.surfaces[i], "fill", colors[i]); }
-    const hue = (object.variant + (reduced ? 0 : Math.floor(clock * 2))) % 4;
-    const neon = ["#83ece1", "#cc93f3", "#f991c3", "#dce987"][hue];
-    const glow = ["#47737c", "#66567b", "#794b69", "#637455"][hue];
-    const portals = [face(-166, -158, 0, 380, far), face(158, 166, 0, 380, far), face(-164, 164, 376, 384, far)];
-    for (let i = 0; i < 3; i++) { setRunnerAttribute(mesh.surfaces[3 + i], "d", portals[i]); setRunnerAttribute(mesh.surfaces[3 + i], "fill", neon); }
-    for (let side = 0; side < 2; side++) {
-      const x = side ? 163 : -163;
-      setRunnerAttribute(mesh.surfaces[6 + side], "d", wall(x, 22, 27)); setRunnerAttribute(mesh.surfaces[6 + side], "fill", neon);
-      setRunnerAttribute(mesh.surfaces[8 + side], "d", wall(x, 86, 148)); setRunnerAttribute(mesh.surfaces[8 + side], "fill", glow);
-      setRunnerAttribute(mesh.surfaces[10 + side], "d", wall(x, 112, 120)); setRunnerAttribute(mesh.surfaces[10 + side], "fill", "#323e56");
-      setRunnerAttribute(mesh.surfaces[12 + side], "d", polygon([p(side ? 142 : -160, near), p(side ? 160 : -142, near), p(side ? 160 : -142, far), p(side ? 142 : -160, far)])); setRunnerAttribute(mesh.surfaces[12 + side], "fill", glow);
+    const wall = (x: number, h1: number, h2: number, d1 = near, d2 = far): Poly =>
+      [project(x,d1,h1),project(x,d2,h1),project(x,d2,h2),project(x,d1,h2)];
+    const c = object.variant % 4;
+    const active = !reduced && object.variant % 8 === 5 && Math.floor(clock * 2) % 4 === 3;
+    paint(0, "#354b55",wall(-164,0,380));
+    paint(1, "#3d535e",wall(164,0,380));
+    paint(2, "#223444",deck(-164,164,380));
+    paint(3, "#223942",wall(-163,2,62),wall(163,2,62));
+    paint(4, "#54717a",wall(-163,148,290),wall(163,148,290));
+    paint(5, "#647d80",wall(-162,82,88),wall(162,82,88),wall(-162,223,227),wall(162,223,227));
+    paint(6, "#49636a",face(-164,-155,0,380,far),face(155,164,0,380,far),face(-164,164,373,382,far));
+    paint(7, NEON[c],face(-158,-154,34,378,far),face(154,158,34,378,far),face(-158,158,376,380,far));
+    paint(8, "#568b89",wall(-161,36,39),wall(161,36,39),deck(-163,-156,1),deck(156,163,1));
+    paint(9, "#405564",deck(-14,14,378),deck(-98,-94,378),deck(94,98,378));
+    if (detailed) {
+      paint(10,"#314955",wall(-162,168,284,near+6,far-5),wall(162,168,284,near+6,far-5));
+      const serviceSide=object.variant%2?162:-162;
+      paint(11,"#35454d",wall(serviceSide,49,131,near+10,far-3));
+      paint(12,"#677c76",wall(serviceSide,127,131,near+10,far-3),wall(serviceSide,109,113,near+11,far-4),wall(serviceSide,64,69,near+11,far-4));
+      paint(13,"#d3bd81",wall(serviceSide,95,101,near+13,near+14.5),wall(serviceSide,95,101,near+16,near+17.5));
     }
-    setRunnerAttribute(mesh.surfaces[14], "d", polygon([p(-15, near, 379), p(15, near, 379), p(15, far, 379), p(-15, far, 379)])); setRunnerAttribute(mesh.surfaces[14], "fill", "#6b7c92");
+    paint(14, active?"#759c9e":"#c5ded5",deck(-10,10,377,near+(far-near)*.23,far-(far-near)*.2));
     return mesh.group;
   }
   end() { for (let i = this.used; i < this.pool.length; i++) setRunnerAttribute(this.pool[i].group, "display", "none"); }

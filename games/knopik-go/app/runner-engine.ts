@@ -6,11 +6,13 @@ import { runnerSupportHeight, runnerJumpObstacle, runnerRollObstacle } from "./r
 import { runnerAtmosphereClock } from "./runner-atmosphere.ts";
 import { RUNNER_WORLD_CYCLE, RUNNER_DISTRICT_LENGTH, runnerDistrictIndex, runnerPondWater } from "./runner-districts.ts";
 import { runnerPondPlan, runnerPondFalling } from "./runner-pond.ts";
+import { runnerNaturalClearing, runnerNaturalLandmarksBetween } from "./runner-natural-districts.ts";
+import { directRunnerFork } from "./runner-setpieces.ts";
 
 export type RunnerLane = -1 | 0 | 1;
 export type RunnerAction = "left" | "right" | "jump" | "roll";
 export type RunnerPhase = "ready" | "intro" | "running" | "paused" | "caught" | "finished";
-export type RunnerKind = "fallen-log"|"snag-arch"|"rockfall"|"stone-arch"|"timber-stack"|"saw-beam"|"pine"|"cliff"|"sawmill"|"coin" | "magnet-pickup" | "firework-pickup" | "boost-pickup" | "slow-pickup" | "fence" | "cargo" | "platform" | "car" | "truck" | "crossing" | "pedestrian" | "dock-crane" | "neon-sign" | "bridge-pylon" | "boat" | "barrier" | "arch" | "gap" | "sahur" | "building" | "city-block" | "tree" | "lamp" | "stall" | "tunnel-wall" | "cat" | "mower" | "hedge" | "thorn" | "park-tree" | "floating" | "cherry-tree" | "pond-reeds" | "park-grove" | "cherry-grove" | "tunnel-entrance" | "office-plaza" | "office-light" | "office-totem" | "office-link";
+export type RunnerKind = "fallen-log"|"snag-arch"|"rockfall"|"stone-arch"|"timber-stack"|"saw-beam"|"pine"|"pine-grove"|"cliff"|"nature-landmark"|"sawmill"|"coin" | "magnet-pickup" | "firework-pickup" | "boost-pickup" | "slow-pickup" | "fence" | "cargo" | "platform" | "car" | "truck" | "crossing" | "pedestrian" | "dock-crane" | "neon-sign" | "bridge-pylon" | "boat" | "barrier" | "arch" | "gap" | "sahur" | "building" | "city-block" | "tree" | "lamp" | "stall" | "tunnel-wall" | "cat" | "mower" | "hedge" | "thorn" | "park-tree" | "floating" | "cherry-tree" | "pond-reeds" | "park-grove" | "cherry-grove" | "tunnel-entrance" | "office-plaza" | "office-light" | "office-totem" | "office-link";
 export type RunnerPowerup = "magnet-pickup" | "firework-pickup" | "boost-pickup" | "slow-pickup";
 export type RunnerSound = RunnerAction | "coin" | "start" | "hit" | "near" | "beat" | "shield" | "magnet" | "rocket" | "flight" | "land" | "boost" | "slow" | "flyby" | "thunder";
 export type RunnerOptions = { skin?:KnopikSkin;accessory?:CosmeticId|null;collar: boolean; collarLevel?: number; immortal: boolean; magnet: boolean; turbo: boolean; homeShield?: boolean; night?: boolean };
@@ -389,9 +391,12 @@ export class RunnerEngine {
         if (this.particles.length < 72) this.particles.push({ x: object.x, y: object.height, z: object.z, vx: 0, vy: 0, age: 0, life: .6, kind: "pickup", color: "#ffe899" });
         this.burst("spark", 5);
       }
-      const collisionHalfLength = object.kind === "cargo" || object.kind === "truck" || runnerJumpObstacle(object.kind) ? object.depth/2 : object.kind === "gap" ? 2 : 1.1;
+      // A projected port gantry has a real beam footprint, unlike the usual
+      // sprite gates whose collision is a narrow plane.
+      const solidArch = object.kind === "arch" && object.depth > 0;
+      const collisionHalfLength = object.kind === "cargo" || object.kind === "truck" || runnerJumpObstacle(object.kind) || solidArch ? object.depth/2 : object.kind === "gap" ? 2 : 1.1;
       if (!this.flying && isHazard(object.kind) && Math.abs(z - RUNNER_PLAYER_Z) < collisionHalfLength && sameLane) {
-        const cleared = runnerRollObstacle(object.kind) ? (this.rolling && this.height < 12) || this.height > 144 : runnerJumpObstacle(object.kind) ? this.jumpHeight > object.height+4 : object.kind === "gap" ? this.jumpHeight > 34 : false;
+        const cleared = runnerRollObstacle(object.kind) ? (this.rolling && this.height < 12) || this.height > (solidArch ? object.height + 4 : 144) : runnerJumpObstacle(object.kind) ? this.jumpHeight > object.height+4 : object.kind === "gap" ? this.jumpHeight > 34 : false;
         if (!cleared && !this.absorbCollision()) { this.collide(); break; }
       }
       if (isHazard(object.kind) && !object.passed && z < RUNNER_PLAYER_Z - collisionHalfLength) {
@@ -485,6 +490,17 @@ export class RunnerEngine {
     this.objects.push({ id: this.nextId++, kind, x, z, height, depth, variant, district, passed: false, activatedAt: -1 });
   }
 
+  private addNaturalLandmarks(from: number, to: number) {
+    runnerNaturalLandmarksBetween(from, to, this.seed, (district, z, x, variant, height, depth) => {
+      // A separate authored decoration stream does not advance the gameplay
+      // PRNG / object IDs or take the last capacity reserved for action rows.
+      if (this.objects.length < 720) this.objects.push({
+        id: -1 - Math.floor(z) * 32 - variant, kind: "nature-landmark", district,
+        z, x, variant, height, depth, passed: false, activatedAt: -1,
+      });
+    });
+  }
+
   private generateAhead() {
     const end = this.distance + RUNNER_VIEW_DISTANCE;
     while (this.nextCrossing < end) {
@@ -547,6 +563,8 @@ export class RunnerEngine {
       }
       const blocked = lanes.filter(lane => lane !== this.safeLane);
       let rowEnd = z + 3, action = "weave";
+      const firstInRow = this.objects.length;
+      let obstacleEnd = firstInRow;
       const showTrail = this.rowIndex < 3 || mandatory || this.random() < .68;
       const trail = (height: number, endOffset = 6) => {
         if (!showTrail) return;
@@ -565,10 +583,12 @@ export class RunnerEngine {
         action = "jump";
         const kind = hunting?lowObstacle:park ? mandatory || this.random() < .58 ? "thorn" : "mower" : market && district === 6 || mandatory || this.random() < .58 ? "fence" : "barrier";
         for (const lane of mandatory ? lanes : blocked) this.add(kind, lane * RUNNER_LANE_WIDTH, z);
+        obstacleEnd = this.objects.length;
         trail(mandatory ? 85 : 0);
       } else if (rollRow) {
         action = "roll";
         for (const lane of mandatory ? lanes : blocked) this.add(hunting?highObstacle:"arch", lane * RUNNER_LANE_WIDTH, z);
+        obstacleEnd = this.objects.length;
         trail(0);
       } else if (park && pattern < .97) {
         action = "hedges";
@@ -600,9 +620,11 @@ export class RunnerEngine {
         this.nextPowerupRow = this.rowIndex + 6 + Math.floor(this.random() * 5);
       }
       this.lastPattern = action;
-      this.lastRowEnd = rowEnd;
       this.rowIndex++;
       this.nextRow = rowEnd + actionGap + this.random() * arrivalSpeed * .1;
+      directRunnerFork(this.objects, firstInRow, obstacleEnd, this.safeLane * RUNNER_LANE_WIDTH,
+        previousLane * RUNNER_LANE_WIDTH, district, z, this.lastRowEnd, this.nextRow, arrivalSpeed, mandatory, canUseCars);
+      this.lastRowEnd = rowEnd;
     }
     while (this.nextScenery < end) {
       const z = this.nextScenery;
@@ -613,9 +635,19 @@ export class RunnerEngine {
       // not just a strip of rails that terminates against a facade.
       if (this.objects.some(object => object.kind === "crossing" && Math.abs(object.z-z) < 32)) {
         this.nextScenery += 26;
+        this.addNaturalLandmarks(z, this.nextScenery);
         continue;
       }
       for (const side of [-1, 1]) {
+        const local = z - districtStart;
+        const glade = runnerNaturalClearing(sceneryDistrict, local, side);
+        if (sceneryDistrict === 10 || sceneryDistrict === 11) {
+          const setback = sceneryDistrict === 11 ? (glade ? 635 : 430) : glade ? 460 : 258;
+          this.add(sceneryDistrict === 11 ? "cliff" : "pine", side * (setback + this.random() * 50), z, 280);
+          if (this.sceneryIndex % 3 === 0) this.add(sceneryDistrict === 11 ? "cliff" : "pine-grove", side * (sceneryDistrict === 11 ? 960 : 700), z + 12, 350);
+          if (this.sceneryIndex % 2 === 0) this.add("lamp", side * 177, z + 6);
+          continue;
+        }
         if(sceneryDistrict>=10){
           this.add(sceneryDistrict===11?"cliff":"pine",side*(250+this.random()*50),z,280);
           if(this.sceneryIndex%3===0)this.add(sceneryDistrict===12?"sawmill":sceneryDistrict===11?"cliff":"pine",side*520,z+12,350);
@@ -624,16 +656,16 @@ export class RunnerEngine {
         }
         if (this.districtAt(z) === 5) { if (side === 1) this.add("tunnel-wall", 0, z, 380, 28); continue; }
         if (this.districtAt(z) === 8) {
-          this.add("cherry-tree",side*(241+this.random()*28),z,270);
-          if (this.sceneryIndex%2===0) this.add("cherry-tree",side*(360+this.random()*45),z+12,270);
+          this.add("cherry-tree",side*((glade ? 425 : 251)+this.random()*28),z,270);
+          if (this.sceneryIndex%2===0) this.add("cherry-tree",side*((glade ? 520 : 370)+this.random()*45),z+12,270);
           this.add("cherry-grove",side*650,z+8,300);
           if(this.sceneryIndex%2===0)this.add("cherry-grove",side*1020,z+18,300);
           this.add("pond-reeds",side*158,z+4);
           continue;
         }
         if (this.districtAt(z) === 7) {
-          this.add("park-tree", side * (215 + this.random() * 24), z, 276);
-          if (this.sceneryIndex % 2 === 0) this.add("park-tree", side * (365 + this.random() * 85), z + 13, 276);
+          this.add("park-tree", side * ((glade ? 428 : 223) + this.random() * 24), z, 276);
+          if (this.sceneryIndex % 2 === 0) this.add("park-tree", side * ((glade ? 540 : 365) + this.random() * 85), z + 13, 276);
           this.add("park-grove",side*610,z+8,300);
           if(this.sceneryIndex%2===0)this.add("park-grove",side*980,z+18,300);
           if (this.random() < .5) this.add("lamp", side * 171, z + 7);
@@ -669,6 +701,7 @@ export class RunnerEngine {
         if (this.objects.length > count) { const cat = this.objects[this.objects.length - 1]; cat.variant = cat.id % 2; cat.x = cat.variant ? 210 : -210; }
       }
       this.nextScenery += 24 + this.random() * 6;
+      this.addNaturalLandmarks(z, this.nextScenery);
       this.sceneryIndex++;
     }
   }

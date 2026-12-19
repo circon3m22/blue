@@ -270,7 +270,7 @@ export class RunnerGpuScene {
   prepare(pixelRatio:number):GpuFrame {
     const bounds=this.scene.getBoundingClientRect(),w=Math.max(1,Math.round(bounds.width*pixelRatio)),h=Math.max(1,Math.round(bounds.height*pixelRatio)),box=values(this.scene.getAttribute("viewBox")??"0 0 360 680"),s=Math.min(w/box[2],h/box[3]);
     this.width=w;this.height=h;this.pixelRatio=pixelRatio;this.frame++;this.used=0;this.usedTextures.clear();this.stats.paths=this.stats.sprites=this.stats.culled=this.stats.rasterized=0;
-    const commands:GpuCommand[]=[],state:State={matrix:[s,0,0,s,(w-box[2]*s)/2,(h-box[3]*s)/2],fill:"#000",stroke:"none",width:1,join:"miter",cap:"butt",alpha:1,fillAlpha:1,strokeAlpha:1,clips:[[[0,0],[w,0],[w,h],[0,h]]],fontSize:16,fontFamily:"Knopik Pixel, monospace",anchor:"start"};
+    const commands:GpuCommand[]=[],state:State={matrix:[s,0,0,s,(w-box[2]*s)/2-box[0]*s,(h-box[3]*s)/2-box[1]*s],fill:"#000",stroke:"none",width:1,join:"miter",cap:"butt",alpha:1,fillAlpha:1,strokeAlpha:1,clips:[[[0,0],[w,0],[w,h],[0,h]]],fontSize:16,fontFamily:"Knopik Pixel, monospace",anchor:"start"};
     this.walk(this.scene,state,commands);this.stats.textureBytes=this.bytes;this.stats.textures=this.textures.size;
     return {vertices:this.buffer.subarray(0,this.used),commands,width:w,height:h,textures:[...this.usedTextures]};
   }

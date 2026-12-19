@@ -4,6 +4,7 @@ import {RunnerEngine,runnerDistrict,RUNNER_LANE_WIDTH} from '../app/runner-engin
 import {RUNNER_ZONES,RUNNER_WORLD_CYCLE,runnerDistrictLight,runnerWeatherExposure} from '../app/runner-districts.ts';
 import {runnerAtmosphere} from '../app/runner-atmosphere.ts';
 import {runnerSupportHeight,runnerJumpObstacle} from '../app/runner-surfaces.ts';
+import {runnerHasSplitGate} from '../app/runner-setpieces.ts';
 import {RunnerFrameBudget} from '../app/runner-frame-budget.ts';
 import {setRunnerAttribute,removeRunnerAttribute} from '../app/runner-svg.ts';
 
@@ -14,8 +15,9 @@ function geometry(seed,distance) {
   Object.assign(game,{objects:[],seed:0,distance,randomState:seed,nextId:0,nextRow:distance+32,nextScenery:distance+9,nextCrossing:distance+170,rowIndex:0,sceneryIndex:0,lastRowEnd:distance+12,lastMandatory:-10,safeLane:0});
   game.generateAhead();return game;
 }
-test('park has no houses or traffic cars; hedges support running and have a roof coin trail',()=>{
+test('park has no traffic; the original long hedges retain their coin trail and short route hedges support hops',()=>{
   const seen=new Set();
+  let originalHedges=0, shortHedges=0;
   for(let seed=1;seed<=24;seed++) {
     const game=geometry(seed,2940),park=game.objects.filter(o=>o.district===7);
     park.forEach(o=>seen.add(o.kind));
@@ -24,14 +26,23 @@ test('park has no houses or traffic cars; hedges support running and have a roof
       assert.equal(runnerSupportHeight(hedge,hedge.z-6,hedge.x/RUNNER_LANE_WIDTH),52);
       assert.equal(runnerSupportHeight(hedge,hedge.z+hedge.depth,hedge.x/RUNNER_LANE_WIDTH),-1);
       assert.equal(runnerSupportHeight(hedge,hedge.z-6,hedge.x/RUNNER_LANE_WIDTH+1),-1);
-      assert.ok(park.some(o=>o.kind==='coin'&&o.x===hedge.x&&Math.abs(o.z-hedge.z)<15&&o.height===52));
+      if (hedge.depth===30) {
+        originalHedges++;
+        assert.ok(park.some(o=>o.kind==='coin'&&o.x===hedge.x&&Math.abs(o.z-hedge.z)<15&&o.height===52));
+      } else {
+        shortHedges++;
+        assert.equal(hedge.depth,18);
+        assert.ok(park.some(o=>(o.kind==='arch'||o.kind==='thorn')&&o.x!==hedge.x&&o.z===hedge.z));
+      }
     }
     for(const low of park.filter(o=>o.kind==='thorn'||o.kind==='mower')) assert.ok(runnerJumpObstacle(low.kind)&&low.height+4<485**2/(2*1280));
     assert.ok(game.objects.length<768);
   }
   for(const kind of ['park-tree','mower','hedge','thorn','arch','sahur'])assert.ok(seen.has(kind),kind);
+  assert.ok(originalHedges>0&&shortHedges>0);
 });
-test('Chinese market has its own obstacle set and a clear lane or common feasible action',()=>{
+test('market has its own obstacles, and full gates allow a feasible action in each lane',()=>{
+  let splitGates=0;
   const hazards=['cargo','sahur','fence','arch'];
   for(let seed=1;seed<=20;seed++) {
     const game=geometry(seed,2520),market=game.objects.filter(o=>o.district===6);
@@ -40,9 +51,17 @@ test('Chinese market has its own obstacle set and a clear lane or common feasibl
     for(let z=2560;z<2920;z++) {
       const row=market.filter(o=>hazards.includes(o.kind)&&Math.abs(o.z-z)<o.depth/2+1);
       const lanes=new Set(row.map(o=>o.x/RUNNER_LANE_WIDTH));
-      if(lanes.size===3)assert.ok(row.every(o=>o.kind===row[0].kind)&&['fence','arch'].includes(row[0].kind));
+      if(lanes.size===3) {
+        assert.equal(row.length,3);
+        assert.ok(row.every(o=>o.z===row[0].z&&['fence','arch'].includes(o.kind)));
+        if (row.some(o=>o.kind!==row[0].kind)) {
+          assert.ok(runnerHasSplitGate(row[0].z));
+          splitGates++;
+        }
+      }
     }
   }
+  assert.ok(splitGates>0);
 });
 test('all thirteen districts keep day/night transitions and exterior rain; tunnel shelters rainfall',()=>{
   assert.equal(RUNNER_ZONES.length,13);assert.equal(runnerDistrict(RUNNER_WORLD_CYCLE),0);

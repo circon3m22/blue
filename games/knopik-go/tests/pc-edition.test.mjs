@@ -73,7 +73,7 @@ test('desktop cameras retain mouse projection through narrow, portrait, maximize
  const mobile=new AdventureRenderer(svg,false,false);mobile.resize(1920,1080);mobile.paint(e,true);assert.equal(Number(svg.getAttribute('viewBox').split(' ')[2]),480,'a wide touch device retains its original camera');
 });
 
-test('street and Run fill desktop windows below 960px without changing the touch camera',()=>{
+test('street and Run fill narrow desktop windows without changing the released touch camera',()=>{
  const street=new NeighborhoodEngine(defaultNeighborhoodProgress(),{change(){},progress(){},home(){},run(){},sound(){}});
  const svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(NeighborhoodScene,{night:false}))),renderer=new NeighborhoodRenderer(svg,false,false,true);
  const runner=runnerSvgScene(),runRenderer=new RunnerRenderer(runner,'pc-test',false,true);
@@ -82,7 +82,9 @@ test('street and Run fill desktop windows below 960px without changing the touch
   const view=svg.getAttribute('viewBox').split(' ').map(Number);assert.ok(Math.abs(view[2]/view[3]-w/h)<.0001,`street ${w}x${h}`);
   runner.getBoundingClientRect=()=>({width:w,height:h});runRenderer.resize();const runView=runner.getAttribute('viewBox').split(' ').map(Number);assert.ok(Math.abs(runView[2]/runView[3]-w/h)<.001,`Run ${w}x${h}`);
  }
- const touch=new RunnerRenderer(runner,'touch-test',false,false);assert.equal(Number(runner.getAttribute('viewBox').split(' ')[2]),360);assert.ok(touch);
+ const touch=new RunnerRenderer(runner,'touch-test',false,false);
+ runner.getBoundingClientRect=()=>({width:390,height:844});touch.resize();assert.equal(Number(runner.getAttribute('viewBox').split(' ')[2]),360);
+ runner.getBoundingClientRect=()=>({width:844,height:390});touch.resize();const landscape=runner.getAttribute('viewBox').split(' ').map(Number);assert.deepEqual(landscape,[0,0,360,470]);
 });
 test('Verity stays a circle throughout rolls and Ultra reuses its fixed effect nodes',()=>{
  const e=dungeonGame(2),svg=parseAdventureSvg(renderToStaticMarkup(React.createElement(AdventureScene,{area:'sewer',level:2,pcUltra:true}))),renderer=new AdventureRenderer(svg,false,true);renderer.resize(1600,800);const v=e.enemies.find(n=>n.species==='verity'),node=svg.querySelector(`[data-enemy="${v.id}"]`);assert.ok(node.querySelector('[data-verity-sphere]'));assert.doesNotMatch(renderToStaticMarkup(React.createElement('svg',null,React.createElement(AdventureVerity))),/<(?:circle|ellipse|radialGradient|linearGradient)\b/);assert.equal(node.querySelector('[data-verity-leg]'),null);

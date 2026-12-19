@@ -303,7 +303,7 @@ export class RunnerCanvasPainter {
     const box = numbers(this.scene.getAttribute("viewBox") ?? "0 0 360 680"), scale = Math.min(w/box[2],h/box[3]);
     this.pixelRatio = pixelRatio; this.targetWidth = w; this.targetHeight = h; this.frame++;
     this.stats.paths = this.stats.sprites = this.stats.culled = this.stats.alphaLayers = this.stats.alphaPixels = 0;
-    context.setTransform(scale,0,0,scale,(w-box[2]*scale)/2,(h-box[3]*scale)/2);
+    context.setTransform(scale,0,0,scale,(w-box[2]*scale)/2-box[0]*scale,(h-box[3]*scale)/2-box[1]*scale);
     context.fillStyle = "#000"; context.strokeStyle = "#000"; context.lineWidth = 1; context.lineJoin = "miter"; context.imageSmoothingEnabled = false;
     this.draw(this.scene,context,0,true,1);
     // Present exactly once, after all geometry, textures and alpha layers are
@@ -337,7 +337,7 @@ export class RunnerCanvasRenderer {
     this.canvas = canvas;
     this.readBounds = readBounds; this.bounds = readBounds();
     const scene = cloneRunnerScene(svg, () => this.bounds);
-    this.renderer = new RunnerRenderer(scene as unknown as SVGSVGElement, prefix, reducedMotion);
+    this.renderer = new RunnerRenderer(scene as unknown as SVGSVGElement, prefix, reducedMotion, undefined, "released-raster");
     this.painter = new RunnerCanvasPainter(scene, canvas);
   }
   resize() { this.bounds = this.readBounds(); this.renderer.resize(); }

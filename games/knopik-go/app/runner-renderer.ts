@@ -9,10 +9,19 @@ import { RunnerTraffic } from "./runner-traffic.ts";
 import { RunnerObstacles } from "./runner-obstacles.ts";
 import { RunnerProjection } from "./runner-projection.ts";
 import { runnerHasElevatedTerrain } from "./runner-terrain-range.ts";
-import { runnerAtmosphere, runnerAtmosphereClock, runnerLitColor, runnerMixColor } from "./runner-atmosphere.ts";
+import { runnerAtmosphere, runnerAtmosphereClock, runnerHarborAir, runnerLitColor, runnerMixColor } from "./runner-atmosphere.ts";
 import { RunnerTunnel } from "./runner-tunnel.ts";
+import { RunnerUrbanStreet } from "./runner-urban-street.ts";
+import { RunnerPortSurfaces } from "./runner-port-surfaces.ts";
+import { RunnerLongView, RUNNER_NEAR_TERRAIN_END, runnerViewReach } from "./runner-long-view.ts";
+import { RunnerDistantObstacles, RUNNER_DISTANT_OBSTACLE_SLOTS, RUNNER_NEAR_OBSTACLE_RANGE, runnerDistantObstacle, runnerObstacleRange } from "./runner-distant-obstacles.ts";
+import { RunnerRoadReach } from "./runner-road-reach.ts";
+import { isRunnerNaturalScenery, runnerNaturalIcon, runnerNaturalSprite, runnerPondShoreWidth } from "./runner-natural-districts.ts";
+import { runnerInfrastructureSprite, runnerInfrastructureX } from "./runner-infrastructure.ts";
+import { RunnerPortTerminal, PORT_VISUAL_SCENERY, portNeighborBuildingOpacity, portTerminalObject, portTerminalObstacle } from "./runner-port-terminal.ts";
+import { RunnerPortArchitecture } from "./runner-port-architecture.ts";
 import { runnerFenceVariant, runnerArchVariant } from "./runner-barrier-variants.ts";
-import { runnerDistrictLight, runnerWeatherExposure } from "./runner-districts.ts";
+import { runnerDistrictLight, runnerPondWater, runnerWeatherExposure } from "./runner-districts.ts";
 export { RUNNER_ZONES } from "./runner-districts.ts";
 
 const palettes = [
@@ -39,9 +48,11 @@ const ease = (t: number) => { const n = Math.max(0, Math.min(1, t)); return n * 
 /** Fixed SVG pools and shared sprite definitions keep DOM size independent of run length. */
 export class RunnerRenderer {
   private desktop:boolean;
+  private readonly framing:"native-svg"|"released-raster";
   private skinPainter:KnopikSkinPainter;
   private height = 680;
   private width = 360;
+  private readonly skylineZones: readonly Element[];
   private horizon = 204;
   private zone = -1;
   private far: Slot[];
@@ -58,7 +69,15 @@ export class RunnerRenderer {
   private splashes: SVGPathElement[];
   private reflections:SVGPathElement[]=[];
   private roadDetails: SVGPathElement[];
+  private portSurfaces: RunnerPortSurfaces;
+  private readonly longView: RunnerLongView;
+  private readonly distantObstacles: RunnerDistantObstacles;
+  private readonly roadReach:RunnerRoadReach;
+  private readonly nearDistant=new Set<RunnerObject>();
   private tunnel: RunnerTunnel;
+  private readonly urbanStreet: RunnerUrbanStreet;
+  private readonly portTerminal:RunnerPortTerminal;
+  private readonly portArchitecture:RunnerPortArchitecture;
   private litPalettes = palettes;
   private light = 1;
   private atmosphereStamp = -1;
@@ -96,12 +115,13 @@ export class RunnerRenderer {
     this.projection.reset({ height: this.height, horizon: this.horizon, distance: this.worldDistance, elevation: this.cameraElevation, flight: this.flightView, seed: this.worldSeed });
   }
 
-  constructor(svg: SVGSVGElement, prefix: string, reducedMotion = false, desktop = typeof window !== "undefined" && !!window.matchMedia?.(DESKTOP_QUERY).matches) {
-    this.svg = svg; this.prefix = prefix; this.reducedMotion = reducedMotion;this.desktop=desktop;
+  constructor(svg: SVGSVGElement, prefix: string, reducedMotion = false, desktop = typeof window !== "undefined" && !!window.matchMedia?.(DESKTOP_QUERY).matches, framing:"native-svg"|"released-raster"="native-svg") {
+    this.svg = svg; this.prefix = prefix; this.reducedMotion = reducedMotion;this.desktop=desktop;this.framing=framing;
     svg.querySelector('[data-runner-terrain-clips]')?.remove();
     this.terrainDefs = this.svg.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "defs");
     setRunnerAttribute(this.terrainDefs, "data-runner-terrain-clips", "");
     svg.append(this.terrainDefs);
+    this.skylineZones=Array.from(svg.querySelectorAll("[data-runner-horizon-zone]"));
     for (const name of ["ground", "sidewalk", "road", "world", "skyline", "clouds", "stars", "sun", "moon", "bird", "rain", "splashes", "lightning", "sunset", "night-shade", "player", "pose", "roll", "shadow", "shield", "magnet", "firework", "flames", "flyby", "collar", "leg-left", "leg-right", "arm-left", "arm-right", "tail", "head", "turn", "chaser", "start", "start-back", "flash"]) {
       this.parts[name] = svg.querySelector<SVGElement>(`[data-runner-${name}]`)!;
     }
@@ -111,11 +131,26 @@ export class RunnerRenderer {
     this.chaserArt = this.parts.chaser.querySelector<SVGUseElement>("use")!;
     const slots = (name: string) => Array.from(svg.querySelectorAll<SVGGElement>(`[data-runner-slot="${name}"]`)).map(node => ({ node, art: node.querySelector<SVGUseElement>("use")!, kind: "", palette: "" }));
     this.depthLayer = svg.querySelector<SVGGElement>("[data-runner-depth-objects]")!;
+    svg.querySelector("[data-runner-port-shed-layer]")?.remove();
+    this.depthLayer.querySelectorAll("[data-runner-port-mesh]").forEach(node=>node.remove());
+    const sheds=svg.ownerDocument.createElementNS("http://www.w3.org/2000/svg","g");
+    setRunnerAttribute(sheds,"data-runner-port-shed-layer","");
+    // Production world contains its depth layer; lightweight test scenes may
+    // keep the same anchors as siblings instead of recreating that full tree.
+    const world=this.parts.world;
+    if(Array.from(world.children).includes(this.depthLayer))world.insertBefore(sheds,this.depthLayer);
+    else world.append(sheds);
+    this.portArchitecture=new RunnerPortArchitecture(sheds);
+    this.portTerminal=new RunnerPortTerminal(this.depthLayer);
+    this.distantObstacles=new RunnerDistantObstacles(this.depthLayer);
     this.far = slots("far");
     this.near = slots("near");
     this.tiles = Array.from(svg.querySelectorAll<SVGPathElement>("[data-runner-road-tiles] > path"));
     this.sidewalkTiles = Array.from(svg.querySelectorAll<SVGGElement>("[data-runner-sidewalk-tiles] > g")).map(group => Array.from(group.querySelectorAll<SVGPathElement>("path")));
-    this.markings = Array.from(svg.querySelectorAll<SVGPathElement>("[data-runner-markings] > path"));
+    this.urbanStreet = new RunnerUrbanStreet(svg.querySelector<SVGGElement>("[data-runner-sidewalk-tiles]")!);
+    const marks=svg.querySelector<SVGGElement>("[data-runner-markings]")!;
+    this.roadReach=new RunnerRoadReach(marks);
+    this.markings = Array.from(svg.querySelectorAll<SVGPathElement>("[data-runner-markings] > path")).filter(path=>path.getAttribute("data-runner-overlay-reach")===null);
     this.particles = Array.from(svg.querySelectorAll<SVGGElement>("[data-runner-particles] > g"));
     this.wind = Array.from(svg.querySelectorAll<SVGPathElement>("[data-runner-speed-lines] > path"));
     this.flybyPropellers = Array.from(svg.querySelectorAll<SVGElement>("[data-runner-flyby] [data-croc-propeller]"));
@@ -123,6 +158,10 @@ export class RunnerRenderer {
     this.splashes = Array.from(svg.querySelectorAll<SVGPathElement>("[data-runner-splashes] > path"));
     this.reflections=Array.from(svg.querySelectorAll<SVGPathElement>("[data-runner-ultra-reflections]>path"));
     this.roadDetails = Array.from(svg.querySelectorAll<SVGPathElement>("[data-runner-road-details] > path"));
+    const terrainDetail=svg.querySelector<SVGGElement>("[data-runner-road-details]")!;
+    this.portSurfaces = new RunnerPortSurfaces(terrainDetail);
+    const worldLayer=this.parts.world as SVGGElement;
+    this.longView=new RunnerLongView(worldLayer,Array.from(worldLayer.children).includes(terrainDetail)?terrainDetail:undefined);
     this.tunnel = new RunnerTunnel(svg);
     this.roofWalls = Array.from(svg.querySelectorAll<SVGGElement>("[data-runner-roof-walls] > g")).map(group => Array.from(group.querySelectorAll("path")));
     this.architecture = new RunnerArchitecture(svg);
@@ -132,12 +171,19 @@ export class RunnerRenderer {
   }
 
   resize() {
+    this.portSurfaces.invalidate();
+    this.portArchitecture.invalidate();
+    this.longView.invalidate();
+    this.roadReach.invalidate();
     const bounds = this.svg.getBoundingClientRect();
     this.height = this.desktop ? 600 : Math.max(470, Math.min(900, bounds.height / Math.max(1, bounds.width) * 360));
     this.width=this.desktop?this.height*bounds.width/Math.max(1,bounds.height):360;
     this.horizon = this.height * .36;
     this.resetProjection();
-    setRunnerAttribute(this.svg, "viewBox", `${round(180-this.width/2)} 0 ${round(this.width)} ${round(this.height)}`);
+    // 0.8.5 raster play framed logical x=0 on the left. Express that camera
+    // choice explicitly, so both raster backends can keep correct viewBox math.
+    const left=this.framing==="released-raster"?0:round(180-this.width/2);
+    setRunnerAttribute(this.svg, "viewBox", `${left} 0 ${round(this.width)} ${round(this.height)}`);
     setRunnerAttribute(this.parts.skyline, "transform", `translate(0 ${round(this.horizon + 4)})`);
     this.updateGround();
     this.paintQuads(this.parts.sidewalk,[-220,220,-5,9999]);
@@ -178,13 +224,13 @@ export class RunnerRenderer {
   }
 
   render(engine: RunnerEngine) {
-    const profile=getVisualProfile(),minimal=profile.detail===0;
+    const profile=getVisualProfile(),minimal=profile.detail===0,view=runnerViewReach(profile,this.desktop),obstacleRange=runnerObstacleRange(profile);
     this.skinPainter.paint(engine.options.skin);
     for(const outfit of this.outfitNodes)setRunnerAttribute(outfit,"display",outfit.getAttribute("data-runner-outfit")===engine.options.accessory?"inline":"none");
     if (engine.zone !== this.zone) {
       this.zone = engine.zone;
       this.atmosphereStamp = -1;
-      setRunnerAttribute(this.parts.skyline, "opacity", [4,5,7,8,10,11,12].includes(this.zone)?"0":"1");
+      this.skylineZones.forEach((element, index)=>setRunnerAttribute(element,"display",index===this.zone?"inline":"none"));
     }
     const clock = engine.elapsed;
     const atmosphere = runnerAtmosphereClock(clock, engine.seed, engine.options.night);
@@ -196,14 +242,22 @@ export class RunnerRenderer {
         this.litPalettes = palettes.map((palette, district) => palette.map(color => runnerLitColor(color, runnerDistrictLight(district, this.light))));
       }
       this.litPalettes[this.zone].forEach((color, index) => { if(index===0 || index===1 || index===12)return;setRunnerStyle(this.svg,`--run-${names[index]}`,color); });
-      setRunnerStyle(this.svg,"--run-sky",this.zone===5?palettes[5][0]:skyColors.sky);
-      setRunnerStyle(this.svg,"--run-cloud",skyColors.cloud);
+      const region=palettes[this.zone], tint=(this.zone===3?.67:.42)*(1-atmosphere.night*.76);
+      if(this.zone===2){
+        const air=runnerHarborAir(atmosphere.phase,atmosphere.blend);
+        setRunnerStyle(this.svg,"--run-sky",air.sky);
+        setRunnerStyle(this.svg,"--run-cloud",air.cloud);
+        setRunnerStyle(this.svg,"--run-harbor-haze",air.haze);
+      }else{
+        setRunnerStyle(this.svg,"--run-sky",this.zone===5?region[0]:runnerMixColor(skyColors.sky,region[0],tint));
+        setRunnerStyle(this.svg,"--run-cloud",runnerMixColor(skyColors.cloud,region[1],tint*.75));
+      }
       setRunnerStyle(this.svg,"--run-window",runnerMixColor("#cabfaa", "#ffe0a3", atmosphere.night));
       setRunnerAttribute(this.parts.stars, "opacity", this.zone === 5 ? "0" : `${atmosphere.night * .9}`);
       setRunnerAttribute(this.parts.moon, "opacity", this.zone === 5 ? "0" : `${atmosphere.night}`);
       setRunnerAttribute(this.parts.sun, "opacity", this.zone === 5 ? "0" : `${Math.max(0, 1 - atmosphere.night - atmosphere.rain * .6)}`);
       setRunnerAttribute(this.parts.clouds, "opacity", this.zone === 5 ? "0" : "1");
-      setRunnerAttribute(this.parts.sunset, "opacity", this.zone === 5 ? "0" : atmosphere.phase === 0 ? ".8" : atmosphere.phase === 2 ? ".45" : "0");
+      setRunnerAttribute(this.parts.sunset, "opacity", this.zone === 5 || this.zone===2 ? "0" : atmosphere.phase === 0 ? ".8" : atmosphere.phase === 2 ? ".45" : "0");
       setRunnerAttribute(this.parts.sunset, "transform", `translate(0 ${round(this.horizon - 88)})`);
       setRunnerAttribute(this.parts.sun, "transform", `translate(0 ${atmosphere.phase === 0 || atmosphere.phase === 2 ? round(this.horizon - 120) : 0})`);
       setRunnerAttribute(this.parts["night-shade"], "opacity", `${atmosphere.night * (this.zone === 5 ? .035 : .14)}`);
@@ -251,14 +305,29 @@ export class RunnerRenderer {
       for (const node of [...this.sidewalkTiles[i],...this.roofWalls[i]]) setRunnerAttribute(node, "display", "inline");
       const far = near + (simplified ? 16 : 8);
       this.paintQuads(this.tiles[i],[-140,140,near,far]);
-      const elevated = runnerRouteElevation(engine.distance + near + 4,engine.seed) > 20;
-      const district = engine.districtAt(engine.distance + near + 4);
+      const at = engine.distance + near + 4;
+      const elevated = runnerRouteElevation(at,engine.seed) > 20;
+      const district = engine.districtAt(at);
+      const pond = district === 8 && runnerPondWater(engine.distance + (near + far) / 2,engine.seed);
       for (let side = 0; side < 2; side++) {
-        const sidewalk = this.sidewalkTiles[i][side];
-        this.paintQuads(sidewalk,side?[140,220,near,far]:[-220,-140,near,far]);
-        setRunnerAttribute(sidewalk, "fill", district === 4 ? this.lit("#adc2b3") : this.litPalettes[district][6]);
+        const sidewalk = this.sidewalkTiles[i][side], sign = side ? 1 : -1;
+        if (pond) {
+          const nearBank = runnerPondShoreWidth(engine.distance + near, sign) * sign;
+          const farBank = runnerPondShoreWidth(engine.distance + far, sign) * sign;
+          setRunnerPolygons(sidewalk, [[this.project(140 * sign,near),this.project(nearBank,near),this.project(farBank,far),this.project(140 * sign,far)]]);
+        } else this.paintQuads(sidewalk,side?[140,220,near,far]:[-220,-140,near,far]);
+        const shoulder = pond ? this.lit(i%2?"#5c8e98":"#5e919a") : district === 4 ? this.lit("#adc2b3") :
+          district === 7 ? this.lit("#839759") : district === 10 ? this.lit("#75805b") : district === 11 ? this.lit("#93978d") : this.litPalettes[district][6];
+        setRunnerAttribute(sidewalk,"fill",shoulder);
       }
-      const fill = elevated ? this.lit(i % 2 ? "#bca591" : "#cdb9a0") : district === 1 || district === 6 ? this.lit(i % 2 ? "#c0a582" : "#d0b794") : this.litPalettes[district][i % 2 ? 8 : 7];
+      const alt = i % 2;
+      const fill = elevated ? this.lit(alt ? "#bca591" : "#cdb9a0") :
+        district === 8 ? this.lit(pond ? (alt ? "#4a8196" : "#4d8699") : (alt ? "#a09978" : "#ada589")) :
+        district === 7 ? this.lit(alt ? "#b5a37b" : "#b9a77f") :
+        district === 10 ? this.lit(alt ? "#91816a" : "#97856c") :
+        district === 11 ? this.lit(alt ? "#8c9290" : "#909692") :
+        district === 1 || district === 6 ? this.lit(alt ? "#c0a582" : "#d0b794") :
+        district === 2 ? this.lit("#575c63") : this.litPalettes[district][alt ? 8 : 7];
       if (fill !== this.tileColors[i]) { setRunnerAttribute(this.tiles[i], "fill", fill); this.tileColors[i] = fill; }
       for (let side = 0; side < 2; side++) {
         const wall = this.roofWalls[i][side];
@@ -266,48 +335,85 @@ export class RunnerRenderer {
         setRunnerAttribute(wall, "visibility", elevated || bridge ? "visible" : "hidden");
         if (!elevated && !bridge) continue;
         const x = side ? 141 : -141;
-        const points = bridge ? [this.project(x,near,0),this.project(x,far,0),this.project(x,far,35),this.project(x,near,35)] : [this.project(x, near), this.project(x, far), this.project(x, far, 0, 0), this.project(x, near, 0, 0)];
-        setRunnerAttribute(wall, "fill",bridge?side?"#c1c5b0":"#879ca0":side?"#a18171":"#795d62");
-        setRunnerPolygons(wall,[points]);
+        if (bridge) {
+          const rail=(from:number,to:number,bottom:number,top:number)=>[this.project(x,from,bottom),this.project(x,to,bottom),this.project(x,to,top),this.project(x,from,top)];
+          const rails=[rail(near,far,1,11),rail(near,far,23,27),rail(near,far,34,41)];
+          if (!simplified) rails.push(rail(near,near+.8,7,36));
+          setRunnerAttribute(wall,"fill",this.lit(side?"#8babae":"#5f7c88"));
+          setRunnerPolygons(wall,rails);
+        } else {
+          setRunnerAttribute(wall,"fill",side?"#a18171":"#795d62");
+          setRunnerPolygons(wall,[[this.project(x,near),this.project(x,far),this.project(x,far,0,0),this.project(x,near,0,0)]]);
+        }
       }
     }
+    this.urbanStreet.paint(engine,roadDistance,profile.detail,this.light,(x,z,h)=>this.project(x,z,h));
+    this.longView.paint(engine.distance,engine.seed,this.zone,RUNNER_NEAR_TERRAIN_END-scroll,view.terrain,view.landmarks,this.light,this.flightView,this.projection.project);
+    this.portArchitecture.paint(engine,profile.detail,this.light,(x,z,h)=>this.project(x,z,h),this.flightView,view.port);
+    this.portSurfaces.paint(engine.distance,engine.seed,profile.detail,this.light,atmosphere.rain,clock,this.flightView,this.reducedMotion,this.projection.project,view.portSurface);
     for (let i = 0; i < this.roadDetails.length; i++) {
       const step = Math.floor(roadDistance / 12), z = i * 12 - roadDistance % 12;
       const index = i + step, x = [-119, -20, 119, 22][index % 4];
       if(profile.detail<=1&&i%4!==0||minimal){setRunnerAttribute(this.roadDetails[i],"display","none");continue;}
       const path = this.roadDetails[i], district = engine.districtAt(engine.distance + z);
-      setRunnerAttribute(path, "display", z < 175 && z > -8 ? "inline" : "none");
-      if (z >= 175 || z <= -8) continue;
-      if (district === 7) {
-        setRunnerAttribute(path, "fill", this.litPalettes[7][index % 2 ? 9 : 5]);
-        this.paintQuads(path,[x-5,x-2,z,z+1.5],[x,x+3,z+.4,z+2],[x+5,x+7,z,z+1]); continue;
+      setRunnerAttribute(path, "display", z < 175 && z > -8 && district !== 2 ? "inline" : "none");
+      if (z >= 175 || z <= -8 || district === 2) continue;
+      if (district === 4) {
+        const half=271+(index%4)*38, drift=this.reducedMotion?0:Math.sin(clock*.75+index)*5;
+        setRunnerAttribute(path,"fill",this.lit(index%3?"#8fbbb5":"#bccec1"));
+        this.paintQuads(path,[-half-94+drift,-half+drift,z,z+.65],[half+drift,half+103+drift,z,z+.7],[-half-151+drift,-half-96+drift,z+3.1,z+3.9],[half+64+drift,half+124+drift,z+3.5,z+4.4]);
+        continue;
+      }
+      if (district === 12) {
+        const side=index%2?1:-1;
+        setRunnerAttribute(path,"fill",this.lit(index%3?"#9c8b60":"#bfaa70"));
+        this.paintQuads(path,...(side===1?[[146,158,z,z+1],[164,179,z+2,z+2.6],[179,191,z+2.4,z+3.2]]:[[-158,-146,z,z+1],[-179,-164,z+2,z+2.6],[-191,-179,z+2.4,z+3.2]]) as [number,number,number,number][]);
+        continue;
+      }
+      if (district === 7 || district === 10 || district === 11) {
+        const tones = district === 7 ? ["#c8b58c","#9c8b6a"] : district === 10 ? ["#ae9874","#796c5b"] : ["#b0b3a5","#767f7c"];
+        setRunnerAttribute(path,"fill",this.lit(tones[index%2]));
+        const shift = (index%7-3)*3;
+        this.paintQuads(path,[x+shift-5,x+shift-1,z,z+.9],[x+shift+2,x+shift+8,z+.4,z+1.6],[x+shift+11,x+shift+14,z+1.1,z+1.8]);
+        continue;
       }
       if (district === 8) {
+        const absolute = engine.distance + z;
+        if (!runnerPondWater(absolute,engine.seed)) {
+          setRunnerAttribute(path,"fill",this.lit("#b9ad86"));
+          this.paintQuads(path,[x-4,x+2,z,z+1],[x+5,x+9,z+.4,z+1.2]);
+          continue;
+        }
         const drift = this.reducedMotion ? 0 : Math.sin(clock*1.5+index)*3;
-        setRunnerAttribute(path,"fill",this.litPalettes[8][index%2?9:6]);
-        this.paintQuads(path,[x-16+drift,x+12+drift,z,z+.4],[x-5+drift,x+20+drift,z+1.2,z+1.6]);
+        const side = index%2 ? 1 : -1;
+        const rip = runnerPondShoreWidth(absolute,side)*side - side*(25+index%4*11);
+        setRunnerAttribute(path,"fill",this.lit(index%3?"#81aeb0":"#a0c1b6"));
+        this.paintQuads(path,[x-16+drift,x+12+drift,z,z+.4],[x-5+drift,x+20+drift,z+1.2,z+1.6],[rip-15+drift,rip+15+drift,z+.6,z+1.4],[rip-4+drift,rip+24+drift,z+2,z+2.6]);
         continue;
       }
       setRunnerAttribute(path, "fill", district === 5 ? ["#498f9c", "#725987", "#925f8a"][index % 3] : this.lit(index % 3 ? "#424c60" : "#85949c"));
       this.paintQuads(path,...(index%3===0?[[x-8,x+8,z,z+1.2],[x-5,x-3,z+1.3,z+2],[x+3,x+5,z+1.3,z+2]]:[[x-2,x+2,z,z+2.5],[x+2,x+9,z+2,z+2.5]]) as [number,number,number,number][]);
     }
     for(let i=0;i<this.reflections.length;i++){
-      const node=this.reflections[i];setRunnerAttribute(node,"opacity",profile.lighting&&profile.detail===4?String(.05+atmosphere.night*.13+atmosphere.rain*.12):"0");
-      if(!profile.lighting||profile.detail!==4)continue;
-      const z=12+i*13-engine.distance%13,x=(i%2?1:-1)*(65+i%3*8);
+      const node=this.reflections[i],z=12+i*13-engine.distance%13;
+      const showing=profile.lighting&&profile.detail===4&&engine.districtAt(engine.distance+z)!==2;
+      setRunnerAttribute(node,"opacity",showing?String(.05+atmosphere.night*.13+atmosphere.rain*.12):"0");
+      if(!showing)continue;
+      const x=(i%2?1:-1)*(65+i%3*8);
       this.paintQuads(node,[x-10,x+8,z,z+1.5],[x-6,x+5,z+2,z+2.6]);
       setRunnerAttribute(node,"fill",i%3===0?"#f0d7a2":"#9cd8ec");
     }
     for (let i = 0; i < this.markings.length; i++) {
       const z = Math.floor(i / 2) * 6.4 - roadDistance % 6.4;
       const district = engine.districtAt(engine.distance+z);
-      const shown = z <= 220 && ![1,6,7,8].includes(district) && runnerRouteElevation(engine.distance+z,engine.seed)<=20;
+      const shown = z <= 220 && ![1,2,6,7,8,10,11,12].includes(district) && runnerRouteElevation(engine.distance+z,engine.seed)<=20;
       setRunnerAttribute(this.markings[i], "display", shown ? "inline" : "none");
       if (!shown) continue;
       const x = i % 2 ? 47 : -47;
       setRunnerAttribute(this.markings[i], "visibility", "visible");
       this.paintQuads(this.markings[i],[x-1.3,x+1.3,z,z+2.7]);
     }
+    this.roadReach.paint(engine.distance,engine.seed,view.terrain,obstacleRange,this.light,this.flightView,this.projection.project);
     const sway = this.reducedMotion ? 0 : Math.sin(clock * 1.8) * Math.min(1.4, engine.speed / 40);
     const shake = this.reducedMotion || !getVisualAccessibility().cameraShake ? 0 : Math.sin(clock * 67 + engine.caughtTime * 60) * engine.shake;
     setRunnerAttribute(this.parts.world, "transform", `translate(${round(sway + shake)} 0)`);
@@ -316,15 +422,24 @@ export class RunnerRenderer {
 
     this.objects.length = 0;
     for (const object of engine.objects) if (!object.passed || !(object.kind === "coin" || object.kind.endsWith("-pickup"))) {
-      if(minimal&&["building","city-block","tree","park-tree","cherry-tree","park-grove","cherry-grove","office-plaza","office-light","office-totem","office-link","dock-crane","boat","pine","cliff","sawmill"].includes(object.kind))continue;
+      if(object.district===2&&PORT_VISUAL_SCENERY.has(object.kind)||portNeighborBuildingOpacity(engine.distance,this.zone,object)<=.02)continue;
+      if(minimal&&((isRunnerNaturalScenery(object.kind)&&!runnerNaturalIcon(object.kind,object.variant))||["building","city-block","tree","park-tree","cherry-tree","park-grove","cherry-grove","office-plaza","office-light","office-totem","office-link","dock-crane","boat","sawmill"].includes(object.kind)))continue;
       const z = object.z - engine.distance;
       // Keep passed furniture moving below the viewport. The expanded near
       // plane avoids clamping it onto a stationary foreground polygon.
       if (object.kind === "cat" && object.passed) continue;
-      const visibleDistance = object.kind === "building" || object.kind === "city-block" || object.kind === "park-tree" || object.kind === "cherry-tree" || object.kind === "bridge-pylon" || object.kind === "tunnel-wall" || object.kind === "tunnel-entrance" || object.kind === "park-grove" || object.kind === "cherry-grove" || object.kind === "office-link" ? RUNNER_VIEW_DISTANCE : object.kind === "coin" ? 160 : object.kind === "crossing" ? 260 : 230;
+      const visibleDistance = isRunnerNaturalScenery(object.kind) || object.kind === "sawmill" || object.kind === "dock-crane" || object.kind === "building" || object.kind === "city-block" || object.kind === "park-tree" || object.kind === "cherry-tree" || object.kind === "bridge-pylon" || object.kind === "tunnel-wall" || object.kind === "tunnel-entrance" || object.kind === "park-grove" || object.kind === "cherry-grove" || object.kind === "office-link" ? RUNNER_VIEW_DISTANCE : object.kind === "coin" ? 160 : object.kind === "crossing" ? 260 : runnerDistantObstacle(object.kind) ? obstacleRange : 230;
       if (z + object.depth / 2 > RUNNER_NEAR_DISTANCE && z < Math.min(visibleDistance,profile.runnerDistance)) this.objects.push(object);
     }
+    this.portTerminal.collect(engine.distance,engine.seed,view.port,profile.detail,this.objects);
     this.objects.sort((a, b) => (b.z+b.depth/2)-(a.z+a.depth/2) || a.id-b.id);
+    // Painter stays back-to-front, but the near end of the extra band gets
+    // priority when a particularly dense stretch exceeds the silhouette pool.
+    this.nearDistant.clear();
+    if(obstacleRange>RUNNER_NEAR_OBSTACLE_RANGE)for(let i=this.objects.length-1;i>=0&&this.nearDistant.size<RUNNER_DISTANT_OBSTACLE_SLOTS;i--){
+      const object=this.objects[i];
+      if(object.z-engine.distance>RUNNER_NEAR_OBSTACLE_RANGE&&runnerDistantObstacle(object.kind))this.nearDistant.add(object);
+    }
     this.drawOrder.length = 0;
     let shadowIndex=0;
 
@@ -333,23 +448,41 @@ export class RunnerRenderer {
     this.traffic.begin();
     this.obstacles.begin();
     this.tunnel.begin();
+    this.portTerminal.begin();
+    this.distantObstacles.begin();
     let farIndex = 0, nearIndex = 0;
     for (const object of this.objects) {
       const z = object.z - engine.distance;
 
-      if(profile.premium&&shadowIndex<48&&["building","city-block","platform","car","truck","crossing","cargo","barrier","hedge"].includes(object.kind)){
+      if(z>RUNNER_NEAR_OBSTACLE_RANGE&&runnerDistantObstacle(object.kind)){
+        if(this.nearDistant.has(object)) {
+          const node=this.distantObstacles.draw(object,z,obstacleRange,this.light,this.projection.project);
+          if(node){this.clipToTerrain(node,object,z);this.drawOrder.push(node);}
+        }
+        continue;
+      }
+      const port=portTerminalObject(object)||portTerminalObstacle(object);
+      const buildingOpacity=portNeighborBuildingOpacity(engine.distance,this.zone,object);
+      if(!port&&buildingOpacity>.7&&profile.premium&&shadowIndex<48&&["building","city-block","platform","car","truck","crossing","cargo","barrier","hedge"].includes(object.kind)){
         let shadow=this.premiumShadows[shadowIndex];
         if(!shadow){shadow=this.depthLayer.ownerDocument.createElementNS("http://www.w3.org/2000/svg","path") as SVGElement;shadow.setAttribute("fill","#15243c");shadow.setAttribute("fill-opacity",".2");shadow.setAttribute("data-premium-shadow",String(shadowIndex));this.depthLayer.append(shadow);this.premiumShadows.push(shadow);}
         const half=object.kind==="building"||object.kind==="city-block"?65:object.kind==="truck"?43:32;
-        const points=[this.project(object.x-half,z-4),this.project(object.x+half,z-4),this.project(object.x+half+30,z+22),this.project(object.x-half+30,z+22)];
-        setRunnerPolygons(shadow,[points]);setRunnerAttribute(shadow,"display","inline");this.drawOrder.push(shadow);shadowIndex++;
+        const x=runnerInfrastructureX(object);
+        const floor=object.kind==="building"||object.kind==="city-block"?0:undefined;
+        const points=[this.project(x-half,z-4,0,floor),this.project(x+half,z-4,0,floor),this.project(x+half+30,z+22,0,floor),this.project(x-half+30,z+22,0,floor)];
+        setRunnerPolygons(shadow,[points]);setRunnerAttribute(shadow,"display","inline");setRunnerAttribute(shadow,"fill-opacity",String(.2*buildingOpacity));this.drawOrder.push(shadow);shadowIndex++;
       }
       if (object.kind === "tunnel-wall" || object.kind === "tunnel-entrance") {
-        const node = this.tunnel.draw(object, z, (x, depth, height) => this.project(x, depth, height), clock, this.reducedMotion);
+        const node = this.tunnel.draw(object, z, (x, depth, height) => this.project(x, depth, height), clock, this.reducedMotion, profile.detail);
         if (node) { this.clipToTerrain(node, object, z); this.drawOrder.push(node); } continue;
       }
       if (!engine.flying && !playerPlaced && z+object.depth/2 < RUNNER_PLAYER_Z) {
         this.drawOrder.push(this.parts["start-back"],this.parts.player); playerPlaced=true;
+      }
+      if(port) {
+        const node=this.portTerminal.draw(object,z,(x,depth,height)=>this.project(x,depth,height),profile.detail,this.light,this.width);
+        if(node)this.drawOrder.push(node);
+        continue;
       }
       // Arches and drums deliberately use flat pixel sprites. They still share
       // the same depth order and lifetime as the projected solid objects.
@@ -365,14 +498,21 @@ export class RunnerRenderer {
         continue;
       }
       if (object.kind === "building" || object.kind === "city-block" || object.kind === "platform") {
-        const node=this.architecture.draw(object, z, (x, depth, height, floor) => this.project(x, depth, height, floor), this.litPalettes[object.district][[10, 6, 7, 5][object.variant % 4]], z < RUNNER_PLAYER_Z, this.light);
-        if(node) { this.clipToTerrain(node, object, z); this.drawOrder.push(node); }
+        const offset=runnerInfrastructureX(object)-object.x;
+        const node=this.architecture.draw(object, z, (x, depth, height, floor) => this.project(x+offset, depth, height, floor), this.litPalettes[object.district][[10, 6, 7, 5][object.variant % 4]], z < RUNNER_PLAYER_Z, this.light);
+        if(node) {
+          if(buildingOpacity<1)setRunnerAttribute(node,"opacity",String(buildingOpacity));
+          else removeRunnerAttribute(node,"opacity");
+          if(object.kind==="platform")this.clipToTerrain(node,object,z);
+          else removeRunnerAttribute(node,"clip-path");
+          this.drawOrder.push(node);
+        }
         continue;
       }
       const slot = z >= RUNNER_PLAYER_Z ? this.far[farIndex++] : this.near[nearIndex++];
       if (!slot) continue;
       const walking = object.kind === "pedestrian" && !this.reducedMotion ? Math.sin(clock*1.8+object.id)*3 : 0;
-      let objectX = object.x + walking, objectHeight = object.kind === "coin" ? object.height + 45 : object.kind === "boost-pickup" || object.kind === "slow-pickup" ? 2 : object.kind.endsWith("-pickup") ? 52 + Math.sin(clock * 5 + object.id) * 5 : object.kind === "boat" ? -18 : 0;
+      let objectX = runnerInfrastructureX(object) + walking, objectHeight = object.kind === "coin" ? object.height + 45 : object.kind === "boost-pickup" || object.kind === "slow-pickup" ? 2 : object.kind.endsWith("-pickup") ? 52 + Math.sin(clock * 5 + object.id) * 5 : object.kind === "boat" ? -18 : 0;
       let objectZ = z;
       if (object.kind === "coin" && (engine.magnetic || engine.options.collar)) {
         const reach = engine.magnetic ? 29 : 15 + engine.collarLevel;
@@ -387,7 +527,7 @@ export class RunnerRenderer {
       if (Math.abs(point.x - 180) > Math.max(330,this.width/2+150)) { setRunnerAttribute(slot.node, "display", "none"); continue; }
       const guardFrame = z < 21 ? 2 + Math.floor(clock * 8) % 2 : Math.floor(clock * 5) % 2;
       const china = object.district === 6;
-      const kind = object.kind === "park-grove" || object.kind === "cherry-grove" ? `${object.kind}-${object.variant%3}` : object.kind === "cherry-tree" ? `cherry-tree-${object.variant%3}` : object.district === 9 && object.kind === "arch" ? `office-arch-${object.variant%3}` : object.district === 9 && (object.kind === "fence" || object.kind === "barrier") ? `office-low-${object.variant%3}` : object.district === 9 && object.kind === "cargo" ? "office-cargo" : china && (object.kind === "fence" || object.kind === "barrier") ? `china-low-${object.variant%3}` : china && object.kind === "arch" ? `china-arch-${object.variant%3}` : china && object.kind === "cargo" ? "china-cart" : china && object.kind === "stall" ? `china-stall-${object.variant%2}` : object.kind === "park-tree" ? `park-tree-${object.variant%3}` : object.district === 7 && object.kind === "arch" ? `park-arch-${object.variant%3}` : object.kind === "fence" ? `fence-${runnerFenceVariant(object.district, object.variant)}` : object.kind === "arch" ? `arch-${runnerArchVariant(object.district, object.variant)}` : object.kind === "cat" ? `cat-${this.reducedMotion ? 0 : Math.floor(clock * 9) % 2}` : object.kind === "sahur" ? `${china ? "china-" : ""}sahur-${guardFrame}` : object.kind === "pedestrian" ? `pedestrian-${object.variant}-${this.reducedMotion ? 0 : Math.floor(clock*3+object.id)%2}` : ["barrier","cargo"].includes(object.kind) ? `${object.kind}-${object.variant}` : object.kind;
+      const kind = runnerInfrastructureSprite(object) ?? runnerNaturalSprite(object.kind,object.variant) ?? (object.kind === "park-grove" || object.kind === "cherry-grove" ? `${object.kind}-${object.variant%3}` : object.kind === "cherry-tree" ? `cherry-tree-${object.variant%3}` : object.district === 9 && object.kind === "arch" ? `office-arch-${object.variant%3}` : object.district === 9 && (object.kind === "fence" || object.kind === "barrier") ? `office-low-${object.variant%3}` : object.district === 9 && object.kind === "cargo" ? "office-cargo" : china && (object.kind === "fence" || object.kind === "barrier") ? `china-low-${object.variant%3}` : china && object.kind === "arch" ? `china-arch-${object.variant%3}` : china && object.kind === "cargo" ? "china-cart" : china && object.kind === "stall" ? `china-stall-${object.variant%2}` : object.kind === "park-tree" ? `park-tree-${object.variant%3}` : object.district === 7 && object.kind === "arch" ? `park-arch-${object.variant%3}` : object.kind === "fence" ? `fence-${runnerFenceVariant(object.district, object.variant)}` : object.kind === "arch" ? `arch-${runnerArchVariant(object.district, object.variant)}` : object.kind === "cat" ? `cat-${this.reducedMotion ? 0 : Math.floor(clock * 9) % 2}` : object.kind === "sahur" ? `${china ? "china-" : ""}sahur-${guardFrame}` : object.kind === "pedestrian" ? `pedestrian-${object.variant}-${this.reducedMotion ? 0 : Math.floor(clock*3+object.id)%2}` : ["barrier","cargo"].includes(object.kind) ? `${object.kind}-${object.variant}` : object.kind);
       if (slot.kind !== kind) { setRunnerAttribute(slot.art, "href", `#${this.prefix}-${kind}`); slot.kind = kind; }
       setRunnerAttribute(slot.node, "visibility", "visible");
       setRunnerAttribute(slot.node, "display", "inline");
@@ -407,6 +547,8 @@ export class RunnerRenderer {
     this.traffic.end();
     this.obstacles.end();
     this.tunnel.end();
+    this.portTerminal.end();
+    this.distantObstacles.end();
     if(!playerPlaced)this.drawOrder.push(this.parts["start-back"],this.parts.player);
     // Meshes and sprites share one painter order. Move a node only when depth
     // order actually changes; never rebuild the scene or allocate DOM per frame.
