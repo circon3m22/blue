@@ -5,6 +5,8 @@ import {DamagePulse,useDamagePulse} from "./damage-pulse";
 import {RunnerInterpolation} from "./runner-interpolation";
 import {ignoreGameKey} from './game-input-guard';
 import {runnerUpcomingDistrict} from "./runner-districts";
+import {observeControlOrientation} from "./joystick-release";
+import {discardRunnerGesture, type RunnerGesture} from "./runner-input";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { GameModal } from "./game-modal";
@@ -58,7 +60,7 @@ export function RunnerGame(props: Props) {
   const drinkTimerRef = useRef<HTMLElement>(null);
   const flightIconRef = useRef<HTMLDivElement>(null);
   const speedIconRef = useRef<HTMLDivElement>(null);
-  const gestureRef = useRef<{ id: number; x: number; y: number; consumed: boolean } | null>(null);
+  const gestureRef = useRef<RunnerGesture | null>(null);
   const swipeThresholdRef = useRef(18);
   const bestBeforeRun = useRef(props.best);
   const streetStarted = useRef(false);
@@ -256,6 +258,7 @@ export function RunnerGame(props: Props) {
       if (frame === null) paintEngine(engine);
     });
     observer.observe(sceneElement);
+    const stopOrientation=observeControlOrientation(window.matchMedia("(orientation: landscape)"),()=>discardRunnerGesture(gestureRef,svg.parentElement));
     const visibility = () => {
       if (document.hidden) { gestureRef.current=null;setResumeCountdown(0); engine.pause(); }
       else if(renderer instanceof RunnerGpuRenderer&&renderer.unavailable)paintEngine(engine);
@@ -275,7 +278,7 @@ export function RunnerGame(props: Props) {
     window.addEventListener('blur',pageHide);
     window.addEventListener("popstate",navigateAway);
     window.addEventListener("keydown", key);
-    return () => { disposed = true; repaintRef.current=null; if(preparationFrame!==null)cancelAnimationFrame(preparationFrame); runnerFrameRateActive(false,frameRateOwner); observer?.disconnect(); canvasRenderer?.dispose(); svg.style.display = ""; document.removeEventListener("visibilitychange", visibility); window.removeEventListener("pagehide", pageHide);window.removeEventListener("blur",pageHide);window.removeEventListener("popstate",navigateAway); window.removeEventListener("keydown", key); if (frame !== null) cancelAnimationFrame(frame); propsRef.current.getSound().setRunnerMusicPhase("paused"); };
+    return () => { disposed = true; stopOrientation(); repaintRef.current=null; if(preparationFrame!==null)cancelAnimationFrame(preparationFrame); runnerFrameRateActive(false,frameRateOwner); observer?.disconnect(); canvasRenderer?.dispose(); svg.style.display = ""; document.removeEventListener("visibilitychange", visibility); window.removeEventListener("pagehide", pageHide);window.removeEventListener("blur",pageHide);window.removeEventListener("popstate",navigateAway); window.removeEventListener("keydown", key); if (frame !== null) cancelAnimationFrame(frame); propsRef.current.getSound().setRunnerMusicPhase("paused"); };
   }, [prefix, artRevision,pulseDamage]);
 
   const close = () => { engineRef.current?.close(); props.onClose(); };
