@@ -1034,6 +1034,19 @@ function renderCont(){
   q('#cont').style.setProperty('--c',g.c);q('#cMono').textContent=g.m;q('#cName').textContent=g.n;
   setArtwork(q('#cArt'),g);
 }
+const lastGameKey=account=>'bluelauncher.lastGame.'+account;
+function readLastGame(){
+  try{return user?localStorage.getItem(lastGameKey(user.id)):null}catch{return null}
+}
+function syncLastGame(){
+  const current=readLastGame();
+  if(current===last)return;
+  last=current;
+  renderCont();
+}
+function onLastGameStorage(event){
+  if(user&&(event.key===null||event.key===lastGameKey(user.id))&&event.storageArea===localStorage)syncLastGame();
+}
 function primaryDetailAction(){
   if(G[i].app){
     const panel=q('#one-panel');
@@ -1163,6 +1176,7 @@ function syncInstalled(){
   return syncing;
 }
 async function checkUpdates(){
+  syncLastGame();
   if(!window.BluePlatform)return;
   void BluePlatform.checkForUpdates();
   await syncInstalled();
@@ -1226,7 +1240,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
       }
       if(!stillWanted()||user?.id!==owner||!hasAccess(id))return;
       last=id;
-      try{localStorage.setItem('bluelauncher.lastGame.'+owner,id)}catch{}
+      try{localStorage.setItem(lastGameKey(owner),id)}catch{}
       const params = !fromContinue && id === 'knopik-go' && new URLSearchParams(location.search);
       const code = params && params.get('game') === id && params.get('coop');
       const invite = code && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)
@@ -1512,7 +1526,10 @@ function poll(){
 addEventListener('gamepadconnected',()=>{if(!polling){polling=true;poll()}});
 addEventListener('gamepaddisconnected',()=>{keys.innerHTML=K0;delete keys.dataset.pad});
 addEventListener('resize',layout);
-addEventListener('storage',event=>{if(event.key?.startsWith('blue:playtime:'))renderPlaytime()});
+addEventListener('storage',event=>{
+  onLastGameStorage(event);
+  if(event.key?.startsWith('blue:playtime:'))renderPlaytime();
+});
 addEventListener('pageshow',renderPlaytime);
 addEventListener('focus',renderPlaytime);
 
@@ -1767,7 +1784,7 @@ function showSession(session){
   q('#profile-name').textContent=name;
   q('#bAcc').title=name||'Профиль';
   q('#bAcc').setAttribute('aria-label',name?`Профиль ${name}`:'Профиль');
-  try{last=user?localStorage.getItem('bluelauncher.lastGame.'+user.id):null}catch{last=null}
+  last=readLastGame();
   refreshLibrary();
   if(user)void syncInstalled();
   oneView?.refresh();
