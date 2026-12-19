@@ -8,7 +8,7 @@ const compiled=await build({
     export {SnowField,SnowEngine} from './src/snow-engine';
     export {World,input} from './lab/world';
     export {homes,interact} from './lab/buildings';
-    export {routes,seaDistance,height,delta,beacon,trail,escarpment} from './lab/coast';
+    export {routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,trail,escarpment} from './lab/coast';
     export {depth} from './lab/tide';
     export {defaultNeighborhoodProgress} from './go/app/neighborhood-progress';
     export {props,HUT,WIND,SKIS,LOGBOOK} from './src/snow-map';
@@ -17,7 +17,7 @@ const compiled=await build({
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {SnowField,SnowEngine,World,input,homes,interact,trail,escarpment,routes,seaDistance,height,delta,beacon,depth,defaultNeighborhoodProgress,
+const {SnowField,SnowEngine,World,input,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
   props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
@@ -473,4 +473,30 @@ test('island boulders vary by location and remain stable on restart',()=>{
   const a=shapes(new World(false));
   assert.ok(new Set(a).size>=50);
   assert.deepEqual(a,shapes(new World(false)));
+});
+
+test('the inland fork stays green across the edge of the mangrove field',()=>{
+  for(let y=-1340;y<=-1240;y+=5)for(let x=-865;x<=-775;x+=5){
+    assert.ok(beachDistance(x,y)>120,`sand at ${x},${y}`);
+  }
+  assert.ok(beachDistance(0,0)<50);
+  assert.ok(seaDistance(-1531,-1292)>0);
+});
+
+test('only elevation pulls back the camera, with equal easing at 30 and 120 fps',()=>{
+  for(const {x,y} of homes)assert.equal(mountainZoom(1,height(x,y),1),1);
+  const summit=height(-461,-2050);
+  const run=(start,z,hz)=>{
+    let scale=start;
+    for(let i=0;i<hz;i++){
+      const next=mountainZoom(scale,z,1/hz);
+      assert.ok(z?next<scale:next>scale);
+      scale=next;
+    }
+    return scale;
+  };
+  const top=run(1,summit,30);
+  assert.ok(top<.72&&top>.71);
+  assert.ok(Math.abs(top-run(1,summit,120))<1e-8);
+  assert.ok(run(top,0,60)>.99);
 });

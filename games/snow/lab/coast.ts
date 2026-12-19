@@ -34,7 +34,7 @@ function oval(x:number,y:number,a:number,b:number){
 export function delta(x:number,y:number){
  return x<-790&&y<-460&&y>-2050?ease(320,0,oval(x+1570,y+1270,452,467)):0;
 }
-function profile(x:number,y:number){
+function profile(x:number,y:number,index:number){
  const rock=54*sin(x*.009+y*.005)+35*sin(y*.014-x*.011)+87*(noise(x/123,y/115)-.5)+32*(noise(x/33,y/29)-.5);
  const base=oval(x,y+1440,2080,1690)+rock;
  const head=min(oval(x-204,y+2960,317,314),oval(x+565,y+2520,523,484))+rock*.44;
@@ -42,23 +42,29 @@ function profile(x:number,y:number){
  // The harbour cuts into the east coast. The tidal channels open to the west.
  if(x>920)d=max(d,-oval(x-2060,y+840,563,471)+rock*.42);
  const wet=delta(x,y);
+ // Sand belongs to the open coast. Keep the tidal channels in the
+ // simulation, but fade their influence on the beach at the swamp edge.
+ const ocean=d;
  if(wet){
    const creek=52-abs(y+1260+99*sin(x/147)+43*sin(x/61));
    const arm=39-abs(y+1420-(x+1590)*.62+51*sin(x/92));
    const islands=(noise(x/175,y/164)-.49)*266+(noise(x/46,y/45)-.5)*41;
    d=max(d,max(creek,arm,islands)-145*(1-wet));
  }
+ // Only the first 150 units inland are used by the beach shader.
+ beach[index]=clamp(-mix(ocean,d,ease(0,.46,wet)),0,150);
  return d;
 }
 // Sample the shoreline once in world coordinates. Rendering, tyres, ripple
 // simulation and swimming all read the same continuous interpolated field.
 const cell=5,cols=1121,rows=941;
-let coast:Float32Array,paths:Float32Array;
+let coast:Float32Array,paths:Float32Array,beach:Uint8Array;
 function bake(){
  coast=new Float32Array(cols*rows);
+ beach=new Uint8Array(cols*rows);
  paths=new Float32Array(cols*rows).fill(96);
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
-   coast[i+j*cols]=profile(i*cell-2800,j*cell-3900);
+   coast[i+j*cols]=profile(i*cell-2800,j*cell-3900,i+j*cols);
  }
  for(const route of routes)for(let k=1;k<route.length;k++){
    const [a,b]=route[k-1],[x,y]=route[k],dx=x-a,dy=y-b;
@@ -70,7 +76,7 @@ function bake(){
    }
  }
 }
-function sample(field:Float32Array,x:number,y:number){
+function sample(field:Float32Array|Uint8Array,x:number,y:number){
  const u=clamp((x+2800)/cell,0,cols-1.01),v=clamp((y+3900)/cell,0,rows-1.01);
  const i=floor(u),j=floor(v),p=i+cols*j;
  return mix(mix(field[p],field[p+1],u-i),mix(field[p+cols],field[p+cols+1],u-i),v-j);
@@ -78,6 +84,10 @@ function sample(field:Float32Array,x:number,y:number){
 export function seaDistance(x:number,y:number){
  if(!coast)bake();
  return sample(coast,x,y);
+}
+export function beachDistance(x:number,y:number){
+ if(!beach)bake();
+ return sample(beach,x,y);
 }
 export function trail(x:number,y:number){
  if(!paths)bake();
@@ -113,6 +123,11 @@ export function height(x:number,y:number){
  if(!built)buildRelief();
  const u=(x-west)*.5,v=(y-top)*.5,i=floor(u),j=floor(v),p=i+span*j;
  return mix(mix(levels[p],levels[p+1],u-i),mix(levels[p+span],levels[p+span+1],u-i),v-j);
+}
+export const summitScale=.71;
+export function mountainZoom(current:number,z:number,dt:number){
+ const target=mix(1,summitScale,ease(0,218,z));
+ return mix(current,target,1-Math.exp(-4.5*dt));
 }
 export function grade(x:number,y:number,dx:number,dy:number){
  return (height(x+dx*12,y+dy*9)-height(x-dx*12,y-dy*9))/24;

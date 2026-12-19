@@ -10,7 +10,7 @@ import {Ground,box,line,oval,type Ctx} from './ground';
 import {Puppet} from './actor';
 import {World,crownHeight,spreadAngles,type Prop} from './world';
 import {ACTOR,abs,clamp,cos,ease,hypot,max,min,mix,PI,round,sin} from './math';
-import {beacon,height as elevation,seaDistance} from './coast';
+import {beacon,height as elevation,seaDistance,mountainZoom,summitScale} from './coast';
 import {islandLife} from './island-life';
 export type SnowSurface={
   x:number;y:number;height:number;lift:number;buried:number;inDrift:boolean;
@@ -41,23 +41,30 @@ export class Scene{
   private buried=0;
   private driving=false;
   private indoor=false;
-  private wide=1;
-  private zoom(){
-    const w=this.world;
-    if(w.room||w.winter)return 1;
-    const distance=hypot(w.x-beacon.x,w.y-beacon.y);
-    // Keep the entire lantern and the doorway on screen on the headland.
-    const port=max(abs(w.x-1250)-392,abs(w.y+740)-475);
-    const mountain=elevation(w.x,w.y);
-    const zoom=min(1-.42*ease(510,178,distance),1-.2*ease(200,0,port),1-.29*ease(0,218,mountain));
-    return round(zoom*50)/50;
+  private zoomValue=1;
+  private bufferScale=1;
+  get viewScale(){return this.zoomValue/this.bufferScale}
+  private updateView(dt:number){
+    const w=this.world,changed=this.indoor!==!!w.room;
+    if(changed){this.camX=w.x;this.camY=w.y}
+    this.driving=!!w.buggy?.driving;
+    const z=w.room||w.winter?0:elevation(w.x,w.y);
+    const next=mountainZoom(this.zoomValue,z,dt);
+    this.zoomValue=w.room||w.winter||next>.9999?1:next;
+    // Allocate the extra margin once on ascent. Scale all three layers and
+    // the puppet about the same centre without resizing WebGL every frame.
+    const buffer=this.zoomValue<1?summitScale:1;
+    if(changed||buffer!==this.bufferScale){
+      this.bufferScale=buffer;
+      this.resize();
+    }
+    this.root.style.transform=this.viewScale===1?'':'scale('+this.viewScale+')';
   }
   resize(){
     this.indoor=!!this.world.room;
-    this.wide=this.zoom();
     this.driving=!!this.world.buggy?.driving;
     const width=this.root.clientWidth,height=this.root.clientHeight;
-    this.scale=this.indoor?min(max(width/390,1.58),height/294,4):clamp(min(width/390,height/288),1.85,4)*min(this.wide,this.driving?.78:1);
+    this.scale=this.indoor?min(max(width/390,1.58),height/294,4):clamp(min(width/390,height/288),1.85,4)*this.bufferScale;
     this.W=round(width/this.scale);this.H=round(height/this.scale);
     for(const canvas of this.root.querySelectorAll('canvas')){canvas.width=this.W;canvas.height=this.H}
     this.front.imageSmoothingEnabled=false;
@@ -84,6 +91,7 @@ export class Scene{
     }
     const turn=kind==='palm'?treeAngle(p):kind==='towel'?.22:kind==='board'?-.26:0;
     if(kind==='fir')fir(b,w,p,front);
+    else if(kind==='hut')b.draw(s.get(kind+k)!,x,y,scale*.5,alpha,0,1,front);
     else if(kind==='boat')b.draw(s.get(kind+k)!,x,y+sin(t*2+p.phase)*1.8,scale,1,sin(t*1.6+p.phase)*.045,1,front);
     else b.draw(s.get(kind+k)!,x,y,scale,alpha,turn,1,front);
     if(!p.fall&&p.hp>0&&p.hp<p.strength){
@@ -125,10 +133,7 @@ export class Scene{
   }
   paint(dt:number,view?:{x:number;y:number;w:number;h:number},snow?:SnowSurface){
     this.buried=snow?snow.buried*.5:0;
-    if(!view&&(this.indoor!==!!this.world.room||this.driving!==!!this.world.buggy?.driving||this.wide!==this.zoom())){
-      if(this.indoor!==!!this.world.room){this.camX=this.world.x;this.camY=this.world.y}
-      this.resize();
-    }
+    if(!view)this.updateView(dt);
     if(view){
       const width=round(view.w/2),height=round(view.h/2);
       if(this.W!==width||this.H!==height){
@@ -159,11 +164,11 @@ export class Scene{
       return;
     }
     const smooth=1-Math.exp(-7*dt);
-    this.camX=mix(this.camX,w.x+w.vx*(this.driving?.44:.085),smooth);
-    this.camY=mix(this.camY,w.y+w.vy*(this.driving?.32:.065),smooth);
+    this.camX=mix(this.camX,w.x+w.vx*(this.driving?.32:.085),smooth);
+    this.camY=mix(this.camY,w.y+w.vy*(this.driving?.25:.065),smooth);
     const x=this.left=round((view?view.x/2:this.camX-W*.5)+sin(t*112)*w.shakeCam);
-    const tilt=w.winter?0:ease(375,113,hypot(this.camX-beacon.x,this.camY-beacon.y))*min(H*.29,145)*ease(-210,-20,this.camY-beacon.y);
-    const y=this.top=round((view?view.y/2:this.camY-H*.55-tilt)+cos(t*132)*w.shakeCam);
+    const tilt=w.winter?0:ease(375,113,hypot(this.camX-beacon.x,this.camY-beacon.y))*min(H*.19,110)*ease(-210,-20,this.camY-beacon.y);
+    const y=this.top=round((view?view.y/2:this.camY-H*.5-(H*.05+tilt)/this.viewScale)+cos(t*132)*w.shakeCam);
     for(const ctx of [c,f])ctx.setTransform(1,0,0,1,-x,-y);
     f.clearRect(x,y,W,H);
     if(w.winter)c.clearRect(x,y,W,H);
@@ -244,11 +249,7 @@ export class Scene{
     const footX=snow?snow.x*.5:w.x,footY=snow?(snow.y-snow.height)*.5:w.y;
     const lift=snow?snow.lift*.5:w.z;
     if(!car?.driving&&!w.swimming&&!snow?.inDrift)oval(c,snow?'#3054864d':'#553e5650',footX+3,footY+1,13-lift*.14,4-lift*.04);
-    list.sort((a,b)=>a.y-b.y);
-    for(const e of list)e.paint(e.y>w.y+2);
-    batch.flush();
-    if(!w.winter)islandLife(f,w,x,y,W,H);
-    this.positionActor(w,x,y,footX,footY,lift,snow);
+    // The waterline covers the puppet, but sits behind foreground foliage.
     if(w.immersion>1&&!w.jump){
       for(let j=-13;j<=13;j++){
         const dy=sin(j*.37+t*4)+sin(j*.77-t*4);
@@ -256,8 +257,20 @@ export class Scene{
         if(cos(j*.2+t)>0)box(f,'#fff9',w.x+j,w.y+dy+5);
       }
     }
+    for(const s of w.bursts.splashes)list.push({y:s.y,paint:over=>s.paint(over?f:c)});
+    for(const p of w.particles){
+      if(p.kind!=='spray'&&p.kind!=='surf')continue;
+      const drop=batch.atlas.entries.get('drop'+round(1+p.seed*2))!;
+      list.push({y:p.y,paint:over=>batch.draw(drop,p.x,p.y-p.z,1,ease(p.life,p.life*.6,p.age),0,1,over)});
+    }
+    list.sort((a,b)=>a.y-b.y);
+    for(const e of list)e.paint(e.y>w.y+2);
+    batch.flush();
+    if(!w.winter)islandLife(f,c,w,x,y,W,H);
+    this.positionActor(w,x,y,footX,footY,lift,snow);
     if(this.touch&&w.armed&&!w.roll&&!w.punch&&!w.bursts.preview)this.guide(f);
     for(const p of w.particles){
+      if(p.kind==='spray'||p.kind==='surf')continue;
       f.globalAlpha=ease(p.life,p.life*.6,p.age);
       if(p.kind==='brass'||p.kind==='shell'){
         const a=p.seed*6+p.age*24,b=p.kind==='brass',h=p.y-p.z;

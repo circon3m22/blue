@@ -1,4 +1,4 @@
-import {seaDistance,delta,trail,height,pier} from './coast';
+import {seaDistance,beachDistance,delta,trail,height,pier} from './coast';
 import {abs,clamp,cos,floor,hash,ease,max,min,mix,noise,round,sin} from './math';
 import {sea,wake} from './tide';
 import type {World} from './world';
@@ -12,7 +12,7 @@ function tile(a:number,b:number){
       const y=b+j,grain=hash(x,y),n=noise(x/9,y/5),m=noise(x/27,y/18);
       const dist=-seaDistance(x,y);
       const mud=delta(x,y),path=trail(x,y);
-      const grove=min(dist-81,-y-257+clamp((abs(x)-960)/300)*420+42*(noise(x/96,y/82)-.5));
+      const grove=min(beachDistance(x,y)-81,-y-257+clamp((abs(x)-960)/300)*420+42*(noise(x/96,y/82)-.5));
       const edge=grove+(m-.5)*53+(n-.5)*21;
       let red,g,blue;
       if(edge>0||mud>.1||path<38&&y<-170){

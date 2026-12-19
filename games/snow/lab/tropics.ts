@@ -1,5 +1,7 @@
 import {box,oval,line,type Ctx} from './ground';
 import {abs,clamp,cos,floor,max,min,rng,round,sin,TAU} from './math';
+import {homes} from './buildings';
+import {cottage} from './cottage';
 import type {Atlas} from './batch';
 
 const bark=['#33263a','#553236','#804536','#ac6841','#e6a759'];
@@ -186,58 +188,6 @@ function post(c:Ctx,x:number,y:number,h:number){
  box(c,ink,x,y,6,h);box(c,wood,x+1,y,4,h-1);box(c,sun,x+1,y,1,h-1);
  box(c,cream,x,y+3,6,2);
 }
-function hut(c:Ctx,k:number){
- const R=rng(521*k+9);
- const roof=[['#823336','#c34832','#eb6734','#ffa352'],['#115167','#107986','#20acac','#98e4c9'],['#814235','#b56b38','#e39d47','#ffda7c'],['#7c293e','#ac3239','#dd4740','#ff8651']][k];
- const wall=['#ffce79','#ff9164','#71ccc0','#fff0c1'][k];
- for(const x of [-43,-22,16,37])post(c,x,-32,37);
- line(c,wood,-37,-16,-18,1,3);line(c,wood,-18,-16,-37,1,3);
- box(c,ink,-46,-62,91,51);
- for(let i=0;i<11;i++){
-   box(c,wall,-44,-60+i*4,87,3);box(c,'#ae6845',-44,-57+i*4,87,1);
-   box(c,'#d9814255',R()*62-42,-60+i*4,19,1);
- }
- box(c,'#46283c55',-44,-60,88,10);
- for(const x of [-34,18]){
-   box(c,cream,x-2,-44,19,22);box(c,ink,x,-42,15,17);
-   box(c,'#255062',x+1,-41,13,9);
-   box(c,'#83caba',x+1,-41,9,3);
-   box(c,cream,x+7,-42,1,17);box(c,cream,x,-35,15,1);
-   for(const a of [-7,16])for(let j=0;j<6;j++)box(c,roof[1+j%2],x+a,-43+j*3,6,3);
- }
- box(c,cream,-11,-47,22,32);box(c,ink,-9,-45,18,30);
- for(let i=0;i<4;i++)box(c,roof[i%2],-8+i*3,-43,3,28);
- box(c,'#ffec85',1,-30,2,2);
- box(c,ink,-50,-15,100,6);box(c,sun,-50,-15,100,3);
- for(let i=0;i<4;i++){box(c,wood,-14,-12+i*4,28,5);box(c,'#faca80',-14,-12+i*4,28,2)}
- for(const x of [-48,43])post(c,x,-58,51);
- for(const x of [-47,14]){
-   box(c,wood,x,-27,34,4);box(c,cream,x,-28,34,2);
-   for(let j=0;j<4;j++)box(c,'#975639',x+3+j*8,-24,2,9);
- }
- for(let i=0;i<33;i++){
-   const w=35+floor(i*.66);
-   box(c,ink,-w-2,i-88,w*2+5,5);
-   box(c,roof[i%6===5?0:1],-w,i-88,2*w,2);
-   for(let j=-w;j<w;j+=6){
-     box(c,roof[i%6===0?3:2],j,i-88,3,1);
-     if(R()<.12)box(c,roof[3],j+1,i-88,2,1);
-   }
-   box(c,roof[3],-w,i-88,4,2);
- }
- box(c,cream,-37,-89,74,3);
- line(c,wood,-54,-53,51,-53,3);
- for(let i=0;i<10;i++){
-   const x=-45+10*i,y=-53+sin(i*.35)*5;
-   line(c,ink,x,y,x+10,-53+sin((i+1)*.35)*5);
-   for(let j=0;j<7;j++)box(c,['#ffd044','#ff6450','#3fd7c2',cream][(i+k)%4],x+1+j*.5,y+j,7-j);
- }
- if(k===1||k===3){
-   line(c,ink,-29,-24,-29,-38,3);
-   oval(c,ink,-29,-24,8,8);oval(c,'#ff5124',-29,-24,7,7);
-   box(c,cream,-31,-31,5,15);box(c,cream,-36,-26,15,5);oval(c,wood,-29,-24,4,4);
- }
-}
 function tower(c:Ctx){
  const R=rng(312);
  oval(c,ink,0,-3,39,12);oval(c,'#9f8270',0,-6,39,11);oval(c,cream,0,-9,37,10);
@@ -324,13 +274,15 @@ function gear(c:Ctx,k:number){
  }
 }
 export function tropics(a:Atlas){
+ for(let w=1;w<=3;w++)a.add('drop'+w,w,2,0,0,c=>box(c,'#fff',0,0,w,2));
  for(let k=0;k<108;k++)a.add('stone'+(k+4),50,50,25,40,c=>boulder(c,k));
  for(let k=10;k<18;k++)a.add('palm'+k,184,158,92,138,c=>mangrove(c,k));
  for(let k=6;k<10;k++)a.add('palm'+k,184,179,92,162,c=>tree(c,k));
  for(let k=12;k<=16;k++)a.add('green'+k,72,61,36,49,c=>fern(c,k));
+ for(const [id,home] of homes.entries()){
+   if(!home.tower)a.add('hut'+id,240,220,120,196,c=>cottage(c,home.roof,id));
+ }
  for(let k=0;k<4;k++){
-
-   a.add('hut'+k,120,110,60,98,c=>hut(c,k));
    a.add('gear'+k,68,64,34,55,c=>gear(c,k));
    a.add('boat'+k,88,71,44,54,c=>boat(c,k));
  }

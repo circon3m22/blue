@@ -187,7 +187,6 @@ export class Bursts{
     }
     for(const s of this.clouds)s.paint(c);
     for(const b of this.flashes)explosion(c,b);
-    for(const s of this.splashes)s.paint(c);
   }
 }
 

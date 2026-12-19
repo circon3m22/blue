@@ -330,8 +330,13 @@ export class Controls {
     }
     if(this.hud.dataset.payload!==w.bursts.payload)this.hud.dataset.payload=w.bursts.payload;
     k.aim=null;k.target=null;
-    if(!this.touchFire&&!this.touchMove&&this.aimOn&&this.pointer){
-      const x=this.pointer.x*W/innerWidth+left-w.x,y=this.pointer.y*H/innerHeight+top-w.y+15+w.z;
+    const scale=this.scene.viewScale;
+    const offset=this.pointer&&this.aimOn?{
+      x:W*(.5+(this.pointer.x/innerWidth-.5)/scale)+left-w.x,
+      y:H*(.5+(this.pointer.y/innerHeight-.5)/scale)+top-w.y
+    }:null;
+    if(!this.touchFire&&!this.touchMove&&offset){
+      const x=offset.x,y=offset.y+15+w.z;
       if(hypot(x,y)>3){
         k.aim=Math.atan2(y/DEPTH,x);
         k.target={x:x+w.x,y:y+w.y-15-w.z};
@@ -342,7 +347,6 @@ export class Controls {
     if(k.release)return k;
     k.toss=null;
     if(this.tossing){
-      const offset=this.pointer&&this.aimOn?{x:this.pointer.x*W/innerWidth+left-w.x,y:this.pointer.y*H/innerHeight+top-w.y}:null;
       k.toss=this.gesture??offset??{x:Math.cos(w.angle)*83,y:Math.sin(w.angle)*83*DEPTH};
       if(this.release){k.release=true;this.release=this.tossing=false;this.gesture=null}
     }

@@ -3,7 +3,7 @@ import {box,line,oval,type Ctx} from './ground';
 import {cos,floor,hash,sin,abs} from './math';
 import type {World} from './world';
 
-export function islandLife(c:Ctx,w:World,x:number,y:number,width:number,h:number){
+export function islandLife(c:Ctx,water:Ctx,w:World,x:number,y:number,width:number,h:number){
  const t=w.time,lx=beacon.x,ly=beacon.y-281;
  if(ly>y-65&&ly<y+h+60&&lx>x-380&&lx<x+width+380){
    const angle=t*.84+.4,k=cos(angle),s=sin(angle);
@@ -30,10 +30,10 @@ export function islandLife(c:Ctx,w:World,x:number,y:number,width:number,h:number
    if(delta(u,v)>.45&&d>8){
      for(let k=0;k<6;k++){
        const px=u+sin(k*4)*10,py=v+cos(k*3.2)*7+sin(t+k);
-       oval(c,'#0e5d50',px,py+1,4,2);oval(c,'#77ac4a',px,py,4,2);
-       box(c,'#bed95d',px-3,py-1,4);
+       oval(water,'#0e5d50',px,py+1,4,2);oval(water,'#77ac4a',px,py,4,2);
+       box(water,'#bed95d',px-3,py-1,4);
      }
-     box(c,'#ff86a0',u-2,v-3,5,3);box(c,'#ffe9b6',u,v-4,2,2);
+     box(water,'#ff86a0',u-2,v-3,5,3);box(water,'#ffe9b6',u,v-4,2,2);
    }
    if(d>-95||v>-360||a>.23)continue;
    const px=u+28*sin(t*.74+i)+8*cos(t*2.7),py=v+19*cos(t+j)+6*sin(t*3);
