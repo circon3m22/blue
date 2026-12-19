@@ -1,25 +1,44 @@
 import {box,line,oval,type Ctx} from './ground';
 import {sin,cos,round,clamp,ease,hash} from './math';
-import {drawKordaStructure} from '../island/structure-art';
+import {thursday} from '../island/thursday';
+import {breaker} from './breaker';
 import type {World} from './world';
 
 const ink='#211e38',steel='#797d99',gold='#ffb745',cream='#fff4c5',red='#fe443b',mint='#6ffff0';
-function cutter(c:Ctx,t:number){
- const progress=ease(0,4.5,t);
- c.save();c.translate(round(1710+172*(1-progress)),round(-838+sin(t*3)*2));
- for(let i=0;i<60;i++){
-   const x=i*19%113-37,y=i*11%15;
-   box(c,i%4?'#ccfbf881':'#fffef6',x,7+y+sin(t*4+i),2+i%9);
-   if(t<4.5)box(c,cream,42+(i*5+t*32)%64,3+sin(i)*11,7);
+function cutter(c:Ctx,w:World){
+ const {x,y,speed}=w.rescue!.ship,t=w.time;
+ if(Math.abs(x-w.x)>760||Math.abs(y-w.y)>550)return;
+ const bob=sin(t*2.1)*1.3+sin(t*3.7)*.6;
+ c.save();c.translate(round(x),round(y));
+ oval(c,'#06244775',4,2,86,10);
+ // Bands of reflected paint separate and fade in the disturbed surface.
+ for(let i=0;i<33;i++){
+   const width=(83-i)*(.4+.6*hash(i,6));
+   box(c,i%2?'#0b345875':'#1c324469',sin(i*2+t*4)*6-width,5+i,2*width);
+   box(c,i%4?'#ff934855':'#fff0a678',sin(i+t*3)*8-20,i+6,4+hash(i,11)*16);
  }
- c.scale(.83,.83);
- drawKordaStructure(c,'ferry',0,t);
+ for(let i=0;i<120;i++){
+   const k=(hash(i,5)+t*.56)%1;
+   const u=62+k*166,v=(i%2?1:-1)*k*(12+hash(i,4)*16);
+   c.globalAlpha=(1-k)*speed;
+   box(c,i%4?'#a9faf0':'#ffffff',u,v+sin(t*4+i)*3,6+k*7,2);
+ }
+ c.globalAlpha=1;
+ c.save();c.translate(0,round(bob));c.rotate(sin(t*1.7)*.018-speed*.026);c.scale(.94,.94);
+ thursday(c,t,true);c.restore();
+ for(let i=0;i<75;i++){
+   const k=(t*.83+hash(i,0))%1;
+   const u=-79+k*161,v=sin(i+t*4)*2+k*3;
+   box(c,i%3?'#cefafbb0':'#73cfdb',u,v,2+hash(i,1)*7);
+   if(i%2&&speed>.1)box(c,cream,-82+k*25,3-42*k*(1-k)*speed*hash(i,1),3);
+ }
  c.restore();
 }
 
 export function rescueArt(c:Ctx,f:Ctx,w:World){
  const m=w.rescue;
  if(!m)return;
+ cutter(c,w);
  if(m.stage==='done'&&(Math.abs(w.x-1710)>650||Math.abs(w.y+838)>550))return;
  const t=w.time;
  if(m.stage==='call'){
@@ -47,30 +66,10 @@ export function rescueArt(c:Ctx,f:Ctx,w:World){
      }
    }
  }
- if(m.crest){
-   // The breaking front is centred on the same moving line as the impact.
-   f.save();
-   for(let j=-63;j<=63;j++){
-     const edge=ease(63,24,Math.abs(j));
-     f.globalAlpha=edge*ease(1410,1450,m.crest);
-     const y=-800+j,x=m.crest+(1-edge)*22+sin(j*.28+t*7)*2+sin(j*.12-t*6)*4;
-     const h=hash(j,round(t*10));
-     box(f,'#0b455b67',x-6,y,32+h*14);
-     for(let i=0;i<5;i++){
-       const v=hash(i+j,round(t*7));
-       box(f,'#b9fafa75',x+15+v*39,y,1+h*6);
-       if(v>.6)box(f,'#ffffffae',x-9*v,y-10*v,1+v,2);
-     }
-     box(f,'#1a93a8bb',x-3,y,20+h*6);
-     box(f,'#5cdede',x,y,10+h*5);box(f,'#dcfffa',x-h*3,y,4+h*6);
-     box(f,'#ffffffaa',x+h*17,y,3);
-     if(h>.5)box(f,cream,x-14*h,y-5*h,2,2);
-   }
-   f.restore();
- }
+ if(m.crest&&m.surge)breaker(c,f,m.crest,t,m.cargo,m.surge);
  if(m.stage!=='signal'&&m.stage!=='arrival'&&m.stage!=='done')return;
  const arrival=m.stage!=='signal',x=1692,y=-811;
- if(arrival)cutter(f,m.stage==='done'?w.time+6:m.elapsed);
+
  box(f,ink,x-7,y-6,15,8);box(f,steel,x-5,y-6,11,3);
  box(f,ink,x-3,y-26,7,21);box(f,red,x-2,y-24,4,17);
  box(f,ink,x-7,y-36,15,14);box(f,arrival?mint:gold,x-5,y-34,11,10);

@@ -115,7 +115,7 @@ const water=Array.from({length:1000},(_,i)=>{
 
 // The shore curls into irregular tongues. The breakers slow down in the
 // shallows and leave holes in the foam as the preceding wave recedes.
-export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,t:number,ripples:Ripples){
+export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,t:number,ripples:Ripples,storm=0){
   if(!causticsReady)bakeCaustics();
   const u=round(t*4),v=round(t*7),phase=t*2.05,drift=round(t*2);
   for(let i=0;i<w;i++){
@@ -149,6 +149,16 @@ export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,
       let foam=clamp((3.5-d)*.37+(n2-.36)*1.8)
         +clamp(1-d/17)*(.21+.86*net+n*n2)
         +peak*(.48+n2*.71+net*.36)+clamp((abs(r)-.75)*.32);
+      // Wind-driven whitecaps travel shoreward in groups. Only the steep
+      // windward slopes break. Advection makes the trailing foam disperse.
+      if(storm&&mean>9){
+        const windSea=storm*ease(9,50,mean);
+        const group=sin(mean*.054+t*1.84+y*.024-x*.017+n*.28);
+        const chop=sin(y*.17+x*.062+t*3.1+group*1.7+n2*.75);
+        const crest=group*.61+a*.24+chop*.15;
+        lum+=windSea*(crest*32+chop*8-12);
+        foam+=windSea*clamp((crest-.49)*3.4)*(.14+.72*n2+.53*sun+.3*chop);
+      }
       if(mean>75&&a>.85&&n>.58)lum+=19;
       if(bright)foam+=.28+(glitter-.66)*5;
       const marsh=delta(x,y);

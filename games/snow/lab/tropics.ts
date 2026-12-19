@@ -1,5 +1,6 @@
 import {box,oval,line,type Ctx} from './ground';
 import {abs,clamp,cos,floor,max,min,rng,round,sin,TAU} from './math';
+import {wreckage} from './wreckage';
 import {homes} from './buildings';
 import {cottage} from './cottage';
 import type {Atlas} from './batch';
@@ -287,5 +288,6 @@ export function tropics(a:Atlas){
    a.add('boat'+k,88,71,44,54,c=>boat(c,k));
  }
  for(let k=4;k<=5;k++)a.add('gear'+k,68,64,34,55,c=>gear(c,k));
+ for(let i=0;i<9;i++)a.add('gear'+(6+i),88,68,44,51,c=>wreckage(c,Math.floor(i/3),i%3));
  a.add('tower0',98,201,49,185,tower);
 }

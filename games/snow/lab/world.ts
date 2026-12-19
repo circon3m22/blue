@@ -202,6 +202,12 @@ export class World{
     if(!Number.isFinite(p.hp)||p.hp<=0)return;
     p.hp-=power;
     if(p.kind==='gear'){
+      if(p.variant>=6){
+        p.variant=p.variant-p.variant%3+Math.min(2,Math.floor(p.strength-p.hp));
+        p.r=Math.max(0,8+p.hp*3);
+        this.burst(p.x,p.y,13,'chip',9,72);
+        this.emit('cracky',p.x,p.y,.6,.84);
+      }
       this.burst(p.x,p.y,8,'chip',p.hp<=0?24:5,59);
       if(p.hp<=0){p.r=0;this.emit('tool',p.x,p.y,.55,1.15)}
       return;
@@ -415,6 +421,10 @@ export class World{
         this.vx-=wall.x*cross;this.vy-=wall.y*cross;
         this.x=ox+this.vx*dt;this.y=oy+this.vy*dt*DEPTH;
       }
+    }
+    if(this.rescue){
+      const hull=this.rescue.ship;
+      this.collide(hull.x,hull.y-7,9,74,13);
     }
     for(const chair of this.chairs){
       if(this.z<14&&!chair.broken)this.collide(chair.x,chair.y,8,10,21);

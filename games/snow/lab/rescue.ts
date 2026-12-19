@@ -1,3 +1,4 @@
+import {front,waveEnergy} from './breaker';
 import {routes,pier} from './coast';
 import {cos,DEPTH,hypot,ease} from './math';
 import type {XY} from './math';
@@ -22,7 +23,7 @@ export class Rescue{
   private swept=false;
   private checkpoint=false;
   private lastDeath=false;
-  private cargo:Prop[]=[];
+  readonly cargo:Prop[]=[];
   private save?:Save;
   constructor(w:World,reset=false,storage?:Save){
     let saved='';
@@ -55,25 +56,27 @@ export class Rescue{
       // the village so that ramming, shots and grenades all work here.
       for(const i of [10,24,35]){
         const [x,y]=routes[1][i];
-        for(const side of [-1,1])this.crate(w,x+side*3,y+side*10,i%2,1.08);
+        for(const side of [-1,1])w.cargo(x+side*3,y+side*10,1.08,i%2);
       }
     }
     if(stage==='pier'){
       this.checkpoint=true;
       w.hp=3;
       for(const x of [1490,1580,1645]){
-        this.cargo.push(this.crate(w,x,-801,x===1580?1:0,1.52));
+        const p=w.cargo(x,-801,1,6+this.cargo.length*3);
+        p.hp=p.strength=3;p.r=17;
+        this.cargo.push(p);
       }
     }
     if(stage==='signal')w.hp=3;
     if(stage==='arrival')w.emit('signal',w.x,w.y,.9,1.4);
     try{this.save?.setItem(key,stage==='arrival'?'done':stage)}catch{}
   }
-  private crate(w:World,x:number,y:number,variant:number,scale:number){
-    const p=w.cargo(x,y,scale,variant);
-    if(scale>1.4)p.hp=p.strength=3;
-    return p;
+  get ship(){
+    const q=this.stage==='done'?1:this.stage==='arrival'?ease(0,8.4,this.elapsed):0;
+    return {x:1718+436*(1-q),y:-840-86*(1-q)**2,speed:4*q*(1-q)};
   }
+  get surge(){return this.stage==='pier'?1:this.stage==='signal'?ease(1.25,0,this.elapsed):0}
   get needle(){return .5-.5*cos(this.elapsed*3.1)}
   get aligned(){return Math.abs(this.needle-.5)<.2}
   prompt(w:World){
@@ -104,10 +107,32 @@ export class Rescue{
       w.emit('splash',w.x+50,-800,.45,.6);
     }
     const prev=this.crest;
-    this.crest-=dt*98;
+    this.crest-=dt*(84+27*ease(1420,1710,this.crest));
+    if(w.ticks%4===0){
+      for(const side of [-1,1]){
+        const y=-800+side*24;
+        w.ripples.impulse(this.crest,y,2.4);
+      }
+    }
+    // Each outer piling sheds a short fan of spindrift as the bore passes.
+    for(let x=pier.x+43*4;x<pier.end;x+=43){
+      for(const side of [-1,1]){
+        const y=pier.y+side*18;
+        if(front(prev,y,this.cargo)>x&&front(this.crest,y,this.cargo)<=x){
+          w.ripples.impulse(x,y+side*4,4);
+          w.burst(x,y,7,'spray',8,66);
+        }
+      }
+    }
+    for(const p of this.cargo){
+      if(p.hp>0&&prev>p.x+13&&this.crest<=p.x+13){
+        w.burst(p.x+12,p.y,14,'spray',43,114);
+        w.emit('splash',p.x,p.y,.6,.8);
+      }
+    }
     if(prev>1700&&this.crest<=1700)w.emit('splash',1650,-800,.87,.66);
-    const dx=w.x-this.crest;
-    if(!this.swept&&Math.abs(dx)<13&&Math.abs(w.y+800)<33){
+    const dx=w.x-front(this.crest,w.y,this.cargo);
+    if(!this.swept&&Math.abs(dx)<13&&Math.abs(w.y+800)<33&&waveEnergy(this.crest,w.y)>.25){
       this.swept=true;
       w.burst(w.x,w.y,3,'spray',27,85);
       if(!w.buggy?.driving&&!w.roll&&w.z<6&&!w.invulnerable){
@@ -130,12 +155,19 @@ export class Rescue{
     if(this.stage==='arrival'){
       this.storm=1-ease(0,5,this.elapsed);
       for(const at of [1,2.1,3.4,4.2])if(prev<at&&this.elapsed>=at)w.emit('splash',lamp.x+40,lamp.y,.65);
-      if(prev<4&&this.elapsed>=4)w.emit('horn',lamp.x,lamp.y,.75);
+      if(prev<6.6&&this.elapsed>=6.6)w.emit('horn',lamp.x,lamp.y,.75);
       if(this.elapsed>13)this.enter(w,'done');
       return;
     }
     this.storm=Math.min(1,this.storm+dt*.22);
-    if(this.stage==='signal')return;
+    if(this.stage==='signal'){
+      // Residual whitewater drains off the planks without another hit.
+      if(this.crest){
+        this.crest-=dt*67*this.surge;
+        if(!this.surge||this.crest<1410)this.crest=0;
+      }
+      return;
+    }
     if(this.stage==='run'){
       if(w.ticks%12===0){
         let best=Infinity,nearest=0;
@@ -148,7 +180,7 @@ export class Rescue{
     }else{
       const blocked=this.cargo.filter(p=>p.hp>0);
       this.target=blocked.reduce<XY>((a,b)=>dist(w,a)<dist(w,b)?a:b,blocked[0]??lamp);
-      if(!blocked.length){this.crest=0;this.enter(w,'signal');return}
+      if(!blocked.length){this.enter(w,'signal');return}
       this.wave(w,dt);
     }
   }
@@ -165,10 +197,10 @@ export class Rescue{
       case 'pier':
         if(dist(w,dock)>365)return ['ВОСТОЧНЫЙ ПИРС','Вернись к причалу в деревне'];
         if(w.buggy?.driving)return ['ВОСТОЧНЫЙ ПИРС','Выйди из багги у причала'];
-        if(this.crest>w.x-12&&this.crest<w.x+84)return ['ВОЛНА!','Прыгай или сделай кувырок!'];
+        if(this.crest&&Math.abs(w.y+800)<42&&Math.abs(front(this.crest,w.y,this.cargo)-w.x-36)<48)return ['ВОЛНА!','Прыгай или сделай кувырок!'];
         return ['РАСЧИСТИ ПИРС   '+this.cargo.filter(p=>p.hp<=0).length+' / 3','Разбей завалы лапой или оружием'];
       case 'signal':return ['СИГНАЛ   '+this.pulses+' / 3',dist(w,lamp)<40?'Нажимай в зелёной зоне':'Доберись до огня в конце пирса'];
-      case 'arrival':return t<5?['АДА  •  «ЧЕТВЕРГ»','Вижу три вспышки! Иду на твой свет.']:t<9?['01   МИССИЯ ВЫПОЛНЕНА','«Четверг» прошёл рифы.']:['АДА  •  ВОСТОЧНЫЙ ПИРС','Спасибо, Кнопик. Теперь лекарства попадут в деревню.'];
+      case 'arrival':return t<7?['АДА  •  «ЧЕТВЕРГ»','Вижу три вспышки! Иду на твой свет.']:t<10?['01   МИССИЯ ВЫПОЛНЕНА','«Четверг» прошёл рифы.']:['АДА  •  ВОСТОЧНЫЙ ПИРС','Спасибо, Кнопик. Теперь лекарства попадут в деревню.'];
       default:return ['',''];
     }
   }

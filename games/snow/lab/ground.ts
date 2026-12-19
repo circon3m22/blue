@@ -159,12 +159,12 @@ export class Ground {
       for(let j=max(0,-dy);j<min(tileSize,H-dy);j++)
         out.set(p.subarray(j*tileSize+lo,j*tileSize+hi),(dy+j)*W+dx+lo);
     }
-    sea(out,W,H,x,y,w.time,w.ripples);
+    sea(out,W,H,x,y,w.time,w.ripples,w.rescue?.storm);
 
     for(const splash of w.bursts.splashes)wake(out,W,H,x,y,w.time,splash);
     w.reef.breaks(out,W,H,x,y,w.time);
     c.putImageData(this.data,0,0);
-    if(x+W>pier.x&&x<pier.end+12&&y+H>pier.y-40&&y<pier.y+42)drawPier(c);
+    if(x+W>pier.x&&x<pier.end+12&&y+H>pier.y-40&&y<pier.y+42)drawPier(c,w.time,w.rescue?.storm??0);
 
     for(let i=floor((x-20)/24);i<=(x+W+16)/24;i++)for(let j=floor((y-10)/18);j<=(y+H+12)/18;j++){
       const seed=hash(i+33,j+8);
@@ -184,7 +184,7 @@ export class Ground {
   }
 }
 
-function drawPier(c:Ctx){
+function drawPier(c:Ctx,t:number,storm:number){
  const {x,y,end}=pier;
  box(c,'#17445766',x+6,y-9,end-x,37);
  box(c,'#573736',x,y-18,end-x,40);
@@ -193,6 +193,21 @@ function drawPier(c:Ctx){
    box(c,['#c1824e','#daa362','#edb76c','#bd804b'][floor(hash(i,0)*4)],i,j,6,36);
    box(c,'#ffe19b',i,j,6,2);
    box(c,'#73423e77',i+4,j+hash(i,8)*14,1,16);
+   for(let n=0;n<8;n++){
+     const a=i+floor(hash(i,n)*5),b=j+3+floor(hash(n,i)*29);
+     box(c,n%2?'#69343548':'#ffdea249',a,b,1,1+hash(i,n+17)*4);
+   }
+   if(hash(24,i)>.64){
+     const b=j+8+hash(i,33)*15;
+     oval(c,'#743e336b',i+3,b,1,3);box(c,'#fadd9b88',i+1,b,1,3);
+   }
+   box(c,'#3b253270',i,j+34,6,3);
+   if(storm>0){
+     c.globalAlpha=storm;
+     box(c,'#29243e53',i,j,6,36);
+     box(c,'#bde0e956',i,j+7+sin(i*.06+t*2)*5,5,1);
+     c.globalAlpha=1;
+   }
    for(const a of [-13,13])box(c,'#784a38',i+3,y+a,2,2);
  }
  for(let i=x;i<=end;i+=43)for(const s of [-1,1]){
@@ -200,5 +215,12 @@ function drawPier(c:Ctx){
    box(c,'#513335',i,j-10,7,15);box(c,'#976043',i+1,j-10,3,14);
    oval(c,'#482835',i+3,j-11,4,2);oval(c,'#fcce82',i+3,j-12,3,1);
    box(c,'#ffdea2',i-1,j-8,9,2);
+   box(c,'#693640',i-1,j-6,9);
+   if(i<=1530)continue;
+   for(let k=0;k<9;k++){
+     const q=(t*.57+hash(i,k))%1;
+     const u=i+3+(6+q*7)*cos(k*2.4+t*.6),v=j+s*(4+q*3)+sin(k+t*3)*2;
+     box(c,k%2?'#ebfffabd':'#94dbe3b5',u,v,2+3*q);
+   }
  }
 }

@@ -7,6 +7,7 @@ const compiled=await build({
   stdin:{contents:`
     export {SnowField,SnowEngine} from './src/snow-engine';
     export {World,input} from './lab/world';
+    export {front} from './lab/breaker';
     export {Rescue} from './lab/rescue';
     export {homes,interact} from './lab/buildings';
     export {routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,trail,escarpment} from './lab/coast';
@@ -18,7 +19,7 @@ const compiled=await build({
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {SnowField,SnowEngine,World,input,Rescue,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
+const {SnowField,SnowEngine,World,input,Rescue,front,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
   props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
@@ -585,4 +586,54 @@ test('storm checkpoint survives reload, a missed wave, death and a mistimed sign
   assert.equal(load().rescue.stage,'done');
   assert.equal(load(true).rescue.stage,'call');
   assert.equal(data.get('knopik-snow-journey-v1'),'crossed');
+});
+
+test('pier obstacles deflect the crest until the final piece is broken',()=>{
+  const w=new World(false),m=w.rescue=new Rescue(w);
+  m.use(w);w.x=1405;w.y=-800;w.step(input());
+  assert.deepEqual(m.cargo.map(p=>p.variant),[6,9,12]);
+  for(const p of m.cargo){
+    const clear=front(p.x,p.y,[]),base=p.variant;
+    assert.ok(front(p.x,p.y,m.cargo)>clear+8);
+    w.damage(p,.5,1);w.damage(p,.5,1);
+    assert.equal(p.variant,base+1);assert.ok(p.r<17);
+    w.damage(p,1,1);
+    assert.equal(p.variant,base+2);assert.ok(p.r>0);
+    w.damage(p,3,1);
+    assert.equal(p.r,0);assert.equal(front(p.x,p.y,m.cargo),clear);
+  }
+});
+
+test('the last breaker drains away harmlessly after the pier is clear',()=>{
+  const w=new World(false),m=w.rescue=new Rescue(w,false,{getItem:()=> 'pier',setItem(){},removeItem(){}});
+  w.x=1570;w.y=-800;m.crest=1592;
+  for(const p of m.cargo)w.damage(p,3,1);
+  m.step(w,1/120);
+  assert.equal(m.stage,'signal');assert.equal(m.surge,1);
+  for(let i=0;i<69;i++)m.step(w,1/120);
+  assert.ok(m.crest<w.x&&m.crest>0&&m.surge>0&&m.surge<1);
+  for(let i=0;i<120;i++)m.step(w,1/120);
+  assert.equal(m.crest,0);assert.equal(w.hp,3);
+});
+
+test('the cutter approaches continuously after the third flash and stops alongside the pier',()=>{
+  const w=new World(false),m=w.rescue=new Rescue(w,false,{getItem:()=> 'signal',setItem(){},removeItem(){}});
+  const waiting=m.ship;
+  w.x=1670;
+  for(let i=0;i<500&&m.stage==='signal';i++){
+    assert.deepEqual(m.ship,waiting);
+    m.step(w,1/120);if(m.aligned)m.use(w);
+  }
+  assert.equal(m.stage,'arrival');assert.deepEqual(m.ship,waiting);
+  let previous=waiting;
+  for(let i=0;i<1600;i++){
+    m.step(w,1/120);
+    const current=m.ship;
+    assert.ok(Math.hypot(current.x-previous.x,current.y-previous.y)<1);
+    assert.ok(current.x<=previous.x&&current.y>=previous.y);
+    assert.ok(seaDistance(current.x,current.y)>0);
+    previous=current;
+  }
+  assert.equal(m.stage,'done');assert.equal(m.ship.speed,0);
+  assert.ok(waiting.x-m.ship.x>400);
 });

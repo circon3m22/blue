@@ -165,8 +165,14 @@ export class Scene{
       return;
     }
     const smooth=1-Math.exp(-7*dt);
-    this.camX=mix(this.camX,w.x+w.vx*(this.driving?.32:.085),smooth);
-    this.camY=mix(this.camY,w.y+w.vy*(this.driving?.25:.065),smooth);
+    // Give the incoming boat room on narrow screens, leaving the controls
+    // on the player. Fade back as the skipper docks or the player walks off.
+    const mission=w.rescue;
+    const reveal=mission?.stage==='arrival'?ease(.7,4,mission.elapsed)*ease(13,10,mission.elapsed)
+      *ease(145,45,hypot(w.x-1692,w.y+800)):0;
+    const look=mission&&reveal?clamp(mission.ship.x-w.x,0,W*.27)*reveal:0;
+    this.camX=mix(this.camX,w.x+look+w.vx*(this.driving?.32:.085),smooth);
+    this.camY=mix(this.camY,w.y-reveal*min(54,H*.18)+w.vy*(this.driving?.25:.065),smooth);
     const x=this.left=round((view?view.x/2:this.camX-W*.5)+sin(t*112)*w.shakeCam);
     const tilt=w.winter?0:ease(375,113,hypot(this.camX-beacon.x,this.camY-beacon.y))*min(H*.19,110)*ease(-210,-20,this.camY-beacon.y);
     const y=this.top=round((view?view.y/2:this.camY-H*.5-(H*.05+tilt)/this.viewScale)+cos(t*132)*w.shakeCam);
