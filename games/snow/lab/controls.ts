@@ -268,7 +268,7 @@ export class Controls {
   }
   equip(){
     const w=this.scene.world;
-    if(interact(w)){this.clear();return}
+    if(w.rescue?.use(w)||interact(w)){this.clear();return}
     if(w.buggy&&(w.buggy.driving||w.buggy.nearby(w))){
       this.clear();w.buggy.toggle(w);return;
     }
@@ -313,7 +313,7 @@ export class Controls {
       const driving=w.buggy.driving;
       const ride=document.getElementById('ride')!;
       const prompt=w.room?w.room.prompt(w):entrance(w)?.name;
-      const label=prompt?(w.room?prompt:'Войти · '+prompt):w.room?'':driving?'Выйти':w.buggy.nearby(w)?'Сесть в багги':'';
+      const label=w.rescue?.prompt(w)||(prompt?(w.room?prompt:'Войти · '+prompt):w.room?'':driving?'Выйти':w.buggy.nearby(w)?'Сесть в багги':'');
       if(ride.hidden===!!label)ride.hidden=!label;
       const title=ride.querySelector('span')!;
       if(title.textContent!==label)title.textContent=label;

@@ -7,6 +7,7 @@ const compiled=await build({
   stdin:{contents:`
     export {SnowField,SnowEngine} from './src/snow-engine';
     export {World,input} from './lab/world';
+    export {Rescue} from './lab/rescue';
     export {homes,interact} from './lab/buildings';
     export {routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,trail,escarpment} from './lab/coast';
     export {depth} from './lab/tide';
@@ -17,7 +18,7 @@ const compiled=await build({
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {SnowField,SnowEngine,World,input,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
+const {SnowField,SnowEngine,World,input,Rescue,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
   props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
@@ -499,4 +500,89 @@ test('only elevation pulls back the camera, with equal easing at 30 and 120 fps'
   assert.ok(top<.72&&top>.71);
   assert.ok(Math.abs(top-run(1,summit,120))<1e-8);
   assert.ok(run(top,0,60)>.99);
+});
+
+test('buggy can hit the deep-water limit under throttle and reverse onto dry sand',()=>{
+  const w=new World(false),car=w.buggy,k=input();
+  Object.assign(car,{x:0,y:-35,yaw:Math.PI/2,driving:true});
+  k.y=-1;
+  let deepest=-Infinity;
+  for(let i=0;i<360;i++){
+    w.step(k);
+    deepest=Math.max(deepest,seaDistance(car.x,car.y));
+    assert.ok(Number.isFinite(car.speed));
+  }
+  assert.ok(deepest>23&&deepest<25);
+  k.y=1;
+  for(let i=0;i<240;i++)w.step(k);
+  assert.ok(seaDistance(car.x,car.y)<-10);
+  assert.equal(car.driving,true);
+});
+
+test('Three flashes plays from the radio through driving, clearing the pier and signalling',()=>{
+  const w=new World(false),k=input(),car=w.buggy;
+  const m=w.rescue=new Rescue(w);
+  assert.equal(m.use(w),true);
+  k.y=-1;
+  for(let i=0;i<60;i++)w.step(k);
+  assert.ok(car.toggle(w));
+  k.stick=true;
+  for(let i=0;i<4100&&m.stage==='run';i++){
+    const x=m.target.x-car.x,y=m.target.y-car.y,d=Math.hypot(x,y)||1;
+    k.x=x/d;k.y=y/d;w.step(k);
+  }
+  assert.equal(m.stage,'pier','car reached '+car.x+','+car.y);
+  assert.ok(car.toggle(w));
+  k.stick=false;k.sprint=true;w.gun='ak';
+  for(let i=0;i<2400&&!(m.stage==='signal'&&m.prompt(w));i++){
+    const x=m.target.x-w.x,y=m.target.y-w.y;
+    k.x=1;k.y=Math.max(-1,Math.min(1,(-800-w.y)/12));
+    k.aim=Math.atan2(y/.72,x);k.fire=m.stage==='pier';
+    k.jump=m.crest>w.x+31&&m.crest<w.x+42;
+    w.step(k);
+  }
+  assert.equal(m.stage,'signal','foot reached '+w.x+','+w.y);
+  assert.equal(m.prompt(w),'Дать сигнал');
+  for(let i=0;i<550&&m.stage==='signal';i++){
+    if(m.aligned)m.use(w);
+    w.step(input());
+  }
+  assert.equal(m.stage,'arrival');
+  for(let i=0;i<1570;i++)w.step(input());
+  assert.equal(m.stage,'done');
+});
+
+test('storm checkpoint survives reload, a missed wave, death and a mistimed signal',()=>{
+  const data=new Map([['knopik-snow-journey-v1','crossed']]);
+  const storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+  const load=(reset=false)=>{
+    const w=new World(false);w.rescue=new Rescue(w,reset,storage);return w;
+  };
+  let w=load();
+  w.rescue.use(w);
+  assert.equal(load().rescue.stage,'run');
+  w.x=1400;w.y=-800;w.step(input());
+  w=load();
+  assert.equal(w.rescue.stage,'pier');
+  assert.equal(w.x,1405);
+  w.x=1440;
+  for(let i=0;i<420;i++)w.step(input());
+  assert.equal(w.hp,2);
+  w.x=1440;w.invulnerable=0;w.hp=1;
+  for(let i=0;i<640;i++)w.step(input());
+  assert.equal(w.hp,3);
+  assert.equal(w.x,1405);
+  for(const p of w.objects)if(p.kind==='gear'&&p.y===-801)w.damage(p,4,1);
+  w.step(input());
+  w=load();
+  assert.equal(w.rescue.stage,'signal');
+  w.x=1670;w.rescue.use(w);
+  assert.equal(w.rescue.pulses,0);
+  for(let i=0;i<500;i++){
+    w.step(input());
+    if(w.rescue.aligned)w.rescue.use(w);
+  }
+  assert.equal(load().rescue.stage,'done');
+  assert.equal(load(true).rescue.stage,'call');
+  assert.equal(data.get('knopik-snow-journey-v1'),'crossed');
 });

@@ -293,8 +293,8 @@ export function SnowGame(props:Props){
         <button type="button" className="tool" aria-label="Пауза" title="Пауза · Esc" onClick={pause}><Icon name="pause"/></button>
       </div>}
       {!intro&&view.chapter==="crossed"&&!disabled&&!cinematic&&<button type="button" className="snow-port-continue" onClick={()=>{clear();props.onIsland();}}>
-        {props.testStage?"Продолжить на Корде →":"Идти к дороге →"}
-        <small>{props.testStage?"Снежное сохранение не изменится":`Последний автобус с перевала${desktop?" · E":""}`}</small>
+        {props.returnedFromIsland?"Вернуться на Корду →":"На остров Корда →"}
+        <small>{props.testStage?"Сохранение зимы не изменится":props.returnedFromIsland?"Продолжить на острове":`Автобус до порта${desktop?" · E":""}`}</small>
       </button>}
       {!intro&&view.task&&!view.interaction&&!view.working&&!disabled&&!cinematic&&<div key={view.task} className="snow-task" data-snow-done={view.chapter==="crossed"}>
         <Icon name="goal"/>

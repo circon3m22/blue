@@ -1,3 +1,4 @@
+import {rescueArt,weather} from './rescue-art';
 import {paintRoom} from './interior';
 import {tropics} from './tropics';
 import {BuggyArt,tyreMarks} from './buggy-art';
@@ -268,6 +269,7 @@ export class Scene{
     batch.flush();
     if(!w.winter)islandLife(f,c,w,x,y,W,H);
     this.positionActor(w,x,y,footX,footY,lift,snow);
+    if(w.rescue)rescueArt(c,f,w);
     if(this.touch&&w.armed&&!w.roll&&!w.punch&&!w.bursts.preview)this.guide(f);
     for(const p of w.particles){
       if(p.kind==='spray'||p.kind==='surf')continue;
@@ -312,6 +314,7 @@ export class Scene{
       line(f,'#fffde4',x-1,y-1,x+dx*8*glow,y+dy*8*glow,3);
     }
     f.globalAlpha=1;
+    if(w.rescue?.storm)weather(f,w,x,y,W,H);
     for(const q of w.shots){
       const spread=q.gun==='scatter',rapid=q.gun==='ak';
       const len=min(q.distance,spread?4:rapid?17:12);
@@ -329,7 +332,7 @@ export class Scene{
     const sy=footY+seat.y-y-lift+(snow?snow.buried*.5:sink);
     const s=ACTOR;
     const svg=actor.svg,scale=this.root.clientWidth/W;
-    svg.style.opacity=w.revive?String(w.revive*.7):w.invulnerable&&sin(t*32)>0?'.48':'1';
+    svg.style.opacity=w.revive?String(w.revive*.7):w.invulnerable&&sin(w.time*32)>0?'.48':'1';
     svg.style.width=160*s*scale+'px';
     svg.style.height=176*s*scale+'px';
     svg.style.transform='translate3d('+((footX+seat.x-x-80*s)*scale)+'px,'+(sy*this.root.clientHeight/H-136*s*scale)+'px,0)';

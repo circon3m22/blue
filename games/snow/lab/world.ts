@@ -33,6 +33,7 @@ export type Input=ReturnType<typeof input>;
 const dt=1/120;
 export const MAX_X=limit,MAX_Y=480;
 export class World{
+  rescue?:import('./rescue').Rescue;
   room?:Room;
   destination?:XY&{name:string};
   buggy?:Buggy;
@@ -155,6 +156,12 @@ export class World{
     this.ripples=new Ripples(this.reef);
     this.objects.sort((a,b)=>a.y-b.y);
   }
+  cargo(x:number,y:number,scale:number,variant:number){
+    const p:Prop={kind:'gear',x,y,scale,variant,r:10*scale,hp:2,strength:2,
+      seed:this.serial++,limbs:[],fall:0,fallDir:1,bend:0,speed:0,phase:0,compression:0};
+    this.objects=[...this.objects,p];
+    return p;
+  }
   // Props keep their ground anchor even when bending or falling. Rebuild
   // the spatial index only when blasts remove objects from the array.
   private indexed?:Prop[];
@@ -246,6 +253,7 @@ export class World{
         for(const c of this.crabs)if(c.hp>0){c.x=c.home;c.y=c.bank;c.state='patrol'}
       }else keys=input();
     }
+    this.rescue?.step(this,dt);
     const t=this.time;
     if(!this.winter)this.wind=.46+.23*sin(t*.71)+.14*sin(t*1.41)+.09*sin(t*3);
     const ox=this.x,oy=this.y;

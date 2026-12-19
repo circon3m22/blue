@@ -156,15 +156,20 @@ function drawNight(g:C,t:number){
  // A small beacon holds the top-right while a wake brings the eye diagonally
  // from the foreground to the true game ferry, still outside the channel.
  const lx=263,ly=89,lensY=ly-136*.25,endx=108+Math.sin(q*.49)*57;
+ const lit=q<1.05||q>1.24&&q<1.48;
+ if(lit){
  g.save();g.globalAlpha=.12;
  fill(g,'#fcebb4',[[lx,lensY],[endx,lensY-18],[endx-31,lensY-3],[lx,lensY+2]]);
  g.globalAlpha=.09;fill(g,'#fae2a2',[[lx,lensY],[endx-21,lensY+35],[endx-40,lensY+25],[lx,lensY+2]]);g.restore();
- g.save();g.filter='brightness(.75) saturate(.86)';g.translate(lx,ly);g.scale(.25,.25);drawKordaStructure(g,'tower',0,q,true);g.restore();
+ }
+ g.save();g.filter='brightness(.75) saturate(.86)';g.translate(lx,ly);g.scale(.25,.25);drawKordaStructure(g,'tower',0,q,lit);g.restore();
+ if(lit){
  pixel(g,'#ffdea6',lx-1,lensY,3,2);pixel(g,'#fff6b8',lx,lensY);
  for(let n=0;n<8;n++){
   const yy=93+n*2,u=Q(Math.sin(q*3.3+n*.72)*n*.54);
   pixel(g,n%2?'#9b9578':'#d0ad87',lx+u-2,yy,2+(n%4));
  }
+ }else pixel(g,'#263346',lx-3,lensY-2,7,5);
  const R=rng(1542);
  for(let j=0;j<140;j++){
   const p=R(),w=R(),d=R(),side=j%2?1:-1;
@@ -259,4 +264,53 @@ export function drawPassageSea(g:C,shot:number,t:number){
   const b=bg.getContext('2d')!;b.imageSmoothingEnabled=false;sky(b,night);sea(b,night);ridge(b,night);backgrounds.set(key,bg);}
  g.imageSmoothingEnabled=false;g.drawImage(bg,0,0);
  waterMotion(g,sec,night);if(night)drawNight(g,sec);else dawn(g,sec);
+}
+
+// A frozen quay at first light, between the bus window and the open sea.
+export function port(g:C,t:number){
+ sky(g,false);sea(g,false);waterMotion(g,t,false);
+ const ink='#253449',wood='#79473c',ice='#ffe6ca',amber='#ffb854';
+ for(let j=0;j<2;j++){
+   for(let x=0;x<320;x++){
+     const y=Q(57+j*14+Math.sin(x*.045+j*4)*10+noise(x*.04,j)*14+noise(x*.2,j)*3);
+     pixel(g,j?'#59748c':'#9893a3',x,y,1,93-y);
+     if(!j)pixel(g,'#ffe3d4',x,y,1,3+noise(x/6,1)*6);
+   }
+ }
+ const R=rng(79);
+ for(let i=0;i<22;i++){
+   const x=i*15,y=Q(72+R()*13);
+   pixel(g,'#40566b',x,y,16,94-y);pixel(g,ice,x,y,16,2);
+   for(let u=2;u<15;u+=5)pixel(g,R()>.4?amber:ink,x+u,y+4,3,3);
+   for(let j=0;j<8;j++)pixel(g,'#374d603f',x+Math.sin(t*3+j)*4,94+j*2,14);
+ }
+ for(const x of [41,253]){
+   for(const side of [-1,1])segment(g,ink,[x+side*9,92],[x,34],3);
+   segment(g,ink,[x-16,61],[x+39,22],3);
+   segment(g,ink,[x-16,61],[x,34]);segment(g,ink,[x,34],[x+39,22]);
+   segment(g,ink,[x+38,24],[x+38,64]);
+   for(let i=0;i<6;i++)pixel(g,wood,x+30+i*3,63,2,11);
+   pixel(g,ink,x-6,52,15,11);pixel(g,amber,x-3,54,8,5);
+   pixel(g,ice,x-7,50,17,3);
+ }
+ const u=Q(145+Math.min(1,t/6)**2*33);
+ g.save();g.translate(u,123);g.scale(1.35,1.35);drawKordaStructure(g,'ferry',0,t,true);g.restore();
+ for(let i=0;i<95;i++){
+   const a=R()*158-80;
+   pixel(g,i%3?'#28415860':'#f6d0aa77',u+a+Math.sin(i+t*3)*4,131+R()*15,R()*12+1);
+ }
+ for(let x=0;x<320;x+=14){
+   pixel(g,ink,x,147,14,33);pixel(g,wood,x,150,13,30);
+   pixel(g,'#af7460',x+1,151,11,29);
+   pixel(g,ice,x,146,14,3+R()*5);
+   for(let i=0;i<6;i++)pixel(g,wood,x+R()*10,157+R()*18,1,4);
+ }
+ for(const x of [16,45,255,281]){
+   const y=x===45?131:122;
+   pixel(g,ink,x,y,26,26);pixel(g,'#c18759',x+1,y+1,23,23);
+   for(let j=0;j<5;j++)pixel(g,wood,x+1,y+4+j*4,23);
+   pixel(g,ice,x-1,y,27,3);
+   pixel(g,ice,x+5,y+5,15,15);pixel(g,'#d34b39',x+11,y+7,3,11);pixel(g,'#d34b39',x+7,y+11,11,3);
+ }
+ for(let i=0;i<100;i++)pixel(g,'#fff8e7ac',(R()*320+t*5)%320,(R()*180+t*(12+R()*12))%180,i%3?1:2,1);
 }

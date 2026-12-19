@@ -42,8 +42,8 @@ setFrameRateVisible(initial.showFps);
 function App(){
   const {desktop,ultra}=useDesktopMode();
   const [film]=useState(()=>createPassageProgress(()=>localStorage));
-  const returned=useRef(location.hash==="#snow"&&loadSnowCheckpoint()==="crossed");
-  const [passage,setPassage]=useState<"arrival"|"preview"|null>(null);
+  const returned=useRef(loadSnowCheckpoint()==="crossed"&&film.forCrossing()===null);
+  const [passage,setPassage]=useState<"arrival"|"preview"|null>(()=>location.hash==="#passage"?"preview":null);
   const land=useCallback(()=>{film.finish(passage);location.hash="island";},[film,passage]);
   const [preferences,setPreferences]=useState(initial);
   const [settings,setSettings]=useState<"testing"|"preferences"|null>(null);
@@ -108,6 +108,7 @@ function App(){
           </div>
           <div className="snow-test-actions snow-island-shortcut">
             <button type="button" className="snow-island-launch" onClick={()=>enterKorda(false)}><Icon name="goal"/>Перейти на Корду</button>
+            <button type="button" onClick={()=>setPassage("preview")}>На Корду через порт</button>
             <small>Без прохождения пролога. Сохранение зимы не изменится.</small>
           </div>
         </div>:<div key="preferences" className="snow-settings-panel">

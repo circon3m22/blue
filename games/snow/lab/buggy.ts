@@ -1,5 +1,5 @@
 import {limit,north,seaDistance,escarpment,grade,height,onTrail} from './coast';
-import {abs,clamp,cos,DEPTH,hypot,max,mix,noise,sin,TAU} from './math';
+import {abs,clamp,cos,DEPTH,hypot,max,min,mix,noise,sin,TAU} from './math';
 import {depth} from './tide';
 import type {World,Input} from './world';
 

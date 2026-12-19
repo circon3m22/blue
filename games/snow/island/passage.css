@@ -33,3 +33,17 @@
  .kd-film-caption p{font-size:11px}
  .kd-film-caption small,.kd-film-head{font-size:9px}
 }
+.kd-film-head,.kd-film-caption small,.kd-film-caption p{font-family:Tiny,monospace;font-weight:400}
+.kd-film-head,.kd-film-caption small{font-size:15px;letter-spacing:1px}
+.kd-film-caption p{font-size:clamp(17px,2vw,22px);line-height:1.15}
+.kd-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.kd-passage .kd-film-skip.next{background:#ffcb67;color:#201e34;box-shadow:inset 0 3px #fff0bb,inset 0 -4px #b67839}
+.kd-film-progress{height:4px}
+.kd-passage[data-shot="4"]{background:#163a43}
+@media(orientation:portrait){.kd-film-caption{min-height:155px}.kd-film-caption h2{font-size:32px}.kd-film-caption p{font-size:19px}}
+@media(orientation:landscape) and (max-height:550px){
+ .kd-film{width:min(100%,calc((100dvh - 138px)*1.7778))}
+ .kd-actions{flex-direction:column-reverse;gap:2px}
+ .kd-film-caption p{font-size:15px}
+ .kd-film-head,.kd-film-caption small{font-size:12px}
+}

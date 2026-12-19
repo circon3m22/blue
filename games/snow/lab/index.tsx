@@ -2,6 +2,7 @@ import {createRoot} from 'react-dom/client';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {Actor} from './actor';
 import {Scene} from './scene';
+import {Rescue} from './rescue';
 import {World} from './world';
 import {AudioScene} from './sound';
 import {Controls} from './controls';
@@ -13,7 +14,12 @@ import './lab.css';
 
 const get=(id:string)=>document.getElementById(id)!;
 function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void){
-  const scene=new Scene(get('world'),new World(false));
+  function island(reset=false){
+    const w=new World(false);
+    if(location.hash==='#island')w.rescue=new Rescue(w,reset);
+    return w;
+  }
+  const scene=new Scene(get('world'),island());
   const sound=new AudioScene();
   const settings='knopik-snow-preferences';
   try{sound.mute(JSON.parse(localStorage.getItem(settings)??'{}').sound===false)}catch{}
@@ -41,7 +47,7 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
       setChart(id==='map'&&!paused?scene.world:null);
       if(id==='pause'||id==='map')paused=!paused;
       else{
-        if(id==='reset')scene.reset(new World(false));
+        if(id==='reset')scene.reset(island(true));
         paused=false;
       }
       sound.pause(paused);
@@ -77,6 +83,22 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
         arrow.style.transform='rotate('+angle+'rad)';arrow.title=w.destination.name;
       }
       arrow.hidden=!w.destination||!!w.room;
+      const quest=w.rescue,panel=get('rescue');
+      panel.hidden=!quest||quest.stage==='done'||!!w.room;
+      if(quest&&!panel.hidden){
+        const [title,detail]=quest.caption(w);
+        if(panel.children[0].textContent!==title)panel.children[0].textContent=title;
+        if(panel.children[1].textContent!==detail)panel.children[1].textContent=detail;
+        const meter=get('frequency');
+        meter.hidden=quest.stage!=='signal'||!quest.prompt(w);
+        if(!meter.hidden){
+          meter.style.setProperty('--needle',quest.needle*100+'%');
+          meter.dataset.hit=String(quest.aligned);
+        }
+        const compass=get('course'),dx=quest.target.x-w.x,dy=quest.target.y-w.y;
+        compass.hidden=!quest.active||Math.hypot(dx,dy)<42;
+        compass.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
+      }
       scene.paint(dt);
       sound.tick(w,dt);
       const mode=w.swimming?'swim':w.roll?'roll':w.jump?'jump':w.punch?'punch':w.armed?'aim':'walk';
@@ -96,6 +118,9 @@ function App(){
  return <>
  <div id="world"><canvas id="base"/><canvas id="props"/><Actor/><canvas id="front"/></div>
  <HUD/>
+ <aside id="rescue" hidden={paused} style={{display:paused?'none':undefined}}>
+   <strong/><span/><i id="course"/><div id="frequency" hidden><i/></div>
+ </aside>
  {paused&&<GameModal className={chart?"map-overlay":"game-overlay"} label={chart?"Карта Корды":"Пауза"} onDismiss={resume} hideFrameRate>
    {chart?<Chart world={chart} close={resume}/>:<PausePanel onResume={resume} onRestart={()=>command.current('reset')}/>}
  </GameModal>}

@@ -97,7 +97,7 @@ export class SnowRiverCrossing{
   get status(){
     if(this.down)return 'К берегу…';
     if(this.swimming)return 'У кромки льдины нажми «Залезть»';
-    if(this.finished)return 'Переправа завершена';
+    if(this.finished)return 'Дальний берег · Дорога к порту';
     if(this.broken)return 'Прыгай по льдинам к дальнему берегу';
     if(this.crackOrigin)return 'Лёд трещит!';
     return 'Перейти реку по льду';

@@ -76,6 +76,7 @@ export function Chart({world,close}:{world:World;close:()=>void}){
     {stops.map(s=><button key={s.name} className="map-label" aria-pressed={goal?.name===s.name} style={{...pin(s),
       translate:(s.dx*Math.min(1,view.scale*7))+'px '+(s.dy*Math.min(1,view.scale*7))+'px'}} onClick={()=>select(s)}>{s.name}</button>)}
     {car&&!car.driving&&<button className="map-car" aria-label="Найти багги" style={{...pin(car),marginLeft:near?30:0}} onClick={()=>select({x:car.x,y:car.y,name:'Багги'})}>▰</button>}
+    {world.rescue?.active&&<i className="sos-map" style={pin(world.rescue.mapPoint)}>!</i>}
     <i className="map-here" style={pin(here)}/>
     {goal&&<i className="flag" style={pin(goal)}/>}
     <header><small>ОСТРОВ</small>Корда</header>

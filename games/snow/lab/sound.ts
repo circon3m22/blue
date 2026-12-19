@@ -86,6 +86,25 @@ export class AudioScene {
   }
   play=(id:string,x:number,y:number,volume:number,rate=1,ready?:string)=>{
     if(!this.ctx||this.muted||this.paused||this.voices>28)return;
+    if(id==='signal'||id==='horn'){
+      const ctx=this.ctx,horn=id==='horn';
+      const pan=ctx.createStereoPanner();
+      pan.pan.value=clamp((x-this.listenerX)/180,-.9,.9);
+      pan.connect(this.master);
+      const notes=horn?[146,219,293,440]:[587,880,1175];
+      notes.forEach((freq,i)=>{
+        const tone=ctx.createOscillator(),gain=ctx.createGain();
+        const start=ctx.currentTime+(horn?i*.018:i*.115),end=start+(horn?1.9:.24);
+        tone.type=horn?'triangle':'sine';
+        tone.frequency.setValueAtTime(freq*rate,start);
+        if(horn)tone.frequency.linearRampToValueAtTime(freq*.975,end);
+        gain.gain.setValueAtTime(0,start);
+        gain.gain.linearRampToValueAtTime(volume*.17/(horn?i+1:1),start+(horn?.18:.009));
+        gain.gain.exponentialRampToValueAtTime(.0001,end);
+        tone.connect(gain);gain.connect(pan);tone.start(start);tone.stop(end);
+      });
+      return;
+    }
     if(id==='clack'){
       this.play('tool',x,y,volume,1.43);
       this.play('ice',x,y,volume*.41,1.68);return;
@@ -192,7 +211,7 @@ export class AudioScene {
     const breaking=.5+swash(w.x,w.time)/34;
     const side=w.winter?0:clamp((seaDistance(w.x+38,w.y)-seaDistance(w.x-38,w.y))/125,-.7,.7);
     set('waves',w.winter?0:(.014+.44*close)*(.8+.34*breaking),side,1900+close*12100);
-    set('wind',w.wind*(w.winter?.37:.081),sin(w.time*.71)*.54,3600+6600*w.wind);
+    set('wind',w.wind*(w.winter?.37:.081+.36*(w.rescue?.storm??0)),sin(w.time*.71)*.54,3600+6600*w.wind);
     let wood=0,pan=0;
     for(const o of w.nearby(w.x,w.y,135)){
       if((o.kind!=='fir'&&o.kind!=='palm')||abs(o.x-w.x)>130)continue;

@@ -46,7 +46,7 @@ type PauseProps={winter?:boolean;onResume:()=>void;onRestart?:()=>void;children?
 export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps){
  const [page,setPage]=useState<'main'|'keys'|'restart'>('main');
  const play=()=>{setPage('main');onResume()};
- const choose=(snow:boolean)=>{if(snow===winter)play();else location.hash=snow?'snow':'beach'};
+ const choose=(snow:boolean)=>{if(snow===winter)play();else location.hash=snow?'snow':'island'};
  return <section className="sheet pause-panel">
    <header className="vista"><Skyline winter={winter}/><h2>{page==='keys'?'Управление':page==='restart'?'Сначала?':'Пауза'}</h2></header>
    {page==='main'?<>
@@ -64,7 +64,7 @@ export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps
        <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. Коснись счётчика патронов для перезарядки. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги направляй стик туда, куда хочешь ехать. Чем дальше отклонение, тем выше скорость. Газ даёт полный разгон. Для заднего хода остановись и отклони стик назад. На клавиатуре используй WASD и пробел для торможения.</p>
        {winter&&<p>На лыжах поворачивай влево и вправо. Вверх — тормозить, вниз — пригнуться.</p>}
        <a href={credits} target="_blank" rel="noreferrer">Звуки и лицензии</a>
-     </>:<><p>{winter?'Начать путь с лесной тропы? Текущее сохранение будет заменено.':'Вернуться на берег и начать заново?'}</p><button onClick={()=>{setPage('main');onRestart?.()}}>Начать заново</button></>}
+     </>:<><p>{winter?'Начать путь с лесной тропы? Текущее сохранение будет заменено.':'Вернуться на берег и начать заново? Прогресс миссии на острове будет сброшен.'}</p><button onClick={()=>{setPage('main');onRestart?.()}}>Начать заново</button></>}
      <button className="primary" autoFocus onClick={()=>setPage('main')}>Назад</button>
    </>}
  </section>
