@@ -8,10 +8,19 @@
  * @typedef {{ version: string, date: string, title: string, changes: readonly string[] }} GameRelease
  */
 
-export const GAME_VERSION = "1.0.9";
+export const GAME_VERSION = "1.0.10";
 
 /** @type {readonly GameRelease[]} */
 export const RELEASES = [
+  {
+    version: "1.0.10",
+    date: "2026-12-19",
+    title: "Настройки без лишнего тапа",
+    changes: [
+      "Открытие настроек отменяет незавершённое удержание Кнопика.",
+      "Отпускание этого касания поверх настроек больше не добавляет тап.",
+    ],
+  },
   {
     version: "1.0.9",
     date: "2026-12-19",

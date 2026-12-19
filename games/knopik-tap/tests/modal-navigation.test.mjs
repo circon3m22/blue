@@ -28,3 +28,12 @@ test("personal settings provide a safe-area-aware sticky close button and space 
   assert.ok(close?.includes("min-height: 44px"));
   assert.match(css, /scroll-padding-top: calc\(env\(safe-area-inset-top\) \+ 74px\)/);
 });
+
+test("opening player settings cancels the unfinished dog gesture before showing the overlay", async () => {
+  const page = await read("page.tsx");
+  const open = page.slice(page.indexOf("const openPlayerSettings ="), page.indexOf("// Stop costly ultratap visuals"));
+  assert.match(open, /activeHoldPointer\.current;\s*finishHold\(true\);/);
+  assert.match(open, /dog\.releasePointerCapture\(pointerId\)[\s\S]+setSettingsOpen\(true\)/);
+  assert.match(page, /else openPlayerSettings\(\);/);
+  assert.match(page, /ref=\{dogButtonRef\}\s+data-testid="knopik"/);
+});

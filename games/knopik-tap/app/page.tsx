@@ -356,6 +356,7 @@ function KnopikGame({
   const spaceHold = useRef(false);
   const focusedHoldKey = useRef<string | null>(null);
   const activeHoldPointer = useRef<number | null>(null);
+  const dogButtonRef = useRef<HTMLButtonElement>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const settingsPanelRef = useRef<HTMLElement>(null);
@@ -1604,6 +1605,20 @@ function KnopikGame({
       triggerBite,
     ],
   );
+
+  const openPlayerSettings = useCallback(() => {
+    // The settings can open through a different input while the dog still
+    // captures a finger. That incomplete press must not score behind the sheet.
+    const pointerId = activeHoldPointer.current;
+    finishHold(true);
+    const dog = dogButtonRef.current;
+    if (pointerId !== null && dog) {
+      try {
+        if (dog.hasPointerCapture(pointerId)) dog.releasePointerCapture(pointerId);
+      } catch { /* The browser may already have released the pointer. */ }
+    }
+    setSettingsOpen(true);
+  }, [finishHold]);
 
   useEffect(() => {
     // Stop costly ultratap visuals and looping audio if the app is minimized.
@@ -3087,7 +3102,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
                 setShopOpen(false);
                 setCasesOpen(false);
                 if (account.isAdmin) setAdminOpen(true);
-                else setSettingsOpen(true);
+                else openPlayerSettings();
               }}
             >
               <span className="account-shortcut" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
@@ -3223,6 +3238,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
           <button
             className={`dog-button ${tapVariant} ${vitaPowerShield ? "has-vita-shield" : ""} ${isDogTired ? "has-fatigue-ring" : ""}`}
             type="button"
+            ref={dogButtonRef}
             data-testid="knopik"
             aria-label={
               dogDisabled
