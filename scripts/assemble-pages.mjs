@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { optimizeLauncherArt, versionBlueTile } from './optimize-launcher-art.mjs';
+import { optimizeLauncherArt, versionBlueTile, versionGoTile } from './optimize-launcher-art.mjs';
 import { tapDesktopEntry, tapPhonePage } from './tap-phone.mjs';
 import { optimizeIrbisAudio, optimizeKnopikGoAudio } from './optimize-irbis-audio.mjs';
 
@@ -48,6 +48,7 @@ await rm(target, { recursive: true, force: true });
 await cp(join(root, 'launcher'), target, { recursive: true });
 await optimizeLauncherArt(target);
 await versionBlueTile(target);
+await versionGoTile(target);
 const cachedSupabase = join(root, '.blue-build/supabase.js');
 const supabaseBundle = (await stat(cachedSupabase, { throwIfNoEntry: false }))?.isFile()
   ? cachedSupabase

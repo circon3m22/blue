@@ -14,26 +14,50 @@ export async function optimizeLauncherArt(target) {
     const source = join(library, name + '.png');
     const output = join(library, name + '.webp');
     // Keep originals in the repository. Only the Pages artifact is converted.
-    execFileSync('ffmpeg', [
-      '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', source,
-      '-vf', `scale='min(${maxEdge},iw)':'min(${maxEdge},ih)':force_original_aspect_ratio=decrease`,
-      '-frames:v', '1', '-c:v', 'libwebp', '-quality', '86', '-compression_level', '5', output,
-    ], { stdio: 'inherit' });
+    if (name === 'knopik-go') {
+      // Preserve the cover's pixel edges and exact colors (no YUV subsampling).
+      encodeGoTile(source, output, maxEdge);
+    } else {
+      execFileSync('ffmpeg', [
+        '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', source,
+        '-vf', `scale='min(${maxEdge},iw)':'min(${maxEdge},ih)':force_original_aspect_ratio=decrease`,
+        '-frames:v', '1', '-c:v', 'libwebp', '-quality', '86', '-compression_level', '5', output,
+      ], { stdio: 'inherit' });
+    }
     await unlink(source);
   }
 }
 
-// The cover previously shared a long-lived URL with a different picture.
-export async function versionBlueTile(target) {
+export function encodeGoTile(source, output, maxEdge = 900) {
+  execFileSync('ffmpeg', [
+    '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', source,
+    '-vf', `scale='min(${maxEdge},iw)':'min(${maxEdge},ih)':force_original_aspect_ratio=decrease:flags=neighbor`,
+    '-frames:v', '1', '-c:v', 'libwebp',
+    '-pix_fmt', 'bgra', '-lossless', '1', '-quality', '100', '-compression_level', '6', output,
+  ], { stdio: 'inherit' });
+}
+
+// A fresh URL avoids reusing artwork from a prior release's HTTP cache.
+export function versionBlueTile(target) {
+  return versionTile(target, 'blue-game', 'Blue Game');
+}
+
+export function versionGoTile(target) {
+  // Retain the canonical file for older already-open launcher tabs.
+  // The new catalog points only to the hashed file.
+  return versionTile(target, 'knopik-go', 'Knopik GO');
+}
+
+async function versionTile(target, id, label) {
   const library = join(target, 'assets', 'library');
-  const bytes = await readFile(join(library,'blue-game.webp'));
-  const suffix = createHash('sha256').update(bytes).digest('hex').slice(0,12);
-  const filename = `blue-game-tile-${suffix}.webp`;
-  const launcher = join(target,'index.html');
-  const html = await readFile(launcher,'utf8');
-  const tag = "art:'blue-game.webp'";
-  if (html.split(tag).length !== 2) throw new Error('Expected one Blue Game cover in the launcher catalog');
-  await writeFile(join(library,filename),bytes);
-  await writeFile(launcher,html.replace(tag,`art:'${filename}'`));
+  const bytes = await readFile(join(library, `${id}.webp`));
+  const suffix = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+  const filename = `${id}-tile-${suffix}.webp`;
+  const launcher = join(target, 'index.html');
+  const html = await readFile(launcher, 'utf8');
+  const tag = `art:'${id}.webp'`;
+  if (html.split(tag).length !== 2) throw new Error(`Expected one ${label} cover in the launcher catalog`);
+  await writeFile(join(library, filename), bytes);
+  await writeFile(launcher, html.replace(tag, `art:'${filename}'`));
   return filename;
 }
