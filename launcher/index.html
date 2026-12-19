@@ -873,7 +873,7 @@ function profileOpenGame(index){
   if(!user||!G[index]||!builds[G[index].id])return;
   closeDrawer();
   go(index);
-  openDetail();
+  openDetail({transferFocus:true});
 }
 function profileEntry(g,index){
   if(profileRows.has(g.id))return profileRows.get(g.id);
@@ -1046,8 +1046,8 @@ function primaryDetailAction(){
   if(!update.hidden&&!update.disabled)return update;
   return play.disabled?q('#back'):play;
 }
-function openDetail(){
-  detailPlayEpoch++;
+function openDetail({transferFocus=false}={}){
+  const epoch=++detailPlayEpoch;
   globalThis.BlueSounds?.play('open');
   const g=G[i];
   detail.style.setProperty('--c',g.c);
@@ -1063,14 +1063,21 @@ function openDetail(){
   q('#mV').title=builds[g.id]?.release?'Сборка '+builds[g.id].release:'';
   renderPlaytime();
   resetPlay();
-  detailFocus=document.activeElement===document.body?tiles[i]:document.activeElement;
+  const trigger=document.activeElement;
+  detailFocus=trigger===document.body?tiles[i]:trigger;
   detail.scrollTop=0;
   root.classList.add('detail-open');
   syncFocus();
+  let movedFocus=false;
   const focusAction=()=>{
-    if(!detail.inert&&document.activeElement===document.body)
-      primaryDetailAction().focus({preventScroll:true});
+    const focused=document.activeElement;
+    // Profile shortcuts restore their header trigger before opening the card.
+    if(movedFocus||epoch!==detailPlayEpoch||detail.inert||!(focused===document.body||transferFocus&&focused===trigger))return;
+    const action=primaryDetailAction();
+    action.focus({preventScroll:true});
+    movedFocus=document.activeElement===action;
   };
+  if(transferFocus)focusAction();
   requestAnimationFrame(focusAction);
   // A visibility transition may still prevent the first focus attempt.
   setTimeout(focusAction,calm?100:520);
@@ -1299,7 +1306,7 @@ function closeDrawer(){
 q('#bSet').onclick=()=>openDrawer('set');q('#bAcc').onclick=()=>openDrawer('acc');
 q('#dClose').onclick=closeDrawer;q('#scrim').onclick=closeDrawer;
 
-q('#profile-one').onclick=()=>{closeDrawer();go(G.findIndex(g=>g.app));openDetail();};
+q('#profile-one').onclick=()=>{closeDrawer();go(G.findIndex(g=>g.app));openDetail({transferFocus:true});};
 const tabs=[...q('#p-set').querySelectorAll('[data-tab]')];
 for(const tab of tabs)tab.onclick=()=>{
   for(const entry of tabs){

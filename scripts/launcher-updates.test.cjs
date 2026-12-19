@@ -334,7 +334,7 @@ function launcherView({online=true, old=true, requiresUpdate=true, mandatory=fal
     }}};
   vm.createContext(sandbox);
   vm.runInContext(get('function resetPlay(){','function badges(){')+
-    get('function renderCont(){','function openDetail(){')+
+    get('function renderCont(){','function openDetail(')+
     get('function applyStatus(id,status){','let syncing;')+
     get('function revealContinueError(id,fromContinue){',"q('#back').onclick=closeDetail;")+
     get("q('#cont').onclick=","/* геймпад */"),sandbox);
