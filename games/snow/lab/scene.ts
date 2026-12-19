@@ -1,3 +1,4 @@
+import {paintRoom} from './interior';
 import {tropics} from './tropics';
 import {BuggyArt,tyreMarks} from './buggy-art';
 import {crabArt} from './crabs';
@@ -8,8 +9,8 @@ import {art,fabrics} from './art';
 import {Ground,box,line,oval,type Ctx} from './ground';
 import {Puppet} from './actor';
 import {World,crownHeight,spreadAngles,type Prop} from './world';
-import {ACTOR,clamp,cos,ease,hypot,max,min,mix,PI,round,sin} from './math';
-import {beacon,seaDistance} from './coast';
+import {ACTOR,abs,clamp,cos,ease,hypot,max,min,mix,PI,round,sin} from './math';
+import {beacon,height as elevation,seaDistance} from './coast';
 import {islandLife} from './island-life';
 export type SnowSurface={
   x:number;y:number;height:number;lift:number;buried:number;inDrift:boolean;
@@ -39,10 +40,24 @@ export class Scene{
   private ammo=document.getElementById('ammo')!;
   private buried=0;
   private driving=false;
+  private indoor=false;
+  private wide=1;
+  private zoom(){
+    const w=this.world;
+    if(w.room||w.winter)return 1;
+    const distance=hypot(w.x-beacon.x,w.y-beacon.y);
+    // Keep the entire lantern and the doorway on screen on the headland.
+    const port=max(abs(w.x-1250)-392,abs(w.y+740)-475);
+    const mountain=elevation(w.x,w.y);
+    const zoom=min(1-.42*ease(510,178,distance),1-.2*ease(200,0,port),1-.29*ease(0,218,mountain));
+    return round(zoom*50)/50;
+  }
   resize(){
+    this.indoor=!!this.world.room;
+    this.wide=this.zoom();
     this.driving=!!this.world.buggy?.driving;
     const width=this.root.clientWidth,height=this.root.clientHeight;
-    this.scale=clamp(min(width/390,height/288),1.85,4)*(this.driving?.78:1);
+    this.scale=this.indoor?min(max(width/390,1.58),height/294,4):clamp(min(width/390,height/288),1.85,4)*min(this.wide,this.driving?.78:1);
     this.W=round(width/this.scale);this.H=round(height/this.scale);
     for(const canvas of this.root.querySelectorAll('canvas')){canvas.width=this.W;canvas.height=this.H}
     this.front.imageSmoothingEnabled=false;
@@ -110,7 +125,10 @@ export class Scene{
   }
   paint(dt:number,view?:{x:number;y:number;w:number;h:number},snow?:SnowSurface){
     this.buried=snow?snow.buried*.5:0;
-    if(!view&&this.driving!==!!this.world.buggy?.driving)this.resize();
+    if(!view&&(this.indoor!==!!this.world.room||this.driving!==!!this.world.buggy?.driving||this.wide!==this.zoom())){
+      if(this.indoor!==!!this.world.room){this.camX=this.world.x;this.camY=this.world.y}
+      this.resize();
+    }
     if(view){
       const width=round(view.w/2),height=round(view.h/2);
       if(this.W!==width||this.H!==height){
@@ -130,11 +148,21 @@ export class Scene{
       ammo.style.setProperty('--loaded',String(w.reload?Math.min(1,w.reloadPhase):w.ammo[w.gun]/w.capacity));
       if(ammo.dataset.loading!==String(!!w.reload))ammo.dataset.loading=String(!!w.reload);
     }
+    if(w.room){
+      this.camX=mix(this.camX,w.x,1-Math.exp(-11*dt));
+      const range=max(0,182-W/2);
+      const x=this.left=round(clamp(this.camX,-range,range)-W/2),y=this.top=-round(H/2)-29;
+      for(const ctx of [c,f])ctx.setTransform(1,0,0,1,-x,-y);
+      f.clearRect(x,y,W,H);batch.begin(x,y,w.x,w.y);batch.flush();
+      paintRoom(c,f,w,w.room);
+      this.positionActor(w,x,y,w.x,w.y,0);
+      return;
+    }
     const smooth=1-Math.exp(-7*dt);
-    this.camX=mix(this.camX,w.x+w.vx*.085,smooth);
-    this.camY=mix(this.camY,w.y+w.vy*.065,smooth);
+    this.camX=mix(this.camX,w.x+w.vx*(this.driving?.44:.085),smooth);
+    this.camY=mix(this.camY,w.y+w.vy*(this.driving?.32:.065),smooth);
     const x=this.left=round((view?view.x/2:this.camX-W*.5)+sin(t*112)*w.shakeCam);
-    const tilt=w.winter?0:ease(260,105,hypot(this.camX-beacon.x,this.camY-beacon.y))*min(H*.31,90)*ease(-146,-40,this.camY-beacon.y);
+    const tilt=w.winter?0:ease(375,113,hypot(this.camX-beacon.x,this.camY-beacon.y))*min(H*.29,145)*ease(-210,-20,this.camY-beacon.y);
     const y=this.top=round((view?view.y/2:this.camY-H*.55-tilt)+cos(t*132)*w.shakeCam);
     for(const ctx of [c,f])ctx.setTransform(1,0,0,1,-x,-y);
     f.clearRect(x,y,W,H);
@@ -143,7 +171,7 @@ export class Scene{
     if(w.buggy)tyreMarks(c,w.buggy);
     w.bursts.ground(c,w);
     batch.begin(x,y,w.x,w.y);
-    const items=w.objects.filter(p=>!(p.kind==='gear'&&p.hp<=0)&&p.x>x-(p.fall?450:128)&&p.x<x+W+(p.fall?450:128)&&p.y>y-110&&p.y<y+H+(p.variant>=18?450:223));
+    const items=w.objects.filter(p=>!(p.kind==='gear'&&p.hp<=0)&&p.x>x-(p.fall?450:128)&&p.x<x+W+(p.fall?450:128)&&p.y>y-110&&p.y<y+H+(p.kind==='tower'||p.kind==='fir'&&p.variant>=18?450:223));
     const shade=w.winter?'#30548645':'#82463338';
     for(const p of items){
       const {x:px,y:py,scale:s,kind}=p;
@@ -169,13 +197,21 @@ export class Scene{
           }
         }else if(p.variant>=6){
           const wet=seaDistance(px,py)>-6;
+          if(wet&&p.variant>=10){
+            for(let i=0;i<36;i++){
+              const wave=sin(t*2.7+i*.7+p.phase);
+              const w=s*(i<23?18+wave*8:32+wave*5);
+              box(c,i%4?'#142e295e':'#26242133',px-w+wave*6,py+5+i,2*w);
+              if(i%6===0)box(c,'#dfd89b7a',px-w+wave*13,py+5+i,9);
+            }
+          }
           oval(c,wet?'#133c4859':'#12384441',px+18*s,py+10*s,45*s,18*s);
           oval(c,wet?'#15384459':'#11373636',px+8*s,py+4*s,29*s,10*s);
         }else oval(c,shade,xx,yy,26*s,13*s);
         oval(c,shade,px,py,12*s,4*s);
       }else if(kind==='hut'||kind==='tower'){
         const reach=kind==='hut'?44:86;
-        for(let i=0;i<reach;i++)box(c,'#37353933',px-40*s+i,py+i/2,80*s,1);
+        for(let i=0;i<reach;i++)box(c,'#37353940',px-36*s+i*2,py+i,72*s,1);
       }else if(kind==='parasol')oval(c,shade,px+18,py+10,38,19);
       else if(kind!=='towel')oval(c,shade,px+4,py+1,p.r+4,4*s);
     }
@@ -212,18 +248,7 @@ export class Scene{
     for(const e of list)e.paint(e.y>w.y+2);
     batch.flush();
     if(!w.winter)islandLife(f,w,x,y,W,H);
-    actor.paint(w);
-    const seat=car?.driving?this.vehicle!.seat:{x:0,y:0};
-    const sink=w.immersion;
-    const sy=footY+seat.y-y-lift+(snow?snow.buried*.5:sink);
-    const s=ACTOR;
-    const svg=actor.svg,scale=this.root.clientWidth/W;
-    svg.style.opacity=w.revive?String(w.revive*.7):w.invulnerable&&sin(t*32)>0?'.48':'1';
-    svg.style.width=160*s*scale+'px';
-    svg.style.height=176*s*scale+'px';
-    svg.style.transform='translate3d('+((footX+seat.x-x-80*s)*scale)+'px,'+(sy*this.root.clientHeight/H-136*s*scale)+'px,0)';
-    if(snow)actor.occlude(snow.cover,snow.height-snow.buried+snow.lift,s);
-    svg.style.clipPath=sink-w.z>1?'inset(0 0 '+clamp(40*s+sink-w.z-2,0,100)*scale+'px 0)':'none';
+    this.positionActor(w,x,y,footX,footY,lift,snow);
     if(w.immersion>1&&!w.jump){
       for(let j=-13;j<=13;j++){
         const dy=sin(j*.37+t*4)+sin(j*.77-t*4);
@@ -282,5 +307,20 @@ export class Scene{
       line(f,rapid?'#ffdd82':'#fff8bd',x0,y0,q.x,q.y-q.z);
       if(spread)box(f,'#ffefd2',q.x-1,q.y-q.z-1,2,2);
     }
+  }
+  private positionActor(w:World,x:number,y:number,footX:number,footY:number,lift:number,snow?:SnowSurface){
+    const {W,H,actor}=this;
+    actor.paint(w);
+    const seat=w.buggy?.driving?this.vehicle!.seat:{x:0,y:0};
+    const sink=w.immersion;
+    const sy=footY+seat.y-y-lift+(snow?snow.buried*.5:sink);
+    const s=ACTOR;
+    const svg=actor.svg,scale=this.root.clientWidth/W;
+    svg.style.opacity=w.revive?String(w.revive*.7):w.invulnerable&&sin(t*32)>0?'.48':'1';
+    svg.style.width=160*s*scale+'px';
+    svg.style.height=176*s*scale+'px';
+    svg.style.transform='translate3d('+((footX+seat.x-x-80*s)*scale)+'px,'+(sy*this.root.clientHeight/H-136*s*scale)+'px,0)';
+    if(snow)actor.occlude(snow.cover,snow.height-snow.buried+snow.lift,s);
+    svg.style.clipPath=sink-w.z>1?'inset(0 0 '+clamp(40*s+sink-w.z-2,0,100)*scale+'px 0)':'none';
   }
 }

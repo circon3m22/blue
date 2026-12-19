@@ -1,5 +1,5 @@
 import {seaDistance,delta,trail,height,pier} from './coast';
-import {abs,clamp,cos,floor,hash,max,min,mix,noise,round,sin} from './math';
+import {abs,clamp,cos,floor,hash,ease,max,min,mix,noise,round,sin} from './math';
 import {sea,wake} from './tide';
 import type {World} from './world';
 
@@ -21,14 +21,39 @@ function tile(a:number,b:number){
         const shade=round(8*(.55*m+.28*n+.4*canopy))*5-21;
         const light=shade+grain*6+(grain>.973?17:0)+(grain<.024?-13:0);
         const soil=clamp((edge-4)/21);
-        const road=clamp((32-path+11*(n-.5)+9*(m-.5))/8);
-        const grass=soil*(1-road);
-        const rut=abs(path-16)<3+n*2?14:0;
-        const clay=mix(0,39+rut,road*soil);
-        const v=light+lift*.52;
-        red=mix(248-clay+light,89+v*1.6+lift*.45,grass);
-        g=mix(233-clay*1.32+light,153+v,grass);
-        blue=mix(184-clay*1.62+light,83+v*.63,grass);
+        const patch=noise(x/48,y/39), erosion=noise(x/17+y*.011,y/14);
+        const worn=path+(patch-.5)*16+(n-.5)*6+(grain-.5)*5;
+        const rut=ease(8,1,abs(path-16-(erosion-.5)*6));
+        const wheel=rut*(.54+.46*patch);
+        const road=soil*ease(44,17,worn)*clamp(.65+m*.53+wheel*.4-ease(10,0,path)*patch*.57);
+        const clay=light*1.14-27*wheel+14*erosion+(grain>.91?9:0);
+        const v=light+min(lift,56)*.27;
+        red=mix(248+light,89+v*1.6,soil);
+        g=mix(233+light,153+v,soil);
+        blue=mix(184+light,83+v*.63,soil);
+        if(lift>.1){
+          const dx=(height(x+5,y)-height(x-5,y))*.1;
+          const dy=(height(x,y+5)-height(x,y-5))*.1;
+          const steep=Math.sqrt(dx*dx+dy*dy);
+          const face=ease(.38,.93,steep);
+          const sun=clamp((dx*.65+dy*.82+.83)/Math.sqrt(1+steep*steep),-.7,1.3);
+          const shade=clamp((height(x-50,y-35)-lift-12)/38);
+          const rock=clamp(ease(3,78,lift)*(.86+canopy*.21)+face);
+          // Bedded rock, broken vertical joints and sunlit lips follow
+          // the contour lines rather than the rectangular ground tiles.
+          const ledge=lift+noise(x/32,y/47)*9+n*2;
+          const band=ledge%18;
+          const crack=noise((x+y*.22+ledge*.16)/8,y/57);
+          const joint=noise((x+lift*.28)/19,(y-lift*.45)/83);
+          const slabs=(floor(crack*6)-3)*9+(band<1.9?-24:band>15?20:0)+(joint<.29?-28:joint>.66?16:0);
+          const grit=light*.8+sun*38-shade*44+face*(slabs-26)+(grain<.07?-9:0);
+          red=mix(red,122+grit+sun*19,rock);
+          g=mix(g,113+grit+sun*11,rock);
+          blue=mix(blue,112+grit*.84+face*6,rock);
+        }
+        red=mix(red,201+clay,road);
+        g=mix(g,156+clay,road);
+        blue=mix(blue,100+clay*.87+min(35,lift*.22),road);
         if(mud){
           const wet=clamp((39-dist+shade)/43);
           red=mix(red,91+light+wet*17,mud);
@@ -73,7 +98,17 @@ function scatter(c:Ctx,x:number,y:number,a:number){
   const dist=-seaDistance(x,y);
   if(dist<15)return;
   if(y<-236||abs(x)>1060){
-    if(dist<83||trail(x,y)<29)return;
+    if(dist<83)return;
+    const track=trail(x,y),z=height(x,y);
+    if(track<32||z>32){
+      if(a<.42||track<20&&a<.83||z>10&&abs(height(x,y-6)-z)>3)return;
+      for(let j=0;j<4;j++){
+        const px=x+hash(x,j)*14-7,py=y+hash(y,j)*6;
+        box(c,'#472e3e55',px,py,2+j%3,2);
+        box(c,z>32?'#e7d2ab':'#ffd788',px-1,py-1,2+j%3,1);
+      }
+      return;
+    }
     for(let i=0;i<5;i++){
       const dx=x+hash(x+i,y)*10-5,h=1+hash(y,x+i)*4;
       line(c,'#204e4040',dx,y,dx+2,y-h);

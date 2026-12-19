@@ -7,7 +7,8 @@ const compiled=await build({
   stdin:{contents:`
     export {SnowField,SnowEngine} from './src/snow-engine';
     export {World,input} from './lab/world';
-    export {routes,seaDistance,height,delta,beacon} from './lab/coast';
+    export {homes,interact} from './lab/buildings';
+    export {routes,seaDistance,height,delta,beacon,trail,escarpment} from './lab/coast';
     export {depth} from './lab/tide';
     export {defaultNeighborhoodProgress} from './go/app/neighborhood-progress';
     export {props,HUT,WIND,SKIS,LOGBOOK} from './src/snow-map';
@@ -16,7 +17,7 @@ const compiled=await build({
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {SnowField,SnowEngine,World,input,routes,seaDistance,height,delta,beacon,depth,defaultNeighborhoodProgress,
+const {SnowField,SnowEngine,World,input,homes,interact,trail,escarpment,routes,seaDistance,height,delta,beacon,depth,defaultNeighborhoodProgress,
   props,HUT,WIND,SKIS,LOGBOOK,SKI_START,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
@@ -303,15 +304,18 @@ test('buggy impacts scale with speed and falling palms damage nearby trees',()=>
   }
 });
 
-test('touch steering needs gas, brake overrides gas, reverse starts near rest',()=>{
+test('one-stick drive, optional full throttle, braking and reverse near rest',()=>{
   const w=new World(false),car=w.buggy,k=input();
   w.objects=[];w.chairs=[];w.crabs=[];w.balls=[];
   Object.assign(car,{x:0,y:-200,yaw:0,driving:true});
   const run=n=>{for(let i=0;i<n;i++)w.step(k)};
-  k.stick=true;k.y=-1;run(30);
-  assert.ok(car.steer<0&&car.speed===0);
+  k.stick=true;k.y=-.09;run(24);
+  assert.equal(car.speed,0);
+  k.y=-1;run(30);
+  assert.ok(car.steer<0&&car.speed>15);
+  const partial=car.throttle;
   k.gas=true;run(45);
-  assert.ok(car.yaw<0&&car.speed>50);
+  assert.ok(car.yaw<0&&car.speed>50&&car.throttle>partial);
   k.stick=false;k.y=0;run(12);
   assert.ok(car.speed>70);
   k.brake=true;run(90);
@@ -414,4 +418,59 @@ test('a tree between the character and the muzzle stops a point-blank shot',()=>
   w.step(k);
   assert.equal(tree.hp,hp-1);
   assert.equal(w.shots.length,0);
+});
+
+test('both mountain roads reach the high plateau on foot and with analog steering',()=>{
+  const w=new World(false),k=input();
+  for(const driving of [false,true])for(const path of routes.slice(-2)){
+    const actor=driving?w.buggy:w;
+    const [x,y]=path[0];
+    w.buggy.driving=driving;
+    Object.assign(actor,{x,y,vx:0,vy:0,turn:0,steer:0,speed:0,
+      yaw:Math.atan2((path[1][1]-y)/.72,path[1][0]-x)});
+    let i=1,peak=0;
+    for(let n=0;i<path.length&&n<6200;n++){
+      const [u,v]=path[i],a=u-actor.x,b=(v-actor.y)/(driving?1:.72),d=Math.hypot(a,b);
+      if(d<(driving?48:9)){i++;continue}
+      k.stick=driving;k.sprint=true;k.x=a/d;k.y=b/d;
+      w.step(k);
+      peak=Math.max(peak,height(actor.x,actor.y));
+      assert.ok(trail(actor.x,actor.y)<40);
+    }
+    assert.equal(i,path.length);
+    assert.ok(peak>300);
+  }
+  assert.ok(w.objects.some(p=>escarpment(p.x,p.y)));
+});
+
+test('each doorway, both lighthouse floors and the return point work with a parked buggy',()=>{
+  const w=new World(false),k=input(),car=w.buggy;
+  const plans=new Set();
+  for(const home of homes){
+    w.x=home.x;w.y=home.y+20;
+    w.step(k);
+    assert.ok(interact(w));
+    assert.equal(w.room.home,home);
+    plans.add(w.room.plan);
+    if(home.tower){
+      k.x=1;for(let i=0;i<190;i++)w.step(k);
+      k.x=0;k.y=-1;for(let i=0;i<175;i++)w.step(k);
+      assert.equal(w.room.prompt(w),'К линзе');
+      interact(w);assert.ok(w.room.upper);
+      assert.equal(w.room.prompt(w),'Вниз');
+      interact(w);assert.equal(w.room.upper,false);
+      k.y=0;w.x=0;w.y=55;
+    }
+    interact(w);assert.equal(w.room,undefined);
+    assert.equal(w.x,home.x);assert.equal(w.y,home.y+26);
+    assert.equal(car.x,13);assert.equal(car.y,-52);
+  }
+  assert.equal(plans.size,11);
+});
+
+test('island boulders vary by location and remain stable on restart',()=>{
+  const shapes=w=>w.objects.filter(p=>p.kind==='stone').map(p=>p.variant);
+  const a=shapes(new World(false));
+  assert.ok(new Set(a).size>=50);
+  assert.deepEqual(a,shapes(new World(false)));
 });

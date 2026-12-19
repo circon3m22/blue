@@ -4,7 +4,7 @@ import {cos,floor,hash,sin,abs} from './math';
 import type {World} from './world';
 
 export function islandLife(c:Ctx,w:World,x:number,y:number,width:number,h:number){
- const t=w.time,lx=beacon.x,ly=beacon.y-134;
+ const t=w.time,lx=beacon.x,ly=beacon.y-281;
  if(ly>y-65&&ly<y+h+60&&lx>x-380&&lx<x+width+380){
    const angle=t*.84+.4,k=cos(angle),s=sin(angle);
    const light=c.createRadialGradient(lx,ly,0,lx,ly,32);

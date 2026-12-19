@@ -153,10 +153,17 @@ export function sea(pixels:Uint32Array,w:number,h:number,left:number,top:number,
       if(bright)foam+=.28+(glitter-.66)*5;
       const marsh=delta(x,y);
       if(marsh){
-        foam*=1-.88*marsh;
-        const shallow=ease(80,0,mean);
-        const shade=clamp(foam)*60+lum*.86+shallow*38;
-        pixels[k]=rgb(mix(seafloor[1]+lum,32+shade*.85,marsh),mix(seafloor[2]+lum*.77,96+shade,marsh),mix(seafloor[3]+lum*.58,91+shade*.53,marsh));
+        // A suspension of silt absorbs the caustics. Short broken
+        // strips on the surface reflect the sky and passing ripples.
+        const silt=lace[((x+round(t*2))&511)+(((y>>1)&511)<<9)];
+        const streak=lace[(((x>>2)+round(t*3))&511)+(((y*2+round(r*2))&511)<<9)];
+        const shallows=ease(66,0,d);
+        const glint=streak>.71&&wind>.18?26:streak<.34?-8:0;
+        const shade=H*4+clamp(r,-4,4)*10+silt*16+glint+shallows*14;
+        const white=clamp(foam)*ease(.95,.12,marsh);
+        pixels[k]=rgb(mix(mix(seafloor[1]+lum,248,white),50+shade+shallows*48,marsh),
+          mix(mix(seafloor[2]+lum*.77,255,white),74+shade+shallows*22,marsh),
+          mix(mix(seafloor[3]+lum*.58,254,white),58+shade-shallows*8,marsh));
         continue;
       }
       if(foam>.84){pixels[k]=0xfffaffff;continue}

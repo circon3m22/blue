@@ -5,6 +5,7 @@ import {Scene} from './scene';
 import {World} from './world';
 import {AudioScene} from './sound';
 import {Controls} from './controls';
+import {height} from './coast';
 import {Chart} from './chart';
 import {HUD,PausePanel} from './hud';
 import {GameModal} from '../go/app/game-modal';
@@ -66,6 +67,16 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
         const k=controls.sample();w.step(k);k.fire=false;lag-=1/120;
       }
       if(health.getAttribute('aria-valuenow')!==String(w.hp))health.setAttribute('aria-valuenow',String(w.hp));
+      const place=get('place'),level=height(w.x,w.y);
+      const label=w.room?(w.room.upper?'Фонарная комната':w.room.home.name):level>10?'▲ '+Math.round(level)+' м':'';
+      if(place.textContent!==label){place.textContent=label;place.hidden=!label}
+      const arrow=get('bearing'),dest=w.destination;
+      if(dest&&!w.room&&Math.hypot(dest.x-w.x,dest.y-w.y)<42)w.destination=undefined;
+      if(w.destination&&!w.room){
+        const angle=Math.atan2(w.destination.y-w.y,w.destination.x-w.x);
+        arrow.style.transform='rotate('+angle+'rad)';arrow.title=w.destination.name;
+      }
+      arrow.hidden=!w.destination||!!w.room;
       scene.paint(dt);
       sound.tick(w,dt);
       const mode=w.swimming?'swim':w.roll?'roll':w.jump?'jump':w.punch?'punch':w.armed?'aim':'walk';
@@ -85,7 +96,7 @@ function App(){
  return <>
  <div id="world"><canvas id="base"/><canvas id="props"/><Actor/><canvas id="front"/></div>
  <HUD/>
- {paused&&<GameModal className="game-overlay" label={chart?"Карта Корды":"Пауза"} onDismiss={resume} hideFrameRate>
+ {paused&&<GameModal className={chart?"map-overlay":"game-overlay"} label={chart?"Карта Корды":"Пауза"} onDismiss={resume} hideFrameRate>
    {chart?<Chart world={chart} close={resume}/>:<PausePanel onResume={resume} onRestart={()=>command.current('reset')}/>}
  </GameModal>}
  </>

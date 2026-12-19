@@ -61,7 +61,7 @@ export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps
    </>:<>
      {page==='keys'?<>
        <dl className="keyboard-list">{(winter?hints:[...hints,['M','Карта Корды']]).map(([key,label])=><div key={key}><dt>{label}</dt><dd><kbd>{key}</kbd></dd></div>)}</dl>
-       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. Коснись счётчика патронов для перезарядки. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги удерживай газ и направляй стик туда, куда хочешь ехать. Для заднего хода остановись, направь стик назад и нажми газ.</p>
+       <p className="touch-copy">Левый стик задаёт направление. Сдвинь его до края для бега. Зажми выбор над прыжком, веди палец к значку и отпусти. Кнопка огня стреляет в сторону взгляда. Коснись счётчика патронов для перезарядки. С лапой эта кнопка наносит удар. Зажми гранату для смены предмета. Для броска сразу тяни и отпускай. В багги направляй стик туда, куда хочешь ехать. Чем дальше отклонение, тем выше скорость. Газ даёт полный разгон. Для заднего хода остановись и отклони стик назад. На клавиатуре используй WASD и пробел для торможения.</p>
        {winter&&<p>На лыжах поворачивай влево и вправо. Вверх — тормозить, вниз — пригнуться.</p>}
        <a href={credits} target="_blank" rel="noreferrer">Звуки и лицензии</a>
      </>:<><p>{winter?'Начать путь с лесной тропы? Текущее сохранение будет заменено.':'Вернуться на берег и начать заново?'}</p><button onClick={()=>{setPage('main');onRestart?.()}}>Начать заново</button></>}
@@ -72,7 +72,8 @@ export function PausePanel({winter=false,onResume,onRestart,children}:PauseProps
 
 export function HUD({winter=false,hp=3}:{winter?:boolean;hp?:number}={}){
  return <div id="hud" data-winter={winter}>
- <Vitality hp={hp}/>
+ {!winter&&<i id="bearing" hidden/>}
+ <Vitality hp={hp}/>{!winter&&<output id="place" hidden/>}
  <button id="ammo" hidden aria-label="Перезарядить" title="Перезарядка · R"><span/><i/></button>
  {!winter&&<div id="tools">
    <button id="map" className="tool" aria-label="Карта Корды" title="Карта · M"><Icon name="map"/></button>

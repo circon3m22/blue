@@ -9,9 +9,9 @@ const palettes=[
  ['#173542','#174946','#216340','#3d8439','#68a43a','#9dca37','#dfec64']
 ];
 function tree(c:Ctx,k:number){
- const R=rng(k*1901),root=k>=10,h=root?54+6*(k-10):75+6*(k-6),lean=round(R()*26)-13;
+ const R=rng(k*1901),h=75+6*(k-6),lean=round(R()*26)-13;
  const leaves=palettes[k%3];
- // Tapered prop roots arch away from the stem before entering the silt.
+ // Use the same tapered strokes for branches and exposed roots.
  const branch=(x:number,y:number,a:number,b:number,r:number,arc:number)=>{
    const n=Math.ceil(Math.hypot(a-x,b-y));
    for(let i=0;i<=n;i++){
@@ -21,10 +21,10 @@ function tree(c:Ctx,k:number){
      box(c,bark[1],u+w*.36,v,max(1,w*.61),2);
    }
  };
- for(let i=0;i<5;i++)branch(0,-22,(R()-.5)*(root?75:42),-R()*7,4,8);
- branch(0,root?-13:0,lean,-h,root?8:11,-4);
+ for(let i=0;i<5;i++)branch(0,-22,(R()-.5)*42,-R()*7,4,8);
+ branch(0,0,lean,-h,11,-4);
  for(let i=0;i<7;i++){
-   const a=(i-3)*(root?10:13),b=-h+R()*20;
+   const a=(i-3)*13,b=-h+R()*20;
    branch(lean*.53,-h*.54,a+lean,b,4+R()*2, -6);
    if(i%2===0)for(let j=0;j<3;j++){
      const x=a+lean+R()*12,y=b+R()*13,l=R()*28+15;
@@ -33,18 +33,18 @@ function tree(c:Ctx,k:number){
    }
  }
  for(const s of [-1,1])for(let i=1;i<=3;i++){
-   const x=s*(i*(root?10:5)+R()*4),y=R()*8;
-   branch(0,-10-R()*(root?25:10),x,y,root?4:5,root?9:2);
-   if(root){box(c,'#b5efc3',x-4,y+1,8);box(c,'#318986',x-1,y+3,7)}
+   const x=s*(i*5+R()*4),y=R()*8;
+   branch(0,-10-R()*10,x,y,5,2);
+
  }
  // Each crown is built from overlapping sprays. Shadowed undersides
  // and small connected groups of highlights follow each spray's arc.
  for(let tier=0;tier<3;tier++){
    const count=7-tier*2;
    for(let j=0;j<count;j++){
-     const x=lean+(j-count/2+.5)*(root?10:14)+R()*8-4;
+     const x=lean+(j-count/2+.5)*14+R()*8-4;
      const y=-h+18-tier*17+R()*12-abs(j-count*.5)*3;
-     const r=(root?16:21)+R()*5;
+     const r=21+R()*5;
      oval(c,leaves[0],x,y+3,r,13);
      oval(c,leaves[2],x-1,y-2,r,12);
      for(let i=0;i<100;i++){
@@ -81,28 +81,106 @@ function fern(c:Ctx,k:number){
    }
  }
 }
-function bluff(c:Ctx,k:number){
- const R=rng(k*25+17),h=46+k*9;
- const cl=['#283347','#41465b','#605e67','#8c8080','#bfa592','#e9cfa4'];
- for(let i=-38;i<=38;i++){
-   const t=i/38,y=-h+round(t*t*18+sin(i*.18)*3+R()*3);
-   const v=floor(clamp(2.8-t*1.6+sin(i*.32)*1.3,1,4));
-   box(c,cl[0],i,y,1,5-y-abs(t)*7);
-   box(c,cl[v],i,y,1,-y-abs(t)*11);
-   box(c,cl[v+1],i,y,1,7+R()*8);
-   box(c,'#34573e',i,y-3,1,10+R()*5);
-   box(c,'#9cc350',i,y-4,1,6);
+// Irregular stone prisms with a broken crown, several independently
+// lit planes, fine mineral seams, lichen and shadow under the base.
+function boulder(c:Ctx,k:number){
+ const R=rng(981+k*9173),zone=floor(k/36);
+ const palette=[
+   ['#4b3541','#735144','#936451','#b38161','#cda375','#e3bc89','#f6d79d','#ffecbd'],
+   ['#222f33','#38423e','#535443','#676546','#82724b','#90904c','#a5ab54','#c5c370'],
+   ['#26263a','#3c3b50','#555164','#726b75','#8e8583','#aa9e93','#c1b09a','#e2ceb0']
+ ][zone];
+ const h=6+R()**1.5*(zone===2?21:13),width=12+R()*7,offset=R()*13-6;
+ const crown=.13+R()*.53,slant=R()*.62-.31;
+ const pts:number[][]=[],top:number[][]=[];
+ for(let i=0;i<9;i++){
+   const a=(i+R()*.48)*TAU/9;
+   const x=cos(a)*width,y=sin(a)*6;
+   pts.push([x,y-2]);
+   top.push([x*(crown+.19*R())+offset,y*.58-h+R()*3+slant*x*crown]);
  }
- for(let j=0;j<90;j++){
-   const x=R()*69-34,y=-h+22+R()*(h-33);
-   box(c,R()>.4?'#31264046':'#ffe6b940',x,y,R()*8,2);
+ function poly(p:number[][],color:number){
+   let lo=40,hi=-40;
+   for(const [,y] of p){lo=min(y,lo);hi=max(y,hi)}
+   for(let j=floor(lo);j<=hi;j++){
+     let start=99,end=-99;
+     for(let i=0;i<p.length;i++){
+       const [x,y]=p[i],[u,v]=p[(i+1)%p.length];
+       if((y>j)===(v>j))continue;
+       const edge=x+(j-y)*(u-x)/(v-y);
+       start=min(start,edge);end=max(end,edge);
+     }
+     if(end>=start)box(c,palette[color],start,j,round(end)-round(start)+1);
+   }
  }
- for(let j=0;j<20;j++){
-   const x=R()*65-32,y=-h+round((x/38)**2*18);
-   for(let i=0;i<R()*36;i+=2)box(c,palettes[2][floor(R()*4)+1],x+sin(i*.4),y+i,3,4);
+ oval(c,palette[0],0,-1,width,5);
+ for(const i of [6,7,5,8,4,0,3,1,2]){
+   const j=(i+1)%9;
+   const shade=clamp(floor(2.2-2*cos(i*TAU/9)+R()*1.5),1,5);
+   const mid=(n:number)=>[pts[n][0]*.63+top[n][0]*.37+(n<3?1:-1)*R()*3,
+     pts[n][1]*.6+top[n][1]*.4];
+   const p=mid(i),q=mid(j);
+   poly([pts[i],pts[j],top[j],top[i]],shade);
+   poly([pts[i],pts[j],q,p],shade-1);
+   poly([p,q,top[i]],shade);
+   if(i<5){
+     line(c,palette[shade-1],p[0],p[1],top[i][0],top[i][1]);
+     if(h>12)line(c,palette[shade+1],p[0],p[1],q[0],q[1]);
+     const [a,b]=top[i];
+     for(let n=0;n<3;n++)box(c,palette[shade+1],a+R()*2,b+R()*4,2);
+   }
+ }
+ poly(top,5+floor(R()*2));
+ for(let i=2;i<=5;i++)line(c,palette[7],...top[i] as [number,number],...top[i+1] as [number,number]);
+ for(let i=0;i<10;i++){
+   const x=offset+(R()-.5)*crown*15;
+   box(c,R()<.65?palette[7]:palette[4],x,-h+R()*4-1,1+R()*2);
+ }
+ if(k%5===0)for(let i=0;i<10;i++)box(c,i%2?'#8a963f':'#adc65a',offset-6+R()*6,-h+R()*4,2,2);
+}
+function mangrove(c:Ctx,k:number){
+ const R=rng(8901+k*197),height=60+(k%4)*8,lean=R()*31-16;
+ const bark=['#34222c','#512e2c','#713e2e','#9d5939','#ce8b4e'];
+ const foliage=['#102f33','#16443c','#23573c','#347041','#58933f','#87b349','#bdd75b'];
+ function limb(x:number,y:number,a:number,b:number,u:number,v:number,thickness:number){
+   for(let i=0;i<=54;i++){
+     const t=i/54,q=1-t,px=x*q*q+2*t*q*a+t*t*u,py=y*q*q+2*t*q*b+t*t*v;
+     const w=thickness*(1-.76*t);
+     box(c,bark[0],px-w-1,py-w*.5,2*w+2,w+2);
+     box(c,bark[2],px-w,py-w*.5,1.55*w,w+1);
+     box(c,bark[R()>.25?3:4],px-w,py-w*.5,max(1,w*.44),2);
+   }
+ }
+ const base=lean*.36;
+ for(let j=0;j<6;j++){
+   const sign=j%2?1:-1,x=sign*(14+R()*31),y=R()*9-6;
+   limb(base,-23-R()*10,sign*abs(x)*.84,-36+R()*22,x,y,1.3+R()*2.5);
+ }
+ limb(base,-20,-lean*.4,-50,lean,-height,8);
+ for(let j=0;j<8;j++){
+   const x=(j-3.5)*12+lean,y=-height+R()*22;
+   limb(base,-34,x,-height+45,x,y,3+R()*2);
+   if(j%2&&R()<.57)limb(x,-height+17,x+5,-height+30,x-4+R()*7,-14+R()*17,1.3);
+ }
+ for(let j=0;j<5;j++){
+   const x=(j-2)*14+R()*13-7,y=R()*7+3;
+   limb(base,-22-R()*14,x+R()*18-9,-14-R()*16,x,y,2.1+R()*2);
+   limb((x+base)*.62,-21,x*.57,-12,x+R()*21-10,y+2,1.9);
+   box(c,'#342738',x-3,y,7,2);box(c,'#deb67a',x-3,y+1,4);
+ }
+ for(let i=0;i<14;i++){
+   const x=(i%7-3)*(8+k%5)+lean+R()*12,y=-height+(i<7?13:-5)+R()*18+(i%7-3)*(k%6-3);
+   const w=13+R()*10;
+   oval(c,foliage[0],x,y,w,11);
+   for(let j=0;j<105;j++){
+     const a=R()*TAU,d=Math.sqrt(R()),u=x+cos(a)*w*d,v=y+sin(a)*13*d;
+     const n=clamp(floor(2.85+(y-v)*.23+(x-u)*.045+R()*1.9),1,6);
+     const side=u>x?1:-1;
+     line(c,foliage[n-1],u,v,u+side*4,v+3,3);
+     box(c,foliage[n],u-1,v,4,2);
+   }
  }
 }
-
 const cream='#fff1bf',ink='#30293b',wood='#773f32',sun='#efac5b';
 function post(c:Ctx,x:number,y:number,h:number){
  box(c,ink,x,y,6,h);box(c,wood,x+1,y,4,h-1);box(c,sun,x+1,y,1,h-1);
@@ -246,10 +324,12 @@ function gear(c:Ctx,k:number){
  }
 }
 export function tropics(a:Atlas){
- for(let k=6;k<=12;k++)a.add('palm'+k,184,179,92,162,c=>tree(c,k));
+ for(let k=0;k<108;k++)a.add('stone'+(k+4),50,50,25,40,c=>boulder(c,k));
+ for(let k=10;k<18;k++)a.add('palm'+k,184,158,92,138,c=>mangrove(c,k));
+ for(let k=6;k<10;k++)a.add('palm'+k,184,179,92,162,c=>tree(c,k));
  for(let k=12;k<=16;k++)a.add('green'+k,72,61,36,49,c=>fern(c,k));
  for(let k=0;k<4;k++){
-   a.add('bluff'+k,86,109,43,95,c=>bluff(c,k));
+
    a.add('hut'+k,120,110,60,98,c=>hut(c,k));
    a.add('gear'+k,68,64,34,55,c=>gear(c,k));
    a.add('boat'+k,88,71,44,54,c=>boat(c,k));

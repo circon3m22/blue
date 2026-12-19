@@ -1,3 +1,4 @@
+import {entrance,interact} from './buildings';
 import {clamp,DEPTH,hypot} from './math';
 import {payloads,slots} from './gear';
 import {input} from './world';
@@ -42,7 +43,7 @@ export class Controls {
   }
   private pick(delta:number,auto:boolean,group=this.choosing?this.group:'gear' as const){
     const w=this.scene.world;
-    if(!this.enabled()||w.swimming||w.buggy?.driving||this.tossing)return;
+    if(!this.enabled()||w.room||w.swimming||w.buggy?.driving||this.tossing)return;
     const same=this.choosing&&this.group===group;
     this.group=group;
     const start=same?this.selected:group==='gear'?slots.indexOf(w.paw?'paw':w.gun):payloads.indexOf(w.bursts.payload);
@@ -267,6 +268,7 @@ export class Controls {
   }
   equip(){
     const w=this.scene.world;
+    if(interact(w)){this.clear();return}
     if(w.buggy&&(w.buggy.driving||w.buggy.nearby(w))){
       this.clear();w.buggy.toggle(w);return;
     }
@@ -310,11 +312,14 @@ export class Controls {
     if(w.buggy){
       const driving=w.buggy.driving;
       const ride=document.getElementById('ride')!;
-      const hidden=!driving&&!w.buggy.nearby(w);
-      if(ride.hidden!==hidden)ride.hidden=hidden;
+      const prompt=w.room?w.room.prompt(w):entrance(w)?.name;
+      const label=prompt?(w.room?prompt:'Войти · '+prompt):w.room?'':driving?'Выйти':w.buggy.nearby(w)?'Сесть в багги':'';
+      if(ride.hidden===!!label)ride.hidden=!label;
+      const title=ride.querySelector('span')!;
+      if(title.textContent!==label)title.textContent=label;
+      if(this.hud.dataset.indoor!==String(!!w.room))this.hud.dataset.indoor=String(!!w.room);
       if(this.hud.dataset.driving!==String(driving)){
         this.hud.dataset.driving=String(driving);
-        ride.querySelector('span')!.textContent=driving?'Выйти':'Сесть в багги';
         this.fire.setAttribute('aria-label',driving?'Газ':w.paw?'Ударить':'Стрелять');
       }
     }

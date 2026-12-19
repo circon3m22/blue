@@ -1,42 +1,95 @@
-import {useLayoutEffect,useRef} from 'react';
-import {seaDistance,trail,delta,height,beacon,pier} from './coast';
-import {hash,noise,type XY} from './math';
+import {useLayoutEffect,useRef,useState} from 'react';
+import {drawChart,stops,unit,ox,oy} from './cartography';
+import {clamp,type XY} from './math';
+import {north,limit} from './coast';
 import {Icon} from './pixel-ui';
 import type {World} from './world';
 
-const width=350,rows=282,unit=15;
-const pin=({x,y}:XY)=>({left:((x/unit+175)/width*100)+'%',top:((y/unit+250)/rows*100)+'%'});
-const sites=[
- {x:beacon.x,y:beacon.y-120,name:'Маяк'},
- {x:-635,y:-2130,name:'Скалы'},
- {x:-1560,y:-1280,name:'Мангры'},
- {x:376,y:-1440,name:'Джунгли'},
- {x:pier.x+120,y:pier.y-120,name:'Деревня'},
- {x:0,y:252,name:'Пляж'}
-];
-function paint(c:CanvasRenderingContext2D){
- for(let i=0;i<width;i++)for(let j=0;j<rows;j++){
-   const x=(i-175)*unit,y=(j-250)*unit,d=seaDistance(x,y);
-   const v=noise(i/5,j/5)+hash(i,j)*.31,wet=delta(x,y)>.4,h=height(x,y);
-   const sea=d>198?'#166089':d>102?'#197f9c':d>48?'#26a9b5':d>17?'#59cfca':'#d6f9dd';
-   const forest=v>.91?'#6caa56':v>.66?'#509b51':v>.49?'#338551':'#26745b';
-   c.fillStyle=d>0?wet?'#459f96':sea:trail(x,y)<24?'#f7ce82':d>-90||y>-244&&Math.abs(x)<1050?'#ffe5a7':
-     h>45?v>.6?'#ead598':'#c6af7f':h>16?'#91b457':wet?'#205951':forest;
-   c.fillRect(i,j,1,1);
-   if(d>260&&hash(i,j)>.994){c.fillStyle='#387c9b';c.fillRect(i-4,j,4,1)}
- }
-}
+type View={x:number;y:number;scale:number};
+const center={x:0,y:-1560};
+const measure=()=>Math.min(innerWidth/4700,innerHeight/4020);
 export function Chart({world,close}:{world:World;close:()=>void}){
  const ref=useRef<HTMLCanvasElement>(null);
- useLayoutEffect(()=>{paint(ref.current!.getContext('2d')!)},[]);
- return <section className="chart">
-   <header>Остров Корда<button onClick={close} className="tool" aria-label="Закрыть карту"><Icon name="close"/></button></header>
-   <div className="chart-land">
-     <canvas ref={ref} width={width} height={rows}/>
-     {sites.map(s=><span key={s.name} style={pin(s)}>{s.name}</span>)}
-     {world.buggy&&!world.buggy.driving&&<i className="car-pin" style={{...pin(world.buggy),marginLeft:Math.hypot(world.buggy.x-world.x,world.buggy.y-world.y)<185?17:0}}/>}
-     <i className="player-pin" style={pin(world)}/>
-   </div>
-   <footer><i className="player-pin"/>Кнопик {world.buggy&&!world.buggy.driving&&<><i className="car-pin"/>Багги</>}</footer>
+ const [view,setView]=useState<View>(()=>({...center,scale:measure()}));
+ const [goal,choose]=useState(world.destination);
+ const here=world.room?.home??world;
+ const pin=(p:XY)=>({left:innerWidth/2+(p.x-view.x)*view.scale,top:innerHeight/2+(p.y-view.y)*view.scale});
+ const project=(x:number,y:number)=>({x:view.x+(x-innerWidth/2)/view.scale,y:view.y+(y-innerHeight/2)/view.scale});
+ const move=(x:number,y:number,scale:number)=>setView({x:clamp(x,-limit,limit),y:clamp(y,north,480),scale});
+ const zoom=(by:number,x=innerWidth/2,y=innerHeight/2)=>{
+   const p=project(x,y),s=clamp(view.scale*by,measure(),measure()*5);
+   if(s===measure()){setView({...center,scale:s});return}
+   move(p.x-(x-innerWidth/2)/s,p.y-(y-innerHeight/2)/s,s);
+ };
+ const select=(point?:XY&{name:string})=>{world.destination=point;choose(point)};
+ const fingers=useRef(new Map<number,XY>()),start=useRef<XY|undefined>(undefined);
+ const pinching=useRef<{distance:number;scale:number;focus:XY}|undefined>(undefined);
+ const metrics=()=>{
+   const [a,b]=[...fingers.current.values()];
+   return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+ };
+ useLayoutEffect(()=>{
+   drawChart(ref.current!.getContext('2d')!);
+   const reset=()=>setView({...center,scale:measure()});
+   window.addEventListener('resize',reset);
+   return()=>window.removeEventListener('resize',reset);
+ },[]);
+ const car=world.buggy,near=car&&Math.hypot(car.x-here.x,car.y-here.y)*view.scale<32;
+ return <section className="chart" aria-label="Карта острова"
+    onWheel={e=>zoom(Math.exp(-e.deltaY*.0018),e.clientX,e.clientY)}
+    onPointerDown={e=>{
+      const button=(e.target as HTMLElement).closest('button');
+      if(button&&!button.matches('.map-label,.map-car'))return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const p={x:e.clientX,y:e.clientY};fingers.current.set(e.pointerId,p);
+      start.current=fingers.current.size===1?p:undefined;
+      if(fingers.current.size===2){
+        const {x,y,distance}=metrics();
+        pinching.current={distance,scale:view.scale,focus:project(x,y)};
+      }
+    }}
+    onPointerMove={e=>{
+      const all=fingers.current,old=all.get(e.pointerId);if(!old)return;
+      const x=e.clientX,y=e.clientY;
+      if(start.current&&Math.hypot(x-start.current.x,y-start.current.y)>5)start.current=undefined;
+      all.set(e.pointerId,{x,y});
+      const pinch=pinching.current;
+      if(pinch&&all.size===2){
+        const mid=metrics(),scale=clamp(pinch.scale*mid.distance/pinch.distance,measure(),measure()*5);
+        move(pinch.focus.x-(mid.x-innerWidth/2)/scale,pinch.focus.y-(mid.y-innerHeight/2)/scale,scale);
+      }else if(!start.current)move(view.x+(old.x-x)/view.scale,view.y+(old.y-y)/view.scale,view.scale);
+    }}
+    onPointerUp={e=>{
+      if(!fingers.current.delete(e.pointerId))return;
+      pinching.current=undefined;
+      if(!start.current)return;
+      const label=document.elementFromPoint(e.clientX,e.clientY)?.closest('button');
+      if(label?.matches('.map-label,.map-car')){label.click();start.current=undefined;return}
+      const point=project(e.clientX,e.clientY);
+      const site=stops.find(s=>Math.hypot(s.x-point.x,s.y-point.y)<190);
+      if(site)select(site);
+      else if(Math.abs(point.x)<limit&&point.y>=north&&point.y<=480)select({...point,name:'Метка'});
+      start.current=undefined;
+    }}
+    onPointerCancel={()=>{fingers.current.clear();start.current=undefined;pinching.current=undefined}}>
+    <canvas ref={ref} width={1000} height={835} style={{...pin({x:-ox*unit,y:-oy*unit}),width:1000*unit*view.scale}}/>
+    {stops.map(s=><button key={s.name} className="map-label" aria-pressed={goal?.name===s.name} style={{...pin(s),
+      translate:(s.dx*Math.min(1,view.scale*7))+'px '+(s.dy*Math.min(1,view.scale*7))+'px'}} onClick={()=>select(s)}>{s.name}</button>)}
+    {car&&!car.driving&&<button className="map-car" aria-label="Найти багги" style={{...pin(car),marginLeft:near?30:0}} onClick={()=>select({x:car.x,y:car.y,name:'Багги'})}>▰</button>}
+    <i className="map-here" style={pin(here)}/>
+    {goal&&<i className="flag" style={pin(goal)}/>}
+    <header><small>ОСТРОВ</small>Корда</header>
+    <div className="map-key"><span>Тропы</span><span>Высоты</span><span>Мелководье</span></div>
+    <div className="rose" aria-label="Север">С<i/></div>
+    <button className="tool map-close" autoFocus aria-label="Закрыть карту" onClick={close}><Icon name="close"/></button>
+    <nav>
+      <button className="tool" aria-label="Увеличить" onClick={()=>zoom(1.5)}>+</button>
+      <button className="tool" aria-label="Уменьшить" onClick={()=>zoom(1/1.5)}>−</button>
+      <button className="tool" aria-label="Показать Кнопика" onClick={()=>move(here.x,here.y,Math.max(measure()*2,view.scale))}><Icon name="goal"/></button>
+      <button className="tool" aria-label="Весь остров" onClick={()=>setView({...center,scale:measure()})}><Icon name="map"/></button>
+    </nav>
+    <footer>{goal?<><button className="primary" onClick={close}>К цели · {goal.name}</button><button aria-label="Убрать метку" onClick={()=>select()}><Icon name="reset"/></button></>:<>
+     <span><i className="map-here"/> Кнопик</span><span><b>▰</b> Багги</span>
+     <small>Нажми на карту, чтобы поставить метку</small></>}</footer>
  </section>;
 }

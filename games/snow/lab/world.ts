@@ -1,5 +1,6 @@
+import type {Room} from './buildings';
 import {populate} from './populate';
-import {north,limit,grade,trail,seaDistance,onPier} from './coast';
+import {north,limit,escarpment,grade,height,delta,trail,seaDistance,onPier} from './coast';
 import {Buggy} from './buggy';
 import {beachCrabs,type Crab} from './crabs';
 import {rollDuration,rollSpeed} from './roll';
@@ -11,8 +12,8 @@ import {depth,Reef,Ripples,shore,swash,swell} from './tide';
 
 
 export type Placement=XY & {kind:PropKind;r:number;scale:number;variant:number};
-export const crownHeight=(k:number)=>k>=10?54+6*(k-10):k>=6?75+6*(k-6):64+k*6;
-export type PropKind='fir'|'palm'|'stone'|'green'|'parasol'|'towel'|'cooler'|'stump'|'board'|'hut'|'tower'|'boat'|'gear'|'bluff';
+export const crownHeight=(k:number)=>k>=10?60+(k%4)*8:k>=6?75+6*(k-6):64+k*6;
+export type PropKind='fir'|'palm'|'stone'|'green'|'parasol'|'towel'|'cooler'|'stump'|'board'|'hut'|'tower'|'boat'|'gear';
 export type Limb={height:number;x:number;stiffness:number;sign:number;phase:number;offset:number;speed:number;snow:number;depth:number};
 export type Prop=XY & {kind:PropKind;variant:number;scale:number;r:number;limbs:Limb[];hp:number;fall:number;fallDir:number;bend:number;speed:number;phase:number;compression:number;seed:number;strength:number};
 type Particle=XY & {z:number;vx:number;vy:number;vz:number;kind:string;life:number;age:number;seed:number};
@@ -32,6 +33,8 @@ export type Input=ReturnType<typeof input>;
 const dt=1/120;
 export const MAX_X=limit,MAX_Y=480;
 export class World{
+  room?:Room;
+  destination?:XY&{name:string};
   buggy?:Buggy;
   bursts=new Bursts();
   crabs:Crab[]=[];
@@ -91,6 +94,10 @@ export class World{
     const R=rng(winter?314:891);
     const add=(kind:PropKind,x:number,y:number,r:number,scale=1,variant=floor(R()*4))=>{
       if(kind==='green'&&variant<12)variant=floor(hash(round(x),round(y))*12);
+      if(!winter&&kind==='stone'){
+        const region=height(x,y)>12?2:delta(x,y)>.4?1:0;
+        variant=4+region*36+floor(hash(round(x*2)+11,round(y*3))*36);
+      }
       const limbs:Limb[]=[];
       if(kind==='fir'){
         const rngFir=rng(variant*519+371);
@@ -138,8 +145,11 @@ export class World{
           if(yy<shore(xx)-20)add('green',xx-9,yy+3,0,.47+R());
         }
       }
-      this.objects=this.objects.filter(o=>o.y>-315&&!(o.y<-99&&trail(o.x,o.y)<50));
+      this.objects=this.objects.filter(o=>o.y>-315&&!(o.x>865&&o.y<-207)&&!(o.y<-99&&trail(o.x,o.y)<50));
       populate(add);
+      // A driver going straight through the first fork needs room to
+      // react to the bend, including the length of the front bumper.
+      this.objects=this.objects.filter(o=>!o.r||o.y< -665||o.y> -490||abs(o.x-13)>47);
     }
     this.reef=new Reef(this.objects.filter(p=>!winter&&p.kind==="stone"));
     this.ripples=new Ripples(this.reef);
@@ -224,6 +234,7 @@ export class World{
     this.vx-=speed*nx;this.vy-=speed*ny;return true;
   }
   step(keys:Input){
+    if(this.room){this.time+=dt;this.room.move(this,keys,dt);return}
     this.time+=dt;this.ticks++;
     for(let i=this.flashes.length-1;i>=0;i--)if((this.flashes[i].age+=dt)>.35)this.flashes.splice(i,1);
     this.invulnerable=max(0,this.invulnerable-dt);
@@ -370,7 +381,7 @@ export class World{
   }
   private moveOnBeach(ox:number,oy:number,dx:number,dy:number,fx:number,fy:number,t:number){
     const slope=this.winter?0:grade(ox,oy,dx,dy);
-    const speed=this.swimming?(45+28*this.run):(63+56*this.run)*clamp(1-slope,.60,1.18)*(1-clamp(this.water/24)*.54);
+    const speed=this.swimming?(45+28*this.run):(63+56*this.run)*clamp(1-slope*.78,.54,1.24)/Math.sqrt(1+slope*slope)*(1-clamp(this.water/24)*.54);
     const traction=this.jump?4:this.swimming?4.7:this.water>1?8:15;
     this.vx=mix(this.vx,dx*speed,dt*traction);this.vy=mix(this.vy,dy*speed,dt*traction);
     if(this.roll){
@@ -389,11 +400,22 @@ export class World{
     const current=this.water>3&&!this.jump?(-6+11*cos(t*1.6+ox*.012))*ease(3,14,this.water):0;
     this.x=clamp(ox+dt*(this.vx+current*.26),-MAX_X,MAX_X);
     this.y=clamp(oy+dt*(this.vy*DEPTH+current),north,MAX_Y);
+    const wall=escarpment(this.x,this.y);
+    if(wall){
+      const cross=this.vx*wall.x+this.vy*wall.y;
+      if(cross*grade(ox,oy,wall.x,wall.y)>0||escarpment(ox,oy)===undefined){
+        this.vx-=wall.x*cross;this.vy-=wall.y*cross;
+        this.x=ox+this.vx*dt;this.y=oy+this.vy*dt*DEPTH;
+      }
+    }
     for(const chair of this.chairs){
       if(this.z<14&&!chair.broken)this.collide(chair.x,chair.y,8,10,21);
       chair.update(this,dt);
     }
-    for(const p of this.nearby(this.x,this.y,90)){
+    for(const p of this.nearby(this.x,this.y,132)){
+      if(p.kind==='hut'||p.kind==='tower'){
+        this.collide(p.x,p.y-29,9,p.r,29/DEPTH);continue;
+      }
       if(abs(p.x-this.x)>85||abs(p.y-this.y)>74)continue;
       if(p.kind==='green'){
         const dx=p.x-this.x,dy=(p.y-this.y)/DEPTH;
@@ -410,7 +432,8 @@ export class World{
         if(hit&&this.roll&&p.speed===0)p.speed=15*fx;
       }
     }
-    const dist=hypot(this.x-ox,(this.y-oy)/DEPTH);
+    const dz=height(this.x,this.y)-height(ox,oy);
+    const dist=hypot(this.x-ox,(this.y-oy)/DEPTH,dz);
     if(dist>.02){
       this.moveX=mix(this.moveX,(this.x-ox)/dist,.19);
       this.moveY=mix(this.moveY,(this.y-oy)/DEPTH/dist,.19);

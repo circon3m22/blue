@@ -1,24 +1,31 @@
-import {seaDistance,trail,delta,ridge,beacon} from './coast';
+import {homes} from './buildings';
+import {seaDistance,trail,delta,height,beacon} from './coast';
 import {rng,abs,sin,floor,noise} from './math';
 import type {PropKind} from './world';
 
 type Place=(kind:PropKind,x:number,y:number,r:number,scale?:number,variant?:number)=>void;
 export function populate(add:Place){
  const R=rng(529042),pick=(n:number)=>floor(R()*n);
- // The higher ledge is broken by two saddle crossings. Keep all approaches
- // wide enough for a turning buggy, including between the fishing cabins.
- for(let x=-957;x<-265;x+=36+pick(18)){
-   const y=-2170+322*Math.sqrt(1-((x+552)/498)**2)+sin(x*.037)*13;
-   if(trail(x,y)<86)continue;
-   add('bluff',x,y,29,.94+R()*.38,pick(4));
-   for(let j=0;j<4;j++)add('stone',x+R()*50-25,y+R()*28,9,.6+R()*.7);
- }
  for(let y=-3340;y<=110;y+=55)for(let x=-2200;x<2210;x+=65){
    const u=x+pick(55),v=y+pick(45),d=seaDistance(u,v);
    if(v>-309&&abs(u)<1100||trail(u,v)<50)continue;
-   const swamp=delta(u,v)>.45,high=v<-1550&&v>-2700&&u<80&&u>-1150&&ridge(u,v)<130;
-   const port=u>989&&u<1770&&v>-1170&&v<-492;
-   const cape=abs(u-beacon.x)<158&&abs(v-beacon.y)<124;
+   const swamp=delta(u,v)>.45,high=height(u,v)>9;
+   if(high){
+     const level=height(u,v);
+     if(R()<.46){
+       const scale=.8+R()*1.7;
+       add('stone',u,v,11,scale);
+       for(let z=0;z<3;z++){
+         const a=u+pick(64)-32,b=v+pick(30)-15;
+         if(trail(a,b)>46)add('stone',a,b,9,.35+R()*.66);
+       }
+     }
+     if(R()<.46)add('green',u-4,v,0,.4+R()*.52,13);
+     if(level<62&&R()<.09)add('palm',u+4,v-14,6,.86,5);
+     continue;
+   }
+   const port=u>811&&u<1770&&v>-1308&&v<-199;
+   const cape=abs(u-beacon.x)<290&&abs(v-beacon.y)<166;
    if(port||cape)continue;
    if(d>-18&&!swamp){
      if(v<-670&&d<72&&R()<.39){
@@ -28,15 +35,15 @@ export function populate(add:Place){
      continue;
    }
    if(swamp&&d>21)continue;
-   const forest=d<-136&&v<-490&&!high&&!swamp&&v>-2810;
+   const forest=d<-136&&v<-490&&!swamp&&v>-2810;
    const dense=noise(u/175,v/189);
-   if(R()<(swamp?.72:forest?.42+dense*.62:high?.21:.35)){
-     const k=swamp?10+pick(3):forest&&R()<.82?6+pick(4):high?4+pick(2):pick(4);
+   if(R()<(swamp?.57:forest?.42+dense*.62:.35)){
+     const k=swamp?10+pick(8):forest&&R()<.82?6+pick(4):pick(4);
      const size=.76+R()*.48;
      const clearance=trail(u,v-(k<6?64:82)*size);
      if(clearance>=(k<6?43:58)*size+16)add('palm',u,v,swamp?10:7,size,k);
      else add('green',u,v,0,size,13);
-   }else if(R()<(high?.58:.09)){
+   }else if(R()<.09){
      add('stone',u,v,10,.88+R()*1.51);
    }
    if(d<0){
@@ -51,18 +58,21 @@ export function populate(add:Place){
    add('gear',a,b,17,1,3+k);
  }
  const {x,y}=beacon;
- add('tower',x,y,31,1,0);
- add('hut',x-100,y+22,27,.81,3);
- for(const side of [-1,1])for(let i=0;i<10;i++){
-   const u=x+side*(115+pick(73)),v=y+pick(172)-110;
+ for(const side of [-1,1])for(let i=0;i<14;i++){
+   const u=x+side*(134+pick(103)),v=y+pick(200)-135;
+   if(side<0&&v>y-50)continue;
    add('stone',u,v,11,.58+R()*2.2);
    if(seaDistance(u,v)<-15)add('green',u+14,v,0,1.3,12+pick(5));
  }
- for(const [a,b,k] of [[1085,-936,1],[1277,-909,0],[1400,-886,2],[1340,-664,3],[1080,-602,0],[1305,-1061,2],[1419,-1031,1],[1191,-667,1],[1389,-531,0]]){
-   add('hut',a,b,42,1,k);
-   add('gear',a+52,b+9,8,1,k%3);
-   add('green',a-43,b+4,0,1.08,14);
-   if(trail(a-60,b-12)>48)add('palm',a-60,b-12,7,.9,k);
+ for(const home of homes){
+   const {x:a,y:b,roof:k}=home;
+   if(home.tower){add('tower',a,b,29,2.1,0);continue}
+   add('hut',a,b,43,1.94,k);
+   const side=trail(a+92,b)>59?1:-1;
+   if(trail(a+side*92,b+9)>47)add('gear',a+side*92,b+9,8,1.12,k%3);
+   add('green',a-77,b+9,0,1.18,14);
+   add('green',a+70,b+4,0,1.18,k);
+   if(trail(a-113,b-26)>57&&seaDistance(a-113,b-26)<-16)add('palm',a-113,b-26,7,1.18,k);
  }
  for(const [a,b,k] of [[1464,-832,0],[1472,-769,2],[1552,-817,1],[1607,-784,0],[1683,-817,2],[1373,-830,1]])add('gear',a,b,7,1,k);
  for(const [a,b,k] of [[1580,-844,0],[1650,-747,1],[1714,-886,2],[1575,-985,2],[1660,-664,0]]){

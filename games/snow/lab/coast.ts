@@ -4,14 +4,30 @@ export const limit=2520,north=-3740;
 export const beacon={x:212,y:-3120};
 export const pier={x:1400,end:1710,y:-800};
 export const shore=(x:number)=>44-82*sin(x*.005)-22*sin(x*.009)+6*sin(x*.023)+4*sin(.039*x);
+// Tangent-continuous tracks. Use the same samples in navigation, surface
+// painting, tree clearance and the driving tests.
+function curve(nodes:number[][]){
+ const path:number[][]=[];
+ for(let i=1;i<nodes.length;i++){
+   const a=nodes[max(0,i-2)],b=nodes[i-1],c=nodes[i],d=nodes[min(nodes.length-1,i+1)];
+   const n=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/28);
+   for(let j=0;j<n;j++){
+     const t=j/n;
+     path.push(b.map((v,k)=>v+(c[k]-v)*t*t*(3-2*t)+
+       .5*t*(1-t)*((c[k]-a[k])*(1-t)-(d[k]-v)*t)));
+   }
+ }
+ path.push(nodes[nodes.length-1]);
+ return path;
+}
 export const routes=[
- [[13,-105],[13,-520],[150,-710],[95,-920],[-76,-1130],[-114,-1420],[46,-1630],[222,-1810],[308,-2020],[225,-2270],[54,-2480],[14,-2710],[155,-2870],[212,-3028]],
+ [[13,-105],[13,-380],[13,-520],[150,-710],[95,-920],[-76,-1130],[-114,-1420],[46,-1630],[222,-1810],[308,-2020],[225,-2270],[54,-2480],[14,-2710],[155,-2870],[212,-3028]],
  [[13,-520],[414,-420],[705,-483],[922,-700],[1180,-791],[1410,-800]],
- [[1180,-791],[1205,-1060],[1086,-1220],[1092,-1480],[880,-1730],[583,-1840],[222,-1810]],
+ [[1180,-791],[1181,-1060],[1086,-1220],[1092,-1480],[880,-1730],[583,-1840],[222,-1810]],
  [[13,-520],[-336,-458],[-686,-580],[-845,-783],[-958,-1022],[-863,-1216],[-630,-1370],[-363,-1422],[-114,-1420]],
- [[-863,-1216],[-905,-1603],[-1080,-1886],[-992,-2169],[-756,-2326],[-491,-2330],[-268,-2466],[54,-2480]],
- [[-491,-2330],[-370,-2140],[-104,-2040],[308,-2020]]
-];
+ [[-863,-1216],[-877,-1510],[-1075,-1675],[-1172,-1900],[-1049,-2062],[-829,-2140],[-927,-2320],[-763,-2420],[-491,-2330],[-268,-2466],[54,-2480]],
+ [[-491,-2330],[-340,-2220],[-461,-2050],[-284,-1930],[-99,-2040],[103,-1977],[308,-2020]]
+].map(curve);
 function oval(x:number,y:number,a:number,b:number){
  return (Math.sqrt(x*x/(a*a)+y*y/(b*b))-1)*min(a,b);
 }
@@ -69,13 +85,42 @@ export function trail(x:number,y:number){
 }
 export const onTrail=(x:number,y:number)=>trail(x,y)<30;
 export const onPier=(x:number,y:number)=>x>=pier.x&&x<=pier.end&&abs(y-pier.y)<=18;
+
+// Elevation of the projected ground. Wide approaches follow the two
+// switchbacks. Elsewhere three shelves expose steep rock faces.
 export function ridge(x:number,y:number){
- return oval(x+540,y+2180,489,348)+38*sin(x*.015)+35*(noise(x/60,y/36)-.5);
+ return oval(x+556,y+2190,794,661)+39*sin(x*.009+y*.004)+65*(noise(x/153,y/146)-.5)+18*(noise(x/41,y/34)-.5);
+}
+const west=-1500,top=-3000,span=920,levels=new Float32Array(span*820);
+let built=false;
+function buildRelief(){
+ built=true;
+ for(let j=0;j<820;j++)for(let i=0;i<span;i++){
+   const x=west+i*2,y=top+j*2,r=ridge(x,y);
+   if(r>120)continue;
+   const path=trail(x,y);
+   const shoulder=ease(113,-100,r);
+   const rise=76*ease(58,-52,r)+101*ease(-137,-254,r)+89*ease(-341,-440,r);
+   const ramps=266*ease(107,-539,r);
+   const crown=38*ease(-421,-557,r);
+   const shore=ease(-32,-155,seaDistance(x,y));
+   const ramp=ease(35,96,path);
+   levels[i+j*span]=(mix(ramps,rise,ramp)+crown+shoulder*13*(noise(x/84,y/68)-.5))*shore;
+ }
 }
 export function height(x:number,y:number){
- if(x<-1280||x>230||y<-2770||y>-1560)return 0;
- return 56*ease(134,-116,ridge(x,y))+13*ease(290,0,Math.abs(x+530)+Math.abs(y+2190));
+ if(x<west||x>330||y<top||y>-1370)return 0;
+ if(!built)buildRelief();
+ const u=(x-west)*.5,v=(y-top)*.5,i=floor(u),j=floor(v),p=i+span*j;
+ return mix(mix(levels[p],levels[p+1],u-i),mix(levels[p+span],levels[p+span+1],u-i),v-j);
 }
 export function grade(x:number,y:number,dx:number,dy:number){
- return (height(x+dx*18,y+dy*13)-height(x-dx*18,y-dy*13))/36;
+ return (height(x+dx*12,y+dy*9)-height(x-dx*12,y-dy*9))/24;
+}
+// A collision normal from the local height field keeps cliff faces solid
+// but still allows sliding sideways towards a saddle.
+export function escarpment(x:number,y:number){
+ if(height(x,y)<2||trail(x,y)<42)return;
+ const dx=grade(x,y,1,0),dy=grade(x,y,0,1),n=Math.hypot(dx,dy);
+ if(n>.72)return {x:dx/n,y:dy/n};
 }

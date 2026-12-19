@@ -184,6 +184,10 @@ export class AudioScene {
         tires.pan.pan.setTargetAtTime(clamp(car.steer,-.4,.4),t,.12);
       }
     }
+    if(w.room){
+      set('waves',w.room.home.tower?.12:.044,0,850);set('wind',w.room.upper?.18:.02,0,900);
+      set('forest',0,0,500);return;
+    }
     const dist=w.winter?0:-seaDistance(w.x,w.y),close=clamp(1-Math.max(0,dist)/290);
     const breaking=.5+swash(w.x,w.time)/34;
     const side=w.winter?0:clamp((seaDistance(w.x+38,w.y)-seaDistance(w.x-38,w.y))/125,-.7,.7);
