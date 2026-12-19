@@ -4,7 +4,7 @@ import test from "node:test";
 
 const read = path => readFile(new URL("../app/" + path, import.meta.url), "utf8");
 
-test("only player settings and release history use the shared focus boundary", async () => {
+test("player settings and release history use the shared focus boundary", async () => {
   const [page, journal, focus] = await Promise.all([
     read("page.tsx"), read("update-center.tsx"), read("modal-focus.ts"),
   ]);
@@ -36,4 +36,14 @@ test("opening player settings cancels the unfinished dog gesture before showing 
   assert.match(open, /dog\.releasePointerCapture\(pointerId\)[\s\S]+setSettingsOpen\(true\)/);
   assert.match(page, /else openPlayerSettings\(\);/);
   assert.match(page, /ref=\{dogButtonRef\}\s+data-testid="knopik"/);
+});
+
+test("Cases gives the keyboard to the visible surface and returns it to its launcher button", async () => {
+  const page = await read("page.tsx");
+  assert.match(page, /useModalFocus\(casesOpen && !caseSequence, casesPanelRef, casesCloseRef, casesTriggerRef\)/);
+  assert.match(page, /useModalFocus\(Boolean\(caseSequence\), caseOpeningRef, caseOpeningRef, casesTriggerRef\)/);
+  assert.match(page, /ref=\{casesTriggerRef\}[\s\S]{0,250}<span>Кейсы<\/span>/);
+  assert.match(page, /ref=\{casesPanelRef\}\s+tabIndex=\{-1\}\s+inert=\{caseSequence !== null\}/);
+  assert.match(page, /ref=\{casesCloseRef\}[^\n]+>Закрыть<\/button>/);
+  assert.match(page, /ref=\{caseOpeningRef\}\s+tabIndex=\{-1\}[\s\S]{0,200}aria-label="Открытие кейса"/);
 });

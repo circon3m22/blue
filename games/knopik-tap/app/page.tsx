@@ -366,6 +366,12 @@ function KnopikGame({
   const [releaseHistoryOpen, setReleaseHistoryOpen] = useState(false);
   const [casesOpen, setCasesOpen] = useState(false);
   const [caseSequence, setCaseSequence] = useState<CaseSequence | null>(null);
+  const casesTriggerRef = useRef<HTMLButtonElement>(null);
+  const casesPanelRef = useRef<HTMLElement>(null);
+  const casesCloseRef = useRef<HTMLButtonElement>(null);
+  const caseOpeningRef = useRef<HTMLDivElement>(null);
+  useModalFocus(casesOpen && !caseSequence, casesPanelRef, casesCloseRef, casesTriggerRef);
+  useModalFocus(Boolean(caseSequence), caseOpeningRef, caseOpeningRef, casesTriggerRef);
   const [accountPending, setAccountPending] = useState(false);
   const [promoCode, setPromoCode] = useState("");
   const [promoAmount, setPromoAmount] = useState("");
@@ -3512,7 +3518,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
           <span className="home-icon" aria-hidden="true"><i /></span>
           <span>Играть</span>
         </button>
-        <button className={navIndex === 2 ? "active" : ""} type="button" onClick={(event) => clickNavigation(2, event.detail)}>
+        <button ref={casesTriggerRef} className={navIndex === 2 ? "active" : ""} type="button" onClick={(event) => clickNavigation(2, event.detail)}>
           <span className="case-nav-icon" aria-hidden="true"><i /></span>
           <span>Кейсы</span>
         </button>
@@ -3596,11 +3602,19 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
             if (event.target === event.currentTarget) selectNavigation(1);
           }}
         >
-          <section className="sheet cases-sheet" role="dialog" aria-modal="true" aria-labelledby="cases-title">
+          <section
+            ref={casesPanelRef}
+            tabIndex={-1}
+            inert={caseSequence !== null}
+            className="sheet cases-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cases-title"
+          >
             <div className="cases-heading">
               <div><h2 id="cases-title">Кейсы</h2></div>
               <span><strong>{commonCases + bigCases}</strong><small>доступно</small></span>
-              <button type="button" className="tap-panel-close" onClick={() => selectNavigation(1)}>Закрыть</button>
+              <button ref={casesCloseRef} type="button" className="tap-panel-close" onClick={() => selectNavigation(1)}>Закрыть</button>
             </div>
             <div className="case-list">
               <article className="case-card case-common-card">
@@ -3639,7 +3653,14 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
       )}
 
       {caseSequence && (
-        <div className={`case-opening case-${caseSequence.kind} phase-${caseSequence.phase}`}>
+        <div
+          ref={caseOpeningRef}
+          tabIndex={-1}
+          className={`case-opening case-${caseSequence.kind} phase-${caseSequence.phase}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Открытие кейса"
+        >
           {caseSequence.phase === "reward" ? (
             <button className="case-reward-screen" type="button" onClick={advanceCaseReward}>
               <small>НАГРАДА {caseSequence.rewardIndex + 1} ИЗ {caseSequence.rewards.length}</small>
