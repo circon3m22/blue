@@ -83,6 +83,7 @@ window.createIrbisShell = (profile,actions) => {
   }
   for(const button of modeButtons)button.addEventListener("click",()=>actions.choose(button.dataset.mode));
   play.addEventListener("click",actions.play);
+  byId("leave-board").addEventListener("click",actions.home);
   byId("exit-game").addEventListener("click",actions.exit);
   byId("exit-ending").addEventListener("click",actions.exit);
   resume.addEventListener("click",actions.resume);

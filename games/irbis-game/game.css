@@ -18,6 +18,53 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; }
   touch-action: none;
   user-select: none;
 }
+#leave-board { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  #game {
+    --board-back-x: max(8px, env(safe-area-inset-left));
+    --board-back-y: max(8px, env(safe-area-inset-top));
+    --board-rail-x: calc(var(--board-back-x) + 48px);
+    --board-rail-y: calc(var(--board-back-y) + 48px);
+  }
+  #viewport:not([hidden]) + #leave-board {
+    position: absolute;
+    top: var(--board-back-y);
+    left: var(--board-back-x);
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #ffffff70;
+    border-radius: 50%;
+    color: #fff;
+    background: #151515;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #leave-board svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  #leave-board:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  @media (orientation: portrait) {
+    #viewport { width: min(100vw, max(0px, (100dvh - 2 * var(--board-rail-y)) * 16 / 9)); }
+  }
+  @media (orientation: landscape) {
+    #viewport {
+      /* Keep the centered board when the black side gutter already fits the button. */
+      --field-width: min(100dvh * 16 / 9, max(0px, 100vw - var(--board-rail-x) - env(safe-area-inset-right)));
+      width: var(--field-width);
+      left: max(0px, var(--board-rail-x) - (100vw - var(--field-width)) / 2);
+    }
+  }
+}
 .scene { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
 .scene.exiting, .scene.exiting * { pointer-events: none !important; }
 .visual, .visual * { pointer-events: none; }

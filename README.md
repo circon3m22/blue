@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Knopik Tap | `games/knopik-tap/` | `circon3m22/knopik-tap@ee8ddff` |
 | Knopik GO | `games/knopik-go/` | `circon3m22/knopik-go@7697414` |
-| Irbis Game | `games/irbis-game/` | Локальная веб-сборка 3.1.2 BETA |
+| Irbis Game | `games/irbis-game/` | Локальная веб-сборка 3.1.4 BETA |
 | Оттиск | `games/ottisk/` | ChatGPT Sites `46bfab3` |
 | Blue Game | `games/blue-game/` | ChatGPT Sites `a920802` |
 
