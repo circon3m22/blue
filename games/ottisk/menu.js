@@ -141,7 +141,9 @@ function refresh(){
   $('ending').hidden=!p.completed.includes(16);
 
   start.href=end?chapters[0].url:ch.url;
-  $('exit').href=window.BLUE_PLATFORM_HOME||'../../';
+  const home=window.BLUE_PLATFORM_HOME&&new URL(window.BLUE_PLATFORM_HOME);
+  if(home)home.searchParams.set('return','ottisk');
+  $('exit').href=home?.href||'../../';
 }
 function list(){
   const progress=campaignProgress();

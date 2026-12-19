@@ -1748,6 +1748,17 @@ if(window.BluePlatform){
 }
 const requestedParams=new URLSearchParams(location.search);
 const requestedGame=G.findIndex(game=>game.id===requestedParams.get('game'));
+const returnedGame=requestedParams.get('return');
+// A game's explicit exit selects a tile, not a detail route. Leave all other URL contracts alone.
+if((returnedGame==='blue-game'||returnedGame==='ottisk')&&[...requestedParams.keys()].length===1){
+  const returnedIndex=G.findIndex(game=>game.id===returnedGame);
+  if(returnedIndex>=0){
+    i=returnedIndex;
+    const clean=new URL(location.href);
+    clean.searchParams.delete('return');
+    try{history.replaceState(history.state,'',clean)}catch{}
+  }
+}
 if(requestedGame>=0){
   i=requestedGame;
   if(!G[i].app&&requestedParams.get('repair')==='1'){

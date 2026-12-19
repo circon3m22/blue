@@ -1120,6 +1120,11 @@ function setupTouchControls(){
   });
 }
 function setup(){
+  if(window.BLUE_PLATFORM_HOME){
+    const home=new URL(window.BLUE_PLATFORM_HOME);
+    home.searchParams.set("return","blue-game");
+    for(const link of document.querySelectorAll("a.launcher-exit"))link.href=home.href;
+  }
   titleArt();
   MAPS.forEach((map,i)=>{
     const b=document.createElement("button"),num=document.createElement("span");
