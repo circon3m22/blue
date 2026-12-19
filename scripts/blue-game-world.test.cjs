@@ -195,3 +195,39 @@ test("dynamic effects are culled outside the canvas without dropping edge pixels
   assert.ok(!result.drawn.includes("#fd985a"),"an offscreen grenade is not painted");
   assert.equal(result.drawn.filter(c=>c==="#a3412d").length,1);
 });
+
+test("ray broad phase exactly matches circular cover on all stages, including destroyed barrels",()=>{
+  const {run}=game();
+  const report=JSON.parse(run(`JSON.stringify((()=>{
+    const expected=(x,y,angle,max,withBarrels=true)=>{
+      const dx=Math.cos(angle),dy=Math.sin(angle);
+      for(let d=3;d<max;d+=3){
+        const px=x+d*dx,py=y+d*dy;
+        if(wallAt(px,py)||(withBarrels&&world.barrels.some(b=>b.live&&length(px-b.x,py-b.y)<6)))return d;
+      }
+      return max;
+    };
+    let seed=127,compared=0;
+    const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296};
+    for(let i=0;i<MAPS.length;i++){
+      loadLevel(i);
+      for(let j=0;j<800;j++){
+        const source=world.enemies[j%world.enemies.length];
+        let x=source.x+(random()-.5)*30,y=source.y+(random()-.5)*30;
+        if(j%13===0&&world.barrels.length){
+          const b=world.barrels[j%world.barrels.length];
+          x=b.x+(random()-.5)*18;y=b.y+(random()-.5)*18;
+          b.live=!b.live;
+        }
+        const args=[x,y,random()*2*Math.PI,25+random()*128,j%7!==0];
+        if(ray(...args)!==expected(...args))return {mismatch:{map:i,args}};
+        ++compared;
+      }
+    }
+    world.grid.fill(0);
+    world.barrels=[{x:109,y:100,live:true}];
+    const edge=[ray(100,94,0,20),ray(100,94.001,0,20),ray(100,94,0,20,false)];
+    return {compared,edge};
+  })())`));
+  assert.deepEqual(report,{compared:8000,edge:[20,9,20]});
+});

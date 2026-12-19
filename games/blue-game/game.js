@@ -317,7 +317,14 @@ function ray(x,y,angle,max,withBarrels=true) {
   const dx=Math.cos(angle),dy=Math.sin(angle);
   for(let d=3;d<max;d+=3){
     const px=x+d*dx,py=y+d*dy;
-    if(wallAt(px,py) || (withBarrels && world.barrels.some(b=>b.live&&length(px-b.x,py-b.y)<6)))return d;
+    if(wallAt(px,py))return d;
+    if(!withBarrels)continue;
+    for(const barrel of world.barrels){
+      if(!barrel.live)continue;
+      const bx=px-barrel.x,by=py-barrel.y;
+      // Reject outside the bounding square before doing the exact circular test.
+      if(Math.abs(bx)<6&&Math.abs(by)<6&&length(bx,by)<6)return d;
+    }
   }
   return max;
 }
@@ -433,12 +440,30 @@ function resetInput() {
   firePointer=null;
   resetStick();
 }
+function syncDialogInput() {
+  const blocked=rotationBlocked||!$("overlay").hidden;
+  for(const id of ["game-top","game-hud","arena","weapons","game-touch"])$(id).inert=blocked;
+}
+function setOverlayVisible(visible) {
+  $("overlay").hidden=!visible;
+  syncDialogInput();
+}
+function keepDialogFocus(event,controls) {
+  const count=controls.length;
+  if(!count)return;
+  const index=Array.prototype.indexOf.call(controls,document.activeElement);
+  const next=index<0?(event.shiftKey?count-1:0):(index+(event.shiftKey?-1:1)+count)%count;
+  // Include links even where the browser's default Tab order skips them.
+  event.preventDefault();
+  controls[next].focus();
+}
 function syncOrientation() {
   const blocked=mode!=="menu"&&portraitTouch.matches;
   if(rotationBlocked===blocked)return;
   rotationBlocked=blocked;
   $("rotate-screen").hidden=!blocked;
   $("game").inert=blocked;
+  syncDialogInput();
   if(blocked){
     stopFrames();
     resetInput();
@@ -482,7 +507,7 @@ function loadScene(def) {
     bullets:[], explosions:[], particles:[],
     left:def.dogs.length, cleared:false
   };
-  $("overlay").hidden=true;
+  setOverlayVisible(false);
   $("home").hidden=true;
   $("game").hidden=false;
   document.body.classList.add("playing");
@@ -1003,13 +1028,13 @@ function showOverlay(next,title,info,label,fn) {
   $("overlay-title").textContent=title;
   $("overlay-info").textContent=info;
   $("action").textContent=label;
-  $("overlay").hidden=false;
+  setOverlayVisible(true);
   action=fn;
-  $("action").focus();
+  if(!rotationBlocked) $("action").focus();
 }
 function resumeScene(){
   mode="play";
-  $("overlay").hidden=true;
+  setOverlayVisible(false);
   syncOrientation();
   if(!rotationBlocked)arena.focus();
   queueFrame();
@@ -1020,6 +1045,7 @@ function pause() {
 }
 function showMenu(openLevels=false) {
   mode="menu";
+  setOverlayVisible(false);
   syncOrientation();
   stopFrames();
   resetInput();
@@ -1167,7 +1193,12 @@ function setup(){
     if(e.ctrlKey||e.altKey||e.metaKey)return;
     const k=e.code;
     if(rotationBlocked||mode!=="menu"&&portraitTouch.matches){
+      if(k==="Tab"&&rotationBlocked)keepDialogFocus(e,[$("rotate-back")]);
       if(k==="Escape"&&!e.repeat){e.preventDefault();showMenu();}
+      return;
+    }
+    if(k==="Tab"&&!$("overlay").hidden){
+      keepDialogFocus(e,$("overlay").querySelectorAll("button:not(:disabled),a[href]"));
       return;
     }
     if(k==="Enter"&&!e.repeat&&mode==="menu"&&(e.target===document.body||e.target===arena)){

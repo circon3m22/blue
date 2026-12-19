@@ -231,7 +231,6 @@ body.stealth .weapons { width: min(164px, calc(100% - var(--safe-left) - var(--s
 
 /* Desktop retains the full HUD; touch play gets one slim row of controls. */
 .hud-left { display: contents; }
-#pause-sound { display: none; }
 .rotate-screen {
   position: absolute; z-index: 8; inset: 0;
   display: grid; place-items: center;

@@ -7,13 +7,13 @@
   <meta name="theme-color" content="#151922">
   <title>Blue Game</title>
   <link rel="icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=landscape-hud">
+  <link rel="stylesheet" href="style.css?v=modal-focus">
   <script defer src="maps.js?v=large-maps"></script>
-  <script defer src="game.js?v=landscape-hud"></script>
+  <script defer src="game.js?v=modal-focus"></script>
 </head>
 <body>
   <div class="shell">
-    <header class="top">
+    <header id="game-top" class="top">
       <button id="brand" class="brand" aria-label="Blue Game — главное меню" title="Главное меню"><img src="icon.png" alt="" width="24" height="24"></button>
       <div class="top-actions">
         <button id="sound" class="plain sound" aria-pressed="true">Звук</button>
@@ -39,7 +39,7 @@
         </div>
       </section>
       <section id="game" aria-label="Игровое поле" hidden>
-        <div class="hud">
+        <div id="game-hud" class="hud">
           <div class="hud-left">
             <div class="level"><span id="level-no"></span><strong id="level-name"></strong></div>
             <div id="objective" aria-live="polite"></div>
@@ -50,7 +50,7 @@
           <canvas id="arena" width="480" height="280" aria-label="Вид сверху. WASD или стрелки — движение, мышь или пробел — огонь."></canvas>
           <div id="notice" class="notice" aria-live="polite"></div>
           <div id="overlay" class="overlay" hidden>
-            <div class="dialog" role="dialog" aria-labelledby="overlay-title" aria-describedby="overlay-info">
+            <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="overlay-title" aria-describedby="overlay-info">
               <h2 id="overlay-title"></h2>
               <p id="overlay-info"></p>
               <button id="action" class="primary"></button>
@@ -65,7 +65,7 @@
           <button data-weapon="1"><kbd>2</kbd><span>Дробовик</span><i></i></button>
           <button data-weapon="2"><kbd>3</kbd><span>Гранатомёт</span><i></i></button>
         </div>
-        <div class="touch-controls" aria-label="Сенсорное управление">
+        <div id="game-touch" class="touch-controls" aria-label="Сенсорное управление">
           <div id="stick" class="stick" role="img" aria-label="Джойстик движения">
             <span class="stick-up" aria-hidden="true"></span>
             <span class="stick-left" aria-hidden="true"></span>

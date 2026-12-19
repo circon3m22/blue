@@ -11,9 +11,11 @@ function harness() {
   const portrait = { matches: false };
   const canvas = new Proxy({}, { get: () => () => {} });
   const node = () => ({
+    hidden: true, inert: false,
     events: new Map(), width: 480, height: 280, firstChild: {}, classList: { remove() {} }, style: {},
     getBoundingClientRect: () => ({width: 480, height: 280}),
-    getContext: () => canvas, querySelectorAll: () => [], setAttribute() {}, append() {}, focus() {},
+    getContext: () => canvas, querySelectorAll: () => [], setAttribute() {}, append() {},
+    focus() { document.activeElement = this; },
     addEventListener(name, callback) { this.events.set(name, callback); },
   });
   const document = Object.assign(node(), {
@@ -31,6 +33,11 @@ function harness() {
   evaluate('world={def:{name:"Test"},player:{x:50,y:50},width:680,height:420};tick=dt=>times.push(dt);render=()=>{};');
   return {
     evaluate, document, pending, times, portrait,
+    key(code, shiftKey = false) {
+      let prevented = false;
+      document.events.get('keydown')({code, shiftKey, preventDefault() { prevented = true; }});
+      return prevented;
+    },
     advance(at) {
       const queued = [...pending];
       pending.clear();
@@ -108,4 +115,48 @@ test('rotating an already paused game does not dismiss pause; backing out clears
   x.evaluate('syncOrientation();$("rotate-back").onclick()');
   assert.equal(x.evaluate('mode'), 'menu');
   assert.equal(x.evaluate('$("rotate-screen").hidden'), true);
+});
+
+test('pause is modal, loops keyboard focus both ways, and restores game controls', () => {
+  const x = harness(), get = id => x.document.getElementById(id);
+  const background = ['game-top', 'game-hud', 'arena', 'weapons', 'game-touch'];
+  const controls = ['action', 'pause-sound', 'quit', 'launcher-link'].map(get);
+  get('overlay').querySelectorAll = () => controls;
+  x.evaluate('resumeScene();pause();');
+  assert.equal(get('overlay').hidden, false);
+  assert.ok(background.every(id => get(id).inert));
+  assert.equal(x.document.activeElement, get('action'));
+  assert.equal(x.key('Tab', true), true);
+  assert.equal(x.document.activeElement, controls.at(-1));
+  assert.equal(x.key('Tab'), true);
+  assert.equal(x.document.activeElement, get('action'));
+  assert.equal(x.key('Tab'), true);
+  assert.equal(x.document.activeElement, get('pause-sound'));
+  assert.equal(x.key('Escape'), true);
+  assert.equal(x.document.activeElement, get('arena'));
+  assert.ok(background.every(id => !get(id).inert));
+  x.evaluate('pause();showMenu()');
+  assert.equal(get('overlay').hidden, true);
+  assert.ok(background.every(id => !get(id).inert));
+  assert.equal(x.document.activeElement, get('start'));
+});
+
+test('the portrait prompt keeps focus while paused, then restores the pause dialog', () => {
+  const x = harness(), get = id => x.document.getElementById(id);
+  x.evaluate('resumeScene();pause();');
+  x.portrait.matches = true;
+  x.evaluate('syncOrientation()');
+  assert.equal(x.document.activeElement, get('rotate-back'));
+  assert.equal(get('game').inert, true);
+  assert.equal(x.key('Tab'), true);
+  assert.equal(x.key('Tab', true), true);
+  assert.equal(x.document.activeElement, get('rotate-back'));
+  x.portrait.matches = false;
+  x.evaluate('syncOrientation()');
+  assert.equal(get('game').inert, false);
+  assert.equal(get('arena').inert, true);
+  assert.equal(x.document.activeElement, get('action'));
+  x.evaluate('resumeScene()');
+  assert.equal(get('arena').inert, false);
+  assert.equal(x.document.activeElement, get('arena'));
 });

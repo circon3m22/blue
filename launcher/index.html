@@ -938,19 +938,20 @@ function openDetail({transferFocus=false}={}){
   detail.scrollTop=0;
   root.classList.add('detail-open');
   syncFocus();
-  let movedFocus=false;
+  let enteredCard=false;
   const focusAction=()=>{
     const focused=document.activeElement;
     // Profile shortcuts restore their header trigger before opening the card.
-    if(movedFocus||epoch!==detailPlayEpoch||detail.inert||!(focused===document.body||transferFocus&&focused===trigger))return;
+    if(epoch!==detailPlayEpoch||detail.inert||!(focused===document.body||!enteredCard&&transferFocus&&focused===trigger))return;
     const action=primaryDetailAction();
     action.focus({preventScroll:true});
-    movedFocus=document.activeElement===action;
+    enteredCard ||= document.activeElement===action;
   };
   if(transferFocus)focusAction();
   requestAnimationFrame(focusAction);
-  // A visibility transition may still prevent the first focus attempt.
-  setTimeout(focusAction,calm?100:520);
+  // WebKit can deliver a deferred blur from the background becoming inert.
+  // Retry once after it settles, without moving focus from another control.
+  setTimeout(focusAction,calm?240:520);
 }
 function closeDetail(){
   detailPlayEpoch++;
@@ -1303,7 +1304,7 @@ stage.addEventListener('click',e=>{
   if(moved){moved=false;return}
   const t=e.target.closest('.tile');if(!t)return;
   const k=+t.dataset.k;
-  k===i?openDetail():go(k);
+  k===i?openDetail({transferFocus:e.detail===0}):go(k);
 });
 q('#cont').onclick=()=>launch(last,'play',true);
 
