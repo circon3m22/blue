@@ -1,140 +1,158 @@
-/* Knopik GO title menu only. The artwork is a static layer behind the controls. */
+/* Knopik GO title and bootstrap share the same first action and scene. */
 body:has(> main.go-departure) > .game-frame-rate{visibility:hidden}
 
 .go-main-menu.pixel-game.go-departure {
-  --dep-ground:#18252e;
-  --dep-ink:#ffeed5;
-  --dep-muted:#b8c2c2;
-  --dep-line:#536066;
-  --dep-accent:#f6c992;
-  --dep-shade:#b47c60;
-  --dep-cool:#abcbc6;
+  --night:#101d2c;
+  --gold:#ffcc68;
+  --muted:#c0d0e0;
+  --row:clamp(74px,11vh,96px);
+  --play:clamp(88px,13vh,112px);
+  --gap:clamp(10px,1.8vh,16px);
   position:relative; isolation:isolate; display:block;
   height:100vh; height:100dvh; min-height:0; width:100%;
   max-width:none; margin:0; padding:0; overflow:auto;
   overscroll-behavior:contain;
-  background:var(--dep-ground); color:var(--dep-ink); text-align:left;
-  font-family:"Knopik Pixel",monospace; line-height:1.15;
+  background:var(--night); color:#fff5da; text-align:left;
+  font:400 16px/1.15 "Knopik Pixel",monospace;
 }
 .go-departure *, .go-departure *::after,.go-departure *::before {box-sizing:border-box}
-.departure-shell {
-  position:relative; z-index:1; display:grid; justify-items:start; align-content:center;
-  gap:23px; width:min(100%,1500px); min-height:100%; margin-inline:auto;
-  padding:max(26px,env(safe-area-inset-top)) max(34px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(clamp(36px,8vw,130px),env(safe-area-inset-left));
-  pointer-events:none;
-}
-.departure-board,.departure-mast,.departure-version{pointer-events:auto}
-.departure-mast h1{width:clamp(174px,24vw,316px);margin:0;line-height:0;color:var(--dep-ink)}
-.go-departure .departure-mast .pixel-logo{display:block;width:100%;height:auto;color:inherit;image-rendering:pixelated}
 .departure-scene {
-  position:absolute; z-index:0; inset:0 0 0 34%; margin:0;
-  overflow:hidden; pointer-events:none;
+  position:absolute; inset:0 0 0 27%; margin:0; pointer-events:none;
+  background:radial-gradient(ellipse at 63% 55%,#ffb34e33,transparent 58%);
 }
-.departure-scene img{
-  position:absolute; inset:0; display:block; width:100%; height:100%;
-  object-fit:cover; object-position:57% center;
+.departure-scene img {
+  display:block; width:100%; height:100%; object-fit:cover; object-position:60% 60%;
   image-rendering:pixelated;
-  mask-image:linear-gradient(to right,transparent 0%,#000 29%);
+  mask-image:linear-gradient(to right,transparent,#000 43%);
 }
-.departure-scene:not([data-home-scene]) img{object-fit:contain; object-position:right center}
+.departure-scene:not([data-home-scene]) img {object-fit:contain; object-position:right center}
+.departure-shell {
+  position:relative; display:grid; justify-items:start; align-content:center;
+  gap:calc(2 * var(--gap)); min-height:100%; margin-inline:auto;
+  padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right))
+    max(20px,env(safe-area-inset-bottom)) max(8vw,env(safe-area-inset-left));
+}
+.departure-mast h1 {
+  width:min(36vw,410px); margin:0; line-height:0;
+  filter:drop-shadow(0 5px #07111f);
+}
+.go-departure .departure-mast .pixel-logo {width:100%; height:auto; color:inherit}
+.departure-mast .pixel-logo > path {fill:#dc5439}
 .departure-board {
-  /* Keep the same CTA position while the progress and routes load. */
-  width:min(38vw,460px); min-width:0; min-height:238px; display:grid; align-content:start; gap:0;
-  padding-top:4px;
+  width:clamp(320px,39vw,460px); max-width:100%; min-width:0;
+  min-height:calc(var(--play) + 2 * var(--row) + 3 * var(--gap) + 46px);
 }
-.departure-modes {display:grid;min-width:0;gap:15px}
-.go-departure button {font:inherit;cursor:pointer;touch-action:manipulation;appearance:none;border-radius:0;text-transform:none;letter-spacing:normal}
-.go-departure button:focus-visible {outline:3px solid #a6e2d5;outline-offset:4px;position:relative;z-index:2}
-.departure-campaign-meta {
-  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;
-  gap:4px 8px; margin-bottom:9px; color:var(--dep-muted);
+.departure-modes {display:grid; gap:var(--gap)}
+.go-departure button {
+  font:inherit; cursor:pointer; touch-action:manipulation; appearance:none;
+  text-transform:none; letter-spacing:normal; transition:transform 120ms ease;
 }
-.go-departure .departure-campaign-meta span {font:600 13px/1.3 system-ui,sans-serif}
-.go-departure .departure-campaign-meta span:last-child:not(:first-child) {font-weight:500;white-space:nowrap}
-.go-departure .go-menu-play {
-  display:flex; align-items:center; justify-content:space-between; gap:12px;
-  width:100%; min-height:75px; padding:10px 21px;
-  color:#261c20; background:var(--dep-accent);
-  border:0; border-bottom:4px solid var(--dep-shade); box-shadow:none; text-align:left;
+.go-departure button:focus-visible {outline:3px solid white; outline-offset:3px}
+.departure-modes button {
+  --tint:#6de5d1;
+  display:flex; align-items:center; gap:clamp(12px,1.6vw,22px);
+  min-height:var(--row); padding:8px clamp(14px,1.7vw,24px);
+  background:#20334b; color:#fff9e9; text-align:left;
+  border:2px solid #465e78; border-bottom:5px solid #0a1626;
+  box-shadow:inset 0 -3px #16283f;
 }
-.go-departure .go-menu-play strong {font:400 clamp(30px,3.8vw,49px)/1 "Knopik Pixel",monospace; color:inherit}
-.go-departure .go-menu-play svg{flex:none;width:29px;height:29px}
-.go-departure .go-menu-play:active:enabled{background:#eeb380}
-.departure-secondary{
-  display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);
-  border-bottom:1px solid var(--dep-line);
+.departure-mode + .departure-mode {--tint:#c6a5ff}
+.departure-modes .go-menu-play {
+  --tint:#412820;
+  min-height:var(--play); color:var(--tint);
+  background:var(--gold); border-color:#ffe4a3; border-bottom-color:#b46129;
+  box-shadow:inset 0 -4px #ed9e39;
 }
-.go-departure .departure-mode {
-  display:flex; align-items:center; gap:11px; min-height:66px; padding:9px 10px 12px 0;
-  color:var(--dep-ink); background:transparent; text-align:left;
-  border:0; box-shadow:none; line-height:1.05;
+.departure-icon {width:clamp(30px,3.8vw,46px); flex:none; color:var(--tint)}
+.departure-mode-copy {display:grid; gap:4px; min-width:0}
+.departure-mode-copy b {font:400 clamp(24px,2.4vw,32px)/1 "Knopik Pixel",monospace}
+.go-menu-play strong {font:400 clamp(32px,3.3vw,44px)/1 "Knopik Pixel",monospace}
+.departure-mode-copy small,.go-departure .departure-record {
+  font:500 14px/1.3 system-ui,sans-serif; color:var(--muted);
 }
-.go-departure .departure-mode + .departure-mode {padding-left:17px;border-left:1px solid var(--dep-line)}
-.departure-mode-copy{min-width:0;display:grid;gap:3px}
-.departure-distance{white-space:nowrap}
-.departure-mode-copy b{font:400 clamp(17px,2vw,24px)/1.05 "Knopik Pixel",monospace}
-.go-departure .departure-mode-copy small,.go-departure .departure-record{font:500 13px/1.3 system-ui,sans-serif;color:var(--dep-muted)}
-.departure-record {margin:0;padding:7px 0}
-.departure-icon{color:var(--dep-cool);display:grid;place-items:center;flex:none;width:25px;height:25px}
-.departure-icon svg{width:22px;height:22px}
-.departure-tools {display:flex;flex-wrap:wrap;gap:0 16px;margin-top:8px}
-.go-departure .departure-tools button,.go-departure .departure-retry{
-  min-width:44px;min-height:44px;padding:8px 2px;border:0;
-  color:var(--dep-muted);background:transparent;box-shadow:none;
-  font:600 14px/1.3 system-ui,sans-serif;text-align:left;
+.go-menu-play small {color:#553115; font-weight:600}
+#go-campaign-kind:not(:last-child) {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+.departure-distance {white-space:nowrap}
+.departure-modes button::after {
+  content:""; flex:none; width:16px; height:20px; margin-left:auto;
+  background:var(--tint);
+  clip-path:polygon(0 0,50% 0,50% 20%,75% 20%,75% 40%,100% 40%,100% 60%,75% 60%,75% 80%,50% 80%,50% 100%,0 100%,0 80%,25% 80%,25% 60%,50% 60%,50% 40%,25% 40%,25% 20%,0 20%);
 }
-.go-departure .departure-retry {text-decoration:underline}
-.go-departure .departure-version {font:500 11px/1.3 system-ui,sans-serif;color:var(--dep-muted);font-variant-numeric:tabular-nums}
-.go-departure [disabled]{opacity:.66;cursor:wait}
-.departure-board progress{width:100%;accent-color:var(--dep-accent)}
+.departure-tools {display:flex; flex-wrap:wrap; gap:8px; margin-top:var(--gap)}
+.departure-tools button,.go-departure .departure-retry {
+  display:flex; justify-content:center; align-items:center; gap:8px; flex:1 0 auto;
+  min-height:46px; padding:6px 10px; border:2px solid #374d64;
+  color:#e0eaf4; background:#142539; box-shadow:none;
+  font:600 14px/1.3 system-ui,sans-serif;
+}
+.departure-tools svg {width:18px; height:18px}
+.departure-tools .exit-game-button::before {
+  content:""; width:17px; height:15px; background:currentColor;
+  clip-path:polygon(0 40%,18% 40%,18% 20%,36% 20%,36% 0,54% 0,54% 20%,36% 20%,36% 40%,100% 40%,100% 60%,36% 60%,36% 80%,54% 80%,54% 100%,36% 100%,36% 80%,18% 80%,18% 60%,0 60%);
+}
+.departure-record {margin:0; padding:12px 0}
+.go-departure .departure-version {font:500 12px/1.3 system-ui,sans-serif; color:#9daec2}
+.go-departure [disabled] {opacity:.76; cursor:wait}
+.departure-board progress {width:100%; accent-color:var(--gold)}
 @media(hover:hover) {
-  .go-departure .go-menu-play:enabled:hover{background:#ffdeaa}
-  .go-departure .departure-mode:hover{color:#fff3e0;background:#ffffff0b}
-  .go-departure .departure-tools button:hover{color:#fff3df;text-decoration:underline}
+  .departure-modes button:enabled:hover {transform:translateX(5px); border-color:var(--tint)}
+  .departure-modes .go-menu-play:enabled:hover {background:#ffda8c; border-color:#ffecbe}
+  .departure-tools button:hover {background:#233b56; border-color:#92aacc}
 }
-@media(max-width:720px) and (orientation:portrait){
-  .departure-shell{
-    --dep-art-height:clamp(145px,42svh,360px);
-    width:min(100%,520px);justify-items:stretch;align-content:space-between;
-    padding:max(17px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(13px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
-    gap:0;
+@media(prefers-reduced-motion:reduce) {
+  .go-departure button {transition:none}
+  .departure-modes button:enabled:hover {transform:none}
+}
+@media(orientation:portrait), (max-width:620px) and (min-height:520px) {
+  .go-main-menu.pixel-game.go-departure {
+    --row:clamp(68px,9svh,86px);
+    --play:clamp(76px,10svh,98px);
+    --gap:clamp(8px,1.3svh,14px);
   }
-  .departure-scene{inset:0 0 auto;height:clamp(228px,60svh,640px)}
-  .departure-scene img{object-position:55% 67%;mask-image:linear-gradient(to bottom,#000 0% 65%,transparent 99%)}
-  .departure-scene:not([data-home-scene]) img{object-position:center}
-  .departure-mast{align-self:start;min-height:var(--dep-art-height)}
-  .departure-mast h1{width:clamp(153px,46vw,220px);filter:drop-shadow(0 2px #17242c)}
-  .departure-board {width:100%;min-height:206px;padding:0}
-  .go-departure .go-menu-play {min-height:65px;padding:8px 14px 8px 16px}
-  .go-departure .go-menu-play strong{font-size:clamp(30px,9vw,45px)}
-  .departure-modes {gap:11px}
-  .go-departure .departure-mode {min-height:55px;gap:8px;padding:7px 6px 9px 0}
-  .go-departure .departure-mode + .departure-mode {padding-left:10px}
-  .departure-mode-copy b{font-size:clamp(17px,4.7vw,22px)}
-  .go-departure .departure-mode-copy small{font-size:11px}
-  .departure-tools{margin-top:5px}
-  .go-departure .departure-version{margin-top:10px}
-}
-@media(orientation:landscape) and (max-height:510px) {
-  .departure-shell{
-    padding:max(10px,env(safe-area-inset-top)) max(17px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(clamp(16px,5vw,47px),env(safe-area-inset-left));
-    gap:8px
+  .departure-shell {
+    justify-items:center; align-content:stretch; grid-template-rows:1fr auto auto;
+    gap:var(--gap);
+    padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
+      max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
   }
-  .departure-mast h1{width:clamp(134px,24vw,200px)}
-  .departure-board{width:clamp(246px,45vw,440px);min-height:182px}
-  .departure-scene {left:42%}
-  .departure-scene img{mask-image:linear-gradient(to right,transparent 0%,#000 31%);object-position:58% center}
-  .departure-modes{gap:7px}
-  .departure-campaign-meta{margin-bottom:5px}
-  .go-departure .go-menu-play {min-height:54px;padding:6px 12px}
-  .go-departure .go-menu-play strong{font-size:31px}
-  .go-departure .departure-mode {min-height:48px;gap:8px;padding:5px 5px 7px 0}
-  .go-departure .departure-mode + .departure-mode{padding-left:9px}
-  .departure-mode-copy b{font-size:18px}
-  .departure-tools{margin-top:2px;gap:0 11px}
+  .departure-mast {min-height:110px}
+  .departure-mast h1 {width:min(70vw,340px)}
+  .departure-board {width:min(100%,460px)}
+  .departure-scene {
+    inset:0 0 auto;
+    height:max(190px,calc(100% - var(--play) - 2 * var(--row) - 5 * var(--gap) - 15px));
+  }
+  .departure-scene img {
+    object-position:86% 60%;
+    mask-image:linear-gradient(to bottom,#000 75%,transparent);
+  }
+  .departure-scene:not([data-home-scene]) img {object-position:center}
+  .departure-modes button {padding-block:6px}
+  .departure-mode-copy small {font-size:13px}
 }
-@media (max-width:360px) {
-  .go-departure .departure-campaign-meta span {font-size:12px}
-  .departure-secondary {grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
-  .go-departure .departure-mode + .departure-mode {padding-left:7px;gap:6px}
+@media(orientation:landscape) and (max-height:600px) {
+  .go-main-menu.pixel-game.go-departure {
+    --row:clamp(48px,15vh,70px); --play:clamp(54px,17vh,80px); --gap:clamp(6px,2vh,10px);
+  }
+  .departure-shell {
+    gap:var(--gap);
+    padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));
+  }
+  .departure-mast h1 {width:min(30vw,65vh)}
+  .departure-board {width:clamp(275px,45vw,430px)}
+  .departure-modes button {padding:3px 12px; gap:10px; border-bottom-width:3px}
+  .departure-icon {width:26px}
+  .departure-mode-copy {gap:1px}
+  .departure-mode-copy b {font-size:21px}
+  .go-menu-play strong {font-size:26px}
+  .departure-mode-copy small {font-size:12px}
+  .departure-tools button {min-height:44px}
+}
+@media(min-aspect-ratio: 21/9) {
+  .departure-scene {left:auto; width:165vh}
+}
+@media(max-width:360px) {
+  .departure-modes button {padding-inline:10px; gap:9px}
+  .departure-mode-copy small {font-size:12px}
+  .departure-tools button {font-size:13px; padding-inline:6px}
 }

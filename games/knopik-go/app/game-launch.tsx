@@ -18,12 +18,16 @@ type LaunchProps = {
   progress?: { completed: number; started: boolean; best: number };
 };
 
-function RouteGlyph({ kind }: { kind: "run" | "coop" }) {
+function RouteGlyph({ kind }: { kind: "play" | "run" | "coop" }) {
   const shape = {
-    run:"M3 5h12l-2 3H3Zm-2 6h9l-2 3H1Zm1 6h5l-2 3H2Zm13-5 5-7h4l-6 8 3 2-4 5h-4l3-4-4-2-4 6H5l6-9Z",
-    coop:"M3 3h6v6H3Zm12 0h6v6h-6ZM1 12h10v8H8v-4H4v4H1Zm12 0h10v8h-3v-4h-4v4h-3Z",
+    play: "M5 2h3v2h3v2h3v2h3v2h3v4h-3v2h-3v2h-3v2H8v2H5Z",
+    run: "M2 5h8v2H2ZM0 9h6v2H0ZM9 8h3v2h3v2h4V9h3v10H3v-4h3v-3h3Z",
+    coop: "M5 3h5v2h2v6h-2v2H5v-2H3V5h2ZM3 15h9v2h2v4H1v-4h2ZM15 6h5v2h2v5h-2v2h-5v-2h-1V8h1Zm1 11h6v1h2v3h-8Z",
   };
-  return <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" shapeRendering="crispEdges"><path fill="currentColor" fillRule="evenodd" d={shape[kind]} /></svg>;
+  return <svg className="departure-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" shapeRendering="crispEdges">
+    <path fill="currentColor" d={shape[kind]} />
+    {kind === "run" && <path fill="#18344a" d="M3 16h19v1H3Zm7-5h2v2h-2Zm3 1h2v2h-2Z" />}
+  </svg>;
 }
 
 export function GoMenuLayout({ children, busy }: { children: ReactNode; busy?: boolean }) {
@@ -44,16 +48,16 @@ export function GoMenuLayout({ children, busy }: { children: ReactNode; busy?: b
 
 export function CampaignPlay({ started, completed, pending, loading, onClick }: { started?: boolean; completed?: number; pending?: boolean; loading?: boolean; onClick: () => void }) {
   const label = pending ? "Запускаем…" : started ? "Продолжить" : "Играть";
-  return <div className="departure-campaign">
-    <div className="departure-campaign-meta">
-      <span id="go-campaign-kind">Сюжетная кампания</span>
-      {!!completed && <span id="go-campaign-progress">Пройдено уровней: {completed}</span>}
-    </div>
-    <button type="button" className={loading ? "go-menu-play loading-quick-play" : "go-menu-play"} disabled={pending} onClick={onClick} aria-describedby={completed ? "go-campaign-kind go-campaign-progress" : "go-campaign-kind"}>
-      <strong>{label}</strong>
-      <svg viewBox="0 0 22 22" aria-hidden="true" focusable="false" shapeRendering="crispEdges"><path fill="currentColor" d="M4 10h10V8h-2V6h2v2h2v2h2v2h-2v2h-2v2h-2v-2h2v-2H4Z" /></svg>
-    </button>
-  </div>;
+  return <button type="button" className={loading ? "go-menu-play loading-quick-play" : "go-menu-play"}
+    disabled={pending} onClick={onClick} aria-labelledby="go-campaign-label"
+    aria-describedby={completed ? "go-campaign-kind go-campaign-progress" : "go-campaign-kind"}>
+    <RouteGlyph kind="play" />
+    <span className="departure-mode-copy">
+      <strong id="go-campaign-label">{label}</strong>
+      <small id="go-campaign-kind">Сюжетная кампания</small>
+      {!!completed && <small id="go-campaign-progress">Пройдено уровней: {completed}</small>}
+    </span>
+  </button>;
 }
 
 export function GameLaunch({ onPlay, onRun, onCoop, onSettings, progress }: LaunchProps) {
@@ -64,19 +68,29 @@ export function GameLaunch({ onPlay, onRun, onCoop, onSettings, progress }: Laun
   return <GoMenuLayout>
     <nav aria-label="Главное меню" className="departure-modes">
       <CampaignPlay started={progress?.started} completed={progress?.completed} onClick={onPlay} />
-      <div className="departure-secondary">
-        <button type="button" className="departure-mode" onClick={onRun}>
-          <span className="departure-icon"><RouteGlyph kind="run" /></span>
-          <span className="departure-mode-copy"><b>RUN</b><small>{progress && progress.best > 0 ? <>Рекорд: <span className="departure-distance">{Math.floor(progress.best)} м</span></> : "Забег по районам"}</small></span>
-        </button>
-        <button type="button" className="departure-mode" onClick={onCoop}>
-          <span className="departure-icon"><RouteGlyph kind="coop" /></span>
-          <span className="departure-mode-copy"><b>Играть вдвоём</b></span>
-        </button>
-      </div>
+      <button type="button" className="departure-mode" onClick={onRun}>
+        <RouteGlyph kind="run" />
+        <span className="departure-mode-copy">
+          <b>RUN</b>
+          <small>{progress && progress.best > 0 ? <>Рекорд: <span className="departure-distance">{Math.floor(progress.best)} м</span></> : "Забег на рекорд"}</small>
+        </span>
+      </button>
+      <button type="button" className="departure-mode" onClick={onCoop}>
+        <RouteGlyph kind="coop" />
+        <span className="departure-mode-copy">
+          <b>Играть вдвоём</b>
+          <small>По сети с другом</small>
+        </span>
+      </button>
     </nav>
     <div className="departure-tools">
-      <button type="button" onClick={onSettings}>Настройки</button><ExitGameButton />
+      <button type="button" onClick={onSettings}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" shapeRendering="crispEdges">
+          <path fill="currentColor" fillRule="evenodd" d="M9 1h6v3h5v5h3v6h-3v5h-5v3H9v-3H4v-5H1V9h3V4h5ZM9 8v2H8v4h1v2h6v-2h1v-4h-1V8Z" />
+        </svg>
+        Настройки
+      </button>
+      <ExitGameButton />
       {standalone && !install.installed && <button type="button" onClick={async () => setInstructions(await requestGameInstall() === "manual")}>Установить игру</button>}
     </div>
     {instructions && <p className="departure-record" role="status">Откройте меню браузера и выберите «На экран Домой» или «Установить приложение».</p>}

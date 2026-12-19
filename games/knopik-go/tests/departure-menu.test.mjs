@@ -19,6 +19,17 @@ test('a fresh or not-yet-hydrated departure board never invents campaign or RUN 
  }
 });
 
+test('each mode has its own button with a hint or the corresponding saved result',()=>{
+ for (const progress of [undefined,{started:true,completed:3,best:185.9}]) {
+  const html=render(h(GameLaunch,{...callbacks,progress}));
+  const modes=html.match(/<nav[^>]*>(.*?)<\/nav>/s)[1].match(/<button\b.*?<\/button>/gs);
+  assert.equal(modes.length,3);
+  assert.match(modes[0],progress ? /Продолжить.*Пройдено уровней: 3/ : /Играть.*Сюжетная кампания/);
+  assert.match(modes[1],progress ? /RUN.*Рекорд: .*185 м/ : /RUN.*Забег на рекорд/);
+  assert.match(modes[2],/Играть вдвоём.*По сети с другом/);
+ }
+});
+
 test('returning players see their real records; early checkpoints are not completed levels',()=>{
  const partial=render(h(GameLaunch,{...callbacks,progress:{started:true,completed:0,best:0}}));
  assert.match(partial,/Продолжить/);assert.doesNotMatch(partial,/Пройдено уровней|Рекорд:/);
