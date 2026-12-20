@@ -61,7 +61,7 @@ svg.f{fill:currentColor}
 main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:column;justify-content:center;gap:clamp(30px,5dvh,50px);padding-top:40px;transition:opacity .45s var(--ease)}
 .detail-open main{opacity:0;pointer-events:none}
 .rail{position:relative}
-.stage{position:relative;height:var(--w);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.stage{position:relative;height:var(--w);touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .tile{position:absolute;left:50%;margin-left:calc(var(--w)*-.5);top:0;width:var(--w);aspect-ratio:1;padding:0;text-align:left;border-radius:var(--radius)}
 .stage.ready .tile{transition:transform .54s var(--ease),opacity .4s}
 .tile::before{content:"";position:absolute;inset:-5px;border:2px solid #d5e0fa;border-radius:calc(var(--radius) + 5px);opacity:0;transform:scale(.9);transition:opacity .25s,transform .5s var(--ease)}
@@ -1361,6 +1361,8 @@ addEventListener('keydown',e=>{
 });
 let lock=0;
 main.addEventListener('wheel',e=>{
+  // Browser and trackpad zoom must not select a different game.
+  if(e.ctrlKey||e.metaKey)return;
   const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
   if(Math.abs(d)<12||Date.now()<lock)return;
   lock=Date.now()+380;go(i+(d>0?1:-1));e.preventDefault();

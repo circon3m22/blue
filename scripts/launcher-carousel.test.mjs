@@ -94,3 +94,35 @@ test('wallpapers stay visible until decoded and stale selections cannot replace 
   await pending;
   assert.equal(a.classList.on||b.classList.on,false);
 });
+
+test('wheeled zoom does not navigate or consume the carousel throttle',()=>{
+  let wheel,now=1000;
+  const changes=[];
+  const c=createContext({
+    main:{addEventListener(type,fn){assert.equal(type,'wheel');wheel=fn;}},
+    Date:{now:()=>now},i:2,go:n=>changes.push(n),
+  });
+  runInContext(read('let lock=0;','let swipe,moved=false;'),c);
+  function event({deltaX=0,deltaY=0,ctrlKey=false,metaKey=false}={}){
+    let canceled=false;
+    wheel({deltaX,deltaY,ctrlKey,metaKey,preventDefault(){canceled=true;}});
+    return canceled;
+  }
+  assert.equal(event({deltaY:100,ctrlKey:true}),false);
+  assert.equal(event({deltaX:-100,ctrlKey:true}),false);
+  assert.equal(event({deltaY:100,metaKey:true}),false);
+  assert.deepEqual(changes,[]);
+  assert.equal(event({deltaY:5}),false,"small wheel motion must not navigate");
+  assert.equal(event({deltaY:100}),true,"plain wheel works immediately after zoom");
+  assert.deepEqual(changes,[3]);
+  assert.equal(event({deltaX:-100}),false,"plain wheel still observes its throttle");
+  now+=381;
+  assert.equal(event({deltaX:-100}),true);
+  assert.deepEqual(changes,[3,1]);
+});
+
+test('the touch carousel permits native two-finger zoom and keeps its vertical pan',()=>{
+  const stage=html.match(/\.stage\{[^}]*touch-action:([^;}]*)/);
+  assert.ok(stage);
+  assert.deepEqual(stage[1].trim().split(/\s+/).sort(),['pan-y','pinch-zoom']);
+});
