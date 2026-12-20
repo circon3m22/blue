@@ -228,7 +228,7 @@ function noise(x,y) {
 }
 let world, mode="menu", level=0, selected=0, action, frameTime=null, pendingFrame=null;
 let mouse=null, pointerHeld=false, sound=true, audio;
-let stickPointer=null, touchVector=null, firePointer=null;
+let stickPointer=null, touchVector=null, firePointer=null, dodgePointer=null;
 const keys=new Set();
 let saved={};
 try {
@@ -438,6 +438,7 @@ function resetInput() {
   keys.clear();
   pointerHeld=false;
   firePointer=null;
+  dodgePointer=null;
   resetStick();
 }
 function syncDialogInput() {
@@ -1112,7 +1113,21 @@ function setupTouchControls(){
   for(const event of ["pointerup","pointercancel","lostpointercapture"]){
     button.addEventListener(event,e=>{if(e.pointerId===firePointer)firePointer=null;});
   }
-  dodgeButton.addEventListener("click",dodge);
+  // A second finger can produce pointer events without a native click.
+  dodgeButton.addEventListener("pointerdown",e=>{
+    if(mode!=="play"||dodgePointer!==null||dodgeButton.disabled||e.button!==0)return;
+    dodgePointer=e.pointerId;
+    dodgeButton.setPointerCapture(e.pointerId);
+  });
+  dodgeButton.addEventListener("pointerup",e=>{
+    if(e.pointerId!==dodgePointer)return;
+    dodgePointer=null;
+    if(dodgeButton.contains(document.elementFromPoint(e.clientX,e.clientY)))dodge();
+  });
+  for(const event of ["pointercancel","lostpointercapture"]){
+    dodgeButton.addEventListener(event,e=>{if(e.pointerId===dodgePointer)dodgePointer=null;});
+  }
+  dodgeButton.addEventListener("click",e=>{if(e.detail===0)dodge();});
   button.addEventListener("click",e=>{
     if(mode!=="play"||e.detail!==0)return;
     if(world.resident)houseAction();

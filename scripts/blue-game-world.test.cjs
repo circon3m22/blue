@@ -10,12 +10,15 @@ function game(){
   const screen={width:1366,height:768};
   const paint=new Proxy({}, {get(obj,key){ return obj[key]??(()=>{}); }});
   const node=()=>{
-    const el={style:{},width:480,height:280,textContent:"",firstChild:{},append(...children){this.lastChild=children.at(-1);},setAttribute(){},addEventListener(){},focus(){},
+    const events=new Map();
+    const el={style:{},width:480,height:280,textContent:"",firstChild:{},append(...children){this.lastChild=children.at(-1);},setAttribute(){},focus(){},
+      addEventListener(type,fn){events.set(type,fn);},emit(type,event){events.get(type)?.(event);},setPointerCapture(){},contains(target){return target===this;},
       classList:{add(){},remove(){},toggle(){}},getBoundingClientRect:()=>({...screen,left:0,top:0}),
       getContext:()=>paint,querySelector:()=>node(),querySelectorAll:()=>[]};
     return el;
   };
   const doc={body:node(),createElement:node,createTextNode:textContent=>({textContent}),
+    elementFromPoint:x=>x>0?nodes.get("touch-dodge"):null,
     addEventListener:(type,fn)=>listeners.set(type,fn),getElementById(id){
     if(!nodes.has(id))nodes.set(id,node());
     return nodes.get(id);
@@ -281,4 +284,46 @@ test("retry and pause require a new key press without changing normal held contr
   key("keydown","Space");
   run("tick(.025)");
   assert.ok(run("world.cooldown")>0,"new fire still works");
+});
+
+
+test("the second touch can dodge while steering without a compatibility click",()=>{
+  const {run,nodes}=game();
+  run("setup();loadLevel(7);let dodgeCalls=0;const actualDodge=dodge;dodge=()=>{dodgeCalls++;actualDodge()}");
+  const stick=nodes.get("stick"),dash=nodes.get("touch-dodge");
+  stick.emit("pointerdown",{pointerId:1,button:0,clientX:683,clientY:345,preventDefault(){}});
+  const press={pointerId:2,button:0,clientX:10,clientY:10,isPrimary:false};
+  dash.emit("pointerdown",press);
+  dash.emit("pointerup",{...press,pointerId:3});
+  assert.equal(run("world.dodgeCooldown"),0,"another release cannot activate the button");
+  assert.equal(run("dodgePointer"),2);
+  dash.emit("pointerup",press);
+  assert.equal(run("world.dodgeCooldown"),.85);
+  assert.equal(run("JSON.stringify(world.dodgeVector)"),"[0,-1]");
+  assert.equal(run("stickPointer"),1,"the original direction remains held");
+  dash.emit("click",{detail:1});
+  assert.equal(run("dodgeCalls"),1,"a compatibility click must not trigger another action");
+});
+
+test("dodge ignores a dragged-off, canceled or reset press and retains keyboard activation",()=>{
+  const {run,nodes}=game();
+  run("setup();loadLevel(7)");
+  const dash=nodes.get("touch-dodge");
+  const p={pointerId:2,button:0,clientX:10,clientY:10};
+  dash.emit("pointerup",p);
+  dash.emit("pointerdown",p);
+  dash.emit("pointerup",{...p,clientX:-50});
+  assert.equal(run("world.dodgeCooldown"),0,"release outside the control cancels the press");
+  for(const type of ["pointercancel","lostpointercapture"]){
+    dash.emit("pointerdown",p);
+    dash.emit(type,p);
+    dash.emit("pointerup",p);
+    assert.equal(run("world.dodgeCooldown"),0,type);
+  }
+  dash.emit("pointerdown",p);
+  run("pause();action()");
+  dash.emit("pointerup",p);
+  assert.equal(run("world.dodgeCooldown"),0,"an old pointer cannot dodge after resume");
+  dash.emit("click",{detail:0});
+  assert.equal(run("world.dodgeCooldown"),.85,"keyboard and assistive activation keep the native button path");
 });
