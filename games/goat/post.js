@@ -100,7 +100,7 @@ export function makeFilter(r){
  // full scene without modifying any occluder's visibility or material.
  const mask=camera.layers.mask,shadows=r.shadowMap.autoUpdate
  camera.layers.set(1);world.overrideMaterial=silhouette;r.shadowMap.autoUpdate=false
- r.setRenderTarget(hero);r.render(world,camera)
+ r.setRenderTarget(hero);if(camera.photo)r.clear();else r.render(world,camera)
  projection[8]=x;projection[9]=y
  camera.layers.mask=mask;world.overrideMaterial=null;r.shadowMap.autoUpdate=shadows
  r.setRenderTarget(null);r.render(scene,cam)

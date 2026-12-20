@@ -1,10 +1,31 @@
 import * as T from 'three'
 const {cos,sin,PI}=Math
 export function beach({world,group,box,tube,rod,blob,ball,palm,height,obstacles,reefs,rnd}){
+ const props=[],parts=new Map()
+ function add(g,paint,pole){
+   const {x,z}=g.position,layer=-(props.length+1)
+   const collider=[x,z,pole?.16:.61,pole?2.86:1.07]
+   const meshes=[]
+   const obj={base:g.position.clone(),pole,paint,collider,meshes,life:pole?3:2}
+   g.userData.layer=layer;parts.set(layer,meshes)
+   props.push(obj);obstacles.push(collider)
+ }
+ function breakProp(o){
+   for(const mesh of o.meshes)mesh.visible=false
+   const i=obstacles.indexOf(o.collider)
+   if(i>=0)obstacles.splice(i,1)
+ }
+ function reset(){
+   for(const o of props){
+     if(!o.life)obstacles.push(o.collider)
+     for(const m of o.meshes)m.visible=true
+     o.life=o.pole?3:2
+   }
+ }
  const pale=0xfff3cf,oak=0xab6350,teal=0x009b9c,red=0xff483f
  function chair(x,z,angle,paint){
    const g=group(world,x,height(x,z),z)
-   obstacles.push([x,z,.61,.92])
+   add(g,paint,false)
    g.rotation.y=angle
    for(const s of [-1,1]){
      for(const v of [-1,1])rod(g,oak,new T.Vector3(s*.47,-.15,v*.68),new T.Vector3(s*.47,.42,-v*.72),.048)
@@ -19,7 +40,7 @@ export function beach({world,group,box,tube,rod,blob,ball,palm,height,obstacles,
  }
  function parasol(x,z,color){
    const pole=group(world,x,height(x,z),z)
-   obstacles.push([x,z,.15,2.9])
+   add(pole,color,true)
    tube(pole,oak,0,1.31,0,.043,.053,2.8)
    const top=group(pole,0,2.65,0);top.rotation.z=.14
    ball(top,0xffbd36,0,.04,0,.092,.11,.092)
@@ -29,7 +50,7 @@ export function beach({world,group,box,tube,rod,blob,ball,palm,height,obstacles,
      const geo=new T.BufferGeometry()
      geo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,...b,...a,...a,...b,...c,...b,...d,...c,...c,...d,...p(i+.5,1.55,-.74)],3))
      geo.computeVertexNormals()
-     // Use the island material so all fabric is baked into the static batches.
+     // Use the island material so each canopy can be hidden independently.
      const panel=box(top,i%2?color:pale,0,0,0,1,1,1);panel.geometry=geo
      rod(top,pale,new T.Vector3(...a),new T.Vector3(...c),.017)
    }
@@ -61,4 +82,5 @@ export function beach({world,group,box,tube,rod,blob,ball,palm,height,obstacles,
      if(j<5)obstacles.push([m.position.x,m.position.z,m.scale.x*.88,m.scale.y+1])
    }
  }
+ return {props,parts,breakProp,reset}
 }

@@ -1,5 +1,5 @@
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
-import {coastShader} from './coast.js'
+import {coastShader,surface} from './coast.js'
 import * as T from 'three'
 
 // Shared world-space cloud field and leaf motion. The depth pass follows
@@ -35,9 +35,14 @@ export function lighting(){
        vec3 delta=islandPoint-paws;
        float contact=exp(-dot(delta.xz,delta.xz)*7.-abs(delta.y)*3.2);
        outgoingLight*=1.-contact*vec3(.5,.53,.42);
-       float wash=swell(islandPoint.xz,seconds,islandPoint.y)+.09;
-       float wet=1.-smoothstep(wash,wash+.39,islandPoint.y);
-       outgoingLight=mix(outgoingLight,outgoingLight*vec3(.46,.59,.78)+vec3(.016,.043,.08)*rim,wet);
+       // Damp sand retains the last uprush as the water draws back.
+       if(islandPoint.y<-.78){
+         float wash=swell(islandPoint.xz,seconds,islandPoint.y);
+         float wet=1.-smoothstep(max(-1.22,wash),max(-1.22,wash)+.19,islandPoint.y);
+         float film=1.-smoothstep(wash,wash+.24,islandPoint.y);
+         outgoingLight*=mix(vec3(1.),vec3(.59,.61,.63),wet);
+         outgoingLight+=vec3(.14,.125,.11)*film*rim;
+       }
        #include <opaque_fragment>
      `)
    }
@@ -68,14 +73,16 @@ function reefField(stones){
 }
 
 export function ocean(stones){
+ const impacts=Array.from({length:4},()=>new T.Vector4(0,0,-10,0))
  const rings=Array.from({length:10},()=>new T.Vector4(0,0,-10,0))
  // Render reflected geometry with an oblique clip plane at mean tide.
  const shader={uniforms:{textureMatrix:{value:null},tDiffuse:{value:null},color:{value:null},
     seafloor:{value:null},frame:{value:new T.Vector2()},
-    t:{value:0},reefs:{value:null},rings:{value:null}},
+    t:{value:0},reefs:{value:null},impacts:{value:null},rings:{value:null}},
  vertexShader:`
  uniform float t;varying vec3 p;varying float bed;varying vec4 mirror;varying vec3 slope;
  uniform mat4 textureMatrix;
+ uniform vec4 impacts[4];
  ${coastShader}
  void main(){
    mirror=textureMatrix*vec4(position,1.);
@@ -85,13 +92,23 @@ export function ocean(stones){
    p.y=mix(-1.52,swell(p.xz,t,bed),farSea);
    slope=vec3(p.y-mix(-1.52,swell(p.xz+vec2(.055,0.),t,bed),farSea),.055,
               p.y-mix(-1.52,swell(p.xz+vec2(0.,.055),t,bed),farSea));
+   for(int i=0;i<4;i++){
+     vec4 hit=impacts[i];float age=t-hit.z;
+     if(age<1.6){
+       vec2 delta=p.xz-hit.xy;
+       float r=length(delta),u=r-age*4.4;
+       float amp=hit.w*(1.-age/1.6)*exp(-2.6*u*u);
+       p.y+=amp;
+       slope.xz+=.055*5.2*u*amp*delta/max(.05,r);
+     }
+   }
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  }`,
  fragmentShader:`
  uniform float t;varying vec3 p;varying float bed;varying vec4 mirror;varying vec3 slope;uniform sampler2D reefs;
  uniform sampler2D seafloor,tDiffuse;
  uniform vec2 frame;
- uniform vec4 rings[10];
+ uniform vec4 impacts[4],rings[10];
  float hash(vec2 p){
    vec3 v=fract(p.xyx*vec3(.1031,.11369,.13787));
    v+=dot(v,v.yzx+19.19);
@@ -123,8 +140,8 @@ export function ocean(stones){
    float travel=depth/max(.46,nv);
    vec3 trans=exp(-travel*vec3(1.94,.72,.47));
    vec3 tint=mix(vec3(.016,.54,.49),vec3(.007,.086,.206),smoothstep(.7,5.6,travel));
-   vec3 c=mix(tint,under*vec3(1.24,1.42,1.5),trans);
-   vec2 flow=q+vec2(.18*sin(q.y*2.7+t),.16*sin(q.x*1.86-t));
+   vec3 c=mix(tint,under*vec3(.98,1.11,1.17),trans);
+   vec2 flow=q+vec2(.13*t,.38*t)+vec2(.18*sin(q.y*2.7+t),.16*sin(q.x*1.86-t));
    float lattice=noise(flow*2.8+vec2(.32*t,-.45*t))+.55*noise(flow*5.2+.22*t);
    float glint=1.-smoothstep(.008,.113,abs(lattice-.79));
    c+=vec3(.23,.27,.15)*glint*exp(-travel*.92)*smoothstep(0.,.2,depth);
@@ -136,12 +153,28 @@ export function ocean(stones){
    float lace=noise(flow*4.8+.41*t)+.42*noise(flow*11.-.27*t);
    float breaker=gap-.15*h-.075*sin(4.*t+q.x+q.y);
    c*=mix(vec3(.39,.66,.72),vec3(1.),smoothstep(.0,.62,gap));
-   float edge=depth+.12*h;
-   float surf=1.-smoothstep(.015,.07+.21*lace,edge);
-   surf+=.69*(1.-smoothstep(.018,.11,abs(edge-.27)))*smoothstep(.42,.91,lace);
+   // Advect streaks toward shore; break the leading edge into foam islands.
+   float rush=smoothstep(-1.82,-1.15,p.y);
+   vec2 trail=vec2(q.x*1.6,q.y*.84+t*1.24+.32*sin(q.x*2.7+t))+.16*h;
+   float filaments=noise(trail*1.6)+.32*noise(trail*4.1);
+   float edge=depth+.076*h+.12*(filaments-.61);
+   float surf=.88*(1.-smoothstep(.009,.042+.067*lace,edge));
+   float sheet=1.-smoothstep(.08,.38+.38*rush,edge);
+   surf+=sheet*(.12+.64*smoothstep(.55,.95,filaments))*smoothstep(.3,.89,lace);
+   surf+=.43*(1.-smoothstep(.018,.087,abs(edge-.22)))*smoothstep(.42,.91,lace);
    surf+=1.-smoothstep(.06,.38*lace+.09,breaker);
-   float crest=p.y+1.52+.13*h+.15*norm.z;
-   surf+=smoothstep(.32,.68,crest)*smoothstep(.29,.97,lace)*(1.-.88*smoothstep(1.,4.,depth));
+   float crest=p.y+1.52+.1*h+.21*length(norm.xz);
+   float curl=smoothstep(.37,.63,crest)*(1.-.91*smoothstep(1.7,4.7,depth));
+   surf+=smoothstep(.33,.86,depth)*curl*(.26+.73*smoothstep(.34,.91,lace));
+   c+=vec3(.03,.12,.08)*smoothstep(.04,.48,crest);
+   for(int i=0;i<4;i++){
+     vec4 hit=impacts[i];float age=t-hit.z;
+     if(age<2.8){
+       float d=distance(q,hit.xy)+.21*h;
+       float foam=(1.-smoothstep(.11,.61,abs(d-4.4*age)))+.94*(1.-smoothstep(1.,2.8,d))*lace;
+       surf+=foam*(1.-age/2.8)*1.45;
+     }
+   }
    for(int i=0;i<10;i++){
      vec4 ring=rings[i];float age=t-ring.z;
      if(age<1.3){
@@ -149,7 +182,7 @@ export function ocean(stones){
        surf+=(1.-smoothstep(.03,.145,abs(d+.055*h)))*(1.-age/1.3);
      }
    }
-   c=mix(c,vec3(.91,1.,.96),clamp(surf,0.,1.));
+   c=mix(c,vec3(.76,.97,.91),clamp(surf,0.,1.));
    c=mix(c,vec3(1.,.55,.37),smoothstep(28.,71.,dist));
    gl_FragColor=vec4(c,1.);
    #include <colorspace_fragment>
@@ -164,7 +197,7 @@ export function ocean(stones){
  const {material}=sea,u=material.uniforms
  material.transparent=true;material.blending=T.NoBlending
  sea.renderOrder=10
- u.rings.value=rings;u.reefs.value=reefField(stones)
+ u.impacts.value=impacts;u.rings.value=rings;u.reefs.value=reefField(stones)
  const reflect=sea.onBeforeRender
  sea.onBeforeRender=function(renderer,scene,camera){
    const target=renderer.getRenderTarget()
@@ -178,7 +211,20 @@ export function ocean(stones){
    renderer.copyFramebufferToTexture(u.seafloor.value)
    reflect.call(this,renderer,scene,camera)
  }
- let next=0
+ let next=0,blast=0
+ sea.blast=(p,t)=>impacts[blast++%impacts.length].set(p.x,p.z,t,.49)
+ sea.reset=()=>{for(const r of [...rings,...impacts])r.z=-10}
+ sea.surface=(x,z,t,ground)=>{
+   let y=surface(x,z,t,ground)
+   for(const hit of impacts){
+     const age=t-hit.z
+     if(age<1.6){
+       const u=Math.hypot(x-hit.x,z-hit.y)-4.4*age
+       y+=hit.w*(1-age/1.6)*Math.exp(-2.6*u*u)
+     }
+   }
+   return y
+ }
  sea.wake=(point,size=1)=>rings[next++%rings.length].set(point.x,point.z,material.uniforms.t.value,size)
  return sea
 }

@@ -39,7 +39,7 @@ strong{font-weight:400;color:var(--gold)}
 #touch #fire{width:78px;height:78px}#fire svg{width:34px;height:34px}
 #toss{position:absolute;right:84px;bottom:64px;color:var(--gold)}
 #up{position:absolute;right:0;bottom:84px}
-#roll{position:absolute;right:84px;bottom:126px}
+#fast{position:absolute;right:84px;bottom:126px}
 #roll.cool{opacity:.5}
 .flying #touch #roll{display:none}
 #toss:active{color:var(--night)}
@@ -79,12 +79,14 @@ body>canvas{transition:filter .18s}
 #wheel div:nth-child(4){left:91px;bottom:0}
 #wheel div:nth-child(5){left:0;top:91px}
 @media(max-width:375px){#touch button{width:50px;height:50px}#pad{width:96px;height:96px}#stick{inset:24px}}
+body.flying :is(header,footer,#hud,#guide,#ret,#hurt,#wheel){display:none!important}
+body.flying>canvas{cursor:none}
 </style>
-<header><svg id="portrait" viewBox="0 0 20 19"></svg><div id="hearts"></div><button id="view" data-icon="cube" title="Вид сверху (C)" aria-label="Вид сверху"></button><button id="cam" data-icon="goal" aria-label="Свободный полёт"></button><button id="audio" data-icon="sound" aria-label="Звук"></button><button id="pause" data-icon="pause" aria-label="Пауза"></button></header>
+<header><svg id="portrait" viewBox="0 0 20 19"></svg><div id="hearts"></div><button id="view" data-icon="cube" title="Вид сверху (C)" aria-label="Вид сверху"></button><button id="cam" data-icon="goal" aria-label="Фоторежим" title="Фоторежим · F или двойное касание для выхода"></button><button id="audio" data-icon="sound" aria-label="Звук"></button><button id="pause" data-icon="pause" aria-label="Пауза"></button></header>
 <div id="hud"><div class="panel"><strong>БУХТА</strong><div id="left"></div><strong>☀</strong><div id="count"></div></div><button id="ammo" class="panel" aria-label="Перезарядить">17 / ∞</button></div>
 <svg id="guide" hidden><path/><ellipse/></svg><div id="ret" data-icon="fire" hidden></div><div id="hurt"></div>
 <footer id="keys"><div class="panel"></div></footer>
-<footer id="touch"><div id="pad"><div id="stick"></div></div><button id="fast" data-icon="roll" aria-label="Бег"></button><button id="weapon" data-icon="pistol" aria-label="Оружие"></button><button id="roll" data-icon="roll" aria-label="Кувырок"></button><button id="toss" data-icon="toss" aria-label="Граната"></button><button id="up" data-icon="jump" aria-label="Прыжок"></button><button class="gold" id="fire" data-icon="fire" aria-label="Стрелять"></button></footer>
+<footer id="touch"><div id="pad"><div id="stick"></div></div><button id="fast" data-icon="run" aria-label="Бег"></button><button id="weapon" data-icon="pistol" aria-label="Оружие"></button><button id="roll" data-icon="roll" aria-label="Кувырок"></button><button id="toss" data-icon="toss" aria-label="Граната"></button><button id="up" data-icon="jump" aria-label="Прыжок"></button><button class="gold" id="fire" data-icon="fire" aria-label="Стрелять"></button></footer>
 <div id="wheel"><span class="panel"></span></div>
 <div id="menu" hidden><section class="panel"><h2>Пауза</h2><div id="help"></div><button class="gold" id="resume">Продолжить</button><button id="peace"></button><button id="shore">На пляж</button><button id="fx"></button><button id="home">Начать заново</button></section></div>
 <script>/*bundle*/</script></html>

@@ -97,6 +97,24 @@ export function weaponRig({scene,arms,group,box,tube,blob}){
    pistol.visible=index===1;uzi.visible=automatic;club.visible=index===2
    magazine.visible=gun;flash.visible=false;light.intensity=0
    if(hidden||!index&&!swing)return
+   if(index===2){
+     // Plant the feet, draw back over the right shoulder and let the
+     // wrist follow the torso. The head of the club crosses at 49%.
+     const ease=(a,b)=>T.MathUtils.smoothstep(swing,a,b)
+     const draw=ease(0,.29),cut=ease(.28,.65),recover=ease(.65,1)
+     const back=draw-cut,through=cut-recover,reach=sin(PI*cut)
+     const body=arms[0].parent
+     body.rotation.y=-.63*back+.72*through
+     body.rotation.z+=.13*back-.22*through
+     body.rotation.x+=.22*reach
+     arms[0].rotation.set(-.76-1.42*back-.48*through-1.01*reach,0,-.38-.6*back+.96*through+.51*reach)
+     arms[0].position.z=.16*reach
+     arms[1].rotation.set(-.56-1.04*back+.58*through,0,.26+.6*through)
+     const direction=new V(-.4-1.02*back+1.49*through,.84-.48*back-1.33*through-.34*reach,.58-1.34*back+.83*reach)
+     direction.applyQuaternion(arms[0].quaternion.clone().invert())
+     grip.quaternion.setFromUnitVectors(new V(0,1,0),direction.normalize())
+     return
+   }
    if(!gun){
      const u=sin(PI*swing)
      arms[0].rotation.set(-.6-u*1.35,0,-.28+u*.88)
