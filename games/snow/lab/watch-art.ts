@@ -2,6 +2,9 @@ import {disk,dot,halo,stroke,poly,type C} from '../island/pixels';
 import {abs,clamp,cos,ease,hash,mix,noise,round,sin} from './math';
 import {skebob} from '../island/skebob';
 import {pathLight} from '../island/path-light';
+import {nightSea,squall} from './squall';
+let launch3d:typeof import('./launch3d').launch3d|undefined;
+let loading=false;
 import {courseAt,reefs} from './lifeboat';
 import {keeper,inlet,relay,type Watch} from './watch';
 import type {World} from './world';
@@ -163,15 +166,20 @@ function survivor(g:C,x:number,y:number,t:number,i:number){
   g.restore();
 }
 
-function rescueBoat(c:C,x:number,y:number,w:World){
+function rescueBoat(c:C,x:number,y:number,w:World,flash:number){
   const b=w.watch!.boat,t=w.time;
-  c.save();c.translate(round(x),round(y+sin(t*5)));
-  c.rotate(b.velocity*.21);
+  c.save();c.translate(round(x),round(y));
+  c.save();c.rotate(b.yaw*.8);
   for(let i=0;i<92;i++){
     const u=(hash(i,8)+t*(b.alongside?.31:.91))%1;
     const px=(i%2?-1:1)*(11+u*(8+hash(i,4)*21))+sin(t+i)*2;
     dot(c,i%3?'#98f8ff95':'#f0fcff',px,2+u*(b.alongside?25:72),2,3+u*5);
   }
+  c.restore();
+  if(!loading){loading=true;void import('./launch3d').then(m=>{launch3d=m.launch3d})}
+  const model=launch3d?.(c,b,flash);
+  c.rotate(b.yaw*.8);
+  if(!model){
   for(const [d,color] of [[0,ink],[2,'#ee593d'],[4,light],[6,'#733845'],[7,'#40334a']] as const){
     const s=15-d;
     poly(c,color,[0,-32+d*1.6],[s,-12+d],[s,21-d],[-s,21-d],[-s,-12+d]);
@@ -180,6 +188,20 @@ function rescueBoat(c:C,x:number,y:number,w:World){
   dot(c,ink,-6,16,13,9);dot(c,'#9194ab',-4,17,9,4);
   disk(c,light,0,-22,3);halo(c,0,-22,19,'#ffb74fa1');
   for(const s of [-1,1])dot(c,s<0?red:'#60ffc1',s*13-1,-10,3,7);
+  }
+  halo(c,0,-22-b.pitch*17,23,'#ffb63e94');
+  for(const s of [-1,1]){
+    halo(c,s*13,-14,9,s>0?'#62ffd973':'#ff343475');
+    for(let i=0;i<48;i++){
+      const u=(hash(i,2)+t*1.68)%1;
+      const power=b.speed*.085+b.spray+Math.max(0,s*b.roll);
+      const h=power*hash(i,s)*23;
+      c.globalAlpha=clamp((1-u)*power);
+      dot(c,i%2?'#ffffff':'#9ce5ff',s*(14+u*h),-5+u*39-4*u*(1-u)*h,1+i%2,2);
+    }
+    c.globalAlpha=1;
+  }
+  c.translate(-b.roll*9,-3+b.pitch*7);
   for(let i=0;i<b.rescued;i++){
     const x=(i-1)*7;
     disk(c,ink,x,11,4);disk(c,'#eda264',x,11,3);dot(c,[gold,'#4fc9cb',red][i],x-3,7,7,3);
@@ -189,37 +211,26 @@ function rescueBoat(c:C,x:number,y:number,w:World){
 }
 
 function crossing(c:C,w:World,W:number,H:number){
-  const b=w.watch!.boat,t=w.time,mid=W/2,range=W*.36,at=H*.65,span=Math.max(240,H*1.03);
-  const x=mid+range*b.x,y=at;
-  const px=(v:number)=>mid+v*range,py=(d:number)=>at-(d-b.distance)*span;
-  const sea=c.createLinearGradient(0,0,W*.4,H);
-  sea.addColorStop(0,'#1c2045');sea.addColorStop(.52,'#125577');sea.addColorStop(1,'#0c294d');
-  c.fillStyle=sea;c.fillRect(0,0,W,H);
-  for(let i=0;i<W*H/104;i++){
-    const v=(hash(i,i>>8)*H+b.distance*span+sin(t*2+i)*2)%H;
-    const u=hash(i>>8,i)*W+sin(i+t*2)*4;
-    dot(c,i%5?'#71cae635':'#16143c71',u,v,hash(i,6)*12+3,1+i%2);
-    if(i%11===0)dot(c,'#caf6fe91',u+4,v-1,4,1);
-  }
-  // The tower beam sweeps across the wake, then the bow lamp picks out the rocks.
+  const b=w.watch!.boat,t=w.time,mid=W/2;
+  const {x,y,px,py,flash,horizon}=nightSea(c,W,H,b,t);
   const beamX=mid+sin(t*.72)*W*.78;
   c.globalCompositeOperation='lighter';
   for(let i=0;i<4;i++){
     const spread=W*(.22-.04*i);
-    poly(c,'#a4baff10',[beamX-spread,0],[beamX+spread,0],[W*1.2,H]);
+    poly(c,'#a4baff10',[W*.15,horizon-20],[beamX-spread,H],[beamX+spread,H]);
     poly(c,'#fecd7313',[x-4,y-22],[x+4,y-22],[x+spread+b.velocity*44,y-163],[x-spread+b.velocity*44,y-163]);
   }
   c.globalCompositeOperation='source-over';
-  for(const [i,r] of reefs.entries()){
-    const v=py(r.at);
-    if(v< -24||v>H+53)continue;
+  for(const [i,reef] of reefs.entries()){
+    const v=py(reef.at,reef.x);
+    if(v<horizon-20||v>H+53)continue;
     for(const s of [-1,1]){
-      const edge=px(r.x+s*r.gap);
+      const edge=px(reef.x+s*reef.gap);
       // The leading edge is the collision boundary. Individual ledges behind
       // it overlap, with varied split faces and foam on their seaward sides.
       for(let j=0,d=0;s*(edge-W/2)+d<W/2+18;j++){
         const seed=i*41+j+(s<0?91:0),r=7+round(hash(seed,7)*13);
-        const u=edge+s*(d+r),h=v+(j?hash(seed,2)*29-12:0);
+        const u=edge+s*(d+r),h=py(reef.at,(u-mid)/(W*.36))+(j?hash(seed,2)*18-9:0);
         const height=r*(.48+hash(seed,9)),a=hash(seed,4)*.66-.62;
         const top=u+a*r,base=h-height,cap=r*(.2+.63*hash(seed,6));
         const water=sin(seed+t*3);
@@ -243,9 +254,9 @@ function crossing(c:C,w:World,W:number,H:number){
   }
   const route=[{x,y}];
   for(let d=b.distance+.025;d<Math.min(b.rescued+1,b.distance+.68);d+=.008)
-    route.push({x:mix(x,px(courseAt(d)),ease(0,.15,d-b.distance)),y:py(d)});
+    route.push({x:mix(x,px(courseAt(d)),ease(0,.15,d-b.distance)),y:py(d,courseAt(d))});
   if(b.rescued<3){
-    const u=px(b.swimmer),v=py(b.rescued+1);
+    const u=px(b.swimmer),v=py(b.rescued+1,b.swimmer);
     route.push({x:u,y:v});
     if(v> -36){
       halo(c,u,v,38+sin(5*t)*4,'#ff7651a3');
@@ -254,15 +265,12 @@ function crossing(c:C,w:World,W:number,H:number){
     }
   }
   pathLight(c,route,t,1,true,22);
-  rescueBoat(c,x,y,w);
-  if(b.rescued<3&&py(b.rescued+1)>-40){
+  rescueBoat(c,x,y,w,flash);
+  if(b.rescued<3&&py(b.rescued+1,b.swimmer)>-40){
     const q=ease(0,1.08,b.rope);
-    survivor(c,mix(px(b.swimmer),x,q),py(b.rescued+1)+7*q-sin(q*Math.PI)*21,t,b.rescued);
+    survivor(c,mix(px(b.swimmer),x,q),py(b.rescued+1,b.swimmer)+7*q-sin(q*Math.PI)*21,t,b.rescued);
   }
-  for(let i=0;i<32;i++){
-    const u=(hash(i,8)*W+t*(2+i%4))%(W+145)-72;
-    disk(c,'#afcaf313',u,hash(i,4)*H*.38,25+hash(i,91)*62,4+i%12);
-  }
+  squall(c,W,H,t,flash);
   if(b.impact>0){
     c.globalAlpha=b.impact;dot(c,'#f6726377',0,0,W,H);
     for(let i=0;i<40;i++)dot(c,light,x+sin(i*4)*(1-b.impact)*55,y+cos(i*4)*36-18,2,4);

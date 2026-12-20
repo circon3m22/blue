@@ -66,7 +66,7 @@ export function populate(add:Place){
  }
  for(const [id,home] of homes.entries()){
    const {x:a,y:b,roof:k}=home;
-   if(home.tower){add('tower',a,b,29,2.1,0);continue}
+   if(home.tower){add('tower',a,b,29,1.4,0);continue}
    add('hut',a,b,43,1.94,id);
    const side=trail(a+92,b)>59?1:-1;
    if(trail(a+side*92,b+9)>47)add('gear',a+side*92,b+9,8,1.12,k%3);

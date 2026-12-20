@@ -1083,3 +1083,19 @@ test('A saboteur interrupts the station, and the player can restart without leav
   for(let i=0;i<1810;i++)w.step(input());
   assert.equal(m.stage,'cell');
 });
+
+test('Storm hull follows swell, banks into turns and slows when throttled down',()=>{
+  const w=watchSave('pilot')(),k=input(),b=w.watch.boat;
+  let low=Infinity,high=-Infinity,bank=0,pitch=0;
+  for(let i=0;i<470;i++){
+    k.x=i>345?.46:0;
+    w.step(k);
+    low=Math.min(b.lift,low);high=Math.max(b.lift,high);
+    bank=Math.max(bank,Math.abs(b.roll));pitch=Math.max(pitch,Math.abs(b.pitch));
+  }
+  assert.ok(high-low>.65&&bank>.06&&pitch>.06);
+  assert.ok(b.yaw>.05&&b.speed>6);
+  k.y=1;k.x=0;
+  for(let i=0;i<85;i++)w.step(k);
+  assert.ok(b.speed<7);
+});

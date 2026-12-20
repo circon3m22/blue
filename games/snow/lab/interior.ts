@@ -1,3 +1,4 @@
+import {gallery,fresnel} from './lighthouse';
 import {box,line,oval,type Ctx} from './ground';
 import {rng,round,abs,sin,cos} from './math';
 import type {Room,Furnishing} from './buildings';
@@ -125,39 +126,28 @@ function decor(c:Ctx,p:Furnishing,k:number,t:number,lit:boolean){
    }
    line(c,sun,-30,-20,-12,-81,4);
  }
- if(item==='lens'){
-   for(let i=0;i<6;i++)oval(c,i%2?dark:'#b05b39',0,4-i*5,31-i,10);
-   box(c,ink,-24,-83,49,60);
-   for(let j=0;j<13;j++){
-     box(c,lit?(j%2?'#ffca50':'#ff9441'):(j%2?'#354866':'#425d80'),-22,-79+4*j,44,4);
-     box(c,lit?'#fff5b3':'#8cb9c9',-6+sin(t*1.7)*11,-79+4*j,13,3);
-   }
-   for(let i=0;i<4;i++)oval(c,i%2?ink:'#ba4934',0,-82-i*4,27-i*4,7);
-   const dx=cos(t*1.7);
-   for(let i=0;lit&&i<116;i++){
-     c.globalAlpha=.44*(1-i/116);box(c,'#fff598',dx*i,-60-i*.14,2,13+i*.28);
-   }
-   c.globalAlpha=1;
- }
+ if(item==='lens')fresnel(c,t,lit);
  c.restore();
 }
 export function paintRoom(c:Ctx,f:Ctx,w:World,room:Room){
  const t=w.time,k=room.plan,col=fabrics[k],R=rng(k*871+245);
  const tower=room.home.tower;
+ if(tower)gallery(c,room.upper,t,!!w.watch?.dusk);
+ else{
  box(c,'#151826',-2048,-2048,4096,4096);
  box(c,ink,-182,-149,364,240);
  for(let j=0;j<14;j++){
    const y=-142+j*6;
-   box(c,tower?'#4b5365':wood,-172,y,344,6);
+   box(c,wood,-172,y,344,6);
    for(let x=-172;x<171;x+=36){
      const u=Math.min(35,171-x);
-     box(c,tower?j%3?'#737982':'#84888c':R()>.56?'#a65537':'#b66138',x,y,u,5);
+     box(c,R()>.56?'#a65537':'#b66138',x,y,u,5);
      box(c,'#fbd99155',x,y,u);
    }
  }
  for(let i=-1;i<=1;i++){
    const x=i*112;
-   if(i||tower)windowView(c,x,-133,t,!!tower,!!w.watch?.dusk);
+   if(i)windowView(c,x,-133,t,false,!!w.watch?.dusk);
    else{
      box(c,dark,-36,-135,72,48);box(c,ivory,-32,-132,64,40);box(c,'#388ba4',-29,-129,58,34);
      for(let j=0;j<8;j++)oval(c,'#8bb555',R()*32-16,R()*14-120,7,5);
@@ -186,13 +176,9 @@ export function paintRoom(c:Ctx,f:Ctx,w:World,room:Room){
  }
  for(const s of [-1,1]){
    box(c,wood,s*171-5,-140,11,224);box(c,sun,s*171-5,-140,3,224);
-   if(tower)for(let j=0;j<65;j++)for(const d of [-1,1]){
-     const a=round(j*.85);
-     box(c,ink,s<0?-180:171-a,14+d*j,a+10);
-     box(c,oak,s*(165-a)-3,14+d*j,6);
-   }
  }
- for(const p of room.items)decor(p.y>w.y+3?f:c,p,k,t,!w.watch?.active||!!w.watch.lensView);
+ }
+ for(const p of room.items)decor(p.y>w.y+3?f:c,p,k,t,w.watch?.stage==='done'||!!w.watch?.lensView);
  oval(c,'#331e3055',w.x+3,w.y+2,13,4);
  if(room.upper){cabinet(f,-176,88,352,14);return}
  for(const x of [-176,27])cabinet(f,x,88,149,14);

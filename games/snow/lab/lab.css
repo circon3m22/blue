@@ -240,3 +240,6 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 #hud[data-pilot=true] #touch #move{opacity:.76}
 #hud[data-ending=true] #touch{display:none}
 #hud[data-pilot=true]+#rescue{padding-right:12px;text-align:center}
+@media(max-width:760px){
+ #hud[data-pilot=true][data-ending=false]+#rescue{top:var(--top);left:var(--left);translate:0;width:min(310px,100vw - 130px);font-size:15px}
+}

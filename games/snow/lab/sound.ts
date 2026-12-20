@@ -183,7 +183,8 @@ export class AudioScene {
     };
     const car=w.buggy;
     if(car){
-      const on=car.driving,speed=clamp(car.speed/260),gas=car.throttle;
+      const boat=w.watch?.stage==='pilot'?w.watch.boat:null;
+      const on=!!boat||car.driving,speed=boat?boat.speed/13:clamp(car.speed/260),gas=boat?speed*.55:car.throttle;
       const rpm=clamp(speed*.83+gas*.2);
       const layers=[clamp(1-rpm*2),1-abs(2*rpm-1),clamp(2*rpm-1)];
       for(let i=0;i<3;i++){
@@ -197,7 +198,7 @@ export class AudioScene {
       const tires=this.beds.tires;
       if(tires){
         const road=onTrail(car.x,car.y),skid=clamp(car.slip/60+Number(car.brake)*speed);
-        tires.gain.gain.setTargetAtTime(on?speed*((road?.085:.19)+skid*.23):0,t,.05);
+        tires.gain.gain.setTargetAtTime(on&&!boat?speed*((road?.085:.19)+skid*.23):0,t,.05);
         tires.filter.frequency.setTargetAtTime((road?730:2600)+skid*2100,t,.045);
         tires.filter.Q.setTargetAtTime(road?skid*5-1:-3,t,.055);
         tires.pan.pan.setTargetAtTime(clamp(car.steer,-.4,.4),t,.12);

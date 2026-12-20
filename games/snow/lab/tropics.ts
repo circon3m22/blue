@@ -190,39 +190,7 @@ function post(c:Ctx,x:number,y:number,h:number){
  box(c,ink,x,y,6,h);box(c,wood,x+1,y,4,h-1);box(c,sun,x+1,y,1,h-1);
  box(c,cream,x,y+3,6,2);
 }
-function tower(c:Ctx){
- const R=rng(312);
- oval(c,ink,0,-3,39,12);oval(c,'#9f8270',0,-6,39,11);oval(c,cream,0,-9,37,10);
- for(let j=0;j<107;j++){
-   const w=round(30-j*.113),red=j>26&&j<50||j>76;
-   const col=red?['#74233a','#b5343d','#ea4934','#ff7749']:['#7e7480','#b3ac9d','#f2dfb6','#fff6d2'];
-   for(let i=-w;i<=w;i++){
-     const y=-j-6-round((i/w)**2*5);
-     box(c,abs(i)===w?ink:col[i>w*.71?0:i>w*.31?1:i>-w*.24?2:3],i,y,1,2);
-     if(R()<.018)box(c,'#74463833',i,y,4);
-   }
- }
- for(let j=0;j<3;j++){
-   const y=-18-j*33,x=j%2?6:-9;
-   box(c,ink,x,y-9,8,13);box(c,'#19617a',x+1,y-8,5,10);box(c,'#93e1db',x+1,y-8,3,4);box(c,cream,x-2,y+4,12,2);
- }
- box(c,ink,-9,-25,19,25);oval(c,ink,0,-24,9,6);
- for(let i=0;i<5;i++)box(c,i%2?'#126478':'#217987',-7+i*3,-24,3,23);
- box(c,sun,4,-12,2,3);
- oval(c,ink,0,-113,28,7);oval(c,'#873643',0,-117,28,5);
- box(c,ink,-16,-145,33,30);box(c,'#cc5740',-14,-144,29,25);
- box(c,'#ffbd42',-12,-143,25,20);box(c,'#fffada',-6,-142,13,18);
- for(let j=-2;j<=2;j++)box(c,ink,j*7,-146,2,28);
- for(let j=-4;j<=4;j++)box(c,ink,j*6,-129,2,16);
- box(c,ink,-26,-129,53,2);box(c,cream,-26,-130,53);
- box(c,ink,-21,-148,43,5);
- for(let i=0;i<15;i++){
-   const w=round(20*Math.sqrt(1-(i/15)**2));
-   box(c,ink,-w-1,-147-i,w*2+3);box(c,'#bc3338',-w,-147-i,w*1.7);
-   box(c,'#ff7041',-w+1,-147-i,w*.68);
- }
- box(c,ink,-1,-173,3,14);oval(c,'#ffba31',0,-164,3,3);
-}
+import {lighthouse} from './lighthouse';
 function boat(c:Ctx,k:number){
  const col=['#dd443a','#1881a1','#e99123'][k];
  oval(c,'#15455f99',1,3,39,10);
@@ -291,5 +259,5 @@ export function tropics(a:Atlas){
  for(let k=4;k<=5;k++)a.add('gear'+k,68,64,34,55,c=>gear(c,k));
  for(let i=0;i<3;i++)a.add('gear'+(15+i),156,154,78,140,c=>drawHut(c,i));
  for(let i=0;i<9;i++)a.add('gear'+(6+i),88,68,44,51,c=>wreckage(c,Math.floor(i/3),i%3));
- a.add('tower0',98,201,49,185,tower);
+ a.add('tower0',130,308,65,286,lighthouse);
 }
