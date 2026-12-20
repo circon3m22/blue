@@ -1233,7 +1233,8 @@ function setup(){
     if (k === "Space" && e.target instanceof Element && e.target.closest("button,a,input")) return;
     if(k in directions||(k==="Space"&&!world.resident)){
       e.preventDefault();
-      keys.add(k);
+      // A held key can repeat after pause or retry has cleared the input state.
+      if(!e.repeat)keys.add(k);
     }
     if(!world.resident&&/^Digit[1-3]$/.test(k)){
       selectWeapon(Number(k.at(-1))-1);

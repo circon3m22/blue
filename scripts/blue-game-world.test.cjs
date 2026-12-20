@@ -6,28 +6,35 @@ const path = require("node:path");
 const read = file => fs.readFileSync(path.join(__dirname, "../games/blue-game", file), "utf8");
 
 function game(){
-  const nodes=new Map();
+  const nodes=new Map(), listeners=new Map();
   const screen={width:1366,height:768};
   const paint=new Proxy({}, {get(obj,key){ return obj[key]??(()=>{}); }});
   const node=()=>{
-    const el={style:{},width:480,height:280,textContent:"",setAttribute(){},addEventListener(){},focus(){},
+    const el={style:{},width:480,height:280,textContent:"",firstChild:{},append(...children){this.lastChild=children.at(-1);},setAttribute(){},addEventListener(){},focus(){},
       classList:{add(){},remove(){},toggle(){}},getBoundingClientRect:()=>({...screen,left:0,top:0}),
       getContext:()=>paint,querySelector:()=>node(),querySelectorAll:()=>[]};
     return el;
   };
-  const doc={body:node(),createElement:node,getElementById(id){
+  const doc={body:node(),createElement:node,createTextNode:textContent=>({textContent}),
+    addEventListener:(type,fn)=>listeners.set(type,fn),getElementById(id){
     if(!nodes.has(id))nodes.set(id,node());
     return nodes.get(id);
   }};
   const weapons=doc.getElementById("weapons");
   const slots=[node(),node(),node()];
   weapons.querySelectorAll=()=>slots;
-  const sandbox=vm.createContext({document:doc,window:{},matchMedia:()=>({matches:false}),
+  const sandbox=vm.createContext({document:doc,window:{addEventListener(){}},Element:class {},matchMedia:()=>({matches:false}),
     localStorage:{getItem:()=>null},Image:class {addEventListener(){}},
     requestAnimationFrame(){return 1;},cancelAnimationFrame(){},screen});
   const source=read("game.js").replace(/setup\(\);\s*$/,"");
   vm.runInContext(read("maps.js")+source,sandbox);
-  return {screen,nodes,slots,run:expr=>vm.runInContext(expr,sandbox)};
+  return {screen,nodes,slots,run:expr=>vm.runInContext(expr,sandbox),
+    key(type,code,repeat=false){
+      let prevented=false;
+      listeners.get(type)({code,repeat,preventDefault:()=>{prevented=true;}});
+      return prevented;
+    }
+  };
 }
 
 test("all enlarged maps have reachable exits and guards on walkable tiles",()=>{
@@ -230,4 +237,48 @@ test("ray broad phase exactly matches circular cover on all stages, including de
     return {compared,edge};
   })())`));
   assert.deepEqual(report,{compared:8000,edge:[20,9,20]});
+});
+
+test("retry and pause require a new key press without changing normal held controls",()=>{
+  const {run,key}=game();
+  run("setup();loadLevel(9)");
+  assert.equal(key("keydown","ArrowDown"),true);
+  run("tick(.025)");
+  const moving=run("world.player.y");
+  assert.ok(moving>370);
+  assert.equal(key("keydown","ArrowDown",true),true);
+  run("tick(.025)");
+  assert.ok(run("world.player.y")>moving,"normal held movement continues with repeat events");
+
+  run("world.player.hp=1;damagePlayer()");
+  assert.equal(run("mode"),"dead");
+  run("action()");
+  assert.equal(run("mode"),"play");
+  assert.equal(key("keydown","ArrowDown",true),true,"ignored repeats still must not scroll the page");
+  run("tick(.025)");
+  assert.equal(run("world.player.y"),370,"old direction cannot restart movement on retry");
+  key("keyup","ArrowDown");
+  key("keydown","ArrowDown");
+  run("tick(.025)");
+  assert.ok(run("world.player.y")>370);
+  key("keyup","ArrowDown");
+
+  key("keydown","Space");
+  run("tick(.025)");
+  assert.ok(run("world.cooldown")>0);
+  assert.equal(key("keydown","Space",true),true);
+  run("for(let i=0;i<15;i++)tick(.025)");
+  assert.ok(run("world.cooldown")>.2,"normal held fire still fires again after its cooldown");
+  run("pause()");
+  assert.equal(run("mode"),"pause");
+  run("action(); for(let i=0;i<35;i++)tick(.025)");
+  assert.equal(run("world.cooldown"),0);
+  assert.equal(key("keydown","Space",true),true);
+  run("tick(.025)");
+  assert.equal(run("world.cooldown"),0,"old fire cannot resume from a repeat");
+  assert.equal(run("world.bullets.some(b=>!b.enemy)"),false);
+  key("keyup","Space");
+  key("keydown","Space");
+  run("tick(.025)");
+  assert.ok(run("world.cooldown")>0,"new fire still works");
 });
