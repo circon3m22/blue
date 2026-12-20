@@ -99,7 +99,7 @@ export function audioScene(){
    set('waves',(.037+.4*near)*(.95+.14*sin(t*.71)),side*near,2000+near*11600)
    set('wind',.051+.024*sin(t*.65),sin(t*.71)*.54,5400)
    let weight=0,pan=0
-   for(const [x,z,r] of trees)if(r<1){
+   for(const [x,z,r,,house] of trees)if(!house&&r<1){
      const dx=x-pos.x,dz=z-pos.z,k=max(0,1-hypot(dx,dz)/7)
      weight+=k;pan+=k*(dx*m[0]+dz*m[2])/5
    }

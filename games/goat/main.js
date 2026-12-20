@@ -1,3 +1,5 @@
+import {shrubs} from './shrubs.js'
+import {cottages} from './cottages.js'
 import {selector} from './weapons.js'
 import {height,surface} from './coast.js'
 import {beach} from './beach.js'
@@ -113,28 +115,29 @@ function palm(x,z,h){
  }
  for(let i=0;i<4;i++)ball(crown,0x603028,.22*cos(i*1.6),-.21,.22*sin(i*1.6),.17,.23,.17)
 }
-for(const [x,z] of [[-4.5,-1.7],[4.95,-4.7],[8,-6],[-6,-9],[10,2],[-9,2],[-4,7],[7.7,5],[-3,-14],[9,-11],[-12,-5],[2,9],[12,-2],[-10,-12]])palm(x,z,3.8+rnd()*2.2)
+for(const [x,z] of [[-8.75,-1.55],[4.95,-4.7],[8,-6],[-6,-9],[12.7,1.45],[-9,2],[-7.63,8.4],[7.7,5],[-3,-14],[9,-11],[-12,-5],[2,9],[12,-2],[-10,-12]])palm(x,z,3.8+rnd()*2.2)
+const homes=cottages({scene,group,box,tube,ball,blob,obstacles,height,audio})
 function house(x,z,angle,col){
  const g=group(world,x,height(x,z),z);g.rotation.y=angle
- obstacles.push([x,z,2.1,4.2])
+ const {roof:cover,front,back,left,right}=homes.create(g,angle,col)
  box(g,wood,0,.09,0,3.93,.92,3.1)
- for(let i=0;i<13;i++)box(g,i%3===0?0xffdfa8:white,0,.6+i*.16,0,3.8,.163,2.92)
  for(const s of [-1,1]){
-   for(const v of [-1,1])box(g,wood,s*1.84,1.44,1.45*v,.16,2.29,.17)
-   for(let i=0;i<8;i++)box(g,wood,s*1.86,2.65+.135*i,0,.12,.14,2.76-i*.345)
+   const wall=s>0?right:left
+   for(const v of [-1,1])box(wall,wood,s*1.84,1.44,1.45*v,.16,2.29,.17)
+   for(let i=0;i<8;i++)box(cover,wood,s*1.86,2.65+.135*i,0,.12,.14,2.76-i*.345)
    // A porthole on each gable catches the sky from the overhead camera.
    for(const [offset,r,color] of [[1.925,.58,wood],[1.966,.52,0xffd789],[2,.445,navy],[2.014,.378,0x297583]]){
-     tube(g,color,s*offset,1.746,0,r,r,.06,20).rotation.z=PI/2
+     tube(wall,color,s*offset,1.746,0,r,r,.06,20).rotation.z=PI/2
    }
-   box(g,white,s*2.052,1.746,0,.06,.073,.82)
-   box(g,white,s*2.052,1.746,0,.06,.82,.073)
-   box(g,wood,s*2.04,1.08,0,.31,.14,1.44)
+   box(wall,white,s*2.052,1.746,0,.06,.073,.82)
+   box(wall,white,s*2.052,1.746,0,.06,.82,.073)
+   box(wall,wood,s*2.04,1.08,0,.31,.14,1.44)
    for(let j=0;j<9;j++){
      const z=(j-4)*.154
-     blob(g,0x157264,s*2.15,1.18,z,.13,.11,.14)
-     blob(g,j%3?0xff653b:0xffe270,s*2.19,1.27+.064*cos(j*2),z,.077,.082,.08)
+     blob(wall,0x157264,s*2.15,1.18,z,.13,.11,.14)
+     blob(wall,j%3?0xff653b:0xffe270,s*2.19,1.27+.064*cos(j*2),z,.077,.082,.08)
    }
-   const roof=group(g,0,3.07,s*.92);roof.rotation.x=s*.61
+   const roof=group(cover,0,3.07,s*.92);roof.rotation.x=s*.61
    box(roof,wood,0,0,0,4.64,.15,2.31)
    // Overlapping ceramic shingles, with their own shadowed lips.
    for(let j=0;j<7;j++)for(let i=-6;i<=6;i++){
@@ -148,35 +151,33 @@ function house(x,z,angle,col){
    for(const side of [-1,1])box(roof,0xffda8c,side*2.35,.13,0,.106,.23,2.49)
    box(roof,0xffdf99,0,.027,s*1.16,4.84,.086,.12)
    for(const t of [-1,1]){
-     box(g,navy,1.16*s,1.59,1.48*t,.91,1,.12)
-     box(g,0x429aaa,1.16*s,1.59,1.52*t,.76,.81,.07)
-     box(g,white,1.16*s,1.59,1.56*t,.06,.87,.06)
-     box(g,white,1.16*s,1.59,1.56*t,.78,.06,.06)
-     box(g,col,1.16*s,1.08,1.56*t,1,.11,.31)
+     box(t>0?front:back,navy,1.16*s,1.59,1.48*t,.91,1,.12)
+     box(t>0?front:back,0x429aaa,1.16*s,1.59,1.52*t,.76,.81,.07)
+     box(t>0?front:back,white,1.16*s,1.59,1.56*t,.06,.87,.06)
+     box(t>0?front:back,white,1.16*s,1.59,1.56*t,.78,.06,.06)
+     box(t>0?front:back,col,1.16*s,1.08,1.56*t,1,.11,.31)
    }
  }
  // Painted shutters, planter boxes and signal pennants under the eaves.
  for(const side of [-1,1]){
    for(const a of [-1,1]){
-     box(g,col,1.16*side+.565*a,1.59,1.53,.21,.97,.09)
-     for(let k=0;k<6;k++)box(g,0xffd480,1.16*side+.565*a,1.25+k*.137,1.58,.18,.024,.039)
+     box(front,col,1.16*side+.565*a,1.59,1.53,.21,.97,.09)
+     for(let k=0;k<6;k++)box(front,0xffd480,1.16*side+.565*a,1.25+k*.137,1.58,.18,.024,.039)
    }
-   box(g,wood,1.16*side,1.01,1.68,1.04,.23,.26)
+   box(front,wood,1.16*side,1.01,1.68,1.04,.23,.26)
    for(let j=0;j<8;j++){
      const u=1.16*side-.46+j*.13
-     blob(g,0x17866b,u,1.18,1.73,.14,.12,.14)
-     blob(g,j%2?0xff425b:0xffbd30,u,1.26+.066*sin(j*4),1.81,.07,.07,.07)
+     blob(front,0x17866b,u,1.18,1.73,.14,.12,.14)
+     blob(front,j%2?0xff425b:0xffbd30,u,1.26+.066*sin(j*4),1.81,.07,.07,.07)
    }
-   box(g,wood,side*1.92,1.33,1.89,.12,2.33,.12)
+   box(front,wood,side*1.92,1.33,1.89,.12,2.33,.12)
  }
  for(let i=0;i<13;i++){
-   const u=(i-6)*.29,y=2.21+.08*u*u
-   rod(g,navy,new V(u-.16,y-.024*u,1.94),new V(u+.16,y+.024*u,1.94),.017)
+   const u=(i-6)*.29,y=2.58+.08*u*u
+   rod(front,navy,new V(u-.16,y-.024*u,1.94),new V(u+.16,y+.024*u,1.94),.017)
    const color=[0xffcf33,0x19bbc0,0xff5960,0xffefb4][i%4]
-   for(let k=0;k<4;k++)box(g,color,u,y-.05-.068*k,1.94,.229-k*.054,.073,.023)
+   for(let k=0;k<4;k++)box(front,color,u,y-.05-.068*k,1.94,.229-k*.054,.073,.023)
  }
- box(g,navy,0,1.37,1.51,1.03,1.9,.13)
- box(g,col,0,1.34,1.59,.84,1.78,.09);ball(g,0xffbf39,.28,1.25,1.68,.06,.06,.06)
  for(let i=0;i<3;i++)box(g,wood,0,.38-i*.15,1.7+i*.24,1.36,.18,.38)
 }
 house(-6,-5,.62,0xe53e43);house(8,-1,-1.15,0x147a91);house(-5,4,2.3,0xda5024)
@@ -212,10 +213,10 @@ for(let i=0;i<18;i++){
 }
 for(let i=0;i<2300;i++){
  const x=rnd()*32-16,z=rnd()*32-20,y=height(x,z)
- if(y<-.72||z>10.9||abs(x-path(z))<1.46||abs(z+5+.13*x)<1.07&&x<1)continue
+ if(homes.near(x,z)||y<-.72||z>10.9||abs(x-path(z))<1.46||abs(z+5+.13*x)<1.07&&x<1)continue
  if(i%11===0){
    const r=.21+rnd()*.63
-   blob(world,pick([0x17886c,0x117165,0x5aaa49]),x,y,z,r,r*.75,r*.87)
+   blob(world,pick([0x17886c,0x117165,0x5aaa49]),x,y-.08,z,r*.56,r*.42,r*.7)
  }else if(i%4===0){
    const c=pick([0xffab0c,0xff5d30,0xfff6d8,0xff6291])
    for(let j=-1;j<2;j++){
@@ -238,8 +239,9 @@ for(let i=0;i<230;i++){
 beach({world,group,box,tube,rod,blob,ball,palm,height,obstacles,reefs,rnd})
 const sea=ocean(reefs)
 scene.add(sea)
-gardens({world,group,blob,box,rod,height,path})
+gardens({world,group,blob,box,rod,height,path,homes})
 const wind=breeze(scene)
+const bushes=shrubs({scene,height,path,homes,obstacles,light,audio})
 // Bake static geometry into spatial batches with vertex colours.
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 world.updateMatrixWorld()
@@ -247,7 +249,10 @@ const chunks=new Map()
 world.traverse(m=>{
  if(!m.isMesh)return
  const g=m.geometry.clone().applyMatrix4(m.matrixWorld),p=new V().setFromMatrixPosition(m.matrixWorld)
- const k=Math.floor(p.x/10)+','+Math.floor(p.z/10)+','+!!g.index
+ let parent=m.parent
+ while(parent&&!parent.userData.layer)parent=parent.parent
+ const layer=parent?.userData.layer||0
+ const k=layer+','+Math.floor(p.x/10)+','+Math.floor(p.z/10)+','+!!g.index
  const cs=new Float32Array(g.attributes.position.count*3)
  for(let i=0;i<cs.length;i+=3)m.material.color.toArray(cs,i)
  if(!g.attributes.color)g.setAttribute('color',new T.BufferAttribute(cs,3))
@@ -258,11 +263,12 @@ world.traverse(m=>{
 })
 world.clear()
 const mat=light.apply(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),true)
-for(const arr of chunks.values()){
+for(const [key,arr] of chunks){
  const m=new T.Mesh(mergeGeometries(arr),mat);m.customDepthMaterial=light.depth;world.add(m);m.castShadow=m.receiveShadow=true
+ homes.parts.get(parseInt(key))?.push(m)
 }
 chunks.clear()
-const suns=[[path(-4),-4],[-3.4,-5],[path(-10),-10],[4.5,-11.6],[path(6),6]].map(([x,z])=>{
+const suns=[[path(-4),-4],[-2.65,-5],[path(-10),-10],[4.5,-11.6],[path(6),6]].map(([x,z])=>{
  const g=group(scene,x,height(x,z)+.88,z)
  tube(g,0xff9a0b,0,0,0,.244,.244,.091,12).rotation.x=PI/2
  for(let i=0;i<8;i++)box(g,0xffc218,.31*cos(i*PI/4),.31*sin(i*PI/4),0,.1,.049,.05).rotation.z=i*PI/4
@@ -270,7 +276,7 @@ const suns=[[path(-4),-4],[-3.4,-5],[path(-10),-10],[4.5,-11.6],[path(6),6]].map
  return g
 })
 const $=s=>document.querySelector(s),keys={},stick=$('#stick'),vel=new V()
-let followY=0,yaw=0,tilt=-.034,dist=6.6,fly=false,mode=1,vY=0,jump=false,jx=0,jz=0,phase=0,time=0
+let roomZoom=0,followY=0,yaw=0,tilt=-.034,dist=6.6,fly=false,mode=1,vY=0,jump=false,jx=0,jz=0,phase=0,time=0
 const clamp=(v,a,b)=>min(b,max(a,v))
 function setSpan(n){
  span=clamp(n,7,18)
@@ -287,7 +293,7 @@ let paused=false,finished=false,firing=false,queued=false
 const cursor=new T.Vector2()
 let touch=matchMedia('(pointer:coarse)').matches
 addEventListener('pointerdown',e=>{touch=e.pointerType==='touch';if(touch)cursor.manual=false},true)
-const fight=battle({audio,scene,group,ball,box,tube,rod,blob,arms,dog,head,height,obstacles,sea,done:()=>pause('Кнопик устал')})
+const fight=battle({audio,scene,group,ball,box,tube,rod,blob,arms,dog,head,height:homes.floor,obstacles,sea,bushes,done:()=>pause('Кнопик устал')})
 const wheel=selector(drag,fight.equip)
 dog.traverse(part=>part.layers.enable(1))
 let peaceful=false,walked=0
@@ -495,7 +501,8 @@ function frame(){
  }
  const rad=hypot(pos.x,pos.z-3)
  if(rad>31.5){pos.x*=31.5/rad;pos.z=(pos.z-3)*31.5/rad+3}
- const bottom=height(pos.x,pos.z),water=surface(pos.x,pos.z,time,bottom)
+ const room=homes.visit(pos,dt,high?heading:yaw)
+ const bottom=homes.floor(pos.x,pos.z),water=surface(pos.x,pos.z,time,bottom)
  const grounded=vY===0&&!jump
  if(jump&&!fly&&!rolling&&!swim&&vY===0)vY=5.8
  jump=false
@@ -559,28 +566,34 @@ function frame(){
    s.rotation.y=time*2;s.position.y=height(s.position.x,s.position.z)+.91+.13*sin(time*3+s.position.x)
    if(!fly&&s.position.distanceTo(pos)<1.32){s.visible=false;fight.heal();ui()}
  }
- const orbit=fly?tilt:max(-.08,tilt)
+ roomZoom+=(Number(!!room)-roomZoom)*(1-Math.exp(-dt*6))
+ const zoom=1+.56*roomZoom
+ if(abs(overhead.zoom-zoom)>.0001){overhead.zoom=zoom;overhead.updateProjectionMatrix()}
+ const orbit=fly?tilt:max(-.08,tilt)+roomZoom*max(0,.52-tilt)
  const back=new V(sin(yaw)*cos(orbit),sin(orbit),cos(yaw)*cos(orbit))
  if(high){
    followY+=(max(bottom,-2.16)-followY)*(1-Math.exp(-dt*12))
    const target=new V(pos.x,followY+1.04,pos.z)
-   const offset=new V(sin(heading)*cos(elevation),sin(elevation),cos(heading)*cos(elevation))
+   const pitch=elevation+.342*roomZoom
+   const offset=new V(sin(heading)*cos(pitch),sin(pitch),cos(heading)*cos(pitch))
    camera.position.copy(target).addScaledVector(offset,32)
    camera.lookAt(target)
  }else if(!fly){
    followY+=(floor+(pos.y-floor)*.38-followY)*(1-Math.exp(-dt*12))
    const target=new V(pos.x,followY+min(1.47,.85+dist*.1),pos.z)
-   let limit=dist
-   for(const [a,b,r,h] of obstacles){
+   let limit=dist+(min(4.5,dist)-dist)*roomZoom
+   for(const [a,b,r,h,houseId] of obstacles){
+     if(room&&room.base.id===houseId)continue
      const u=(a-pos.x)*sin(yaw)+(b-pos.z)*cos(yaw),v=(a-pos.x)*cos(yaw)-(b-pos.z)*sin(yaw)
      if(u>0&&abs(v)<r&&target.y+u*Math.tan(orbit)<height(a,b)+h)limit=min(limit,max(2.05,(u-sqrt(r*r-v*v)-.18)/cos(orbit)))
    }
    camera.position.copy(target).addScaledVector(back,limit)
    camera.position.y=max(camera.position.y,-.54,height(camera.position.x,camera.position.z)+.25)
    // Pitch above the horizon without putting the camera underground.
-   target.y+=limit*Math.tan(orbit-tilt)
+   target.y+=limit*Math.tan(max(-.08,tilt)-tilt)*(1-roomZoom)
    camera.lookAt(target)
  }else camera.lookAt(camera.position.clone().sub(back))
+ bushes.update(dt,time,pos,vel,rolling)
  light.clock.value=time;light.paws.value.copy(pos);wind(time);sky.position.copy(camera.position);sea.material.uniforms.t.value=time
  camera.updateMatrixWorld()
  camera.waterline=wet?water+.05:-100

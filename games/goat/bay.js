@@ -37,7 +37,7 @@ export function paintIsland(height,path){
  return tex
 }
 
-export function gardens({world,group,blob,box,rod,height,path}){
+export function gardens({world,group,blob,box,rod,height,path,homes}){
  const rand=randomStream(92)
  const pick=a=>a[Math.floor(rand()*a.length)]
  // Split-leaf rosettes with alternating facets and sprays of blossoms.
@@ -63,7 +63,7 @@ export function gardens({world,group,blob,box,rod,height,path}){
  }
  for(let i=0;i<530;i++){
    const x=rand()*29-14.5,z=rand()*29-18.5
-   if(z>11||height(x,z)<-.68||abs(x-path(z))<1.38||abs(z+5+.13*x)<1.28&&x<1)continue
+   if(homes.near(x,z,.31)||z>11||height(x,z)<-.68||abs(x-path(z))<1.38||abs(z+5+.13*x)<1.28&&x<1)continue
    const s=.24+rand()**2*.69
    rosette(x,z,s)
    if(i%3)continue

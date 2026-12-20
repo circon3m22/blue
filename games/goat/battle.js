@@ -250,6 +250,7 @@ export function battle(tools){
    }
  }
  function explode(p){
+   tools.bushes.impulse(p,15)
    play('boom',p,.96,.96);const water=seaY(p),wet=groundY(p)<water&&p.y<water+.8
    if(wet){
      play('splash',p,.9);spray(p,water,67);tools.sea.wake(p,2.4);p.y=water
