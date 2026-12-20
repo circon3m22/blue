@@ -11,7 +11,10 @@ const renderer=new T.WebGLRenderer({antialias:true}),canvas=renderer.domElement
 document.body.append(canvas)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.06,160),filter=makeFilter(renderer,camera)
+const scene=new T.Scene(),perspective=new T.PerspectiveCamera(48,1,.06,160),filter=makeFilter(renderer)
+const overhead=new T.OrthographicCamera(-1,1,1,-1,.06,160),heading=PI/5,elevation=.715
+let camera=overhead,fixed=true,span=9.7
+try{fixed=localStorage.getItem('goat-view')!=='orbit'}catch{}
 scene.background=new T.Color(0xffe6bb)
 scene.fog=new T.FogExp2(0xffdeac,.018)
 scene.add(new T.HemisphereLight(0xfff3eb,0xb5b6e6,1.66))
@@ -99,7 +102,7 @@ const sea=new T.Mesh(new T.PlaneGeometry(240,240,200,200).rotateX(-PI/2),new T.S
  float d=length(p.xz+vec2(0.,4.)),w=sin(p.z*5.+t*2.+sin(p.x*2.+t))+.52*sin(p.z*11.+p.x*1.2-t);
  vec3 c=mix(vec3(.09,.86,.68),vec3(.012,.28,.54),smoothstep(15.,29.,d));
  if(w>1.36||abs(d-17.5+sin(p.x+t)*.46)<.28)c=vec3(.79,1.,.96);
- c=mix(c,vec3(1.,.81,.59),smoothstep(23.,99.,distance(cameraPosition,p)));
+ c=mix(c,vec3(1.,.81,.59),smoothstep(23.,99.,isOrthographic?d:distance(cameraPosition,p)));
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`}))
@@ -222,6 +225,20 @@ world.traverse(m=>{
 })
 world.clear()
 const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+// Cut away only foreground scenery projecting over the player's silhouette.
+const reveal={value:0}
+mat.onBeforeCompile=shader=>{
+ shader.uniforms.reveal=reveal
+ shader.fragmentShader='uniform float reveal;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+   #include <clipping_planes_fragment>
+   if(reveal>0.0 && vViewPosition.z<reveal-.48){
+     float r=length(vViewPosition.xy-vec2(0.,-.12));
+     float fade=smoothstep(.88,1.66,r);
+     float mask=mod(floor(gl_FragCoord.x)+2.*floor(gl_FragCoord.y),4.);
+     if(fade*4. < mask+.5)discard;
+   }
+ `)
+}
 for(const arr of chunks.values()){
  const m=new T.Mesh(mergeGeometries(arr),mat);world.add(m);m.castShadow=m.receiveShadow=true
 }
@@ -236,17 +253,28 @@ const suns=[[path(-4),-4],[-3.4,-5],[path(-10),-10],[4.5,-11.6],[path(6),6]].map
 const $=s=>document.querySelector(s),keys={},stick=$('#stick'),vel=new V()
 let followY=0,yaw=0,tilt=-.034,dist=6.6,fly=false,mode=1,vY=0,jump=false,jx=0,jz=0,phase=0,time=0
 const clamp=(v,a,b)=>min(b,max(a,v))
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)}
+function setSpan(n){
+ span=clamp(n,7,18)
+ const aspect=innerWidth/innerHeight,h=span*.5*max(1,.75/aspect)
+ Object.assign(overhead,{aspect,left:-h*aspect,right:h*aspect,top:h,bottom:-h})
+ overhead.updateProjectionMatrix()
+}
+function resize(){
+ perspective.aspect=innerWidth/innerHeight;perspective.updateProjectionMatrix()
+ setSpan(span);renderer.setSize(innerWidth,innerHeight,false)
+}
 resize();addEventListener('resize',resize)
 let paused=false,finished=false,firing=false,queued=false
 const cursor=new T.Vector2()
-const fight=battle({scene,group,ball,box,tube,rod,blob,arms,dog,camera,height,obstacles,done:win=>pause(win?'Бухта спасена!':'Кнопик устал')})
+const fight=battle({scene,group,ball,box,tube,rod,blob,arms,dog,height,obstacles,done:win=>pause(win?'Бухта спасена!':'Кнопик устал')})
 function ui(){
  $('#fx').textContent='Графика · '+['3D','Пиксели','Крупные пиксели'][mode]
+ $('#view').classList.toggle('on',fixed&&!fly)
+ $('#view').setAttribute('aria-pressed',String(fixed&&!fly))
  $('#cam').classList.toggle('on',fly)
  document.body.classList.toggle('flying',fly)
  $('#fast').innerHTML=icon(fly?'jump':'run');$('#fast').style.transform=fly?'rotate(180deg)':''
- $('#keys div').textContent=fly?'WASD  полёт   ·   Q / E  высота   ·   Мышь  обзор   ·   F  вернуться':'WASD  идти   ·   Shift  бег   ·   Пробел  прыжок   ·   ЛКМ  огонь   ·   G  граната   ·   ПКМ  обзор'
+ $('#keys div').textContent=fly?'WASD  полёт   ·   Q / E  высота   ·   Мышь  обзор   ·   F  вернуться':'WASD  идти   ·   Shift  бег   ·   Пробел  прыжок   ·   ЛКМ  огонь   ·   G  граната   ·   C  камера'+(fixed?'':'   ·   ПКМ  обзор')
  const n=suns.filter(s=>!s.visible).length;$('#count').textContent=n+' / 5'
 }
 function stop(){
@@ -270,8 +298,22 @@ $('#pause').onclick=()=>pause()
 $('#resume').onclick=resume
 $('#audio').onclick=()=>$('#audio').innerHTML=icon(fight.mute()?'sound':'mute')
 $('#home').onclick=reset
-$('#cam').onclick=()=>{stop();fly=!fly;cursor.manual=false;tilt=clamp(tilt,-.08,1.2);ui()}
-$('#fx').onclick=()=>{mode=(mode+1)%3;ui();if(paused)filter(scene,mode)}
+$('#cam').onclick=()=>{
+ stop()
+ if(!fly&&fixed){
+   perspective.position.copy(overhead.position)
+   yaw=heading;tilt=elevation
+ }
+ fly=!fly;cursor.manual=false
+ if(!fly)tilt=clamp(tilt,-.08,1.2)
+ ui()
+}
+$('#view').onclick=()=>{
+ stop();fixed=fly||!fixed;fly=false;cursor.manual=false
+ try{localStorage.setItem('goat-view',fixed?'fixed':'orbit')}catch{}
+ ui()
+}
+$('#fx').onclick=()=>{mode=(mode+1)%3;ui();if(paused)filter(scene,mode,camera)}
 onkeydown=e=>{
  if(e.code==='Space')e.preventDefault()
  if(e.repeat)return
@@ -279,6 +321,7 @@ onkeydown=e=>{
  if(paused)return
  keys[e.code]=1
  if(e.code==='Space')jump=true
+ if(e.code==='KeyC')$('#view').click()
  if(e.code==='KeyF')$('#cam').click()
  if(e.code==='KeyP')$('#fx').click()
  if(e.code==='KeyG'&&!fly)fight.start()
@@ -301,7 +344,7 @@ drag(canvas,e=>{
  if(rotating){cursor.manual=false;sx=e.clientX;sy=e.clientY}
  else if(e.button===0){aim(e);firing=queued=true}
 },e=>{
- if(!rotating||pinch){sx=e.clientX;sy=e.clientY;return}
+ if((fixed&&!fly)||!rotating||pinch){sx=e.clientX;sy=e.clientY;return}
  yaw-=(e.clientX-sx)*.007;tilt=clamp(tilt+(e.clientY-sy)*.006,fly?-1.48:-.65,1.48);sx=e.clientX;sy=e.clientY
 },()=>{rotating=firing=false})
 drag($('#fire'),()=>{cursor.manual=false;firing=queued=true},()=>{},()=>firing=false)
@@ -310,12 +353,12 @@ let pinch=0
 canvas.addEventListener('touchmove',e=>{
  if(e.targetTouches.length===2){
    const [a,b]=e.targetTouches,d=hypot(a.clientX-b.clientX,a.clientY-b.clientY)
-   if(pinch)dist=clamp(dist*pinch/d,2.2,13)
+   if(pinch&&d>0){if(fixed&&!fly)setSpan(span*pinch/d);else dist=clamp(dist*pinch/d,2.2,13)}
    pinch=d
  }
 })
 canvas.addEventListener('touchend',()=>{pinch=0})
-canvas.onwheel=e=>{dist=clamp(dist+e.deltaY*.005,2.2,13)}
+canvas.onwheel=e=>{if(fixed&&!fly)setSpan(span+e.deltaY*.008);else dist=clamp(dist+e.deltaY*.005,2.2,13)}
 function joy(e){
  const r=$('#pad').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,k=max(35,hypot(x,y))
  jx=x/k;jz=y/k;stick.style.transform='translate('+jx*35+'px,'+jz*35+'px)'
@@ -326,9 +369,12 @@ const clock=new T.Clock()
 function frame(){
  const dt=min(.05,clock.getDelta());if(paused){requestAnimationFrame(frame);return}
  time+=dt
+ const high=fixed&&!fly
+ camera=high?overhead:perspective
+ scene.fog.density=high?.0045:.018
  const x=jx+(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0)
  const z=jz+(keys.KeyS||keys.ArrowDown||0)-(keys.KeyW||keys.ArrowUp||0)
- const dir=new V(x,0,z).applyAxisAngle(new V(0,1,0),yaw).divideScalar(max(1,hypot(x,z)))
+ const dir=new V(x,0,z).applyAxisAngle(new V(0,1,0),high?heading:yaw).divideScalar(max(1,hypot(x,z)))
  const pos=dog.position
  if(fly){
    camera.position.addScaledVector(dir,dt*(keys.ShiftLeft?12:5))
@@ -374,7 +420,15 @@ function frame(){
  }
  const orbit=fly?tilt:max(-.08,tilt)
  const back=new V(sin(yaw)*cos(orbit),sin(orbit),cos(yaw)*cos(orbit))
- if(!fly){
+ reveal.value=0
+ if(high){
+   followY+=(floor-followY)*(1-Math.exp(-dt*12))
+   const target=new V(pos.x,followY+1.04,pos.z)
+   const offset=new V(sin(heading)*cos(elevation),sin(elevation),cos(heading)*cos(elevation))
+   camera.position.copy(target).addScaledVector(offset,24)
+   camera.lookAt(target)
+   reveal.value=24-(pos.y-followY)*sin(elevation)
+ }else if(!fly){
    followY+=(floor+(pos.y-floor)*.38-followY)*(1-Math.exp(-dt*12))
    const target=new V(pos.x,followY+min(1.47,.85+dist*.1),pos.z)
    let limit=dist
@@ -390,7 +444,7 @@ function frame(){
  }else camera.lookAt(camera.position.clone().sub(back))
  sky.position.copy(camera.position);sea.material.uniforms.t.value=time
  camera.updateMatrixWorld()
- fight.step(dt,{fly,cursor,fire:firing||queued,moving:speed>.1||jump||vY!==0});queued=false
- filter(scene,mode);requestAnimationFrame(frame)
+ fight.step(dt,{camera,fly,cursor,fire:firing||queued,moving:speed>.1||jump||vY!==0});queued=false
+ filter(scene,mode,camera);requestAnimationFrame(frame)
 }
 frame()

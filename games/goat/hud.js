@@ -1,6 +1,7 @@
 // Pixel artwork from KNOPIK SNOW
 // Grid drawings for the HUD. All icons have the same weight at 24px.
 const icons={
+  cube:'M5 0h2v1h2v1h2v1h1v6h-2v1H8v1H7v1H5v-1H4v-1H2V9H0V3h1V2h2V1h2zM5 2H4v1H3v1h2v1h2V4h2V3H8V2zM2 5v3h2v1h1V6H4V5zM10 5H8v1H7v3h1V8h2z',
   run:'M0 1h2v1h1v1h1v1h1v1h1v2H5v1H4v1H3v1H2v1H0V9h1V8h1V7h1V5H2V4H1V3H0zM6 1h2v1h1v1h1v1h1v1h1v2h-1v1h-1v1H9v1H8v1H6V9h1V8h1V7h1V5H8V4H7V3H6z',
   map:'M0 2h2V1h2v1h2v1h2V2h2V1h2v9h-2v1H8v-1H6V9H4v1H2v1H0zM1 3v6h1V8h1V3zM5 4v4h2V4zM9 4v5h1V8h1V3h-1v1z',
   pause:'M2 1h3v10H2zM7 1h3v10H7z',

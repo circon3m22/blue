@@ -3,7 +3,7 @@ import {models} from './actors.js'
 const V=T.Vector3,{sin,cos,hypot,min,max,PI}=Math
 const $=s=>document.querySelector(s)
 export function battle(tools){
- const {scene,group,box,tube,ball,blob,arms,dog,camera,height,obstacles,done}=tools
+ const {scene,group,box,tube,ball,blob,arms,dog,height,obstacles,done}=tools
  const {sahur,skebob}=models(tools)
  const player=dog.position,actors=[],effects=[],bombs=[],groundY=p=>height(p.x,p.z)
  let health,immune,shot,throwTime,focus,active,elapsed,charging,charge,release,lastDive,aimTime
@@ -93,17 +93,17 @@ export function battle(tools){
    }
    return fraction
  }
- function choose(cursor){
+ function choose(cursor,camera){
    let best=Infinity,chosen=null
    for(const a of actors){
      if(a.hp<=0)continue
      const p=center(a),q=p.clone().project(camera),d=p.distanceTo(player)
      if(!cursor.manual&&d>10)continue
-     if(q.z>1||q.z<0||Math.abs(q.x)>1||Math.abs(q.y)>1||d>23)continue
+     if(q.z>1||q.z< -1||Math.abs(q.x)>1||Math.abs(q.y)>1||d>23)continue
      const screen=hypot((q.x-cursor.x)*camera.aspect,q.y-cursor.y)
-     if(cursor.manual&&screen>max(.17,1.35/d))continue
+     if(cursor.manual&&screen>(camera.isOrthographicCamera?.85/camera.top:max(.17,1.35/d)))continue
      const score=cursor.manual?screen:d+screen*2-(a.state==='dive'?5:0)
-     if(score<best&&trace(player.clone().add(new V(0,.82,0)),p)===1&&trace(camera.position,p)===1){chosen=a;best=score}
+     if(score<best&&trace(player.clone().add(new V(0,.82,0)),p)===1&&(camera.isOrthographicCamera||trace(camera.position,p)===1)){chosen=a;best=score}
    }
    return chosen
  }
@@ -208,7 +208,7 @@ export function battle(tools){
    a.pose(elapsed*11+a.offset,a.state==='dive')
  }
  function step(dt,input){
-   const {cursor,fire,fly,moving}=input
+   const {camera,cursor,fire,fly,moving}=input
    const ret=$('#ret')
    if(fly){ret.hidden=true;flash.visible=false;dots.forEach(m=>m.visible=false);return}
    if(moving||fire||charging||release)active=true
@@ -222,9 +222,20 @@ export function battle(tools){
      if(a.air)birdAI(a,dt)
      else groundAI(a,i,dt,hypot(player.x-a.p.x,player.z-a.p.z))
    })
-   focus=choose(cursor)
+   focus=choose(cursor,camera)
    const ray=new T.Raycaster();ray.setFromCamera(cursor,camera)
-   const point=focus?center(focus):ray.ray.at(17,new V())
+   let point=focus?center(focus):ray.ray.at(17,new V())
+   if(!focus&&camera.isOrthographicCamera){
+     if(cursor.manual){
+       // Intersect the cursor ray with the sloping island, even when zoomed.
+       const offset=charging||release?0:.88
+       let y=player.y+offset
+       for(let i=0;i<5;i++){
+         ray.ray.at((y-ray.ray.origin.y)/ray.ray.direction.y,point)
+         y=groundY(point)+offset
+       }
+     }else point=player.clone().add(new V(8*sin(dog.rotation.y),.85,8*cos(dog.rotation.y)))
+   }
    ret.hidden=!focus&&!cursor.manual
    if(!ret.hidden){
      const q=point.clone().project(camera)
