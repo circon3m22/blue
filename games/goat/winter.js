@@ -22,11 +22,11 @@ function weather(scene,e){
  const day=new T.Color(0xb3ddfd),night=new T.Color(0x49648b),warm=new T.Color(0xffdfa8),cool=new T.Color(0xb1ccfd)
  const geo=new T.BufferGeometry(),pts=new T.BufferAttribute(new Float32Array(3600*3),3)
  geo.setAttribute('position',pts)
- const flakes=new T.Points(geo,new T.PointsMaterial({color:0xffffff,size:.158,opacity:.81,transparent:true,depthWrite:false,fog:false}))
+ const flakes=new T.Points(geo,new T.PointsMaterial({color:0xffffff,size:.12,opacity:.81,transparent:true,depthWrite:false,fog:false}))
  scene.add(flakes);flakes.frustumCulled=false
  const wrap=(v,m)=>v-m*Math.floor(v/m)
  let wind=0
- return (focus,distance,dt)=>{
+ return (focus,distance,dt,camera)=>{
    const {darkness,storm,whiteout}=e.storyWeather,t=e.time
    const force=min(1,storm+.25*e.windSurge+(e.slopeWind?.strength||0)*.35)
    scene.background.copy(day).lerp(night,darkness)
@@ -40,13 +40,20 @@ function weather(scene,e){
    wind+=dt*(.44+force*6.8+e.windSurge*2.7)
    const n=Math.floor(214+3040*force)
    flakes.visible=!e.inside
+   // Clip in view space before upload. A flake just in front of the near
+   // plane would otherwise cover the player under perspective projection.
+   const m=camera.matrixWorldInverse.elements
+   let visible=0
    for(let i=0;i<n&&!e.inside;i++){
      const x=wrap(i*9.1133+wind*(1+sin(i)*.27)+sin(t+i)-focus.x,28)-14
      const z=wrap(i*34.27+sin(t*.72+i)*1.6-focus.z,28)-14
      const y=wrap(i*11.762-t*(1.71+sin(i*.139))+.31*cos(i+t)-focus.y,14)-3
-     pts.setXYZ(i,focus.x+x,focus.y+y,focus.z+z)
+     const X=focus.x+x,Y=focus.y+y,Z=focus.z+z
+     const depth=-(m[2]*X+m[6]*Y+m[10]*Z+m[14])
+     if(depth<4.2||depth>scene.fog.far)continue
+     pts.setXYZ(visible++,X,Y,Z)
    }
-   pts.needsUpdate=true;geo.setDrawRange(0,n)
+   pts.needsUpdate=true;geo.setDrawRange(0,visible)
  }
 }
 export function start(island){
@@ -105,7 +112,7 @@ export function start(island){
    camera.position.copy(focus).addScaledVector(offset,distance)
    camera.position.x+=(e.riverRun?.cameraShock||0)*.019
    camera.lookAt(focus);camera.updateMatrixWorld()
-   climate(focus,distance,dt)
+   climate(focus,distance,dt,camera)
    land(camera,focus);ice(focus);house();wildlife(dog.position)
    audio.tick(dt,dog.position,camera,{storm:e.storyWeather.storm,inside,river:e.riverRun?.waterPresence(e.player.x,e.player.y)||0,speed})
    controls.update()
