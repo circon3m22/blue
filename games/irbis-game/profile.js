@@ -8,8 +8,8 @@ window.createIrbisProfile = () => {
   const rewardCaps={base:4,lite:1,hard:15};
   const defaults={music:100,effects:100,transitions:true,refraction:true,proclick:true};
   const clamp=value=>Math.max(0,Math.min(100,Math.round(value)));
-  const read=(key)=>{
-    try {return (window.BLUE_GAME_STORAGE??window.localStorage).getItem(key);} catch {return null;}
+  const read=(key,fallback=null)=>{
+    try {return (window.BLUE_GAME_STORAGE??window.localStorage).getItem(key);} catch {return fallback;}
   };
   const write=(key,value)=>{
     try {(window.BLUE_GAME_STORAGE??window.localStorage).setItem(key,value);return true;} catch {return false;}
@@ -76,7 +76,22 @@ window.createIrbisProfile = () => {
   const params=()=>new URLSearchParams(window.location?.hash.slice(1)??"");
   const fromUrl=Number(params().get("level"));
   let unlocked=validLevel(fromUrl)?fromUrl:1;
-  let settings=parseSettings(read(settingsKey));
+  const settingsUnavailable=Symbol();
+  let storedSettings=read(settingsKey,settingsUnavailable);
+  let settings=parseSettings(storedSettings===settingsUnavailable?null:storedSettings);
+  function refreshSettings(key=null) {
+    // The launcher stores preferences in the current account's game namespace.
+    const account=window.BLUE_PLATFORM_ACCOUNT;
+    const persistedKey=account?`blue:save:${account}:irbis-game:${settingsKey}`:settingsKey;
+    if(key!==null && key!==persistedKey)return false;
+    const raw=read(settingsKey,settingsUnavailable);
+    if(raw===settingsUnavailable || raw===storedSettings)return false;
+    storedSettings=raw;
+    const next=parseSettings(raw);
+    if(!Object.keys(defaults).some(name=>next[name]!==settings[name]))return false;
+    settings=next;
+    return true;
+  }
   function refresh() {
     for(let n=25;n>unlocked;n--){
       if(read(progressKey+n)==="1"){
@@ -126,9 +141,13 @@ window.createIrbisProfile = () => {
     completed:()=>read(progressKey+"complete")==="1",
     coinBalance,earnCoins,
     settings:()=>settings,
+    refreshSettings,
     update(name,value){
+      // A storage event can arrive after this gesture: merge on the latest saved settings.
+      refreshSettings();
       settings=parseSettings(JSON.stringify({...settings,[name]:value}));
-      write(settingsKey,JSON.stringify(settings));
+      const raw=JSON.stringify(settings);
+      if(write(settingsKey,raw))storedSettings=raw;
       return settings;
     }
   };

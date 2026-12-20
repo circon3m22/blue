@@ -796,7 +796,16 @@
     shell.setMode(mode);
     prepareMode();
   }
-  window.addEventListener("storage",()=>shell.update());
+  function syncSavedSettings(key=null){
+    if(!profile.refreshSettings(key))return;
+    shell.syncSettings();
+    refreshSettings();
+  }
+  window.addEventListener("storage",event=>{
+    syncSavedSettings(event.key);
+    shell.update();
+  });
+  window.addEventListener("pageshow",()=>syncSavedSettings());
   shell.setMode(mode);
   if(Object.hasOwn(editionSources,legacyMode))switchMode(legacyMode);
   else openHome(false);

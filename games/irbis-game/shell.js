@@ -99,27 +99,30 @@ window.createIrbisShell = (profile,actions) => {
       entry.panel.hidden=entry!==tab;
     }
   });
-  for(const [name,inputId,outputId] of [["music","music-volume","music-value"],["effects","effects-volume","effects-value"]]){
-    const input=byId(inputId);
-    const output=byId(outputId);
-    input.value=String(profile.settings()[name]);
-    output.textContent=input.value+"%";
-    input.addEventListener("input",()=>{
-      const value=Number(input.value);
-      output.textContent=value+"%";
-      profile.update(name,value);
-      actions.settingsChanged();
-    });
+  const volumes=[["music","music-volume","music-value"],["effects","effects-volume","effects-value"]]
+    .map(([name,input,output])=>({name,input:byId(input),output:byId(output)}));
+  const switches=[["transitions","transitions-setting"],["refraction","refraction-setting"],["proclick","proclick-setting"]]
+    .map(([name,input])=>({name,input:byId(input)}));
+  function syncSettings(){
+    const settings=profile.settings();
+    for(const {name,input,output} of volumes){
+      input.value=String(settings[name]);
+      output.textContent=input.value+"%";
+    }
+    for(const {name,input} of switches)input.checked=settings[name];
+    game.dataset.transitions=String(settings.transitions);
   }
-  for(const [name,inputId] of [["transitions","transitions-setting"],["refraction","refraction-setting"],["proclick","proclick-setting"]]){
-    const input=byId(inputId);
-    input.checked=profile.settings()[name];
-    input.addEventListener("change",()=>{
-      profile.update(name,input.checked);
-      game.dataset.transitions=String(profile.settings().transitions);
-      actions.settingsChanged();
-    });
-  }
+  syncSettings();
+  for(const {name,input} of volumes)input.addEventListener("input",()=>{
+    profile.update(name,Number(input.value));
+    syncSettings();
+    actions.settingsChanged();
+  });
+  for(const {name,input} of switches)input.addEventListener("change",()=>{
+    profile.update(name,input.checked);
+    syncSettings();
+    actions.settingsChanged();
+  });
   fullscreen.hidden=!document.fullscreenEnabled;
   const syncFullscreen=()=>{fullscreen.textContent=document.fullscreenElement?"Выйти из полного экрана":"Включить полный экран";};
   document.addEventListener("fullscreenchange",syncFullscreen);
@@ -134,5 +137,5 @@ window.createIrbisShell = (profile,actions) => {
       fullscreenStatus.hidden=false;
     }
   });
-  return {show,update,setMode,setLoadState,ending,rewardCoins,page:()=>page};
+  return {show,update,setMode,setLoadState,ending,rewardCoins,syncSettings,page:()=>page};
 };

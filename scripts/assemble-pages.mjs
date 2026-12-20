@@ -24,7 +24,7 @@ if (!goUsers.length) throw new Error('Missing Knopik GO access list');
 const games = {
   'knopik-tap': { exportDir: 'out' },
   'knopik-go': { exportDir: 'out' },
-  'irbis-game': { version: '3.1.5 BETA' },
+  'irbis-game': { version: '3.1.6 BETA' },
   ottisk: { version: '0.2.5' },
   'blue-game': { version: '0.1.4' },
 };
