@@ -32,6 +32,7 @@ function game(){
   const source=read("game.js").replace(/setup\(\);\s*$/,"");
   vm.runInContext(read("maps.js")+source,sandbox);
   return {screen,nodes,slots,run:expr=>vm.runInContext(expr,sandbox),
+    hit(target){doc.elementFromPoint=x=>x>0?target:null;},
     key(type,code,repeat=false){
       let prevented=false;
       listeners.get(type)({code,repeat,preventDefault:()=>{prevented=true;}});
@@ -326,4 +327,64 @@ test("dodge ignores a dragged-off, canceled or reset press and retains keyboard 
   assert.equal(run("world.dodgeCooldown"),0,"an old pointer cannot dodge after resume");
   dash.emit("click",{detail:0});
   assert.equal(run("world.dodgeCooldown"),.85,"keyboard and assistive activation keep the native button path");
+});
+
+test("an unlocked weapon switches on the second finger's release while steering",()=>{
+  const {run,nodes,slots,hit}=game();
+  run("saved={0:10,1:15,2:19,3:22,4:30};setup();loadLevel(6);let switches=0;const actualSelect=selectWeapon;selectWeapon=i=>{switches++;actualSelect(i)}");
+  const shotgun=slots[1], launcher=slots[2];
+  const touch={pointerType:"touch",isPrimary:false,pointerId:2,button:0,clientX:10,clientY:10};
+  nodes.get("stick").emit("pointerdown",{...touch,pointerId:1,isPrimary:true,clientX:700,clientY:384,preventDefault(){}});
+  hit(shotgun);
+  shotgun.emit("pointerdown",touch);
+  shotgun.emit("pointerup",{...touch,pointerId:3});
+  assert.equal(run("selected"),0,"another release cannot switch weapons");
+  shotgun.emit("pointerup",touch); // No click is dispatched for this finger.
+  assert.equal(run("selected"),1);
+  shotgun.onclick();
+  assert.equal(run("switches"),1,"if a browser sends a click too, do not process the same change twice");
+  assert.equal(run("stickPointer"),1,"the original direction remains held");
+  assert.ok(run("movement()[0]")>0);
+
+  hit(launcher);
+  launcher.emit("pointerdown",{...touch,pointerId:4});
+  assert.equal(run("selected"),1,"pressing alone must not switch weapons");
+  launcher.emit("pointerup",{...touch,pointerId:4});
+  assert.equal(run("selected"),2);
+  slots[0].onclick();
+  assert.equal(run("selected"),0,"ordinary mouse, keyboard or single tap still use click");
+});
+
+test("secondary weapon touches respect locked slots, drag-off, cancellation, and pause",()=>{
+  const {run,slots,hit}=game();
+  run("saved={0:10,1:15};setup();loadLevel(6)");
+  const shotgun=slots[1], launcher=slots[2];
+  const touch={pointerType:"touch",isPrimary:false,pointerId:2,button:0,clientX:10,clientY:10};
+  hit(launcher);
+  assert.equal(launcher.disabled,true);
+  launcher.emit("pointerdown",touch);
+  launcher.emit("pointerup",touch);
+  assert.equal(run("selected"),0,"locked weapons ignore a second touch");
+  hit(shotgun);
+  for(const changed of [{isPrimary:true},{button:2},{pointerType:"mouse"}]){
+    shotgun.emit("pointerdown",{...touch,...changed});
+    shotgun.emit("pointerup",{...touch,...changed});
+    assert.equal(run("selected"),0,"primary taps and mouse buttons use the native path");
+  }
+  shotgun.emit("pointerdown",touch);
+  shotgun.emit("pointerup",{...touch,clientX:-50});
+  assert.equal(run("selected"),0,"release outside the control cancels the press");
+  for(const type of ["pointercancel","lostpointercapture"]){
+    shotgun.emit("pointerdown",touch);
+    shotgun.emit(type,touch);
+    shotgun.emit("pointerup",touch);
+    assert.equal(run("selected"),0,type);
+  }
+  shotgun.emit("pointerdown",touch);
+  run("pause();action()");
+  shotgun.emit("pointerup",touch);
+  assert.equal(run("selected"),0,"an old pointer cannot select after resume");
+  shotgun.emit("pointerdown",touch);
+  shotgun.emit("pointerup",touch);
+  assert.equal(run("selected"),1,"a new press still works after resume");
 });

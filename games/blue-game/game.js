@@ -229,6 +229,7 @@ function noise(x,y) {
 let world, mode="menu", level=0, selected=0, action, frameTime=null, pendingFrame=null;
 let mouse=null, pointerHeld=false, sound=true, audio;
 let stickPointer=null, touchVector=null, firePointer=null, dodgePointer=null;
+let weaponPress=null;
 const keys=new Set();
 let saved={};
 try {
@@ -439,6 +440,7 @@ function resetInput() {
   pointerHeld=false;
   firePointer=null;
   dodgePointer=null;
+  weaponPress=null;
   resetStick();
 }
 function syncDialogInput() {
@@ -1174,9 +1176,28 @@ function setup(){
     if(sound)sfx("clear");
   }
   $("sound").onclick=$("pause-sound").onclick=toggleSound;
-  weaponButtons.forEach((b,i)=>b.onclick=()=>{
-    selectWeapon(i);
-    if(mode==="play")arena.focus();
+  weaponButtons.forEach((button,i)=>{
+    const choose=()=>{
+      if(selected!==i)selectWeapon(i);
+      if(mode==="play")arena.focus();
+    };
+    button.onclick=choose;
+    // Keep the native click for a single tap, mouse, and keyboard. A second
+    // finger can release over the button without producing a click.
+    button.addEventListener("pointerdown",e=>{
+      if(e.pointerType!=="touch"||e.isPrimary||e.button!==0||mode!=="play"||button.disabled||weaponPress)return;
+      weaponPress={id:e.pointerId,button};
+      button.setPointerCapture(e.pointerId);
+    });
+    const owns=e=>weaponPress?.button===button&&weaponPress.id===e.pointerId;
+    button.addEventListener("pointerup",e=>{
+      if(!owns(e))return;
+      weaponPress=null;
+      if(button.contains(document.elementFromPoint(e.clientX,e.clientY)))choose();
+    });
+    for(const event of ["pointercancel","lostpointercapture"]){
+      button.addEventListener(event,e=>{if(owns(e))weaponPress=null;});
+    }
   });
   function trackMouse(e){
     if(e.pointerType==="touch")return;
