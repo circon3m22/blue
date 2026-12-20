@@ -198,6 +198,34 @@ export function ocean(stones){
  material.transparent=true;material.blending=T.NoBlending
  sea.renderOrder=10
  u.impacts.value=impacts;u.rings.value=rings;u.reefs.value=reefField(stones)
+ // Reflector uses a perspective-only formula for its near clip plane.
+ // For a parallel view unproject the opposite corner of the actual frustum.
+ const mirror=new T.OrthographicCamera(),eye=new T.Vector3(),clip=new T.Plane()
+ const plane=new T.Vector4(),q=new T.Vector4()
+ function parallelReflection(renderer,scene,camera,target){
+   mirror.copy(camera)
+   mirror.position.y=2*sea.position.y-camera.position.y
+   camera.getWorldDirection(eye);eye.y*=-1
+   mirror.up.setFromMatrixColumn(camera.matrixWorld,1)
+   mirror.up.set(-mirror.up.x,mirror.up.y,-mirror.up.z)
+   mirror.lookAt(eye.add(mirror.position))
+   mirror.updateMatrixWorld()
+   const p=mirror.projectionMatrix
+   u.textureMatrix.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1)
+     .multiply(p).multiply(mirror.matrixWorldInverse).multiply(sea.matrixWorld)
+   clip.normal.set(0,1,0);clip.constant=-sea.position.y
+   clip.applyMatrix4(mirror.matrixWorldInverse)
+   plane.set(clip.normal.x,clip.normal.y,clip.normal.z,clip.constant)
+   q.set(Math.sign(plane.x),Math.sign(plane.y),1,1).applyMatrix4(mirror.projectionMatrixInverse.copy(p).invert())
+   plane.multiplyScalar(2/plane.dot(q))
+   p.elements[2]=plane.x;p.elements[6]=plane.y;p.elements[10]=plane.z;p.elements[14]=plane.w-1
+   mirror.projectionMatrixInverse.copy(p).invert()
+   const shadows=renderer.shadowMap.autoUpdate
+   sea.visible=false;renderer.shadowMap.autoUpdate=false
+   renderer.setRenderTarget(sea.getRenderTarget())
+   renderer.render(scene,mirror)
+   renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=shadows;sea.visible=true
+ }
  const reflect=sea.onBeforeRender
  sea.onBeforeRender=function(renderer,scene,camera){
    const target=renderer.getRenderTarget()
@@ -209,7 +237,8 @@ export function ocean(stones){
      u.frame.value.set(target.width,target.height)
    }
    renderer.copyFramebufferToTexture(u.seafloor.value)
-   reflect.call(this,renderer,scene,camera)
+   if(camera.isOrthographicCamera)parallelReflection(renderer,scene,camera,target)
+   else reflect.call(this,renderer,scene,camera)
  }
  let next=0,blast=0
  sea.blast=(p,t)=>impacts[blast++%impacts.length].set(p.x,p.z,t,.49)

@@ -11,6 +11,7 @@ import {hud,icon} from './hud.js'
 hud()
 import * as T from 'three'
 import {knopik} from './knopik.js'
+import {topCamera,frameTop,followSun} from './retro-camera.js'
 import {makeFilter} from './post.js'
 const {sin,cos,PI,abs,sqrt,hypot,max,min}=Math, tau=2*PI,V=T.Vector3
 let seed=557
@@ -20,19 +21,20 @@ document.body.append(canvas)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 const scene=new T.Scene(),perspective=new T.PerspectiveCamera(48,1,.06,160),filter=makeFilter(renderer)
-const overhead=new T.PerspectiveCamera(20,1,.06,160),heading=PI/5,elevation=.715
-overhead.fixedView=true
-let camera=overhead,fixed=true,span=9.7
+const overhead=topCamera(),heading=PI/5,elevation=.803
+let camera=overhead,fixed=true,span=9.1
 try{fixed=localStorage.getItem('goat-view')!=='orbit'}catch{}
 scene.background=new T.Color(0xffe6bb)
 scene.fog=new T.FogExp2(0xffbda2,.018)
 scene.add(new T.HemisphereLight(0xbde9ff,0xff99a1,1.62))
 const sun=new T.DirectionalLight(0xffde9d,2.94)
 sun.position.set(-21,22,6);sun.castShadow=true
-Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:78})
+Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:1,far:78})
 const shadowSize=matchMedia("(pointer:coarse)").matches?1024:2048
 sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.normalBias=.018;sun.shadow.bias=-.0002
-scene.add(sun)
+sun.shadow.camera.updateProjectionMatrix()
+const moveSun=followSun(sun,sun.position.clone())
+scene.add(sun,sun.target)
 function group(p,x=0,y=0,z=0){
  const g=new T.Group();p.add(g);g.position.set(x,y,z);return g
 }
@@ -283,8 +285,7 @@ const clamp=(v,a,b)=>min(b,max(a,v))
 function setSpan(n){
  span=clamp(n,7,18)
  const aspect=innerWidth/innerHeight,h=span*.5*max(1,.75/aspect)
- overhead.top=h;overhead.aspect=aspect;overhead.fov=360/PI*Math.atan(h/32)
- overhead.updateProjectionMatrix()
+ frameTop(overhead,2*h,aspect)
 }
 function resize(){
  perspective.aspect=innerWidth/innerHeight;perspective.updateProjectionMatrix()
@@ -365,7 +366,7 @@ $('#shore').onclick=()=>{
 $('#cam').onclick=()=>{
  stop()
  if(!fly&&fixed){
-   // Match the visible scale when switching from the long fixed lens.
+   // Match the visible scale when switching from the orthographic view.
    yaw=heading;tilt=elevation
    const target=dog.position.clone();target.y+=1
    const distance=overhead.top/overhead.zoom/Math.tan(perspective.fov*PI/360)
@@ -634,6 +635,7 @@ function frame(){
    camera.lookAt(target)
  }else camera.lookAt(camera.position.clone().sub(back))
  bushes.update(dt,time,pos,vel,rolling)
+ moveSun(fly?camera.position:pos)
  light.clock.value=time;light.paws.value.copy(pos);wind(time);sky.position.copy(camera.position);sea.material.uniforms.t.value=time
  camera.updateMatrixWorld()
  camera.waterline=wet?water+.05:-100

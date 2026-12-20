@@ -3,15 +3,16 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // One unit in the turnaround is one pixel of the 256-high reference.
 const unit=.007, toast=0x9e5431,ginger=0xb96939,gold=0xd58a4c,cream=0xffefc9,ivory=0xfff7db,shade=0xe0b783,ink=0x45231e
-const fur=new T.MeshStandardMaterial({vertexColors:true,roughness:.98})
+const fur=new T.MeshStandardMaterial({vertexColors:true,roughness:.98,fog:false})
 // A little warm reflected light preserves the chest and brow markings in shade.
 fur.onBeforeCompile=shader=>{
  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-   outgoingLight+=diffuseColor.rgb*vec3(.17,.135,.09);
+   outgoingLight+=diffuseColor.rgb*vec3(.285,.205,.135);
+   outgoingLight=min(outgoingLight,diffuseColor.rgb*1.28+vec3(.025));
    #include <opaque_fragment>
  `)
 }
-const edge=new T.MeshBasicMaterial({color:ink,side:T.BackSide})
+const edge=new T.MeshBasicMaterial({color:ink,fog:false,side:T.BackSide})
 const shine=new T.MeshBasicMaterial({color:0xfff9d1})
 export function knopik(scene){
  const joints=new Map()
@@ -108,7 +109,7 @@ export function knopik(scene){
    skin.castShadow=skin.receiveShadow=true;g.add(skin)
    // Inverted hull keeps fine ink contours in the unfiltered 3D view too.
    const shell=geometry.clone(),{position,normal}=shell.attributes
-   const offset=g===head||g===body||g===tail?.021:.015
+   const offset=g===head||g===body||g===tail?.026:.017
    for(let i=0;i<position.count;i++){
      position.setXYZ(i,position.getX(i)+offset*normal.getX(i),position.getY(i)+offset*normal.getY(i),position.getZ(i)+offset*normal.getZ(i))
    }

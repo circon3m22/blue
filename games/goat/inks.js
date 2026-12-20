@@ -2,8 +2,16 @@ import * as T from 'three'
 
 // Shared swatches for the night blues, terracotta, fruit, leaves and water.
 // Precompute the nearest ink once; the GPU only samples one texel per pixel.
-export function inkTable(){
- const inks=`
+export function inkTable(winter=false){
+ const inks=(winter?`
+  141732 242041 302d56 3d4266 50597e 676f98 828cb4 a5a8d1 c6c4df e0dded
+  274266 355787 496d9e 6085b3 759ac4 91b4d7 a6c8e7 c3ddf2 d9eef8 edf8ff fffbed
+  102937 164156 175765 19737d 2d9196 55b8bf 75d5d8 a4eded ddffff
+  15323c 1c4a4b 246059 348473 63a591 97cbb3 bde1c4
+  351e30 512b3d 703747 914642 b75440 d37243 eb9359 f8ae64 ffd87d ffeba7 fff7ce
+  7f2438 b22c48 dd4250 f66051 ff9170 ffb689 fed9b1 fde9cf
+  67517e 9776a7 c497bc f3b1bc f8cccb ffe4db
+ `:`
   181730 302244 483259 5b466a 78618b 9180a3 b59db7 d6bbbf f8deca fff6d9
   262443 343860 505481 6d74a4 939bc2 b3c1d8 d7e4dc fffff0
   40233c 663047 933b52 c54a53 ec5e50 ff835e ffad7b ffc992 ffdfa5
@@ -15,7 +23,7 @@ export function inkTable(){
   1b4058 1f596b 26777a 25958a 38b49a 62ceaa 96e6c1 c5f3d9
   27416a 305982 3d739b 4896ad 63b5c2 84d2d3 a6e3dd e0fbeb
   65505a 78605f 866965 977161 aa8977 b59481 c7a78a 744957 965960 b77a71 d69479 e9a983 f4c59b fbd8af ffe9bb
- `.trim().split(/\s+/).map(h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)))
+ `).trim().split(/\s+/).map(h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)))
  const n=32,buf=new Uint8Array(n**3*4)
  for(let i=0;i<n**3;i++){
    const r=(i%32)*255/31,g=((i>>5)%32)*255/31,b=(i>>10)*255/31

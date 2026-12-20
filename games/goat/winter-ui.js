@@ -49,7 +49,9 @@ export function winterControls(e,canvas,stages,island,audio,voyage){
  const keys=new Set()
  let oldTask,oldHelp,oldPrompt,oldHP
  let x=0,y=0,run=false,drag=null,thumb=null,lastTap=0,last='',sailing=false
- const state={paused:false,mode:1,photo:false,fixed:false,yaw:0,pitch:.823,zoom:12,motion:new Vector3(),read,update}
+ const state={paused:false,mode:1,photo:false,fixed:true,yaw:0,pitch:.823,zoom:12,motion:new Vector3(),read,update}
+ try{state.fixed=localStorage.getItem('winter-view')!=='orbit'}catch{}
+ $('#view').classList.toggle('on',state.fixed)
  function clear(){
    x=y=0;run=false;keys.clear();e.clearInput()
    stick.style.transform='';thumb=drag=null
@@ -65,12 +67,13 @@ export function winterControls(e,canvas,stages,island,audio,voyage){
  style()
  function camera(){
    state.fixed=!state.fixed;state.yaw=0
+   try{localStorage.setItem('winter-view',state.fixed?'top':'orbit')}catch{}
    $('#view').classList.toggle('on',state.fixed)
  }
  $('#view').onclick=camera
  function photo(){
    state.photo=!state.photo;clear()
-   if(state.fixed)camera()
+   if(!state.photo&&state.fixed)state.yaw=0
    document.body.classList.toggle('flying',state.photo)
  }
  $('#cam').onclick=photo
@@ -126,7 +129,7 @@ export function winterControls(e,canvas,stages,island,audio,voyage){
    canvas.setPointerCapture(a.pointerId)
  }
  canvas.onpointermove=a=>{
-   if(!drag||drag.id!==a.pointerId||state.fixed||sailing)return
+   if(!drag||drag.id!==a.pointerId||state.fixed&&!state.photo||sailing)return
    state.yaw-=(a.clientX-drag.x)*.006
    state.pitch=Math.max(.24,Math.min(1.34,state.pitch+(a.clientY-drag.y)*.005))
    drag.x=a.clientX;drag.y=a.clientY

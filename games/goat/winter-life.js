@@ -2,8 +2,9 @@ import * as T from 'three'
 import {knopik} from './knopik.js'
 import {keeperTrails,keeperEnd,keeperY} from '../snow/src/snow-keeper-trail'
 import {rollDuration} from '../snow/lab/roll'
-import {AVALANCHE_CREST} from '../snow/src/gorge-avalanche'
+import {avalanche} from './winter-avalanche.js'
 import {sloughX,sloughY,sloughProgress,SLOUGH_END} from '../snow/src/snow-slope-snow'
+import {inStream} from '../snow/src/snow-route'
 import {riverEdge,riverFarBank} from '../snow/src/snow-ski-course'
 import {group,rock,rod,box,batch,shade,snow,gold,paint} from './winter-art.js'
 import {ski} from './winter-cabin.js'
@@ -84,6 +85,7 @@ function animal(scene,kind){
  return {g,wings}
 }
 export function life(scene,e,audio){
+ const collapse=avalanche(scene,e,audio)
  const critters=new Map(),tmp=new T.Object3D()
  const specks=new T.InstancedMesh(new T.IcosahedronGeometry(),paint(snow),500)
  const prints=new T.InstancedMesh(new T.IcosahedronGeometry(),paint(0x779bba),460)
@@ -105,14 +107,14 @@ export function life(scene,e,audio){
      put(x/U+sin(a)*f*2.7,ground(e,x,y)+lift+abs(cos(i*88+age*3))*size*2,y/U+cos(a)*2.8*f,(.21+.53*f)*size)
    }
  }
- return (pos)=>{
+ return (pos,camera=scene)=>{
    const t=e.time,{x,y}=e.player,r=e.riverRun,s=e.skiRun
    specks.count=prints.count=0
    if(steps!==e.footfall){
-     const land=e.footfallType==='land'
+     const land=e.footfallType==='land',wade=inStream(x,y)
      steps=e.footfall
-     audio.play(e.inside?'tool':r?'ice':'snow',pos,e.inside?.09:land?.55:.31,land?.84:1)
-     if(!r&&!e.inside)puff(x,y,land?23:6,land?1.27:.66)
+     audio.play(e.inside?'tool':r?'ice':wade?'splash':'snow',pos,e.inside?.09:land?.55:.31,land?.84:1)
+     if(!r&&!e.inside)puff(x,y,land?23:wade?13:6,land?1.27:wade?.91:.66)
    }
    if(e.shakeSerial!==shed){shed=e.shakeSerial;puff(x,y,35,2)}
    if(s){
@@ -132,11 +134,7 @@ export function life(scene,e,audio){
      put(p.x+p.dx*a+drift,p.y+p.dy*a-5.7*a*a,p.z+p.dz*a,p.r*(1-a))
    }
    for(const p of e.slopeClumps.moving)put(p.x/U,ground(e,p.x,p.y)+p.radius/U,p.y/U,p.radius/U)
-   const age=e.avalancheAge
-   if(age>0&&age<4.46){
-     const f=min(1,max(0,(age-.46)*.51))
-     slide(age,AVALANCHE_CREST.x-f*254,AVALANCHE_CREST.y-29*f,5.6*(1-f)**3,sin(age*PI/4.46)*1.44)
-   }
+   collapse(camera)
    for(const a of e.downhillSlides){
      const age=t-a.at
      if(age<0||age>SLOUGH_END)continue
