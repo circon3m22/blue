@@ -1,3 +1,6 @@
+import {selector} from './weapons.js'
+import {height,surface} from './coast.js'
+import {beach} from './beach.js'
 import {audioScene} from './sound.js'
 import {lighting,ocean} from './lighting.js'
 import {paintIsland,gardens,breeze} from './bay.js'
@@ -15,15 +18,16 @@ document.body.append(canvas)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 const scene=new T.Scene(),perspective=new T.PerspectiveCamera(48,1,.06,160),filter=makeFilter(renderer)
-const overhead=new T.OrthographicCamera(-1,1,1,-1,.06,160),heading=PI/5,elevation=.715
+const overhead=new T.PerspectiveCamera(20,1,.06,160),heading=PI/5,elevation=.715
+overhead.fixedView=true
 let camera=overhead,fixed=true,span=9.7
 try{fixed=localStorage.getItem('goat-view')!=='orbit'}catch{}
 scene.background=new T.Color(0xffe6bb)
 scene.fog=new T.FogExp2(0xffbda2,.018)
-scene.add(new T.HemisphereLight(0xffdeed,0xc17ac3,1.63))
-const sun=new T.DirectionalLight(0xffde9d,2.62)
+scene.add(new T.HemisphereLight(0xbde9ff,0xff99a1,1.62))
+const sun=new T.DirectionalLight(0xffde9d,2.94)
 sun.position.set(-21,22,6);sun.castShadow=true
-Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:78})
+Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:78})
 const shadowSize=matchMedia("(pointer:coarse)").matches?1024:2048
 sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.normalBias=.018;sun.shadow.bias=-.0002
 scene.add(sun)
@@ -49,20 +53,15 @@ function rod(p,c,a,b,r){
 }
 const red=0xe43d26
 const {dog,body,head,tail,legs,arms,eyes,ears}=knopik(scene)
+const parts=[...dog.children],pivot=group(dog,0,.79,0),rig=group(pivot,0,-.79,0)
+rig.add(...parts)
+let rollRequest=false,roll=0,rest=0,swim=false,wet=false,wakeTime=0
+const rollDir=new V()
 // Island surface, path and sea
 const path=z=>1.9*sin(z*.44)-.16*z
-const height=(x,z)=>.16*sin(x*.52)+.18*cos(z*.53)+.055*sin(x+z)+max(0,-z)*.072-max(0,hypot(x*.99,z+4)-14.8)*.72
 function ground(){
- const geo=new T.PlaneGeometry(42,42,150,150).rotateX(-PI/2),pos=geo.attributes.position
- for(let i=0;i<pos.count;i++){
-   const x=pos.getX(i),z=pos.getZ(i)-4,y=height(x,z);pos.setXYZ(i,x,y,z)
-   // Preserve the original island seed used to place the palms and flowers.
-   if(y>=-.54){
-     const d=min(abs(x-path(z)),abs(z+5+.13*x)+max(0,x+1),hypot(x-5,z+14)*.63)
-     if(d>=1.17+rnd()*.4)rnd()
-   }
-   rnd()
- }
+ const geo=new T.PlaneGeometry(72,72,288,288).rotateX(-PI/2),pos=geo.attributes.position
+ for(let i=0;i<pos.count;i++)pos.setY(i,height(pos.getX(i),pos.getZ(i)))
  geo.computeVertexNormals()
  const ground=new T.Mesh(geo,light.apply(new T.MeshLambertMaterial({map:paintIsland(height,path)})));ground.receiveShadow=true;scene.add(ground)
 }
@@ -73,8 +72,17 @@ for(let i=0;i<580;i++){
 }
 const reefs=[]
 const sky=new T.Mesh(new T.SphereGeometry(120,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
-vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-fragmentShader:`varying vec3 v;void main(){vec3 n=normalize(v);vec3 c=mix(vec3(1.,.42,.25),vec3(.09,.37,.66),smoothstep(.015,.42,n.y));float h=distance(n,normalize(vec3(-.24,.222,-1.)));c+=vec3(1.,.68,.22)*(.22/(.1+h*9.)+1.-smoothstep(.067,.069,h));gl_FragColor=vec4(c,1.);
+vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position.z=gl_Position.w;}`,
+fragmentShader:`varying vec3 v;
+void main(){
+ vec3 n=normalize(v);
+ vec3 c=mix(vec3(1.,.51,.34),vec3(.064,.35,.68),smoothstep(.0,.45,n.y));
+ float h=distance(n,normalize(vec3(-.32,.095,1.)));
+ c+=vec3(1.,.63,.19)*(.32/(.18+h*7.)+1.-smoothstep(.052,.054,h));
+ vec2 q=n.xz/max(.02,n.y+.026);
+ float cloud=sin(q.x*.62+sin(q.y))+cos(q.y*.91+q.x*.45)+.45*sin(q.y*2.+q.x*1.72);
+ c=mix(c,vec3(1.,.77,.57),.48*smoothstep(1.02,1.55,cloud)*smoothstep(.01,.11,n.y));
+ gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`}))
 scene.add(sky)
@@ -91,21 +99,26 @@ function palm(x,z,h){
    const leaf=group(crown);leaf.rotation.y=j*2.4
    const len=1.92+rnd()*.8,up=j<5?1.35:j<10?.56:.1
    const pts=[],c=pick(j<5?[0x76ce65,0xb2db49]:[0x128469,0x28b276,0x196471])
-   const pt=(f,s)=>[len*f,up*f+sin(PI*f)*.62-f*f*.94-abs(s)*.18, s*.5*sin(PI*f)**.65]
-   for(let i=0;i<15;i++)for(let s of [-1,1]){
-     const a=i/15,b=(i+1)/15
-     pts.push(...pt(a,0),...pt(b,0),...pt(min(1,b+.05),s),...pt(a,0),...pt(min(1,b+.05),s),...pt(a+.057,s))
+   // Continuous folded fronds. Each split tapers toward the spine.
+   function pt(i,s){
+     const f=i/28,notch=i>3&&i<27&&(i+(s<0?2:0))%4===0
+     const w=s*(notch?.16+.066*((i+j)%3):1)*sin(PI*f)**.68
+     return [len*f+abs(w)*.265,up*f+sin(PI*f)*.68-f*f*.94-abs(w)*.235,w*.48]
+   }
+   for(let i=0;i<28;i++)for(let s of [-1,1]){
+     const a=pt(i,0),b=pt(i+1,0),u=pt(i,s),v=pt(i+1,s)
+     pts.push(...a,...b,...v,...a,...v,...u)
    }
    const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pts,3));geom.setAttribute('flex',new T.Float32BufferAttribute(pts.filter((_,i)=>i%3===0).map(x=>(x/len)**1.5),1));geom.computeVertexNormals();mesh(leaf,geom,c,0,0,0)
  }
  for(let i=0;i<4;i++)ball(crown,0x603028,.22*cos(i*1.6),-.21,.22*sin(i*1.6),.17,.23,.17)
 }
-for(const [x,z] of [[-4.5,-1.7],[4.95,-4.7],[8,-6],[-6,-9],[10,2],[-9,2],[-4,7],[6,5],[-3,-14],[9,-11],[-12,-5],[2,9],[12,-2],[-10,-12]])palm(x,z,3.8+rnd()*2.2)
+for(const [x,z] of [[-4.5,-1.7],[4.95,-4.7],[8,-6],[-6,-9],[10,2],[-9,2],[-4,7],[7.7,5],[-3,-14],[9,-11],[-12,-5],[2,9],[12,-2],[-10,-12]])palm(x,z,3.8+rnd()*2.2)
 function house(x,z,angle,col){
  const g=group(world,x,height(x,z),z);g.rotation.y=angle
  obstacles.push([x,z,2.1,4.2])
  box(g,wood,0,.09,0,3.93,.92,3.1)
- for(let i=0;i<13;i++)box(g,i%3===0?0xffdea1:white,0,.6+i*.16,0,3.8,.153,2.92)
+ for(let i=0;i<13;i++)box(g,i%3===0?0xffdfa8:white,0,.6+i*.16,0,3.8,.163,2.92)
  for(const s of [-1,1]){
    for(const v of [-1,1])box(g,wood,s*1.84,1.44,1.45*v,.16,2.29,.17)
    for(let i=0;i<8;i++)box(g,wood,s*1.86,2.65+.135*i,0,.12,.14,2.76-i*.345)
@@ -123,11 +136,14 @@ function house(x,z,angle,col){
    }
    const roof=group(g,0,3.07,s*.92);roof.rotation.x=s*.61
    box(roof,wood,0,0,0,4.64,.15,2.31)
-   for(let j=0;j<7;j++)for(let i=-8;i<=8;i++){
-     const tint=new T.Color(col).multiplyScalar([.78,1.04,.91,1.27,1][(i*7+j*j+62)%5])
+   // Overlapping ceramic shingles, with their own shadowed lips.
+   for(let j=0;j<7;j++)for(let i=-6;i<=6;i++){
+     const tint=new T.Color(col).multiplyScalar([.78,1.04,.91,1.17,1][(i*7+j*j+62)%5])
      const z=s*(j-3)*.338
-     box(roof,tint.getHex(),i*.27+(j%2)*.065,.169,z,.263,.083,.326).rotation.x=-s*.12
-     box(roof,0x71354b,i*.27+(j%2)*.065,.187,z+.153*s,.27,.068,.035)
+     const tile=group(roof,i*.35+(j%2-.5)*.094,.157,z)
+     tile.rotation.x=-s*.18
+     const ridge=tube(tile,tint.getHex(),0,-.045,0,.18,.18,.389,12)
+     ridge.scale.z=.147;ridge.rotation.x=PI/2
    }
    for(const side of [-1,1])box(roof,0xffda8c,side*2.35,.13,0,.106,.23,2.49)
    box(roof,0xffdf99,0,.027,s*1.16,4.84,.086,.12)
@@ -186,7 +202,7 @@ tube(tower,navy,0,9.89,0,.04,.063,.87)
 const lamp=ball(tower,0xffeca3,0,8.12,0,.69,.52,.69)
 lamp.material=new T.MeshBasicMaterial({color:0xfffbc3})
 for(let i=0;i<18;i++){
- const a=i*2.4,x=cos(a)*42,z=sin(a)*42
+ const a=i*2.4,x=cos(a)*64,z=sin(a)*64
  for(let j=0;j<6;j++){
    const h=3+(i%4)*2+rnd()*1.1,r=1.5+rnd()*1.8,b=.86+rnd()*1.8
    ball(world,0xffddb4,x+j*1.84,h,z,r,b,2)
@@ -196,7 +212,7 @@ for(let i=0;i<18;i++){
 }
 for(let i=0;i<2300;i++){
  const x=rnd()*32-16,z=rnd()*32-20,y=height(x,z)
- if(y<-.94||abs(x-path(z))<1.46||abs(z+5+.13*x)<1.07&&x<1)continue
+ if(y<-.72||z>10.9||abs(x-path(z))<1.46||abs(z+5+.13*x)<1.07&&x<1)continue
  if(i%11===0){
    const r=.21+rnd()*.63
    blob(world,pick([0x17886c,0x117165,0x5aaa49]),x,y,z,r,r*.75,r*.87)
@@ -215,9 +231,11 @@ for(let i=0;i<2300;i++){
 }
 for(let i=0;i<230;i++){
  const a=i*2.4,r=17+rnd()*4
+ if(cos(a)*r>5)continue
  const stone=blob(world,pick([0x585669,0xb28770,0x705669]),sin(a)*r,-1.57,cos(a)*r-4,.36+rnd(),rnd()*1.34,.4+rnd())
  if(stone.scale.y>.12)reefs.push(stone)
 }
+beach({world,group,box,tube,rod,blob,ball,palm,height,obstacles,reefs,rnd})
 const sea=ocean(reefs)
 scene.add(sea)
 gardens({world,group,blob,box,rod,height,path})
@@ -257,7 +275,7 @@ const clamp=(v,a,b)=>min(b,max(a,v))
 function setSpan(n){
  span=clamp(n,7,18)
  const aspect=innerWidth/innerHeight,h=span*.5*max(1,.75/aspect)
- Object.assign(overhead,{aspect,left:-h*aspect,right:h*aspect,top:h,bottom:-h})
+ overhead.top=h;overhead.aspect=aspect;overhead.fov=360/PI*Math.atan(h/32)
  overhead.updateProjectionMatrix()
 }
 function resize(){
@@ -269,7 +287,8 @@ let paused=false,finished=false,firing=false,queued=false
 const cursor=new T.Vector2()
 let touch=matchMedia('(pointer:coarse)').matches
 addEventListener('pointerdown',e=>{touch=e.pointerType==='touch';if(touch)cursor.manual=false},true)
-const fight=battle({audio,scene,group,ball,box,tube,rod,blob,arms,dog,height,obstacles,done:()=>pause('Кнопик устал')})
+const fight=battle({audio,scene,group,ball,box,tube,rod,blob,arms,dog,head,height,obstacles,sea,done:()=>pause('Кнопик устал')})
+const wheel=selector(drag,fight.equip)
 dog.traverse(part=>part.layers.enable(1))
 let peaceful=false,walked=0
 try{peaceful=localStorage.getItem('goat-peaceful')==='1'}catch{}
@@ -288,22 +307,23 @@ function ui(){
  $('#cam').classList.toggle('on',fly)
  document.body.classList.toggle('flying',fly)
  $('#fast').innerHTML=icon(fly?'jump':'run');$('#fast').style.transform=fly?'rotate(180deg)':''
- $('#keys div').textContent=fly?'WASD  полёт   ·   Q / E  высота   ·   Мышь  обзор   ·   F  вернуться':'WASD  идти   ·   Shift  бег   ·   Пробел  прыжок   ·   ЛКМ  огонь   ·   G  граната   ·   R  магазин   ·   C  камера'+(fixed?'':'   ·   ПКМ  обзор')
+ $('#keys div').textContent=fly?'WASD  полёт   ·   Q / E  высота   ·   Мышь  обзор   ·   F  вернуться':'WASD · Shift бег · Пробел прыжок · Q кувырок · ЛКМ атака · 1–4 оружие · G граната · R магазин · C камера'+(fixed?'':'   ·   ПКМ  обзор')
  const n=suns.filter(s=>!s.visible).length;$('#count').textContent=n+' / 5'
 }
 function stop(){
+ wheel.cancel()
  for(const k in keys)keys[k]=0
- jx=jz=0;stick.style.transform='';firing=queued=jump=false;fight.cancel()
+ jx=jz=0;stick.style.transform='';firing=queued=jump=rollRequest=false;fight.cancel()
 }
 function pause(title){
  audio.pause(true);paused=true;finished=!!title;stop()
  $('#menu').hidden=false;$('#resume').hidden=finished
  $('h2').textContent=title||'Пауза'
- $('#help').textContent=finished?'Собрано солнц '+$('#count').textContent:'Отбей атаки с земли и воздуха. Солнца лечат. Тяни гранату для прицела и отпускай для броска. Нажми на патроны для перезарядки.'
+ $('#help').textContent=finished?'Собрано солнц '+$('#count').textContent:'Солнца лечат. Оружие выбирай колесом мыши или веди палец от кнопки оружия. Для масштаба зажми Shift и крути колесо. На телефоне разведи два пальца.'
 }
 function resume(){audio.pause(false);paused=false;$('#menu').hidden=true}
 function reset(){
- stop();fight.reset();finished=false;resume();cursor.manual=false
+ stop();roll=rest=0;rollRequest=swim=wet=false;fight.reset();finished=false;resume();cursor.manual=false
  dog.position.set(0,height(0,0),0);dog.rotation.y=.035;vel.set(0,0,0)
  followY=dog.position.y;yaw=0;tilt=-.034;dist=6.6;vY=0;jump=false;fly=false;suns.forEach(s=>s.visible=true);ui()
 }
@@ -313,6 +333,12 @@ $('#pause').onclick=()=>pause()
 $('#resume').onclick=resume
 $('#audio').onclick=()=>$('#audio').innerHTML=icon(audio.mute()?'sound':'mute')
 $('#home').onclick=reset
+$('#shore').onclick=()=>{
+ if(finished)reset()
+ stop();fly=false;roll=rest=0;swim=wet=false;vel.set(0,0,0);vY=0
+ dog.position.set(0,height(0,16),16);followY=dog.position.y
+ cursor.manual=false;dog.rotation.y=0;yaw=PI;tilt=.16;dist=6.6;ui();resume()
+}
 $('#cam').onclick=()=>{
  stop()
  if(!fly&&fixed){
@@ -336,6 +362,8 @@ onkeydown=e=>{
  if(paused)return
  keys[e.code]=1
  if(e.code==='Space')jump=true
+ if(e.code==='KeyQ'&&!fly)rollRequest=true
+ if(!fly&&/^Digit[1-4]$/.test(e.code)){wheel.pick(+e.code.at(-1)-1);return}
  if(e.code==='KeyC')$('#view').click()
  if(e.code==='KeyF')$('#cam').click()
  if(e.code==='KeyP')$('#fx').click()
@@ -410,6 +438,7 @@ canvas.addEventListener('touchcancel',clearPinch)
 canvas.onwheel=e=>{
  e.preventDefault()
  if(e.ctrlKey||fly)return
+ if(!e.shiftKey){wheel.scroll(e.deltaY);return}
  if(fixed)setSpan(span+e.deltaY*.008);else dist=clamp(dist+e.deltaY*.005,2.2,13)
 }
 function joy(e){
@@ -418,9 +447,10 @@ function joy(e){
 }
 drag($('#pad'),joy,joy,()=>{jx=jz=0;stick.style.transform=''})
 for(const id of ['up','fast'])drag($('#'+id),()=>{keys[id]=1;if(id==='up')jump=true},()=>{},()=>keys[id]=0)
+drag($('#roll'),()=>{if(!fly)rollRequest=true},()=>{},()=>{})
 const clock=new T.Clock()
 function frame(){
- const dt=min(.05,clock.getDelta());if(paused){requestAnimationFrame(frame);return}
+ const dt=min(.05,clock.getDelta());if(paused||wheel.open){requestAnimationFrame(frame);return}
  time+=dt
  const high=fixed&&!fly
  camera=high?overhead:perspective
@@ -433,23 +463,54 @@ function frame(){
    camera.position.addScaledVector(dir,dt*(keys.ShiftLeft?12:5))
    camera.position.y+=dt*5*((keys.KeyE||keys.up||keys.Space||0)-(keys.KeyQ||keys.fast||0))
    camera.position.clamp(new V(-36,-1,-36),new V(36,31,36))
-   camera.position.y=max(camera.position.y,height(camera.position.x,camera.position.z)+.24)
+   camera.position.y=max(camera.position.y,-.54,height(camera.position.x,camera.position.z)+.24)
    dir.set(0,0,0)
  }
- vel.lerp(dir.multiplyScalar(keys.ShiftLeft||keys.fast?5.7:3.1),1-Math.exp(-dt*13))
+ rest=max(0,rest-dt)
+ if(rollRequest&&!rest&&!fly&&!vY&&!swim){
+   roll=.61;rest=1.04
+   rollDir.copy(dir.lengthSq()>.02?dir.normalize():new V(sin(dog.rotation.y),0,cos(dog.rotation.y)))
+   dog.rotation.y=Math.atan2(rollDir.x,rollDir.z)
+   fight.cancel();audio.play(wet?'splash':'sand',pos,.55,.77)
+ }
+ rollRequest=false
+ $('#roll').classList.toggle('cool',rest>0||swim)
+ const rolling=roll>0
+ roll=max(0,roll-dt)
+ const cycle=rolling?1-roll/.61:0
+ // Close the pose before rotating, hold it through the inversion, then
+ // plant the feet and carry the last part of the impulse into the run.
+ const tuck=T.MathUtils.smoothstep(cycle,0,.235)*(1-T.MathUtils.smoothstep(cycle,.775,1))
+ const speedLimit=swim?2.45:(keys.ShiftLeft||keys.fast?5.7:3.1)*(wet?.72:1)
+ if(rolling)vel.copy(rollDir).multiplyScalar(5.65+7.5*sin(PI*Math.sqrt(cycle))**2)
+ else vel.lerp(dir.multiplyScalar(speedLimit),1-Math.exp(-dt*(swim?5:13)))
  pos.addScaledVector(vel,dt)
+ if(wet&&!fly){
+   const wave=surface(pos.x,pos.z,time)
+   pos.x+=dt*(wave+1.46)*.72;pos.z-=dt*(wave+1.61)*1.95
+ }
  for(const [a,b,r] of obstacles){
    const dx=pos.x-a,dz=pos.z-b,d=hypot(dx,dz)||.001
    if(d<r+.25){pos.x=a+dx*(r+.25)/d;pos.z=b+dz*(r+.25)/d}
  }
- const rad=hypot(pos.x,pos.z+4)
- if(rad>16.2){pos.x*=16.2/rad;pos.z=(pos.z+4)*16.2/rad-4}
+ const rad=hypot(pos.x,pos.z-3)
+ if(rad>31.5){pos.x*=31.5/rad;pos.z=(pos.z-3)*31.5/rad+3}
+ const bottom=height(pos.x,pos.z),water=surface(pos.x,pos.z,time,bottom)
  const grounded=vY===0&&!jump
- if(jump&&!fly&&vY===0)vY=5.8
+ if(jump&&!fly&&!rolling&&!swim&&vY===0)vY=5.8
  jump=false
- const floor=height(pos.x,pos.z)
+ const floor=max(bottom,water-.82)
  vY-=dt*16;pos.y+=vY*dt
  if(grounded||pos.y<=floor||vY<0&&pos.y-floor<.075){pos.y=floor;vY=0}
+ const entered=!wet&&pos.y<water-.06
+ wet=water>pos.y+(wet?.01:.06)
+ swim=wet&&water-pos.y>(swim?.63:.77)
+ if(swim)roll=0
+ if(wet&&(entered||time>wakeTime)){
+   sea.wake(pos,entered?1.12:.59+vel.length()*.1);wakeTime=time+(vel.length()>.3?.22:.93)
+   if(entered)audio.play('splash',pos,.46)
+   if(entered||vel.length()>.6)fight.spray(pos,water,entered?12:5)
+ }
  const speed=vel.length(),power=min(1,speed*.45)
  if(speed>.08){
    const a=Math.atan2(vel.x,vel.z)-dog.rotation.y
@@ -467,6 +528,33 @@ function frame(){
    ears[i].rotation.x=.082*sin(time*4+i)+power*.13*sin(phase*2)
    eyes[i].scale.y=max(.07,min(1,abs((time%3.8)-3)*13))
  }
+ pivot.rotation.x=tau*(cycle-.099*sin(tau*cycle))
+ pivot.position.y=.79+.156*sin(PI*cycle)-.196*tuck
+ body.rotation.y=0;head.rotation.x=.97*tuck
+ head.position.set(0,.616-.176*tuck,.035+.036*tuck)
+ body.position.z=-.106*tuck
+ for(const arm of arms){arm.scale.setScalar(1);arm.rotation.y=0}
+ for(const leg of legs){leg.position.set(leg.position.x,.336+.118*tuck,.168*tuck)}
+ if(rolling){
+   body.position.y+=tuck*.034;body.rotation.x=.28*tuck
+   tail.rotation.set(1.03*tuck,-.63*tuck,-.21*tuck)
+   for(let i=0;i<2;i++){
+     legs[i].rotation.x=legs[i].rotation.x*(1-tuck)-2.15*tuck
+     arms[i].rotation.set(-1.86*tuck,0,(i?1:-1)*.14)
+     ears[i].rotation.x-=1.23*tuck
+     eyes[i].scale.y*=1-.88*tuck
+   }
+ }else{
+   tail.rotation.x=swim?.53:0
+   if(swim){
+     body.rotation.x=.68;head.rotation.x=-.56;body.position.y=.7+.046*sin(phase)
+     for(let i=0;i<2;i++){
+       const k=i?1:-1
+       legs[i].rotation.x=1.1+k*.37*sin(phase)
+       arms[i].rotation.set(-1.65+k*.78*cos(phase),0,k*(.91+.51*sin(phase)))
+     }
+   }
+ }
  for(const s of suns)if(s.visible){
    s.rotation.y=time*2;s.position.y=height(s.position.x,s.position.z)+.91+.13*sin(time*3+s.position.x)
    if(!fly&&s.position.distanceTo(pos)<1.32){s.visible=false;fight.heal();ui()}
@@ -474,10 +562,10 @@ function frame(){
  const orbit=fly?tilt:max(-.08,tilt)
  const back=new V(sin(yaw)*cos(orbit),sin(orbit),cos(yaw)*cos(orbit))
  if(high){
-   followY+=(floor-followY)*(1-Math.exp(-dt*12))
+   followY+=(max(bottom,-2.16)-followY)*(1-Math.exp(-dt*12))
    const target=new V(pos.x,followY+1.04,pos.z)
    const offset=new V(sin(heading)*cos(elevation),sin(elevation),cos(heading)*cos(elevation))
-   camera.position.copy(target).addScaledVector(offset,24)
+   camera.position.copy(target).addScaledVector(offset,32)
    camera.lookAt(target)
  }else if(!fly){
    followY+=(floor+(pos.y-floor)*.38-followY)*(1-Math.exp(-dt*12))
@@ -488,21 +576,25 @@ function frame(){
      if(u>0&&abs(v)<r&&target.y+u*Math.tan(orbit)<height(a,b)+h)limit=min(limit,max(2.05,(u-sqrt(r*r-v*v)-.18)/cos(orbit)))
    }
    camera.position.copy(target).addScaledVector(back,limit)
-   camera.position.y=max(camera.position.y,height(camera.position.x,camera.position.z)+.25)
+   camera.position.y=max(camera.position.y,-.54,height(camera.position.x,camera.position.z)+.25)
    // Pitch above the horizon without putting the camera underground.
    target.y+=limit*Math.tan(orbit-tilt)
    camera.lookAt(target)
  }else camera.lookAt(camera.position.clone().sub(back))
  light.clock.value=time;light.paws.value.copy(pos);wind(time);sky.position.copy(camera.position);sea.material.uniforms.t.value=time
  camera.updateMatrixWorld()
+ camera.waterline=wet?water+.05:-100
+ // Skip the reflection pass only when even the far corners are inland.
+ const radius=overhead.top*hypot(overhead.aspect,1.56)
+ sea.visible=!high||hypot(pos.x,pos.z+4)+radius*1.35>14
  audio.tick(dt,fly?camera.position:pos,camera,obstacles)
  if(!fly){
    if(!vY)walked+=speed*dt
    if((!grounded&&!vY)||walked>.79){
-     walked=0;audio.play(floor<-.92?'water':'sand',pos,!grounded?.47:.21+speed*.024,!grounded?.88:1)
+     walked=0;audio.play(wet?'water':'sand',pos,!grounded?.47:.21+speed*.024,!grounded?.88:1)
    }
  }
- fight.step(dt,{camera,fly,cursor,touch,fire:firing||queued||keys.KeyJ,moving:speed>.1||jump||vY!==0});queued=false
+ fight.step(dt,{camera,fly,rolling,swim,time,cursor,touch,fire:firing||queued||keys.KeyJ,moving:speed>.1||jump||vY!==0});queued=false
  filter(scene,mode,camera);requestAnimationFrame(frame)
 }
 frame()

@@ -1,8 +1,9 @@
+import clips from './clips.json'
 // Adapted from SNOW's AudioScene. Positions are island metres, resolved in
 // listener space so rotating the camera also rotates a source's stereo image.
 import recordings from '../snow/lab/recordings.json'
 const {min,max,sin,hypot,random}=Math
-const counts={pop:2,rattle:2,thump:2,boom:1,sand:3,splash:5,water:3,tool:3,choppy:3,cracky:3,gull:3,ice:3}
+const counts={yelp:2,pop:2,rattle:2,thump:2,boom:1,sand:3,splash:5,water:3,tool:3,choppy:3,cracky:3,gull:3,ice:3}
 export function audioScene(){
  let ctx,master,space,muted=false,paused=false,voices=0,t=0,nextGull=5,nextUpdate=0
  const buffers={},beds={},last={},pending={},active=new Set()
@@ -11,7 +12,7 @@ export function audioScene(){
    if(ctx)master.gain.setTargetAtTime(paused||muted?0:.85,ctx.currentTime,.055)
  }
  async function load(id){
-   const url=recordings[id]||window.knopikAudio?.[id]||'../snow/audio/'+id+'.mp3'
+   const url=clips[id]||recordings[id]||window.knopikAudio?.[id]||'../snow/audio/'+id+'.mp3'
    const res=await fetch(url)
    if(!res.ok)throw Error(id+' '+res.status)
    const buf=await ctx.decodeAudioData(await res.arrayBuffer())
@@ -93,8 +94,8 @@ export function audioScene(){
      bed.pan.pan.setTargetAtTime(max(-.8,min(.8,pan)),ctx.currentTime,.18)
      bed.filter.frequency.setTargetAtTime(frequency,ctx.currentTime,.24)
    }
-   const coast=hypot(pos.x,pos.z+4),near=max(0,min(1,(coast-4)/12))
-   const side=(pos.x*m[0]+(pos.z+4)*m[2])/max(1,coast)
+   const coast=hypot(pos.x,pos.z-3),near=max(0,min(1,(coast-8)/15,-pos.y*.66))
+   const side=(pos.x*m[0]+(pos.z-3)*m[2])/max(1,coast)
    set('waves',(.037+.4*near)*(.95+.14*sin(t*.71)),side*near,2000+near*11600)
    set('wind',.051+.024*sin(t*.65),sin(t*.71)*.54,5400)
    let weight=0,pan=0

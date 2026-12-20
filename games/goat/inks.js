@@ -27,6 +27,6 @@ export function inkTable(){
    buf.set(chosen,i*4);buf[i*4+3]=255
  }
  const tex=new T.Data3DTexture(buf,n,n,n)
- tex.format=T.RGBAFormat;tex.needsUpdate=true
+ tex.minFilter=tex.magFilter=T.LinearFilter;tex.format=T.RGBAFormat;tex.needsUpdate=true
  return tex
 }

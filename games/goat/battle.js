@@ -1,3 +1,6 @@
+import {weapons,weaponRig} from './weapons.js'
+import {crab,scuttle} from './crabs.js'
+import {surface} from './coast.js'
 import * as T from 'three'
 import {models} from './actors.js'
 const V=T.Vector3,{sin,cos,hypot,min,max,PI}=Math
@@ -11,15 +14,23 @@ export function battle(tools){
  let gesture,buffered,ammo,reloading
  const {play}=tools.audio
  let peaceful=false,cleared=false
- const pistol=group(arms[0],0,-.32,.022)
- box(pistol,0x211d30,0,.026,0,.11,.214,.123).rotation.x=.17
- box(pistol,0x292c3c,0,.137,.121,.121,.123,.427)
- box(pistol,0x606d81,0,.18,.12,.125,.044,.427)
- box(pistol,0x171728,0,.217,.3,.031,.048,.035)
- for(let i=0;i<5;i++)box(pistol,0x19172c,0,.156,-.061+.027*i,.132,.068,.011)
- tube(pistol,0x10121a,0,.139,.341,.036,.036,.026).rotation.x=PI/2
- const muzzle=group(pistol,0,.139,.36),flash=blob(muzzle,0xffcf48,0,0,.115,.104,.104,.26)
- flash.material=new T.MeshBasicMaterial({color:0xffe177})
+ const rig=weaponRig(tools),{muzzle}=rig
+ let index=1,weapon=weapons[index],stock=[],lastShot=1,invulnerable=false,worldTime=0,struck=false
+ function equip(i){
+   if(i===index)return
+   if(weapon.capacity)stock[index]=ammo
+   index=i;weapon=weapons[i];ammo=stock[i];reloading=0;lastShot=1;shot=0
+   play('action3',player,.27);updateMagazine(0)
+   if(!ammo&&weapon.capacity)reload()
+ }
+ const seaY=p=>surface(p.x,p.z,worldTime)
+ function spray(p,y,count){
+   for(let i=0;i<count;i++){
+     const a=i*2.4,s=.66+Math.random()*1.33
+     const m=blob(scene,i%2?0xa9fffa:0xffffff,p.x+.23*cos(a),y,p.z+.23*sin(a),.045,.086,.045)
+     particle(m,new V(s*cos(a),s*(count>15?3.7:1.44),s*sin(a)),.3+s*.18,10)
+   }
+ }
  const mark=new T.Mesh(new T.RingGeometry(.92,1,44),new T.MeshBasicMaterial({color:0xff4029,side:T.DoubleSide}))
  scene.add(mark);mark.rotation.x=-PI/2
  // The guide is projected from the actual flight samples and remains legible
@@ -49,24 +60,27 @@ export function battle(tools){
    const a=sahur();actors.push({...a,x,z,air:false})
  }
  for(let i=0;i<3;i++)actors.push({...skebob(),air:true,offset:i*2.094})
+ for(const [x,z,purple] of [[-2.8,18],[3.6,20],[-8,21,true],[10,19],[.6,24,true]]){
+   actors.push({...crab(tools,purple),x,z,air:false})
+ }
  for(const a of actors){scene.add(a.root);a.p=a.root.position}
  function reset(){
    cleared=false
-   gesture=buffered=null;ammo=17;reloading=0;updateMagazine(0)
+   gesture=buffered=null;stock=weapons.map(w=>w.capacity);ammo=stock[index];lastShot=1;reloading=0;updateMagazine(0)
    health=3;immune=shot=throwTime=elapsed=0;lastDive=-2;focus=null;active=release=charging=false
    for(const a of actors){
      a.root.visible=!peaceful;a.root.scale.setScalar(1);a.root.rotation.set(0,0,0)
-     a.hp=a.air?2:3;a.last=-10;a.timer=a.hit=a.phase=0;a.state='idle'
+     a.hp=a.crab?(a.purple?3:2):a.air?2:3;a.last=-10;a.timer=a.hit=a.phase=0;a.state='idle'
      if(!a.air)a.p.set(a.x,height(a.x,a.z),a.z)
    }
    for(const obj of [...effects,...bombs,...rounds])obj.m.removeFromParent()
-   effects.length=bombs.length=rounds.length=0;flash.visible=mark.visible=false
+   effects.length=bombs.length=rounds.length=0;rig.light.intensity=0;mark.visible=false
    $('#hurt').style.opacity=0;$('#ret').hidden=true;update()
  }
  function update(){
    document.querySelectorAll('.heart').forEach((el,i)=>el.classList.toggle('empty',i>=health))
    const left=actors.filter(a=>a.hp>0).length
-   $('#left').textContent=peaceful?'Прогулка':!left?'Бухта спасена!':left+' враг'+(['ов','','а','а','а'][left]??'ов')
+   $('#left').textContent=peaceful?'Прогулка':!left?'Бухта спасена!':left+' враг'+(left===1?'':left>1&&left<=4?'а':'ов')
  }
  function particle(m,v,life,gravity=0){effects.push({m,v,life,gravity})}
  function burst(p,n,colors,speed){
@@ -83,10 +97,10 @@ export function battle(tools){
    if(a.hp<=0){a.root.visible=false;update();play('choppy',p,.5)}
  }
  function hurt(){
-   if(immune>0)return
-   health--;immune=1.48;update();play('cracky',player,.53,.78)
+   if(immune>0||invulnerable)return
+   health--;immune=1.48;update();play('cracky',player,.42,.78);play('yelp',player,.85,1.17);$('#hurt').style.opacity=1
  }
- const center=a=>a.p.clone().add(new V(0,a.air?.06:1,0))
+ const center=a=>a.p.clone().add(new V(0,a.air?.06:a.crab?.26:1,0))
  // Earliest intersection along the segment, including terrain and solid cover.
  function trace(from,to,ignoreGround=false){
    const v=to.clone().sub(from),len=v.length()
@@ -115,38 +129,64 @@ export function battle(tools){
      }
      if(q.z>1||q.z< -1||Math.abs(q.x)>1||Math.abs(q.y)>1||d>23)continue
      const screen=hypot((q.x-cursor.x)*camera.aspect,q.y-cursor.y)
-     if(cursor.manual&&screen>(camera.isOrthographicCamera?.85/camera.top:max(.17,1.35/d)))continue
+     if(cursor.manual&&screen>(camera.fixedView?.85/camera.top:max(.17,1.35/d)))continue
      const score=cursor.manual?screen:d+screen*2-(a.state==='dive'?5:0)
-     if(score<best&&trace(player.clone().add(new V(0,.82,0)),p)===1&&(camera.isOrthographicCamera||trace(camera.position,p)===1)){chosen=a;best=score}
+     if(score<best&&trace(player.clone().add(new V(0,.82,0)),p)===1&&(camera.fixedView||trace(camera.position,p)===1)){chosen=a;best=score}
    }
    return chosen
  }
  function reload(){
-   if(reloading>0||ammo===17)return
-   reloading=1.28
+   if(!weapon.capacity||reloading>0||ammo===weapon.capacity)return
+   reloading=weapon.seconds
  }
  function updateMagazine(dt){
    if(reloading>0){
-     const prev=1-reloading/1.28
+     const prev=1-reloading/weapon.seconds
      reloading=max(0,reloading-dt)
      for(const [phase,id,gain] of [[.19,'action1',.37],[.59,'action2',.46],[.82,'action4',.42]]){
-       if(prev<phase&&1-reloading/1.28>=phase)play(id,player,gain,1.21)
+       if(prev<phase&&1-reloading/weapon.seconds>=phase){
+         play(id,player,gain,1.21)
+         if(phase===.19){
+           const mag=box(scene,0x2a2331,...muzzle.getWorldPosition(new V()).addScaledVector(muzzle.getWorldDirection(new V()),index===3?-.55:-.36),.092,.236,.102)
+           mag.position.y-=.21;particle(mag,new V(-.44,0,.25),.46,9)
+         }
+       }
      }
-     if(!reloading){ammo=17}
+     if(!reloading){ammo=weapon.capacity}
    }
-   const el=$('#ammo'),label=reloading?'Смена · '+reloading.toFixed(1):ammo+' / ∞'
+   const el=$('#ammo'),label=!weapon.capacity?weapon.name:reloading?'Смена · '+reloading.toFixed(1):ammo+' / ∞'
+   el.disabled=!weapon.capacity
    if(el.textContent!==label)el.textContent=label
    el.classList.toggle('loading',reloading>0)
  }
  function shoot(point){
    const start=muzzle.getWorldPosition(new V()),dir=point.clone().sub(start).normalize()
    const m=box(scene,0xffdd44,...start,.034,.034,.68)
-   m.material=flash.material;m.lookAt(point)
+   m.material=rig.core;m.lookAt(point)
    rounds.push({m,p:start,dir,life:.75})
    const casing=box(scene,0xffc14b,...start.clone().addScaledVector(dir,-.26),.035,.035,.086)
    particle(casing,new V(dir.z*2,2.25,-dir.x*2),.53,12)
-   play('pop',start.clone(),.76);shot=.196
+   if(index===3){
+     dir.x+=(Math.random()-.5)*.045;dir.y+=(Math.random()-.5)*.038;dir.z+=(Math.random()-.5)*.045;dir.normalize()
+   }
+   play(index===3?'rattle':'pop',start.clone(),index===3?.56:.91,index===3?1.27:1)
+   lastShot=0;shot=weapon.interval
    if(!--ammo)reload()
+   updateMagazine(0)
+ }
+ function strike(forward){
+   let connected=false
+   const start=player.clone();start.y+=.67
+   for(const a of actors){
+     if(peaceful||!a.hp)continue
+     const p=center(a),delta=p.clone().sub(start)
+     if(delta.length()>weapon.range||trace(start,p)<1)continue
+     delta.y=0
+     if(delta.normalize().dot(forward)<(index===2?.22:.5))continue
+     hit(a,weapon.damage);connected=true
+     if(!index)break
+   }
+   play(connected?'choppy':'sand',player,.48,index===2?.86:1.4)
  }
  function advanceRounds(dt){
    for(let i=rounds.length-1;i>=0;i--){
@@ -162,8 +202,9 @@ export function battle(tools){
      p.addScaledVector(dir,range)
      m.position.copy(p).addScaledVector(dir,-.24)
      b.life-=dt
-     if(victim||f<1||b.life<=0){
+     if(victim||f<1||b.life<=0||p.y<seaY(p)){
        if(victim)hit(victim,1)
+       else if(p.y<seaY(p)){tools.sea.wake(p,.53);spray(p,seaY(p),6)}
        else if(f<1){burst(p,5,[0xffd568,0xffefb4],3);play('cracky',p,.27,1.35)}
        m.removeFromParent();rounds.splice(i,1)
      }
@@ -176,7 +217,7 @@ export function battle(tools){
    if(!delta.lengthSq())delta.z=1
    delta.clampLength(.84,12.25)
    const length=delta.length(),end=player.clone().add(delta)
-   end.y=max(-1.5,groundY(end))+.12
+   end.y=max(seaY(end),groundY(end))+.12
    const start=player.clone().addScaledVector(delta,.48/length);start.y+=1.17
    const duration=.32+length*.0027/.07,peak=.98+length*.21
    const path=[start]
@@ -185,7 +226,7 @@ export function battle(tools){
      p.y+=4*u*(1-u)*peak
      const prev=path[j-1],f=trace(prev,p,true)
      p.lerp(prev,1-f);path.push(p)
-     if(f<1||p.y<=max(-1.5,groundY(p))+.12)break
+     if(f<1||p.y<=max(seaY(p),groundY(p))+.12)break
    }
    return {path,duration:duration*(path.length-1)/36}
  }
@@ -209,12 +250,16 @@ export function battle(tools){
    }
  }
  function explode(p){
-   play('boom',p,.96,.96);if(p.y< -1.32)play('splash',p,.83)
+   play('boom',p,.96,.96);const water=seaY(p),wet=groundY(p)<water&&p.y<water+.8
+   if(wet){
+     play('splash',p,.9);spray(p,water,67);tools.sea.wake(p,2.4);p.y=water
+   }else{
    burst(p,54,[0xff5d11,0xffb314,0xffde59,0x482933],8)
    for(let i=0;i<16;i++){
      const s=.31+Math.random()*.54,smoke=i>8
      const m=blob(scene,smoke?0x56434a:0xfe6022,...p,s,s,s)
      particle(m,new V(3*cos(i*2.4),1+Math.random()*4,3*sin(i*2.4)),smoke?.7:.34)
+   }
    }
    for(const a of actors)if(!peaceful&&a.hp>0&&center(a).distanceTo(p)<3.75&&trace(p,center(a),true)===1)hit(a,4)
  }
@@ -250,6 +295,7 @@ export function battle(tools){
          const dis=hypot(p.x-x,p.z-z)||.01
          if(dis<r+.32){p.x=x+(p.x-x)*(r+.32)/dis;p.z=z+(p.z-z)*(r+.32)/dis}
        }
+       if(groundY(p)<-1.31)p.addScaledVector(dir,-dt*2.6)
        p.y=groundY(p)
      }
    }
@@ -292,26 +338,30 @@ export function battle(tools){
  function step(dt,input){
    const {camera,cursor,fire,fly,moving}=input
    const ret=$('#ret')
-   if(fly){ret.hidden=true;flash.visible=false;guide.setAttribute("hidden","");return}
+   const busy=input.rolling||input.swim
+   worldTime=input.time;invulnerable=input.rolling
+   if(fly){ret.hidden=true;rig.light.intensity=0;guide.setAttribute("hidden","");return}
    if(moving||fire||charging||release)active=true
-   elapsed+=dt;shot-=dt;immune-=dt;throwTime-=dt
+   elapsed+=dt;lastShot+=dt;shot-=dt;immune-=dt;throwTime-=dt
    $('#hurt').style.opacity=max(0,(immune-1.08)*2.5)
    mark.visible=false
    actors.forEach((a,i)=>{
      if(peaceful||a.hp<=0)return
      a.timer-=dt;a.hit-=dt
      a.root.scale.setScalar(a.hit>0?.89:1)
-     if(a.air)birdAI(a,dt)
+     if(a.crab)scuttle(a,dt,player,active,elapsed,height,obstacles,hurt,play)
+     else if(a.air)birdAI(a,dt)
      else groundAI(a,i,dt,hypot(player.x-a.p.x,player.z-a.p.z))
    })
+   if(busy){charging=release=false;gesture=buffered=null}
    const tossing=charging||release
-   updateMagazine(dt)
+   if(!busy&&!tossing)updateMagazine(dt)
    const forward=new V(sin(dog.rotation.y),0,cos(dog.rotation.y))
    focus=tossing?null:choose(cursor,camera,forward)
    let point=focus?center(focus):player.clone().addScaledVector(forward,tossing?5.81:10)
    if(gesture&&tossing){
      const dir=new V(gesture.x,0,gesture.z)
-     if(camera.isOrthographicCamera)dir.z/=max(.45,camera.matrixWorld.elements[5])
+     if(camera.fixedView)dir.z/=max(.45,camera.matrixWorld.elements[5])
      const heading=Math.atan2(camera.matrixWorld.elements[8],camera.matrixWorld.elements[10])
      point=player.clone().addScaledVector(dir.applyAxisAngle(new V(0,1,0),heading),.0854)
    }else if(!focus&&cursor.manual){
@@ -322,31 +372,30 @@ export function battle(tools){
        const t=(y-origin.y)/direction.y
        ray.ray.at(t>0&&t<52?t:32,point)
        y=max(-1.5,groundY(point))+(tossing?0:.88)
-       if(!camera.isOrthographicCamera&&!tossing)break
+       if(!camera.fixedView&&!tossing)break
      }
    }else if(!focus)point.y+=.86
-   ret.hidden=tossing||(!focus&&!cursor.manual)
+   ret.hidden=busy||tossing||(!focus&&!cursor.manual)
    if(!ret.hidden){
      const q=point.clone().project(camera)
      ret.style.left=(q.x+1)*50+'%';ret.style.top=(1-q.y)*50+'%'
      ret.style.color=focus?'#ffce56':'#fff'
    }
    const diff=point.clone().sub(player)
-   if(cursor.manual||gesture&&tossing)dog.rotation.y=Math.atan2(diff.x,diff.z)
+   if(!busy&&(cursor.manual||gesture&&tossing))dog.rotation.y=Math.atan2(diff.x,diff.z)
    const pitch=Math.atan2(diff.y-.83,hypot(diff.x,diff.z))
-   const loading=Math.sin(PI*reloading/1.28)
-   const ready=(fire||cursor.manual||input.touch||shot>0)&&!tossing
-   arms[0].rotation.set(ready?-1.57-pitch+loading*.94:-.57,-.03,-.17)
-   pistol.rotation.set(-arms[0].rotation.x+(ready?-pitch:.5),0,0)
-   if(ready&&!reloading){
-     const origin=pistol.getWorldPosition(new V())
-     pistol.lookAt(point)
-     const offset=muzzle.getWorldPosition(new V()).sub(origin)
-     pistol.lookAt(point.clone().sub(offset))
+   const ready=(fire||cursor.manual||input.touch||shot>0||!!reloading)&&!tossing
+   if(!busy&&fire&&!tossing&&!weapon.capacity&&shot<=0){shot=weapon.interval;struck=false}
+   const swing=weapon.range&&shot>0?1-shot/weapon.interval:0
+   rig.pose({index,pitch,point,aim:ready,hidden:busy||tossing,swing,remaining:lastShot,loading:reloading?1-reloading/weapon.seconds:0})
+   if(!busy&&ready&&weapon.capacity){
+     tools.head.rotation.x-=.135+.07*max(0,1-lastShot*8)
+     if(fire&&shot<=0&&!reloading)shoot(point)
+     rig.illuminate(lastShot)
    }
-   if(fire&&shot<=0&&!tossing&&!reloading)shoot(point)
-   flash.visible=shot>.13
-   pistol.rotation.x-=max(0,shot-.095)*1.95
+   if(swing>.34&&!struck&&!busy&&!tossing){
+     struck=true;strike(new V(sin(dog.rotation.y),0,cos(dog.rotation.y)))
+   }
    $('#toss').classList.toggle('cool',throwTime>0)
    const guidePoints=[]
    let targetRing
@@ -360,7 +409,7 @@ export function battle(tools){
        targetRing=path.at(-1)
      }
      if(release){buffered=point.clone();gesture=null}
-   }else if(input.touch&&!reloading){
+   }else if(input.touch&&!reloading&&!busy&&weapon.capacity){
      const start=muzzle.getWorldPosition(new V()),delta=point.clone().sub(start)
      const length=min(6.72,delta.length())
      delta.setLength(length)
@@ -373,21 +422,21 @@ export function battle(tools){
    }
    preview(camera,guidePoints,targetRing)
    if(buffered&&throwTime<=0){launch(buffered);buffered=null}
-   if(throwTime>.34&&!tossing)arms[1].rotation.x=-2.46*(throwTime-.34)/.31
+   if(throwTime>.34&&!tossing&&!busy)arms[1].rotation.x=-2.46*(throwTime-.34)/.31
    release=false
    advanceBombs(dt);advanceRounds(dt)
    for(let i=effects.length-1;i>=0;i--){
      const e=effects[i];e.life-=dt
      if(e.life<=0){e.m.removeFromParent();effects.splice(i,1);continue}
      e.v.y-=e.gravity*dt;e.m.position.addScaledVector(e.v,dt)
-     if(e.m.material!==flash.material)e.m.scale.multiplyScalar(Math.exp(-dt*2))
+     if(e.m.material!==rig.core)e.m.scale.multiplyScalar(Math.exp(-dt*2))
    }
    if(!health)done()
    else if(!peaceful&&!cleared&&actors.every(a=>a.hp<=0)){
      cleared=true;mark.visible=false;play('action4',player,.28,1.3)
    }
  }
- return {step,reset,heal(){health=min(3,health+1);update()},
+ return {step,reset,equip,spray,heal(){health=min(3,health+1);update()},
    peaceful(on){
      peaceful=on
      for(const a of actors)a.root.visible=!on&&a.hp>0

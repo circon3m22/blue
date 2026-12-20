@@ -39,6 +39,9 @@ strong{font-weight:400;color:var(--gold)}
 #touch #fire{width:78px;height:78px}#fire svg{width:34px;height:34px}
 #toss{position:absolute;right:84px;bottom:64px;color:var(--gold)}
 #up{position:absolute;right:0;bottom:84px}
+#roll{position:absolute;right:84px;bottom:126px}
+#roll.cool{opacity:.5}
+.flying #touch #roll{display:none}
 #toss:active{color:var(--night)}
 #toss.cool{opacity:.55}
 #menu{position:fixed;inset:0;z-index:4;background:#0b102b8f;backdrop-filter:blur(4px);display:grid;place-items:center}
@@ -46,7 +49,7 @@ strong{font-weight:400;color:var(--gold)}
 #menu section{display:grid;gap:10px;text-align:center;padding:22px;width:min(330px,90vw);max-height:94dvh;overflow:auto;touch-action:pan-y}
 h2{font-size:26px;color:var(--gold);margin:0}
 #ret{position:fixed;pointer-events:none;width:26px;height:26px;transform:translate(-50%,-50%);filter:drop-shadow(1px 2px #15192d)}
-#ret svg{width:100%;height:100%}#hurt{position:fixed;pointer-events:none;inset:0;box-shadow:inset 0 0 13vmin #ff2727;opacity:0}
+#ret svg{width:100%;height:100%}#hurt{position:fixed;z-index:1;background:radial-gradient(ellipse,#ec192412,#d0002080);pointer-events:none;inset:0;box-shadow:inset 0 0 13vmin #ff2727;opacity:0}
 @media(pointer:coarse),(max-width:740px){#touch{display:flex}#keys{display:none}header{gap:4px}header button{width:39px;min-height:39px}}
 @media(max-height:460px){#menu section{gap:4px;padding:8px}#menu button{min-height:32px;padding:4px}#touch{transform:scale(.85);transform-origin:bottom right}#pad{margin-left:-17%}}
 @media(max-width:350px){header button{min-height:34px;width:34px}#portrait{width:32px}.heart{width:18px}}
@@ -58,11 +61,30 @@ h2{font-size:26px;color:var(--gold);margin:0}
 #guide.lob path{fill:#ffdc54}
 #guide ellipse{fill:none;stroke:#ffe065;stroke-width:3px}
 #guide[hidden]{display:none}
+#weapon{position:absolute;right:0;bottom:146px}
+#touch #weapon{color:var(--gold);background:var(--slate)}
+.flying #touch #weapon{display:none}
+#ammo:disabled:before{display:none}
+#wheel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:242px;height:242px;pointer-events:none;z-index:3;opacity:0;transition:opacity .15s}
+#wheel.open{opacity:1}
+#wheel:before{content:"";position:absolute;inset:-150vh -150vw;background:#09152e40}
+body:has(#wheel.open)>canvas{filter:blur(4px)}
+body:has(#wheel.open) #touch,body:has(#wheel.open) #guide,body:has(#wheel.open) #ret{opacity:0}
+body>canvas{transition:filter .18s}
+#wheel .panel{position:absolute;display:grid;place-items:center;min-width:60px;height:60px}
+#wheel svg{width:30px;height:30px}
+#wheel span.panel{width:108px;left:67px;top:99px;height:44px;font-size:19px;padding:3px}
+#wheel div:nth-child(2){left:91px;top:0}
+#wheel div:nth-child(3){right:0;top:91px}
+#wheel div:nth-child(4){left:91px;bottom:0}
+#wheel div:nth-child(5){left:0;top:91px}
+@media(max-width:375px){#touch button{width:50px;height:50px}#pad{width:96px;height:96px}#stick{inset:24px}}
 </style>
 <header><svg id="portrait" viewBox="0 0 20 19"></svg><div id="hearts"></div><button id="view" data-icon="cube" title="Вид сверху (C)" aria-label="Вид сверху"></button><button id="cam" data-icon="goal" aria-label="Свободный полёт"></button><button id="audio" data-icon="sound" aria-label="Звук"></button><button id="pause" data-icon="pause" aria-label="Пауза"></button></header>
 <div id="hud"><div class="panel"><strong>БУХТА</strong><div id="left"></div><strong>☀</strong><div id="count"></div></div><button id="ammo" class="panel" aria-label="Перезарядить">17 / ∞</button></div>
 <svg id="guide" hidden><path/><ellipse/></svg><div id="ret" data-icon="fire" hidden></div><div id="hurt"></div>
 <footer id="keys"><div class="panel"></div></footer>
-<footer id="touch"><div id="pad"><div id="stick"></div></div><button id="fast" data-icon="roll" aria-label="Бег"></button><button id="toss" data-icon="toss" aria-label="Граната"></button><button id="up" data-icon="jump" aria-label="Прыжок"></button><button class="gold" id="fire" data-icon="fire" aria-label="Стрелять"></button></footer>
-<div id="menu" hidden><section class="panel"><h2>Пауза</h2><div id="help"></div><button class="gold" id="resume">Продолжить</button><button id="peace"></button><button id="fx"></button><button id="home">Начать заново</button></section></div>
+<footer id="touch"><div id="pad"><div id="stick"></div></div><button id="fast" data-icon="roll" aria-label="Бег"></button><button id="weapon" data-icon="pistol" aria-label="Оружие"></button><button id="roll" data-icon="roll" aria-label="Кувырок"></button><button id="toss" data-icon="toss" aria-label="Граната"></button><button id="up" data-icon="jump" aria-label="Прыжок"></button><button class="gold" id="fire" data-icon="fire" aria-label="Стрелять"></button></footer>
+<div id="wheel"><span class="panel"></span></div>
+<div id="menu" hidden><section class="panel"><h2>Пауза</h2><div id="help"></div><button class="gold" id="resume">Продолжить</button><button id="peace"></button><button id="shore">На пляж</button><button id="fx"></button><button id="home">Начать заново</button></section></div>
 <script>/*bundle*/</script></html>

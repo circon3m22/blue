@@ -5,26 +5,26 @@ function randomStream(seed){
 }
 // Paint in island space. The brush marks stay anchored while the player moves.
 export function paintIsland(height,path){
- const size=1024,rand=randomStream(496),c=document.createElement('canvas')
+ const size=1536,rand=randomStream(496),c=document.createElement('canvas')
  c.width=c.height=size
  const g=c.getContext('2d')
  const field=['#459d77','#5ab579','#68c675','#83d16a','#9cd864']
  const fill=(color,x,z,w,h)=>{g.fillStyle=color;g.fillRect(Math.floor(x),Math.floor(z),w,h)}
  const lanes=(x,z)=>min(abs(x-path(z)),abs(z+5+.13*x)+max(0,x+1),hypot(x-5,z+14)*.63)
  for(let row=0;row<size;row+=2){
-   const z=row*42/size-25
+   const z=row*72/size-36
    for(let i=0;i<size;i+=2){
-     const x=i*42/size-21
+     const x=i*72/size-36
      const noise=sin(x*2+sin(z*3))+cos(z*2.7+x*.8)+.53*sin(x*5-z*4)+.52*sin(z*9+x*8)+rand()*.65
      const d=lanes(x,z)+noise*.092
-     const sand=height(x,z)<-.46+noise*.05
-     const color=sand?'#ffde97':d<1.04?(noise>1.3?'#ffd591':'#f9c48a'):d<1.17?'#e4ad6d':d<1.29?'#bbca60':field[max(0,min(4,Math.floor(2.4+noise*.92)))]
+     const sand=height(x,z)<-.45+noise*.05||z>11.2+1.1*cos(x*.5)+noise*.31||z>3&&abs(x)>14.2+noise*.32
+     const color=sand?(noise>.9?'#fff0c1':noise<-.85?'#ffdfa7':'#ffe6b4'):d<1.04?(noise>1.3?'#ffd591':'#f9c48a'):d<1.17?'#e4ad6d':d<1.29?'#bbca60':field[max(0,min(4,Math.floor(2.4+noise*.92)))]
      fill(color,i,row,2,2)
    }
  }
  for(let i=0;i<35500;i++){
-   const a=rand()*size,b=rand()*size,x=a*42/size-21,z=b*42/size-25
-   if(lanes(x,z)<1.17||height(x,z)<-.45){
+   const a=rand()*size,b=rand()*size,x=a*72/size-36,z=b*72/size-36
+   if(lanes(x,z)<1.17||height(x,z)<-.45||z>11){
      fill(rand()<.55?'#ffe9b199':'#b95d493f',a,b,rand()<.4?3:1,1)
    }else{
      const bright=rand()<.49
@@ -33,7 +33,7 @@ export function paintIsland(height,path){
    }
  }
  const tex=new T.CanvasTexture(c)
- tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestMipmapLinearFilter
+ tex.colorSpace=T.SRGBColorSpace;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.anisotropy=4
  return tex
 }
 
@@ -63,7 +63,7 @@ export function gardens({world,group,blob,box,rod,height,path}){
  }
  for(let i=0;i<530;i++){
    const x=rand()*29-14.5,z=rand()*29-18.5
-   if(height(x,z)<-.68||abs(x-path(z))<1.38||abs(z+5+.13*x)<1.28&&x<1)continue
+   if(z>11||height(x,z)<-.68||abs(x-path(z))<1.38||abs(z+5+.13*x)<1.28&&x<1)continue
    const s=.24+rand()**2*.69
    rosette(x,z,s)
    if(i%3)continue
