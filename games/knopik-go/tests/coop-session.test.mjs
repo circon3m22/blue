@@ -114,3 +114,69 @@ test('an unconfirmed server transition can be retried using the original round',
  };
  const s=new CoopSession(n.client,host);try{await s.enter('join','ABC234');assert.equal(await s.advance(2),false);assert.equal(s.snapshot().room.round,2);assert.equal(await s.advance(2),true);assert.equal(s.snapshot().room.round,3);assert.equal(s.snapshot().room.level_id,2);}finally{s.dispose();restore();}
 });
+
+test('a failed room creation retries creation only once and cannot recreate a successful room',async()=>{
+ const restore=browser(),n=network(),s=new CoopSession(n.client,host);
+ const base=n.client.rpc,entryCalls=[];
+ let acceptRetry,retryStarted;
+ const requestStarted=new Promise(resolve=>{retryStarted=resolve;});
+ n.client.rpc=async(name,args)=>{
+  entryCalls.push([args.p_action,args.p_code]);
+  if(entryCalls.length===1)return {data:null,error:{message:'Network unavailable'}};
+  await new Promise(resolve=>{acceptRetry=resolve;retryStarted();});
+  return base(name,args);
+ };
+ try{
+  await s.enter('create');
+  assert.match(s.snapshot().error,/Нет связи/);
+  assert.equal(s.snapshot().room,null);
+  assert.deepEqual(entryCalls,[['create','']]);
+  const retry=s.retryEntry();
+  assert.equal(s.snapshot().busy,true);
+  await s.retryEntry();
+  await requestStarted;
+  assert.equal(typeof acceptRetry,'function');
+  assert.deepEqual(entryCalls,[['create',''],['create','']]);
+  acceptRetry();
+  await retry;
+  assert.equal(s.snapshot().room.code,'ABC234');
+  assert.equal(s.snapshot().error,'');
+  await s.retryEntry();
+  assert.deepEqual(entryCalls,[['create',''],['create','']]);
+ }finally{s.dispose();restore();}
+});
+
+test('retry remembers the admitted join code, replaces it on a new attempt and is inert after cancel',async()=>{
+ const restore=browser(),n=network(),s=new CoopSession(n.client,host),attempts=[];
+ n.client.rpc=async(_name,args)=>{attempts.push([args.p_action,args.p_code]);return {data:null,error:{message:'Network unavailable'}};};
+ try{
+  await s.enter('join','Ab-C2 34');
+  await s.retryEntry();
+  await s.enter('join','BCD345');
+  await s.retryEntry();
+  const expected=[['join','ABC234'],['join','ABC234'],['join','BCD345'],['join','BCD345']];
+  assert.deepEqual(attempts,expected);
+  await s.leave();
+  await s.retryEntry();
+  assert.deepEqual(attempts,expected);
+ }finally{s.dispose();restore();}
+});
+
+test('retry after reconnect remembers a create rejected locally while offline',async()=>{
+ const restore=browser(),n=network(),s=new CoopSession(n.client,host);
+ const saved=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+ const connection={onLine:false};
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:connection});
+ try{
+  await s.enter('create');
+  assert.match(s.snapshot().error,/нужен интернет/);
+  assert.equal(n.calls.length,0);
+  connection.onLine=true;
+  await s.retryEntry();
+  assert.deepEqual(n.calls.map(c=>[c.p_action,c.p_code]),[['create','']]);
+  assert.equal(s.snapshot().room.code,'ABC234');
+ }finally{
+  if(saved)Object.defineProperty(globalThis,'navigator',saved);else delete globalThis.navigator;
+  s.dispose();restore();
+ }
+});

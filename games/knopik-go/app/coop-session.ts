@@ -25,6 +25,7 @@ export class CoopSession {
   private pingAt=0;
   private pendingPing=0;
   private requestQueue:Promise<unknown>=Promise.resolve();
+  private lastEntry:{action:"create"|"join";code:string}|null=null;
   private token:string;
   private visibility=()=>{this.sendHello();};
   private client:SupabaseClient;
@@ -62,16 +63,23 @@ export class CoopSession {
   }
   async enter(action:"create"|"join",code=""){
     if(this.state.busy)return;
+    const entry={action,code:normalizeCoopCode(code)};
+    this.lastEntry=entry;
     this.update({busy:true,error:""});
     try{
       if(typeof navigator!=="undefined"&&navigator.onLine===false)throw new Error("Для игры вдвоём нужен интернет. Подключись к сети и повтори.");
       const {data,error}=await this.client.auth.getSession();
       if(error||data.session?.user.id!==this.userId)throw new Error("Для игры вдвоём нужен интернет и действующий вход в аккаунт.");
       await this.client.realtime.setAuth(data.session.access_token);
-      const room=await this.command(action,normalizeCoopCode(code));
+      const room=await this.command(entry.action,entry.code);
       if(!this.stopped){this.connect(room);this.startTimers();}
     }catch(error){this.update({error:error instanceof Error?error.message:"Не удалось подключиться. Повтори."});}
     finally{this.update({busy:false});}
+  }
+  retryEntry(){
+    const entry=this.lastEntry;
+    if(this.stopped||this.state.room||!this.state.error||!entry)return;
+    return this.enter(entry.action,entry.code);
   }
   async act(action:"ready"|"start"|"lobby"){
     if(this.state.busy)return;
