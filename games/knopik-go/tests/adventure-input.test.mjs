@@ -1,10 +1,25 @@
 import './helpers/tsx-loader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { acceptAdventureHold } from '../app/game-input-guard.ts';
 import { AdventureEngine, ADVENTURE_STEP } from '../app/adventure-engine.ts';
 const { AdventureDodgeButton } = await import('../app/adventure-dodge-button.tsx');
 function game() { return new AdventureEngine(3, { change() {}, checkpoint() {}, sound() {}, run() {}, bar() {} }); }
 function tick(e, seconds) { for (let i=0;i<Math.ceil(seconds*60);i++) e.advance(ADVENTURE_STEP); }
+
+test('a held direction or attack cannot restart after death clears the controls',()=>{
+  const keys=new Set();
+  for(const key of ['ArrowUp','KeyJ']){
+    assert.equal(acceptAdventureHold(keys,key,false),true);
+    assert.equal(acceptAdventureHold(keys,key,true),true);
+  }
+  keys.clear(); // game transition, while the physical keys can still be down
+  for(const key of ['ArrowUp','KeyJ'])assert.equal(acceptAdventureHold(keys,key,true),false);
+  assert.equal(keys.size,0);
+  assert.equal(acceptAdventureHold(keys,'ArrowUp',false),true);
+  assert.equal(acceptAdventureHold(keys,'KeyJ',false),true);
+  assert.deepEqual([...keys],['ArrowUp','KeyJ']);
+});
 
 test('a secondary touch starts dodge immediately while joystick movement stays held',()=>{
   const e=game();e.player.x=150;e.player.y=435;e.setInput(1,0,false);tick(e,.05);

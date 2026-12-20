@@ -3,7 +3,7 @@ import {startVisibleFrameLoop} from "./visible-frame-loop";
 import {DamagePulse,useDamagePulse} from "./damage-pulse";
 import type {SahurKind} from "./sahur-journal";
 import {refreshControlBackdrops} from "./game-control-backdrop";
-import {ignoreGameKey} from "./game-input-guard";
+import {acceptAdventureHold,ignoreGameKey} from "./game-input-guard";
 import {useGraphicsQuality} from "./use-graphics-quality";
 import {graphicsModes} from "./graphics-quality";
 import type { KnopikEquipment } from "./knopik-equipment";
@@ -186,7 +186,7 @@ export function AdventureGame(props: Props) {
       if (engine.phase !== "playing") return;
       // Space on a focused button keeps its native click behavior.
       if (event.code === "Space" && (event.target as HTMLElement)?.closest("button")) return;
-      if (movement.has(event.code) || event.code === "KeyJ") { event.preventDefault();if(movement.has(event.code))viewportRef.current?.focus({preventScroll:true}); keys.current.add(event.code); updateInput(); }
+      if (movement.has(event.code) || event.code === "KeyJ") { event.preventDefault();if(!acceptAdventureHold(keys.current,event.code,event.repeat))return;if(movement.has(event.code))viewportRef.current?.focus({preventScroll:true});updateInput(); }
       if (!event.repeat && ["Space", "ShiftLeft", "ShiftRight", "KeyK"].includes(event.code)) { event.preventDefault(); engine.dodge(); }
       if (!event.repeat && event.code === "KeyE") { event.preventDefault(); engine.interact(); }
       if (!event.repeat && event.code === "KeyH") { event.preventDefault(); engine.heal(); }
