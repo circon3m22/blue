@@ -167,9 +167,16 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyR'){if(!e.repeat)replay();return;}
   if(flowTime!==null)return;
   if(e.key==='Shift'){e.preventDefault();if(!e.repeat)surge=true;return;}
-  if(e.code==='Space'){e.preventDefault();keyPour=true;sound.activate();return;}
-  if(!moveKey(e).startsWith('Arrow'))return;
-  e.preventDefault();sound.activate();pointer=null;touchSteering=false;started=true;keys.add(moveKey(e));
+  // The key may still be physically held after a pause, replay or tab switch.
+  // Auto-repeat must not start input that clearInput() has released.
+  if(e.code==='Space'){
+    e.preventDefault();if(e.repeat&&!keyPour)return;
+    keyPour=true;sound.activate();return;
+  }
+  const direction=moveKey(e);
+  if(!direction.startsWith('Arrow'))return;
+  e.preventDefault();if(e.repeat&&!keys.has(direction))return;
+  sound.activate();pointer=null;touchSteering=false;started=true;keys.add(direction);
 });
 window.addEventListener('keyup',e=>{if(e.code==='Space')keyPour=false;if(keys.delete(moveKey(e))&&!keys.size)stopPointer();});
 canvas.oncontextmenu=e=>e.preventDefault();
