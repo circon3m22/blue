@@ -352,6 +352,10 @@ function KnopikGame({
   const [tutorialOpen, setTutorialOpen] = useState(true);
   const [tutorialStep, setTutorialStep] = useState(0);
   const [shopOpen, setShopOpen] = useState(false);
+  const shopTriggerRef = useRef<HTMLButtonElement>(null);
+  const shopPanelRef = useRef<HTMLElement>(null);
+  const shopCloseRef = useRef<HTMLButtonElement>(null);
+  useModalFocus(shopOpen, shopPanelRef, shopCloseRef, shopTriggerRef);
   const [shopCategory, setShopCategory] = useState<"food" | "clothes">("food");
   const spaceHold = useRef(false);
   const focusedHoldKey = useRef<string | null>(null);
@@ -3510,7 +3514,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
         }}
       >
         <span className="nav-thumb" aria-hidden="true" />
-        <button className={navIndex === 0 ? "active" : ""} type="button" onClick={(event) => clickNavigation(0, event.detail)}>
+        <button ref={shopTriggerRef} className={navIndex === 0 ? "active" : ""} type="button" onClick={(event) => clickNavigation(0, event.detail)}>
           <span className="shop-icon" aria-hidden="true"><i /></span>
           <span>Магазин</span>
         </button>
@@ -3742,10 +3746,10 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
             if (event.target === event.currentTarget) selectNavigation(1);
           }}
         >
-          <section className="sheet shop-sheet" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+          <section ref={shopPanelRef} tabIndex={-1} className="sheet shop-sheet" role="dialog" aria-modal="true" aria-labelledby="shop-title">
             <div className="shop-hero-row">
               <div className="sheet-heading"><h2 id="shop-title">Магазин</h2></div>
-              <button type="button" className="tap-panel-close" onClick={() => selectNavigation(1)}>Закрыть</button>
+              <button ref={shopCloseRef} type="button" className="tap-panel-close" onClick={() => selectNavigation(1)}>Закрыть</button>
               <div className="shop-wallet">
                 <span><strong>{coins.walletCoins.toLocaleString("ru-RU")}</strong></span>
                 <span className="coin-mark" aria-hidden="true"><i>К</i></span>

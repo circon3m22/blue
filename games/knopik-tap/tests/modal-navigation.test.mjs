@@ -47,3 +47,11 @@ test("Cases gives the keyboard to the visible surface and returns it to its laun
   assert.match(page, /ref=\{casesCloseRef\}[^\n]+>Закрыть<\/button>/);
   assert.match(page, /ref=\{caseOpeningRef\}\s+tabIndex=\{-1\}[\s\S]{0,200}aria-label="Открытие кейса"/);
 });
+
+test("Shop confines the keyboard to its dialog and returns it to its footer trigger", async () => {
+  const page = await read("page.tsx");
+  assert.match(page, /useModalFocus\(shopOpen, shopPanelRef, shopCloseRef, shopTriggerRef\)/);
+  assert.match(page, /ref=\{shopTriggerRef\}[\s\S]{0,250}<span>Магазин<\/span>/);
+  assert.match(page, /ref=\{shopPanelRef\}\s+tabIndex=\{-1\}\s+className="sheet shop-sheet" role="dialog"/);
+  assert.match(page, /ref=\{shopCloseRef\}[^\n]+>Закрыть<\/button>/);
+});
