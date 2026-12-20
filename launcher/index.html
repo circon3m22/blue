@@ -74,6 +74,8 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
 .has-art::after{content:"";position:absolute;inset:38% 0 0;pointer-events:none;background:linear-gradient(transparent,rgba(8,12,23,.78))}
 .has-art .mono{position:relative;z-index:1;text-shadow:0 2px 22px #080c18a6}
 .full-art::after,.full-art .mono{display:none}
+.art-unavailable>.cover-art{visibility:hidden}
+.full-art.art-unavailable .mono,.cont .cv.has-art.art-unavailable .mono{display:block}
 .full-art .cover-art{object-position:center}
 .d-cover.full-art{aspect-ratio:1}
 .card{--cw:var(--w);position:absolute;inset:0;border-radius:var(--radius);box-shadow:0 12px 26px #02061759;transition:transform .42s var(--ease),filter .3s}
@@ -654,6 +656,21 @@ const damagedPacks=new Set(),partialPacks=new Set(),removablePacks=new Set();
 const installing=new Map(),installed=new Set(),updates=new Set(),auraUpgradeRequired=new Set(),installErrors=new Map(),checkingFiles=new Set(),launching=new Map();
 
 const artworkPath=g=>'assets/library/'+g.art;
+// Covers are optional downloads: preserve the existing monogram when the image is unavailable.
+function markCoverArtwork(event,failed){
+  const image=event.target;
+  if(!image.matches?.('img.cover-art[src]'))return;
+  image.parentElement?.classList.toggle('art-unavailable',failed);
+}
+document.addEventListener('error',event=>markCoverArtwork(event,true),true);
+document.addEventListener('load',event=>markCoverArtwork(event,false),true);
+function retryMissingCoverArt(){
+  for(const image of document.querySelectorAll('.art-unavailable > img.cover-art[src]:not([hidden])')){
+    const src=image.getAttribute('src');
+    image.removeAttribute('src');
+    image.src=src;
+  }
+}
 stage.innerHTML=G.map((g,k)=>{
   const image=g.art?`<img class="cover-art" alt="" decoding="async">`:'';
   return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}"><span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
@@ -877,8 +894,12 @@ function setArtwork(image,g){
   image.parentElement.classList.toggle('has-art',Boolean(g.art));
   image.parentElement.classList.toggle('full-art',Boolean(g.fullArt));
   image.hidden=!g.art;
-  if(g.art)image.src=artworkPath(g);
-  else image.removeAttribute('src');
+  const src=g.art?artworkPath(g):null;
+  if(src&&src!==image.getAttribute('src'))image.src=src;
+  else if(!src){
+    image.removeAttribute('src');
+    image.parentElement.classList.remove('art-unavailable');
+  }
 }
 function renderCont(){
   const g=user&&G.find(game=>game.id===last&&installed.has(game.id)&&hasAccess(game.id));
@@ -1739,7 +1760,7 @@ if(window.BluePlatform){
       else if(session?.user)completeAuthStartup(session);
     });
   }catch{/* Explicit session lookup still runs if dispatch subscription is not ready. */}
-  addEventListener('online',()=>{refreshLibrary();void checkUpdates()});
+  addEventListener('online',()=>{retryMissingCoverArt();refreshLibrary();void checkUpdates()});
   addEventListener('offline',refreshLibrary);
   addEventListener('focus',checkUpdates);
   addEventListener('pageshow',checkUpdates);
