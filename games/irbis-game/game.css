@@ -492,3 +492,13 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; }
   .toggle-setting input { appearance: auto; }
   .toggle-setting input::after { content: none; }
 }
+
+/* BASE 11 starts at the pointer position. Keep the start artwork and its
+   entire contact area inside the following board's 16-unit wall.
+   The legacy hotspot center is 6.694 units to the left of the artwork. */
+#game[data-mode="base"] .scene[data-screen="33"] .shape[data-shape="13"] {
+  transform: translate(32px, -28px);
+}
+#game[data-mode="base"] .scene[data-screen="33"] .shape[data-shape="62"] {
+  transform: translate(38.6943px, -27.8647px);
+}
