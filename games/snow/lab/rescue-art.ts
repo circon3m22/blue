@@ -2,7 +2,7 @@ import {box,line,oval,type Ctx} from './ground';
 import {sin,cos,round,clamp,ease,hash} from './math';
 import {thursday} from '../island/thursday';
 import {halo} from '../island/pixels';
-import {road} from './rescue';
+import {lamp,road} from './rescue';
 import {breaker} from './breaker';
 import type {World} from './world';
 
@@ -64,9 +64,8 @@ export function rescueArt(c:Ctx,f:Ctx,w:World){
      const r=4+(t*12+i*5)%15;
      for(let j=-6;j<=6;j++)box(c,cream,37+r*cos(j*.11),-33+r*sin(j*.11),2,2);
    }
-   return;
  }
- if(m.stage==='pier'&&!w.buggy?.driving){
+ if(m.stage==='pier'&&!w.buggy?.driving&&m.target!==lamp){
    const x=m.target.x,y=m.target.y-40+sin(5*t)*3;
    for(let i=0;i<6;i++)box(f,gold,x-5+i,y+i,11-2*i,2);
  }
@@ -90,9 +89,7 @@ export function rescueArt(c:Ctx,f:Ctx,w:World){
    }
  }
  if(m.crest&&m.surge)breaker(c,f,m.crest,t,m.cargo,m.surge);
- if(m.stage!=='signal'&&m.stage!=='arrival'&&m.stage!=='done')return;
- const arrival=m.stage!=='signal',x=1692,y=-811;
-
+ const arrival=m.stage==='arrival'||m.stage==='done',x=lamp.x,y=lamp.y-11;
  box(f,ink,x-7,y-6,15,8);box(f,steel,x-5,y-6,11,3);
  box(f,ink,x-3,y-26,7,21);box(f,red,x-2,y-24,4,17);
  box(f,ink,x-7,y-36,15,14);box(f,arrival?mint:gold,x-5,y-34,11,10);

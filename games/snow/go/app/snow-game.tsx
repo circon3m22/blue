@@ -12,6 +12,7 @@ import { useGameSettingsAccess } from "./game-settings-access";
 import { SnowEngine, type SnowAction } from "../../src/snow-engine";
 import { defaultNeighborhoodProgress } from "./neighborhood-progress";
 import {ForestSound} from "../../lab/forest";
+import {streamX,streamWidth} from "../../src/snow-route";
 import {WinterJourney} from "../../lab/journey";
 import {HUD,PausePanel} from "../../lab/hud";
 import {SnowScene, SnowRenderer} from "../../src/snow-scene";
@@ -178,7 +179,7 @@ export function SnowGame(props:Props){
             const run=engine.skiRun;
             const wind=windAt(engine.time,x,y,weather.storm);
             const outdoors=!engine.inside&&x>SKI_START.x-820;
-            const creek=crossing?.broken ? .16+.84*crossing.waterPresence(x,y) : outdoors?1-ease(12,245,Math.abs(y-creekCenter(x))):0;
+            const creek=engine.stage!=="free"?ease(270,32,Math.abs(x-streamX(y)))*ease(0,14,streamWidth(y)):crossing?.broken ? .16+.84*crossing.waterPresence(x,y) : outdoors?1-ease(12,245,Math.abs(y-creekCenter(x))):0;
             const ice=outdoors&&!crossing?.crackOrigin?1-ease(50,340,riverEdge(x)-y):0;
             sound.snowAmbience(Math.min(1,wind.strength+engine.windSurge*.27+(engine.slopeWind?.strength??0)*.62),
               engine.inside,!engine.paused,weather.whiteout,engine.forestCover,creek,ice,underwater);
@@ -286,7 +287,7 @@ export function SnowGame(props:Props){
     else pause();
   }}>
     <div onPointerDownCapture={e=>{if(e.pointerType==="mouse")sound.unlock();}}
-      onPointerUpCapture={e=>{if(e.pointerType!=="mouse")sound.unlock();}} data-world-chrome-hidden={disabled?"true":"false"} data-world-graphics={graphicsQuality==="ultra"?"extreme":graphicsQuality==="low"?"fast":"soft"} className="neighborhood-layout adventure-layout" data-paused={view.paused?"true":"false"} data-snow-stage={view.stage}>
+      onPointerUpCapture={e=>{if(e.pointerType!=="mouse")sound.unlock();}} data-world-chrome-hidden={disabled?"true":"false"} data-world-graphics={graphicsQuality==="ultra"?"extreme":graphicsQuality==="low"?"fast":"soft"} className="neighborhood-layout adventure-layout" data-paused={view.paused?"true":"false"} data-snow-stage={view.stage} data-lesson={view.hint??undefined}>
       <HUD winter hp={view.hp} ice={ice?{swimming:view.swimming,ready:view.jumpReady}:undefined}/>
       {!disabled&&<div className="snow-journey-menu">
         <button type="button" className="tool snow-quick-settings" aria-label="Настройки" onClick={preferences.open}><Icon name="settings"/></button>
@@ -319,16 +320,17 @@ export function SnowGame(props:Props){
       </div>
       <footer aria-hidden={controlsDisabled||undefined} inert={controlsDisabled} data-snow-cinematic={controlsDisabled} className="adventure-controls neighborhood-controls" aria-label="Управление Кнопиком">
         {view.hint&&!ice&&!view.interaction&&!view.working&&!controlsDisabled&&<p className="snow-control-lesson" role="status">
-          {view.hint==="jump"?(desktop?<><kbd>Пробел</kbd> Прыжок</>:"Нажми стрелку для прыжка"):
+          {view.hint==="roll"?(desktop?<><kbd>Q</kbd> Кувырок под веткой</>:"У ветки нажми подсвеченную кнопку кувырка"):
+            view.hint==="jump"?(desktop?<><kbd>Пробел</kbd> Перепрыгни ручей с разбега</>:"У берега прыгни через ручей") :
             view.hint==="tracks"?"Следы снегоступов! По ним быстрее, чем по целине.":
-            view.hint==="bend"?"У оранжевой вешки тропа уходит вверх, в ущелье.":
-            view.hint==="tracksAgain"?"Снова следы. Они огибают сугроб справа.":
+            view.hint==="bend"?"За скалой поверни вверх, в ущелье.":
+            view.hint==="tracksAgain"?"Следы ведут по льду. На поворотах скользко!":
             view.hint==="door"?"Между двумя фонарями поверни вверх, к двери.":
             view.hint==="run"?(desktop?<><kbd>Shift</kbd> Бег</>:"Сдвинь стик до края для бега"):
             view.hint==="ice"?(desktop?<><kbd>Shift</kbd> Плыть быстрее <kbd>Пробел</kbd> На лёд</>:"Плыви к кромке и нажми «Залезть»"):
             view.hint==="crest"?"Прыгни с гребня, чтобы пролететь дальше":
             view.hint==="ski"?(downhill?(desktop?<><kbd>A D</kbd> Поворот <kbd>W</kbd> Тормоз <kbd>S</kbd> Пригнуться</>:"Вверх — тормози, вниз — пригнись"):
-              (desktop?<><kbd>Shift</kbd> Толчок. Следуй за лыжнёй</>:"Следуй по лыжне до старта")):
+              (desktop?<><kbd>Shift</kbd> Толчок. Держись тропы</>:"По тропе до начала спуска")):
               (desktop?<><kbd>Пробел</kbd> Перепрыгнуть ствол</>:"Перепрыгни поваленное дерево")}
         </p>}
         <div className="adventure-controller-row">

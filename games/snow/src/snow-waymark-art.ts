@@ -1,5 +1,5 @@
 import {projectAdventureY} from '../go/app/adventure-projection';
-import {keeperEnd,keeperTrails,keeperY,winterWaymarks} from './snow-keeper-trail';
+import {keeperEnd,keeperTrails,keeperY} from './snow-keeper-trail';
 import type {SnowEngine} from './snow-engine';
 
 export function drawKeeperTrail(c:CanvasRenderingContext2D,e:SnowEngine,v:{x:number;y:number;w:number;h:number},fit:number){
@@ -17,54 +17,22 @@ export function drawKeeperTrail(c:CanvasRenderingContext2D,e:SnowEngine,v:{x:num
       c.fillStyle='#d5e0dc';c.fillRect(x-5,py+2,9,2);
     }
   }
-  for(const p of winterWaymarks){
-    if(p.x<v.x-24||p.x>v.x+v.w+24)continue;
-    const foot=Math.round(projectAdventureY(p.y)-e.field.height(p.x,p.y));
-    if(foot<v.y-12||foot>v.y+v.h+70)continue;
-    c.fillStyle='#514940';c.fillRect(p.x-2,foot-53,4,53);
-    c.fillStyle='#a88969';c.fillRect(p.x-2,foot-53,2,52);
-    c.fillStyle='#f0ded0';c.fillRect(p.x-2,foot-43,4,5);
-    c.fillStyle='#873914';c.fillRect(p.x-2,foot-56,4,13);
-    c.fillStyle='#da7034';c.beginPath();
-    if(p.dir==='east'){c.moveTo(p.x,foot-55);c.lineTo(p.x+21,foot-51);c.lineTo(p.x,foot-45);}
-    else{c.moveTo(p.x+1,foot-64);c.lineTo(p.x+9,foot-50);c.lineTo(p.x-7,foot-50);}
-    c.closePath();c.fill();
-  }
   c.restore();
 }
 
-import {SKI_START,skiApproachY} from './snow-ski-course';
-import {SKIS} from './snow-map';
+import {trailLight} from './snow-forest-art';
 import {roadY} from './snow-river-crossing';
 import {busStop} from '../island/shelter';
 import {dot,disk,stroke} from '../island/pixels';
-import {hash,noise,round,sin} from '../lab/math';
+import {noise,round,sin} from '../lab/math';
 
 export function drawWinterRoute(c:CanvasRenderingContext2D,e:SnowEngine,v:{x:number;y:number;w:number;h:number},fit:number){
-  const bank=e.riverRun,approach=e.chapter==='approach';
-  if(!approach&&(!bank||v.y+v.h<projectAdventureY(roadY)-275))return;
+  trailLight(c,e,v,fit);
+  const bank=e.riverRun;
+  if(!bank||v.y+v.h<projectAdventureY(roadY)-275)return;
   c.save();c.scale(fit,fit);c.translate(-v.x,-v.y);
   const x0=Math.floor(v.x/4)*4-8,end=v.x+v.w+8;
-  if(approach){
-    for(let x=Math.max(x0,Math.floor((SKIS.x-120)/4)*4);x<Math.min(end,SKI_START.x+48);x+=4){
-      const y=skiApproachY(x),py=round(projectAdventureY(y)-Math.min(11,e.field.height(x,y)));
-      const w=17+noise(x/33,4)*9;
-      dot(c,'#7596af55',x,py-w,4,2*w);
-      dot(c,'#d6e8f199',x,py-w+4,4,2*w-7);
-      dot(c,'#f7ffffad',x,py+w,4,3);
-      for(const s of [-7,7]){
-        dot(c,'#819db5aa',x,py+s,4,2);dot(c,'#fff',x,py+s+2,4,1);
-      }
-      if(x%80===0&&x>e.player.x-30){
-        c.globalAlpha=.6+.35*sin(x*.016-e.time*4);
-        for(const s of [-1,1]){
-          stroke(c,'#42657f',x,py+1,x-10,py+1+s*7,4);
-          stroke(c,'#fff6b8',x,py,x-10,py+s*7,3);
-        }
-        c.globalAlpha=1;
-      }
-    }
-  }else if(bank){
+  {
     const y=round(projectAdventureY(roadY)),stop=bank.stop,sy=round(projectAdventureY(stop.y));
     for(let x=x0;x<end;x+=4){
       const d=noise(x/34,6)*9;

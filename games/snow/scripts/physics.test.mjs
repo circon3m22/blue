@@ -36,7 +36,7 @@ function tick(engine,frames){
 }
 
 test('SnowField compacts and fresh snow softens a track, even across a tile seam',()=>{
-  const field=new SnowField(),x=576,y=1296;
+  const field=new SnowField(),x=576,y=1440;
   const fresh=field.height(x,y);
   assert.ok(fresh>20);
   field.press(x,y,0,true,.72);
@@ -84,7 +84,7 @@ test('Walking back through a drift is faster, standing still stops displacing sn
   assert.equal(e.field.version,v);
 });
 
-test('A roll ploughs a continuous track and a jump compresses snow only on landing',()=>{
+test('Dive rolls leave a gap in the snow before the shoulder ploughs through it',()=>{
   const e=drift();
   const {x,y}=e.player;
   assert.ok(e.jump());
@@ -95,9 +95,14 @@ test('A roll ploughs a continuous track and a jump compresses snow only on landi
   assert.ok(e.lastLanding&&e.field.height(x,y)<e.field.original(x,y));
   assert.ok(e.dodge());
   assert.equal(e.jump(),false);
-  tick(e,18);
-  assert.ok(e.lastPlow&&e.player.x>x);
-  assert.ok(e.field.firmness((x+e.player.x)/2,y)>.4);
+  tick(e,10);
+  const apex={...e.player};
+  assert.ok(e.jumpLift>28&&e.player.x>x+30);
+  tick(e,11);
+  assert.ok(e.lastPlow&&e.player.x>x+80);
+  assert.equal(e.jumpLift,0);
+  assert.ok(e.field.firmness(apex.x,apex.y)<.2);
+  assert.ok(e.field.firmness(e.player.x,e.player.y)>.4);
 });
 
 test('The same fixed terrain steps give the same result at 30 and 60 fps',()=>{
@@ -144,6 +149,7 @@ test('Knopik can follow the whole prologue from the woods to the cabin',()=>{
     const pt=routePoint(routeAt(x,y).along+39);
     const dx=pt.x-x,dy=pt.y-y,norm=Math.hypot(dx,dy)||1;
     e.setInput(dx/norm,dy/norm);
+    if(y>983&&y<1034&&Math.abs(x-2640)<85&&!e.dodgeTime)e.dodge();
     if(e.stage==='gorge'&&y>LOG.y&&y<LOG.y+62&&e.jumpReady)e.jump();
     if(!e.cinematic&&e.runReady)e.beginAction('run');
     e.advance(1/60);
@@ -691,17 +697,15 @@ test('Sahur body has two complete indexed 21 x 39 pixel grids',()=>{
   }
 });
 
-test('one shot per pull, manual reload on empty, no repeats on hold',()=>{
+test('old pistol reloads after every shot without firing again on hold',()=>{
   const load=forestSave(),w=load(),k=input();
   assert.equal(w.patrol.stage,'gift');assert.ok(w.patrol.use(w));
   assert.equal(w.gun,'old');assert.equal(w.capacity,1);
   k.fire=true;w.step(k);
   assert.equal(w.shots.length,1);
+  assert.equal(w.ammo.old,0);assert.equal(w.reload.gun,'old');
   for(let i=0;i<220;i++)w.step(k);
-  assert.equal(w.ammo.old,0);assert.equal(w.reload,undefined);
-  k.fire=false;w.step(k);k.fire=true;w.step(k);
-  assert.equal(w.reload.gun,'old');
-  for(let i=0;i<200;i++)w.step(k);
+  assert.equal(w.reload,undefined);
   assert.equal(w.ammo.old,1);assert.equal(w.shots.length,0);
   k.fire=false;w.step(k);k.fire=true;w.step(k);
   assert.equal(w.ammo.old,0);assert.equal(w.shots.length,1);
@@ -758,7 +762,7 @@ test('the forest can be cleared with only the old pistol and the medicine stays 
       k.target={x:e.x,y:e.y-22};
       k.aim=Math.atan2((k.target.y-w.y+15)/.72,e.x-w.x);
       k.fire=!w.reload&&!!w.ammo.old;
-      if(!w.ammo.old)w.startReload();
+      if(!w.ammo.old)assert.equal(w.reload?.gun,'old');
       k.x=w.x>421?-.46:0;
       k.y=i%440<220?.54:-.54;
     }
@@ -873,4 +877,50 @@ test('chart remembers land and water independently of a stage preview',()=>{
   const loaded=new Exploration(storage);
   assert.ok(loaded.seen(ocean)&&loaded.seen(village));
   assert.ok(!loaded.seen({x:375,y:-1400}));
+});
+
+test('The lamp can be operated with all three barriers intact, only from the pier',()=>{
+  const w=new World(false),m=w.rescue=new Rescue(w,false,{getItem:()=> 'pier',setItem(){},removeItem(){}});
+  assert.equal(m.prompt(w),'');
+  w.x=1690;w.y=-800;w.swimming=true;
+  assert.equal(m.use(w),false);
+  w.swimming=false;
+  assert.equal(m.prompt(w),'Дать сигнал');
+  for(let i=0;i<620&&m.stage==='pier';i++){
+    if(m.aligned)m.use(w);
+    w.step(input());
+  }
+  assert.equal(m.stage,'arrival');
+  assert.equal(m.pulses,3);
+  assert.deepEqual(m.cargo.map(p=>p.hp),[3,3,3]);
+});
+
+test('Tree impacts on the descent depend on speed, and the stump stays passable',()=>{
+  for(const speed of [136,400]){
+    const e=SnowEngine.forTest(defaultNeighborhoodProgress(),events,'chapter:descent');
+    const tree=props.find(p=>p.y>SKI_START.y+1800&&p.y<SKI_START.y+3300&&Math.abs(p.x-SKI_START.x)<450&&p.kind==='fir');
+    const s=e.skiRun;
+    Object.assign(e.player,{x:tree.x,y:tree.y-14,angle:Math.PI/2});
+    Object.assign(s,{speed,vy:speed,vx:0});
+    e.advance(1/60);
+    assert.equal(e.felled.has(tree),speed===400);
+    assert.equal(!!s.spill,speed===136);
+    if(speed===400){
+      assert.ok(s.speed>220&&s.speed<400);
+      assert.ok(s.toppled.has(tree)&&e.canStand(tree.x,tree.y,8));
+    }
+  }
+});
+
+test('The low bough catches walking Knopik, a dive clears it and carries momentum',()=>{
+  const e=drift();
+  Object.assign(e.player,{x:2640,y:1000,angle:Math.PI/2});
+  e.setInput(0,1);tick(e,52);
+  assert.ok(e.player.y<=1033&&e.player.y>1024);
+  assert.ok(e.dodge());tick(e,34);
+  assert.ok(e.player.y>1110&&e.boughAt>0);
+  assert.ok(!e.dodgeTime&&!e.jumpLift);
+  const y=e.player.y;
+  tick(e,6);
+  assert.ok(e.player.y-y>10);
 });

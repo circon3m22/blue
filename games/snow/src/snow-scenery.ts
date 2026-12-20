@@ -138,6 +138,25 @@ export class SnowScenery {
         if(prop.kind==='log')c.scale(1.58,1);
         if(engine.felled.has(prop)){
           engine.journey?.drawCut(c,prop);
+          const fall=engine.skiRun?.toppled.get(prop);
+          if(fall){
+            const age=engine.skiRun!.seconds-fall.at;
+            if(age<1){
+              c.save();
+              c.translate(0,-9);
+              c.rotate(fall.side*Math.min(1.53,age*.48+age*age*2.7));
+              c.globalAlpha=Math.min(1,(1-age)*3.2);
+              this.trees.draw(c,prop);
+              c.restore();
+            }
+            if(age<.76){
+              for(let i=0;i<32;i++){
+                const t=age/.76,dx=Math.sin(i*18)*t*(39+i*2)+fall.side*t*29;
+                c.fillStyle=i%4?'#edf9ff':'#8c5c45';
+                c.fillRect(Math.round(dx),Math.round(-13-(i%8)*6-150*t*(1-t)+t*t*49),3+i%5,3);
+              }
+            }
+          }
         }else if(isSnowTree(prop.kind)){
           const fallen=engine.skiRun?.fallenShrubs.get(prop);
           if(fallen){

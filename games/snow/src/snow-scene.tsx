@@ -19,6 +19,7 @@ import { SnowPanorama } from './snow-panorama';
 import { SnowTimberline } from './snow-timberline';
 import { SnowScenery } from './snow-scenery';
 import { SkiBoardArt, SkiPoleArt, SnowSkiDetails } from './snow-ski-art';
+import {forestWater,forestArch} from './snow-forest-art';
 import {drawKeeperTrail,drawWinterRoute} from './snow-waymark-art';
 import { SnowGroundPainter } from './snow-ground';
 import { SnowAtmosphere, type SnowWeather } from './snow-atmosphere';
@@ -207,11 +208,13 @@ export class SnowRenderer {
     this.ground.paint(engine,view,fit,snap);
     this.ground.compose(this.back);
     this.skiDetails.drawWater(this.back,view,fit,engine);
-    drawWinterRoute(this.back,engine,view,fit);
+    forestWater(this.back,engine,view,fit);
     drawKeeperTrail(this.back,engine,view,fit);
+    drawWinterRoute(this.back,engine,view,fit);
     this.atmosphere.groundLight(this.back,view,fit,engine.inside,air);
     this.scenery.paint(engine,view,fit,snowHeight-buried+pose.lift,air,snap);
     this.scenery.composeBack(this.back);
+    forestArch(this.back,engine,view,fit,false);
     this.skiDetails.drawClumps(this.back,view,fit,engine,false);
     drawWildlife(this.back,engine,view,fit,air.darkness,false);
     if(engine.inside)this.effects.drawShelter(this.back,engine,view,fit,air,true);
@@ -277,6 +280,7 @@ export class SnowRenderer {
     // Both layers share the viewport origin and pixel grid. In particular,
     // a branch in front of Knopik is sampled once from tip to trunk.
     this.beginFrame(this.front,cssW,cssH,true,worldScale);
+    forestArch(this.front,engine,view,fit,true);
     this.scenery.composeFront(this.front);
     this.skiDetails.drawGear(this.front,view,fit,engine,true);
     this.avalanche.paint(this.front,engine,view,fit,air);

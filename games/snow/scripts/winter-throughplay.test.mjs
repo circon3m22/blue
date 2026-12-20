@@ -62,6 +62,8 @@ test('Fresh winter campaign reaches the far bank on controls alone, including ca
       const trail=keeperTrails.find(t=>x>=t.x-30&&x<keeperEnd(t));
       const p=trialTarget(trail,x,e.stage==='drift'||e.stage==='whiteout')??routePoint(d+39);
       aim(p.x,p.y);
+      if(x>1272&&x<1300&&y>1600&&e.jumpReady)e.beginAction('jump');
+      if(y>983&&y<1034&&Math.abs(x-2640)<85&&!e.dodgeTime)e.dodge();
       if(e.stage==='gorge'&&y>LOG.y&&y<LOG.y+62&&e.jumpReady)e.beginAction('jump');
       e.beginAction('run');
     }else if(view.interaction){e.interact();}
@@ -85,7 +87,7 @@ test('Fresh winter campaign reaches the far bank on controls alone, including ca
   assert.equal(e.chapter,'crossed','stalled at '+last+' '+JSON.stringify(e.player)+'; visited '+seen.join('/'));
   assert.ok(e.riverRun.finished&&e.player.hp>0);
   assert.deepEqual(stages,['drift','gorge','whiteout','shelter','arrival','free']);
-  for(const h of ['tracks','bend','log','tracksAgain','door'])assert.ok(hints.has(h),h);
+  for(const h of ['run','jump','roll','tracks','bend','log','tracksAgain','door'])assert.ok(hints.has(h),h);
   assert.deepEqual(seen,['forest','journal','wind','record','sleep','sleeping','waking','clean','equip','approach','descent','river','crossing']);
 });
 function trialTarget(trail,x,allowed){

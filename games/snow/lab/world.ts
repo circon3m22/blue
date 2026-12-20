@@ -3,7 +3,7 @@ import {populate} from './populate';
 import {north,limit,escarpment,grade,height,delta,trail,seaDistance,onPier} from './coast';
 import {Buggy} from './buggy';
 import {beachCrabs,type Crab} from './crabs';
-import {rollDuration,rollSpeed} from './roll';
+import {rollDuration,rollSpeed,rollLift} from './roll';
 import {Bursts,throwPath} from './burst';
 import {bendTrees,layers,timberHeight} from './firs';
 import {abs,clamp,cos,DEPTH,ease,floor,hash,hypot,max,min,mix,PI,rng,round,sin,stride,TAU,type XY} from './math';
@@ -331,7 +331,7 @@ export class World{
     }
     const style=styles[this.gun];
     const pull=this.gun==='old'?trigger:keys.fire;
-    if(this.armed&&!this.ammo[this.gun]&&(this.gun!=='old'||trigger))this.startReload();
+    if(this.armed&&!this.ammo[this.gun])this.startReload();
     if(pull&&this.armed&&!this.reload&&this.sinceShot>=style.delay&&!this.punch&&!this.roll){
       const gun=this.gun,scatter=gun==='scatter',length=gun==='glock'?21:26;
       const z=15+this.z;
@@ -352,7 +352,7 @@ export class World{
       this.particles.push({kind:scatter?'shell':'brass',x:x-fx*eject,y:y-fy*eject*DEPTH,z,
         vx:-fy*44-fx*21,vy:fx*31-fy*15,vz:55+this.random()*25,life:1.6,age:0,seed:this.random()});
       this.emit(style.sound,x,y,scatter?.95:.76);this.shakeCam=style.kick;
-      if(gun!=='old'&&!this.ammo[gun])this.startReload();
+      if(!this.ammo[gun])this.startReload();
     }
     // The prologue supplies motion from its terrain and story controller.
     // Aim, actions, hits, debris and the rendering coordinates are shared.
@@ -410,17 +410,18 @@ export class World{
   }
   private moveOnBeach(ox:number,oy:number,dx:number,dy:number,fx:number,fy:number,t:number){
     const slope=this.winter?0:grade(ox,oy,dx,dy);
-    const speed=this.swimming?(45+28*this.run):(63+56*this.run)*clamp(1-slope*.78,.54,1.24)/Math.sqrt(1+slope*slope)*(1-clamp(this.water/24)*.54);
+    const speed=this.swimming?(45+28*this.run):(63+56*this.run)*(1+.36*ease(0,.16,this.rollWait))*clamp(1-slope*.78,.54,1.24)/Math.sqrt(1+slope*slope)*(1-clamp(this.water/24)*.54);
     const traction=this.jump?4:this.swimming?4.7:this.water>1?8:15;
     this.vx=mix(this.vx,dx*speed,dt*traction);this.vy=mix(this.vy,dy*speed,dt*traction);
     if(this.roll){
-      const impulse=160*rollSpeed(this.roll/rollDuration);
+      const phase=this.roll/rollDuration,impulse=188*rollSpeed(phase);
+      this.z=rollLift(phase)*.5;
       this.vx=fx*impulse;this.vy=fy*impulse;
-      if(this.ticks%6===0){
+      if(!this.z&&this.ticks%6===0){
         this.burst(ox,oy,1,this.winter?'powder':this.water?'spray':'sand',3,38);
         this.print(ox,oy,6);
       }
-      if((this.roll+=dt)>=rollDuration){this.roll=0;this.land=1}
+      if((this.roll+=dt)>=rollDuration){this.roll=this.z=0;this.land=1}
     }
     if(this.jump){
       this.jump+=dt;this.z=294*this.jump*(.63-this.jump);

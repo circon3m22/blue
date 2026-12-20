@@ -1,5 +1,4 @@
-import {rollDuration,rollSpeed} from '../lab/roll';
-import {KNOPIK_ROLL_DURATION} from '../go/app/knopik-roll';
+import {rollDuration,rollSpeed,rollLift} from '../lab/roll';
 import type {WinterJourney} from '../lab/journey';
 import type {Prop} from './snow-map';
 import {forestCover} from './snow-exposure';
@@ -16,7 +15,7 @@ import {SnowRiverCrossing} from './snow-river-crossing';
 import {SnowWildlife} from './snow-wildlife';
 import { NeighborhoodEngine, type NeighborhoodView } from '../go/app/neighborhood-engine.ts';
 import { CABIN_FURNITURE, HUT, LOGBOOK, SKIS, SPAWN, WIND, WORLD, canStand as canStandOnMap, inShelter, ridgeY, trailDistance } from './snow-map.ts';
-import {LEGACY_X, INTRO_START, LOG, ROUTE_LENGTH, TRAIL_END, GORGE_ENTRY, GORGE_EXIT, SHELF_START, routeAt, routePoint, forestSnow, ease} from './snow-route.ts';
+import {BOUGH, inStream, streamX, lakeIce, LEGACY_X, INTRO_START, LOG, ROUTE_LENGTH, TRAIL_END, GORGE_ENTRY, GORGE_EXIT, SHELF_START, routeAt, routePoint, forestSnow, ease} from './snow-route.ts';
 
 const CELL=6, COLS=Math.ceil(WORLD.w/CELL)+1, ROWS=Math.ceil(WORLD.h/CELL)+1;
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
@@ -51,7 +50,8 @@ function untouched(x:number,y:number) {
   const pad=Math.max(Math.abs(x-HUT.x)-HUT.w/2,Math.abs(y-HUT.y)-18);
   h*=.28+.72*smooth(0,52,pad);
   if(x>HUT.x&&x<=SKI_START.x&&y<1110){
-    h*=.34+.66*ease(21,46,Math.abs(y-skiApproachY(x)));
+    const d=Math.abs(y-skiApproachY(x)),rim=7*Math.sin(x*.044)+4*Math.cos(x*.087+y*.039);
+    h=h*(.41+.59*ease(12,56+rim,d))+(3+9*waves)*ease(19,43+rim,d)*ease(95,55+rim,d);
   }
   if(hillside>0)h+=(slopeSnow(x,y)-h)*hillside;
   return forestWeight===0?h:h+(forestSnow(x,y)-h)*forestWeight;
@@ -291,7 +291,7 @@ export class SnowField {
 export type SnowPrint={x:number;y:number;angle:number;left:boolean;time:number;animal?:'hare'|'ptarmigan'};
 export type PrologueStage='approach'|'reveal'|'drift'|'gorge'|'whiteout'|'shelter'|'arrival'|'free';
 export type SnowAction='jump'|'run';
-export type SnowHint='jump'|'run'|'log'|'ski'|'crest'|'ice'|'tracks'|'bend'|'tracksAgain'|'door';
+export type SnowHint='roll'|'jump'|'run'|'log'|'ski'|'crest'|'ice'|'tracks'|'bend'|'tracksAgain'|'door';
 export type SnowView=NeighborhoodView & {
   stage:PrologueStage; jumpVisible:boolean; jumpReady:boolean;
   runVisible:boolean; runReady:boolean; hint:SnowHint|null;
@@ -364,6 +364,7 @@ export class SnowEngine extends NeighborhoodEngine {
   private runUnlocked:boolean;
   private running=false;
   private lesson:{hint:SnowHint;until:number}|null=null;
+  boughAt=-Infinity;
   private winterClues=0;
   private taughtLog=false;
   private taughtCrest=false;
@@ -429,7 +430,7 @@ export class SnowEngine extends NeighborhoodEngine {
       Object.assign(engine.player,{x,y,angle:stage==='arrival'?-Math.PI/2:Math.atan2(route.uy,route.ux)});
       engine.enter(stage);
       engine.introDistance=positions[stage];
-      engine.jumpUnlocked=engine.runUnlocked=stage==='gorge'||stage==='whiteout'||stage==='shelter'||stage==='arrival';
+      engine.jumpUnlocked=engine.runUnlocked=stage==='drift'||stage==='gorge'||stage==='whiteout'||stage==='shelter'||stage==='arrival';
       if(picked==='avalanche')engine.avalancheStart=0;
       return engine;
     }
@@ -538,6 +539,7 @@ export class SnowEngine extends NeighborhoodEngine {
   }
   get airborne(){return this.riverRun?this.riverRun.jumping:this.skiMotion?this.skiRun!.lift>0:!!this.activeJump&&this.jumpPhase<1;}
   get jumpLift(){
+    if(this.dodgeTime)return rollLift(1-this.dodgeTime/rollDuration);
     if(this.riverRun)return this.riverRun.lift;
     if(this.skiMotion)return this.skiRun!.lift;
     const p=this.jumpPhase;
@@ -607,11 +609,12 @@ export class SnowEngine extends NeighborhoodEngine {
     return 1+.22*this.gorgeFraming;
   }
   get dusk(){
-    return .23+.49*ease(TRAIL_END,ROUTE_LENGTH*.72,this.introDistance)+.28*ease(ROUTE_LENGTH*.65,ROUTE_LENGTH-210,this.introDistance);
+    return .05+.54*ease(TRAIL_END,ROUTE_LENGTH*.83,this.introDistance)+.41*ease(ROUTE_LENGTH*.65,ROUTE_LENGTH-210,this.introDistance);
   }
   get stormForce(){
-    const reveal=this.stage==='approach'?0:this.stage==='reveal'?ease(0,REVEAL_SECONDS,this.chapterTime-this.enteredAt):1;
-    return .73+.105*reveal+.055*ease(TRAIL_END,TRAIL_END+2100,this.introDistance)+.11*ease(GORGE_EXIT,ROUTE_LENGTH-610,this.introDistance);
+    const d=this.introDistance;
+    return .13+.32*ease(0,GORGE_ENTRY,d)+.38*ease(TRAIL_END,ROUTE_LENGTH,d)
+      +.17*ease(GORGE_EXIT,ROUTE_LENGTH-470,d);
   }
   jump(){
     if(!this.jumpReady)return false;
@@ -634,7 +637,10 @@ export class SnowEngine extends NeighborhoodEngine {
   }
   get canRoll(){return this.runUnlocked&&!this.skiRun&&!this.riverRun&&!this.inside&&this.chapter!=='river';}
   dodge(){
-    if(!this.canRoll||!this.actionReady||this.activeJump||!super.dodge())return false;
+    if(!this.canRoll||!this.actionReady||this.activeJump||this.dodgeCooldown)return false;
+    super.setInput(this.rawInput.x,this.rawInput.y);
+    if(!super.dodge())return false;
+    this.dodgeCooldown=rollDuration+.36;
     this.dodgeTime=rollDuration;
     this.footfallType='roll';
     this.footfall++;
@@ -663,7 +669,8 @@ export class SnowEngine extends NeighborhoodEngine {
     const drive=this.walkDrive,scale=Math.max(1,Math.hypot(x,y));
     x/=scale;y/=scale;
     const accelerating=Math.abs(x)+Math.abs(y)>.05;
-    const rate=accelerating?(this.inside?29:23-this.resistanceDepth*.066):36;
+    const ice=lakeIce(this.player.x,this.player.y);
+    const rate=(accelerating?(this.inside?29:23-this.resistanceDepth*.066):36)*(1-.83*ice);
     const response=1-Math.exp(-dt*rate);
     drive.x+=(x-drive.x)*response;
     drive.y+=(y-drive.y)*response;
@@ -676,7 +683,11 @@ export class SnowEngine extends NeighborhoodEngine {
     if(this.riverRun)return this.riverRun.canStand(x,y);
     if(!canStandOnMap(x,y,r,this.felled))return false;
     if(this.stage==='free')return true;
-    return !this.overlapsLog(x,y,r)||this.jumpLift>19;
+    // Only block entry into the low branch. A roll ending underneath
+    // must always be able to leave, even on a diagonal.
+    if(!this.dodgeTime&&Math.abs(x-BOUGH.x)<BOUGH.radius&&Math.abs(y-BOUGH.y)<17
+      &&(Math.abs(this.player.y-BOUGH.y)>=17||Math.abs(this.player.x-BOUGH.x)>=BOUGH.radius))return false;
+    return !this.overlapsLog(x,y,r)||!!this.activeJump&&this.jumpLift>19;
   }
   private overlapsLog(x:number,y:number,r:number){
     return this.stage!=='free'&&Math.abs(x-LOG.x)<LOG.halfWidth+r&&Math.abs(y-LOG.y)<LOG.halfDepth+r;
@@ -762,7 +773,10 @@ export class SnowEngine extends NeighborhoodEngine {
     this.storyAt=this.time;
   }
   private mountSkis(){
-    this.skiRun=new SnowSkiRun(this.felled);
+    this.skiRun=new SnowSkiRun(this.felled,(tree,side)=>{
+      this.journey?.breakTree(tree,side);
+      this.field.press(tree.x,tree.y,0,true,.93,27);
+    });
     this.skiSurface=this.field.height(this.player.x,this.player.y);
     this.clearInput();
   }
@@ -1005,6 +1019,7 @@ export class SnowEngine extends NeighborhoodEngine {
     if(this.skiRun?.parked)this.skiRun.step(dt,this.player,this.rawInput);
     if(this.stage==='free'&&this.stepStory())return;
     this.updateAvalanche(x,y);
+    if(this.dodgeTime&&Math.abs(x-BOUGH.x)<BOUGH.radius&&Math.abs(y-BOUGH.y)<19&&this.time-this.boughAt>1)this.boughAt=this.time;
     this.updateForestEvents();
     this.stepActions(dt);
     const inJump=this.stepJump(dt,y);
@@ -1022,22 +1037,24 @@ export class SnowEngine extends NeighborhoodEngine {
     if(this.stage==='approach'&&this.introDistance>=TRAIL_END-1)this.enter('reveal');
     if(this.stage==='reveal'&&this.chapterTime-this.enteredAt>=REVEAL_SECONDS)this.takeControl();
     if(this.stage==='drift'&&this.introDistance>=GORGE_ENTRY-4)this.enter('gorge');
-    if(!this.jumpUnlocked&&this.stage==='drift'&&this.introDistance>=TRAIL_END+88){
-      this.jumpUnlocked=true;
-      this.showHint('jump');
-    }
-    if(!this.runUnlocked&&this.stage==='drift'&&this.introDistance>=TRAIL_END+405){
-      this.runUnlocked=true;
-      this.showHint('run');
-    }
-    // One short cue at each real decision, never another objective or gate.
-    if(this.stage==='drift'&&x>=605&&x<900&&!(this.winterClues&1)){
-      this.winterClues|=1;this.showHint('tracks',7);
+    if(this.stage==='drift'){
+      if(this.introDistance>=TRAIL_END-30&&!(this.winterClues&16)){
+        this.winterClues|=16;this.showHint('run',4);
+      }
+      if(x>=665&&x<975&&!(this.winterClues&1)){
+        this.winterClues|=1;this.showHint('tracks',4);
+      }
+      if(x>1080&&x<1550&&Math.abs(y-1700)<207&&Math.abs(x-streamX(y))<166&&!(this.winterClues&32)){
+        this.winterClues|=32;this.showHint('jump',5);
+      }
+      if(Math.abs(x-BOUGH.x)<150&&Math.abs(y-BOUGH.y)<182&&!(this.winterClues&64)){
+        this.winterClues|=64;this.showHint('roll',7);
+      }
     }
     if(this.stage==='drift'&&x>=3380&&!(this.winterClues&2)){
       this.winterClues|=2;this.showHint('bend',7);
     }
-    if(this.stage==='whiteout'&&x>=3950&&x<4430&&!(this.winterClues&4)){
+    if(this.stage==='whiteout'&&x>=4300&&x<4650&&!(this.winterClues&4)){
       this.winterClues|=4;this.showHint('tracksAgain',7);
     }
     if(this.stage==='shelter'&&!(this.winterClues&8)){
@@ -1085,19 +1102,29 @@ export class SnowEngine extends NeighborhoodEngine {
     const probe=this.dodgeTime?15:9+this.sprint*3;
     const aheadX=x+Math.cos(angle)*probe,aheadY=y+Math.sin(angle)*probe;
     const ahead=this.field.height(aheadX,aheadY);
-    const pace=this.stage==='free'?1.08:.66;
+    const pace=this.stage==='free'?1.08:.82;
     const support=this.field.firmness(x,y);
     const leadingSupport=this.field.firmness(aheadX,aheadY);
     const depth=Math.max(Math.max(under,this.snowDepth*.85)*(1-.39*support),ahead*(1-.39*leadingSupport));
     this.resistanceDepth+=(depth-this.resistanceDepth)*(depth>this.resistanceDepth?.29:.20);
-    // Keep the original travel budget while giving the animation a full turn.
-    const roll=this.dodgeTime?KNOPIK_ROLL_DURATION/rollDuration*rollSpeed(1-this.dodgeTime/rollDuration):1;
-    return roll*pace*(1+this.sprint*(.60-Math.min(.22,this.resistanceDepth*.004)))/(1+this.resistanceDepth*.031);
+    if(this.dodgeTime){
+      const phase=1-this.dodgeTime/rollDuration;
+      return .68*rollSpeed(phase)*(1-.27*ease(15,68,depth)*(1-ease(0,14,this.jumpLift)));
+    }
+    const burst=1+.44*ease(0,.36,this.dodgeCooldown);
+    const terrain=inStream(x,y)?.32:1+.18*lakeIce(x,y);
+    return burst*terrain*pace*(1+this.sprint*(.60-Math.min(.22,this.resistanceDepth*.004)))/(1+this.resistanceDepth*.031);
   }
   protected afterTravel(dt:number,distance:number,dodging:boolean){
+    if(dodging&&this.jumpLift>0)return;
     if(this.riverRun||this.airborne||this.skiMotion||this.cinematic&&this.stage==='free')return;
     const {x,y,angle}=this.player;
     const bare=this.inside;
+    if(dodging&&this.dodgeTime<=rollDuration*.46&&this.dodgeTime+dt>rollDuration*.46){
+      this.lastLanding={x,y,time:this.time,depth:this.field.height(x,y)};
+      this.field.press(x,y,angle,true,.95,21);
+      this.footfallType='land';this.footfall++;
+    }
     const c=Math.cos(angle),s=Math.sin(angle);
     const pressed=bare?0:this.field.height(x,y);
     const banks=bare?0:(this.field.height(x+18*s,y-18*c)+this.field.height(x-18*s,y+18*c))*.5;

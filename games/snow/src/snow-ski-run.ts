@@ -17,7 +17,8 @@ type Spray={x:number;y:number;vx:number;vy:number;at:number;edge:number;power:nu
 const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
 
 export class SnowSkiRun {
-  constructor(private felled?:Set<Prop>){}
+  constructor(private felled=new Set<Prop>(),private onFell?:(tree:Prop,side:number)=>void){}
+  readonly toppled=new Map<Prop,{at:number;side:number}>();
   private canStand(x:number,y:number,r:number){return canStand(x,y,r,this.felled)}
   speed=0;
   vx=0;
@@ -235,7 +236,7 @@ export class SnowSkiRun {
     let ny=Math.min(stopAt,y+this.vy*dt);
     if(remaining>55){
       for(const prop of nearbySkiProps(nx,ny)){
-        if(this.felled?.has(prop))continue;
+        if(this.felled.has(prop))continue;
         if(prop.kind==='log'){
           const scale=prop.scale;
           if(Math.abs(nx-prop.x)>172*scale+7||Math.abs(ny-prop.y)>12*scale+8||this.lift>46*scale+6)continue;
@@ -260,6 +261,15 @@ export class SnowSkiRun {
             this.vx*=1-.09*force;this.vy*=1-.09*force;
             this.spray(player,'shrub');
           }
+        }else if(downhill&&(prop.kind==='fir'||prop.kind==='tree')&&Math.hypot(this.vx,this.vy)>145+83*prop.scale){
+          const side=Math.sign(prop.x-nx+this.vx*.052)||1;
+          this.felled.add(prop);
+          this.toppled.set(prop,{at:this.seconds,side});
+          this.onFell?.(prop,side);
+          this.spray(player,'shrub',1);
+          this.spray(player,'powder',1);
+          const retained=clamp(1-.17*prop.scale,.69,.9);
+          this.vx*=retained;this.vy*=retained;
         }else if(speed>(downhill?90:168)){
           this.crash(player,prop.x);
           return;

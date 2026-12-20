@@ -217,7 +217,7 @@ export class Patrol{
     if(this.stage==='ignite')return ['ПОДОЖГИ ХИЖИНУ','Нажми на бутылку или наведи мышь на крышу и отпусти G.'];
     if(this.stage==='burn')return ['ПОЖАР   '+this.fireAge.filter(t=>t>=6.5).length+' / 4','Отойди от огня! Крыши обрушатся.'];
     if(!w.ammo.old&&w.gun==='old'&&!w.paw&&!w.buggy?.driving)
-      return ['ОДНОЗАРЯДНЫЙ',w.reload?'Вставляем патрон…':'Нажми огонь ещё раз или R для перезарядки.'];
+      return ['ОДНОЗАРЯДНЫЙ',w.reload?'Вставляем патрон…':'Возьми пистолет в лапу для перезарядки'];
     if(this.stage==='road'){
       if(this.offerMap&&this.elapsed<12)return ['АДА  •  ПО РАЦИИ','Открой карту (M). Я отметила путь к сахурам.'];
       if(this.elapsed<6)return ['АДА  •  ПО РАЦИИ','Сахуры утащили ящик лекарств! Их следы ведут в лес.'];

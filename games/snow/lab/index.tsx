@@ -97,10 +97,11 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
         if(panel.children[0].textContent!==title)panel.children[0].textContent=title;
         if(panel.children[1].textContent!==detail)panel.children[1].textContent=detail;
         const meter=get('frequency');
-        meter.hidden=quest.stage!=='signal'||!quest.prompt(w);
-        if(!meter.hidden&&quest.stage==='signal'){
-          meter.style.setProperty('--needle',quest.needle*100+'%');
-          meter.dataset.hit=String(quest.aligned);
+        const signal=w.rescue;
+        meter.hidden=!signal?.signaling||!signal.prompt(w);
+        if(signal&&!meter.hidden){
+          meter.style.setProperty('--needle',signal.needle*100+'%');
+          meter.dataset.hit=String(signal.aligned);
         }
         const compass=get('course'),dx=quest.target.x-w.x,dy=quest.target.y-w.y;
         compass.hidden=!quest.active||Math.hypot(dx,dy)<42;

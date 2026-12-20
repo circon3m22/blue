@@ -43,6 +43,10 @@ export class WinterJourney {
     this.lastStep=engine.time;
     this.sync(0);
   }
+  breakTree(prop:MapProp,side:number){
+    const tree=this.world.objects.find(o=>o.x===prop.x*X&&o.y===prop.y*Y);
+    if(tree?.kind==='fir')this.world.damage(tree,tree.hp,side);
+  }
   drawCut(c:CanvasRenderingContext2D,prop:MapProp){
     const p=this.world.objects.find(o=>o.x===prop.x*X&&o.y===prop.y*Y);
     if(!p)return;

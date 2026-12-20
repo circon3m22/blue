@@ -4,7 +4,8 @@ import {GORGE_SLOPE} from './gorge-avalanche';
 import type { ForestDetail, TreeKind } from './alpine-props';
 import { WorldCollisionIndex } from '../go/app/world-collision-index.ts';
 
-import {LEGACY_X, LOG, TRAIL_END, ROUTE_LENGTH, routeAt, routePoint, ease} from './snow-route';
+import {keeperPack} from './snow-keeper-trail';
+import {BOUGH, lakeIce, streamWidth, streamX, LEGACY_X, LOG, TRAIL_END, ROUTE_LENGTH, routeAt, routePoint, ease} from './snow-route';
 
 export const PASS_HEIGHT=2180;
 export const WORLD={x:0,y:0,w:EAST_WORLD_EDGE,h:RIVER_Y+3820};
@@ -285,7 +286,36 @@ function scatter() {
     }
   }
   // Keep the instrument visible from the path, even behind opaque crowns.
+  // Basalt ribs above the tarn and the horseshoe bend. Separate from
+  // the random scatter so the downhill ski course keeps its original seed.
+  for(const [x,y,size] of [[1690,1110,.91],[1800,1270,1.16],[1880,1280,.77],
+    [2290,1110,1.2],[2380,1050,.82],[2870,1030,.87],[3070,1255,1.1],
+    [3240,1310,.9],[4090,893,.93],[4580,964,1.16],[4710,1000,.83],
+    [5350,965,.92],[5700,901,1.24],[6440,846,1.04],[6610,1010,.77]]){
+    place('wall',x,y,size,(x+y)%7);
+  }
   return items.filter(p=>{
+    if(p.x>7900&&p.x<SKI_START.x&&p.y<1170&&(p.kind==='tree'||p.kind==='fir')){
+      const front=p.y-skiApproachY(p.x);
+      if(front>0&&front<205*p.scale)return false;
+    }
+    if(p.x<7540&&p.y<2300&&p.kind!=='log'&&p.kind!=='lamp'&&p.kind!=='wind'){
+      const {x,y,kind}=p,tree=kind==='fir'||kind==='tree'||kind==='tallFir'||kind==='tallTree';
+      if(lakeIce(x,y)>.04||streamWidth(y)>0&&Math.abs(x-streamX(y))<streamWidth(y)+18)return false;
+      if(Math.abs(x-BOUGH.x)<164&&Math.abs(y-BOUGH.y)<120&&kind!=='thicket')return false;
+      const trail=routeAt(x,y);
+      const solid=tree||kind==='rock'||kind==='wall'||kind==='rowan';
+      if(solid&&(keeperPack(x,y)>.06||trail.distance<(kind==='wall'?97:kind==='rock'?68:47)))return false;
+      if(tree){
+        // Check the whole projected crown against both legs of a hairpin,
+        // even when the nearest section runs behind a different ridge.
+        const tall=kind==='tallFir'||kind==='tallTree';
+        const height=(tall?740:248)*p.scale;
+        for(let h=32;h<height;h+=38){
+          if(routeAt(x,y-h).distance<(tall?100:64)*p.scale*(1-.46*h/height))return false;
+        }
+      }
+    }
     const dx=p.x-WIND.x,dy=p.y-WIND.y;
     if(p.kind==='thicket'&&Math.abs(dx)<87&&Math.abs(dy)<80)return false;
     return !((p.kind==='fir'||p.kind==='tree')&&dx>-90&&dx<165&&dy>-18&&dy<280);

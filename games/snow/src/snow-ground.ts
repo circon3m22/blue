@@ -1,6 +1,7 @@
 import {forestCover} from './snow-exposure';
 import {projectAdventureY} from '../go/app/adventure-projection';
-import {SKI_START,skiCrust,skiIce,skiPowder} from './snow-ski-course';
+import {lakeIce,ease} from './snow-route';
+import {SKI_START,skiApproachY,skiCrust,skiIce,skiPowder} from './snow-ski-course';
 import {detailAt,detailRibs,detailWeight} from './snow-ski-terrain';
 import {WORLD, ridgeY} from './snow-map';
 import type {SnowEngine, SnowField, SnowPrint} from './snow-engine';
@@ -65,6 +66,20 @@ function terrainMaterial(x:number,y:number,grainX:number,j:number){
   const scatter=cover>.14?cover*Math.sin(x*.071+y*.032+pattern*.09):0;
   let score=driftTexture[(j&127)*128+grainX]+pattern*.63-cover*8.6+scatter*2.7;
   let material=Math.round(skiIce(x,y)*4);
+  const frost=lakeIce(x,y);
+  if(frost>0){
+    material=Math.round(frost*4);
+    score-=frost*(5+3*Math.sin(x*.024+y*.076));
+  }
+  if(x>7900&&x<SKI_START.x&&y<1100){
+    const d=y-skiApproachY(x)+6*Math.sin(x*.043);
+    const rim=38+8*Math.sin(x*.064+d*.1)+pattern*2;
+    const wear=ease(rim,11,Math.abs(d))*ease(7900,8000,x)*ease(SKI_START.x,SKI_START.x-80,x);
+    if(wear>.12){
+      material=packedFirst+Math.round(wear*1.6);
+      score+=wear*(pattern*.68-3+Math.sin(d*.18+x*.065)*2);
+    }
+  }
   const localX=x-SKI_START.x,localY=y-SKI_START.y;
   if(material>0){
     const cross=Math.sin(x*.070+y*.043)+.44*Math.sin(x*.021-y*.071);

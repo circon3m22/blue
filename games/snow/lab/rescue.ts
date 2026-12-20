@@ -86,11 +86,12 @@ export class Rescue{
   }
   get needle(){return .5-.5*cos(this.elapsed*1.91)}
   get danger(){return this.crest>0&&this.crest<1810&&this.surge>.5}
+  get signaling(){return this.stage==='pier'||this.stage==='signal'}
   get aligned(){return Math.abs(this.needle-.5)<.2}
   prompt(w:World){
     if(w.room||w.revive||w.buggy?.driving||w.swimming)return '';
     if(this.stage==='call'&&dist(w,radio)<46)return 'Ответить Аде';
-    if(this.stage==='signal'&&dist(w,lamp)<40)return 'Дать сигнал';
+    if(this.signaling&&dist(w,lamp)<40)return 'Дать сигнал';
     return '';
   }
   use(w:World){
@@ -182,18 +183,19 @@ export class Rescue{
       }
     }else{
       const blocked=this.cargo.filter(p=>p.hp>0);
-      this.target=blocked.reduce<XY>((a,b)=>dist(w,a)<dist(w,b)?a:b,blocked[0]??lamp);
+      this.target=dist(w,lamp)<66?lamp:blocked.reduce<XY>((a,b)=>dist(w,a)<dist(w,b)?a:b,blocked[0]??lamp);
       if(!blocked.length){this.enter(w,'signal');return}
     }
   }
   get active(){return this.stage!=='done'&&this.stage!=='arrival'}
-  get mapPoint(){return this.stage==='call'?radio:this.stage==='signal'?lamp:dock}
+  get mapPoint(){return this.stage==='call'?radio:this.signaling?lamp:dock}
   caption(w:World){
     const t=this.elapsed;
-    if(this.danger&&(this.stage==='signal'||this.stage==='pier')&&Math.abs(w.y+800)<45){
+    if(this.danger&&this.signaling&&Math.abs(w.y+800)<45){
       const ahead=front(this.crest,w.y,this.cargo)-w.x;
-      if(ahead>0&&ahead<116)return [ahead>56?'ВОЛНА НА ПОДХОДЕ':'ПРЫГАЙ!',this.stage==='signal'?'Сигнал '+this.pulses+' / 3  ·  Берегись гребня!':'Перепрыгни гребень или отбеги на берег'];
+      if(ahead>0&&ahead<116)return [ahead>56?'ВОЛНА НА ПОДХОДЕ':'ПРЫГАЙ!',this.signaling&&dist(w,lamp)<66?'Сигнал '+this.pulses+' / 3  ·  Берегись гребня!':'Перепрыгни гребень или отбеги на берег'];
     }
+    if(this.signaling&&this.prompt(w))return ['СИГНАЛ   '+this.pulses+' / 3','Нажимай в зелёной зоне'];
     switch(this.stage){
       case 'call':return t<5?['01   ТРИ ВСПЫШКИ','Ада вызывает тебя по рации…']:['01   ТРИ ВСПЫШКИ','Ответь на вызов у багги'];
       case 'run':
@@ -204,8 +206,8 @@ export class Rescue{
         if(dist(w,dock)>365)return ['ВОСТОЧНЫЙ ПИРС','Вернись к причалу в деревне'];
         if(w.buggy?.driving)return ['ВОСТОЧНЫЙ ПИРС','Выйди из багги у причала'];
 
-        return ['РАСЧИСТИ ПИРС   '+this.cargo.filter(p=>p.hp<=0).length+' / 3','Разбей завалы лапой или оружием'];
-      case 'signal':return ['СИГНАЛ   '+this.pulses+' / 3',dist(w,lamp)<40?'Нажимай в зелёной зоне':'Доберись до огня в конце пирса'];
+        return ['К ФОНАРЮ НА ПИРСЕ','Разбей завалы или обойди их по воде'];
+      case 'signal':return ['СИГНАЛ   '+this.pulses+' / 3','Доберись до огня в конце пирса'];
       case 'arrival':return t<10.6?['АДА  •  «ЧЕТВЕРГ»','Вижу три вспышки! Иду на твой свет.']:t<12?['01   МИССИЯ ВЫПОЛНЕНА','«Четверг» прошёл рифы.']:['АДА  •  ВОСТОЧНЫЙ ПИРС','Спасибо, Кнопик. Теперь лекарства попадут в деревню.'];
       default:return ['',''];
     }
