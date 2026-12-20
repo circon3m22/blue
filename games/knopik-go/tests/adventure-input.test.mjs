@@ -73,3 +73,44 @@ test('a pending apartment attack is discarded at real campaign entry',()=>{
   tick(e,.2);assert.equal(e.punchSerial,0);
   e.requestAttack();tick(e,.05);assert.equal(e.punchSerial,1);
 });
+
+test('secondary pause touch commits on release inside once; drag-off/cancel/lost capture never do',async()=>{
+  const {secondaryPauseGesture}=await import('../app/game-play-hud.tsx');
+  const {HeldGamePointer}=await import('../app/joystick-release.ts');
+  const held=new HeldGamePointer(), captures=new Set();
+  const target={setPointerCapture:id=>captures.add(id),hasPointerCapture:id=>captures.has(id),releasePointerCapture:id=>captures.delete(id),
+    getBoundingClientRect:()=>({left:11,top:21,right:55,bottom:65})};
+  let active=true,pauses=0,prevented=0;
+  const lastTouch={current:null};
+  const h=secondaryPauseGesture(held,lastTouch,id=>active&&id!==1,()=>pauses++);
+  function event(patch={}){return {pointerId:6,pointerType:'touch',isPrimary:false,button:0,clientX:21,clientY:32,
+    currentTarget:target,preventDefault(){prevented++;},...patch};}
+  h.onPointerDown(event({isPrimary:true,pointerId:1}));h.onPointerDown(event({pointerType:'mouse'}));
+  h.onPointerDown(event({isPrimary:true}));assert.equal(pauses,0);assert.equal(prevented,1);
+  h.onPointerUp(event({pointerId:9}));assert.equal(pauses,0);assert.equal(held.id,6);
+  h.onPointerUp(event());h.onPointerUp(event());assert.equal(pauses,1);assert.equal(held.id,null);
+  h.onPointerDown(event());h.onPointerMove(event({clientX:82}));h.onPointerUp(event());assert.equal(pauses,1);
+  h.onPointerDown(event());h.onPointerUp(event({clientY:65}));assert.equal(pauses,1);
+  for(const end of [h.onPointerCancel,h.onLostPointerCapture]){h.onPointerDown(event());end(event());h.onPointerUp(event());assert.equal(pauses,1);}
+  h.onPointerDown(event());held.release();h.onPointerUp(event());assert.equal(pauses,1,'orientation/interruption has already cleared input');
+  active=false;h.onPointerDown(event());h.onPointerUp(event());assert.equal(pauses,1);
+  assert.equal(captures.size,0);
+});
+
+test('only the adventure pause button dedupes secondary touch click, not mouse, keyboard, first touch or map',async()=>{
+  const {GamePlayHud,pauseGestureClickWasHandled,secondaryPauseGesture}=await import('../app/game-play-hud.tsx');
+  const {HeldGamePointer}=await import('../app/joystick-release.ts');
+  const lastTouch={current:31},secondaryPauseTouch=secondaryPauseGesture(new HeldGamePointer(),lastTouch,()=>true,()=>{});
+  let paused=0,mapped=0;
+  const props={place:'test',eyebrow:'test',hp:3,balance:0,onPause:event=>{if(!pauseGestureClickWasHandled(lastTouch.current,event?.nativeEvent))paused++;},onMap:()=>mapped++,secondaryPauseTouch};
+  const getButtons=component=>component.props.children.props.children[1].props.children;
+  const [pause,map]=getButtons(GamePlayHud(props));
+  const click=(pointerType,pointerId,isPrimary=false)=>({nativeEvent:{pointerType,pointerId,isPrimary}});
+  pause.props.onClick(click('touch',31));assert.equal(paused,0);
+  pause.props.onClick(click('touch',32));pause.props.onClick(click('mouse',31));pause.props.onClick({nativeEvent:{}});
+  assert.equal(paused,3);
+  assert.equal(map.props.onPointerDown,undefined);
+  map.props.onClick(click('touch',false));assert.equal(mapped,1);
+  const [other]=getButtons(GamePlayHud({...props,onPause:()=>paused++,secondaryPauseTouch:undefined}));
+  other.props.onClick(click('touch',false));assert.equal(paused,4);
+});

@@ -18,7 +18,7 @@ import { AdventureEngine, type AdventureSound, type AdventureView } from "./adve
 import { AdventureHeart, AdventureRenderer, AdventureScene } from "./adventure-artwork";
 import { runnerFramePainted, runnerFrameRateActive } from "./frame-rate";
 import type { ThemeId } from "./cosmetic-engine";
-import { GamePlayHud } from "./game-play-hud";
+import { GamePlayHud, pauseGestureClickWasHandled, secondaryPauseGesture } from "./game-play-hud";
 import {GameControlSurface} from "./game-control-surface";
 import { AdventureOpeningCinema } from "./adventure-opening-cinema";
 import {AdventureHomecomingCinema} from "./adventure-homecoming-cinema";
@@ -62,6 +62,8 @@ export function AdventureGame(props: Props) {
   const [stickPointer] = useState(()=>new HeldGamePointer());
   const stickLastActivity=useRef(0);
   const [attackPointer] = useState(()=>new HeldGamePointer());
+  const [pausePointer] = useState(()=>new HeldGamePointer());
+  const pauseClickPointer=useRef<number|null>(null);
   const attackButton = useRef<HTMLButtonElement>(null), energyButton = useRef<HTMLButtonElement>(null);
   const keys = useRef(new Set<string>());
   const [mapSnapshot,setMapSnapshot]=useState<{player:{x:number;y:number;angle?:number};cleared:boolean[];gates:boolean[]}|null>(null),mapOpenRef=useRef(false);
@@ -109,10 +111,10 @@ export function AdventureGame(props: Props) {
   const clearInput = useCallback(() => {
     inputRef.current = { x: 0, y: 0, attack: false }; keys.current.clear();
     mouseHeld.current=false;mousePosition.current=null;engineRef.current?.setAim(null,null);
-    stickPointer.release();attackPointer.release();engineRef.current?.cancelAttackRequest();
+    stickPointer.release();attackPointer.release();pausePointer.release();engineRef.current?.cancelAttackRequest();
     if (nubRef.current) nubRef.current.style.transform = "translate(0, 0)";
     syncInput();
-  }, [attackPointer,stickPointer,syncInput]);
+  }, [attackPointer,pausePointer,stickPointer,syncInput]);
   const stopStick=useCallback((id?:number)=>{
     if(!stickPointer.release(id))return;
     if(nubRef.current)nubRef.current.style.transform="translate(0, 0)";
@@ -221,7 +223,13 @@ export function AdventureGame(props: Props) {
   };
   useEffect(()=>{clearInput();},[desktop,clearInput]);
   useEffect(()=>{if(desktop&&view.phase==="playing")viewportRef.current?.focus({preventScroll:true});},[desktop,view.phase]);
-  const pause = () => { clearInput(); engineRef.current?.pause(); };
+  const pause = (event?:{nativeEvent:globalThis.MouseEvent}) => {
+    if(pauseGestureClickWasHandled(pauseClickPointer.current,event?.nativeEvent))return;
+    const engine=engineRef.current;
+    if(!engine||!["playing","dialogue","opening"].includes(engine.phase))return;
+    clearInput();engine.pause();
+  };
+  const secondaryPauseTouch=secondaryPauseGesture(pausePointer,pauseClickPointer,id=>view.phase==="playing"&&stickPointer.touch&&id!==stickPointer.id,pause);
   const openMap=()=>{pause();const engine=engineRef.current;if(engine){setMapSnapshot({player:{...engine.player},cleared:[...engine.cleared],gates:engine.levelData.gates.map((_,i)=>engine.gateOpen(i))});mapOpenRef.current=true;}};
   const closeMap=()=>{clearInput();setMapSnapshot(null);mapOpenRef.current=false;engineRef.current?.resume();};
   const chromeHidden=view.phase!=="playing"||mapOpen||!!props.suspended||preferences.active;
@@ -231,7 +239,7 @@ export function AdventureGame(props: Props) {
   return <GameModal className={`adventure-game pixel-game theme-${props.theme} ${desktop?"is-desktop":""} ${pcUltra?"is-pc-ultra":""}${view.cinematic?" cinematic-active":""}`} label="Приключение Кнопика" hideFrameRate={chromeHidden} onDismiss={()=>{if(view.cinematic)return;if(mapOpenRef.current)closeMap();else pause();}}>
     <DamagePulse surfaceRef={damageRef} concealed={preferences.active||!!props.suspended||mapOpen||view.phase==="paused"||view.phase==="levels"}/>
     <div data-world-chrome-hidden={chromeHidden?"true":"false"} data-world-graphics={view.area==="sewer"?graphicsModes(graphicsQuality).world:props.worldGraphics??"soft"} data-dungeon-mobile={view.area==="sewer"&&!desktop?"true":undefined} className={`adventure-layout ${view.area==="apartment"?"is-apartment":""} ${view.phase==="levels"?"is-level-menu":""} ${view.cinematic?"is-opening":""} ${mapOpen?"is-map-open":""}`}>
-      <GamePlayHud balance={props.balance} place={areaName} eyebrow={view.area==="sewer"?"ПОДЗЕМЕЛЬЕ":"ДОМ КНОПИКА"} hp={view.hp} atRisk={combat&&!view.shieldReady} concealed={chromeHidden} onMap={openMap} onPause={pause} mapDisabled={view.phase!=="playing"||!(view.area==="sewer"||view.area==="apartment"&&view.checkpoint>=3)} pauseDisabled={!["playing","dialogue"].includes(view.phase)} mapLabel={view.area==="apartment"?"План квартиры · M":"Карта уровня · M"}/>
+      <GamePlayHud balance={props.balance} place={areaName} eyebrow={view.area==="sewer"?"ПОДЗЕМЕЛЬЕ":"ДОМ КНОПИКА"} hp={view.hp} atRisk={combat&&!view.shieldReady} concealed={chromeHidden} onMap={openMap} onPause={pause} secondaryPauseTouch={view.area==="sewer"?secondaryPauseTouch:undefined} mapDisabled={view.phase!=="playing"||!(view.area==="sewer"||view.area==="apartment"&&view.checkpoint>=3)} pauseDisabled={!["playing","dialogue"].includes(view.phase)} mapLabel={view.area==="apartment"?"План квартиры · M":"Карта уровня · M"}/>
 
       <div className="adventure-viewport" ref={viewportRef} tabIndex={0} aria-label="Игровое поле. WASD — движение, мышь — прицел, J — атака, пробел — кувырок" onClickCapture={event=>{if(desktop&&event.detail>0&&(event.target as Element).closest("button")&&!(event.target as Element).closest(".adventure-card,.adventure-overlay"))viewportRef.current?.focus({preventScroll:true});}} onPointerMove={aimMouse} onPointerDown={event=>{
         if(!desktop||preferencesRef.current||propsRef.current.suspended||event.pointerType!=="mouse"||event.button!==0||view.phase!=="playing"||(event.target as Element).closest("button,.adventure-card,.adventure-overlay"))return;
