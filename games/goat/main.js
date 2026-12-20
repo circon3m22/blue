@@ -3,7 +3,7 @@ import {battle} from './battle.js'
 import {hud,icon} from './hud.js'
 hud()
 import * as T from 'three'
-import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import {knopik} from './knopik.js'
 import {makeFilter} from './post.js'
 const {sin,cos,PI,abs,sqrt,hypot,max,min}=Math, tau=2*PI,V=T.Vector3
 let seed=557
@@ -28,7 +28,7 @@ scene.add(sun)
 function group(p,x=0,y=0,z=0){
  const g=new T.Group();p.add(g);g.position.set(x,y,z);return g
 }
-const world=group(scene),mats=new Map(),cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,18,14),rock=new T.DodecahedronGeometry(1),round=new RoundedBoxGeometry(1,1,1,3,.32)
+const world=group(scene),mats=new Map(),cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,18,14),rock=new T.DodecahedronGeometry(1)
 function mesh(p,geo,color,x,y,z,w=1,h=1,d=1){
  if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color,roughness:.86,side:T.DoubleSide}))
  const m=new T.Mesh(geo,mats.get(color));m.scale.set(w,h,d);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m
@@ -44,40 +44,8 @@ function rod(p,c,a,b,r){
  const v=b.clone().sub(a),m=tube(p,c,...a.clone().lerp(b,.5),r,r,v.length(),8)
  m.quaternion.setFromUnitVectors(new V(0,1,0),v.normalize());return m
 }
-const fur=0xc56a30,honey=0xe38b43,cream=0xffebc6,dark=0x291822,red=0xe43d26
-const dog=group(scene),body=group(dog,0,.54),head=group(body,0,.54,.055),legs=[],arms=[],eyes=[],ears=[]
-ball(body,fur,0,.015,0,.304,.38,.245)
-ball(body,cream,0,0,.095,.23,.32,.178)
-mesh(head,round,honey,0,0,0,.96,.78,.79)
-ball(head,cream,0,-.214,.274,.36,.175,.174)
-const tail=group(body,0,-.08,-.17)
-for(let i=0;i<13;i++){
- const a=i*.34
- ball(tail,i>7?cream:honey,.07+.12*sin(a*.6),.21*(1-cos(a)),-.13-.19*sin(a),.106,.108,.11)
-}
-for(const s of [-1,1]){
- const ear=group(head,s*.312,.26,0);ears.push(ear);ear.rotation.z=-s*.22
- for(const [color,r,z,h] of [[fur,.198,0,.47],[cream,.116,.085,.29]]){
-   const tip=tube(ear,color,0,h*.5,z,.027,r,h,3);tip.scale.z*=.86;tip.rotation.y=PI
- }
- ball(head,cream,s*.255,-.142,.29,.196,.146,.143)
- ball(head,cream,s*.207,.132,.386,.084,.032,.019).rotation.z=s*.16
- const eye=group(head,s*.205,.028,.394);eyes.push(eye)
- ball(eye,dark,0,0,0,.065,.078,.036)
- ball(eye,0xffffff,-.017,.027,.031,.019,.021,.009)
- for(let j=0;j<3;j++)ball(head,0x985434,s*(.168+j*.039),-.167+.026*(j%2),.438-j*.004,.009,.009,.009)
- const leg=group(dog,s*.143,.34,0);legs.push(leg)
- ball(leg,fur,0,-.112,0,.108,.168,.108);ball(leg,cream,0,-.245,.04,.12,.099,.156)
- const arm=group(body,s*.28,.176,0);arms.push(arm)
- ball(arm,honey,0,-.16,0,.105,.18,.108);ball(arm,cream,0,-.29,.018,.099,.096,.105)
- for(let j=0;j<5;j++)ball(head,dark,s*j*.021,-.207-.014*sin(PI*j/4),.45,.017,.013,.012)
-}
-ball(head,dark,0,-.125,.447,.1,.062,.059)
-ball(head,0x925c51,-.029,-.104,.497,.031,.011,.007)
-ball(body,red,0,.24,0,.356,.108,.31)
-const scarf=group(body,.15,.23,-.242)
-mesh(scarf,round,red,0,0,-.225,.166,.064,.49)
-ball(body,0xffac20,0,.2,.308,.064,.071,.032)
+const red=0xe43d26
+const {dog,body,head,tail,legs,arms,eyes,ears}=knopik(scene)
 // Island surface, path and sea
 const path=z=>1.9*sin(z*.44)-.16*z
 const height=(x,z)=>.16*sin(x*.52)+.18*cos(z*.53)+.055*sin(x+z)+max(0,-z)*.072-max(0,hypot(x*.99,z+4)-14.8)*.72
@@ -497,7 +465,7 @@ function frame(){
  body.position.y=.54+.012*sin(time*3)+power*.055*abs(sin(phase))
  body.rotation.x=.075*power;body.rotation.z=power*.04*cos(phase)
  head.rotation.y=.095*sin(time*1.6)*(1-power);head.rotation.z=.057*sin(time*2.3)
- tail.rotation.z=.7*sin(time*5+phase*.28);scarf.rotation.x=.19*sin(time*9)-.16
+ tail.rotation.z=.09*sin(time*5+phase*.28);tail.rotation.y=.27*sin(time*3+phase*.22)
  for(let i=0;i<2;i++){
    const k=i?1:-1
    legs[i].rotation.x=vY?k*.72:k*sin(phase)*power*.85
