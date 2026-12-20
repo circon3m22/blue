@@ -1,0 +1,10 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><link rel="icon" href="data:,"><title>Кнопик • Солнечная бухта</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#243451;color:#fff4d6;font: bold 15px monospace;overflow:hidden}canvas{display:block;width:100vw;height:100dvh;cursor:grab}canvas:active{cursor:grabbing}
+header,footer{position:fixed;display:flex;gap:8px;align-items:center;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));z-index:1;pointer-events:none}header{top:max(18px,env(safe-area-inset-top))}footer{bottom:max(20px,env(safe-area-inset-bottom));justify-content:center}
+button,b,span{color:inherit;background:#18263bea;font:inherit;border:2px solid #192133;box-shadow:inset 0 2px #ffffff38,0 3px #15192c; padding:9px 13px;border-radius:4px}button{pointer-events:auto;cursor:pointer}button:active,button:hover,.on{background:#ffcf72;color:#23243b}b{margin-right:auto;display:flex;gap:9px}i{color:#ffcb54;font-style:normal}span{font-size:13px;font-weight:500}#touch{display:none}#pad{width:108px;height:108px;border:3px solid #fff9;border-radius:50%;background:#10223d55;pointer-events:auto;position:relative;margin-right:auto}#stick{position:absolute;background:#fff2ce;inset:30px;border-radius:50%;box-shadow:0 4px #17233888}#touch button{width:58px;height:58px;font-size:24px}
+@media(pointer:coarse),(max-width:740px){#touch{display:flex}#keys{display:none}header{font-size:12px;gap:5px}button,b{padding:9px 8px}}
+</style>
+<header><b><i>☀</i><div id="count">0 / 5</div></b><button id="fx">Пиксели</button><button id="cam">Полёт</button><button id="home" aria-label="На старт">↺</button></header>
+<footer id="keys"><span></span></footer><footer id="touch"><div id="pad"><div id="stick"></div></div><button id="fast">»</button><button id="up">↑</button></footer>
+<script>/*bundle*/</script></html>
