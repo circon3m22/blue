@@ -29,7 +29,7 @@ import type {C} from '../island/pixels';
 // A single vertex-coloured mesh, rendered at the actual pixel-art resolution.
 function build(){
   const scene=new Scene(),camera=new OrthographicCamera(-50,50,50,-50,.1,350);
-  camera.position.set(0,107,115);camera.lookAt(0,0,0);
+  camera.position.set(0,82,127);camera.lookAt(0,0,0);
   const renderer=new WebGLRenderer({alpha:true,antialias:false,powerPreference:'low-power'});
   renderer.setSize(100,100,false);
   const cube=new BoxGeometry().toNonIndexed(),pos:number[]=[],norm:number[]=[],colors:number[]=[];
@@ -60,6 +60,12 @@ function build(){
   box(0,8,-9,22,10,3,dark);box(0,13,-9,20,5,2,0x66c9de);
   box(0,16,-9,24,1,3,white);box(0,10,-7,7,3,2,0xffc654);
   box(0,10,-23,10,5,6,dark);box(0,13,-24,8,3,4,0xffed95);
+  for(const s of [-1,1]){
+    box(s*14,7,16,3,4,18,red);
+    box(s*14,10,16,2,2,20,white);
+    box(s*10,8,25,5,5,4,0xff8421);
+    box(s*11,9,26,2,2,5,white);
+  }
   box(0,4,28,28,7,3,red);box(0,8,28,28,2,3,white);
   box(0,5,32,12,14,9,dark);box(0,12,32,10,2,8,steel);
   for(let i=0;i<3;i++)box(0,5+i*2,37,8,1,1,steel);

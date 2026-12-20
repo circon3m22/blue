@@ -187,7 +187,9 @@ export class Scene{
           box(f,'#fff0c1',x,y,W,H);f.restore();
         }else pilotView(f,w,W,H);
       }
-      else pathLight(c,navigation(w),t);
+      else if(w.room.climb){
+        f.globalAlpha=w.room.shade;box(f,'#101427',x,y,W,H);f.globalAlpha=1;
+      }else pathLight(c,navigation(w),t);
       return;
     }
     const smooth=1-Math.exp(-7*dt);

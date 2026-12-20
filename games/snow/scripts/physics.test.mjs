@@ -469,9 +469,13 @@ test('each doorway, both lighthouse floors and the return point work with a park
       k.x=1;for(let i=0;i<190;i++)w.step(k);
       k.x=0;k.y=-1;for(let i=0;i<175;i++)w.step(k);
       assert.equal(w.room.prompt(w),'К линзе');
-      interact(w);assert.ok(w.room.upper);
+      interact(w);assert.ok(w.room.climb);
+      for(let i=0;i<335;i++)w.step(input());
+      assert.ok(w.room.upper);
       assert.equal(w.room.prompt(w),'Вниз');
-      interact(w);assert.equal(w.room.upper,false);
+      interact(w);assert.ok(w.room.climb);
+      for(let i=0;i<335;i++)w.step(input());
+      assert.equal(w.room.upper,false);
       k.y=0;w.x=0;w.y=55;
     }
     interact(w);assert.equal(w.room,undefined);
@@ -997,7 +1001,9 @@ test('The lighthouse stairs, lens, steering and final safe passage use real move
   k.x=1;for(let i=0;i<175;i++)w.step(k);
   k.x=0;k.y=-1;for(let i=0;i<162;i++)w.step(k);
   assert.equal(w.room.prompt(w),'К линзе');
-  interact(w);assert.ok(w.room.upper);
+  interact(w);assert.ok(w.room.climb);
+  for(let i=0;i<335;i++)w.step(input());
+  assert.ok(w.room.upper);
   k.x=-1;k.y=0;for(let i=0;i<147;i++)w.step(k);
   assert.ok(w.watch.use(w));assert.equal(w.watch.stage,'pilot');
   for(let i=0;i<350;i++)w.step(input());
@@ -1098,4 +1104,45 @@ test('Storm hull follows swell, banks into turns and slows when throttled down',
   k.y=1;k.x=0;
   for(let i=0;i<85;i++)w.step(k);
   assert.ok(b.speed<7);
+});
+
+test('A grazing impact cannot snap the launch sideways or pull it back across a reef',()=>{
+  const w=watchSave('pilot')(),b=w.watch.boat;
+  b.distance=.34;b.x=-.14;b.speed=8;
+  b.move(w,input(),1/120);
+  assert.equal(b.hull,2);
+  assert.ok(b.distance>=.34&&Math.abs(b.x+.14)<.01);
+  const x=b.x;
+  for(let i=0;i<16;i++)b.move(w,input(),1/120);
+  assert.ok(b.x>x&&b.x<0);
+  assert.equal(b.hull,2);
+});
+
+test('Wake samples stay in world space and are cleared when the boat respawns',()=>{
+  const w=watchSave('pilot')(),b=w.watch.boat;
+  for(let i=0;i<360;i++)w.step(input());
+  const first={...b.wake[0]};
+  assert.ok(first.z<b.distance*67);
+  for(let i=0;i<40;i++)w.step(input());
+  assert.deepEqual(b.wake[0],first);
+  b.restore(0);
+  assert.equal(b.wake.length,0);
+});
+
+test('Spiral stair keeps the player on the helix and ignores a second tap',()=>{
+  const w=watchSave('lens')();
+  w.x=106;w.y=-12;
+  interact(w);
+  const ascent=w.room.climb;
+  for(let i=0;i<105;i++)w.step(input());
+  assert.ok(w.x<80&&w.y< -50);
+  assert.equal(w.room.prompt(w),'');
+  interact(w);
+  assert.equal(w.room.climb,ascent);
+  for(let i=0;i<125;i++)w.step(input());
+  assert.ok(w.x>130&&w.y< -96);
+  for(let i=0;i<110;i++)w.step(input());
+  assert.equal(w.room.upper,true);
+  assert.equal(w.room.climb,undefined);
+  assert.equal(w.room.prompt(w),'Вниз');
 });

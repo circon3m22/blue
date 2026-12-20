@@ -21,37 +21,53 @@ export function courseAt(a:number){
 // World-space swell, crossed wind waves and short chop. Distances in metres.
 // The second harmonic steepens the advancing face of a crest.
 export function swell(x:number,z:number,t:number){
-  const a=.39*z+.124*x+2.25*t+.4*sin(.21*x-.69*t);
-  return 1.04*sin(a)+.21*sin(2*a-.9)+.53*sin(.37*x-.31*z-2.51*t)
-    +.22*sin(.78*z+.49*x+t*3.47)+.095*sin(1.62*x-1.17*z-4.9*t);
+  const a=.285*z+.094*x+1.79*t+.46*sin(.17*x-.51*t);
+  return .93*sin(a)+.21*sin(2*a-1.08)+.43*sin(.27*x-.22*z-1.95*t)
+    +.19*sin(.58*z+.37*x+t*2.7)+.09*sin(1.34*x-.94*z-3.85*t);
 }
-export const leg=67,halfWidth=17;
+export const leg=67,halfWidth=10;
 export class Lifeboat{
   speed=0;lift=0;pitch=0;roll=0;yaw=0;spray=0;
+  wake:{x:number;z:number;at:number;power:number}[]=[];
+  private slamWait=0;
   private rise=0;private pitching=0;private rolling=0;
   private float(w:World,k:Input,dt:number){
     const t=w.time,z=this.distance*leg,x=this.x*halfWidth;
     const dx=sin(this.yaw),dz=Math.cos(this.yaw);
     const sample=(u:number,v:number)=>swell(x+u*dz+v*dx,z+v*dz-u*dx,t);
-    const bow=sample(0,2.4),stern=sample(0,-2.4),port=sample(-1.22,0),starboard=sample(1.22,0);
-    const water=(bow+stern+port+starboard)*.25;
-    const depth=water-this.lift;
-    // Unloaded hulls leave the crest ballistically. Damp on re-entry only.
-    const load=clamp(1+depth*2.7-this.rise*.38,0,5);
-    this.rise+=(load-1)*12*dt;this.lift+=this.rise*dt;
-    this.spray=Math.max(this.spray-dt*1.95,clamp((load-1.58)*.63));
-    if(load>2.42&&this.rise< -2.2&&this.spray<.95){
-      w.emit('splash',x*4,0,.54,.85);this.spray=1;
+    // Six immersed stations. The boat can lift free of a crest, then each
+    // side re-enters separately. Damping acts relative to the moving surface.
+    let lift=0,pitch=0,roll=0,current=0;
+    for(const v of [-2,0,2])for(const u of [-1,1]){
+      const h=sample(u,v);
+      const depth=h-this.lift-v*this.pitch+u*this.roll;
+      const rate=this.rise+v*this.pitching-u*this.rolling;
+      const pressure=clamp(1+depth*3.1-rate*.66,0,6);
+      lift+=pressure/6;pitch+=pressure*v/12;roll-=pressure*u/6;
+      current-=h*u/6;
     }
-    const slope=(bow-stern)/4.8;
-    this.pitching+=(clamp(slope+.014*this.speed,-.42,.49)-this.pitch)*dt*55-this.pitching*dt*9;
-    this.rolling+=(clamp((port-starboard)*.31-this.velocity*.24,-.56,.56)-this.roll)*dt*51-this.rolling*dt*8;
-    this.pitch+=this.pitching*dt;this.roll+=this.rolling*dt;
-    this.yaw=mix(this.yaw,this.velocity*.43,dt*5);
+    this.rise+=(lift-1)*9.81*dt;this.lift+=this.rise*dt;
+    this.slamWait-=dt;
+    if(lift>1.55&&this.rise< -1.65&&this.slamWait<=0){
+      this.slamWait=.49;w.emit('splash',x*4,0,clamp((lift-1)*.52,.25,.83),.9);
+    }
+    this.spray=Math.max(this.spray-dt*1.72,clamp((lift-1.16)*.86));
+    const turn=this.velocity*this.speed;
+    this.pitching+=(pitch*8+this.speed*.17-3*this.pitch-1.9*this.pitching)*dt;
+    this.rolling+=(roll*12-1.04*turn-6*this.roll-2.4*this.rolling)*dt;
+    this.pitch=clamp(this.pitch+this.pitching*dt,-.49,.53);
+    this.roll=clamp(this.roll+this.rolling*dt,-.55,.55);
+    this.yaw=mix(this.yaw,Math.atan2(this.velocity*halfWidth,Math.max(5,this.speed)),dt*6);
+    const slope=this.pitch-.007*this.speed,load=lift;
     const throttle=this.alongside||this.impact>.34?0:8.55-3.1*clamp(k.y,-1,1);
     this.speed+=dt*((throttle-this.speed)*2.65-4*slope-.8*Math.abs(this.velocity))*clamp(load,.16,1);
     this.speed=clamp(this.speed,0,13);
-    return (port-starboard)*.13;
+    const last=this.wake[this.wake.length-1];
+    if(!last||t-last.at>.042){
+      this.wake.push({x:this.x-.23*dx,z:z-2.3*dz,at:t,power:this.speed/10});
+      while(this.wake.length&&t-this.wake[0].at>2.6)this.wake.shift();
+    }
+    return current*.23;
   }
   x=0;distance=0;velocity=0;rescued=0;rope=0;impact=0;
   hull=3;aim?:number;
@@ -59,7 +75,7 @@ export class Lifeboat{
   get swimmer(){return swimmers[this.rescued]}
   get alongside(){return this.rescued<3&&this.distance>=this.rescued+1}
   restore(count:number){
-    this.rescued=this.distance=count;this.x=courseAt(count);
+    this.rescued=this.distance=count;this.wake.length=0;this.slamWait=0;this.x=courseAt(count);
     this.speed=this.rise=this.lift=this.pitch=this.roll=this.yaw=this.rolling=this.pitching=0;
     this.hull=3;this.aim=undefined;this.velocity=this.rope=0;
   }
@@ -67,12 +83,18 @@ export class Lifeboat{
     this.impact=Math.max(0,this.impact-dt);
     this.grace=Math.max(0,this.grace-dt);
     const drift=this.float(w,k,dt);
-    if(this.impact>.34)return;
+    if(this.impact>.42){
+      this.x=clamp(this.x+this.velocity*dt,-1,1);
+      this.velocity*=Math.exp(-dt*5);
+      return;
+    }
     const manual=abs(k.x)>.08;
     if(manual)this.aim=undefined;
-    const steer=this.aim===undefined?clamp(k.x,-1,1)*1.23:clamp((this.aim-this.x)*6,-1.34,1.34);
+    const steer=this.aim===undefined?clamp(k.x,-1,1)*.98:clamp((this.aim-this.x)*4.7,-1,1);
     const current=this.alongside?0:drift+sin(this.distance*13)*.065;
-    this.velocity=mix(this.velocity,steer+current,dt*6.8);
+    const thrust=clamp(this.speed/6,.56,1);
+    this.velocity=mix(this.velocity,steer*thrust+current,dt*5.6);
+    if(abs(this.x)>=1&&this.velocity*this.x>0)this.velocity=0;
     this.x=clamp(this.x+this.velocity*dt,-1,1);
     if(this.alongside){
       if(this.rope||abs(this.swimmer-this.x)<.22){
@@ -86,13 +108,22 @@ export class Lifeboat{
       }
       return;
     }
-    this.distance=Math.min(this.rescued+1,this.distance+dt*this.speed/leg);
+    const previous=this.distance;
+    this.distance=Math.min(this.rescued+1,previous+dt*this.speed/leg);
     for(const reef of reefs){
-      if(this.grace||abs(this.distance-reef.at)>.037||abs(this.x-reef.x)<reef.gap-.065)continue;
+      const offset=this.x-reef.x,clearance=reef.gap-.102;
+      if(abs(this.distance-reef.at)>.046||abs(offset)<clearance)continue;
+      // Slide along the near face until the bow clears the shoulder.
+      // A glancing hit after passing the tip must not drag the stern
+      // backwards across the entire reef.
+      if(previous<reef.at)this.distance=previous;
+      const side=Math.sign(offset);
+      this.velocity=-side*Math.max(.35,-side*this.velocity);
+      if(this.grace)continue;
       this.speed*=.19;this.rolling=this.x>reef.x?3:-3;this.impact=.63;this.grace=1.38;
       w.emit('thump',this.x*110,0,.88,.72);w.emit('splash',this.x*110,0,.8,.83);
       if(--this.hull===0)this.restore(this.rescued);
-      else{this.x=reef.x;this.velocity=0;this.aim=undefined}
+      else{this.velocity=-side*.76;this.aim=reef.x+side*(clearance-.15)}
       break;
     }
   }

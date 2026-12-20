@@ -1,3 +1,4 @@
+import {spiral} from './spiral';
 import {gallery,fresnel} from './lighthouse';
 import {box,line,oval,type Ctx} from './ground';
 import {rng,round,abs,sin,cos} from './math';
@@ -118,14 +119,6 @@ function decor(c:Ctx,p:Furnishing,k:number,t:number,lit:boolean){
    for(let i=0;i<3;i++)oval(c,sun,8+i*4,-27,1,1);
    line(c,ink,14,-41,21,-61,2);box(c,'#fa5f35',19,-62,5,3);
  }
- if(item==='stairs'){
-   for(let j=0;j<9;j++){
-     const x=-18+j*2,y=5-j*7;
-     cabinet(c,x-13,y,39,7);box(c,ivory,x-13,y-8,39,1);
-     if(j%2===0)box(c,dark,x-11,y-24,3,21);
-   }
-   line(c,sun,-30,-20,-12,-81,4);
- }
  if(item==='lens')fresnel(c,t,lit);
  c.restore();
 }
@@ -178,8 +171,11 @@ export function paintRoom(c:Ctx,f:Ctx,w:World,room:Room){
    box(c,wood,s*171-5,-140,11,224);box(c,sun,s*171-5,-140,3,224);
  }
  }
- for(const p of room.items)decor(p.y>w.y+3?f:c,p,k,t,w.watch?.stage==='done'||!!w.watch?.lensView);
- oval(c,'#331e3055',w.x+3,w.y+2,13,4);
+ for(const p of room.items){
+   if(p.item==='stairs')spiral(c,f,room.upper,room.tread);
+   else decor(p.y>w.y+3?f:c,p,k,t,w.watch?.stage==='done'||!!w.watch?.lensView);
+ }
+ if(!room.climb)oval(c,'#331e3055',w.x+3,w.y+2,13,4);
  if(room.upper){cabinet(f,-176,88,352,14);return}
  for(const x of [-176,27])cabinet(f,x,88,149,14);
  for(let j=0;j<3;j++)box(c,j%2?oak:sun,-27,79+4*j,54,4);

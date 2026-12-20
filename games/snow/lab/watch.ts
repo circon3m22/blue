@@ -128,11 +128,11 @@ export class Watch{
     }
     if(this.lensView){
       const room=w.room=new Room(homes.find(h=>h.tower)!);
-      w.x=106;w.y=-7;room.use(w);w.x=0;w.y=32;w.armed=w.equip=false;
+      room.setFloor(true);w.x=0;w.y=32;w.armed=w.equip=false;
     }
   }
   prompt(w:World){
-    if(w.revive||w.buggy?.driving||w.swimming||w.jump||w.roll)return '';
+    if(w.room?.climb||w.revive||w.buggy?.driving||w.swimming||w.jump||w.roll)return '';
     if(w.room){
       if(this.stage==='lens'&&w.room.upper&&Math.hypot(w.x,w.y-2)<54)return 'Зажечь маяк';
       return '';
@@ -210,7 +210,7 @@ export class Watch{
         this.target={x:0,y:60};return;
       }
       if(w.room.home.tower&&this.stage==='tower')this.enter(w,'lens');
-      this.target=w.room.home.tower?(w.room.upper?{x:0,y:2}:{x:106,y:-41}):{x:0,y:60};
+      this.target=w.room.home.tower?(w.room.upper?{x:0,y:2}:{x:106,y:-15}):{x:0,y:60};
       return;
     }
     if(this.stage==='lens'){this.target=gate;return}
@@ -249,7 +249,7 @@ export class Watch{
       case 'cell':return ['ЭФИР ЧИСТ','Свяжись с экипажем через передатчик на станции.'];
       case 'tower':return t<5?['РАЦИЯ • МИША','Папа, ты слышишь? Нас трое в воде. Уже темнеет…']:
         t<11?['СКЕБОБ • НА ШЛЮПКЕ','Кнопик, дай мне свет! Я у рифов.']:['СЕВЕРНЫЙ МАЯК','Доберись до маяка. Питание восстановлено.'];
-      case 'lens':return ['ПЕРВЫЙ СВЕТ',!w.room?'Войди в маяк.':w.room.upper?'Включи линзу. Скебоб ждёт у рифов.':'Поднимись в фонарную комнату.'];
+      case 'lens':return w.room?.climb?['СЕВЕРНЫЙ МАЯК',w.room.climb.down?'Спуск в зал смотрителя':'Подъём к линзе']:['ПЕРВЫЙ СВЕТ',!w.room?'Войди в маяк.':w.room.upper?'Включи линзу. Скебоб ждёт у рифов.':'Поднимись в фонарную комнату.'];
       case 'pilot':return b.rope?['СКЕБОБ • НА ПОМОЩЬ','Держись за трос!']:['НА БОРТУ '+b.rescued+'/3   •   КОРПУС '+b.hull+'/3',
         b.impact?'Удар о риф! Вернись на линию.':b.alongside?'Подведи шлюпку к спасательному кругу.':b.rescued===3?'Все на борту! Выведи шлюпку из рифов.':t<8?'Веди шлюпку пальцем, стиком или A и D.':'Обходи рифы и подбирай людей в кругах.'];
       case 'home':return t<4?['СКЕБОБ • У ПРИЧАЛА','Ян, встречай! Все трое с нами.']:t<7?['МИША • ПО РАЦИИ','Папа! Вижу тебя! Помаши ещё раз!']:['03   МИССИЯ ВЫПОЛНЕНА','Все трое спасены. Маяк снова освещает Корду.'];

@@ -5,7 +5,7 @@ import {pathLight} from '../island/path-light';
 import {nightSea,squall} from './squall';
 let launch3d:typeof import('./launch3d').launch3d|undefined;
 let loading=false;
-import {courseAt,reefs} from './lifeboat';
+import {courseAt,reefs,leg,halfWidth,swell} from './lifeboat';
 import {keeper,inlet,relay,type Watch} from './watch';
 import type {World} from './world';
 
@@ -169,13 +169,9 @@ function survivor(g:C,x:number,y:number,t:number,i:number){
 function rescueBoat(c:C,x:number,y:number,w:World,flash:number){
   const b=w.watch!.boat,t=w.time;
   c.save();c.translate(round(x),round(y));
-  c.save();c.rotate(b.yaw*.8);
-  for(let i=0;i<92;i++){
-    const u=(hash(i,8)+t*(b.alongside?.31:.91))%1;
-    const px=(i%2?-1:1)*(11+u*(8+hash(i,4)*21))+sin(t+i)*2;
-    dot(c,i%3?'#98f8ff95':'#f0fcff',px,2+u*(b.alongside?25:72),2,3+u*5);
-  }
-  c.restore();
+  const zoom=clamp(c.canvas.height/304,1.16,1.55);
+  c.scale(zoom,zoom);
+  disk(c,'#03122e88',0,5,18,19);
   if(!loading){loading=true;void import('./launch3d').then(m=>{launch3d=m.launch3d})}
   const model=launch3d?.(c,b,flash);
   c.rotate(b.yaw*.8);
@@ -201,75 +197,107 @@ function rescueBoat(c:C,x:number,y:number,w:World,flash:number){
     }
     c.globalAlpha=1;
   }
-  c.translate(-b.roll*9,-3+b.pitch*7);
+  c.translate(-b.roll*9,-4+b.pitch*7);
   for(let i=0;i<b.rescued;i++){
     const x=(i-1)*7;
     disk(c,ink,x,11,4);disk(c,'#eda264',x,11,3);dot(c,[gold,'#4fc9cb',red][i],x-3,7,7,3);
   }
-  skebob(c,0,5,t,b.rope?'speak':'perch',b.velocity<0?-1:1,.39);
+  skebob(c,0,5,t,b.rope?'speak':'helm',b.velocity<0?-1:1,.37);
+  c.restore();
+}
+
+type View=ReturnType<typeof nightSea>;
+function headland(c:C,v:View,w:World,index:number,side:number){
+  const r=reefs[index],z=r.at*leg-v.origin;
+  if(z>80||z< -13)return;
+  const seed=index*19+side*7,t=w.time;
+  const edge=r.x+side*r.gap;
+  const scale=v.scale(z),size=v.range/halfWidth*scale;
+  const water=v.base(z),start=v.px(edge,z);
+  if(water>c.canvas.height+size*10)return;
+  const wash=swell(edge*halfWidth,r.at*leg,t);
+  const reach=clamp(.65+wash*.38);
+  c.save();
+  c.globalAlpha=ease(77,32,z)*ease(-13,-6,z);
+  // A continuous basalt shelf with fractured faces. The rock never
+  // follows the tide; only the foam and the exposed waterline move.
+  const length=Math.ceil(size*34);
+  for(let i=0;i<length;i++){
+    const x=round(start)+i*side;
+    if(x<0||x>c.canvas.width)continue;
+    const d=i/size,u=d+seed*3;
+    const h=(.56+noise(u*.46,seed)*3.4+noise(u*1.65,7)*.83+hash(Math.floor(u*6),seed)*.24)*ease(-.4,1.45,d);
+    const foot=noise(u*.63,4)*1.1+noise(u*2,9)*.26;
+    const top=round(water-size*h),base=round(water+size*(foot-.21));
+    const split=noise(u*1.9,3),high=hash(Math.floor(u*2.7),seed);
+    dot(c,'#0b1428',x,top,1,base-top+1);
+    dot(c,split>.58?'#293553':'#1d2742',x,top,1,(base-top)*(.27+.5*high));
+    dot(c,high>.72?'#536380':'#37486b',x,top,1,Math.max(1,size*(.13+.48*split)));
+    if(high>.36)dot(c,'#99b6ca',x,top);
+    const surf=clamp(.24+wash*.2+.37*sin(t*3+u*.88)+.13*sin(t*5+d*3));
+    const line=base-size*surf*.45;
+    dot(c,'#135070',x,line,1,Math.max(1,size*(.21+surf*.66)));
+    dot(c,'#2ea0ab',x,line,1,Math.max(1,size*(.12+surf*.48)));
+    const fleck=hash(Math.floor(u*7),Math.floor(t*4));
+    if(fleck+surf>.45)dot(c,'#b5ebf5',x,line,1,Math.max(1,size*surf*fleck*.38));
+    if(i%3===0)dot(c,'#7ec6da',x,line+fleck*size,2);
+  }
+  for(let i=0;i<62;i++){
+    const a=(hash(i,seed)+t*.89)%1;
+    const x=start+side*size*(hash(i,2)*5-a*1.6);
+    const h=(.2+reach*2.6)*hash(i,13)*size;
+    dot(c,i%2?'#f2ffff':'#76bcd4',x,water+size*.22-4*h*a*(1-a),1+i%2,1+size*.12);
+  }
   c.restore();
 }
 
 function crossing(c:C,w:World,W:number,H:number){
-  const b=w.watch!.boat,t=w.time,mid=W/2;
-  const {x,y,px,py,flash,horizon}=nightSea(c,W,H,b,t);
-  const beamX=mid+sin(t*.72)*W*.78;
+  const b=w.watch!.boat,t=w.time;
+  const v=nightSea(c,W,H,b,t),{x,y,px,flash,surface,origin,scale,range}=v;
+  for(let i=reefs.length-1;i>=0;i--)for(const s of [-1,1])headland(c,v,w,i,s);
+  // Expanding tracks follow the actual previous stern positions through a turn.
+  for(const p of b.wake){
+    const age=t-p.at,z=p.z-origin;
+    if(z< -12||age>2.5)continue;
+    c.globalAlpha=clamp(p.power*(1-age/2.5));
+    for(let i=0;i<25;i++){
+      const side=i%2?1:-1;
+      const u=p.x+side*(.04+age*.26)*hash(i,round(p.at*21));
+      const d=z+hash(i,21)*.68;
+      const fx=px(u,d),fy=surface(u,d);
+      dot(c,'#54dedf77',fx-2,fy-1,4+age*3,3+age*5);
+      dot(c,i%4?'#71c6d9':'#efffff',fx,fy,2+age,2+age*2);
+    }
+  }
+  c.globalAlpha=1;
   c.globalCompositeOperation='lighter';
-  for(let i=0;i<4;i++){
-    const spread=W*(.22-.04*i);
-    poly(c,'#a4baff10',[W*.15,horizon-20],[beamX-spread,H],[beamX+spread,H]);
-    poly(c,'#fecd7313',[x-4,y-22],[x+4,y-22],[x+spread+b.velocity*44,y-163],[x-spread+b.velocity*44,y-163]);
+  for(let j=0;j<6;j++){
+    const spread=range*(.32-.043*j),u=px(b.x+sin(b.yaw)*1.3,15);
+    const end=v.base(17-j*1.4);
+    poly(c,'#ffb9570b',[x-4,y-15],[x+4,y-15],[u+spread,end],[u-spread,end]);
+    disk(c,'#fdbc4c08',u,end,spread,spread*.38);
   }
   c.globalCompositeOperation='source-over';
-  for(const [i,reef] of reefs.entries()){
-    const v=py(reef.at,reef.x);
-    if(v<horizon-20||v>H+53)continue;
-    for(const s of [-1,1]){
-      const edge=px(reef.x+s*reef.gap);
-      // The leading edge is the collision boundary. Individual ledges behind
-      // it overlap, with varied split faces and foam on their seaward sides.
-      for(let j=0,d=0;s*(edge-W/2)+d<W/2+18;j++){
-        const seed=i*41+j+(s<0?91:0),r=7+round(hash(seed,7)*13);
-        const u=edge+s*(d+r),h=py(reef.at,(u-mid)/(W*.36))+(j?hash(seed,2)*18-9:0);
-        const height=r*(.48+hash(seed,9)),a=hash(seed,4)*.66-.62;
-        const top=u+a*r,base=h-height,cap=r*(.2+.63*hash(seed,6));
-        const water=sin(seed+t*3);
-        disk(c,'#096988',u,h,r+7,10+water*2);
-        disk(c,'#299698',u,h,r+5,7+2*water);
-        disk(c,'#a4e7df',u,h,r+3,5);
-        disk(c,'#151931',u,h,r,4);
-        poly(c,'#191931',[u-r,h],[u-r*.73,h-height*.7],[top,base],[top+cap,base+2],[u+r,h-height*.2],[u+r,h+2]);
-        poly(c,'#30304d',[u-r,h],[u-r*.73,h-height*.7],[top,base],[top+cap,base+2],[u+2,h-5],[u-r*.43,h+1]);
-        poly(c,'#706280',[u-r*.73,h-height*.7],[top,base],[top+cap,base+2],[u-3,h-height*.46]);
-        stroke(c,'#c7afac',top,base,top+cap,base+2);
-        for(let l=0;l<7;l++){
-          const x=u+hash(seed,l)*r*1.7-r*.85,y=h+4+hash(l,seed)*6+water;
-          dot(c,l%3?'#b4fcf2':'#4cbacb',x,y,1+hash(l,seed)*4);
-          if(l%3===0)dot(c,'#373654',x-3,h-l-1,4,2);
-        }
-        if(j%3===2)disk(c,ink,u+2,h+9,r*.43,3);
-        d+=r*1.62+hash(seed,52)*6;
-      }
-    }
+  const route=[{x,y}],next=(b.rescued+1)*leg-origin;
+  for(let z=.5;z<=Math.min(next,42);z+=.42){
+    const u=mix(b.x,courseAt(b.distance+z/leg),ease(0,7,z));
+    route.push({x:px(u,z),y:v.base(z)+.28*(surface(u,z)-v.base(z))});
   }
-  const route=[{x,y}];
-  for(let d=b.distance+.025;d<Math.min(b.rescued+1,b.distance+.68);d+=.008)
-    route.push({x:mix(x,px(courseAt(d)),ease(0,.15,d-b.distance)),y:py(d,courseAt(d))});
-  if(b.rescued<3){
-    const u=px(b.swimmer),v=py(b.rescued+1,b.swimmer);
-    route.push({x:u,y:v});
-    if(v> -36){
-      halo(c,u,v,38+sin(5*t)*4,'#ff7651a3');
-      for(let i=0;i<19;i++)dot(c,'#a4fff3',u+sin(i+t)*16,v+cos(i+t)*5,3);
-      if(b.rope)stroke(c,gold,x,y,u,v,2);
-    }
-  }
-  pathLight(c,route,t,1,true,22);
-  rescueBoat(c,x,y,w,flash);
-  if(b.rescued<3&&py(b.rescued+1,b.swimmer)>-40){
+  pathLight(c,route,t,1,true,27);
+  const u=b.rescued<3?px(b.swimmer,next):0;
+  const h=b.rescued<3?surface(b.swimmer,next):0;
+  const person=()=>{
+    if(b.rescued===3)return;
     const q=ease(0,1.08,b.rope);
-    survivor(c,mix(px(b.swimmer),x,q),py(b.rescued+1,b.swimmer)+7*q-sin(q*Math.PI)*21,t,b.rescued);
-  }
+    const sx=mix(u,x,q),sy=mix(h,y+7,q)-sin(q*Math.PI)*21;
+    halo(c,sx,sy,scale(next)*36,'#ff673ab5');
+    if(q>0)stroke(c,gold,x,y,sx,sy,2);
+    c.save();c.translate(round(sx),round(sy));c.scale(scale(next),scale(next));
+    survivor(c,0,0,t,b.rescued);c.restore();
+  };
+  if(!b.rope)person();
+  rescueBoat(c,x,y,w,flash);
+  if(b.rope)person();
   squall(c,W,H,t,flash);
   if(b.impact>0){
     c.globalAlpha=b.impact;dot(c,'#f6726377',0,0,W,H);

@@ -78,7 +78,7 @@ function torso(c:C){
     if(y>24&&y<29)dot(c,palette.e,x+round(r*.57),y,3);
   });
 }
-function face(c:C,t:number,voice:number,look:number){
+function face(c:C,t:number,voice:number,look:number,back=false){
   disk(c,palette.k,0,0,18,14);disk(c,palette.a,-3,-4,14,10);
   // Clumps overlap the cheek silhouette. Tips move at different rates.
   for(let i=0;i<37;i++){
@@ -89,6 +89,13 @@ function face(c:C,t:number,voice:number,look:number){
     stroke(c,palette.a,dx*13,dy*9,x*.81,y*.86,2);
   }
   grid(c,brow,-17,-19+round(sin(t*4)));
+  if(back){
+    for(let i=0;i<8;i++){
+      const x=-16+i*4;
+      stroke(c,i%2?palette.b:palette.a,x,-9,x+sin(t*5+i)*2,4+i%3,2);
+    }
+    return;
+  }
   const blink=abs((t+.61)%3.52-1.6);
   for(const s of [-1,1]){
     c.save();c.translate(s<0?-5:7,s<0?-2:-3);c.scale(s<0?1:-1,1);
@@ -107,7 +114,7 @@ function face(c:C,t:number,voice:number,look:number){
   c.rotate(-voice*.07);grid(c,upper,0,0);c.restore();
 }
 
-export type BirdMove='perch'|'speak'|'walk'|'fly'|'land';
+export type BirdMove='perch'|'speak'|'walk'|'fly'|'land'|'helm';
 let layer:C|undefined;
 export function skebob(c:C,x:number,y:number,t:number,mode:BirdMove='perch',direction=1,size=1){
   const g=layer??=sheet(104,96);
@@ -137,7 +144,13 @@ export function skebob(c:C,x:number,y:number,t:number,mode:BirdMove='perch',dire
   }
   g.translate(0,bob);g.save();g.translate(-3,-45);torso(g);g.restore();
   g.save();g.translate(1+round(voice*2),-46+round(sin(t*2.7)-voice*2));
-  g.rotate(.056*sin(t*2.5)+(walk?.07*cos(gait):0));face(g,t,voice,round(sin(t*1.65)));g.restore();
+  g.rotate(.056*sin(t*2.5)+(walk?.07*cos(gait):0));face(g,t,voice,round(sin(t*1.65)),mode==='helm');g.restore();
+  if(mode==='helm'){
+    // High-visibility flotation vest, collar and reflective tape.
+    disk(g,palette.k,0,-24,17,10);disk(g,'#e05220',0,-25,16,9);
+    dot(g,'#f98b28',-14,-33,28,8);dot(g,'#ffe9a8',-13,-28,26,3);
+    dot(g,palette.b,-14,-21,28,3);dot(g,palette.c,-2,-32,4,16);
+  }
   g.translate(0,-bob);flap(-1);g.restore();
   c.save();c.imageSmoothingEnabled=false;c.translate(round(x),round(y));c.scale(direction*size,size);
   c.drawImage(g.canvas,-49,-83);c.restore();

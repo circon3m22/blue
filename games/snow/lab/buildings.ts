@@ -1,4 +1,5 @@
 import {abs,clamp,hypot,mix,DEPTH,stride} from './math';
+import {stepPosition,treads} from './spiral';
 import {beacon} from './coast';
 import type {World,Input} from './world';
 
@@ -50,12 +51,26 @@ export function entrance(w:World){
 }
 export class Room {
  upper=false;
+ climb?:{time:number;down:boolean;x:number;y:number};
+ get tread(){
+   if(!this.climb)return;
+   const q=clamp((this.climb.time-.34)/2.16);
+   return (this.climb.down?1-q:q)*treads;
+ }
+ get shade(){
+   const i=this.tread;
+   return i===undefined?0:clamp(1-Math.abs(i-16)/2);
+ }
+ setFloor(upper:boolean){
+   this.upper=upper;this.plan=upper?11:10;this.items=layout(this.plan);
+ }
  plan:number;
  items:Furnishing[];
  constructor(readonly home:House){
    this.plan=homes.indexOf(home);this.items=layout(this.plan);
  }
  prompt(w:World){
+   if(this.climb)return '';
    if(this.home.tower&&hypot(w.x-106,w.y+41)<60)return this.upper?'Вниз':'К линзе';
    if(!this.upper&&abs(w.x)<52&&w.y>36)return 'На улицу';
    return '';
@@ -65,12 +80,26 @@ export class Room {
    if(w.y>36){
      w.room=undefined;w.x=this.home.x;w.y=this.home.y+26;w.angle=Math.PI/2;
    }else{
-     this.upper=!this.upper;this.plan=this.upper?11:10;
-     this.items=layout(this.plan);w.x=106;w.y=-7;
+     this.climb={time:0,down:this.upper,x:w.x,y:w.y};
    }
    w.vx=w.vy=0;w.emit('tool',w.x,w.y,.4,.7);
  }
  move(w:World,k:Input,dt:number){
+   if(this.climb){
+     const m=this.climb,prev=this.tread!;
+     m.time+=dt;
+     const i=this.tread!;
+     if(this.upper!==(i>=16))this.setFloor(i>=16);
+     const p=stepPosition(i);
+     const a=clamp(m.time/.34),end=clamp((m.time-2.5)/.25);
+     const x=mix(mix(m.x,this.upper?106:p.x,a),106,end);
+     const y=mix(mix(m.y,this.upper?-20:p.y,a),-7,end);
+     if(hypot(x-w.x,y-w.y)>.01)w.angle=Math.atan2(y-w.y,x-w.x);
+     w.x=x;w.y=y;w.gait=.93;w.steps+=dt*4.16;
+     if(Math.floor(i)!==Math.floor(prev))w.emit('tool',x,y,.17,1.12+.09*(Math.floor(i)%2));
+     if(m.time>=2.75){this.climb=undefined;w.gait=0;w.angle=Math.PI/2}
+     return;
+   }
    const ox=w.x,oy=w.y,len=hypot(k.x,k.y),speed=(k.sprint?103:64)/Math.max(1,len);
    if(len>.1)w.angle=Math.atan2(k.y,k.x);
    w.vx=mix(w.vx,k.x*speed,dt*22);w.vy=mix(w.vy,k.y*speed,dt*22);
