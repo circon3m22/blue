@@ -16,30 +16,17 @@
 #account-form input,#welcome-auth input{border-color:#647ba0}
 .bdg{background:rgba(6,12,30,.7)}
 
-/* The active cover and the keyboard focus are independent states. */
-.tile:focus-visible{
-  outline:3px solid #b6e4ff;
-  outline-offset:3px;
-  box-shadow:0 0 0 3px #0a1226
-}
-.tile:focus-visible::after{
-  content:"";
-  position:absolute;
-  inset:5px;
-  z-index:3;
-  pointer-events:none;
-  border:2px solid #b6e4ff;
-  border-radius:calc(var(--radius) - 5px);
-  box-shadow:0 0 0 2px #0a1226
-}
+/* A keyboard-focused cover reuses the selection frame rather than drawing a second ring. */
+.tile:focus-visible{outline:none}
+.tile:focus-visible::before{opacity:1;transform:none;border-color:#3d7bdf}
 .shelf-action:focus-visible{
   outline:3px solid #b6e4ff;
   outline-offset:3px;
   box-shadow:0 0 0 3px #0a1226
 }
 @media (forced-colors:active){
-  .tile:focus-visible,.shelf-action:focus-visible{outline-color:Highlight}
-  .tile:focus-visible::after{border-color:Highlight}
+  .shelf-action:focus-visible{outline-color:Highlight}
+  .tile:focus-visible::before{border-color:Highlight}
 }
 
 /* Honor the OS before the launcher script initializes and during motion changes. */

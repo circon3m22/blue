@@ -115,8 +115,14 @@ test('launcher CTA states and input borders meet the intended contrast; focused 
   assert.ok(ratio(rgb(value('#welcome-auth input','border-color').slice(1)),rgb('111e35'))>=3);
   const [r,g,b,a]=value('.bdg','background').match(/(?:\d+\.?\d*|\.\d+)/g).map(Number);
   assert.ok(ratio(white,[r,g,b].map(c=>c*a+255*(1-a)))>=4.5);
-  assert.equal(value('.tile:focus-visible::after','inset'),'5px');
-  assert.ok(ratio(rgb(value('.tile:focus-visible::after','border').slice(-6)),rgb(value('.tile:focus-visible::after','box-shadow').slice(-6)))>=3);
+  assert.equal(value('.tile:focus-visible','outline'),'none');
+  assert.doesNotMatch(css,/\.tile:focus-visible::after\s*\{|\.tile:focus-visible\s*\{[^}]*box-shadow:/);
+  const frame=s.match(/\.tile::before\{[^}]*border:2px solid #([a-f0-9]{6})/i)?.[1];
+  assert.ok(frame,'the existing single selection frame');
+  assert.equal(value('.tile:focus-visible::before','opacity'),'1');
+  const focusColor=rgb(value('.tile:focus-visible::before','border-color').slice(1));
+  assert.ok(ratio(focusColor,rgb(frame))>=3);
+  assert.ok(ratio(focusColor,rgb('0a1226'))>=3);
+  assert.match(css,/@media \(forced-colors:active\)\s*\{[^}]*\}\s*\.tile:focus-visible::before\s*\{border-color:Highlight\}/);
   assert.match(value('.shelf-action:focus-visible','outline'),/3px solid/);
-  assert.doesNotMatch(s,/\.tile\.on:focus-visible\{outline:none/);
 });
