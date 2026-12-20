@@ -9,7 +9,7 @@ export const gift={x:1429,y:-801},camp={x:375,y:-1400};
 const at=(dx:number,dy:number)=>({x:camp.x+dx,y:camp.y+dy});
 export const medicine=at(-8,-60),bottle=at(39,5);
 const approach=[{x:1086,y:-1220},{x:985,y:-1230},{x:830,y:-1310},{x:710,y:-1388},at(240,0),camp];
-// Keep the navigation arrow a few car lengths ahead even through bends.
+// Keep the guide point a few car lengths ahead even through bends.
 const footpath=approach.slice(1).flatMap((b,i)=>{
   const a=approach[i],n=Math.ceil(distance(a,b)/28);
   return Array.from({length:n},(_,j)=>({x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n}));
@@ -130,7 +130,7 @@ export class Patrol{
   use(w:World){
     if(!this.prompt(w))return false;
     if(this.stage==='gift'){
-      this.equip(w);this.enter('road');this.offerMap=true;w.emit('action4',w.x,w.y,.72,.83);
+      this.equip(w);this.enter('road');this.offerMap=true;w.destination=undefined;w.emit('action4',w.x,w.y,.72,.83);
     }else if(this.stage==='recover'){
       this.enemies=[];this.enter('bottle');w.hp=3;w.burst(medicine.x,medicine.y,15,'star',23,72);
       w.emit('signal',w.x,w.y,.8,1.4);
@@ -215,7 +215,7 @@ export class Patrol{
     }
   }
   caption(w:World){
-    if(this.stage==='gift')return ['02   СТУК В ЧАЩЕ','Ада оставила на пирсе старый однозарядный пистолет.'];
+    if(this.stage==='gift')return ['02   СТУК В ЧАЩЕ','Скебоб принёс тебе старый однозарядный пистолет.'];
     if(this.stage==='complete'||this.stage==='done')return ['02   МИССИЯ ВЫПОЛНЕНА','Аптечка спасена. От лагеря остался пепел.'];
     if(this.stage==='recover')return ['ЛАГЕРЬ САХУРОВ','Забери аптечку у хижины.'];
     if(this.stage==='bottle')return ['БУТЫЛКА У ЯЩИКОВ','Подбери коктейль Молотова на земле.'];
@@ -224,9 +224,9 @@ export class Patrol{
     if(!w.ammo.old&&w.gun==='old'&&!w.paw&&!w.buggy?.driving)
       return ['ОДНОЗАРЯДНЫЙ',w.reload?'Вставляем патрон…':'Возьми пистолет в лапу для перезарядки'];
     if(this.stage==='road'){
-      if(this.offerMap&&this.elapsed<12)return ['АДА  •  ПО РАЦИИ','Открой карту (M). Я отметила путь к сахурам.'];
-      if(this.elapsed<6)return ['АДА  •  ПО РАЦИИ','Сахуры утащили ящик лекарств! Их следы ведут в лес.'];
-      return ['К ЛЕСНОМУ ЛАГЕРЮ   '+Math.ceil(distance(w,camp)/5)+' м',w.y< -1090?'У поворота сверни в просеку на запад.':w.buggy?.driving?'На развилке поверни на север.':'Садись в багги и следуй за стрелкой.'];
+      if(this.offerMap&&this.elapsed<12)return ['СКЕБОБ •  ПО РАЦИИ','Открой карту (M). Я отметил путь к сахурам.'];
+      if(this.elapsed<6)return ['СКЕБОБ •  ПО РАЦИИ','Сахуры утащили ящик лекарств! Их следы ведут в лес.'];
+      return ['К ЛЕСНОМУ ЛАГЕРЮ   '+Math.ceil(distance(w,camp)/5)+' м','Фиолетовая тропа приведёт к сахурам.'];
     }
     return ['ПОСЕЛЕНИЕ   '+(8-this.enemies.filter(e=>e.hp).length)+' / 8',
       w.buggy?.driving?'Выйди из багги или тарань охрану.':this.enemies.some(e=>e.state==='aim')?'Дробовик! Кувырком в сторону!':'Держись за ящиками. Стреляй после их залпа.'];

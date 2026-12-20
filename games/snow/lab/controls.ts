@@ -199,14 +199,14 @@ export class Controls {
       if(scene.touch)this.aimOn=false;
     },{...options,capture:true});
     target.addEventListener('contextmenu',e=>e.preventDefault(),options);
-    const steerLight=(e:PointerEvent)=>{
+    const steerBoat=(e:PointerEvent)=>{
       if(!scene.world.watch?.lensView||!this.enabled())return false;
       const rect=target.getBoundingClientRect();
-      scene.world.watch.aim=Math.max(-1,Math.min(1,((e.clientX-rect.left)/rect.width-.5)/.36));
+      scene.world.watch.boat.aim=Math.max(-1,Math.min(1,((e.clientX-rect.left)/rect.width-.5)/.36));
       return true;
     };
     target.addEventListener('pointerdown',e=>{
-      if(steerLight(e)){target.setPointerCapture(e.pointerId);return}
+      if(steerBoat(e)){target.setPointerCapture(e.pointerId);return}
       if(e.pointerType==='touch'||!this.enabled())return;
       target.setPointerCapture(e.pointerId);
       this.pointer={x:e.clientX,y:e.clientY};this.aimOn=true;
@@ -215,7 +215,7 @@ export class Controls {
       if(e.button===1){e.preventDefault();this.tossing=true}
     },options);
     target.addEventListener('pointermove',e=>{
-      if(e.buttons&&steerLight(e))return;
+      if(e.buttons&&steerBoat(e))return;
       if(e.pointerType!=='touch'){this.pointer={x:e.clientX,y:e.clientY};this.aimOn=true}
     },options);
     const up=(e:PointerEvent)=>{
@@ -288,7 +288,7 @@ export class Controls {
   }
   equip(){
     const w=this.scene.world;
-    if(w.watch?.lensView)return;
+    if(w.watch?.lensView||w.watch?.stage==='tow')return;
     if(w.watch?.use(w)||w.patrol?.use(w)||w.rescue?.use(w)||interact(w)){this.clear();return}
     if(w.buggy&&(w.buggy.driving||w.buggy.nearby(w))){
       this.clear();w.buggy.toggle(w);return;
@@ -339,7 +339,7 @@ export class Controls {
       const driving=w.buggy.driving;
       const ride=document.getElementById('ride')!;
       const prompt=w.room?w.room.prompt(w):entrance(w)?.name;
-      const label=w.watch?.lensView?'':w.watch?.prompt(w)||w.patrol?.prompt(w)||w.rescue?.prompt(w)||(prompt?(w.room?prompt:'Войти · '+prompt):w.room?'':driving?'Выйти':w.buggy.nearby(w)?'Сесть в багги':'');
+      const label=w.watch?.lensView||w.watch?.stage==='tow'?'':w.watch?.prompt(w)||w.patrol?.prompt(w)||w.rescue?.prompt(w)||(prompt?(w.room?prompt:'Войти · '+prompt):w.room?'':driving?'Выйти':w.buggy.nearby(w)?'Сесть в багги':'');
       if(ride.hidden===!!label)ride.hidden=!label;
       const title=ride.querySelector('span')!;
       if(title.textContent!==label)title.textContent=label;

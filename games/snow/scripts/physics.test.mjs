@@ -8,6 +8,9 @@ const compiled=await build({
     export {SnowField,SnowEngine} from './src/snow-engine';
     export {Exploration} from './lab/exploration';
     export {World,input} from './lab/world';
+    export {courseAt} from './lab/lifeboat';
+    export {navigation} from './lab/navigation';
+    export {remaining} from './island/path-light';
     export {front} from './lab/breaker';
     export {woodFront,woodBack,woodColors} from './lab/sahur-body';
     export {Rescue} from './lab/rescue';
@@ -21,7 +24,7 @@ const compiled=await build({
   `,resolveDir:fileURLToPath(new URL('../',import.meta.url))},
   bundle:true,format:'esm',platform:'node',write:false
 });
-const {Exploration,SnowField,SnowEngine,World,input,woodFront,woodBack,woodColors,Rescue,front,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
+const {remaining,navigation,courseAt,Exploration,SnowField,SnowEngine,World,input,woodFront,woodBack,woodColors,Rescue,front,homes,interact,trail,escarpment,routes,seaDistance,beachDistance,mountainZoom,height,delta,beacon,depth,defaultNeighborhoodProgress,
   props,HUT,WIND,SKIS,LOGBOOK,SKI_START,riverEdge,routeAt,routePoint,LOG}=await import(
   'data:text/javascript;base64,'+Buffer.from(compiled.outputFiles[0].contents).toString('base64')
 );
@@ -947,9 +950,14 @@ test('Watch search leads across the mangrove channel and the treatment persists'
     k.x=dx/d;k.y=dy/d;k.sprint=true;w.step(k);
     swam||=w.swimming;
   }
-  assert.equal(w.watch.prompt(w),'Применить аптечку',JSON.stringify([w.x,w.y,w.watch.target]));
+  assert.equal(w.watch.prompt(w),'Перевязать Яна',JSON.stringify([w.x,w.y,w.watch.target]));
   assert.ok(swam);assert.ok(w.watch.use(w));
-  assert.equal(w.watch.stage,'pass');assert.equal(w.gun,'glock');
+  assert.equal(w.watch.stage,'tow');assert.equal(load().watch.stage,'tow');
+  for(let i=0;i<3000&&w.watch.stage==='tow';i++){
+    const p=w.watch.target,dx=p.x-w.x,dy=(p.y-w.y)/.72,d=Math.hypot(dx,dy)||1;
+    k.x=dx/d;k.y=dy/d;w.step(k);
+  }
+  assert.equal(w.watch.stage,'pass',JSON.stringify([w.x,w.y,w.watch.raft,w.water]));assert.equal(w.gun,'glock');
   assert.equal(load().watch.stage,'pass');
   for(let i=0;i<5600&&w.watch.stage==='pass';i++){
     const p=w.watch.target,dx=p.x-w.x,dy=(p.y-w.y)/.72,d=Math.hypot(dx,dy)||1;
@@ -958,14 +966,18 @@ test('Watch search leads across the mangrove channel and the treatment persists'
   assert.equal(w.watch.stage,'fight',JSON.stringify([w.x,w.y,w.watch.target]));
 });
 
-test('The mountain skirmish remembers fallen guards and unlocks the spare battery',()=>{
+test('Generator needs a manual start and full charge even after defeating the guards',()=>{
   const load=watchSave('fight');
   let w=load();assert.equal(w.patrol.enemies.length,5);
   assert.equal(w.watch.use(w),false);
   w.patrol.enemies[0].hit(w,5,0,0);w.step(input());w=load();
   assert.equal(w.patrol.enemies.length,4);
   for(const enemy of w.patrol.enemies)enemy.hit(w,5,0,0);
-  w.step(input());assert.equal(w.watch.stage,'cell');
+  w.step(input());assert.equal(w.watch.stage,'fight');
+  Object.assign(w,w.watch.mapPoint);
+  assert.ok(w.watch.use(w));
+  for(let i=0;i<1810;i++)w.step(input());
+  assert.equal(w.watch.stage,'cell');
   Object.assign(w,w.watch.mapPoint);
   assert.ok(w.watch.use(w));assert.equal(w.watch.stage,'tower');
   w=load();assert.equal(w.watch.stage,'tower');
@@ -989,16 +1001,20 @@ test('The lighthouse stairs, lens, steering and final safe passage use real move
   k.x=-1;k.y=0;for(let i=0;i<147;i++)w.step(k);
   assert.ok(w.watch.use(w));assert.equal(w.watch.stage,'pilot');
   for(let i=0;i<350;i++)w.step(input());
-  assert.equal(w.watch.progress,0);
-  for(let gate=1;gate<=3;gate++){
-    for(let i=0;i<680&&w.watch.channel<gate;i++){
-      k.x=Math.max(-1,Math.min(1,(w.watch.bearing-w.watch.beam)*8));w.step(k);
+  assert.ok(w.watch.boat.distance>0);
+  for(let gate=1;gate<=4;gate++){
+    for(let i=0;i<1630&&w.watch.stage==='pilot'&&w.watch.boat.rescued<gate;i++){
+      const b=w.watch.boat;
+      k.x=Math.max(-1,Math.min(1,(courseAt(Math.min(gate,b.distance+.018))-b.x)*12));
+      w.step(k);
+      assert.equal(b.hull,3);
     }
-    assert.equal(w.watch.channel,gate);
-    if(gate===1){w=load();assert.equal(w.watch.channel,1);assert.ok(w.room.upper)}
+    assert.equal(w.watch.boat.rescued,Math.min(3,gate));
+    if(gate===1){w=load();assert.equal(w.watch.boat.rescued,1);assert.ok(w.room.upper)}
   }
   assert.equal(w.watch.stage,'home');
-  for(let i=0;i<1000;i++)w.step(input());
+  assert.equal(load().watch.stage,'home');
+  for(let i=0;i<1210;i++)w.step(input());
   assert.equal(w.watch.stage,'done');assert.equal(load().watch.stage,'done');
 });
 
@@ -1008,7 +1024,11 @@ test('The relay guards can be defeated with the pistol the keeper hands over',()
   for(let i=0;i<4700&&w.watch.stage==='fight';i++){
     const alive=w.patrol.enemies.filter(e=>e.hp);
     const dist=e=>Math.hypot(w.x-e.x,(w.y-e.y)/.72);
-    if(!alive.length){w.step(input());continue}
+    if(!alive.length){
+      if(!w.watch.running&&w.watch.prompt(w))w.watch.use(w);
+      const p=w.watch.mapPoint;
+      k.x=Math.max(-1,Math.min(1,(p.x-w.x)/20));k.y=Math.max(-1,Math.min(1,(p.y-w.y)/20));k.fire=false;w.step(k);continue;
+    }
     const e=alive.sort((a,b)=>dist(a)-dist(b))[0];
     k.target={x:e.x,y:e.y-22};
     k.aim=Math.atan2((k.target.y-w.y+15)/.72,e.x-w.x);
@@ -1019,4 +1039,47 @@ test('The relay guards can be defeated with the pistol the keeper hands over',()
     w.step(k);
   }
   assert.equal(w.watch.stage,'cell',JSON.stringify([w.hp,w.x,w.y,w.patrol.enemies.map(e=>e.hp)]));
+});
+
+test('A missed swimmer waits, and impacts reset only the current leg',()=>{
+  const w=watchSave('pilot:1')(),b=w.watch.boat,k=input();
+  assert.equal(b.rescued,1);
+  b.hull=1;b.distance=1.33;b.x=-1;
+  for(let i=0;i<300&&b.hull===1;i++)w.step(k);
+  assert.equal(b.hull,3);assert.equal(b.rescued,1);assert.equal(b.distance,1);
+  b.distance=1.97;b.x=-.96;
+  for(let i=0;i<400;i++)w.step(k);
+  assert.equal(b.distance,2);assert.equal(b.rescued,1);
+  b.aim=b.swimmer;
+  for(let i=0;i<400;i++)w.step(k);
+  assert.equal(b.rescued,2);
+});
+
+test('Single guide projects onto a segment and the map and ground share the same route',()=>{
+  const p={x:65,y:30},path=remaining(p,[{x:0,y:0},{x:100,y:0},{x:100,y:50}]);
+  assert.deepEqual(path,[p,{x:65,y:0},{x:100,y:0},{x:100,y:50}]);
+  const w=watchSave('search')();
+  assert.deepEqual(navigation(w,true),navigation(w));
+  w.destination={x:1180,y:-791,name:'Метка'};
+  assert.ok(navigation(w).length>20);
+  assert.equal(navigation(w,true).at(-1),w.destination);
+  w.destination={x:-630,y:-1370,name:'Метка'};
+  const pathWest=navigation(w,true);
+  assert.ok(pathWest.every(p=>p.x<430&&p.y<-1200),'use the forest trail instead of doubling back to the village');
+  assert.equal(pathWest.at(-1),w.destination);
+});
+
+test('A saboteur interrupts the station, and the player can restart without leaving the stage',()=>{
+  const w=watchSave('fight')(),m=w.watch;
+  Object.assign(w,m.mapPoint);
+  w.y+=34;
+  assert.ok(m.use(w));
+  const guard=w.patrol.enemies[1];
+  Object.assign(guard,m.mapPoint);guard.y-=12;
+  for(const other of w.patrol.enemies)if(other!==guard)other.hit(w,5,0,0);
+  for(let i=0;i<500&&m.running;i++)w.step(input());
+  assert.equal(m.running,false);assert.equal(m.stage,'fight');assert.equal(m.jam,1);
+  guard.hit(w,5,0,0);assert.ok(m.use(w));
+  for(let i=0;i<1810;i++)w.step(input());
+  assert.equal(m.stage,'cell');
 });

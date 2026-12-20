@@ -1,6 +1,7 @@
 import {dot,disk,stroke,poly,halo,type C} from './pixels';
 import {sin,cos,ease,hash,noise,round,rng,clamp} from '../lab/math';
 import {heavens,mountains,plate,gradient,flurry} from './sky';
+import {skebob} from './skebob';
 import {thursday} from './thursday';
 import {grip,rowingScale,type Player} from './passage-actor';
 
@@ -34,6 +35,7 @@ function launch(g:C,t:number,x:number,y:number,s:number,night:boolean){
  const roll=night?.071:.012;
  g.save();g.translate(round(x),round(y));g.rotate(roll*sin(t*2.2));g.scale(s,s);
  thursday(g,t,night);
+ skebob(g,-61,-32,t,night?'speak':'perch',-1,.55);
  for(let j=0;j<29;j++){
    const a=(hash(j,42)+t*.4)%1;
    g.globalAlpha=.29*(1-a);

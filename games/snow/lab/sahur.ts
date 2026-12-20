@@ -65,7 +65,7 @@ export class Sahur{
     for(const p of w.nearby(this.x,this.y,70))if(p.r)avoid(p,p.r+12);
     avoid(w,23);
   }
-  step(w:World,dt:number,active:boolean,rounds:Round[]){
+  step(w:World,dt:number,active:boolean,rounds:Round[],sabotage?:XY){
     this.clock+=dt;this.left=max(0,this.left-dt);this.walk=max(0,this.walk-dt*5);
     if(!this.hp)return;
     const car=w.buggy!;
@@ -79,6 +79,11 @@ export class Sahur{
     if(this.state==='stun'||this.state==='reload'||this.state==='rest'){
       if(this.left)return;
       this.enter('approach');
+    }
+    if(sabotage&&range>42&&this.state!=='strike'&&this.state!=='windup'){
+      this.angle=Math.atan2((sabotage.y-this.y)/DEPTH,sabotage.x-this.x);
+      if(distance(this,sabotage)>23)this.move(w,this.angle,38,dt);
+      return;
     }
     const blind=w.bursts.clouds.some(s=>s.blocks(this,w));
     if(this.state==='aim'){

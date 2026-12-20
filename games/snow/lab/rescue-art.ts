@@ -2,7 +2,9 @@ import {box,line,oval,type Ctx} from './ground';
 import {sin,cos,round,clamp,ease,hash} from './math';
 import {thursday} from '../island/thursday';
 import {halo} from '../island/pixels';
-import {lamp,road} from './rescue';
+import {skebob} from '../island/skebob';
+import {gift} from './patrol';
+import {lamp} from './rescue';
 import {breaker} from './breaker';
 import type {World} from './world';
 
@@ -28,7 +30,9 @@ function cutter(c:Ctx,w:World){
  }
  c.globalAlpha=1;
  c.save();c.translate(0,round(bob));c.rotate(sin(t*1.7)*(.014+swell*.047)-speed*.026);c.scale(.94,.94);
- thursday(c,t,true);c.restore();
+ thursday(c,t,true);
+ if(w.rescue!.stage==='arrival'&&w.rescue!.elapsed<10.5)skebob(c,-61,-32,t,'speak',-1,.55);
+ c.restore();
  for(let i=0;i<75;i++){
    const k=(t*.83+hash(i,0))%1;
    const u=-79+k*161,v=sin(i+t*4)*2+k*3;
@@ -65,28 +69,9 @@ export function rescueArt(c:Ctx,f:Ctx,w:World){
      for(let j=-6;j<=6;j++)box(c,cream,37+r*cos(j*.11),-33+r*sin(j*.11),2,2);
    }
  }
- if(m.stage==='pier'&&!w.buggy?.driving&&m.target!==lamp){
-   const x=m.target.x,y=m.target.y-40+sin(5*t)*3;
-   for(let i=0;i<6;i++)box(f,gold,x-5+i,y+i,11-2*i,2);
- }
- if(m.stage==='run'){
-   for(let i=m.routeIndex;i<Math.min(road.length-1,m.routeIndex+24);i++){
-     const a=road[i],b=road[i+1];
-     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;
-     const u=dx/d,v=dy/d;
-     for(const side of [-1,1]){
-       const x=a.x-u*6+v*side*5,y=a.y-v*6-u*side*5;
-       line(c,'#362439bf',x-1,y-1,a.x-1,a.y-1,5);
-       line(c,(i-Math.floor(t*5))%5===0?'#ffffff':'#ffce57',x,y,a.x,a.y,3);
-     }
-   }
-   if(Math.hypot(w.x-road[m.routeIndex].x,w.y-road[m.routeIndex].y)>54){
-     const a=Math.atan2(m.target.y-w.y,m.target.x-w.x);
-     for(const side of [-1,1]){
-       const u=w.x+60*cos(a),v=w.y+60*sin(a);
-       line(c,cream,u,v,u-8*cos(a)+side*6*sin(a),v-8*sin(a)-side*6*cos(a),3);
-     }
-   }
+ if(m.stage==='arrival'&&m.elapsed>=10.5){
+   const q=ease(10.5,12.65,m.elapsed);
+   skebob(f,1602+(gift.x+31-1602)*q,-873+57*q-65*sin(q*Math.PI),t,q<1?'fly':'land',-1,.75);
  }
  if(m.crest&&m.surge)breaker(c,f,m.crest,t,m.cargo,m.surge);
  const arrival=m.stage==='arrival'||m.stage==='done',x=lamp.x,y=lamp.y-11;

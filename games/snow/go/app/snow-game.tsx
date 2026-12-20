@@ -294,7 +294,6 @@ export function SnowGame(props:Props){
         <button type="button" className="tool" aria-label="Пауза" title="Пауза · Esc" onClick={pause}><Icon name="pause"/></button>
       </div>}
       {!intro&&view.task&&!view.interaction&&!view.working&&!disabled&&!cinematic&&<div key={view.task} className="snow-task" data-snow-done={view.chapter==="crossed"}>
-        <Icon name="goal"/>
         <strong role="status">{view.task}</strong>
         {view.meters>3&&<small>{view.meters} м</small>}
       </div>}

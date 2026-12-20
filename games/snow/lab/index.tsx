@@ -1,3 +1,4 @@
+import {skebob} from '../island/skebob';
 import {createRoot} from 'react-dom/client';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {Actor} from './actor';
@@ -80,18 +81,15 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
       }
       if(health.getAttribute('aria-valuenow')!==String(w.hp))health.setAttribute('aria-valuenow',String(w.hp));
       const place=get('place'),level=height(w.x,w.y);
-      const label=w.room?(w.room.upper?'Фонарная комната':w.room.home.name):level>10?'▲ '+Math.round(level)+' м':'';
+      const label=w.room?(w.room.upper?'Фонарная комната':w.room.home.name):level>10?Math.round(level)+' м':'';
       if(place.textContent!==label){place.textContent=label;place.hidden=!label}
-      const arrow=get('bearing'),dest=w.destination;
+      const dest=w.destination;
       if(dest&&!w.room&&Math.hypot(dest.x-w.x,dest.y-w.y)<42)w.destination=undefined;
-      if(w.destination&&!w.room){
-        const angle=Math.atan2(w.destination.y-w.y,w.destination.x-w.x);
-        arrow.style.transform='rotate('+angle+'rad)';arrow.title=w.destination.name;
-      }
-      arrow.hidden=!w.destination||!!w.room;
       get('map').classList.toggle('map-invite',!!w.patrol?.offerMap);
       const quest=w.watch??w.patrol??w.rescue,panel=get('rescue');
       const pilot=!!w.watch?.lensView;
+      const ending=w.watch?.stage==='home';
+      if(hud.dataset.ending!==String(ending))hud.dataset.ending=String(ending);
       if(hud.dataset.pilot!==String(pilot))hud.dataset.pilot=String(pilot);
       panel.hidden=!quest||quest.stage==='done'||!!w.room&&!w.watch;
       if(quest&&!panel.hidden){
@@ -105,9 +103,15 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
           meter.style.setProperty('--needle',signal.needle*100+'%');
           meter.dataset.hit=String(signal.aligned);
         }
-        const compass=get('course'),dx=quest.target.x-w.x,dy=quest.target.y-w.y;
-        compass.hidden=pilot||!quest.active||Math.hypot(dx,dy)<42;
-        compass.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
+        const portrait=get('skebob') as HTMLCanvasElement;
+        const speaking=title.includes('СКЕБОБ')||detail.startsWith('Скебоб');
+        portrait.hidden=!speaking;
+        if(speaking&&portrait.dataset.frame!==String(Math.floor(w.time*16))){
+          portrait.dataset.frame=String(Math.floor(w.time*16));
+          const g=portrait.getContext('2d')!;
+          g.clearRect(0,0,96,96);
+          skebob(g,43,99,w.time,'speak',1,1.35);
+        }
       }
       scene.paint(dt);
       sound.tick(w,dt);
@@ -129,7 +133,7 @@ function App(){
  <div id="world"><canvas id="base"/><canvas id="props"/><Actor/><canvas id="foam"/><canvas id="canopy"/><canvas id="front"/></div>
  <HUD/>
  <aside id="rescue" hidden={paused} style={{display:paused?'none':undefined}}>
-   <strong/><span/><i id="course"/><div id="frequency" hidden><i/></div>
+   <strong/><span/><canvas id="skebob" width="96" height="96" hidden/><div id="frequency" hidden><i/></div>
  </aside>
  {paused&&<GameModal className={chart?"map-overlay":"game-overlay"} label={chart?"Карта Корды":"Пауза"} onDismiss={resume} hideFrameRate>
    {chart?<Chart world={chart} close={resume}/>:<PausePanel onResume={resume}/>}

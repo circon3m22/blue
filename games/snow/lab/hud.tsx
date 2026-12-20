@@ -57,7 +57,6 @@ export function PausePanel({winter=false,onResume,children}:PauseProps){
 
 export function HUD({winter=false,hp=3,ice}:{winter?:boolean;hp?:number;ice?:{swimming:boolean;ready:boolean}}={}){
  return <div id="hud" data-winter={winter}>
- {!winter&&<i id="bearing" hidden/>}
  <Vitality hp={hp}/>{!winter&&<output id="place" hidden/>}
  <button id="ammo" hidden aria-label="Перезарядить" title="Перезарядка · R"><span/><i/></button>
  {!winter&&<div id="tools">

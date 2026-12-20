@@ -3,8 +3,9 @@ import {disk,dot,stroke,type C} from '../island/pixels';
 import {sin,hash,round,noise} from '../lab/math';
 import {BOUGH,BROOK,TARN,streamWidth,streamX,lakeIce,ease,routeAt,routePoint,ROUTE_LENGTH} from './snow-route';
 import {keeperTrails,keeperY,keeperEnd} from './snow-keeper-trail';
-import {SKIS} from './snow-map';
-import {skiApproachY,SKI_START} from './snow-ski-course';
+import {pathLight} from '../island/path-light';
+import {HUT,SKIS,inShelter} from './snow-map';
+import {skiApproachY,SKI_START,riverEdge} from './snow-ski-course';
 import type {SnowEngine} from './snow-engine';
 
 type View={x:number;y:number;w:number;h:number};
@@ -12,11 +13,23 @@ type View={x:number;y:number;w:number;h:number};
 // A travelling glint, measured in path distance rather than screen x.
 // Always sample the actual snow after deformation, including on the way back.
 export function trailLight(c:C,e:SnowEngine,v:View,fit:number){
+  if((e.time+.42)%4.8>3.55)return;
   const mountain=e.chapter==='approach';
-  if(e.inside||e.skiRun?.spill||e.stage==='free'&&!mountain)return;
-  const time=(e.time+.42)%4.8;
-  if(time>2.65)return;
   const {x,y}=e.player;
+  const draw=(path:{x:number;y:number}[])=>{
+    c.save();c.scale(fit,fit);c.translate(-v.x,-v.y);
+    pathLight(c,path.map(p=>({x:p.x,y:project(p.y)-(inShelter(p.x,p.y)||e.riverRun?0:e.field.height(p.x,p.y))-2})),e.time,2);
+    c.restore();
+  };
+  if(e.stage==='free'&&(!mountain||e.skiRun?.spill)){
+    const goal=e.goal()??(e.chapter==='crossing'?e.riverRun?.stop:e.chapter==='river'?{x,y:riverEdge(x)+38}:null);
+    if(!goal||e.cinematic)return;
+    const door={x:HUT.x,y:HUT.front+28};
+    const path=[{x,y}];
+    if(e.inside!==inShelter(goal.x,goal.y))path.push(door);
+    path.push(goal);draw(path);return;
+  }
+  if(e.inside)return;
   const shortcut=mountain?undefined:keeperTrails.find(t=>x>=t.x&&x<=keeperEnd(t)&&Math.abs(keeperY(t,x)-y)<53);
   const endX=shortcut?keeperEnd(shortcut):0;
   const merge=shortcut?routeAt(endX,keeperY(shortcut,endX)).along:0;
@@ -24,32 +37,10 @@ export function trailLight(c:C,e:SnowEngine,v:View,fit:number){
     shortcut?(u:number)=>u<merge?{x:endX+u-merge,y:keeperY(shortcut,endX+u-merge)}:routePoint(u):routePoint;
   const along=mountain?Math.max(SKIS.x,Math.min(x,SKI_START.x)):
     shortcut?merge+x-endX:routeAt(x,y).along;
-  const start=point(along),offset=Math.hypot(start.x-x,start.y-y);
-  const pulse=time*372,end=mountain?SKI_START.x:ROUTE_LENGTH-26;
-  c.save();c.scale(fit,fit);c.translate(-v.x,-v.y);
-  const samples=[];
-  for(let d=0;d<Math.min(pulse+16,offset+end-along,990);d+=4){
-    const t=offset>0?Math.min(1,d/offset):1;
-    const p=d<offset?{x:x+(start.x-x)*t,y:y+(start.y-y)*t}:point(along+d-offset);
-    if(p.x<v.x-12||p.x>v.x+v.w+12||project(p.y)<v.y-12||project(p.y)>v.y+v.h+130)continue;
-    const light=ease(-16,30,pulse-d)*ease(548,110,pulse-d)*ease(12,46,d)*ease(2.65,2.1,time);
-    if(light<.02)continue;
-    const py=project(p.y)-e.field.height(p.x,p.y)-2;
-    samples.push({x:round(p.x/2)*2,y:round(py/2)*2,light,d});
-  }
-  for(const size of [14,7,3]){
-    for(const p of samples){
-      const flash=.5+.5*sin(p.d*.049-e.time*9);
-      c.globalAlpha=p.light*(size===14?.13:size===7?.65:.94);
-      dot(c,size===14?'#9763f7':size===7?'#7954d6':flash>.67?'#fffaff':'#cfacff',
-        p.x-size/2,p.y-size/2,size===3?4:size,size);
-      if(size===3&&p.d%44===0&&flash>.42){
-        const h=p.y-5-flash*8;
-        dot(c,'#fdfaff',p.x-1,h,2,8);dot(c,'#e1c4ff',p.x-4,h+3,8,2);
-      }
-    }
-  }
-  c.restore();
+  const end=mountain?SKI_START.x:ROUTE_LENGTH-26;
+  const path=[{x,y}];
+  for(let d=along;d<Math.min(end,along+1120);d+=6)path.push(point(d));
+  path.push(point(Math.min(end,along+1120)));draw(path);
 }
 
 export function forestWater(c:C,e:SnowEngine,v:View,fit:number){

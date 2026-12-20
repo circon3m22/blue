@@ -1,3 +1,5 @@
+import {pathLight} from '../island/path-light';
+import {navigation} from './navigation';
 import {watchArt,pilotView} from './watch-art';
 import {sahurSprite} from './sahur-art';
 import {burningHut} from './camp-fire';
@@ -174,12 +176,18 @@ export class Scene{
       f.clearRect(x,y,W,H);batch.begin(x,y);batch.flush();
       paintRoom(c,f,w,w.room);
       this.positionActor(w,x,y,w.x,w.y,0);
-      if(w.watch?.lensView)pilotView(f,w,W,H);
-      else if(w.watch?.stage==='lens'){
-        const tx=w.room.upper?0:106,ty=w.room.upper?-58:-98;
-        const pulse=round(Math.sin(w.time*4)*2);
-        for(let i=0;i<7;i++)box(f,i?'#ffe69a':'#2f223d',tx-7+i,ty+i+pulse,15-i*2,2);
+      if(w.watch?.lensView){
+        const m=w.watch;
+        if(m.stage==='pilot'&&m.elapsed<1){
+          const power=ease(0,1,m.elapsed);
+          f.save();f.globalCompositeOperation='lighter';
+          const glow=f.createRadialGradient(0,-54,5,0,-54,25+power*W);
+          glow.addColorStop(0,'#fffada');glow.addColorStop(1,'#ff894500');
+          f.fillStyle=glow;f.fillRect(x,y,W,H);f.globalAlpha=power;
+          box(f,'#fff0c1',x,y,W,H);f.restore();
+        }else pilotView(f,w,W,H);
       }
+      else pathLight(c,navigation(w),t);
       return;
     }
     const smooth=1-Math.exp(-7*dt);
@@ -200,6 +208,7 @@ export class Scene{
     else this.ground.paint(c,w,x,y,W,H);
     if(w.buggy)tyreMarks(c,w.buggy);
     w.bursts.ground(c,w);
+    if(!w.winter)pathLight(f,navigation(w),t,1,false,8,c);
     batch.begin(x,y);
     const items=w.objects.filter(p=>!(p.kind==='gear'&&p.hp<=0)&&p.x>x-(p.fall?450:128)&&p.x<x+W+(p.fall?450:128)&&p.y>y-110&&p.y<y+H+(p.kind==='tower'||p.kind==='fir'&&p.variant>=18?450:223));
     const shade=w.winter?'#30548645':'#82463338';

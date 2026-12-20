@@ -23,13 +23,12 @@ export function drawKeeperTrail(c:CanvasRenderingContext2D,e:SnowEngine,v:{x:num
 import {trailLight} from './snow-forest-art';
 import {roadY} from './snow-river-crossing';
 import {busStop} from '../island/shelter';
-import {dot,disk,stroke} from '../island/pixels';
+import {dot,disk} from '../island/pixels';
 import {noise,round,sin} from '../lab/math';
 
 export function drawWinterRoute(c:CanvasRenderingContext2D,e:SnowEngine,v:{x:number;y:number;w:number;h:number},fit:number){
-  trailLight(c,e,v,fit);
   const bank=e.riverRun;
-  if(!bank||v.y+v.h<projectAdventureY(roadY)-275)return;
+  if(!bank||v.y+v.h<projectAdventureY(roadY)-275)return trailLight(c,e,v,fit);
   c.save();c.scale(fit,fit);c.translate(-v.x,-v.y);
   const x0=Math.floor(v.x/4)*4-8,end=v.x+v.w+8;
   {
@@ -55,14 +54,7 @@ export function drawWinterRoute(c:CanvasRenderingContext2D,e:SnowEngine,v:{x:num
       }
     }
     busStop(c,stop.x-130,sy,1.39);
-    if(!bank.atStop(e.player)){
-      const a=Math.atan2(sy-projectAdventureY(e.player.y),stop.x-e.player.x);
-      c.translate(e.player.x,projectAdventureY(e.player.y));c.rotate(a);
-      for(let j=0;j<3;j++)for(const s of [-1,1]){
-        const x=52+j*15;
-        stroke(c,'#335273',x,0,x-9,9*s,5);stroke(c,'#ffce62',x,0,x-9,9*s,3);
-      }
-    }
   }
   c.restore();
+  if(!bank.atStop(e.player))trailLight(c,e,v,fit);
 }

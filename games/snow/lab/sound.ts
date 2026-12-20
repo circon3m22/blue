@@ -205,7 +205,7 @@ export class AudioScene {
     }
     if(w.watch?.lensView){
       const lamp=w.watch;
-      set('waves',.32+.061*sin(w.time*1.41),lamp.beam*.61,3400+lamp.progress*2700);
+      set('waves',.32+.061*sin(w.time*1.41),lamp.boat.x*.61,3400+Math.abs(lamp.boat.velocity)*1400);
       set('wind',.17+.045*sin(w.time*1.72),sin(w.time*.61)*.46,4100);
       set('forest',0,0,500);return;
     }

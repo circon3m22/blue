@@ -1,3 +1,4 @@
+import {skebob} from '../island/skebob';
 import {dot,disk,stroke,poly,type C} from '../island/pixels';
 import {rng,round,abs,sin,DEPTH} from './math';
 import {gift,bottle,medicine,type Patrol} from './patrol';
@@ -78,24 +79,19 @@ export function campArt(c:C,f:C,w:World,m:Patrol){
       dot(c,'#fff6d0',x-8,y-16,17,14);
       dot(c,'#df363b',x-6,y-11,13,4);dot(c,'#df363b',x-2,y-15,5,12);
     }
-    if(m.stage!=='fight'){
-      const v=round(y-32+sin(t*4)*2);
-      poly(f,ink,[x-8,v],[x+9,v],[x,v+9]);poly(f,'#ffcb55',[x-6,v+1],[x+6,v+1],[x,v+7]);
-    }
   }
   if(m.stage==='bottle'){
     const {x,y}=bottle;
     disk(c,'#301d3877',x,y,10,3);dot(c,ink,x-5,y-14,11,15);dot(c,ink,x-2,y-19,5,6);
     dot(c,'#375c41',x-4,y-13,9,12);dot(c,'#fd953c',x-4,y-10,9,5);
     dot(c,'#efffa5',x-3,y-13,2,6);dot(c,'#fed89b',x-1,y-20,6,3);
-    const top=y-32+sin(t*4)*2;
-    poly(f,ink,[x-8,top],[x+8,top],[x,top+9]);poly(f,'#ffd56d',[x-6,top+1],[x+6,top+1],[x,top+7]);
   }
-  if(m.stage==='ignite'&&!w.bursts.flights.length){
-    for(const h of m.huts){
-      const v=h.y-60+sin(t*5)*3;
-      disk(f,ink,h.x,v,7);disk(f,'#ff882d',h.x,v,5);disk(f,cream,h.x,v,2);
-    }
+  if(m.stage==='gift'||m.stage==='road'&&m.elapsed<2.8){
+    const q=m.stage==='gift'?0:m.elapsed;
+    const x=gift.x+31+Math.max(0,q-.9)**2*135+Math.min(.9,q)*32,y=gift.y-15-120*Math.max(0,q-.9);
+    const mode=q>.9?'fly':q?'walk':m.elapsed<.25?'land':m.elapsed%5<2?'speak':'perch';
+    if(q<1)disk(c,'#301d3877',x,y,15,4);
+    skebob(w.y<y?f:c,x,y,t,mode,q?1:-1,.75);
   }
   for(const e of m.enemies){
     if(!e.hp)continue;

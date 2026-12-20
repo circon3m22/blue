@@ -5,7 +5,7 @@ import type {World} from './world';
 
 export function islandLife(c:Ctx,water:Ctx,w:World,x:number,y:number,width:number,h:number){
  const t=w.time,lx=beacon.x,ly=beacon.y-281;
- if(!w.watch?.active&&ly>y-65&&ly<y+h+60&&lx>x-380&&lx<x+width+380){
+ if(w.watch?.stage==='done'&&ly>y-65&&ly<y+h+60&&lx>x-380&&lx<x+width+380){
    const angle=t*.84+.4,k=cos(angle),s=sin(angle);
    const light=c.createRadialGradient(lx,ly,0,lx,ly,32);
    light.addColorStop(0,'#fffacd');light.addColorStop(.24,'#ffec6e99');light.addColorStop(1,'#ffba3a00');
