@@ -1,5 +1,18 @@
 export type FrameRateSample = { fps: number; meanMs: number; maxGapMs: number; runner: boolean };
 
+/** Update the retained text node, not the output's child list. Replacing it
+ * once a second with textContent can invalidate document-wide selectors and
+ * force a style pass over the entire dungeon SVG on mobile Chromium. */
+export function writeFrameRateOutput(output:HTMLOutputElement,sample:FrameRateSample){
+ const label=`${sample.fps} FPS`;
+ const text=output.firstChild;
+ if(text?.nodeType===3&&text.nextSibling===null){
+  if(text.nodeValue!==label)(text as Text).data=label;
+ }else if(output.textContent!==label)output.textContent=label;
+ const hint=sample.runner?`Отрисованные кадры · JS ${sample.meanMs.toFixed(1)} мс · максимальный интервал ${Math.round(sample.maxGapMs)} мс`:"Частота кадров интерфейса";
+ if(output.title!==hint)output.title=hint;
+}
+
 /** Count completed runner paints, rather than RAF callbacks on a fast display.
  * The same sampler measures interface frames when a chase is not active. */
 export class FrameRateTracker {

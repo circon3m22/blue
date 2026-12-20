@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useSyncExternalStore} from "react";
-import {subscribeFrameRate} from "./frame-rate";
+import {subscribeFrameRate,writeFrameRateOutput} from "./frame-rate";
 import {FRAME_RATE_VISIBILITY_EVENT} from "./frame-rate-visibility";
 
 function subscribeVisibility(change:()=>void){
@@ -17,9 +17,7 @@ export function FrameRateMeter(){
  useEffect(()=>{
    if(!visible)return;
    return subscribeFrameRate(sample=>{
-     if(!ref.current)return;
-     ref.current.textContent=`${sample.fps} FPS`;
-     ref.current.title=sample.runner?`Отрисованные кадры · JS ${sample.meanMs.toFixed(1)} мс · максимальный интервал ${Math.round(sample.maxGapMs)} мс`:"Частота кадров интерфейса";
+     if(ref.current)writeFrameRateOutput(ref.current,sample);
    });
  },[visible]);
  return visible?<output ref={ref} className="game-frame-rate" aria-label="Частота кадров" aria-live="off">— FPS</output>:null;
