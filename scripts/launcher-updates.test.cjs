@@ -16,6 +16,7 @@ async function fixture({auraProtocol,oldAuraProtocol}={}) {
   const stores = new Map(), events = new Map(), fetched = [], clients = [];
   let enumerations = 0;
   let corruptWrites = false;
+  let clock = Date.now();
   const progress = [];
   const caches = {
     has: async name => stores.has(name),
@@ -43,12 +44,12 @@ async function fixture({auraProtocol,oldAuraProtocol}={}) {
     addEventListener: (name, handler) => events.set(name, handler)
   };
   vm.runInNewContext(source, {
-    self, caches, URL, Response, Request, Headers, Uint8Array,
+    self, caches, URL, Response, Request, Headers, Uint8Array, Date: {now: () => clock},
     crypto: webcrypto, importScripts: () => {},
     fetch: async url => {
       fetched.push(url);
       if (!network.has(url)) throw new Error('offline');
-      return new Response(network.get(url));
+      return new Response(await network.get(url));
     }
   });
   async function request(action, source = {url:home}) {
@@ -67,7 +68,8 @@ async function fixture({auraProtocol,oldAuraProtocol}={}) {
     const response=await pending;
     return response.status===302?response.headers.get('Location'):response.text();
   }
-  return {request, page, caches, fetched, network, clients, changed, progress, corrupt:()=>{corruptWrites=true}, enumerations:()=>enumerations};
+  return {request, page, caches, fetched, network, clients, changed, progress, corrupt:()=>{corruptWrites=true},
+    advance:ms=>{clock+=ms;}, enumerations:()=>enumerations};
 }
 
 test('GO-style in-game status checks actual offline files and cannot install', async () => {
@@ -124,6 +126,56 @@ test('failed download does not delete previous game', async () => {
   assert.equal((await f.request('status')).partial,true);
   assert.equal(await (await f.caches.open(prefix+'new')).match(marker),undefined);
 });
+function holdChangedFile(f) {
+  let complete;
+  f.network.set(home+f.changed, new Promise(resolve => { complete = resolve; }));
+  return () => complete('new');
+}
+
+test('reopening and playing a complete previous release does not wait on a stalled update', async () => {
+  const f = await fixture();
+  const finish = holdChangedFile(f);
+  const update = f.request('install');
+  let timer;
+  try {
+    assert.equal((await f.request('status')).release, 'old');
+    assert.equal(await Promise.race([
+      f.page('', 'opening-old'),
+      new Promise(resolve => { timer = setTimeout(() => resolve('timed out'), 250); })
+    ]), 'old');
+    assert.equal(await (await f.caches.open(prefix+'new')).match(marker), undefined);
+  } finally { clearTimeout(timer); finish(); await update; }
+  // The navigation's client may not have appeared in matchAll when the update
+  // completed. Its old lazy chunks must still come from the same package.
+  assert.equal(await f.page('opening-old', '', 'same-origin'), 'old');
+  assert.equal(await f.page('', 'opening-new'), 'new');
+  f.advance(11000);
+  f.clients.push({id:'opening-old',url:home+'games/blue-game/'});
+  assert.equal((await f.request('status')).release, 'new');
+  assert.equal(await f.caches.has(prefix+'old'), true);
+  f.clients.pop();
+  assert.equal((await f.request('status')).release, 'new');
+  assert.equal(await f.caches.has(prefix+'old'), false);
+  assert.equal(await (await f.caches.open('blue:/blue/:game-sessions')).match(home+'blue-session/blue-game/opening-old'), undefined);
+});
+
+test('first install and a mandatory AURA update still cannot launch an incomplete or incompatible pack', async () => {
+  for (const mandatory of [false, true]) {
+    const f = await fixture(mandatory ? {auraProtocol:2,oldAuraProtocol:1} : {});
+    if (!mandatory) await f.caches.delete(prefix+'old');
+    const finish = holdChangedFile(f);
+    const update = f.request('install');
+    let ready = false;
+    const play = f.page('', 'opening').then(value => {ready = true; return value;});
+    try {
+      await f.request('status');
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(ready, false);
+    } finally { finish(); await update; }
+    assert.equal(await play, 'new');
+  }
+});
+
 test('an existing game client never blocks updates and keeps its own release', async () => {
   const f=await fixture();
   f.clients.push({id:'old-tab',url:home+'games/blue-game/'});

@@ -18,6 +18,16 @@ const removals = new Set();
 const sessionCache = scopeKey + 'game-sessions';
 const sessionMemo = new Map();
 const sessionKey = (id, clientId) => urlFor('blue-session/' + id + '/' + encodeURIComponent(clientId));
+const navigationReservations = new Map();
+const navigationGraceMs = 10000;
+function reserveNavigation(name) {
+  navigationReservations.set(name, (navigationReservations.get(name) ?? 0) + 1);
+  return () => {
+    const count = navigationReservations.get(name);
+    if (count > 1) navigationReservations.set(name, count - 1);
+    else navigationReservations.delete(name);
+  };
+}
 
 async function pinnedRelease(id, clientId) {
   if (!clientId) return null;
@@ -38,10 +48,12 @@ async function pinnedPack(id, clientId) {
   return { name, release };
 }
 
-async function pinPack(id, clientId, pack) {
+async function pinPack(id, clientId, pack, opening = false) {
   if (!clientId || !pack) return;
   const key = sessionKey(id, clientId);
-  await (await caches.open(sessionCache)).put(key, new Response(pack.release));
+  // Keep the existing plain-text marker format for existing tabs and rollback.
+  const headers = opening ? { 'x-blue-navigation-until': String(Date.now() + navigationGraceMs) } : {};
+  await (await caches.open(sessionCache)).put(key, new Response(pack.release, { headers }));
   sessionMemo.set(key, pack.release);
 }
 
@@ -114,6 +126,14 @@ async function recordedPaths(id, release, proof) {
   return null;
 }
 
+async function previousStillComplete(id, pack) {
+  if (!await caches.has(pack.name)) return false;
+  const cache = await caches.open(pack.name), proof = await cache.match(marker);
+  if (!proof) return false;
+  const paths = await recordedPaths(id, pack.release, proof);
+  return Boolean(paths && await hasPackEntries(cache, paths));
+}
+
 // A verified old release remains playable until its replacement is complete.
 async function availablePack(id, verify = true, state = {}) {
   const name = packName(id), release = packs[id].release;
@@ -176,9 +196,52 @@ async function needsAuraUpgrade(id, pack){
     return ((await proof?.json())?.auraProtocol??0)<min;
   }catch{return true;}
 }
+// Service workers do not receive a tab-close event. A later launcher status
+// check reaps the old version once no game tab or in-flight navigation uses it.
+async function reapPreviousPacks(id) {
+  const name = packName(id);
+  const oldNames = (await caches.keys()).filter(key => key.startsWith(packPrefix(id)) && key !== name);
+  if (!oldNames.length || jobs.has(id) || removals.has(id)) return;
+  const clients = new Set((await gameClients(id)).map(client => client.id));
+  const records = await caches.open(sessionCache);
+  const keyPrefix = sessionKey(id, '');
+  const keep = new Set(), stale = [], pinnedClients = new Set();
+  for (const request of await records.keys()) {
+    const key = typeof request === 'string' ? request : request.url;
+    if (!key.startsWith(keyPrefix)) continue;
+    const clientId = decodeURIComponent(key.slice(keyPrefix.length));
+    const record = await records.match(key);
+    if (!record) continue;
+    if (clients.has(clientId) || Number(record.headers.get('x-blue-navigation-until')) > Date.now() ||
+        await self.clients.get?.(clientId)) {
+      keep.add(packPrefix(id) + await record.text());
+      pinnedClients.add(clientId);
+    } else {
+      stale.push(key);
+    }
+  }
+  // An unrecognized game tab is not sufficient evidence to delete its files.
+  if ([...clients].some(clientId => !pinnedClients.has(clientId))) return;
+  for (const key of oldNames) {
+    if (jobs.has(id) || removals.has(id)) return;
+    if (!keep.has(key) && !navigationReservations.has(key)) await caches.delete(key);
+  }
+  for (const key of stale) {
+    if (jobs.has(id) || removals.has(id)) return;
+    // Do not discard a pin that arrived while enumerating previous packs.
+    const current = await records.match(key);
+    if (current && Number(current.headers.get('x-blue-navigation-until')) > Date.now()) continue;
+    await records.delete(key);
+    sessionMemo.delete(key);
+  }
+}
 async function status(id) {
   const state = {};
   const pack = await availablePack(id, true, state);
+  if (pack?.release === packs[id].release) {
+    // Housekeeping failures must not mark verified current files unavailable.
+    try { await reapPreviousPacks(id); } catch { /* retry on the next status */ }
+  }
   return { type: 'status', installed: Boolean(pack), release: pack?.release ?? null,
     updateAvailable: Boolean(pack && pack.release !== packs[id].release),
     auraUpgradeRequired: await needsAuraUpgrade(id,pack),
@@ -224,10 +287,11 @@ async function verifyPack(cache, entries, notify) {
   }));
 }
 
-async function download(id, notify) {
+async function download(id, notify, job) {
   if (await installed(id)) return;
   const state = {};
   const previous = await availablePack(id, true, state);
+  job.setPrevious(previous);
   if (previous) await preserveSessions(id, previous);
   const reusableName = previous?.name ?? state.reusableName;
   const previousCache = reusableName ? await caches.open(reusableName) : null;
@@ -282,7 +346,8 @@ async function download(id, notify) {
     throw failure;
   }
   for (const key of await caches.keys()) {
-    if (key.startsWith(packPrefix(id)) && key !== name && !keep.has(key)) await caches.delete(key);
+    if (key.startsWith(packPrefix(id)) && key !== name &&
+        !keep.has(key) && !job.retainDuringNavigation.has(key)) await caches.delete(key);
   }
 }
 
@@ -327,11 +392,13 @@ self.addEventListener('message', event => {
         if (removals.has(id)) throw new Error('Дождитесь удаления игры.');
         let job = jobs.get(id);
         if (!job) {
-          const listeners = new Set();
-          const promise = download(id, data => listeners.forEach(listener => listener(data)))
-            .finally(() => jobs.delete(id));
-          job = { promise, listeners };
-          jobs.set(id, job);
+          let setPrevious;
+          const previous = new Promise(resolve => { setPrevious = resolve; });
+          job = { previous, setPrevious, retainDuringNavigation: new Set(), listeners: new Set() };
+          const current = job;
+          current.promise = download(id, data => current.listeners.forEach(listener => listener(data)), current)
+            .finally(() => { setPrevious(null); jobs.delete(id); });
+          jobs.set(id, current);
         }
         job.listeners.add(reply);
         try {
@@ -380,11 +447,25 @@ self.addEventListener('fetch', event => {
     // When the game isn't installed yet, the worker redirects before its gate runs.
     const code = id === 'knopik-go' && url.searchParams.get('coop');
     if (code && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)) fallback.searchParams.set('coop', code);
+    let releaseReservation;
     event.respondWith((async () => {
-      // A new navigation waits for any atomic replacement. Existing game
-      // resources continue to come from the complete installed version.
-      if (request.mode === 'navigate' && jobs.has(id)) {
-        try { await jobs.get(id).promise; } catch { /* use the old release */ }
+      const job = request.mode === 'navigate' ? jobs.get(id) : null;
+      let previous = null;
+      if (job) {
+        const pack = await job.previous;
+        if (pack) {
+          // Reserve before awaiting storage: the client is not yet visible to
+          // clients.matchAll(), and the update may commit during navigation.
+          releaseReservation = reserveNavigation(pack.name);
+          job.retainDuringNavigation.add(pack.name);
+        }
+        if (pack && !await needsAuraUpgrade(id, pack) && await previousStillComplete(id, pack)) {
+          previous = pack;
+        } else {
+          // Do not allow first installs, damaged or mandatory old packages
+          // to bypass their normal complete/compatibility checks.
+          try { await job.promise; } catch { /* normal fallback/repair below */ }
+        }
       }
       if (request.mode === 'navigate' && removals.has(id)) return Response.redirect(fallback.href,302);
       const state = {};
@@ -395,7 +476,10 @@ self.addEventListener('fetch', event => {
         state.damaged = true;
         pinned = null;
       }
-      const pack = pinned || await availablePack(id, request.mode === 'navigate', state);
+      const pack = pinned || previous || await availablePack(id, request.mode === 'navigate', state);
+      if (request.mode === 'navigate' && pack && pack.release !== packs[id].release && !releaseReservation) {
+        releaseReservation = reserveNavigation(pack.name);
+      }
       if (request.mode === 'navigate' && await needsAuraUpgrade(id,pack)) return Response.redirect(fallback.href,302);
       if (pack) {
         const cache = await caches.open(pack.name);
@@ -409,7 +493,9 @@ self.addEventListener('fetch', event => {
             }
           }
           if (cached) {
-            if (request.mode === 'navigate') await pinPack(id, event.resultingClientId, pack);
+            if (request.mode === 'navigate') {
+              await pinPack(id, event.resultingClientId, pack, pack.release !== packs[id].release);
+            }
             return rangeResponse(request, cached);
           }
         }
@@ -417,7 +503,7 @@ self.addEventListener('fetch', event => {
       if (request.mode === 'navigate' && (state.damaged || pack)) fallback.searchParams.set('repair','1');
       return request.mode === 'navigate' ? Response.redirect(fallback.href, 302) :
         new Response('Game resource missing from installation', { status: 404 });
-    })());
+    })().finally(() => releaseReservation?.()));
   } else {
     const file = !path || path.endsWith('/') ? path + 'index.html' : path;
     if (shell.includes(file) || file === catalogPath) {
