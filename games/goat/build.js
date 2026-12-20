@@ -1,6 +1,6 @@
 import {buildSync} from 'esbuild'
 import fs from 'node:fs'
-const js=buildSync({entryPoints:['main.js'],bundle:true,minify:true,write:false}).outputFiles[0].text
+const js=buildSync({entryPoints:['entry.js'],bundle:true,minify:true,write:false}).outputFiles[0].text
 const dir='../snow/lab/audio/'
 const credits=fs.readFileSync(dir+'credits.txt','utf8')+`
 Goat: pop1, pop2 — 22 Pistol, 22 Magnum (excerpts layered and equalized), Gunshots by kurt, CC0

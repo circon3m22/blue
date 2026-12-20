@@ -3,8 +3,9 @@ import clips from './clips.json'
 // listener space so rotating the camera also rotates a source's stereo image.
 import recordings from '../snow/lab/recordings.json'
 const {min,max,sin,hypot,random}=Math
-const counts={yelp:2,pop:2,rattle:2,thump:2,boom:1,sand:3,splash:5,water:3,tool:3,choppy:3,cracky:3,gull:3,ice:3}
-export function audioScene(){
+const takes={yelp:2,pop:2,rattle:2,thump:2,boom:1,sand:3,splash:5,water:3,tool:3,choppy:3,cracky:3,gull:3,ice:3}
+export function audioScene(winter=false){
+ const counts=winter?{snow:5,yelp:2,ice:3,choppy:3,cracky:3,water:3,tool:3,splash:5,boom:1}:takes
  let ctx,master,space,muted=false,paused=false,voices=0,t=0,nextGull=5,nextUpdate=0
  const buffers={},beds={},last={},pending={},active=new Set()
  const listener={x:0,y:0,z:0,right:1,back:0}
@@ -93,6 +94,13 @@ export function audioScene(){
      bed.gain.gain.setTargetAtTime(volume,ctx.currentTime,.37)
      bed.pan.pan.setTargetAtTime(max(-.8,min(.8,pan)),ctx.currentTime,.18)
      bed.filter.frequency.setTargetAtTime(frequency,ctx.currentTime,.24)
+   }
+   if(winter){
+     const {storm,inside,river,speed}=trees
+     set('wind',inside?.036:.07+.31*storm+.16*speed,sin(t*.72)*.44,inside?430:4400+speed*4000)
+     set('forest',inside?0:.048*(1-storm),.2,3000)
+     set('waves',river*.17,-.18,1900)
+     return
    }
    const coast=hypot(pos.x,pos.z-3),near=max(0,min(1,(coast-8)/15,-pos.y*.66))
    const side=(pos.x*m[0]+(pos.z-3)*m[2])/max(1,coast)
