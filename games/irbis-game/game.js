@@ -16,7 +16,7 @@
   }
   const entries={base:levelEntries(editions.base)};
   if(editions.lite)entries.lite=levelEntries(editions.lite);
-  const HARD_ENTRANCE=5;
+  const HARD_ENTRANCE=5,HARD_LEVEL_11=26;
   // The PowerPoint has alternate boards and a multi-screen level 25.
   const alternateBoards={base:[[63,1],[65,4]],lite:[[44,1],[46,4]]};
   function classicCourse(name){
@@ -48,7 +48,7 @@
   const heldControlKeys=new Set();
   let protectedCursor=false,controlDown=false,attempt;
   let hardRun=false;
-  let hardWon=false;
+  let hardWon=false,hardElevenTouchRelease=null;
   const shell=window.createIrbisShell(profile,{
     choose:switchMode,play:playSelected,resume:()=>openLevel(profile.unlocked()),
     openLevel,achievements:()=>exitGame("?game=blue-one"),home:()=>openHome(),retry:startHard,settingsChanged:refreshSettings,
@@ -384,6 +384,7 @@
   function resetControl() {
     heldControlKeys.clear();
     controlDown=false;
+    hardElevenTouchRelease=null;
     clearPointer();
     protect(false);
   }
@@ -720,8 +721,17 @@
   }
   window.addEventListener("pointermove",move,{passive:true});
   window.addEventListener("pointerout",event=>{if(!secondaryTouch(event) && !event.relatedTarget)clearPointer();});
-  window.addEventListener("pointerup",event=>{if(event.pointerType==="touch" && event.isPrimary)clearPointer();});
-  window.addEventListener("pointercancel",event=>{if(!secondaryTouch(event))clearPointer();});
+  window.addEventListener("pointerup",event=>{
+    if(event.pointerType!=="touch" || !event.isPrimary)return;
+    hardElevenTouchRelease=scene && mode==="hard" && hardRun && seq===HARD_LEVEL_11
+      ?{scene,x:event.clientX,y:event.clientY,time:performance.now()}:null;
+    clearPointer();
+  });
+  window.addEventListener("pointercancel",event=>{
+    if(secondaryTouch(event))return;
+    hardElevenTouchRelease=null;
+    clearPointer();
+  });
   window.addEventListener("resize",()=>{
     if(!scene || !cursor)return;
     cursor=reprojectCursor(cursor,viewport.getBoundingClientRect());
@@ -731,6 +741,7 @@
   document.addEventListener("visibilitychange",()=>{if(document.hidden)resetControl();});
   viewport.addEventListener("pointerdown",event=>{
     if(secondaryTouch(event))return;
+    hardElevenTouchRelease=null;
     if(event.ctrlKey)noteControl();
     cursor={x:event.clientX,y:event.clientY,box:viewport.getBoundingClientRect()};
     if(event.pointerType==="touch" && scene?.data.hasHover){
@@ -740,12 +751,21 @@
     drawRefraction();
   });
   viewport.addEventListener("click",event=>{
+    const release=hardElevenTouchRelease;
+    hardElevenTouchRelease=null;
     if(!scene)return;
     if(event.ctrlKey)noteControl();
     cursor={x:event.clientX,y:event.clientY,box:viewport.getBoundingClientRect()};
     if(musicBlocked && !muted)playMusic();
     const item=matching(event.clientX,event.clientY,"click");
     if(item){
+      // A short touch gesture may emit a click on the legacy full-board
+      // restart layer. WebKit can label that click as mouse, so also match
+      // the immediately preceding primary touch release on this same board.
+      if(mode==="hard" && hardRun && seq===HARD_LEVEL_11 && item.id==="4" && item.click?.dest===1 &&
+         (event.pointerType==="touch" || event.sourceCapabilities?.firesTouchEvents ||
+          release && release.scene===scene && performance.now()-release.time<=350 &&
+          Math.hypot(event.clientX-release.x,event.clientY-release.y)<=4))return;
       const anim=trigger(item.id);
       if(!act(item.click,item) && !anim && scene?.data.advance)show(seq+1);
     }else if(!trigger("stage") && scene?.data.advance)show(seq+1);
