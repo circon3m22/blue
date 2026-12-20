@@ -165,7 +165,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 }
 
 /* боковая панель: настройки и аккаунт */
-.scrim{position:fixed;inset:0;z-index:21;background:rgba(4,8,20,.38);opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+/* Only the open drawer owns taps; its fading backdrop must not block reopening. */
+.scrim{position:fixed;inset:0;z-index:21;background:rgba(4,8,20,.38);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
 .drawer{
   position:fixed;z-index:22;inset:12px 12px 12px auto;width:min(400px,calc(100vw - 24px));
   --muted:#bbc9e5;border-radius:26px;background:rgba(13,23,48,.94);
@@ -177,7 +178,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 }
 .calm .drawer,.calm .drawer *,.calm .scrim{transition-property:none}
 .drawer-open .drawer{transform:none;visibility:visible;transition-delay:0s}
-.drawer-open .scrim{opacity:1;visibility:visible;transition-delay:0s}
+.drawer-open .scrim{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
 .dh{display:flex;justify-content:space-between;align-items:center}
 .dh h3{font:600 20px var(--disp);letter-spacing:-.02em}
 .panel{

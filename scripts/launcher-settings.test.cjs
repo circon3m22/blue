@@ -126,3 +126,12 @@ test('launcher CTA states and input borders meet the intended contrast; focused 
   assert.match(css,/@media \(forced-colors:active\)\s*\{[^}]*\}\s*\.tile:focus-visible::before\s*\{border-color:Highlight\}/);
   assert.match(value('.shelf-action:focus-visible','outline'),/3px solid/);
 });
+
+test('closing settings releases backdrop hit testing before the fade finishes',()=>{
+  const closed=s.match(/^\.scrim\{([^}]+)\}/m)?.[1];
+  const open=s.match(/^\.drawer-open \.scrim\{([^}]+)\}/m)?.[1];
+  assert.match(closed,/\bpointer-events:none(?:;|$)/);
+  assert.match(open,/\bpointer-events:auto(?:;|$)/);
+  assert.match(closed,/\btransition:[^}]*visibility 0s \.4s/);
+  assert.match(s,/q\('#scrim'\)\.onclick=closeDrawer/);
+});
