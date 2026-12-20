@@ -1,3 +1,6 @@
+import {battle} from './battle.js'
+import {hud,icon} from './hud.js'
+hud()
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {makeFilter} from './post.js'
@@ -15,7 +18,8 @@ scene.add(new T.HemisphereLight(0xfff3eb,0xb5b6e6,1.66))
 const sun=new T.DirectionalLight(0xffe0b0,2.1)
 sun.position.set(-19,25,11);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:78})
-sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.018;sun.shadow.bias=-.0002
+const shadowSize=matchMedia("(pointer:coarse)").matches?1024:2048
+sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.normalBias=.018;sun.shadow.bias=-.0002
 scene.add(sun)
 function group(p,x=0,y=0,z=0){
  const g=new T.Group();p.add(g);g.position.set(x,y,z);return g
@@ -234,42 +238,74 @@ let followY=0,yaw=0,tilt=-.034,dist=6.6,fly=false,mode=1,vY=0,jump=false,jx=0,jz
 const clamp=(v,a,b)=>min(b,max(a,v))
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)}
 resize();addEventListener('resize',resize)
+let paused=false,finished=false,firing=false,queued=false
+const cursor=new T.Vector2()
+const fight=battle({scene,group,ball,box,tube,rod,blob,arms,dog,camera,height,obstacles,done:win=>pause(win?'Бухта спасена!':'Кнопик устал')})
 function ui(){
- $('#fx').textContent=['3D','Пиксели','Крупные'][mode]
+ $('#fx').textContent='Графика · '+['3D','Пиксели','Крупные пиксели'][mode]
  $('#cam').classList.toggle('on',fly)
- $('#cam').textContent=fly?'К герою':'Полёт'
- $('#fast').textContent=fly?'↓':'»'
- $('#keys span').textContent=fly?'WASD  полёт   ·   Q / E  высота   ·   Мышь  обзор   ·   F  вернуться':'WASD  идти   ·   Shift  бег   ·   Пробел  прыжок   ·   Мышь  обзор   ·   Колесо  зум'
- const n=suns.filter(s=>!s.visible).length;$('#count').textContent=n===5?'5 / 5 ✓':n+' / 5'
+ document.body.classList.toggle('flying',fly)
+ $('#fast').innerHTML=icon(fly?'jump':'run');$('#fast').style.transform=fly?'rotate(180deg)':''
+ $('#keys div').textContent=fly?'WASD  полёт   ·   Q / E  высота   ·   Мышь  обзор   ·   F  вернуться':'WASD  идти   ·   Shift  бег   ·   Пробел  прыжок   ·   ЛКМ  огонь   ·   G  граната   ·   ПКМ  обзор'
+ const n=suns.filter(s=>!s.visible).length;$('#count').textContent=n+' / 5'
 }
+function stop(){
+ for(const k in keys)keys[k]=0
+ jx=jz=0;stick.style.transform='';firing=queued=jump=false;fight.cancel()
+}
+function pause(title){
+ paused=true;finished=!!title;stop()
+ $('#menu').hidden=false;$('#resume').hidden=finished
+ $('h2').textContent=title||'Пауза'
+ $('#help').textContent=finished?'Собрано солнц '+$('#count').textContent:'Отбей атаки с земли и воздуха. Солнца лечат. Удерживай гранату для прицела. Боезапас бесконечный.'
+}
+function resume(){paused=false;$('#menu').hidden=true}
 function reset(){
+ stop();fight.reset();finished=false;resume();cursor.manual=false
  dog.position.set(0,height(0,0),0);dog.rotation.y=-.14;vel.set(0,0,0)
  followY=dog.position.y;yaw=0;tilt=-.034;dist=6.6;vY=0;jump=false;fly=false;suns.forEach(s=>s.visible=true);ui()
 }
 reset()
+$('#pause').onclick=()=>pause()
+$('#resume').onclick=resume
+$('#audio').onclick=()=>$('#audio').innerHTML=icon(fight.mute()?'sound':'mute')
 $('#home').onclick=reset
-$('#cam').onclick=()=>{fly=!fly;tilt=clamp(tilt,-.08,1.2);ui()}
-$('#fx').onclick=()=>{mode=(mode+1)%3;ui()}
+$('#cam').onclick=()=>{stop();fly=!fly;cursor.manual=false;tilt=clamp(tilt,-.08,1.2);ui()}
+$('#fx').onclick=()=>{mode=(mode+1)%3;ui();if(paused)filter(scene,mode)}
 onkeydown=e=>{
- keys[e.code]=1
+ if(e.code==='Space')e.preventDefault()
  if(e.repeat)return
- if(e.code==='Space'){e.preventDefault();jump=true}
+ if(e.code==='Escape'&&!finished){if(paused)resume();else pause();return}
+ if(paused)return
+ keys[e.code]=1
+ if(e.code==='Space')jump=true
  if(e.code==='KeyF')$('#cam').click()
  if(e.code==='KeyP')$('#fx').click()
+ if(e.code==='KeyG'&&!fly)fight.start()
 }
-onkeyup=e=>keys[e.code]=0
-onblur=()=>{for(const k in keys)keys[k]=0;jx=jz=0}
+onkeyup=e=>{keys[e.code]=0;if(e.code==='KeyG')fight.toss()}
+onblur=()=>{if(!paused)pause()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused)pause()})
 function drag(el,start,move,stop){
  let id=null
  el.onpointerdown=e=>{if(id!==null)return;id=e.pointerId;el.setPointerCapture(id);start(e)}
  el.onpointermove=e=>{if(id===e.pointerId)move(e)}
  el.onlostpointercapture=e=>{if(id===e.pointerId){id=null;stop()}}
 }
-let sx,sy
-drag(canvas,e=>{sx=e.clientX;sy=e.clientY},e=>{
- if(pinch){sx=e.clientX;sy=e.clientY;return}
- yaw-=(e.clientX-sx)*.007;tilt=clamp(tilt+(e.clientY-sy)*.006,fly?-1.48:-.08,1.48);sx=e.clientX;sy=e.clientY
-},()=>{})
+let sx,sy,rotating=false
+function aim(e){cursor.set(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight);cursor.manual=true}
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.addEventListener('pointermove',e=>{if(!fly&&!rotating&&e.pointerType==='mouse')aim(e)})
+drag(canvas,e=>{
+ rotating=fly||e.pointerType!=='mouse'||e.button===2
+ if(rotating){cursor.manual=false;sx=e.clientX;sy=e.clientY}
+ else if(e.button===0){aim(e);firing=queued=true}
+},e=>{
+ if(!rotating||pinch){sx=e.clientX;sy=e.clientY;return}
+ yaw-=(e.clientX-sx)*.007;tilt=clamp(tilt+(e.clientY-sy)*.006,fly?-1.48:-.65,1.48);sx=e.clientX;sy=e.clientY
+},()=>{rotating=firing=false})
+drag($('#fire'),()=>{cursor.manual=false;firing=queued=true},()=>{},()=>firing=false)
+drag($('#toss'),()=>{cursor.manual=false;fight.start()},()=>{},()=>fight.toss())
 let pinch=0
 canvas.addEventListener('touchmove',e=>{
  if(e.targetTouches.length===2){
@@ -288,7 +324,8 @@ drag($('#pad'),joy,joy,()=>{jx=jz=0;stick.style.transform=''})
 for(const id of ['up','fast'])drag($('#'+id),()=>{keys[id]=1;if(id==='up')jump=true},()=>{},()=>keys[id]=0)
 const clock=new T.Clock()
 function frame(){
- const dt=min(.05,clock.getDelta());time+=dt
+ const dt=min(.05,clock.getDelta());if(paused){requestAnimationFrame(frame);return}
+ time+=dt
  const x=jx+(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0)
  const z=jz+(keys.KeyS||keys.ArrowDown||0)-(keys.KeyW||keys.ArrowUp||0)
  const dir=new V(x,0,z).applyAxisAngle(new V(0,1,0),yaw).divideScalar(max(1,hypot(x,z)))
@@ -333,22 +370,27 @@ function frame(){
  }
  for(const s of suns)if(s.visible){
    s.rotation.y=time*2;s.position.y=height(s.position.x,s.position.z)+.91+.13*sin(time*3+s.position.x)
-   if(s.position.distanceTo(pos)<1.32){s.visible=false;ui()}
+   if(!fly&&s.position.distanceTo(pos)<1.32){s.visible=false;fight.heal();ui()}
  }
- const back=new V(sin(yaw)*cos(tilt),sin(tilt),cos(yaw)*cos(tilt))
+ const orbit=fly?tilt:max(-.08,tilt)
+ const back=new V(sin(yaw)*cos(orbit),sin(orbit),cos(yaw)*cos(orbit))
  if(!fly){
    followY+=(floor+(pos.y-floor)*.38-followY)*(1-Math.exp(-dt*12))
    const target=new V(pos.x,followY+min(1.47,.85+dist*.1),pos.z)
    let limit=dist
    for(const [a,b,r,h] of obstacles){
      const u=(a-pos.x)*sin(yaw)+(b-pos.z)*cos(yaw),v=(a-pos.x)*cos(yaw)-(b-pos.z)*sin(yaw)
-     if(u>0&&abs(v)<r&&target.y+u*Math.tan(tilt)<height(a,b)+h)limit=min(limit,max(2.05,(u-sqrt(r*r-v*v)-.18)/cos(tilt)))
+     if(u>0&&abs(v)<r&&target.y+u*Math.tan(orbit)<height(a,b)+h)limit=min(limit,max(2.05,(u-sqrt(r*r-v*v)-.18)/cos(orbit)))
    }
    camera.position.copy(target).addScaledVector(back,limit)
    camera.position.y=max(camera.position.y,height(camera.position.x,camera.position.z)+.25)
+   // Pitch above the horizon without putting the camera underground.
+   target.y+=limit*Math.tan(orbit-tilt)
    camera.lookAt(target)
  }else camera.lookAt(camera.position.clone().sub(back))
  sky.position.copy(camera.position);sea.material.uniforms.t.value=time
+ camera.updateMatrixWorld()
+ fight.step(dt,{fly,cursor,fire:firing||queued,moving:speed>.1||jump||vY!==0});queued=false
  filter(scene,mode);requestAnimationFrame(frame)
 }
 frame()
