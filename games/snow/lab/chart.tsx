@@ -19,6 +19,12 @@ export function Chart({world,close}:{world:World;close:()=>void}){
    if(world.rescue?.stage==='run'&&Math.abs(world.x-700)<990&&Math.abs(world.y+400)<690){
      return {x:700,y:-400,scale:Math.min(innerWidth/2220,innerHeight/1520)};
    }
+   if(world.watch?.active&&!world.room){
+     const path=[world,...world.watch.path,world.watch.mapPoint];
+     const xs=path.map(p=>p.x),ys=path.map(p=>p.y);
+     const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+     return {x:(x0+x1)/2,y:(y0+y1)/2,scale:clamp(Math.min(innerWidth/(x1-x0+550),innerHeight/(y1-y0+790)),measure(),measure()*5)};
+   }
    if(world.patrol?.stage!=='road')return {...center,scale:measure()};
    const x=(gift.x+camp.x)/2+60,y=(gift.y+camp.y)/2;
    const scale=Math.min(innerWidth/1860,innerHeight/1370);
@@ -48,10 +54,11 @@ export function Chart({world,close}:{world:World;close:()=>void}){
    drawChart(c);
    world.exploration?.paint(c);
    const run=world.rescue?.stage==='run';
-   if(world.patrol?.stage==='road'||run){
-     const start=run?{x:13,y:-52}:gift;
+   const route=world.watch?.path;
+   if(route?.length||world.patrol?.stage==='road'||run){
+     const start=route?.length?route[0]:run?{x:13,y:-52}:gift;
      c.beginPath();c.moveTo(ox+start.x/unit,oy+start.y/unit);
-     for(const p of run?road:forestRoute)c.lineTo(ox+p.x/unit,oy+p.y/unit);
+     for(const p of route?.length?route:run?road:forestRoute)c.lineTo(ox+p.x/unit,oy+p.y/unit);
      c.setLineDash([6,4]);c.lineWidth=5;c.strokeStyle='#fff4c4';c.stroke();
      c.lineWidth=3;c.strokeStyle='#bd3c29';c.stroke();c.setLineDash([]);
    }
@@ -93,7 +100,8 @@ export function Chart({world,close}:{world:World;close:()=>void}){
       const point=project(e.clientX,e.clientY);
       const site=visible.find(s=>Math.hypot(s.x-point.x,s.y-point.y)<190);
       const quest=world.patrol;
-      if(quest?.stage==='road'&&Math.hypot(point.x-quest.mapPoint.x,point.y-quest.mapPoint.y)<210)select({...quest.mapPoint,name:'Поселение'});
+      if(world.watch?.active&&Math.hypot(point.x-world.watch.mapPoint.x,point.y-world.watch.mapPoint.y)<190)select({...world.watch.mapPoint,name:'Цель задания'});
+      else if(quest?.stage==='road'&&Math.hypot(point.x-quest.mapPoint.x,point.y-quest.mapPoint.y)<210)select({...quest.mapPoint,name:'Поселение'});
       else if(site)select(site);
       else if(Math.abs(point.x)<limit&&point.y>=north&&point.y<=480)select({...point,name:'Метка'});
       start.current=undefined;
@@ -104,7 +112,7 @@ export function Chart({world,close}:{world:World;close:()=>void}){
     {visible.map(s=><button key={s.name} className="map-label" aria-pressed={goal?.name===s.name} style={{...pin(s),
       translate:(s.dx*Math.min(1,view.scale*7))+'px '+(s.dy*Math.min(1,view.scale*7))+'px'}} onClick={()=>select(s)}>{s.name}</button>)}
     {car&&!car.driving&&<button className="map-car" aria-label="Найти багги" style={{...pin(car),marginLeft:near?30:0}} onClick={()=>select({x:car.x,y:car.y,name:'Багги'})}>▰</button>}
-    {(world.patrol??world.rescue)?.active&&<i className="sos-map" style={pin((world.patrol??world.rescue)!.mapPoint)}>!</i>}
+    {(world.watch??world.patrol??world.rescue)?.active&&<i className="sos-map" style={pin((world.watch??world.patrol??world.rescue)!.mapPoint)}>!</i>}
     <i className="map-here" style={pin(here)}/>
     {goal&&<i className="flag" style={pin(goal)}/>}
     <header><small>ОСТРОВ</small>Корда</header>
@@ -119,6 +127,6 @@ export function Chart({world,close}:{world:World;close:()=>void}){
     </nav>
     <footer>{goal?<><button className="primary" onClick={close}>К цели · {goal.name}</button><button aria-label="Убрать метку" onClick={()=>select()}><Icon name="reset"/></button></>:<>
      <span><i className="map-here"/> Кнопик</span><span><b>▰</b> Багги</span>
-     <small>{world.rescue?.stage==='run'?'Красный пунктир ведёт к пирсу':world.patrol?.stage==='road'?'Красный пунктир ведёт к поселению':'Нажми на карту, чтобы поставить метку'}</small></>}</footer>
+     <small>{world.watch?.active?'Восклицательный знак — цель задания':world.rescue?.stage==='run'?'Красный пунктир ведёт к пирсу':world.patrol?.stage==='road'?'Красный пунктир ведёт к поселению':'Нажми на карту, чтобы поставить метку'}</small></>}</footer>
  </section>;
 }

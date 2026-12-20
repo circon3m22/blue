@@ -203,6 +203,12 @@ export class AudioScene {
         tires.pan.pan.setTargetAtTime(clamp(car.steer,-.4,.4),t,.12);
       }
     }
+    if(w.watch?.lensView){
+      const lamp=w.watch;
+      set('waves',.32+.061*sin(w.time*1.41),lamp.beam*.61,3400+lamp.progress*2700);
+      set('wind',.17+.045*sin(w.time*1.72),sin(w.time*.61)*.46,4100);
+      set('forest',0,0,500);return;
+    }
     if(w.room){
       set('waves',w.room.home.tower?.12:.044,0,850);set('wind',w.room.upper?.18:.02,0,900);
       set('forest',0,0,500);return;

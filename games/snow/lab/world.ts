@@ -36,6 +36,7 @@ export const MAX_X=limit,MAX_Y=480;
 export class World{
   private held=false;
   exploration?:import('./exploration').Exploration;
+  watch?:import('./watch').Watch;
   patrol?:import('./patrol').Patrol;
   get targets(){return this.patrol?.enemies.length?[...this.crabs,...this.patrol.enemies.filter(e=>!e.inside)]:this.crabs}
   rescue?:import('./rescue').Rescue;
@@ -253,7 +254,12 @@ export class World{
   }
   step(keys:Input){
     const trigger=keys.fire&&!this.held;this.held=keys.fire;
-    if(this.room){this.time+=dt;this.room.move(this,keys,dt);return}
+    if(this.room){
+      this.time+=dt;
+      this.watch?.step(this,keys,dt);
+      if(!this.watch?.lensView)this.room.move(this,keys,dt);
+      return;
+    }
     this.time+=dt;this.ticks++;
     if(this.ticks%12===1)this.exploration?.visit(this);
     for(let i=this.flashes.length-1;i>=0;i--)if((this.flashes[i].age+=dt)>.35)this.flashes.splice(i,1);
@@ -263,12 +269,17 @@ export class World{
       if(!this.revive){
         this.x=this.y=this.vx=this.vy=this.z=this.roll=this.jump=this.punch=0;
         this.hp=3;this.invulnerable=2.2;
-        this.patrol?.restart(this);
+        if(this.watch)this.watch.restart(this);else this.patrol?.restart(this);
         for(const c of this.crabs)if(c.hp>0){c.x=c.home;c.y=c.bank;c.state='patrol'}
       }else keys=input();
     }
     this.rescue?.step(this,dt);
     this.patrol?.step(this,dt);
+    this.watch?.step(this,keys,dt);
+    if(this.watch?.active){
+      keys.toss=null;keys.release=false;this.bursts.cancel();
+      if(this.watch.initial)this.gun='old';
+    }
     if(this.patrol?.active){
       if(!this.patrol.canThrow){keys.toss=null;keys.release=false;this.bursts.cancel()}else this.bursts.payload='fire';
       this.gun='old';

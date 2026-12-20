@@ -1,3 +1,4 @@
+import {watchArt,pilotView} from './watch-art';
 import {sahurSprite} from './sahur-art';
 import {burningHut} from './camp-fire';
 import {campArt} from './camp-art';
@@ -173,6 +174,12 @@ export class Scene{
       f.clearRect(x,y,W,H);batch.begin(x,y);batch.flush();
       paintRoom(c,f,w,w.room);
       this.positionActor(w,x,y,w.x,w.y,0);
+      if(w.watch?.lensView)pilotView(f,w,W,H);
+      else if(w.watch?.stage==='lens'){
+        const tx=w.room.upper?0:106,ty=w.room.upper?-58:-98;
+        const pulse=round(Math.sin(w.time*4)*2);
+        for(let i=0;i<7;i++)box(f,i?'#ffe69a':'#2f223d',tx-7+i,ty+i+pulse,15-i*2,2);
+      }
       return;
     }
     const smooth=1-Math.exp(-7*dt);
@@ -294,6 +301,7 @@ export class Scene{
     this.positionActor(w,x,y,footX,footY,lift,snow);
     if(w.rescue)rescueArt(c,f,w);
     if(w.patrol)campArt(c,f,w,w.patrol);
+    if(w.watch)watchArt(c,f,w,w.watch);
     if(this.touch&&w.armed&&!w.roll&&!w.punch&&!w.bursts.preview)this.guide(f);
     for(const p of w.particles){
       if(p.kind==='spray'||p.kind==='surf')continue;
@@ -339,6 +347,11 @@ export class Scene{
     }
     f.globalAlpha=1;
     if(w.rescue?.storm)weather(f,w,x,y,W,H);
+    if(w.watch?.dusk){
+      const wash=f.createLinearGradient(0,y,0,y+H);
+      wash.addColorStop(0,'#2b235779');wash.addColorStop(.58,'#49285043');wash.addColorStop(1,'#e8723644');
+      f.globalAlpha=w.watch.dusk;f.fillStyle=wash;f.fillRect(x,y,W,H);f.globalAlpha=1;
+    }
     for(const q of w.shots){
       const spread=q.gun==='scatter',rapid=q.gun==='ak';
       const len=min(q.distance,spread?4:rapid?17:12);

@@ -1,3 +1,4 @@
+import {Watch} from './watch';
 import {routes} from './coast';
 import {DEPTH,cos,sin,type XY} from './math';
 import type {World,Prop} from './world';
@@ -68,6 +69,7 @@ export class Patrol{
     }
     if(this.stage==='gift'||this.stage==='road')this.enemies=guards();
     this.target=this.mapPoint;
+    if(saved==='done')w.watch=new Watch(w,this,this.save,true);
   }
   get active(){return this.stage!=='done'&&this.stage!=='complete'}
   get issued(){return this.stage!=='gift'}
@@ -153,7 +155,7 @@ export class Patrol{
     this.elapsed+=dt;
     if(this.stage==='complete'){
       for(let i=0;i<this.fireAge.length;i++)this.fireAge[i]+=dt;
-      if(this.elapsed>7)this.stage='done';
+      if(this.elapsed>7){this.stage='done';w.watch=new Watch(w,this,this.save)}
       return;
     }
     if(this.stage==='burn'){this.burn(w,dt);return}
@@ -193,6 +195,9 @@ export class Patrol{
       this.rounds=[];this.enter('recover');return;
     }
     this.target=living.reduce((a,b)=>distance(w,a)<distance(w,b)?a:b);
+    this.stepRounds(w,dt);
+  }
+  stepRounds(w:World,dt:number){
     for(let i=this.rounds.length-1;i>=0;i--){
       const r=this.rounds[i];r.life-=dt;
       r.x+=r.dx*247*dt;r.y+=r.dy*DEPTH*247*dt;

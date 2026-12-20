@@ -11,7 +11,11 @@ const groups=[
     ['signal','Сигнальные огни'],['arrival','Прибытие «Четверга»']]],
   ['02 · Стук в чаще','patrol',[
     ['gift','Взять старый пистолет'],['road','Дорога в лес'],['fight','Лесной дозор'],
-    ['recover','Забрать аптечку'],['bottle','Найти бутылку'],['ignite','Поджечь хижину'],['burn','Пожар в поселении'],['done','Свободная игра']]]
+    ['recover','Забрать аптечку'],['bottle','Найти бутылку'],['ignite','Поджечь хижину'],['burn','Пожар в поселении'],['done','После пожара']]],
+  ['03 · Слепой фарватер','watch',[
+    ['search','Вызов Ады'],['aid','Смотритель в манграх'],['pass','Дорога на перевал'],
+    ['fight','Засада на перевале'],['cell','Запасной аккумулятор'],['tower','Путь к маяку'],
+    ['lens','Северный маяк'],['pilot','Катер среди рифов'],['done','Свободная игра']]]
 ] as const;
 const ids=groups.flatMap(([,prefix,items])=>items.map(([id])=>prefix+':'+id));
 const search=new URLSearchParams(location.search);
@@ -32,14 +36,16 @@ export function stageStorage(stage:string){
   const [chapter,id]=stage.split(':');
   return {
     getItem(key:string){
-      if(key==='korda.storm.v1')return chapter==='patrol'?'done':id;
+      if(key==='korda.storm.v1')return chapter==='patrol'||chapter==='watch'?'done':id;
+      if(key==='korda.watch.v1'&&chapter==='watch')return id;
+      if(key==='korda.patrol.v1'&&chapter==='watch')return 'done';
       if(key==='korda.patrol.v1'&&chapter==='patrol')return id;
       return null;
     },
     setItem(){},removeItem(){}
   };
 }
-const journeyKeys=['knopik-snow-started','knopik-snow-intro-v1','knopik-snow-journey-v1','knopik-snow-crossing-film-v1','korda.storm.v1','korda.patrol.v1'];
+const journeyKeys=['knopik-snow-started','knopik-snow-intro-v1','knopik-snow-journey-v1','knopik-snow-crossing-film-v1','korda.storm.v1','korda.patrol.v1','korda.watch.v1'];
 export function savedRoute(){
   try{
     if(journeyKeys.slice(3).some(key=>localStorage.getItem(key)))return 'island';
@@ -53,7 +59,7 @@ export function newJourney(){
 }
 export function StagePicker(){
   const [choice,set]=useState(selection||ids[0]);
-  const launch=()=>navigate(choice.startsWith('passage:')?'passage':/^(storm|patrol):/.test(choice)?'island':'snow',choice);
+  const launch=()=>navigate(choice.startsWith('passage:')?'passage':/^(storm|patrol|watch):/.test(choice)?'island':'snow',choice);
   return <div className="stage-picker">
     <label htmlFor="story-stage">Этап игры</label>
     <select id="story-stage" value={choice} onChange={e=>set(e.target.value)}>

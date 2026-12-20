@@ -90,8 +90,10 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
       }
       arrow.hidden=!w.destination||!!w.room;
       get('map').classList.toggle('map-invite',!!w.patrol?.offerMap);
-      const quest=w.patrol??w.rescue,panel=get('rescue');
-      panel.hidden=!quest||quest.stage==='done'||!!w.room;
+      const quest=w.watch??w.patrol??w.rescue,panel=get('rescue');
+      const pilot=!!w.watch?.lensView;
+      if(hud.dataset.pilot!==String(pilot))hud.dataset.pilot=String(pilot);
+      panel.hidden=!quest||quest.stage==='done'||!!w.room&&!w.watch;
       if(quest&&!panel.hidden){
         const [title,detail]=quest.caption(w);
         if(panel.children[0].textContent!==title)panel.children[0].textContent=title;
@@ -104,7 +106,7 @@ function boot(setPaused:(state:boolean)=>void,setChart:(world:World|null)=>void)
           meter.dataset.hit=String(signal.aligned);
         }
         const compass=get('course'),dx=quest.target.x-w.x,dy=quest.target.y-w.y;
-        compass.hidden=!quest.active||Math.hypot(dx,dy)<42;
+        compass.hidden=pilot||!quest.active||Math.hypot(dx,dy)<42;
         compass.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
       }
       scene.paint(dt);

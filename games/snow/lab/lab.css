@@ -238,3 +238,6 @@ dialog[open]:is(.game-overlay,.snow-settings),.neighborhood-overlay,.journal-ove
 #hud #map.map-invite{color:#172039;background:#ffcd62;animation:invite 1s steps(4) infinite alternate}
 @keyframes invite{to{background:#fff5c3}}
 @media(prefers-reduced-motion:reduce){#hud #map.map-invite{animation:none}}
+#hud[data-pilot=true] :is(#place,#ammo,#bearing,#map,#ride,#health){display:none}
+#hud[data-pilot=true] #touch #move{opacity:.76}
+#hud[data-pilot=true]+#rescue{padding-right:12px;text-align:center}

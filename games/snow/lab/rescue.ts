@@ -1,3 +1,4 @@
+import {watchKey} from './watch';
 import {Patrol,patrolKey} from './patrol';
 import {front,waveEnergy} from './breaker';
 import {routes,pier} from './coast';
@@ -32,7 +33,7 @@ export class Rescue{
     let saved='';
     try{
       this.save=storage??localStorage;
-      if(reset){this.save.removeItem(key);this.save.removeItem(patrolKey)}
+      if(reset){this.save.removeItem(key);this.save.removeItem(patrolKey);this.save.removeItem(watchKey)}
       saved=this.save.getItem(key)??'';
     }catch{}
     if(saved==='done'){this.storm=0;this.stage='done';this.checkpoint=true;this.restore(w);w.patrol=new Patrol(w,this.save)}

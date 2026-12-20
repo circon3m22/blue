@@ -861,6 +861,8 @@ test('one bottle, retry on miss, spreading fire and persistent ruins',()=>{
   for(let i=0;i<840;i++)w.step(input());
   assert.equal(hut.r,0);assert.ok(m.huts[0].r>0);
   for(let i=0;i<2700;i++)w.step(input());
+  assert.equal(w.watch.stage,'search');
+  assert.equal(load().watch.stage,'search');
   for(const patrol of [m,load().patrol]){
     assert.equal(patrol.stage,'done');
     assert.ok(patrol.huts.every(h=>!h.r));assert.ok(patrol.fireAge.every(t=>t>=20));
@@ -923,4 +925,98 @@ test('The low bough catches walking Knopik, a dive clears it and carries momentu
   const y=e.player.y;
   tick(e,6);
   assert.ok(e.player.y-y>10);
+});
+
+function watchSave(stage='search'){
+  const data=new Map([['korda.storm.v1','done'],['korda.patrol.v1','done'],['korda.watch.v1',stage]]);
+  return ()=>{
+    const w=new World(false);
+    w.rescue=new Rescue(w,false,{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)});
+    return w;
+  };
+}
+
+test('Watch search leads across the mangrove channel and the treatment persists',()=>{
+  const load=watchSave(),w=load(),k=input();
+  assert.equal(w.gun,'old');
+  assert.equal(w.watch.use(w),false);
+  let swam=false;
+  for(let i=0;i<5000&&!w.watch.prompt(w);i++){
+    const p=w.watch.target;
+    const dx=p.x-w.x,dy=(p.y-w.y)/.72,d=Math.hypot(dx,dy)||1;
+    k.x=dx/d;k.y=dy/d;k.sprint=true;w.step(k);
+    swam||=w.swimming;
+  }
+  assert.equal(w.watch.prompt(w),'Применить аптечку',JSON.stringify([w.x,w.y,w.watch.target]));
+  assert.ok(swam);assert.ok(w.watch.use(w));
+  assert.equal(w.watch.stage,'pass');assert.equal(w.gun,'glock');
+  assert.equal(load().watch.stage,'pass');
+  for(let i=0;i<5600&&w.watch.stage==='pass';i++){
+    const p=w.watch.target,dx=p.x-w.x,dy=(p.y-w.y)/.72,d=Math.hypot(dx,dy)||1;
+    k.x=dx/d;k.y=dy/d;w.step(k);
+  }
+  assert.equal(w.watch.stage,'fight',JSON.stringify([w.x,w.y,w.watch.target]));
+});
+
+test('The mountain skirmish remembers fallen guards and unlocks the spare battery',()=>{
+  const load=watchSave('fight');
+  let w=load();assert.equal(w.patrol.enemies.length,5);
+  assert.equal(w.watch.use(w),false);
+  w.patrol.enemies[0].hit(w,5,0,0);w.step(input());w=load();
+  assert.equal(w.patrol.enemies.length,4);
+  for(const enemy of w.patrol.enemies)enemy.hit(w,5,0,0);
+  w.step(input());assert.equal(w.watch.stage,'cell');
+  Object.assign(w,w.watch.mapPoint);
+  assert.ok(w.watch.use(w));assert.equal(w.watch.stage,'tower');
+  w=load();assert.equal(w.watch.stage,'tower');
+  const k=input();
+  for(let i=0;i<6800&&!interact(w);i++){
+    const p=w.watch.target,dx=p.x-w.x,dy=(p.y-w.y)/.72,d=Math.hypot(dx,dy)||1;
+    k.x=dx/d;k.y=dy/d;k.sprint=true;w.step(k);
+  }
+  assert.ok(w.room?.home.tower,JSON.stringify([w.x,w.y,w.watch.target]));
+});
+
+test('The lighthouse stairs, lens, steering and final safe passage use real movement inputs',()=>{
+  const load=watchSave('lens');
+  let w=load();
+  assert.ok(w.room?.home.tower);
+  const k=input();
+  k.x=1;for(let i=0;i<175;i++)w.step(k);
+  k.x=0;k.y=-1;for(let i=0;i<162;i++)w.step(k);
+  assert.equal(w.room.prompt(w),'К линзе');
+  interact(w);assert.ok(w.room.upper);
+  k.x=-1;k.y=0;for(let i=0;i<147;i++)w.step(k);
+  assert.ok(w.watch.use(w));assert.equal(w.watch.stage,'pilot');
+  for(let i=0;i<350;i++)w.step(input());
+  assert.equal(w.watch.progress,0);
+  for(let gate=1;gate<=3;gate++){
+    for(let i=0;i<680&&w.watch.channel<gate;i++){
+      k.x=Math.max(-1,Math.min(1,(w.watch.bearing-w.watch.beam)*8));w.step(k);
+    }
+    assert.equal(w.watch.channel,gate);
+    if(gate===1){w=load();assert.equal(w.watch.channel,1);assert.ok(w.room.upper)}
+  }
+  assert.equal(w.watch.stage,'home');
+  for(let i=0;i<1000;i++)w.step(input());
+  assert.equal(w.watch.stage,'done');assert.equal(load().watch.stage,'done');
+});
+
+test('The relay guards can be defeated with the pistol the keeper hands over',()=>{
+  const w=watchSave('fight')(),k=input();
+  assert.equal(w.gun,'glock');
+  for(let i=0;i<4700&&w.watch.stage==='fight';i++){
+    const alive=w.patrol.enemies.filter(e=>e.hp);
+    const dist=e=>Math.hypot(w.x-e.x,(w.y-e.y)/.72);
+    if(!alive.length){w.step(input());continue}
+    const e=alive.sort((a,b)=>dist(a)-dist(b))[0];
+    k.target={x:e.x,y:e.y-22};
+    k.aim=Math.atan2((k.target.y-w.y+15)/.72,e.x-w.x);
+    k.fire=true;
+    k.y=w.y> -2130?-.63:0;
+    k.x=i%420<210?.51:-.51;
+    if(alive.some(e=>e.state==='aim'&&e.left<.15)&&!w.roll&&!w.rollWait)k.roll=true;
+    w.step(k);
+  }
+  assert.equal(w.watch.stage,'cell',JSON.stringify([w.hp,w.x,w.y,w.patrol.enemies.map(e=>e.hp)]));
 });
