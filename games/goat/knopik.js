@@ -4,6 +4,13 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 // One unit in the turnaround is one pixel of the 256-high reference.
 const unit=.007, toast=0x9d5030,ginger=0xc0703c,gold=0xda914e,cream=0xffefc9,ivory=0xfff7db,shade=0xe0b783,ink=0x45231e
 const fur=new T.MeshStandardMaterial({vertexColors:true,roughness:.98})
+// A little warm reflected light preserves the chest and brow markings in shade.
+fur.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   outgoingLight+=diffuseColor.rgb*vec3(.17,.135,.09);
+   #include <opaque_fragment>
+ `)
+}
 const edge=new T.MeshBasicMaterial({color:ink,side:T.BackSide})
 const shine=new T.MeshBasicMaterial({color:0xfff9d1})
 export function knopik(scene){

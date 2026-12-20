@@ -1,3 +1,5 @@
+import {audioScene} from './sound.js'
+import {lighting,ocean} from './lighting.js'
 import {paintIsland,gardens,breeze} from './bay.js'
 import {battle} from './battle.js'
 import {hud,icon} from './hud.js'
@@ -28,6 +30,7 @@ scene.add(sun)
 function group(p,x=0,y=0,z=0){
  const g=new T.Group();p.add(g);g.position.set(x,y,z);return g
 }
+const light=lighting(),audio=audioScene()
 const world=group(scene),mats=new Map(),cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,18,14),rock=new T.DodecahedronGeometry(1)
 function mesh(p,geo,color,x,y,z,w=1,h=1,d=1){
  if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color,roughness:.86,side:T.DoubleSide}))
@@ -61,24 +64,14 @@ function ground(){
    rnd()
  }
  geo.computeVertexNormals()
- const ground=new T.Mesh(geo,new T.MeshLambertMaterial({map:paintIsland(height,path)}));ground.receiveShadow=true;scene.add(ground)
+ const ground=new T.Mesh(geo,light.apply(new T.MeshLambertMaterial({map:paintIsland(height,path)})));ground.receiveShadow=true;scene.add(ground)
 }
 ground()
 for(let i=0;i<580;i++){
  const z=rnd()*26-17,x=path(z)+(i%2?1:-1)*(.72+rnd()*.67)
  blob(world,pick([0xffcf85,0xbd7d45,0xf2bc73]),x,height(x,z)+.018,z,.025+rnd()*.055,.019,.04)
 }
-const sea=new T.Mesh(new T.PlaneGeometry(240,240,200,200).rotateX(-PI/2),new T.ShaderMaterial({
- uniforms:{t:{value:0}},vertexShader:`uniform float t;varying vec3 p;void main(){p=position;p.y=-1.52+.09*sin(p.x*1.6+t)+.07*sin(p.z*2.+t*1.5);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
- fragmentShader:`uniform float t;varying vec3 p;void main(){
- float d=length(p.xz+vec2(0.,4.)),w=sin(p.z*5.+t*2.+sin(p.x*2.+t))+.52*sin(p.z*11.+p.x*1.2-t);
- vec3 c=mix(vec3(.09,.86,.68),vec3(.012,.28,.54),smoothstep(15.,29.,d));
- if(w>1.36||abs(d-17.5+sin(p.x+t)*.46)<.28)c=vec3(.79,1.,.96);
- c=mix(c,vec3(1.,.81,.59),smoothstep(23.,99.,isOrthographic?d:distance(cameraPosition,p)));
- gl_FragColor=vec4(c,1.);
- #include <colorspace_fragment>
- }`}))
-scene.add(sea)
+const reefs=[]
 const sky=new T.Mesh(new T.SphereGeometry(120,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
 vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
 fragmentShader:`varying vec3 v;void main(){vec3 n=normalize(v);vec3 c=mix(vec3(1.,.42,.25),vec3(.09,.37,.66),smoothstep(.015,.42,n.y));float h=distance(n,normalize(vec3(-.24,.222,-1.)));c+=vec3(1.,.68,.22)*(.22/(.1+h*9.)+1.-smoothstep(.067,.069,h));gl_FragColor=vec4(c,1.);
@@ -103,7 +96,7 @@ function palm(x,z,h){
      const a=i/15,b=(i+1)/15
      pts.push(...pt(a,0),...pt(b,0),...pt(min(1,b+.05),s),...pt(a,0),...pt(min(1,b+.05),s),...pt(a+.057,s))
    }
-   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pts,3));geom.computeVertexNormals();mesh(leaf,geom,c,0,0,0)
+   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pts,3));geom.setAttribute('flex',new T.Float32BufferAttribute(pts.filter((_,i)=>i%3===0).map(x=>(x/len)**1.5),1));geom.computeVertexNormals();mesh(leaf,geom,c,0,0,0)
  }
  for(let i=0;i<4;i++)ball(crown,0x603028,.22*cos(i*1.6),-.21,.22*sin(i*1.6),.17,.23,.17)
 }
@@ -222,8 +215,11 @@ for(let i=0;i<2300;i++){
 }
 for(let i=0;i<230;i++){
  const a=i*2.4,r=17+rnd()*4
- blob(world,pick([0x585669,0xb28770,0x705669]),sin(a)*r,-1.57,cos(a)*r-4,.36+rnd(),rnd()*1.34,.4+rnd())
+ const stone=blob(world,pick([0x585669,0xb28770,0x705669]),sin(a)*r,-1.57,cos(a)*r-4,.36+rnd(),rnd()*1.34,.4+rnd())
+ if(stone.scale.y>.12)reefs.push(stone)
 }
+const sea=ocean(reefs)
+scene.add(sea)
 gardens({world,group,blob,box,rod,height,path})
 const wind=breeze(scene)
 // Bake static geometry into spatial batches with vertex colours.
@@ -237,28 +233,15 @@ world.traverse(m=>{
  const cs=new Float32Array(g.attributes.position.count*3)
  for(let i=0;i<cs.length;i+=3)m.material.color.toArray(cs,i)
  if(!g.attributes.color)g.setAttribute('color',new T.BufferAttribute(cs,3))
+ if(!g.attributes.flex)g.setAttribute('flex',new T.BufferAttribute(new Float32Array(g.attributes.position.count),1))
  g.deleteAttribute('uv')
  if(!chunks.has(k))chunks.set(k,[])
  chunks.get(k).push(g)
 })
 world.clear()
-const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-// Cut away only foreground scenery projecting over the player's silhouette.
-const reveal={value:0}
-mat.onBeforeCompile=shader=>{
- shader.uniforms.reveal=reveal
- shader.fragmentShader='uniform float reveal;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
-   #include <clipping_planes_fragment>
-   if(reveal>0.0 && vViewPosition.z<reveal-.48){
-     float r=length(vViewPosition.xy-vec2(0.,-.12));
-     float fade=smoothstep(.88,1.66,r);
-     float mask=mod(floor(gl_FragCoord.x)+2.*floor(gl_FragCoord.y),4.);
-     if(fade*4. < mask+.5)discard;
-   }
- `)
-}
+const mat=light.apply(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),true)
 for(const arr of chunks.values()){
- const m=new T.Mesh(mergeGeometries(arr),mat);world.add(m);m.castShadow=m.receiveShadow=true
+ const m=new T.Mesh(mergeGeometries(arr),mat);m.customDepthMaterial=light.depth;world.add(m);m.castShadow=m.receiveShadow=true
 }
 chunks.clear()
 const suns=[[path(-4),-4],[-3.4,-5],[path(-10),-10],[4.5,-11.6],[path(6),6]].map(([x,z])=>{
@@ -286,7 +269,18 @@ let paused=false,finished=false,firing=false,queued=false
 const cursor=new T.Vector2()
 let touch=matchMedia('(pointer:coarse)').matches
 addEventListener('pointerdown',e=>{touch=e.pointerType==='touch';if(touch)cursor.manual=false},true)
-const fight=battle({scene,group,ball,box,tube,rod,blob,arms,dog,height,obstacles,done:win=>pause(win?'Бухта спасена!':'Кнопик устал')})
+const fight=battle({audio,scene,group,ball,box,tube,rod,blob,arms,dog,height,obstacles,done:()=>pause('Кнопик устал')})
+dog.traverse(part=>part.layers.enable(1))
+let peaceful=false,walked=0
+try{peaceful=localStorage.getItem('goat-peaceful')==='1'}catch{}
+function setPeace(value){
+ peaceful=value;fight.peaceful(value)
+ $('#peace').textContent=value?'Без врагов · вкл':'Без врагов · выкл'
+ $('#peace').setAttribute('aria-pressed',String(value))
+ $('#peace').classList.toggle('on',value)
+ try{localStorage.setItem('goat-peaceful',value?'1':'0')}catch{}
+}
+$('#peace').onclick=()=>setPeace(!peaceful)
 function ui(){
  $('#fx').textContent='Графика · '+['3D','Пиксели','Крупные пиксели'][mode]
  $('#view').classList.toggle('on',fixed&&!fly)
@@ -302,22 +296,22 @@ function stop(){
  jx=jz=0;stick.style.transform='';firing=queued=jump=false;fight.cancel()
 }
 function pause(title){
- paused=true;finished=!!title;stop()
+ audio.pause(true);paused=true;finished=!!title;stop()
  $('#menu').hidden=false;$('#resume').hidden=finished
  $('h2').textContent=title||'Пауза'
  $('#help').textContent=finished?'Собрано солнц '+$('#count').textContent:'Отбей атаки с земли и воздуха. Солнца лечат. Тяни гранату для прицела и отпускай для броска. Нажми на патроны для перезарядки.'
 }
-function resume(){paused=false;$('#menu').hidden=true}
+function resume(){audio.pause(false);paused=false;$('#menu').hidden=true}
 function reset(){
  stop();fight.reset();finished=false;resume();cursor.manual=false
- dog.position.set(0,height(0,0),0);dog.rotation.y=-.14;vel.set(0,0,0)
+ dog.position.set(0,height(0,0),0);dog.rotation.y=.035;vel.set(0,0,0)
  followY=dog.position.y;yaw=0;tilt=-.034;dist=6.6;vY=0;jump=false;fly=false;suns.forEach(s=>s.visible=true);ui()
 }
-reset()
+reset();setPeace(peaceful)
 $('#ammo').onclick=()=>{if(!paused&&!fly)fight.reload()}
 $('#pause').onclick=()=>pause()
 $('#resume').onclick=resume
-$('#audio').onclick=()=>$('#audio').innerHTML=icon(fight.mute()?'sound':'mute')
+$('#audio').onclick=()=>$('#audio').innerHTML=icon(audio.mute()?'sound':'mute')
 $('#home').onclick=reset
 $('#cam').onclick=()=>{
  stop()
@@ -479,14 +473,12 @@ function frame(){
  }
  const orbit=fly?tilt:max(-.08,tilt)
  const back=new V(sin(yaw)*cos(orbit),sin(orbit),cos(yaw)*cos(orbit))
- reveal.value=0
  if(high){
    followY+=(floor-followY)*(1-Math.exp(-dt*12))
    const target=new V(pos.x,followY+1.04,pos.z)
    const offset=new V(sin(heading)*cos(elevation),sin(elevation),cos(heading)*cos(elevation))
    camera.position.copy(target).addScaledVector(offset,24)
    camera.lookAt(target)
-   reveal.value=24-(pos.y-followY)*sin(elevation)
  }else if(!fly){
    followY+=(floor+(pos.y-floor)*.38-followY)*(1-Math.exp(-dt*12))
    const target=new V(pos.x,followY+min(1.47,.85+dist*.1),pos.z)
@@ -501,8 +493,15 @@ function frame(){
    target.y+=limit*Math.tan(orbit-tilt)
    camera.lookAt(target)
  }else camera.lookAt(camera.position.clone().sub(back))
- wind(time);sky.position.copy(camera.position);sea.material.uniforms.t.value=time
+ light.clock.value=time;light.paws.value.copy(pos);wind(time);sky.position.copy(camera.position);sea.material.uniforms.t.value=time
  camera.updateMatrixWorld()
+ audio.tick(dt,fly?camera.position:pos,camera,obstacles)
+ if(!fly){
+   if(!vY)walked+=speed*dt
+   if((!grounded&&!vY)||walked>.79){
+     walked=0;audio.play(floor<-.92?'water':'sand',pos,!grounded?.47:.21+speed*.024,!grounded?.88:1)
+   }
+ }
  fight.step(dt,{camera,fly,cursor,touch,fire:firing||queued||keys.KeyJ,moving:speed>.1||jump||vY!==0});queued=false
  filter(scene,mode,camera);requestAnimationFrame(frame)
 }

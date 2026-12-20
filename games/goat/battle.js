@@ -9,23 +9,8 @@ export function battle(tools){
  let health,immune,shot,throwTime,focus,active,elapsed,charging,release,lastDive
  const rounds=[]
  let gesture,buffered,ammo,reloading
- let audio,enabled=true
- function unlock(){if(!audio&&window.AudioContext)audio=new AudioContext();if(audio?.state==='suspended')audio.resume()}
- addEventListener('pointerdown',unlock);addEventListener('keydown',unlock)
- function sound(freq,len,volume,noise=false){
-   if(!enabled||!audio)return
-   const c=audio,g=c.createGain(),t=c.currentTime
-   let src
-   if(noise){
-     const buf=c.createBuffer(1,Math.floor(c.sampleRate*len),c.sampleRate),a=buf.getChannelData(0)
-     for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
-     src=c.createBufferSource();src.buffer=buf
-     const f=c.createBiquadFilter();f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(110,t+len);src.connect(f);f.connect(g)
-   }else{
-     src=c.createOscillator();src.frequency.setValueAtTime(freq,t);src.frequency.exponentialRampToValueAtTime(freq*.3,t+len);src.connect(g)
-   }
-   g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);g.connect(c.destination);src.start();src.stop(t+len)
- }
+ const {play}=tools.audio
+ let peaceful=false,cleared=false
  const pistol=group(arms[0],0,-.32,.022)
  box(pistol,0x211d30,0,.026,0,.11,.214,.123).rotation.x=.17
  box(pistol,0x292c3c,0,.137,.121,.121,.123,.427)
@@ -66,10 +51,11 @@ export function battle(tools){
  for(let i=0;i<3;i++)actors.push({...skebob(),air:true,offset:i*2.094})
  for(const a of actors){scene.add(a.root);a.p=a.root.position}
  function reset(){
+   cleared=false
    gesture=buffered=null;ammo=17;reloading=0;updateMagazine(0)
    health=3;immune=shot=throwTime=elapsed=0;lastDive=-2;focus=null;active=release=charging=false
    for(const a of actors){
-     a.root.visible=true;a.root.scale.setScalar(1);a.root.rotation.set(0,0,0)
+     a.root.visible=!peaceful;a.root.scale.setScalar(1);a.root.rotation.set(0,0,0)
      a.hp=a.air?2:3;a.last=-10;a.timer=a.hit=a.phase=0;a.state='idle'
      if(!a.air)a.p.set(a.x,height(a.x,a.z),a.z)
    }
@@ -80,7 +66,7 @@ export function battle(tools){
  function update(){
    document.querySelectorAll('.heart').forEach((el,i)=>el.classList.toggle('empty',i>=health))
    const left=actors.filter(a=>a.hp>0).length
-   $('#left').textContent=left+' враг'+(['ов','','а','а','а'][left]??'ов')
+   $('#left').textContent=peaceful?'Прогулка':!left?'Бухта спасена!':left+' враг'+(['ов','','а','а','а'][left]??'ов')
  }
  function particle(m,v,life,gravity=0){effects.push({m,v,life,gravity})}
  function burst(p,n,colors,speed){
@@ -90,15 +76,15 @@ export function battle(tools){
    }
  }
  function hit(a,dmg){
-   if(a.hp<=0)return
+   if(peaceful||a.hp<=0)return
    a.hp=max(0,a.hp-dmg);a.hit=.16
    const p=center(a)
    burst(p,a.hp>0?5:19,a.air?[0x1b1933,0xe68837]:[0xbc632c,0xffce88],4)
-   if(a.hp<=0){a.root.visible=false;update();sound(312,.27,.12)}
+   if(a.hp<=0){a.root.visible=false;update();play('choppy',p,.5)}
  }
  function hurt(){
    if(immune>0)return
-   health--;immune=1.48;update();sound(119,.42,.3)
+   health--;immune=1.48;update();play('cracky',player,.53,.78)
  }
  const center=a=>a.p.clone().add(new V(0,a.air?.06:1,0))
  // Earliest intersection along the segment, including terrain and solid cover.
@@ -121,7 +107,7 @@ export function battle(tools){
  function choose(cursor,camera,forward){
    let best=Infinity,chosen=null
    for(const a of actors){
-     if(a.hp<=0)continue
+     if(peaceful||a.hp<=0)continue
      const p=center(a),q=p.clone().project(camera),d=p.distanceTo(player)
      if(!cursor.manual){
        const dir=p.clone().sub(player);dir.y=0
@@ -137,12 +123,16 @@ export function battle(tools){
  }
  function reload(){
    if(reloading>0||ammo===17)return
-   reloading=1.28;sound(660,.09,.11,true)
+   reloading=1.28
  }
  function updateMagazine(dt){
    if(reloading>0){
+     const prev=1-reloading/1.28
      reloading=max(0,reloading-dt)
-     if(!reloading){ammo=17;sound(2400,.12,.19,true)}
+     for(const [phase,id,gain] of [[.19,'action1',.37],[.59,'action2',.46],[.82,'action4',.42]]){
+       if(prev<phase&&1-reloading/1.28>=phase)play(id,player,gain,1.21)
+     }
+     if(!reloading){ammo=17}
    }
    const el=$('#ammo'),label=reloading?'Смена · '+reloading.toFixed(1):ammo+' / ∞'
    if(el.textContent!==label)el.textContent=label
@@ -155,7 +145,7 @@ export function battle(tools){
    rounds.push({m,p:start,dir,life:.75})
    const casing=box(scene,0xffc14b,...start.clone().addScaledVector(dir,-.26),.035,.035,.086)
    particle(casing,new V(dir.z*2,2.25,-dir.x*2),.53,12)
-   sound(4500,.23,.67,true);sound(212,.137,.29);shot=.196
+   play('pop',start.clone(),.76);shot=.196
    if(!--ammo)reload()
  }
  function advanceRounds(dt){
@@ -165,7 +155,7 @@ export function battle(tools){
      const f=trace(p,end)
      let range=distance*f,victim
      for(const a of actors){
-       if(!a.hp)continue
+       if(peaceful||!a.hp)continue
        const to=center(a).sub(p),t=max(0,min(range,to.dot(dir)))
        if(to.addScaledVector(dir,-t).length()<(a.air?.57:.55)){victim=a;range=t}
      }
@@ -174,7 +164,7 @@ export function battle(tools){
      b.life-=dt
      if(victim||f<1||b.life<=0){
        if(victim)hit(victim,1)
-       else if(f<1)burst(p,5,[0xffd568,0xffefb4],3)
+       else if(f<1){burst(p,5,[0xffd568,0xffefb4],3);play('cracky',p,.27,1.35)}
        m.removeFromParent();rounds.splice(i,1)
      }
    }
@@ -204,7 +194,7 @@ export function battle(tools){
    blob(m,0x679332,0,0,0,.139,.172,.139)
    tube(m,0xffdc50,0,.016,0,.143,.143,.05,9)
    box(m,0x323545,0,.162,0,.134,.088,.087)
-   bombs.push({m,...flight,age:0});throwTime=.65;sound(738,.13,.09)
+   bombs.push({m,...flight,age:0});throwTime=.65;play('sand',player,.53,1.72)
  }
  function advanceBombs(dt){
    for(let i=bombs.length-1;i>=0;i--){
@@ -219,14 +209,14 @@ export function battle(tools){
    }
  }
  function explode(p){
-   sound(1680,.95,.94,true);sound(86,.81,.62)
+   play('boom',p,.96,.96);if(p.y< -1.32)play('splash',p,.83)
    burst(p,54,[0xff5d11,0xffb314,0xffde59,0x482933],8)
    for(let i=0;i<16;i++){
      const s=.31+Math.random()*.54,smoke=i>8
      const m=blob(scene,smoke?0x56434a:0xfe6022,...p,s,s,s)
      particle(m,new V(3*cos(i*2.4),1+Math.random()*4,3*sin(i*2.4)),smoke?.7:.34)
    }
-   for(const a of actors)if(a.hp>0&&center(a).distanceTo(p)<3.75&&trace(p,center(a),true)===1)hit(a,4)
+   for(const a of actors)if(!peaceful&&a.hp>0&&center(a).distanceTo(p)<3.75&&trace(p,center(a),true)===1)hit(a,4)
  }
  function groundAI(a,i,dt,d){
    const p=a.p,dx=player.x-p.x,dz=player.z-p.z
@@ -234,7 +224,7 @@ export function battle(tools){
    if(a.state==='attack'){
      swing=a.timer>.32?1.46*min(1,(.93-a.timer)*4):max(-.47,(a.timer-.22)*11)
      if(a.timer<=.21&&!a.struck){
-       a.struck=true;sound(430,.18,.22,true)
+       a.struck=true;play('choppy',p,.52,.85)
        if(d<1.92&&trace(center(a),player.clone().add(new V(0,.8,0)))===1&&player.y-p.y<.92&&dx*sin(a.root.rotation.y)+dz*cos(a.root.rotation.y)>0)hurt()
      }
      if(a.timer<=0){a.state='idle';a.timer=.94}
@@ -247,7 +237,11 @@ export function battle(tools){
          const vx=x-p.x,vz=z-p.z,u=vx*dir.x+vz*dir.z,cross=vx*dir.z-vz*dir.x
          if(u>0&&u<r+1.05&&Math.abs(cross)<r+.42)dir.applyAxisAngle(new V(0,1,0),cross>0?-1.24:1.24)
        }
-       stride=1;a.phase+=dt*8;p.addScaledVector(dir,dt*(a.hit>0?-.56:1.49+i*.09))
+       stride=1
+       const step=Math.floor(a.phase/PI)
+       a.phase+=dt*8
+       if(Math.floor(a.phase/PI)!==step)play('sand',p,.18,.79)
+       p.addScaledVector(dir,dt*(a.hit>0?-.56:1.49+i*.09))
        for(const b of actors)if(a!==b&&b.hp>0&&!b.air){
          const diff=p.clone().sub(b.p);diff.y=0
          if(diff.length()<1.04)p.addScaledVector(diff.normalize(),dt*1.24)
@@ -270,13 +264,13 @@ export function battle(tools){
        const target=player.clone();target.y=groundY(target)+.58
        if(trace(p,target)===1){
          a.last=lastDive=elapsed;a.state='warn';a.timer=1;a.target=target;a.start=p.clone()
-         sound(1780,.43,.09)
+         play('gull',p,.44,1.3)
        }
      }
    }else if(a.state==='warn'){
      p.y=a.start.y+.45*sin(a.timer*PI)
      a.root.lookAt(a.target)
-     if(a.timer<=0){a.state='dive';a.timer=.8;sound(3300,.7,.25,true)}
+     if(a.timer<=0){a.state='dive';a.timer=.8;play('sand',p,.5,.72)}
    }else if(a.state==='dive'){
      p.lerpVectors(a.start,a.target,1-max(0,a.timer/.8)**1.5)
      if(a.timer<=0){
@@ -304,7 +298,7 @@ export function battle(tools){
    $('#hurt').style.opacity=max(0,(immune-1.08)*2.5)
    mark.visible=false
    actors.forEach((a,i)=>{
-     if(a.hp<=0)return
+     if(peaceful||a.hp<=0)return
      a.timer-=dt;a.hit-=dt
      a.root.scale.setScalar(a.hit>0?.89:1)
      if(a.air)birdAI(a,dt)
@@ -388,10 +382,19 @@ export function battle(tools){
      e.v.y-=e.gravity*dt;e.m.position.addScaledVector(e.v,dt)
      if(e.m.material!==flash.material)e.m.scale.multiplyScalar(Math.exp(-dt*2))
    }
-   if(!health||actors.every(a=>a.hp<=0))done(health>0)
+   if(!health)done()
+   else if(!peaceful&&!cleared&&actors.every(a=>a.hp<=0)){
+     cleared=true;mark.visible=false;play('action4',player,.28,1.3)
+   }
  }
  return {step,reset,heal(){health=min(3,health+1);update()},
-   mute(){enabled=!enabled;return enabled},
+   peaceful(on){
+     peaceful=on
+     for(const a of actors)a.root.visible=!on&&a.hp>0
+     mark.visible=false;focus=null;immune=1.05
+     if(on){$('#hurt').style.opacity=0;$('#ret').hidden=true}
+     update()
+   },
    reload,
    start(){if(!charging&&!release){charging=true;gesture=null}},
    drag(x,z){if(charging)gesture={x,z}},
