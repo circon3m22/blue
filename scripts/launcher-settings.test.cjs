@@ -14,17 +14,20 @@ function fixture({asset=true,saved={},reduce=false}={}){
   const mv=q('#music-volume');
   Object.assign(mv,{value:'77',defaultValue:'18',listeners:[()=>storage.set('blue:music-volume',mv.value)],
     addEventListener(_key,fn){mv.listeners.push(fn)},dispatchEvent(e){for(const fn of mv.listeners)fn(e)}});
-  let imgs=0;const music=[];
+  let imgs=0,cancels=0;const music=[];
+  const mq={matches:reduce,change:null,addEventListener(type,listener){assert.equal(type,'change');this.change=listener;}};
+  const cap={children:[{getAnimations:()=>[{cancel:()=>cancels++}]}]};
   const context=vm.createContext({
-    q,root:{classList:{toggle:(k,v)=>flags[k]=v}},G:[{},{},{wallpaper:'BG'}],
+    q,cap,root:{classList:{toggle:(k,v)=>flags[k]=v}},G:[{},{},{wallpaper:'BG'}],
     window:{BLUE_LAUNCHER_MUSIC:asset?'assets/library/music.mp3':null,BlueMusic:{setEnabled(v){music.push(v)}}},
-    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},matchMedia:()=>({matches:reduce}),Event,
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},matchMedia:query=>{assert.equal(query,'(prefers-reduced-motion: reduce)');return mq;},Event,
     setTimeout(fn){timers.set(++t,fn);return t},clearTimeout:(id)=>timers.delete(id),
     Image:class{constructor(){imgs++} async decode(){}},
   });
   vm.runInContext(readPart('const settingsDefaults=','let last,user')+readPart('let wallpaperTimer','function playedMs(')+readPart('/* настройки */','/* управление */')+'apply();',context);
   return {q,flags,storage,timers,settings:()=>JSON.parse(storage.get('bluelauncher')),music, switch:k=>switches.find(b=>b.dataset.k===k),
-    schedule:()=>vm.runInContext('scheduleWallpaper(G[i])',context), images:()=>imgs};
+    schedule:()=>vm.runInContext('scheduleWallpaper(G[i])',context), images:()=>imgs,
+    deviceMotion:matches=>{mq.matches=matches;mq.change();}, cancels:()=>cancels};
 }
 test('old preferences, wallpaper cancellation, audio and resetting only launcher settings',()=>{
 const f=fixture({saved:{anim:false,wallpaper:false,glow:false,snd:true,music:true}});
@@ -55,5 +58,65 @@ assert.equal(noFile.switch('music').disabled,true);
 assert.equal(noFile.switch('music')['aria-checked'],'false');
 assert.equal(noFile.q('#music-feedback').hidden,false);
 noFile.q('#settings-reset').onclick();
-assert.equal(noFile.settings().anim,false);
+assert.equal(noFile.settings().anim,true);
+assert.equal(noFile.flags.calm,true);
+});
+
+test('system reduced motion takes precedence without overwriting the launcher preference',()=>{
+  const f=fixture({saved:{anim:true},reduce:true});
+  assert.equal(f.flags.calm,true);
+  assert.equal(f.switch('anim')['aria-checked'],'false');
+  assert.equal(f.switch('anim').disabled,true);
+  assert.match(f.q('#setting-anim-description').textContent,/настройкой устройства/);
+  f.switch('anim').onclick();
+  assert.equal(f.settings().anim,true);
+  f.deviceMotion(false);
+  assert.equal(f.flags.calm,false);
+  assert.equal(f.switch('anim')['aria-checked'],'true');
+  assert.equal(f.switch('anim').disabled,false);
+  const old=f.cancels();
+  f.deviceMotion(true);
+  assert.equal(f.flags.calm,true);
+  assert.equal(f.cancels(),old+1);
+  assert.equal(f.settings().anim,true);
+
+  f.deviceMotion(false);
+  f.switch('anim').onclick();
+  assert.equal(f.settings().anim,false);
+  f.deviceMotion(true);
+  f.deviceMotion(false);
+  assert.equal(f.flags.calm,true);
+  assert.equal(f.settings().anim,false);
+});
+
+test('launcher CTA states and input borders meet the intended contrast; focused cover stays distinct',()=>{
+  const css = fs.readFileSync(join(__dirname,'../launcher/console.css'),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+  function channel(a) {
+    const b=a/255;
+    return b<=.04045?b/12.92:((b+.055)/1.055)**2.4;
+  }
+  function light(rgb){return rgb.map(channel).reduce((s,c,i)=>s+c*[.2126,.7152,.0722][i],0);}
+  function rgb(hex){return hex.match(/../g).map(ch=>parseInt(ch,16));}
+  function ratio(a,b){const [lo,hi]=[light(a),light(b)].sort((x,y)=>x-y);return (hi+.05)/(lo+.05);}
+  function value(selector,property){
+    const rules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const declaration=rules.find(([,selectors])=>selectors.trim().split(',').some(key=>key.trim()===selector));
+    assert.ok(declaration,'missing rule '+selector);
+    for(const entry of declaration[2].split(';')){
+      const colon=entry.indexOf(':');
+      if(entry.slice(0,colon).trim()===property)return entry.slice(colon+1).trim();
+    }
+    assert.fail('missing '+property+' for '+selector);
+  }
+  const white=[255,255,255];
+  for(const selector of ['.play','.play.update-game','.play:not(:disabled):hover','.update-game:not([hidden])+.play','.update-game:not([hidden])+.play:not(:disabled):hover']){
+    assert.ok(ratio(white,rgb(value(selector,'background').slice(1)))>=4.5,selector);
+  }
+  assert.ok(ratio(rgb(value('#welcome-auth input','border-color').slice(1)),rgb('111e35'))>=3);
+  const [r,g,b,a]=value('.bdg','background').match(/(?:\d+\.?\d*|\.\d+)/g).map(Number);
+  assert.ok(ratio(white,[r,g,b].map(c=>c*a+255*(1-a)))>=4.5);
+  assert.equal(value('.tile:focus-visible::after','inset'),'5px');
+  assert.ok(ratio(rgb(value('.tile:focus-visible::after','border').slice(-6)),rgb(value('.tile:focus-visible::after','box-shadow').slice(-6)))>=3);
+  assert.match(value('.shelf-action:focus-visible','outline'),/3px solid/);
+  assert.doesNotMatch(s,/\.tile\.on:focus-visible\{outline:none/);
 });

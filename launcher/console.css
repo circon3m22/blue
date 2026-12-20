@@ -5,3 +5,53 @@
 .drawer button:active,.one-card:active,.one-filter:active{scale:.96}
 .drawer :focus-visible,.one-panel :focus-visible{outline:2px solid #b6e4ff;outline-offset:3px}
 @media(max-width:760px){.detail[data-one] .d-info>.one-panel{transition-property:opacity;transform:none}.detail[data-one] .d-wrap{align-items:flex-start}}
+
+/* Interactive affordances should stay legible on every game backdrop. */
+.play{background:#2f66d4}
+.play.update-game{background:#3067d4}
+.play:not(:disabled):hover,.play.update-game:not(:disabled):hover{background:#285bc4;filter:none}
+.update-game:not([hidden])+.play{background:#25344e}
+.update-game:not([hidden])+.play:not(:disabled):hover{background:#31415b}
+.account-form button{background:#2f66d4}
+#account-form input,#welcome-auth input{border-color:#647ba0}
+.bdg{background:rgba(6,12,30,.7)}
+
+/* The active cover and the keyboard focus are independent states. */
+.tile:focus-visible{
+  outline:3px solid #b6e4ff;
+  outline-offset:3px;
+  box-shadow:0 0 0 3px #0a1226
+}
+.tile:focus-visible::after{
+  content:"";
+  position:absolute;
+  inset:5px;
+  z-index:3;
+  pointer-events:none;
+  border:2px solid #b6e4ff;
+  border-radius:calc(var(--radius) - 5px);
+  box-shadow:0 0 0 2px #0a1226
+}
+.shelf-action:focus-visible{
+  outline:3px solid #b6e4ff;
+  outline-offset:3px;
+  box-shadow:0 0 0 3px #0a1226
+}
+@media (forced-colors:active){
+  .tile:focus-visible,.shelf-action:focus-visible{outline-color:Highlight}
+  .tile:focus-visible::after{border-color:Highlight}
+}
+
+/* Honor the OS before the launcher script initializes and during motion changes. */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    transition-duration:.01ms!important;transition-delay:0s!important;
+    animation-duration:.01ms!important;animation-delay:0s!important;
+    scroll-behavior:auto!important
+  }
+  .tile.on:hover .cover-art,.tile:active .card{scale:1}
+  .tile:not(.on):hover .card,.tools .ib:hover,.nav:hover,.play:hover,.play:active{transform:none}
+}
+/* The launcher switch also applies the same static hover states. */
+.calm .tile.on:hover .cover-art,.calm .tile:active .card{scale:1}
+.calm .tile:not(.on):hover .card,.calm .tools .ib:hover,.calm .nav:hover,.calm .play:hover,.calm .play:active{transform:none}

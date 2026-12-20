@@ -37,6 +37,7 @@ svg.f{fill:currentColor}
 .bg::before{background:radial-gradient(ellipse at 50% 77%,#050a19ba,transparent 65%),
   linear-gradient(180deg,#050c1ce8,rgba(7,14,30,.35) 29%,transparent 50%,#060d20a6 85%,#060c1bf5)}
 .bg::after{background:#070e20;opacity:0;transition:opacity .6s}
+:root:not(.detail-open):not(.blue-gated) .bg::after{opacity:.42}
 .detail-open .bg::after,.blue-gated .bg::after{opacity:.68}
 /* шапка и кнопки */
 .top{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:22px clamp(20px,4vw,48px)}
@@ -63,11 +64,8 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
 .stage{position:relative;height:var(--w);touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .tile{position:absolute;left:50%;margin-left:calc(var(--w)*-.5);top:0;width:var(--w);aspect-ratio:1;padding:0;text-align:left;border-radius:var(--radius)}
 .stage.ready .tile{transition:transform .54s var(--ease),opacity .4s}
-.tile::before{content:"";position:absolute;inset:-6px;border:2px solid white;border-radius:calc(var(--radius) + 6px);opacity:0;transform:scale(.9);transition:opacity .25s,transform .5s var(--ease)}
+.tile::before{content:"";position:absolute;inset:-5px;border:2px solid #d5e0fa;border-radius:calc(var(--radius) + 5px);opacity:0;transform:scale(.9);transition:opacity .25s,transform .5s var(--ease)}
 .tile.on::before{opacity:1;transform:none}
-.tile.on:focus-visible{outline:none}
-.tile.on:focus-visible::before{border-width:3px}
-:root:not(.noglow) .tile.on::before{box-shadow:0 0 14px #fff5,0 6px 40px color-mix(in srgb,var(--c) 65%,transparent)}
 .cv{position:relative;isolation:isolate;overflow:hidden;border-radius:26px;padding:20px;display:flex;align-items:flex-end;background:linear-gradient(155deg,color-mix(in srgb,var(--c),#fff 14%),color-mix(in srgb,var(--c),#000 55%));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .cover-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 16%;pointer-events:none;transition:scale .7s var(--ease)}
 .cover-art[hidden]{display:none}
@@ -80,13 +78,11 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
 .d-cover.full-art{aspect-ratio:1}
 .card{--cw:var(--w);position:absolute;inset:0;border-radius:var(--radius);box-shadow:0 12px 26px #02061759;transition:transform .42s var(--ease),filter .3s}
 :root:not(.blue-gated) .card{animation:rise .65s var(--ease) backwards;animation-delay:calc(var(--i)*55ms)}
-:root:not(.calm):not(.noglow):not(.blue-gated) .tile.on .card::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(110deg,transparent 28%,#fff5 50%,transparent 72%);animation:sheen .85s var(--ease) both}
-@keyframes sheen{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
-.tile.on:hover .cover-art{scale:1.07}
+.tile.on:hover .cover-art{scale:1.035}
 :root:not(.calm) .tile.on:hover .card{transform:perspective(560px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg))}
 :root:not(.calm):not(.noglow):not(.blue-gated) .tile.on .card::after{
   content:"";display:block;position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(circle at var(--light-x) var(--light-y),#fff5,transparent 58%);opacity:0;transition:opacity .4s
+  background:radial-gradient(circle at var(--light-x) var(--light-y),#fff2,transparent 50%);opacity:0;transition:opacity .4s
 }
 :root:not(.calm):not(.noglow):not(.blue-gated) .tile.on:hover .card::after{opacity:1}
 .tile:not(.on) .card{filter:brightness(var(--brightness))}
@@ -110,6 +106,10 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
 .dots button.on::after{width:22px;background:#fff}
 .keys{position:fixed;bottom:36px;right:var(--edge);display:flex;gap:24px;color:#d4def5;font-size:13px;animation:up 1s .9s var(--ease) backwards}
 kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--surf);border:1px solid var(--line);margin-right:8px;color:var(--text)}
+.shelf-action{min-height:44px;min-width:132px;margin:12px auto 0;padding:0 24px;border-radius:12px;background:#2f66d4;color:#fff;font-size:15px;font-weight:650;line-height:1.2}
+.shelf-action:hover{background:#285bc4}
+.shelf-action:active{background:#244fa8}
+@media(min-width:761px) and (max-height:465px){.shelf-action{margin-top:8px}}
 /* страница игры */
 .detail{position:fixed;inset:0;z-index:5;display:flex;padding:96px clamp(20px,6vw,90px) 40px;overflow:auto;opacity:0;visibility:hidden;transition:opacity .5s var(--ease),visibility 0s .5s}
 .detail::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(55% 60% at 28% 48%,color-mix(in srgb,var(--c) 26%,transparent),transparent 72%)}
@@ -140,6 +140,29 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .update-game:not([hidden]) + .play{background:rgba(170,170,170,.20);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);gap:clamp(4px,1vw,10px)}
 .update-game:not([hidden]) + .play .i-play{flex:none;width:16px;height:16px}
 .play[hidden],.play:disabled:not([data-playing]) svg,.cont[hidden],.meta[hidden]{display:none}
+
+/* На телефоне основное действие видно до описания игры. BLUE ONE не меняем. */
+@media(max-width:760px), (max-height:465px) and (orientation:landscape){
+  .detail:not([data-one]){padding-top:132px;padding-bottom:24px}
+  .detail:not([data-one]) .back{top:76px}
+  .detail:not([data-one]) .d-wrap{gap:20px}
+  .detail:not([data-one]) .d-cover{--cw:120px}
+  .detail:not([data-one]) .d-info{display:flex;flex-direction:column;align-items:flex-start}
+  .detail:not([data-one]) #dGenre{order:0}
+  .detail:not([data-one]) #dName{order:1;margin:10px 0 14px}
+  .detail:not([data-one]) #game-controls{order:2;width:100%;margin-bottom:16px}
+  .detail:not([data-one]) #dDesc{order:3}
+  .detail:not([data-one]) #game-meta{order:4;max-width:100%;flex-wrap:wrap;margin:16px 0 0}
+  .detail:not([data-one]) .game-actions .play:not([hidden]){flex:1 1 0;min-width:0}
+  .detail-open .detail:not([data-one]) #game-controls{transition-delay:.32s}
+  .detail-open .detail:not([data-one]) #dDesc{transition-delay:.39s}
+  .detail-open .detail:not([data-one]) #game-meta{transition-delay:.46s}
+}
+@media(min-width:520px) and (max-height:465px) and (orientation:landscape){
+  .detail:not([data-one]){padding-top:128px}
+  .detail:not([data-one]) .back{top:72px}
+  .detail:not([data-one]) .d-wrap{flex-direction:row;align-items:flex-start;gap:24px}
+}
 
 /* боковая панель: настройки и аккаунт */
 .scrim{position:fixed;inset:0;z-index:21;background:rgba(4,8,20,.38);opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
@@ -422,6 +445,26 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .welcome-tile{width:clamp(42px,8vw,82px)}
   .welcome-tile:nth-child(2){width:clamp(52px,10vw,101px)}
 }
+/* Login and account check share a single aligned stack. The signed-in tour keeps its own layout. */
+.welcome-shell:not([data-phase=tour]){
+  display:grid;align-content:safe center;justify-items:center;row-gap:clamp(22px,3.8vh,34px);
+  padding-block:max(24px,env(safe-area-inset-top)) max(36px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse 48rem 33rem at 50% 42%,#16294a,transparent 100%),#0a1226;
+}
+.welcome-shell:not([data-phase=tour]) .welcome-layout{display:contents}
+.welcome-shell:not([data-phase=tour]) :is(.welcome-header,.welcome-copy){width:min(100%,416px);max-width:100%;margin:0;text-align:left}
+.welcome-shell:not([data-phase=tour]) .welcome-header{min-height:0}
+.welcome-shell:not([data-phase=tour]) .welcome-brand{gap:9px}
+.welcome-shell:not([data-phase=tour]) #welcome-title{font-size:clamp(26px,7vw,42px);text-wrap:initial}
+.welcome-shell:not([data-phase=tour]) #welcome-description{max-width:34ch;margin:9px 0 0;font-size:clamp(15px,2.4vw,16px);text-wrap:pretty}
+.welcome-shell:not([data-phase=tour]) #welcome-auth{max-width:none;margin:23px 0 0}
+.welcome-shell:not([data-phase=tour]) #welcome-loading{text-align:left}
+@media(max-height:500px) and (orientation:landscape){
+  .welcome-shell:not([data-phase=tour]){row-gap:13px;padding-block:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-bottom))}
+  .welcome-shell:not([data-phase=tour]) #welcome-title{font-size:26px}
+  .welcome-shell:not([data-phase=tour]) #welcome-description{max-width:none;margin-top:5px;font-size:14px}
+  .welcome-shell:not([data-phase=tour]) #welcome-auth{margin-top:13px}
+}
 .calm #blue-welcome *{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){
   #blue-welcome *{animation:none!important;transition:none!important}
@@ -458,6 +501,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <h1 id="nm"></h1>
       <p id="tag"></p>
     </div>
+    <button class="shelf-action" id="shelfAction" type="button" aria-labelledby="shelfLabel nm" aria-controls="detail"><span id="shelfLabel">Открыть</span></button>
     <p id="library-stats" class="library-stats"></p>
     <div class="dots" id="dots"></div>
   </div>
@@ -529,8 +573,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   <div class="panel" id="p-set"><nav class="system-nav" aria-label="Разделы настроек"><button class="system-link" aria-pressed="true" data-tab="audio">Звук</button><button class="system-link" aria-pressed="false" data-tab="display">Экран</button><button class="system-link" aria-pressed="false" data-tab="library">Библиотека</button></nav><div class="setting-pages">
     <section class="settings-group" hidden aria-labelledby="settings-display">
       <h4 id="settings-display">Внешний вид</h4>
-      <button class="settings-switch" type="button" role="switch" data-k="anim" aria-checked="false" aria-labelledby="setting-anim">
-        <span><strong id="setting-anim">Анимации</strong><small>Движение обложек и переходы между экранами</small></span><i class="settings-toggle" aria-hidden="true"></i>
+      <button class="settings-switch" type="button" role="switch" data-k="anim" aria-checked="false" aria-labelledby="setting-anim" aria-describedby="setting-anim-description">
+        <span><strong id="setting-anim">Анимации</strong><small id="setting-anim-description">Движение обложек и переходы между экранами</small></span><i class="settings-toggle" aria-hidden="true"></i>
       </button>
       <button class="settings-switch" type="button" role="switch" data-k="wallpaper" aria-checked="true" aria-labelledby="setting-wallpaper">
         <strong id="setting-wallpaper">Фоны игр</strong><i class="settings-toggle" aria-hidden="true"></i>
@@ -609,8 +653,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       </div>
       <div class="welcome-copy">
         <div id="welcome-text">
-          <h1 id="welcome-title" tabindex="-1">Добро пожаловать</h1>
-          <p id="welcome-description">Войди в BLUE, чтобы открыть библиотеку игр.</p>
+          <h1 id="welcome-title" tabindex="-1">Вход в BLUE</h1>
+          <p id="welcome-description">Войди в свой аккаунт, чтобы открыть библиотеку игр.</p>
         </div>
         <div id="welcome-auth"><p id="welcome-loading" role="status">Проверяем аккаунт…</p></div>
         <div id="welcome-actions" hidden>
@@ -644,7 +688,8 @@ const G=[
 const builds=window.BLUE_GAME_BUILDS??{};
 const q=s=>document.querySelector(s),root=document.documentElement;
 const bg=q('#bg'),stage=q('#stage'),main=q('#main'),cap=q('#cap'),dots=q('#dots'),prev=q('#prev'),next=q('#next'),play=q('#play'),lbl=q('#lbl'),detail=q('#detail');
-const settingsDefaults=()=>({anim:!matchMedia('(prefers-reduced-motion:reduce)').matches,wallpaper:true,glow:true,snd:true,music:true,rollover:true,transitions:true,hints:true,stats:true,resume:true});
+const settingsDefaults=()=>({anim:true,wallpaper:true,glow:true,snd:true,music:true,rollover:true,transitions:true,hints:true,stats:true,resume:true});
+const systemReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let i=2,calm=false,S=settingsDefaults();
 try{
   const saved=JSON.parse(localStorage.getItem('bluelauncher')||'{}');
@@ -684,8 +729,8 @@ function layout(){
     const o=j-i,a=Math.abs(o);
     const x=o*step+Math.sign(o)*extra/2;
     t.style.transform=`translateX(${x}px) scale(${o?k:1})`;
-    t.style.opacity=[1,.94,.84,.58][a]??.3;
-    t.style.setProperty("--brightness",[1,.8,.65][a]??.55);
+    t.style.opacity=[1,.98,.92,.78][a]??.68;
+    t.style.setProperty("--brightness",[1,.92,.86][a]??.79);
     t.style.zIndex=9-a;
     t.classList.toggle('on',!o);
     t.tabIndex=o?-1:0;
@@ -739,8 +784,9 @@ function playedLabel(ms){
 }
 function renderPlaytime(){
   const game=G[i],version=builds[game.id]?.version;
-  q('#mTime').textContent=user?playedLabel(playedMs(game.id)):'—';
-  q('#library-stats').textContent=game.app?'':[version?'v'+version:null,user?'Наиграно: '+playedLabel(playedMs(game.id)):null].filter(Boolean).join(' · ');
+  const ms=user?playedMs(game.id):0;
+  q('#mTime').textContent=user?playedLabel(ms):'—';
+  q('#library-stats').textContent=game.app?'':[version?'v'+version:null,ms>0?'Наиграно: '+playedLabel(ms):null].filter(Boolean).join(' · ');
   renderProfileLibrary();
 }
 function profileOpenGame(index){
@@ -1225,15 +1271,33 @@ fxVolume.oninput=()=>{
   window.BlueSounds?.play('slide',0,.82+Number(fxVolume.value)/190);
 };
 function renderMusicVolume(){q('#music-volume-value').textContent=musicVolume.value+'%'}
+function applyMotion(){
+  const systemCalm=systemReducedMotion.matches, nextCalm=systemCalm||!S.anim;
+  if(nextCalm&&!calm){
+    for(const child of cap.children)for(const animation of child.getAnimations())animation.cancel();
+  }
+  calm=nextCalm;
+  root.classList.toggle('calm',calm);
+  const control=settingsSwitches.find(button=>button.dataset.k==='anim');
+  control.disabled=systemCalm;
+  control.setAttribute('aria-checked',String(!calm));
+  q('#setting-anim-description').textContent=systemCalm
+    ?'Движение сокращено настройкой устройства'
+    :'Движение обложек и переходы между экранами';
+}
+if(systemReducedMotion.addEventListener)systemReducedMotion.addEventListener('change',applyMotion);
+else systemReducedMotion.addListener?.(applyMotion);
 function apply(){
   renderFx();
   root.classList.toggle('no-hints',!S.hints);
   root.classList.toggle('no-stats',!S.stats);
   root.classList.toggle('no-resume',!S.resume);
-  calm=!S.anim;root.classList.toggle('calm',calm);root.classList.toggle('noglow',!S.glow);
+  applyMotion();
+  root.classList.toggle('noglow',!S.glow);
   const musicEnabled=S.music&&musicAvailable;
   for(const button of settingsSwitches){
     const key=button.dataset.k;
+    if(key==='anim')continue;
     button.disabled=key==='music'&&!musicAvailable;
     button.setAttribute('aria-checked',String(key==='music'?musicEnabled:S[key]));
   }
@@ -1270,6 +1334,7 @@ q('#settings-reset').onclick=()=>{
 
 /* управление */
 prev.onclick=()=>go(i-1);next.onclick=()=>go(i+1);
+q('#shelfAction').onclick=e=>openDetail({transferFocus:e.detail===0});
 dots.onclick=e=>{const k=[...dots.children].indexOf(e.target);if(k>-1)go(k)};
 addEventListener('keydown',e=>{
   if(root.classList.contains('blue-gated'))return;
@@ -1535,17 +1600,17 @@ function startWelcome(){
 }
 function syncWelcome(){
   if(!authReady||!user){
-    const wasLogin=welcomePhase==='login';
+    const firstOpen=!welcomeDialog.open;
     welcomeOwner=null;welcomeStep=0;welcomePhase=authReady?'login':'loading';
     welcomeShell.dataset.phase=welcomePhase;
     openWelcomeGate();moveWelcomeFields(true);
     welcomeAuth.hidden=false;q('#welcome-actions').hidden=true;q('#welcome-steps').hidden=true;q('#welcome-skip').hidden=true;
     q('#welcome-loading').hidden=authReady;
     if(welcomeShell.dataset.art!=='login'){
-      welcomeText('Добро пожаловать','Войди в BLUE, чтобы открыть библиотеку игр.');
+      welcomeText('Вход в BLUE','Войди в свой аккаунт, чтобы открыть библиотеку игр.');
       welcomeArtwork('login');
     }
-    if(authReady&&!wasLogin)q('#login').focus({preventScroll:true});
+    if(firstOpen)q('#welcome-title').focus({preventScroll:true});
     return;
   }
   if(welcomePhase==='tour'&&welcomeOwner===user.id)return;
@@ -1667,7 +1732,6 @@ q('#sign-out').onclick=async()=>{
     const {error}=await BluePlatform.auth.signOut({scope:'local'});
     if(error)throw error;
     showSession(null);
-    q('#login').focus();
   }catch{feedback.textContent='Не удалось выйти. Попробуйте снова.'}
   finally{button.disabled=false}
 };
