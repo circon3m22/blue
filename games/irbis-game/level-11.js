@@ -73,7 +73,7 @@
       <rect x="776" y="112" width="50" height="112" rx="16"/>
     </g>`);
   add("exit",1152,64,64,98,'<image href="assets/c3251213630272b5a4f8.png" width="64" height="98"/>',
-    {hit:"rect",click:original("2").click,title:"Кристалл — пройти уровень"});
+    {hit:"rect",click:original("2").click,routeCrystal:true,title:"Кристалл — пройти уровень"});
   shapes.push(original("3"));
   board.shapes=shapes;
   board.effects=effects;

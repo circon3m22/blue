@@ -16,7 +16,7 @@
   }
   const entries={base:levelEntries(editions.base)};
   if(editions.lite)entries.lite=levelEntries(editions.lite);
-  const HARD_ENTRANCE=5,HARD_LEVEL_11=26;
+  const HARD_ENTRANCE=5;
   // The PowerPoint has alternate boards and a multi-screen level 25.
   const alternateBoards={base:[[63,1],[65,4]],lite:[[44,1],[46,4]]};
   function classicCourse(name){
@@ -39,6 +39,14 @@
   const viewport=document.getElementById("viewport");
   const soundButton=document.getElementById("sound");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+  const touchDevice=Boolean(navigator.userAgentData?.mobile || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+    navigator.maxTouchPoints && matchMedia("(hover: none) and (pointer: coarse)").matches);
+  const portrait=matchMedia("(orientation: portrait)");
+  const turnPhone=document.getElementById("turn-phone");
+  const gameSurface=document.getElementById("game");
+  const trail=window.createIrbisTouchCourse();
+  const anchorCache=new WeakMap();
+  let rotatedAway=false,ctrlScope=null,suppressTouchClick=false,transferringTrail=false;
   let scene, seq=0, serial=0, cursor=null, armed=false, lastHover=null, blockedUntil=0, framePending=false;
   let refractionFramePending=false;
   const musicAudio=new Audio();
@@ -48,7 +56,7 @@
   const heldControlKeys=new Set();
   let protectedCursor=false,controlDown=false,attempt;
   let hardRun=false;
-  let hardWon=false,hardElevenTouchRelease=null;
+  let hardWon=false;
   const shell=window.createIrbisShell(profile,{
     choose:switchMode,play:playSelected,resume:()=>openLevel(profile.unlocked()),
     openLevel,achievements:()=>exitGame("?game=blue-one"),home:()=>openHome(),retry:startHard,settingsChanged:refreshSettings,
@@ -345,7 +353,11 @@
       render(frame,elapsed);
       if(elapsed>=frame.activeUntil)current.dynamic.delete(frame);
     }
-    if(current.data.hasHover && armed && cursor && now>=blockedUntil)checkHover(cursor.x,cursor.y);
+    if(!rotatedAway && current.data.hasHover && armed && cursor && now>=blockedUntil){
+      if(routeBoard(current)){
+        if(trail.current() || ctrlActive())routeProbe(cursor.x,cursor.y,false);
+      }else checkHover(cursor.x,cursor.y);
+    }
     if(scene===current && (current.dynamic.size || armed && cursor && now<blockedUntil))queueFrame();
   }
   function drawRefraction() {
@@ -384,7 +396,9 @@
   function resetControl() {
     heldControlKeys.clear();
     controlDown=false;
-    hardElevenTouchRelease=null;
+    ctrlScope=null;
+    suppressTouchClick=false;
+    trail.reset();
     clearPointer();
     protect(false);
   }
@@ -425,7 +439,15 @@
     if(!Number.isInteger(next)||next<1||next>slides.length)return end();
     const data=slides[next-1];
     if(data.modeMenu)return mode==="hard"?(hardRun?defeat():end()):openLevels();
+    const previousLevel=boardLevel(seq), nextLevel=boardLevel(next);
+    const continueTrail=Boolean(transferringTrail && trail.current() && previousLevel && previousLevel===nextLevel && data.hasHover);
+    const previousAttempt=attempt;
     recordTransition(next);
+    if(attempt!==previousAttempt || previousLevel!==nextLevel || !nextLevel){
+      ctrlScope=null;
+      controlDown=false;
+      protect(false);
+    }
     if(mode==="hard" && next===4)hardRun=true;
     if(mode==="hard" && hardRun && next===71){
       profile.recordHardWin();
@@ -445,13 +467,16 @@
     const current={data,type,stage,artwork,serial,started:performance.now(),timers:[],items:new Map(),dynamic:new Set(),
       triggered:new Map(),modelTargets:new Set(data.effects.filter(e=>e.attr.startsWith("3d.")).map(e=>e.id))};
     scene=current;
+    trail.nextScene(current,continueTrail);
+    if(!continueTrail)clearPointer();
     svg("image",{href:type?.bg??data.bg,width,height,class:"visual"},artwork);
     for(const item of data.shapes)mount(item,artwork,current);
     schedule(data.effects,current,0);
     for(const frame of current.dynamic)render(frame,0);
-    armed=false;
+    armed=continueTrail;
     lastHover=null;
     blockedUntil=performance.now()+transitions(old,current);
+    if(routeBoard(current))mountStart(current,continueTrail);
     if(attempt && boardLevel(next)){
       if(attempt.started===null)attempt.started=blockedUntil;
       attempt.motionPoint=attempt.ux=attempt.uy=undefined;
@@ -596,10 +621,6 @@
     if(mode==="hard")return Math.min(15,Math.max(5,typical*2+bonus));
     return Math.max(1,Math.min(4,typical));
   }
-  function noteControl(){
-    controlDown=true;
-    if(attempt)attempt.usedCtrl=true;
-  }
   function act(link,item,fromHover=false) {
     if(!link)return false;
     const {dest,sound,stopSound}=link;
@@ -663,118 +684,319 @@
     lastHover=item.id;
     return act(item.hover,item,true);
   }
-  function sweepHover(start,end,box) {
+  function sweepHover(start,end,box,visit=checkHover) {
     const dx=end.x-start.x,dy=end.y-start.y;
     let from=0,to=1;
     for(const [origin,delta,min,max] of [[start.x,dx,box.left,box.right],[start.y,dy,box.top,box.bottom]]){
       if(!delta){
-        if(origin<min || origin>max)return;
+        if(origin<min || origin>max)return false;
         continue;
       }
       const enter=(min-origin)/delta,leave=(max-origin)/delta;
       from=Math.max(from,Math.min(enter,leave));
       to=Math.min(to,Math.max(enter,leave));
     }
-    if(from>to)return;
+    if(from>to)return false;
     const stepSize=Math.min(1,box.width/width);
-    if(stepSize<=0)return;
+    if(stepSize<=0)return false;
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)*(to-from)/stepSize));
     for(let i=from>0?0:1;i<=steps;i++){
       const t=from+(to-from)*i/steps;
-      if(checkHover(start.x+dx*t,start.y+dy*t))break;
+      if(visit(start.x+dx*t,start.y+dy*t))return true;
     }
+    return false;
   }
-  function move(event) {
-    if(secondaryTouch(event) || event.pointerType==="touch" && !event.buttons)return;
-    if(event.ctrlKey)noteControl();
-    else if(event.pointerType==="mouse")controlDown=heldControlKeys.size>0;
-    const point={x:event.clientX,y:event.clientY};
-    if(!scene) {cursor=point;return;}
-    const box=viewport.getBoundingClientRect();
-    const last=reprojectCursor(cursor,box);
-    cursor={...point,box};
-    if(event.pointerType==="mouse" && event.ctrlKey!==protectedCursor)protect(event.ctrlKey);
-    queueRefraction();
-    if(last&&last.x===point.x&&last.y===point.y)return;
-    if(!scene.data.hasHover)return;
-    armed=true;
-    if(performance.now()<blockedUntil){
-      queueFrame();
+  function routeBoard(current=scene){return Boolean(current?.data.hasHover && boardLevel(seq));}
+  function ctrlActive(){return !touchDevice && !!attempt && ctrlScope===attempt && heldControlKeys.size>0;}
+  function secondaryTouch(e){return e.pointerType==="touch" && !e.isPrimary;}
+  function worldPoint(x,y,current=scene){
+    const matrix=current?.stage.getScreenCTM();
+    if(!matrix)return null;
+    const p=new DOMPoint(x,y).matrixTransform(matrix.inverse());
+    return Number.isFinite(p.x)&&Number.isFinite(p.y)?p:null;
+  }
+  function advanceLink(link) {
+    if(!link)return false;
+    const to=trail.destination(link,seq,finales[mode].credits), now=boardLevel(seq);
+    if(to===null || to===seq || slides[to-1]?.modeMenu || !slides[to-1])return false;
+    const later=boardLevel(to)??courses[mode].entrances.get(to);
+    if(later>now)return true;
+    if(later!==undefined)return later===now && to>seq && boardLevel(to)===now;
+    return to>seq && (to===finales[mode].credits || to<finales[mode].first);
+  }
+  function goalLink(item,kind="click"){
+    const g=item?.geom;
+    if(!item||g&&g.w>=width*.84&&g.h>=height*.84 || !advanceLink(item[kind]))return false;
+    const next=trail.destination(item[kind],seq,finales[mode].credits);
+    const later=boardLevel(next)??courses[mode].entrances.get(next);
+    // PPT export also contains old menu, retry and debug rectangles that
+    // jump ahead. Only an actual crystal can complete a playable level.
+    const finishes=next===finales[mode].credits || later>boardLevel(seq);
+    return !finishes || Boolean(item.model||item.routeCrystal);
+  }
+  function safeWorld(p,current=scene,margin=9){
+    const matrix=current?.stage.getScreenCTM();
+    if(!matrix)return false;
+    return [[0,0],[margin,0],[-margin,0],[0,margin],[0,-margin]].every(([dx,dy])=>{
+      const q=new DOMPoint(p.x+dx,p.y+dy).matrixTransform(matrix);
+      const h=matching(q.x,q.y,"hover"),c=matching(q.x,q.y,"click");
+      return !h && !goalLink(c);
+    });
+  }
+  function mountStart(current,continuing=false){
+    let table=anchorCache.get(slides);
+    if(!table){
+      table=trail.sourceMap(slides,finales[mode].credits,boardLevel,courses[mode].entrances,{width,height});
+      anchorCache.set(slides,table);
+    }
+    const previous=trail.current()?.point;
+    const local=continuing && previous?worldPoint(previous.x,previous.y,current):null;
+    // These boards have different original handoff art in each edition.
+    // BASE 11's button was moved inside the maze in 3.1.7; the classic
+    // LITE entrance's lower corner sits next to its moving exit at 27 s,
+    // so use the established incoming route from LITE 10 instead.
+    const authored=mode==="base"&&seq===34?{x:69,y:651}:mode==="lite"&&seq===24?{x:98,y:492}:null;
+    const anchors=[...(local?[local]:[]),...(authored?[authored]:[]),...(table.get(seq)||[])];
+    // Legal alternate rooms without their own intro may have an off-stage
+    // entry. Use the same authored entry anchor as their parent level.
+    if(!anchors.length)for(const [id,n] of courses[mode].boards)if(n===boardLevel(seq)&&table.get(id))anchors.push(...table.get(id));
+    if(!anchors.length)anchors.push({x:53,y:666});
+    current.anchors=anchors;
+    current.start=trail.nearby(anchors,{width,height},p=>safeWorld(p,current,9)) ??
+      trail.nearby(anchors,{width,height},p=>safeWorld(p,current,2));
+    current.marker=svg("g",{class:"touch-start-crystal","aria-hidden":"true","data-start-marker":""},current.stage);
+    svg("circle",{r:24,fill:"#061f19",stroke:"#b3ffdb","stroke-width":3},current.marker);
+    svg("path",{d:"M0 -15 12 0 0 15 -12 0Z",fill:"#a0ffd4",stroke:"#e7fff3","stroke-width":1.5},current.marker);
+    const label=svg("text",{y:-31},current.marker);label.textContent="СТАРТ";
+    styleStart(current);
+  }
+  function styleStart(current=scene){
+    if(!current?.marker)return;
+    const p=current.start;
+    const idle=!trail.current()&&!ctrlActive();
+    current.marker.style.display=p&&idle?"":"none";
+    if(!p)return;
+    current.marker.setAttribute("transform",`translate(${p.x} ${p.y})`);
+    current.marker.setAttribute("data-start-x",String(p.x));
+    current.marker.setAttribute("data-start-y",String(p.y));
+    current.marker.querySelector("text").setAttribute("y",p.y<53?"44":"-31");
+  }
+  function nearStart(x,y){
+    if(!scene?.start && scene?.anchors){
+      scene.start=trail.nearby(scene.anchors,{width,height},p=>safeWorld(p,scene,2));
+      styleStart();
+    }
+    const at=worldPoint(x,y),p=scene?.start;
+    return p&&at&&Math.hypot(at.x-p.x,at.y-p.y)<=26&&!matching(x,y,"hover")&&!goalLink(matching(x,y,"click"));
+  }
+  function finish(item,fromHover=false){
+    transferringTrail=true;
+    try{return act(fromHover?item.hover:item.click,item,fromHover);}
+    finally{transferringTrail=false;}
+  }
+  function routeProbe(x,y,moving){
+    const run=trail.current(), item=matching(x,y,"hover"), click=matching(x,y,"click");
+    if(!run&&!ctrlActive())return false;
+    if(run&&moving){
+      const p=worldPoint(x,y),start=run.origin;
+      if(p&&start&&Math.hypot(p.x-start.x,p.y-start.y)>28)run.moved=true;
+    }
+    // A few original crystals have a hover trap on the same shape. A real
+    // swept approach may use that crystal, but a separate front-most wall wins.
+    const goal=goalLink(click) && (!item || item===click);
+    if(moving&&run?.moved&&goal&&run.id!=="mouse"){
+      run.point={x,y};
+      return finish(click);
+    }
+    if(item&&advanceLink(item.hover)){
+      if(goalLink(item,"hover")&&moving&&(run?.moved||ctrlActive())){
+        if(run)run.point={x,y};
+        return finish(item,true);
+      }
+      return false;
+    }
+    if(goal&&item===click&&(run?.moved||ctrlActive()))return false;
+    return checkHover(x,y);
+  }
+  function startRoute(id,x,y){
+    if(!nearStart(x,y)||performance.now()<blockedUntil||!trail.start(id,scene,{x,y}))return false;
+    Object.assign(trail.current(),{origin:worldPoint(x,y),firstScreen:seq});
+    cursor={x,y};armed=true;
+    lastHover=null;
+    styleStart();queueFrame();
+    return true;
+  }
+  function abandonRoute(lose=false){
+    const board=routeBoard();
+    const active=trail.current();
+    if(active)trail.reset();
+    clearPointer();
+    if(lose && board && active?.id==="mouse" && !ctrlActive()){
+      if(mode==="hard"&&hardRun){defeat();return;}
+      const level=boardLevel(seq);
+      for(const [entrance,n] of courses[mode].entrances)if(n===level){show(entrance);return;}
+      openLevels();
       return;
     }
-    trackMovement(last,point,box.width/width);
-    if(last && (mode==="hard" || !profile.settings().proclick))sweepHover(last,point,box);
-    else checkHover(point.x,point.y);
+    if(board&&active?.firstScreen&&seq!==active.firstScreen&&boardLevel(seq)===boardLevel(active.firstScreen)){
+      show(active.firstScreen);
+      return;
+    }
+    styleStart();
   }
-  function secondaryTouch(event) {
-    // One finger owns the maze cursor. Never sweep a line between two fingers.
-    return event.pointerType==="touch" && !event.isPrimary;
+  function syncPhone(){
+    const blocked=touchDevice&&portrait.matches;
+    if(blocked!==rotatedAway){
+      rotatedAway=blocked;
+      if(blocked){
+        abandonRoute(false);
+        suppressTouchClick=true;
+      }
+    }
+    turnPhone.hidden=!blocked;
+    gameSurface.inert=blocked;
   }
-  function reprojectCursor(point,box) {
-    const from=point?.box;
-    if(!from || !from.width || !from.height || !box.width || !box.height ||
-       from.left===box.left && from.top===box.top && from.width===box.width && from.height===box.height)return point;
-    // Keep the last board-relative position when orientation changes. HARD
-    // must still sweep from it, even on the first move in the new viewport.
-    return {x:box.left+(point.x-from.left)*box.width/from.width,
-      y:box.top+(point.y-from.top)*box.height/from.height,box};
+  function move(event) {
+    if(rotatedAway||secondaryTouch(event))return;
+    if(!scene)return;
+    const point={x:event.clientX,y:event.clientY};
+    if(!routeBoard()){
+      if(event.pointerType==="touch"&&!event.buttons)return;
+      cursor=point;
+      if(scene.data.hasHover&&performance.now()>=blockedUntil){
+        armed=true;checkHover(point.x,point.y);
+      }
+      return;
+    }
+    if(touchDevice && event.pointerType!=="touch")return;
+    const id=event.pointerType==="touch"?event.pointerId:"mouse";
+    if(id!=="mouse" && (!event.buttons || !trail.owns(id)))return;
+    if(id==="mouse"&&!trail.current()&&!ctrlActive()){
+      startRoute(id,point.x,point.y);
+      return;
+    }
+    if(performance.now()<blockedUntil)return;
+    if(id==="mouse"&&ctrlActive()){
+      cursor=point;armed=true;
+      routeProbe(point.x,point.y,true);
+      queueRefraction();
+      return;
+    }
+    const run=trail.current();
+    if(!run || run.id!==id)return;
+    const current=scene,box=viewport.getBoundingClientRect();
+    const points=event.getCoalescedEvents?.()||[];
+    const samples=points.length?Array.from(points,e=>({x:e.clientX,y:e.clientY})):[];
+    const last=samples.at(-1);
+    if(!last||last.x!==point.x||last.y!==point.y)samples.push(point);
+    for(const next of samples){
+      const prev=run.point;
+      if(prev.x===next.x&&prev.y===next.y)continue;
+      cursor=next;
+      armed=true;
+      trackMovement(prev,next,box.width/width);
+      sweepHover(prev,next,box,(x,y)=>routeProbe(x,y,true));
+      if(scene!==current || trail.current()!==run)return;
+      run.point=next;
+      const world=worldPoint(next.x,next.y,scene);
+      if(!world||world.x<0||world.y<0||world.x>width||world.y>height){
+        abandonRoute(id==="mouse");
+        return;
+      }
+    }
+    queueRefraction();
   }
   window.addEventListener("pointermove",move,{passive:true});
-  window.addEventListener("pointerout",event=>{if(!secondaryTouch(event) && !event.relatedTarget)clearPointer();});
+  window.addEventListener("pointerout",event=>{
+    if(!event.relatedTarget&&!secondaryTouch(event)&&event.pointerType!=="touch")abandonRoute(true);
+  });
   window.addEventListener("pointerup",event=>{
-    if(event.pointerType!=="touch" || !event.isPrimary)return;
-    hardElevenTouchRelease=scene && mode==="hard" && hardRun && seq===HARD_LEVEL_11
-      ?{scene,x:event.clientX,y:event.clientY,time:performance.now()}:null;
-    clearPointer();
+    if(event.pointerType!=="touch"||!event.isPrimary)return;
+    const owned=trail.owns(event.pointerId)||trail.locked()===event.pointerId;
+    if(trail.owns(event.pointerId))abandonRoute(false);
+    trail.end(event.pointerId);
+    if(owned){
+      suppressTouchClick=true;
+      clearPointer();
+      styleStart();
+    }
   });
   window.addEventListener("pointercancel",event=>{
     if(secondaryTouch(event))return;
-    hardElevenTouchRelease=null;
-    clearPointer();
+    if(event.pointerType==="touch"){
+      if(trail.owns(event.pointerId))abandonRoute(false);
+      trail.end(event.pointerId);
+      suppressTouchClick=true;
+    }else abandonRoute(true);
   });
   window.addEventListener("resize",()=>{
-    if(!scene || !cursor)return;
-    cursor=reprojectCursor(cursor,viewport.getBoundingClientRect());
+    if(touchDevice)abandonRoute(false);
+    syncPhone();
     drawRefraction();
   });
-  window.addEventListener("blur",resetControl);
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)resetControl();});
+  portrait.addEventListener("change",syncPhone);
+  const lostFocus=()=>{abandonRoute(!touchDevice);resetControl();};
+  window.addEventListener("blur",lostFocus);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)lostFocus();});
   viewport.addEventListener("pointerdown",event=>{
-    if(secondaryTouch(event))return;
-    hardElevenTouchRelease=null;
-    if(event.ctrlKey)noteControl();
-    cursor={x:event.clientX,y:event.clientY,box:viewport.getBoundingClientRect()};
-    if(event.pointerType==="touch" && scene?.data.hasHover){
-      armed=true;
-      queueFrame();
+    if(rotatedAway||secondaryTouch(event))return;
+    if(event.pointerType==="touch"){
+      // A fresh primary contact after a physical release starts a new route;
+      // the completion contact cannot flow into the following level.
+      if(trail.locked()!==null)trail.releaseLock();
+      suppressTouchClick=false;
+    }else if(!touchDevice)suppressTouchClick=false;
+    if(routeBoard()){
+      if(touchDevice && event.pointerType!=="touch")return;
+      if(event.pointerType==="touch"){
+        if(startRoute(event.pointerId,event.clientX,event.clientY)){
+          try{viewport.setPointerCapture(event.pointerId);}catch{}
+        }
+      }else startRoute("mouse",event.clientX,event.clientY);
+      return;
     }
+    cursor={x:event.clientX,y:event.clientY};
     drawRefraction();
   });
   viewport.addEventListener("click",event=>{
-    const release=hardElevenTouchRelease;
-    hardElevenTouchRelease=null;
-    if(!scene)return;
-    if(event.ctrlKey)noteControl();
-    cursor={x:event.clientX,y:event.clientY,box:viewport.getBoundingClientRect()};
+    if(rotatedAway||!scene)return;
+    if(suppressTouchClick){
+      suppressTouchClick=false;
+      return;
+    }
     if(musicBlocked && !muted)playMusic();
     const item=matching(event.clientX,event.clientY,"click");
+    if(routeBoard()){
+      if(!item)return;
+      if(goalLink(item)){
+        if(!touchDevice && (ctrlActive() || trail.current()?.id==="mouse" && trail.current().moved &&
+           Math.hypot(event.clientX-trail.current().point.x,event.clientY-trail.current().point.y)<=3))finish(item);
+        return;
+      }
+      // Preserve explicit animated puzzle controls, not the decorative
+      // full-board compatibility click that used to end mobile runs.
+      if(item.trigger)trigger(item.id);
+      if(!touchDevice&&!item.trigger&&item.click && item.click.dest!=="media"&&!advanceLink(item.click))act(item.click,item);
+      return;
+    }
+    cursor={x:event.clientX,y:event.clientY};
     if(item){
-      // A short touch gesture may emit a click on the legacy full-board
-      // restart layer. WebKit can label that click as mouse, so also match
-      // the immediately preceding primary touch release on this same board.
-      if(mode==="hard" && hardRun && seq===HARD_LEVEL_11 && item.id==="4" && item.click?.dest===1 &&
-         (event.pointerType==="touch" || event.sourceCapabilities?.firesTouchEvents ||
-          release && release.scene===scene && performance.now()-release.time<=350 &&
-          Math.hypot(event.clientX-release.x,event.clientY-release.y)<=4))return;
       const anim=trigger(item.id);
       if(!act(item.click,item) && !anim && scene?.data.advance)show(seq+1);
     }else if(!trigger("stage") && scene?.data.advance)show(seq+1);
   });
   document.addEventListener("keydown",event=>{
-    if(event.key==="Control" || event.ctrlKey)noteControl();
-    if(event.key==="Control"){
+    if(rotatedAway)return;
+    if(event.key==="Control"&&!touchDevice){
+      const fresh=heldControlKeys.size===0&&!event.repeat;
       heldControlKeys.add(event.code);
-      protect(true);
+      if(fresh&&routeBoard()&&attempt){
+        ctrlScope=attempt;
+        controlDown=true;
+        attempt.usedCtrl=true;
+        protect(true);
+        styleStart();
+      }
     }
     if(event.code==="KeyM" && !event.repeat){
       muted=!muted;
@@ -790,15 +1012,21 @@
         event.preventDefault();
         if(musicBlocked && !muted)playMusic();
         trigger(node.id);
-        act(node.click,node);
+        if(!routeBoard() || ctrlActive())act(node.click,node);
       }
     }
   });
   document.addEventListener("keyup",event=>{
     if(event.key!=="Control")return;
     heldControlKeys.delete(event.code);
-    controlDown=heldControlKeys.size>0 || event.ctrlKey;
-    protect(controlDown);
+    if(!heldControlKeys.size){
+      const wasBypassed=ctrlScope!==null;
+      ctrlScope=null;
+      controlDown=false;
+      protect(false);
+      if(wasBypassed)abandonRoute(false);
+      else styleStart();
+    }
   });
   function switchMode(next){
     if(shell.page()!=="home" || next!=="base" && !Object.hasOwn(editionSources,next))return;
@@ -826,6 +1054,7 @@
     shell.update();
   });
   window.addEventListener("pageshow",()=>syncSavedSettings());
+  syncPhone();
   shell.setMode(mode);
   if(Object.hasOwn(editionSources,legacyMode))switchMode(legacyMode);
   else openHome(false);

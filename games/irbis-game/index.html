@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Ирбис Игра 3.1.8 BETA. Проведи курсор по коридору и не задень стены и препятствия.">
-  <title>Ирбис Игра 3.1.8 BETA</title>
+  <meta name="description" content="Ирбис Игра 3.2.0 BETA. Проведи курсор по коридору и не задень стены и препятствия.">
+  <title>Ирбис Игра 3.2.0 BETA</title>
   <link rel="stylesheet" href="game.css">
   <script defer src="slides.js"></script>
   <script defer src="level-11.js"></script>
@@ -13,10 +13,11 @@
   <script defer src="slide-type.js"></script>
   <script defer src="profile.js"></script>
   <script defer src="shell.js"></script>
+  <script defer src="touch-course.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
-  <main id="game" aria-label="Ирбис Игра 3.1.8 BETA" data-mode="base">
+  <main id="game" aria-label="Ирбис Игра 3.2.0 BETA" data-mode="base">
     <section id="launcher" class="menu-screen" aria-label="Главное меню Ирбис Игры">
       <div class="menu-frame launcher-art">
         <div class="launcher-background" aria-hidden="true">
@@ -33,7 +34,7 @@
         <button id="play" class="launcher-button" type="button">Играть</button>
         <button id="open-settings" class="launcher-button" type="button">Настройки</button>
         <button id="exit-game" class="launcher-button" type="button">В лаунчер</button>
-        <span class="game-version" aria-label="Версия 3.1.8">3.1.8</span>
+        <span class="game-version" aria-label="Версия 3.2.0">3.2.0</span>
       </div>
     </section>
     <section id="levels" class="menu-screen" aria-labelledby="levels-title" hidden>
@@ -76,10 +77,8 @@
             <h3 id="display-heading">Графика</h3>
             <label class="toggle-setting"><input id="transitions-setting" type="checkbox" role="switch"><span>Плавные переходы</span></label>
             <label class="toggle-setting"><input id="refraction-setting" type="checkbox" role="switch"><span>Преломление при Ctrl</span></label>
-            <label class="toggle-setting" title="При выключении проверяется весь путь курсора между двумя точками.">
-              <input id="proclick-setting" type="checkbox" role="switch" aria-describedby="proclick-description"><span>Проклик</span>
-            </label>
-            <span id="proclick-description" class="sr-only">При выключении рывок через препятствие приводит к проигрышу. В HARD путь курсора проверяется всегда.</span>
+            <input id="proclick-setting" type="checkbox" hidden>
+            <p class="setting-note">Путь к кристаллу проверяется всегда. На ПК Ctrl временно отключает проверку в текущей попытке.</p>
           </section>
           <section class="settings-card" aria-labelledby="fullscreen-heading">
             <h3 id="fullscreen-heading">Экран</h3>
@@ -108,5 +107,15 @@
     </section>
     <noscript>Для запуска игры включите JavaScript в браузере.</noscript>
   </main>
+  <div id="turn-phone" hidden role="status" aria-live="polite">
+    <div class="turn-phone-card">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="14" y="24" width="36" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/>
+        <path d="M22 18a17 17 0 0 1 23-5m0 0-7 1m7-1-2-7M19 31v8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <strong>Поверни телефон</strong>
+      <span>Ирбис открывается в горизонтальном режиме.</span>
+    </div>
+  </div>
 </body>
 </html>

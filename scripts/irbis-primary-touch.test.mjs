@@ -3,107 +3,91 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 
-// Exercise the real input listeners independently of the SVG artwork and the
-// account bridge. The HARD collision spy records the endpoints actually used.
-const source = await readFile(new URL('../games/irbis-game/game.js', import.meta.url), 'utf8');
-const handlers = source.slice(source.indexOf('  function move(event)'), source.indexOf('  document.addEventListener("keydown"'));
+const dir=new URL('../games/irbis-game/',import.meta.url);
+const [game,course]=await Promise.all(['game.js','touch-course.js'].map(x=>readFile(new URL(x,dir),'utf8')));
+const move=game.slice(game.indexOf('  function move(event)'),game.indexOf('  document.addEventListener("keydown"'));
+const sweep=game.slice(game.indexOf('  function sweepHover('),game.indexOf('  function routeBoard('));
 
-function bind() {
-  const win = {}, view = {}, actions = [], box = {left:0,top:0,width:1280,height:720};
-  const target = handlers => ({addEventListener: (type, cb) => { handlers[type] = cb; }});
-  const ctx = {
-    cursor: null, armed: false, lastHover: null, controlDown: false, protectedCursor: false,
-    heldControlKeys: new Set(), scene: {data: {hasHover: true}}, mode: 'hard', blockedUntil: 0,
-    seq: 4, HARD_LEVEL_11: 26, hardRun: true, hardElevenTouchRelease: null, targetShape: null, now: 1,
-    performance: {now: () => ctx.now}, width: box.width, window: target(win),
-    viewport: {...target(view), getBoundingClientRect: () => box}, document: target({}),
-    clearPointer: () => { ctx.cursor = null; ctx.armed = false; },
-    resetControl: () => { ctx.cursor = null; ctx.armed = false; },
-    drawRefraction() {}, queueRefraction() {}, queueFrame() {}, trackMovement() {},
-    protect() {}, noteControl() {}, musicBlocked: false, muted: true,
-    sweepHover: (from, to) => actions.push(['sweep',from.x,to.x]),
-    checkHover: (x) => actions.push(['hover',x]),
-    matching: (x) => { actions.push(['click',x]); return ctx.targetShape; }, trigger() {},
-    act: (link,item) => { actions.push(['act',item.id,link?.dest]); return Boolean(link); },
-  };
-  runInNewContext(handlers, ctx);
-  const dispatch = (type, pointerType, isPrimary, x, extra={}) => {
-    (view[type] ?? win[type])({pointerType,isPrimary,clientX:x,clientY:490,buttons:1,ctrlKey:false,relatedTarget:null,...extra});
-  };
-  return {ctx,dispatch,actions};
+function bind(){
+  const win={},view={},actions=[],box={left:0,top:0,right:1280,bottom:720,width:1280,height:720};
+  const attach=list=>({addEventListener:(type,fn)=>{list[type]=fn;}});
+  const ctx={window:attach(win),document:attach({}),viewport:{...attach(view),getBoundingClientRect:()=>box},portrait:attach({}),
+    performance:{now:()=>1},width:1280,blockedUntil:0,rotatedAway:false,touchDevice:true,scene:{data:{}},
+    armed:false,cursor:null,musicBlocked:false,muted:true,suppressTouchClick:false,
+    queueRefraction(){},drawRefraction(){},protect(){},styleStart(){},syncPhone(){},resetControl(){},
+    routeBoard:()=>true,ctrlActive:()=>false,worldPoint:(x,y)=>({x,y}),height:720,secondaryTouch:e=>e.pointerType==='touch'&&!e.isPrimary,
+    routeProbe(){return false;},trackMovement:(a,b)=>actions.push(['motion',a.x,b.x]),
+    clearPointer:()=>{ctx.cursor=null;},abandonRoute:()=>{ctx.trail.reset();ctx.cursor=null;},
+    startRoute:(id,x,y)=>ctx.trail.start(id,ctx.scene,{x,y}),
+    checkHover:()=>false,matching:()=>ctx.target,
+    goalLink:()=>true,finish:()=>actions.push(['finish']),trigger:()=>false};
+  runInNewContext(course,ctx);
+  ctx.trail=ctx.window.createIrbisTouchCourse();
+  runInNewContext(sweep+'\n'+move,ctx);
+  const event=(type,id,x,{primary=true,kind='touch',buttons=1}={})=>
+    (view[type]??win[type])({type,pointerType:kind,pointerId:id,isPrimary:primary,clientX:x,clientY:490,buttons,relatedTarget:null});
+  return {ctx,event,actions};
 }
 
-test('secondary contacts cannot move or cancel the live HARD maze cursor', () => {
-  const {ctx,dispatch,actions} = bind();
-  dispatch('pointerdown','touch',true,140);
-  dispatch('pointermove','touch',true,153);
-  dispatch('pointerdown','touch',false,1190);
-  dispatch('pointermove','touch',false,1200);
-  for(const type of ['pointerout','pointerup','pointercancel']) dispatch(type,'touch',false,1200);
-  dispatch('pointermove','touch',true,161);
-  assert.deepEqual(actions, [['sweep',140,153],['sweep',153,161]]);
-  assert.equal(ctx.armed,true);
-  dispatch('pointermove','touch',true,360);
-  assert.deepEqual(actions[2],['sweep',161,360]);
-  dispatch('pointerup','touch',true,360);
-  assert.equal(ctx.cursor,null);
-  assert.equal(ctx.armed,false);
+test('only the contact that took the crystal can move it; another finger cannot release it',()=>{
+  const {ctx,event,actions}=bind();
+  event('pointerdown',1,140);
+  event('pointermove',1,153);
+  event('pointerdown',2,1190,{primary:false});
+  event('pointermove',2,1200,{primary:false});
+  event('pointerup',2,1200,{primary:false});
+  event('pointercancel',2,1200,{primary:false});
+  event('pointermove',1,161);
+  assert.deepEqual(actions,[['motion',140,153],['motion',153,161]]);
+  assert.equal(ctx.trail.owns(1),true);
+  event('pointerup',1,161);
+  assert.equal(ctx.trail.current(),null);
 });
 
-test('primary cancel and fresh taps or mouse input still work', () => {
-  const {ctx,dispatch,actions} = bind();
-  dispatch('pointerdown','touch',true,140);
-  dispatch('pointercancel','touch',true,140);
-  assert.equal(ctx.cursor,null);
-  dispatch('pointerdown','touch',true,200);
-  // Chromium's native compatibility click need not keep isPrimary.
-  dispatch('click','touch',false,200);
-  dispatch('pointermove','mouse',true,240);
-  dispatch('click','mouse',true,240);
-  assert.deepEqual(actions,[['click',200],['sweep',200,240],['click',240]]);
-});
-
-test('a HARD 11 short touch release cannot activate the legacy full-board restart', () => {
-  for(const clickType of ['touch','mouse']){
-    const {ctx,dispatch,actions}=bind();ctx.seq=26;ctx.targetShape={id:'4',click:{dest:1}};
-    dispatch('pointerdown','touch',true,98);
-    dispatch('pointermove','touch',true,101);
-    dispatch('pointerup','touch',true,101);
-    ctx.now=75;
-    dispatch('click',clickType,false,100);
-    assert.deepEqual(actions,[['sweep',98,101],['click',100]]);
-    assert.equal(ctx.hardElevenTouchRelease,null);
+test('release, cancellation, and a synthetic compatibility click cannot finish a mobile board',()=>{
+  for(const done of ['pointerup','pointercancel']){
+    const {ctx,event,actions}=bind();
+    ctx.target={id:'crystal',click:{dest:7}};
+    event('click',1,1100,{kind:'mouse',buttons:0});
+    event('pointerdown',1,140);
+    event('pointermove',1,160);
+    event(done,1,160);
+    event('click',1,1100,{kind:'mouse',buttons:0});
+    event('pointermove',1,1100);
+    assert.deepEqual(actions,[['motion',140,160]]);
+    assert.equal(ctx.trail.current(),null);
   }
 });
 
-test('HARD 11 still accepts real mouse clicks and touches on the crystal and explicit restart', () => {
-  const {ctx,dispatch,actions}=bind();ctx.seq=26;
-  for(const target of [{id:'16',click:{dest:28}},{id:'33',click:{dest:'next'}}]){
-    ctx.targetShape=target;
-    dispatch('pointerdown','touch',true,98);
-    dispatch('pointerup','touch',true,98);
-    dispatch('click','mouse',false,98);
-  }
-  ctx.targetShape={id:'4',click:{dest:1}};
-  dispatch('pointerdown','touch',true,98);
-  dispatch('pointerup','touch',true,98);
-  dispatch('pointerdown','mouse',true,98);
-  dispatch('click','mouse',true,98);
-  assert.deepEqual(actions.filter(x=>x[0]==='act'),[['act','16',28],['act','33','next'],['act','4',1]]);
+test('rapid movement is tested across the interior rather than just at the endpoint',()=>{
+  const {ctx}=bind(),samples=[];
+  runInNewContext(sweep,ctx);
+  ctx.samples=samples;
+  vmSweep(ctx);
+  assert.ok(samples.length>500);
+  assert.ok(samples.at(-1)>=510 && samples.at(-1)<=511);
+  assert.ok(samples.every((x,i)=>i===0||x-samples[i-1]<=1.00001));
+});
+function vmSweep(ctx){
+  runInNewContext("sweepHover({x:4,y:300},{x:1200,y:300},{left:0,top:0,right:1280,bottom:720,width:1280},x=>{samples.push(x);return x>=510;})",ctx);
+}
+
+test('same-level transitions retain the route; a new map locks out the finishing contact until release',()=>{
+  const {ctx}=bind(),t=ctx.trail,a={},b={},c={};
+  assert.ok(t.start(9,a,{x:20,y:25}));
+  t.nextScene(b,true);
+  assert.equal(t.current().scene,b);
+  t.nextScene(c,false);
+  assert.equal(t.current(),null);
+  assert.equal(t.start(9,c,{x:50,y:50}),false);
+  t.end(9);
+  assert.equal(t.start(9,c,{x:50,y:50}),true);
 });
 
-test('HARD 11 compatibility matching expires, resets on cancel, and does not affect neighboring boards', () => {
-  for(const scenario of ['expired','cancel','another-point','another-scene','other-board','inactive','lite']){
-    const {ctx,dispatch,actions}=bind();ctx.seq=26;ctx.targetShape={id:'4',click:{dest:1}};
-    if(scenario==='other-board')ctx.seq=24;
-    if(scenario==='inactive')ctx.hardRun=false;
-    if(scenario==='lite')ctx.mode='lite';
-    dispatch('pointerdown','touch',true,98);
-    if(scenario==='cancel')dispatch('pointercancel','touch',true,98);
-    else dispatch('pointerup','touch',true,98);
-    if(scenario==='expired')ctx.now=400;
-    if(scenario==='another-scene')ctx.scene={data:{hasHover:true}};
-    dispatch('click','mouse',true,scenario==='another-point'?110:98);
-    assert.deepEqual(actions.filter(x=>x[0]==='act'),[['act','4',1]],scenario);
-  }
+test('safe start search stays near the source and honors actual hazard geometry',()=>{
+  const {ctx}=bind();
+  const p=ctx.trail.nearby([{x:45,y:650}],{width:1280,height:720},q=>q.x>=65&&q.y<650);
+  assert.ok(p.x>=65&&p.y<650);
+  assert.ok(Math.hypot(p.x-45,p.y-650)<40);
+  assert.equal(ctx.trail.nearby([{x:45,y:650}],{width:1280,height:720},()=>false),null);
 });

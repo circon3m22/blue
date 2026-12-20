@@ -13,7 +13,8 @@ test('pointer samples still reach collision, but the lens paints only the latest
     requestAnimationFrame: frame => frames.push(frame),
     scene: { data: { hasHover: true } }, refractionFramePending: false,
     cursor: null, controlDown: false, heldControlKeys: new Set(), armed: false, blockedUntil: 0, mode: 'base',
-    protectedCursor: true, profile: { settings: () => settings },
+    protectedCursor: true, rotatedAway:false, touchDevice:false, secondaryTouch:()=>false, routeBoard:()=>true,
+    trail:{current:()=>null}, ctrlActive:()=>ctx.protectedCursor, routeProbe:x=>hits.push(x), startRoute:(_,x)=>hits.push(x), profile: { settings: () => settings },
     noteControl() {}, viewport: { getBoundingClientRect: () => ({ width: 100 }) }, width: 100, performance,
     trackMovement() {}, drawRefraction: () => {
       if (ctx.protectedCursor && settings.refraction) paints.push(ctx.cursor.x);

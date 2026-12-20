@@ -502,3 +502,21 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; }
 #game[data-mode="base"] .scene[data-screen="33"] .shape[data-shape="62"] {
   transform: translate(38.6943px, -27.8647px);
 }
+
+#turn-phone:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: #041a18;
+  color: #e8fff6;
+  text-align: center;
+}
+.turn-phone-card { display: grid; justify-items: center; gap: 12px; max-width: 290px; }
+.turn-phone-card svg { width: 64px; height: 64px; color: #8af0c1; }
+.turn-phone-card strong { font-size: 24px; }
+.turn-phone-card span { font-size: 14px; line-height: 1.5; color: #b7d9d3; }
+.touch-start-crystal { pointer-events: none; }
+.touch-start-crystal text { fill: white; stroke: #08251e; stroke-width: 4px; paint-order: stroke; font: 800 17px sans-serif; text-anchor: middle; }
