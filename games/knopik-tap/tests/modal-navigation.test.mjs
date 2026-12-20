@@ -55,3 +55,12 @@ test("Shop confines the keyboard to its dialog and returns it to its footer trig
   assert.match(page, /ref=\{shopPanelRef\}\s+tabIndex=\{-1\}\s+className="sheet shop-sheet" role="dialog"/);
   assert.match(page, /ref=\{shopCloseRef\}[^\n]+>Закрыть<\/button>/);
 });
+
+test("tutorial owns focus and its short-screen layout can scroll without hiding the CTA", async () => {
+  const [page, css] = await Promise.all([read("page.tsx"), read("interface-v2.css")]);
+  assert.match(page, /useModalFocus\(hydrated && tutorialOpen, tutorialPanelRef, tutorialActionRef, settingsTriggerRef\)/);
+  assert.match(page, /ref=\{tutorialPanelRef\}\s+tabIndex=\{-1\}\s+className="tutorial-sheet"/);
+  assert.match(page, /ref=\{tutorialActionRef\}\s+className="primary-button"/);
+  assert.match(css, /\.tutorial-sheet\s*\{[^}]*max-height:\s*100%;[^}]*overflow-y:\s*auto;/);
+  assert.match(css, /@media \(max-height: 460px\)\s*\{\s*\.tutorial-sheet\s*\{[^}]*min-height:\s*0;/);
+});

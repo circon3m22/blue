@@ -386,6 +386,9 @@ function KnopikGame({
   const [difficultyPending, setDifficultyPending] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const tutorialPanelRef = useRef<HTMLElement>(null);
+  const tutorialActionRef = useRef<HTMLButtonElement>(null);
+  useModalFocus(hydrated && tutorialOpen, tutorialPanelRef, tutorialActionRef, settingsTriggerRef);
   const [seriesTaps, setSeriesTaps] = useState(0);
   const [averageInterval, setAverageInterval] = useState(600);
   const [fatigueUntil, setFatigueUntil] = useState(0);
@@ -3707,6 +3710,8 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
       {tutorialOpen && (
         <div className="modal-backdrop tutorial-backdrop">
           <section
+            ref={tutorialPanelRef}
+            tabIndex={-1}
             className="tutorial-sheet"
             role="dialog"
             aria-modal="true"
@@ -3725,6 +3730,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
               ))}
             </div>
             <button
+              ref={tutorialActionRef}
               className="primary-button"
               type="button"
               onClick={() =>
