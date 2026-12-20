@@ -1,3 +1,4 @@
+import {paintIsland,gardens,breeze} from './bay.js'
 import {battle} from './battle.js'
 import {hud,icon} from './hud.js'
 hud()
@@ -16,10 +17,10 @@ const overhead=new T.OrthographicCamera(-1,1,1,-1,.06,160),heading=PI/5,elevatio
 let camera=overhead,fixed=true,span=9.7
 try{fixed=localStorage.getItem('goat-view')!=='orbit'}catch{}
 scene.background=new T.Color(0xffe6bb)
-scene.fog=new T.FogExp2(0xffdeac,.018)
-scene.add(new T.HemisphereLight(0xfff3eb,0xb5b6e6,1.66))
-const sun=new T.DirectionalLight(0xffe0b0,2.1)
-sun.position.set(-19,25,11);sun.castShadow=true
+scene.fog=new T.FogExp2(0xffbda2,.018)
+scene.add(new T.HemisphereLight(0xffdeed,0xc17ac3,1.63))
+const sun=new T.DirectionalLight(0xffde9d,2.62)
+sun.position.set(-21,22,6);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:78})
 const shadowSize=matchMedia("(pointer:coarse)").matches?1024:2048
 sun.shadow.mapSize.set(shadowSize,shadowSize);sun.shadow.normalBias=.018;sun.shadow.bias=-.0002
@@ -81,15 +82,18 @@ ball(body,0xffac20,0,.2,.308,.064,.071,.032)
 const path=z=>1.9*sin(z*.44)-.16*z
 const height=(x,z)=>.16*sin(x*.52)+.18*cos(z*.53)+.055*sin(x+z)+max(0,-z)*.072-max(0,hypot(x*.99,z+4)-14.8)*.72
 function ground(){
- const geo=new T.PlaneGeometry(42,42,150,150).rotateX(-PI/2),pos=geo.attributes.position,colors=[]
+ const geo=new T.PlaneGeometry(42,42,150,150).rotateX(-PI/2),pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){
    const x=pos.getX(i),z=pos.getZ(i)-4,y=height(x,z);pos.setXYZ(i,x,y,z)
-   const d=min(abs(x-path(z)),abs(z+5+.13*x)+max(0,x+1),hypot(x-5,z+14)*.63)
-   const col=new T.Color(y<-.54?0xf9cd89:d<1.17+rnd()*.4?0xe7ac68:pick([0x83b636,0x99bf41,0x9fc63d]))
-   colors.push(...col.multiplyScalar(.87+rnd()*.16).toArray())
+   // Preserve the original island seed used to place the palms and flowers.
+   if(y>=-.54){
+     const d=min(abs(x-path(z)),abs(z+5+.13*x)+max(0,x+1),hypot(x-5,z+14)*.63)
+     if(d>=1.17+rnd()*.4)rnd()
+   }
+   rnd()
  }
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
- const ground=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true}));ground.receiveShadow=true;scene.add(ground)
+ geo.computeVertexNormals()
+ const ground=new T.Mesh(geo,new T.MeshLambertMaterial({map:paintIsland(height,path)}));ground.receiveShadow=true;scene.add(ground)
 }
 ground()
 for(let i=0;i<580;i++){
@@ -109,27 +113,27 @@ const sea=new T.Mesh(new T.PlaneGeometry(240,240,200,200).rotateX(-PI/2),new T.S
 scene.add(sea)
 const sky=new T.Mesh(new T.SphereGeometry(120,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
 vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-fragmentShader:`varying vec3 v;void main(){vec3 n=normalize(v);vec3 c=mix(vec3(1.,.81,.59),vec3(.06,.48,.84),smoothstep(-.045,.29,n.y));float h=distance(n,normalize(vec3(-.48,.21,-1.)));c+=vec3(1.,.68,.22)*(.22/(.1+h*9.)+1.-smoothstep(.067,.069,h));gl_FragColor=vec4(c,1.);
+fragmentShader:`varying vec3 v;void main(){vec3 n=normalize(v);vec3 c=mix(vec3(1.,.42,.25),vec3(.09,.37,.66),smoothstep(.015,.42,n.y));float h=distance(n,normalize(vec3(-.24,.222,-1.)));c+=vec3(1.,.68,.22)*(.22/(.1+h*9.)+1.-smoothstep(.067,.069,h));gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`}))
 scene.add(sky)
-const obstacles=[],navy=0x20344b,wood=0x854633,white=0xffeed2
+const obstacles=[],navy=0x20344b,wood=0x8a4750,white=0xffeed2
 function palm(x,z,h){
  const y=height(x,z),g=group(world,x,y-.3,z);g.rotation.y=rnd()*tau
  obstacles.push([x,z,.44,h+1])
  for(let i=0;i<13;i++){
    let f=i/13
-   tube(g,i%2?0xa35a30:0x86412a,f*f*h*.15,f*h,0,.174-.07*f,.226-.072*f,h/12,9).rotation.z=-f*.31
+   tube(g,i%2?0xb96941:0x864157,f*f*h*.15,f*h,0,.174-.07*f,.226-.072*f,h/12,9).rotation.z=-f*.31
  }
  const crown=group(g,h*.135,h-.27)
  for(let j=0;j<13;j++){
    const leaf=group(crown);leaf.rotation.y=j*2.4
    const len=1.92+rnd()*.8,up=j<5?1.35:j<10?.56:.1
-   const pts=[],c=pick(j<5?[0x8bc336,0xb5cc37]:[0x16814a,0x45982f,0x236b45])
-   const pt=(f,s)=>[len*f,up*f+sin(PI*f)*.62-f*f*.94-abs(s)*.18, s*.42*sin(PI*f)**.65]
+   const pts=[],c=pick(j<5?[0x76ce65,0xb2db49]:[0x128469,0x28b276,0x196471])
+   const pt=(f,s)=>[len*f,up*f+sin(PI*f)*.62-f*f*.94-abs(s)*.18, s*.5*sin(PI*f)**.65]
    for(let i=0;i<15;i++)for(let s of [-1,1]){
      const a=i/15,b=(i+1)/15
-     pts.push(...pt(a,0),...pt(b,0),...pt(min(1,b+.05),s),...pt(a,0),...pt(min(1,b+.05),s),...pt(a+.065,s))
+     pts.push(...pt(a,0),...pt(b,0),...pt(min(1,b+.05),s),...pt(a,0),...pt(min(1,b+.05),s),...pt(a+.057,s))
    }
    const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pts,3));geom.computeVertexNormals();mesh(leaf,geom,c,0,0,0)
  }
@@ -144,9 +148,28 @@ function house(x,z,angle,col){
  for(const s of [-1,1]){
    for(const v of [-1,1])box(g,wood,s*1.84,1.44,1.45*v,.16,2.29,.17)
    for(let i=0;i<8;i++)box(g,wood,s*1.86,2.65+.135*i,0,.12,.14,2.76-i*.345)
+   // A porthole on each gable catches the sky from the overhead camera.
+   for(const [offset,r,color] of [[1.925,.58,wood],[1.966,.52,0xffd789],[2,.445,navy],[2.014,.378,0x297583]]){
+     tube(g,color,s*offset,1.746,0,r,r,.06,20).rotation.z=PI/2
+   }
+   box(g,white,s*2.052,1.746,0,.06,.073,.82)
+   box(g,white,s*2.052,1.746,0,.06,.82,.073)
+   box(g,wood,s*2.04,1.08,0,.31,.14,1.44)
+   for(let j=0;j<9;j++){
+     const z=(j-4)*.154
+     blob(g,0x157264,s*2.15,1.18,z,.13,.11,.14)
+     blob(g,j%3?0xff653b:0xffe270,s*2.19,1.27+.064*cos(j*2),z,.077,.082,.08)
+   }
    const roof=group(g,0,3.07,s*.92);roof.rotation.x=s*.61
    box(roof,wood,0,0,0,4.64,.15,2.31)
-   for(let i=-11;i<=11;i++)tube(roof,col,i*.2,.122,0,.122,.122,2.35,8).rotation.x=PI/2
+   for(let j=0;j<7;j++)for(let i=-8;i<=8;i++){
+     const tint=new T.Color(col).multiplyScalar([.78,1.04,.91,1.27,1][(i*7+j*j+62)%5])
+     const z=s*(j-3)*.338
+     box(roof,tint.getHex(),i*.27+(j%2)*.065,.169,z,.263,.083,.326).rotation.x=-s*.12
+     box(roof,0x71354b,i*.27+(j%2)*.065,.187,z+.153*s,.27,.068,.035)
+   }
+   for(const side of [-1,1])box(roof,0xffda8c,side*2.35,.13,0,.106,.23,2.49)
+   box(roof,0xffdf99,0,.027,s*1.16,4.84,.086,.12)
    for(const t of [-1,1]){
      box(g,navy,1.16*s,1.59,1.48*t,.91,1,.12)
      box(g,0x429aaa,1.16*s,1.59,1.52*t,.76,.81,.07)
@@ -155,11 +178,31 @@ function house(x,z,angle,col){
      box(g,col,1.16*s,1.08,1.56*t,1,.11,.31)
    }
  }
+ // Painted shutters, planter boxes and signal pennants under the eaves.
+ for(const side of [-1,1]){
+   for(const a of [-1,1]){
+     box(g,col,1.16*side+.565*a,1.59,1.53,.21,.97,.09)
+     for(let k=0;k<6;k++)box(g,0xffd480,1.16*side+.565*a,1.25+k*.137,1.58,.18,.024,.039)
+   }
+   box(g,wood,1.16*side,1.01,1.68,1.04,.23,.26)
+   for(let j=0;j<8;j++){
+     const u=1.16*side-.46+j*.13
+     blob(g,0x17866b,u,1.18,1.73,.14,.12,.14)
+     blob(g,j%2?0xff425b:0xffbd30,u,1.26+.066*sin(j*4),1.81,.07,.07,.07)
+   }
+   box(g,wood,side*1.92,1.33,1.89,.12,2.33,.12)
+ }
+ for(let i=0;i<13;i++){
+   const u=(i-6)*.29,y=2.21+.08*u*u
+   rod(g,navy,new V(u-.16,y-.024*u,1.94),new V(u+.16,y+.024*u,1.94),.017)
+   const color=[0xffcf33,0x19bbc0,0xff5960,0xffefb4][i%4]
+   for(let k=0;k<4;k++)box(g,color,u,y-.05-.068*k,1.94,.229-k*.054,.073,.023)
+ }
  box(g,navy,0,1.37,1.51,1.03,1.9,.13)
  box(g,col,0,1.34,1.59,.84,1.78,.09);ball(g,0xffbf39,.28,1.25,1.68,.06,.06,.06)
  for(let i=0;i<3;i++)box(g,wood,0,.38-i*.15,1.7+i*.24,1.36,.18,.38)
 }
-house(-6,-5,.62,0xd84b24);house(8,-1,-1.15,0x168c94);house(-5,4,2.3,0xda5024)
+house(-6,-5,.62,0xe53e43);house(8,-1,-1.15,0x147a91);house(-5,4,2.3,0xda5024)
 const tower=group(world,4.5,height(4.5,-14)-.5,-14)
 obstacles.push([4.5,-14,1.51,9])
 for(let i=0;i<5;i++)tube(tower,i%2?red:white,0,.73+1.46*i,0,1.34-i*.125,1.465-i*.125,1.47,32)
@@ -183,7 +226,11 @@ const lamp=ball(tower,0xffeca3,0,8.12,0,.69,.52,.69)
 lamp.material=new T.MeshBasicMaterial({color:0xfffbc3})
 for(let i=0;i<18;i++){
  const a=i*2.4,x=cos(a)*42,z=sin(a)*42
- for(let j=0;j<6;j++)blob(world,0xfff7da,x+j*1.87,7+rnd()*7,z,2+rnd()*2,1+rnd()*1.5,2)
+ for(let j=0;j<6;j++){
+   const h=3+(i%4)*2+rnd()*1.1,r=1.5+rnd()*1.8,b=.86+rnd()*1.8
+   ball(world,0xffddb4,x+j*1.84,h,z,r,b,2)
+   ball(world,0xffb794,x+j*1.84,h-.65,z,r*1.45,b*.59,2.1)
+ }
  if(i%3===1)for(let j=0;j<5;j++)blob(world,0x48677f,x+j*2,-2,z,4,2+rnd()*6,5)
 }
 for(let i=0;i<2300;i++){
@@ -191,7 +238,7 @@ for(let i=0;i<2300;i++){
  if(y<-.94||abs(x-path(z))<1.46||abs(z+5+.13*x)<1.07&&x<1)continue
  if(i%11===0){
    const r=.21+rnd()*.63
-   blob(world,pick([0x4a932c,0x328047,0x85ae26]),x,y,z,r,r*.75,r*.87)
+   blob(world,pick([0x17886c,0x117165,0x5aaa49]),x,y,z,r,r*.75,r*.87)
  }else if(i%4===0){
    const c=pick([0xffab0c,0xff5d30,0xfff6d8,0xff6291])
    for(let j=-1;j<2;j++){
@@ -201,7 +248,7 @@ for(let i=0;i<2300;i++){
      blob(world,0xffd534,a,y+h+.052,b,.038,.029,.038)
    }
  }else{
-   const m=blob(world,pick([0x5e9d26,0xacc530,0xbccc43]),x,y+.08,z,.074,.14+rnd()*.14,.06)
+   const m=blob(world,pick([0x278c63,0x8ad668,0xadd844]),x,y+.08,z,.074,.14+rnd()*.14,.06)
    m.rotation.z=rnd()-.5
  }
 }
@@ -209,6 +256,8 @@ for(let i=0;i<230;i++){
  const a=i*2.4,r=17+rnd()*4
  blob(world,pick([0x585669,0xb28770,0x705669]),sin(a)*r,-1.57,cos(a)*r-4,.36+rnd(),rnd()*1.34,.4+rnd())
 }
+gardens({world,group,blob,box,rod,height,path})
+const wind=breeze(scene)
 // Bake static geometry into spatial batches with vertex colours.
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 world.updateMatrixWorld()
@@ -219,7 +268,8 @@ world.traverse(m=>{
  const k=Math.floor(p.x/10)+','+Math.floor(p.z/10)+','+!!g.index
  const cs=new Float32Array(g.attributes.position.count*3)
  for(let i=0;i<cs.length;i+=3)m.material.color.toArray(cs,i)
- g.setAttribute('color',new T.BufferAttribute(cs,3));g.deleteAttribute('uv')
+ if(!g.attributes.color)g.setAttribute('color',new T.BufferAttribute(cs,3))
+ g.deleteAttribute('uv')
  if(!chunks.has(k))chunks.set(k,[])
  chunks.get(k).push(g)
 })
@@ -266,6 +316,8 @@ function resize(){
 resize();addEventListener('resize',resize)
 let paused=false,finished=false,firing=false,queued=false
 const cursor=new T.Vector2()
+let touch=matchMedia('(pointer:coarse)').matches
+addEventListener('pointerdown',e=>{touch=e.pointerType==='touch';if(touch)cursor.manual=false},true)
 const fight=battle({scene,group,ball,box,tube,rod,blob,arms,dog,height,obstacles,done:win=>pause(win?'Бухта спасена!':'Кнопик устал')})
 function ui(){
  $('#fx').textContent='Графика · '+['3D','Пиксели','Крупные пиксели'][mode]
@@ -274,7 +326,7 @@ function ui(){
  $('#cam').classList.toggle('on',fly)
  document.body.classList.toggle('flying',fly)
  $('#fast').innerHTML=icon(fly?'jump':'run');$('#fast').style.transform=fly?'rotate(180deg)':''
- $('#keys div').textContent=fly?'WASD  полёт   ·   Q / E  высота   ·   Мышь  обзор   ·   F  вернуться':'WASD  идти   ·   Shift  бег   ·   Пробел  прыжок   ·   ЛКМ  огонь   ·   G  граната   ·   C  камера'+(fixed?'':'   ·   ПКМ  обзор')
+ $('#keys div').textContent=fly?'WASD  полёт   ·   Q / E  высота   ·   Мышь  обзор   ·   F  вернуться':'WASD  идти   ·   Shift  бег   ·   Пробел  прыжок   ·   ЛКМ  огонь   ·   G  граната   ·   R  магазин   ·   C  камера'+(fixed?'':'   ·   ПКМ  обзор')
  const n=suns.filter(s=>!s.visible).length;$('#count').textContent=n+' / 5'
 }
 function stop(){
@@ -285,7 +337,7 @@ function pause(title){
  paused=true;finished=!!title;stop()
  $('#menu').hidden=false;$('#resume').hidden=finished
  $('h2').textContent=title||'Пауза'
- $('#help').textContent=finished?'Собрано солнц '+$('#count').textContent:'Отбей атаки с земли и воздуха. Солнца лечат. Удерживай гранату для прицела. Боезапас бесконечный.'
+ $('#help').textContent=finished?'Собрано солнц '+$('#count').textContent:'Отбей атаки с земли и воздуха. Солнца лечат. Тяни гранату для прицела и отпускай для броска. Нажми на патроны для перезарядки.'
 }
 function resume(){paused=false;$('#menu').hidden=true}
 function reset(){
@@ -294,6 +346,7 @@ function reset(){
  followY=dog.position.y;yaw=0;tilt=-.034;dist=6.6;vY=0;jump=false;fly=false;suns.forEach(s=>s.visible=true);ui()
 }
 reset()
+$('#ammo').onclick=()=>{if(!paused&&!fly)fight.reload()}
 $('#pause').onclick=()=>pause()
 $('#resume').onclick=resume
 $('#audio').onclick=()=>$('#audio').innerHTML=icon(fight.mute()?'sound':'mute')
@@ -325,40 +378,78 @@ onkeydown=e=>{
  if(e.code==='KeyF')$('#cam').click()
  if(e.code==='KeyP')$('#fx').click()
  if(e.code==='KeyG'&&!fly)fight.start()
+ if(e.code==='KeyR'&&!fly)fight.reload()
+ if(e.code==='KeyJ'&&!fly)queued=true
 }
 onkeyup=e=>{keys[e.code]=0;if(e.code==='KeyG')fight.toss()}
 onblur=()=>{if(!paused)pause()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused)pause()})
-function drag(el,start,move,stop){
+// Keep the game in control of touches, including Safari's double tap gesture.
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false})
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false})
+function drag(el,start,move,stop,cancel=stop){
  let id=null
- el.onpointerdown=e=>{if(id!==null)return;id=e.pointerId;el.setPointerCapture(id);start(e)}
+ el.onpointerdown=e=>{
+   if(id!==null||paused)return
+   e.preventDefault();id=e.pointerId;el.setPointerCapture(id);start(e)
+ }
  el.onpointermove=e=>{if(id===e.pointerId)move(e)}
- el.onlostpointercapture=e=>{if(id===e.pointerId){id=null;stop()}}
+ el.onpointerup=e=>{if(id===e.pointerId){id=null;stop(e)}}
+ el.onpointercancel=el.onlostpointercapture=e=>{if(id===e.pointerId){id=null;cancel(e)}}
+ el.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false})
 }
-let sx,sy,rotating=false
+let sx,sy,rotating=false,middle=false
 function aim(e){cursor.set(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight);cursor.manual=true}
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.addEventListener('pointermove',e=>{if(!fly&&!rotating&&e.pointerType==='mouse')aim(e)})
+function finishCamera(cancel){
+ if(middle){if(cancel)fight.cancel();else fight.toss()}
+ middle=rotating=firing=false
+}
 drag(canvas,e=>{
  rotating=fly||e.pointerType!=='mouse'||e.button===2
  if(rotating){cursor.manual=false;sx=e.clientX;sy=e.clientY}
  else if(e.button===0){aim(e);firing=queued=true}
+ else if(e.button===1){middle=true;aim(e);fight.start()}
 },e=>{
  if((fixed&&!fly)||!rotating||pinch){sx=e.clientX;sy=e.clientY;return}
  yaw-=(e.clientX-sx)*.007;tilt=clamp(tilt+(e.clientY-sy)*.006,fly?-1.48:-.65,1.48);sx=e.clientX;sy=e.clientY
-},()=>{rotating=firing=false})
-drag($('#fire'),()=>{cursor.manual=false;firing=queued=true},()=>{},()=>firing=false)
-drag($('#toss'),()=>{cursor.manual=false;fight.start()},()=>{},()=>fight.toss())
-let pinch=0
+},()=>finishCamera(false),()=>finishCamera(true))
+drag($('#fire'),()=>{cursor.manual=false;firing=queued=true},()=>{},()=>firing=false,()=>firing=queued=false)
+let gx,gz
+function aimToss(e){
+ const x=e.clientX-gx,z=e.clientY-gz
+ if(hypot(x,z)>12)fight.drag(x,z)
+}
+drag($('#toss'),e=>{
+ gx=e.clientX;gz=e.clientY;cursor.manual=false;fight.start()
+},aimToss,e=>{aimToss(e);fight.toss()},()=>fight.cancel())
+// Pinch requires two fingers starting on the world. Exclude buttons and
+// require a deliberate change in separation before adjusting the scene.
+let pinch=0,pinching=false
+function clearPinch(){pinch=0;pinching=false}
+const separation=touches=>hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY)
+canvas.addEventListener('touchstart',e=>{
+ clearPinch()
+ if(e.targetTouches.length===2)pinch=separation(e.targetTouches)
+},{passive:true})
 canvas.addEventListener('touchmove',e=>{
- if(e.targetTouches.length===2){
-   const [a,b]=e.targetTouches,d=hypot(a.clientX-b.clientX,a.clientY-b.clientY)
-   if(pinch&&d>0){if(fixed&&!fly)setSpan(span*pinch/d);else dist=clamp(dist*pinch/d,2.2,13)}
-   pinch=d
+ if(e.targetTouches.length!==2||!pinch)return
+ e.preventDefault()
+ const d=separation(e.targetTouches)
+ if(d<20||(!pinching&&abs(d-pinch)<14))return
+ if(pinching){
+   if(fixed&&!fly)setSpan(span*pinch/d);else dist=clamp(dist*pinch/d,2.2,13)
  }
-})
-canvas.addEventListener('touchend',()=>{pinch=0})
-canvas.onwheel=e=>{if(fixed&&!fly)setSpan(span+e.deltaY*.008);else dist=clamp(dist+e.deltaY*.005,2.2,13)}
+ pinch=d;pinching=true
+},{passive:false})
+canvas.addEventListener('touchend',clearPinch)
+canvas.addEventListener('touchcancel',clearPinch)
+canvas.onwheel=e=>{
+ e.preventDefault()
+ if(e.ctrlKey||fly)return
+ if(fixed)setSpan(span+e.deltaY*.008);else dist=clamp(dist+e.deltaY*.005,2.2,13)
+}
 function joy(e){
  const r=$('#pad').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,k=max(35,hypot(x,y))
  jx=x/k;jz=y/k;stick.style.transform='translate('+jx*35+'px,'+jz*35+'px)'
@@ -442,9 +533,9 @@ function frame(){
    target.y+=limit*Math.tan(orbit-tilt)
    camera.lookAt(target)
  }else camera.lookAt(camera.position.clone().sub(back))
- sky.position.copy(camera.position);sea.material.uniforms.t.value=time
+ wind(time);sky.position.copy(camera.position);sea.material.uniforms.t.value=time
  camera.updateMatrixWorld()
- fight.step(dt,{camera,fly,cursor,fire:firing||queued,moving:speed>.1||jump||vY!==0});queued=false
+ fight.step(dt,{camera,fly,cursor,touch,fire:firing||queued||keys.KeyJ,moving:speed>.1||jump||vY!==0});queued=false
  filter(scene,mode,camera);requestAnimationFrame(frame)
 }
 frame()

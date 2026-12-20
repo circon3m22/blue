@@ -6,7 +6,9 @@ export function battle(tools){
  const {scene,group,box,tube,ball,blob,arms,dog,height,obstacles,done}=tools
  const {sahur,skebob}=models(tools)
  const player=dog.position,actors=[],effects=[],bombs=[],groundY=p=>height(p.x,p.z)
- let health,immune,shot,throwTime,focus,active,elapsed,charging,charge,release,lastDive,aimTime
+ let health,immune,shot,throwTime,focus,active,elapsed,charging,release,lastDive
+ const rounds=[]
+ let gesture,buffered,ammo,reloading
  let audio,enabled=true
  function unlock(){if(!audio&&window.AudioContext)audio=new AudioContext();if(audio?.state==='suspended')audio.resume()}
  addEventListener('pointerdown',unlock);addEventListener('keydown',unlock)
@@ -35,21 +37,44 @@ export function battle(tools){
  flash.material=new T.MeshBasicMaterial({color:0xffe177})
  const mark=new T.Mesh(new T.RingGeometry(.92,1,44),new T.MeshBasicMaterial({color:0xff4029,side:T.DoubleSide}))
  scene.add(mark);mark.rotation.x=-PI/2
- const dots=Array.from({length:18},()=>{const m=blob(scene,0xffcb43,0,0,0,.05,.05,.05);m.material=flash.material;return m})
+ // The guide is projected from the actual flight samples and remains legible
+ // against foliage, regardless of the scene's pixel resolution.
+ const guide=$('#guide'),marks=guide.querySelector('path'),ring=guide.querySelector('ellipse')
+ function preview(camera,points,land){
+   const screen=p=>{
+     const q=p.clone().project(camera)
+     if(q.z< -1||q.z>1)return
+     return [Math.round((1+q.x)*innerWidth/2),Math.round((1-q.y)*innerHeight/2)]
+   }
+   guide.toggleAttribute('hidden',!points.length)
+   if(!points.length)return
+   guide.classList.toggle('lob',!!land)
+   marks.setAttribute('d',points.map(p=>{
+     const xy=screen(p)
+     return xy?'M'+(xy[0]-2)+' '+(xy[1]-2)+'h4v4h-4z':''
+   }).join(''))
+   const end=land&&screen(land)
+   ring.style.display=end?'':'none'
+   if(end){
+     ring.setAttribute('cx',end[0]);ring.setAttribute('cy',end[1])
+     ring.setAttribute('rx',17);ring.setAttribute('ry',11)
+   }
+ }
  for(const [x,z] of [[-1.8,-3.75],[2.12,-6.2],[-7,1],[6,5.9],[-1,-13]]){
    const a=sahur();actors.push({...a,x,z,air:false})
  }
  for(let i=0;i<3;i++)actors.push({...skebob(),air:true,offset:i*2.094})
  for(const a of actors){scene.add(a.root);a.p=a.root.position}
  function reset(){
-   health=3;immune=shot=throwTime=elapsed=charge=aimTime=0;lastDive=-2;focus=null;active=release=charging=false
+   gesture=buffered=null;ammo=17;reloading=0;updateMagazine(0)
+   health=3;immune=shot=throwTime=elapsed=0;lastDive=-2;focus=null;active=release=charging=false
    for(const a of actors){
      a.root.visible=true;a.root.scale.setScalar(1);a.root.rotation.set(0,0,0)
      a.hp=a.air?2:3;a.last=-10;a.timer=a.hit=a.phase=0;a.state='idle'
      if(!a.air)a.p.set(a.x,height(a.x,a.z),a.z)
    }
-   for(const obj of [...effects,...bombs])obj.m.removeFromParent()
-   effects.length=bombs.length=0;flash.visible=mark.visible=false
+   for(const obj of [...effects,...bombs,...rounds])obj.m.removeFromParent()
+   effects.length=bombs.length=rounds.length=0;flash.visible=mark.visible=false
    $('#hurt').style.opacity=0;$('#ret').hidden=true;update()
  }
  function update(){
@@ -93,12 +118,15 @@ export function battle(tools){
    }
    return fraction
  }
- function choose(cursor,camera){
+ function choose(cursor,camera,forward){
    let best=Infinity,chosen=null
    for(const a of actors){
      if(a.hp<=0)continue
      const p=center(a),q=p.clone().project(camera),d=p.distanceTo(player)
-     if(!cursor.manual&&d>10)continue
+     if(!cursor.manual){
+       const dir=p.clone().sub(player);dir.y=0
+       if(d>10||dir.normalize().dot(forward)<.95)continue
+     }
      if(q.z>1||q.z< -1||Math.abs(q.x)>1||Math.abs(q.y)>1||d>23)continue
      const screen=hypot((q.x-cursor.x)*camera.aspect,q.y-cursor.y)
      if(cursor.manual&&screen>(camera.isOrthographicCamera?.85/camera.top:max(.17,1.35/d)))continue
@@ -107,28 +135,88 @@ export function battle(tools){
    }
    return chosen
  }
- function shoot(point){
-   const origin=muzzle.getWorldPosition(new V()),dir=point.clone().sub(origin).normalize()
-   let range=32*trace(origin,origin.clone().addScaledVector(dir,32)),victim
-   for(const a of actors){
-     if(a.hp<=0)continue
-     const p=center(a).sub(origin),d=p.dot(dir)
-     if(d>0&&d<=range&&p.addScaledVector(dir,-d).length()<(a.air?.57:.55)){victim=a;range=d}
-   }
-   const end=origin.clone().addScaledVector(dir,range)
-   const m=box(scene,0xffdd44,...origin.clone().lerp(end,.5),.024,.024,range)
-   m.material=flash.material;m.lookAt(end);particle(m,new V(),.069)
-   if(victim)hit(victim,1)
-   else if(range<32)burst(end,5,[0xffd568,0xffefb4],3)
-   sound(4500,.23,.67,true);sound(212,.137,.29);shot=.235
+ function reload(){
+   if(reloading>0||ammo===17)return
+   reloading=1.28;sound(660,.09,.11,true)
  }
+ function updateMagazine(dt){
+   if(reloading>0){
+     reloading=max(0,reloading-dt)
+     if(!reloading){ammo=17;sound(2400,.12,.19,true)}
+   }
+   const el=$('#ammo'),label=reloading?'Смена · '+reloading.toFixed(1):ammo+' / ∞'
+   if(el.textContent!==label)el.textContent=label
+   el.classList.toggle('loading',reloading>0)
+ }
+ function shoot(point){
+   const start=muzzle.getWorldPosition(new V()),dir=point.clone().sub(start).normalize()
+   const m=box(scene,0xffdd44,...start,.034,.034,.68)
+   m.material=flash.material;m.lookAt(point)
+   rounds.push({m,p:start,dir,life:.75})
+   const casing=box(scene,0xffc14b,...start.clone().addScaledVector(dir,-.26),.035,.035,.086)
+   particle(casing,new V(dir.z*2,2.25,-dir.x*2),.53,12)
+   sound(4500,.23,.67,true);sound(212,.137,.29);shot=.196
+   if(!--ammo)reload()
+ }
+ function advanceRounds(dt){
+   for(let i=rounds.length-1;i>=0;i--){
+     const b=rounds[i],{p,dir,m}=b
+     const distance=min(dt,b.life)*32,end=p.clone().addScaledVector(dir,distance)
+     const f=trace(p,end)
+     let range=distance*f,victim
+     for(const a of actors){
+       if(!a.hp)continue
+       const to=center(a).sub(p),t=max(0,min(range,to.dot(dir)))
+       if(to.addScaledVector(dir,-t).length()<(a.air?.57:.55)){victim=a;range=t}
+     }
+     p.addScaledVector(dir,range)
+     m.position.copy(p).addScaledVector(dir,-.24)
+     b.life-=dt
+     if(victim||f<1||b.life<=0){
+       if(victim)hit(victim,1)
+       else if(f<1)burst(p,5,[0xffd568,0xffefb4],3)
+       m.removeFromParent();rounds.splice(i,1)
+     }
+   }
+ }
+ // Snow throwPath, scaled to the island. A single sampled path drives both
+ // the dots and the projectile so a blocked arc ends at the visible contact.
  function arc(point){
-   const start=player.clone().add(new V(0,1.13,0))
-   const delta=point.clone().sub(start);delta.y=0;delta.clampLength(1,12)
-   const duration=.46+delta.length()*.065
-   const end=start.clone().add(delta);end.y=groundY(end)+.14
-   const v=end.sub(start).divideScalar(duration);v.y+=8*duration
-   return {start,v}
+   const delta=point.clone().sub(player);delta.y=0
+   if(!delta.lengthSq())delta.z=1
+   delta.clampLength(.84,12.25)
+   const length=delta.length(),end=player.clone().add(delta)
+   end.y=max(-1.5,groundY(end))+.12
+   const start=player.clone().addScaledVector(delta,.48/length);start.y+=1.17
+   const duration=.32+length*.0027/.07,peak=.98+length*.21
+   const path=[start]
+   for(let j=1;j<=36;j++){
+     const u=j/36,p=start.clone().lerp(end,u)
+     p.y+=4*u*(1-u)*peak
+     const prev=path[j-1],f=trace(prev,p,true)
+     p.lerp(prev,1-f);path.push(p)
+     if(f<1||p.y<=max(-1.5,groundY(p))+.12)break
+   }
+   return {path,duration:duration*(path.length-1)/36}
+ }
+ function launch(target){
+   const flight=arc(target),m=group(scene,...flight.path[0])
+   blob(m,0x679332,0,0,0,.139,.172,.139)
+   tube(m,0xffdc50,0,.016,0,.143,.143,.05,9)
+   box(m,0x323545,0,.162,0,.134,.088,.087)
+   bombs.push({m,...flight,age:0});throwTime=.65;sound(738,.13,.09)
+ }
+ function advanceBombs(dt){
+   for(let i=bombs.length-1;i>=0;i--){
+     const b=bombs[i],last=b.path.length-1
+     b.age+=dt
+     if(b.age>=b.duration){
+       explode(b.path[last]);b.m.removeFromParent();bombs.splice(i,1)
+     }else{
+       const u=b.age/b.duration*last,j=Math.floor(u)
+       b.m.position.lerpVectors(b.path[j],b.path[j+1],u-j);b.m.rotation.z+=dt*9
+     }
+   }
  }
  function explode(p){
    sound(1680,.95,.94,true);sound(86,.81,.62)
@@ -210,9 +298,9 @@ export function battle(tools){
  function step(dt,input){
    const {camera,cursor,fire,fly,moving}=input
    const ret=$('#ret')
-   if(fly){ret.hidden=true;flash.visible=false;dots.forEach(m=>m.visible=false);return}
+   if(fly){ret.hidden=true;flash.visible=false;guide.setAttribute("hidden","");return}
    if(moving||fire||charging||release)active=true
-   elapsed+=dt;shot-=dt;immune-=dt;throwTime-=dt;aimTime-=dt
+   elapsed+=dt;shot-=dt;immune-=dt;throwTime-=dt
    $('#hurt').style.opacity=max(0,(immune-1.08)*2.5)
    mark.visible=false
    actors.forEach((a,i)=>{
@@ -222,72 +310,78 @@ export function battle(tools){
      if(a.air)birdAI(a,dt)
      else groundAI(a,i,dt,hypot(player.x-a.p.x,player.z-a.p.z))
    })
-   focus=choose(cursor,camera)
-   const ray=new T.Raycaster();ray.setFromCamera(cursor,camera)
-   let point=focus?center(focus):ray.ray.at(17,new V())
-   if(!focus&&camera.isOrthographicCamera){
-     if(cursor.manual){
-       // Intersect the cursor ray with the sloping island, even when zoomed.
-       const offset=charging||release?0:.88
-       let y=player.y+offset
-       for(let i=0;i<5;i++){
-         ray.ray.at((y-ray.ray.origin.y)/ray.ray.direction.y,point)
-         y=groundY(point)+offset
-       }
-     }else point=player.clone().add(new V(8*sin(dog.rotation.y),.85,8*cos(dog.rotation.y)))
-   }
-   ret.hidden=!focus&&!cursor.manual
+   const tossing=charging||release
+   updateMagazine(dt)
+   const forward=new V(sin(dog.rotation.y),0,cos(dog.rotation.y))
+   focus=tossing?null:choose(cursor,camera,forward)
+   let point=focus?center(focus):player.clone().addScaledVector(forward,tossing?5.81:10)
+   if(gesture&&tossing){
+     const dir=new V(gesture.x,0,gesture.z)
+     if(camera.isOrthographicCamera)dir.z/=max(.45,camera.matrixWorld.elements[5])
+     const heading=Math.atan2(camera.matrixWorld.elements[8],camera.matrixWorld.elements[10])
+     point=player.clone().addScaledVector(dir.applyAxisAngle(new V(0,1,0),heading),.0854)
+   }else if(!focus&&cursor.manual){
+     const ray=new T.Raycaster();ray.setFromCamera(cursor,camera)
+     const {origin,direction}=ray.ray
+     let y=player.y+(tossing?0:.88)
+     for(let i=0;i<5;i++){
+       const t=(y-origin.y)/direction.y
+       ray.ray.at(t>0&&t<52?t:32,point)
+       y=max(-1.5,groundY(point))+(tossing?0:.88)
+       if(!camera.isOrthographicCamera&&!tossing)break
+     }
+   }else if(!focus)point.y+=.86
+   ret.hidden=tossing||(!focus&&!cursor.manual)
    if(!ret.hidden){
      const q=point.clone().project(camera)
      ret.style.left=(q.x+1)*50+'%';ret.style.top=(1-q.y)*50+'%'
      ret.style.color=focus?'#ffce56':'#fff'
    }
    const diff=point.clone().sub(player)
-   if(fire||charging||release)aimTime=.42
-   if(aimTime>0)dog.rotation.y=Math.atan2(diff.x,diff.z)
-   const pitch=aimTime>0?Math.atan2(diff.y-.83,hypot(diff.x,diff.z)):0
-   arms[0].rotation.set(aimTime>0?-1.57-pitch:-.57,-.03,-.17)
-   pistol.rotation.x=-arms[0].rotation.x+(aimTime>0?-pitch:.5)
-   if(fire&&shot<=0&&!charging&&!release){
-     const offset=muzzle.getWorldPosition(new V()).sub(pistol.getWorldPosition(new V()))
+   if(cursor.manual||gesture&&tossing)dog.rotation.y=Math.atan2(diff.x,diff.z)
+   const pitch=Math.atan2(diff.y-.83,hypot(diff.x,diff.z))
+   const loading=Math.sin(PI*reloading/1.28)
+   const ready=(fire||cursor.manual||input.touch||shot>0)&&!tossing
+   arms[0].rotation.set(ready?-1.57-pitch+loading*.94:-.57,-.03,-.17)
+   pistol.rotation.set(-arms[0].rotation.x+(ready?-pitch:.5),0,0)
+   if(ready&&!reloading){
+     const origin=pistol.getWorldPosition(new V())
+     pistol.lookAt(point)
+     const offset=muzzle.getWorldPosition(new V()).sub(origin)
      pistol.lookAt(point.clone().sub(offset))
-     shoot(point)
    }
-   flash.visible=shot>.17
-   pistol.rotation.x-=max(0,shot-.105)*1.95
-   if(charging)charge=min(1,charge+dt)
+   if(fire&&shot<=0&&!tossing&&!reloading)shoot(point)
+   flash.visible=shot>.13
+   pistol.rotation.x-=max(0,shot-.095)*1.95
    $('#toss').classList.toggle('cool',throwTime>0)
-   dots.forEach(m=>m.visible=false)
-   if((charging||release)&&throwTime<=0){
-     let target=point
-     if(!focus){
-       const dir=diff.clone();dir.y=0
-       target=player.clone().addScaledVector(dir.normalize(),5.3+6*charge)
+   const guidePoints=[]
+   let targetRing
+   if(tossing){
+     arms[1].rotation.x=-2.43
+     const {path}=arc(point)
+     if(charging){
+       for(let i=1;i<path.length;i+=2){
+         guidePoints.push(path[i])
+       }
+       targetRing=path.at(-1)
      }
-     const {start,v}=arc(target)
-     let prev=start
-     for(let i=0;i<dots.length;i++){
-       const t=(i+1)*.075,m=dots[i],p=m.position
-       p.copy(start).addScaledVector(v,t);p.y-=8*t*t
-       if(p.y<groundY(p)||trace(prev,p,true)<1)break
-       prev=p;m.visible=charging
-     }
-     if(release){
-       const m=group(scene,...start)
-       blob(m,0x596330,0,0,0,.123,.149,.123)
-       box(m,0x323545,0,.149,0,.124,.088,.087)
-       bombs.push({m,v,life:1.75});throwTime=1.05;sound(738,.13,.09)
+     if(release){buffered=point.clone();gesture=null}
+   }else if(input.touch&&!reloading){
+     const start=muzzle.getWorldPosition(new V()),delta=point.clone().sub(start)
+     const length=min(6.72,delta.length())
+     delta.setLength(length)
+     const limit=trace(start,start.clone().add(delta))
+     for(let j=0;j<10;j++){
+       const u=(j+1)/10
+       if(u>limit)break
+       guidePoints.push(start.clone().addScaledVector(delta,u))
      }
    }
+   preview(camera,guidePoints,targetRing)
+   if(buffered&&throwTime<=0){launch(buffered);buffered=null}
+   if(throwTime>.34&&!tossing)arms[1].rotation.x=-2.46*(throwTime-.34)/.31
    release=false
-   for(let i=bombs.length-1;i>=0;i--){
-     const b=bombs[i],p=b.m.position,old=p.clone()
-     p.addScaledVector(b.v,dt);p.y-=8*dt*dt;b.v.y-=16*dt;b.life-=dt;b.m.rotation.z+=dt*8
-     const f=trace(old,p,true)
-     if(f<1||p.y<groundY(p)+.12||b.life<=0){
-       p.lerp(old,1-f);p.y=max(p.y,groundY(p)+.14);explode(p);b.m.removeFromParent();bombs.splice(i,1)
-     }
-   }
+   advanceBombs(dt);advanceRounds(dt)
    for(let i=effects.length-1;i>=0;i--){
      const e=effects[i];e.life-=dt
      if(e.life<=0){e.m.removeFromParent();effects.splice(i,1);continue}
@@ -298,7 +392,9 @@ export function battle(tools){
  }
  return {step,reset,heal(){health=min(3,health+1);update()},
    mute(){enabled=!enabled;return enabled},
-   start(){if(throwTime<=0){charging=true;charge=0}},
-   toss(){release=charging;charging=false},
-   cancel(){release=charging=false}}
+   reload,
+   start(){if(!charging&&!release){charging=true;gesture=null}},
+   drag(x,z){if(charging)gesture={x,z}},
+   toss(){if(charging){release=true;charging=false}},
+   cancel(){release=charging=false;gesture=buffered=null}}
 }
