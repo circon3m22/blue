@@ -48,6 +48,7 @@ import { DungeonInteractiveProps, DungeonEffectsArtwork } from "./dungeon-combat
 import { DungeonRenderer } from "./dungeon-renderer";
 import { DungeonWindow, dungeonVisibleCamera, type SceneBleed } from "./dungeon-window";
 import {DungeonGpuGround} from "./dungeon-gpu-ground";
+import {DungeonCameraPlane} from "./dungeon-camera-plane";
 import { DungeonEnergyArtwork,DungeonEnergyRenderer } from "./dungeon-energy-art";
 
 import {AdventureVerity} from "./verity-adventure-art";
@@ -74,12 +75,19 @@ function Basement({ prefix }: { prefix: string }) {
     <path d="M77 331h66v9H77Zm13 17h54v5H90Zm202-117h43v8h-43Z" fill="#34304133"/>
   </g>;
 }
-export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number;weaponUpgrades?:WeaponUpgrades; coop?:{slot:number;self:string;partner:string};layout?:AdventureLevel;keepsakes?: NeighborhoodProgress; homeRoom?:string;legacyHome?:boolean; vaultBalance?:number; barDrinks?:readonly PotionKind[]; brewing?:boolean; area: AdventureArea; theme?: ThemeId; level?: number; engine?: AdventureEngine; pcUltra?:boolean; desktop?:boolean; onDestination?: (destination: ApartmentDestination) => void; destinationsDisabled?: boolean }>(function AdventureScene({weaponTier=0,weaponUpgrades, coop,layout,keepsakes,homeRoom,legacyHome=false, vaultBalance=0,barDrinks,brewing=false,area, theme = "classic", level = 1, engine, pcUltra=false, desktop=false, onDestination, destinationsDisabled = false }, ref) {
+export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number;weaponUpgrades?:WeaponUpgrades; coop?:{slot:number;self:string;partner:string};layout?:AdventureLevel;keepsakes?: NeighborhoodProgress; homeRoom?:string;legacyHome?:boolean; vaultBalance?:number; barDrinks?:readonly PotionKind[]; brewing?:boolean; area: AdventureArea; theme?: ThemeId; level?: number; engine?: AdventureEngine; pcUltra?:boolean; desktop?:boolean; dungeonCameraLayers?:boolean; onDestination?: (destination: ApartmentDestination) => void; destinationsDisabled?: boolean }>(function AdventureScene({weaponTier=0,weaponUpgrades, coop,layout,keepsakes,homeRoom,legacyHome=false, vaultBalance=0,barDrinks,brewing=false,area, theme = "classic", level = 1, engine, pcUltra=false, desktop=false, dungeonCameraLayers=false, onDestination, destinationsDisabled = false }, ref) {
   const graphicsQuality=useGraphicsQuality();
   const data=layout??engine?.levelData??adventureLevel(level);
   const simpleLighting=desktop&&area==="sewer"&&data.id===1;
   const prefix = `adventure-${useId().replaceAll(":", "")}`;
-  return <svg ref={ref} className="adventure-scene" data-render-quality={graphicsQuality} data-home-layout={area==="apartment"&&!legacyHome?"expanded":"legacy"} viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" role={area === "apartment" && onDestination ? "group" : "img"} aria-label={area === "apartment" ? "Квартира Кнопика: гостиная, прихожая, бар, гардеробная, сейфовая и лаборатория" : area === "basement" ? "Подвал с проломом в канализацию, вид сверху" : `Уровень ${level}: ${data.rooms.length} залов канализации с Сахурами, вид с перспективой`}>
+  // The static plane is only safe on maps whose current artwork does not
+  // have to stay interleaved with this immutable environment.
+  const layered=dungeonCameraLayers&&!desktop&&area==="sewer"&&graphicsQuality==="ultra"&&data.currents.length===0;
+  return <>
+    {layered&&<svg className="dungeon-camera-scenery" data-dungeon-camera-scenery="" aria-hidden="true" viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges">
+      <g transform={`scale(1 ${ADVENTURE_DEPTH})`}><LevelChambers prefix={prefix} id={level} layout={data} pass="scenery"/></g>
+    </svg>}
+    <svg ref={ref} className="adventure-scene" data-dungeon-camera-live={layered?"":undefined} data-render-quality={graphicsQuality} data-home-layout={area==="apartment"&&!legacyHome?"expanded":"legacy"} viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" role={area === "apartment" && onDestination ? "group" : "img"} aria-label={area === "apartment" ? "Квартира Кнопика: гостиная, прихожая, бар, гардеробная, сейфовая и лаборатория" : area === "basement" ? "Подвал с проломом в канализацию, вид сверху" : `Уровень ${level}: ${data.rooms.length} залов канализации с Сахурами, вид с перспективой`}>
     <defs>
       {graphicsQuality==="ultra"&&!simpleLighting&&<UltraActorLightDefs prefix={prefix} partner={!!coop} theme={theme} night={area!=="sewer"&&(theme==="night"||theme==="observatory")}/> }
       {(theme === "night"||theme === "observatory") && area === "apartment" && <filter id={`${prefix}-home-actor-light`} colorInterpolationFilters="sRGB"><feColorMatrix data-home-actor-light="" type="matrix" values={neighborhoodActorMatrix(.3)}/></filter>}
@@ -91,7 +99,7 @@ export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number
       <pattern id={`${prefix}-water`} width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="#263d45"/><path d="M3 3h14v3H3Zm9 16h18v3H12Zm-4 10h17v2H-4Z" fill="#537d75"/></pattern>
     </defs>
     <SahurRigDefs prefix={prefix} models={area==="sewer"?data.enemies.filter(e=>e.species!=="verity").map(e=>({kind:sahurKind(e),zone:data.zone})):[{kind:"grunt"}]}/>
-    <g data-environment="" transform={`scale(1 ${ADVENTURE_DEPTH})`}>{area === "apartment" ? legacyHome?<ApartmentScene prefix={prefix} theme={theme} keepsakes={keepsakes}/>:<ApartmentRoomsArtwork prefix={prefix} theme={theme}/> : area === "basement" ? <Basement prefix={prefix}/> : <LevelChambers prefix={prefix} id={level} layout={data} simpleLighting={simpleLighting}/>}{graphicsQuality==="ultra"&&(area==="basement"||area==="apartment"&&legacyHome)&&<UltraSmallInterior prefix={prefix} basement={area==="basement"} night={theme==="night"||theme==="observatory"} casters={area==="basement"?BASEMENT_SOLIDS:APARTMENT_SOLIDS}/>}</g>
+    <g data-environment="" transform={`scale(1 ${ADVENTURE_DEPTH})`}>{area === "apartment" ? legacyHome?<ApartmentScene prefix={prefix} theme={theme} keepsakes={keepsakes}/>:<ApartmentRoomsArtwork prefix={prefix} theme={theme}/> : area === "basement" ? <Basement prefix={prefix}/> : <LevelChambers prefix={prefix} id={level} layout={data} simpleLighting={simpleLighting} pass={layered?"live":"full"}/>}{graphicsQuality==="ultra"&&(area==="basement"||area==="apartment"&&legacyHome)&&<UltraSmallInterior prefix={prefix} basement={area==="basement"} night={theme==="night"||theme==="observatory"} casters={area==="basement"?BASEMENT_SOLIDS:APARTMENT_SOLIDS}/>}</g>
     {area==="sewer"&&<DungeonIngredientArtwork layout={data}/>}
     {graphicsQuality==="ultra"&&<UltraEventLightArt prefix={prefix} floorClip={area==='sewer'?`${prefix}-passage-floor-8`:undefined}/>}
     <g data-coins="">{Array.from({ length: 40 }, (_, i) => <g data-coin={i} key={i} display="none"><path d="M-8 2H8v4H-8Z" fill="#20232e44"/><g data-coin-pose=""><path d="M-5-8H5v2h3V6H5v2H-5V6h-3V-6h3Z" fill="#775442"/><path d="M-4-6H4v2h2v8H4v2H-4V4h-2V-4h2Z" fill="#f4d889"/><path d="M-4-6H4v2H-4Zm-2 2h2v6h-2Z" fill="#fff1d1"/><path d="M-2-3h2v3h2v-3h2v3H2v2h2v2H2V2H0v2h-2Z" fill="#ae8060"/></g></g>)}</g>
@@ -112,7 +120,8 @@ export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number
     {area==="sewer"&&<><DungeonChestPickups count={data.rooms.length}/><DungeonExitPointer/></>}
     {area==="sewer"&&<g data-dungeon-goal="" display="none"><ellipse rx="32" ry="20" fill="none" stroke="#f4d889" strokeWidth="3" strokeDasharray="12 6"/><path d="M-5-108H5v8h7L0-82-12-100h7Z" fill="#f4d889"/></g>}
     {area === "apartment" && onDestination && <g transform={`scale(1 ${ADVENTURE_DEPTH})`}>{APARTMENT_DESTINATIONS.map(({id,room,label,x,y,w,h})=><foreignObject key={id} x={x} y={y} width={w} height={h}><ApartmentDestinationButton destination={id} label={label} disabled={destinationsDisabled||!!homeRoom&&homeRoom!==room} onChoose={onDestination}/></foreignObject>)}</g>}
-  </svg>;
+    </svg>
+  </>;
 }));
 
 export class AdventureRenderer {
@@ -152,7 +161,9 @@ export class AdventureRenderer {
   private actorWindow=new DungeonWindow();
   private gpuGround: DungeonGpuGround|null=null;
   private gpuLayout:AdventureLevel|null=null;
-  dispose(){this.gpuGround?.dispose();this.gpuGround=null;this.gpuLayout=null;}
+  private scenery:SVGSVGElement|null;
+  private sceneryCamera:DungeonCameraPlane|null;
+  dispose(){this.gpuGround?.dispose();this.gpuGround=null;this.gpuLayout=null;this.sceneryCamera?.reset();}
   private propDepth=new WeakMap<Element,number>();
   private enemyPaintKeys:string[]=[];
   private doorNodes: {leaf:Element;object:Element;shadow:Element|null;cap:Element|null;edge:Element|null;angle:number}[];
@@ -173,7 +184,9 @@ export class AdventureRenderer {
     this.player = svg.querySelector("[data-player]"); this.playerBody = svg.querySelector("[data-player-body]");
     this.knopik = new KnopikAnimator(this.playerBody);
     this.companionNode=svg.querySelector("[data-coop-partner]");this.companionBody=svg.querySelector("[data-coop-partner-body]");this.companionAnimator=new KnopikAnimator(this.companionBody);const energy=svg.querySelector("[data-coop-energy]");this.companionEnergy=energy?new DungeonEnergyRenderer(energy,reducedMotion):null;
-    this.dungeon = new DungeonRenderer(svg,reducedMotion);this.air=new UltraAtmosphereRenderer(svg);this.actorLight=new UltraActorLightRenderer(svg);this.eventLights=new UltraEventLightRenderer(svg);this.propNodes=[...Array.from(svg.querySelectorAll("[data-dungeon-prop-y]")),...Array.from(svg.querySelectorAll("[data-home-prop-y]"))];
+    this.scenery=svg.parentElement?.querySelector<SVGSVGElement>(":scope > [data-dungeon-camera-scenery]")??null;
+    this.sceneryCamera=this.scenery?new DungeonCameraPlane(this.scenery):null;
+    this.dungeon = new DungeonRenderer(svg,reducedMotion,this.scenery);this.air=new UltraAtmosphereRenderer(svg);this.actorLight=new UltraActorLightRenderer(svg);this.eventLights=new UltraEventLightRenderer(svg);this.propNodes=[...Array.from(svg.querySelectorAll("[data-dungeon-prop-y]")),...Array.from(svg.querySelectorAll("[data-home-prop-y]"))];
     for(const node of this.propNodes)this.propDepth.set(node,Number(node.getAttribute('data-dungeon-prop-y')??node.getAttribute('data-home-prop-y')));
     this.enemies = Array.from(svg.querySelectorAll<SVGGElement>("[data-enemy]")).sort((a,b)=>Number(a.getAttribute("data-enemy"))-Number(b.getAttribute("data-enemy"))); this.bulletNodes = Array.from(svg.querySelectorAll("[data-bullet]"));
     this.sahurRigs=this.enemies.map(node=>{const rig=node.querySelector("[data-sahur-rig]");return rig?new SahurRigAnimator(rig):null;});
@@ -192,6 +205,7 @@ export class AdventureRenderer {
     // overall layout, not the SVG box, clips it. Only read layout on resize.
     if(layout?.getAttribute('data-dungeon-mobile')==='true'){
       const outer=layout.getBoundingClientRect(),inner=this.svg.getBoundingClientRect();
+      this.sceneryCamera?.resize(inner,outer);
       this.sceneBleed={left:Math.max(0,inner.left-outer.left),top:Math.max(0,inner.top-outer.top),right:Math.max(0,outer.right-inner.right),bottom:Math.max(0,outer.bottom-inner.bottom)};
     }
   }
@@ -213,8 +227,14 @@ export class AdventureRenderer {
     const visibleCamera=cull?dungeonVisibleCamera(camera,this.viewportWidth,this.viewportHeight,this.sceneBleed):camera;
     if(cull){
       this.actorWindow.update(visibleCamera);
-      if(this.gpuLayout!==engine.levelData){this.dispose();this.gpuLayout=engine.levelData;this.gpuGround=DungeonGpuGround.create(this.svg,engine.levelData);}
+      if(this.gpuLayout!==engine.levelData){
+        this.dispose();this.gpuLayout=engine.levelData;
+        // The bounded scenery layer already composites its original vector floor.
+        // Do not also rasterize and upload a full-level texture for that same art.
+        if(!this.sceneryCamera?.canComposite)this.gpuGround=DungeonGpuGround.create(this.svg,engine.levelData,this.scenery??this.svg);
+      }
       this.gpuGround?.paint(camera,this.viewportWidth,this.viewportHeight);
+      this.sceneryCamera?.paint(camera);
     }else if(this.gpuLayout)this.dispose();
     setSvgAttribute(this.svg, "viewBox", `${(this.cameraX+this.shakeX).toFixed(2)} ${(this.cameraY+this.shakeY).toFixed(2)} ${width} ${this.worldHeight.toFixed(2)}`);
     setSvgAttribute(this.player, "transform", `translate(${engine.player.x.toFixed(2)} ${projectAdventureY(engine.player.y).toFixed(2)})`);

@@ -27,12 +27,13 @@ export class DungeonRenderer{
   private aim:Element|null=null;private aimRays:Element[]=[];private aimImpact:Element|null=null;private aimBlast:Element|null=null;
   private firstWater:Element[]=[];private firstPower:Element[]=[];private firstWarning:Element[]=[];private firstBlades:Element[]=[];
   private tasks;private hazards;private covers;private kits;private currents;private fx;private arcs;private goals;private exitReady;private warnings;private pickups;private ingredients:Element[]=[];private exitPointer;private exitPointerShape;
-  constructor(private svg:SVGSVGElement,private reduced=false){
-    this.floors=all(svg,"[data-dungeon-floor]");
-    this.roomWalls=all(svg,"[data-dungeon-room-wall]");
-    this.passageWalls=all(svg,"[data-dungeon-passage-wall]");
+  constructor(private svg:SVGSVGElement,private reduced=false,scenery:SVGSVGElement|null=null){
+    const floorPlane=scenery??svg;
+    this.floors=all(floorPlane,"[data-dungeon-floor]");
+    this.roomWalls=all(floorPlane,"[data-dungeon-room-wall]");
+    this.passageWalls=all(floorPlane,"[data-dungeon-passage-wall]");
     this.exitLabel=svg.querySelector("[data-exit-pointer-label]");
-    this.roomDetails=all(svg,"[data-room-detail]").map(node=>({node,room:Number(node.getAttribute("data-room-detail"))}));
+    this.roomDetails=[...all(svg,"[data-room-detail]"),...(scenery?all(scenery,"[data-room-detail]"):[])].map(node=>({node,room:Number(node.getAttribute("data-room-detail"))}));
     this.energy=new DungeonEnergyRenderer(svg,reduced);
     this.aim=svg.querySelector("[data-firearm-aim]");this.aimRays=all(svg,"[data-aim-ray]");this.aimImpact=svg.querySelector("[data-aim-impact]");this.aimBlast=svg.querySelector("[data-aim-blast]");
     this.firstWater=all(svg,"[data-first-water]");this.firstPower=all(svg,"[data-first-power]");this.firstWarning=all(svg,"[data-first-warning]");this.firstBlades=all(svg,"[data-first-pump-blade]");

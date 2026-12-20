@@ -28,12 +28,12 @@ export class DungeonGpuGround{
  private surface:GroundRect|null=null;
  private viewport:GroundRect|null=null;
  private observer:ResizeObserver|null=null;
- static create(svg:SVGSVGElement,level:AdventureLevel){
-  if(typeof window==='undefined'||typeof SVGSVGElement==='undefined'||!(svg instanceof SVGSVGElement)||!svg.parentElement||!svg.querySelector('[data-dungeon-gpu-ground]'))return null;
+ static create(svg:SVGSVGElement,level:AdventureLevel,source=svg){
+  if(typeof window==='undefined'||typeof SVGSVGElement==='undefined'||!(svg instanceof SVGSVGElement)||!svg.parentElement||source.parentElement!==svg.parentElement||!source.querySelector('[data-dungeon-gpu-ground]'))return null;
   let result:DungeonGpuGround|null=null;
-  try{result=new DungeonGpuGround(svg,level);result.init();return result;}catch{result?.dispose();return null;}
+  try{result=new DungeonGpuGround(svg,source,level);result.init();return result;}catch{result?.dispose();return null;}
  }
- private constructor(private svg:SVGSVGElement,level:AdventureLevel){
+ private constructor(private svg:SVGSVGElement,private source:SVGSVGElement,level:AdventureLevel){
   this.canvas=svg.ownerDocument.createElement('canvas');
   this.canvas.className='dungeon-gpu-ground';this.canvas.hidden=true;this.canvas.setAttribute('aria-hidden','true');
   this.world={x:level.bounds.x,y:0,w:level.bounds.w,h:level.height*ADVENTURE_DEPTH};
@@ -59,7 +59,7 @@ export class DungeonGpuGround{
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,1);
   gl.clearColor(0,0,0,0);
   this.canvas.addEventListener('webglcontextlost',this.lost);
-  this.svg.parentElement!.insertBefore(this.canvas,this.svg);
+  this.svg.parentElement!.insertBefore(this.canvas,this.source);
   this.measure();
   if(typeof ResizeObserver!=='undefined'){
    this.observer=new ResizeObserver(()=>this.measure());this.observer.observe(this.svg);this.observer.observe(this.svg.parentElement!);
@@ -69,9 +69,9 @@ export class DungeonGpuGround{
   const {x,y,w,h}=this.world,size=groundTextureSize(w,h,Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)));
   root.setAttribute('width',String(size.width));root.setAttribute('height',String(size.height));root.setAttribute('viewBox',`${x} ${y} ${w} ${h}`);
   root.setAttribute('preserveAspectRatio','none');root.setAttribute('shape-rendering','crispEdges');
-  const defs=this.svg.querySelector('[data-level-scenery] > defs');if(defs)root.appendChild(defs.cloneNode(true));
+  const defs=this.source.querySelector('[data-level-scenery] > defs');if(defs)root.appendChild(defs.cloneNode(true));
   const group=doc.createElementNS(NS,'g');group.setAttribute('transform',`scale(1 ${ADVENTURE_DEPTH})`);
-  for(const node of Array.from(this.svg.querySelectorAll('[data-dungeon-gpu-ground],[data-dungeon-gpu-decor]'))){
+  for(const node of Array.from(this.source.querySelectorAll('[data-dungeon-gpu-ground],[data-dungeon-gpu-decor]'))){
    const clone=node.cloneNode(true) as Element;
    for(const n of Array.from(clone.querySelectorAll('[data-dungeon-floor],[data-dungeon-room-wall],[data-dungeon-passage-wall],[data-room-detail]')))n.removeAttribute('display');
    group.appendChild(clone);
@@ -119,6 +119,7 @@ export class DungeonGpuGround{
    if(!this.last){
     if(gl.getError()!==gl.NO_ERROR)throw Error('ground paint');
     this.canvas.hidden=false;this.svg.setAttribute('data-dungeon-gpu','ready');
+    if(this.source!==this.svg)this.source.setAttribute('data-dungeon-gpu','ready');
    }
    this.last=key;
   }catch{this.dispose();}
@@ -127,6 +128,7 @@ export class DungeonGpuGround{
   if(this.closed)return;this.closed=true;this.ready=false;
   this.observer?.disconnect();this.observer=null;
   this.releaseImage();this.svg.removeAttribute('data-dungeon-gpu');
+  if(this.source!==this.svg)this.source.removeAttribute('data-dungeon-gpu');
   this.canvas.removeEventListener('webglcontextlost',this.lost);this.canvas.remove();
   const gl=this.gl;if(gl){gl.deleteTexture(this.texture);gl.deleteBuffer(this.buffer);gl.deleteProgram(this.program);}
   this.gl=null;

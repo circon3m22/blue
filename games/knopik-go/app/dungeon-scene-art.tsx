@@ -1,5 +1,6 @@
 import {ExpeditionRoomArt} from "./expedition-room-art";
 import {UltraWorldPass} from "./skyline-world-art";
+import {UltraRoomMotes} from "./ultra-room-lighting";
 import {useGraphicsQuality} from "./use-graphics-quality";
 import {HunterLevelScenery} from "./hunter-level-art";
 import {WorldDepthPass} from "./quality-world-art";
@@ -51,10 +52,11 @@ function ZoneFixtures({level,room}:{level:AdventureLevel;room:number}){
   </g>;
 }
 
-export function DungeonChambers({id,prefix,layout,simpleLighting=false}:{id:number;prefix:string;layout?:AdventureLevel;simpleLighting?:boolean}){
+export function DungeonChambers({id,prefix,layout,simpleLighting=false,pass="full"}:{id:number;prefix:string;layout?:AdventureLevel;simpleLighting?:boolean;pass?:"full"|"scenery"|"live"}){
   const quality=useGraphicsQuality(),low=quality==="low";
   const level=layout??adventureLevel(id),p=level.palette,zone=DUNGEON_ZONES[level.zone-1];
-  return <g data-level-scenery={id}>
+  return <g data-level-scenery={pass!=="live"?id:undefined} data-level-live-art={pass==="live"?id:undefined}>
+    {pass!=="live"&&<>
     <defs>
       <radialGradient id={`${prefix}-floor-glow`}><stop stopColor={p.accent} stopOpacity=".25"/><stop offset=".45" stopColor={p.accent} stopOpacity=".12"/><stop offset="1" stopColor={p.accent} stopOpacity="0"/></radialGradient>
       <pattern id={`${prefix}-level-floor`} width={level.zone===5?64:48} height="48" patternUnits="userSpaceOnUse"><rect width="64" height="48" fill={p.floor}/><path d="M0 0h64v2H0Zm0 24h64v2H0Zm0 0h2v24H0Zm24 24h2v24h-2Z" fill={p.wall}/><path d="M5 5h14v1H5Zm27 27h11v1H27Z" fill={p.light} opacity=".6"/>{level.zone===5&&<path d="M4 4h50v1H4v15H3V4Zm29 24h17v1H33v12h-1V24Z" fill={p.accent} opacity=".25"/>}</pattern>
@@ -72,12 +74,17 @@ export function DungeonChambers({id,prefix,layout,simpleLighting=false}:{id:numb
     {level.currents.map((r,i)=><g key={i} data-current-bed={i}><rect x={r.x} y={r.y} width={r.w} height={r.h} fill={`url(#${prefix}-current)`}/><path d={`M${r.x} ${r.y}h${r.w}v3h-${r.w}Zm0 ${r.h-3}h${r.w}v3h-${r.w}Z`} fill={p.light}/>{[0,1,2,3].map(n=><g key={n} transform={`translate(${r.x+38+(n%2)*(r.w-75)} ${r.y+40+Math.floor(n/2)*(r.h-80)}) rotate(${Math.atan2(r.dy,r.dx)*180/Math.PI-90})`}><g className="dungeon-water-flow"><path d="M-3-13h6V7h9L0 20-12 7h9Z" fill={p.light} opacity=".4"/></g></g>)}</g>)}
     <g data-dungeon-gpu-decor={level.currents.length===0&&(low||quality==="medium")?"":undefined}>{level.rooms.map((_,i)=><ExpeditionRoomArt key={i} level={level} room={i} quality={quality}/>)}</g>
     {!low&&level.rooms.map((r,i)=><g key={i} data-room-detail={i}><DungeonLandmark level={level} room={i} prefix={prefix}/>{quality!=="medium"&&quality!=="ultra"&&[r.x+27,r.x+r.w-27].map(x=><g key={x}>{[98,r.h*.52,r.h-84].map((y,n)=><ellipse key={n} cx={x} cy={r.y+y} rx="93" ry="67" fill={`url(#${prefix}-floor-glow)`}/>)}</g>)}<ZoneFixtures level={level} room={i}/></g>)}
-    {!low&&quality!=="medium"&&quality!=="ultra"&&<DungeonLightPass prefix={prefix} level={level}/>}{quality==="very-high"&&<WorldDepthPass prefix={prefix} rooms={level.rooms} casters={level.solids} lights={level.rooms.map(r=>({x:r.x+50,y:r.y+60}))}/>}{quality==="ultra"&&<UltraWorldPass prefix={prefix} simple={simpleLighting} rooms={level.rooms} floors={level.floors} casters={level.solids.filter(r=>!r.breakable)} color={p.accent} surface={level.zone===1||level.zone===4?"wet":level.zone===5?"polished":"matte"}/>}<HunterLevelScenery level={level} simple={low}/>
+    {!low&&quality!=="medium"&&quality!=="ultra"&&<DungeonLightPass prefix={prefix} level={level}/>}{quality==="very-high"&&<WorldDepthPass prefix={prefix} rooms={level.rooms} casters={level.solids} lights={level.rooms.map(r=>({x:r.x+50,y:r.y+60}))}/>}{quality==="ultra"&&<UltraWorldPass prefix={prefix} simple={simpleLighting} motes={pass==="full"} rooms={level.rooms} floors={level.floors} casters={level.solids.filter(r=>!r.breakable)} color={p.accent} surface={level.zone===1||level.zone===4?"wet":level.zone===5?"polished":"matte"}/>}
+    </>}
+    {pass!=="scenery"&&<>
+    {pass==="live"&&quality==="ultra"&&!simpleLighting&&<UltraRoomMotes prefix={prefix} rooms={level.rooms}/>}
+    <HunterLevelScenery level={level} simple={low}/>
     <DungeonHazards level={level}/>
     {level.solids.map((r,i)=><g key={i} data-dungeon-cover={i}>{low?<><rect x={r.x} y={r.y} width={r.w} height={r.h} fill={p.wall}/><path d={`M${r.x} ${r.y}h${r.w}v4h-${r.w}Z`} fill={p.light}/></>:<DungeonCover level={level} ultra={quality==="ultra"} {...r}/>}{r.breakable&&<path d={`M${r.x+r.w-12} ${r.y+7}h5v5h-5Z`} fill={p.accent}/>}</g>)}
     <FirstMissionArt level={level}/>
     {level.gates.map((g,i)=><g key={i} data-gate={i} transform={`translate(${g.x} ${g.y})`}><rect x="-4" y="-4" width={g.w+8} height={g.h+8} fill={p.dark}/>{Array.from({length:Math.floor((g.axis==="x"?g.h:g.w)/20)},(_,n)=><rect key={n} x={g.axis==="x"?-3:6+n*20} y={g.axis==="x"?6+n*20:-3} width={g.axis==="x"?18:5} height={g.axis==="x"?5:18} fill={p.light}/>)}<rect width={g.w} height={g.h} fill={p.accent} opacity=".35"/></g>)}
     {level.barrels.map((b,i)=><g key={i} data-barrel={i} transform={`translate(${b.x} ${b.y})`}><path d="M-16 7h34v9h-34Z" fill="#15202c" opacity=".4"/><path d="M-14-21H14V12H-14Z" fill="#34333e"/><path d="M-11-18H11V9H-11Z" fill="#b76253"/><path d="M-11-15H11v4H-11Zm0 18H11v4H-11Z" fill="#8b9295"/><path d="M-9-18h4v15h-4Z" fill="#e49a79"/><path d="M-3-9h6v4h4v5H-7v-5h4Z" fill="#e4cc89"/><path d="M-2-22h5v3h-5Z" fill="#b4c6b9"/></g>)}
     <text x={level.bounds.x+level.bounds.w/2} y={level.height-25} textAnchor="middle" className="adventure-map-label adventure-map-light">{level.id>35?`БЕЗДНА · ГЛУБИНА ${level.id-35}`:`${zone.name.toUpperCase()} · ${level.stage}/5`}</text>
+    </>}
   </g>;
 }

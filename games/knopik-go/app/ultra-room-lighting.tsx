@@ -16,8 +16,16 @@ function wallSpans(r:LevelRect,floors:readonly LevelRect[],side:'left'|'right'|'
  }
  return spans;
 }
+// The animated motes keep their authored room clip and visibility in the
+// live scene even if the immutable room art belongs to a separate camera.
+export function UltraRoomMotes({prefix,rooms}:{prefix:string;rooms:readonly LevelRect[]}){
+ return <g pointerEvents="none">{rooms.map((room,i)=><g key={i} data-room-detail={i} clipPath={`url(#${prefix}-room-light-2-${i})`}>
+  <UltraMotes room={room} index={i} color="#fff1cb"/>
+ </g>)}</g>;
+}
+
 /** Source-bound, occluded light. Original floor/wall textures remain untouched. */
-export function UltraRoomLighting({prefix,rooms,casters,lights,night=false,color='#e2c894',surface='matte',floors,simple=false}:{prefix:string;rooms:readonly LevelRect[];casters:readonly LevelRect[];lights?:readonly RoomLight[];night?:boolean;color?:string;surface?:UltraSurface;floors?:readonly LevelRect[];simple?:boolean}){
+export function UltraRoomLighting({prefix,rooms,casters,lights,night=false,color='#e2c894',surface='matte',floors,simple=false,motes=true}:{prefix:string;rooms:readonly LevelRect[];casters:readonly LevelRect[];lights?:readonly RoomLight[];night?:boolean;color?:string;surface?:UltraSurface;floors?:readonly LevelRect[];simple?:boolean;motes?:boolean}){
  const floorShape=floors?.map(r=>`M${r.x} ${r.y}h${r.w}v${r.h}h-${r.w}Z`).join('');
  return <g data-ultra-world="" data-ultra-lighting="source-bound-2" data-ultra-stack="layered-3" pointerEvents="none">
   <defs><linearGradient id={`${prefix}-contact-2`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#142431" stopOpacity=".36"/><stop offset="1" stopColor="#142431" stopOpacity="0"/></linearGradient></defs>
@@ -49,7 +57,7 @@ export function UltraRoomLighting({prefix,rooms,casters,lights,night=false,color
       <path d={`M${s.x+5} ${s.y+s.h+5}h${Math.max(1,s.w-10)}v2h-${Math.max(1,s.w-10)}Z`} fill={night?'#88bfcf':color} opacity={surface==='wet'||surface==='polished'?'.23':'.1'}/>
      </g>;})}
      <path d={`M${r.x+5} ${r.y+3}h${r.w-10}v2h-${r.w-10}Z`} fill={night?'#a5c1d0':color} opacity=".36"/>
-     {!simple&&<UltraMotes room={r} index={i} color={night?'#b5d8f0':'#fff1cb'}/>}
+     {!simple&&motes&&<UltraMotes room={r} index={i} color={night?'#b5d8f0':'#fff1cb'}/>}
     </g>
    </g>;
   })}

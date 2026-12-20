@@ -157,3 +157,7 @@
 .dungeon-gpu-ground{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;z-index:0}
 .adventure-scene[data-dungeon-gpu="ready"]{position:relative}
 .adventure-scene[data-dungeon-gpu="ready"] :is([data-dungeon-gpu-ground],[data-dungeon-gpu-decor]){display:none!important}
+
+.dungeon-camera-scenery{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}
+.adventure-scene[data-dungeon-camera-live]{position:relative;z-index:0}
+.dungeon-camera-scenery[data-dungeon-gpu="ready"] [data-dungeon-gpu-ground]{display:none!important}
