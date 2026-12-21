@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {wildlife} from '../wildlife.js'
 import {across,shore} from './shore.js'
-import {beachGarden,beachRabbits} from './south-beach-life.js'
+import {beachRabbits} from './south-beach-life.js'
+import {drawSourceDetail} from './south-beach-vegetation.js'
 
 const {sin,cos,hypot,min,max,PI,floor}=Math
 const TAU=2*PI
@@ -23,75 +24,12 @@ function randomStream(seed){
  return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 }
 
-// Beach-prototype palm: the split profile and crown layers match main.js.
-// The two facets and vein are baked with separate colors into one template.
-export function drawSouthPalm({world,group,tube,ball,mesh,rnd},h){
- // The legacy model consumed 1 orientation + 2 values for each of 13
- // fronds. Keep the furniture placement stream unchanged.
- for(let i=0;i<27;i++)rnd()
- const variant=randomStream(607+Math.round(h*1000))
- const root=group(world,0,-.17,0),bands=14
- const stem=f=>[f*f*h*.145,h*f,0]
- const radius=f=>.224-.079*f
- for(let i=0;i<bands;i++){
-  const a=i/bands,b=(i+1)/bands,f=(a+b)*.5
-  const [x,y,z]=stem(f),lean=Math.atan(.29*f)
-  const bark=[0xa4593f,0xae6544,0xa65a43,0x9b543d,0xaf6246][i%5]
-  tube(root,bark,x,y,z,radius(b),radius(a),h/bands*1.065,10).rotation.z=-lean
-  if(i){
-   const [rx,ry,rz]=stem(a)
-   tube(root,0x854837,rx,ry,rz,radius(a)*1.012,radius(a)*1.044,h*.009,10).rotation.z=-lean
-  }
- }
- const crown=group(root,h*.143,h-.09,0)
- const bright=[0x92c95c,0xa8d758,0x80c46b],cool=[0x2e9b69,0x258970,0x337f66]
- const low=[0x1e6e59,0x287a5c,0x1f715c],lit=[0x65b267,0x5ca857,0x569b54]
- for(let j=0;j<13;j++){
-  const leaf=group(crown);leaf.rotation.y=j*2.4+(variant()-.5)*.24
-  const len=2.03+variant()*.82,up=j<4?1.31:j<9?.52:.03-variant()*.24
-  const layer=j<4?0:j<9?1:2,steps=28,width=(.83+variant()*.33)*.49
-  function at(i,s){
-   const f=i/steps,t=Math.max(0,sin(PI*f))
-   const notch=i>3&&i<steps-1&&(i+(s<0?2:0))%4===0
-   const wing=s*(notch?.19+.057*((i+j)%3):1)*t**.68
-   const bend=.065*sin(PI*f)*sin(j*3.1)
-   return [len*f+Math.abs(wing)*.24,up*f+t*.69-f*f*.9-Math.abs(wing)*.243,bend+wing*width]
-  }
-  function facet(s,tint,rib=false){
-   const pts=[],flex=[]
-   function tri(...v){
-    for(const a of v){pts.push(...a);flex.push(Math.min(1,(a[0]/len)**1.5))}
-   }
-   for(let i=0;i<steps;i++){
-    const a=at(i,0),b=at(i+1,0),c=at(i,s),d=at(i+1,s)
-    if(rib){
-     a[1]+=.011;b[1]+=.011;c[1]+=.014;d[1]+=.014
-    }
-    if(s>0){tri(a,b,d);tri(a,d,c)}
-    else {tri(a,d,b);tri(a,c,d)}
-   }
-   const geo=new T.BufferGeometry()
-   geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
-   geo.setAttribute('flex',new T.Float32BufferAttribute(flex,1));geo.computeVertexNormals()
-   mesh(leaf,geo,tint,0,0,0)
-  }
-  facet(-1,(layer===0?lit:low)[j%3])
-  facet(1,(layer===0?bright:layer===1?lit:cool)[j%3])
-  // A solid vein catches light without a second full blade or a billboard.
-  facet(.044,layer===0?0xc0df67:0x84b45b,true)
- }
- for(let i=0;i<5;i++){
-  const a=i*2.4
-  ball(crown,i%2?0x844838:0x66392f,.176*cos(a),-.19-(i%2)*.07,.197*sin(a),.16,.22,.17)
- }
-}
-
 /**
  * Art anchored to the existing southern shoreline, not to an extra island.
  * Keep using resort's original /goat palm/frond + shrub meshes, wind shader,
  * far-tree LOD, and static batches. Low details can never become colliders.
  */
-export function southBeachArt({scene,world,template,place,group,blob,rod,obstacles,sites,reserved,trees,plants,tuft,shell,boulder,homes,height,bed}){
+export function southBeachArt({scene,world,template,place,group,blob,box,mesh,rod,obstacles,sites,reserved,trees,plants,tuft,shell,boulder,homes,height,bed}){
  const rnd=randomStream(496),pick=a=>a[floor(rnd()*a.length)],angle=()=>rnd()*TAU
  const detailLimits=new Map()
  const make=(l,fn)=>{const id=template(fn);detailLimits.set(id,[l,l]);return id}
@@ -232,11 +170,52 @@ export function southBeachArt({scene,world,template,place,group,blob,rod,obstacl
   position(boulder,x,s,scale)
   obstacles.push([x,z,scale*1.1,scale*1.54])
  }
- const windDetails=beachGarden({world,template,place,isClear,shoreZ,height,detailLimits})
- // Two asymmetric gardens frame the actual beach entry. Keep a clean
- // 4.8 m strip along x1080 and leave room around all retained sun loungers.
- // The existing planted species and winding shore have not moved.
- const small=[...windDetails]
+ // The original bay's flowers, split-leaf rosettes, sprouts and low
+ // cover, generated from source, then batched on the map rather than
+ // having each individual petal add a draw call.
+ const sourceRng=randomStream(7339)
+ // Template is supplied by the resort's production code. A test recording
+ // only placements can pass stand-ins: the callbacks are never evaluated.
+ const ids={}
+ for(const [kind,limit] of [['grass',33],['flowers',27],['sprout',23],['groundcover',34],['bloom',31]]){
+  ids[kind]=make(limit,()=>drawSourceDetail(kind,{world,blob,box,mesh,rnd:sourceRng}))
+ }
+ const sourceDetailIds=new Set(Object.values(ids)),windDetails=sourceDetailIds
+ const sourcePlaces=[]
+ function detail(x,s,id,size,spin=angle()){
+  const z=shoreZ(x,s)
+  if(!isClear(x,s,.52*size)||height(x,z)<.62
+      ||obstacles.some(([a,b,r])=>hypot(a-x,b-z)<r+.28)
+      ||sourcePlaces.some(([a,b])=>hypot(a-x,b-z)<.31))return
+  sourcePlaces.push([x,z]);place(id,x,z,size,spin)
+ }
+ // A stronger, irregular second line behind the sun loungers. Rooted native
+ // trees carry the shape; groups of rosettes, hibiscus and flowering grass
+ // fill their transitions with clear sand gaps maintained at every outlet.
+ const bankRng=randomStream(49601)
+ const banks=[]
+ for(let j=0;j<33;j++){
+  const x=902+21.4*j+(bankRng()-.5)*8,s=-24-13*bankRng()-3*sin(x*.053)
+  banks.push([x,s,3.8+3.1*bankRng(),2.45+2.55*bankRng()])
+ }
+ banks.push([1072,-23.9,5.1,3.7],[1087.25,-23.8,5.2,3.8],[1071.25,-29.4,6.1,5],[1092.3,-29.6,5.3,4.6])
+ for(const [cx,cs,rx,rs] of banks){
+  for(let i=0;i<4;i++){
+   const a=bankRng()*TAU,r=Math.sqrt(bankRng())
+   palm(cx+rx*r*cos(a),cs-2+rs*r*sin(a),undefined,.86+.22*bankRng())
+  }
+  for(let i=0;i<14;i++){
+   const a=bankRng()*TAU,r=Math.sqrt(bankRng())
+   plant(cx+rx*r*cos(a),cs+rs*r*sin(a),plants[i%3],.65+.42*bankRng())
+  }
+  for(let i=0;i<19;i++){
+   const a=bankRng()*TAU,d=Math.sqrt(bankRng()),x=cx+rx*d*cos(a),s=cs+rs*d*sin(a)
+   const kind=['grass','grass','grass','bloom','groundcover','flowers','sprout'][i%7]
+   const scale=(kind==='grass'?.43:.82)+bankRng()*(kind==='grass'?.46:.28)
+   detail(x,s,ids[kind],scale)
+  }
+ }
+ const small=[ids.bloom,ids.flowers,ids.grass]
  const entryBeds=[
   [1074.95,-18.95,plants[1],1.29,-1.47],[1075.68,-20.47,plants[0],.83,1.8],
   [1073.91,-20.21,small[1],1.29,-.6],[1075.73,-17.76,small[1],1.16,.85],
@@ -259,6 +238,39 @@ export function southBeachArt({scene,world,template,place,group,blob,rod,obstacl
   if(!isClear(x,s,1.12)||height(x,z)<.65||planted.some(([a,b])=>hypot(a-x,b-z)<3.05))continue
   place(trees[i],x,z,size,spin)
   obstacles.push([x,z,.44*size,(5.7+i*.62)*size])
+ }
+ // The original fixed camera sees these plants in its upper third.
+ // The open strip stays straight toward the water; no low one collides.
+ const outlookPalms=[[1076.42,-17.35,0,.91,-.77],[1084.28,-19.58,1,.93,1.84]]
+ for(const [x,s,i,size,spin] of outlookPalms){
+  const z=shoreZ(x,s),r=.44*size
+  if(height(x,z)<.69||Math.abs(x-1080)<3.15+r
+    ||sites.some(([a,b])=>hypot(a-x,b-z)<5.4)
+    ||reserved.some(([a,b])=>hypot(a-x,b-z)<2.75)
+    ||obstacles.some(([a,b,r0])=>hypot(a-x,b-z)<r0+r+.42)
+    ||planted.some(([a,b])=>hypot(a-x,b-z)<2.45))continue
+  place(trees[i],x,z,size,spin)
+  obstacles.push([x,z,r,(5.7+i*.62)*size]);planted.push([x,z])
+ }
+ const outlookBeds=[
+  // One rosette bed just beyond the left lounger and another tucked
+  // beneath the right palm, with flowers visible between long shadows.
+  [1076.56,-18.68,plants[0],.93,2.1],[1075.85,-17.36,plants[1],1.01,1.77],
+  [1076.47,-16.18,ids.grass,.83,-.4],[1075.94,-16.69,ids.bloom,1.18,.4],
+  [1077.04,-18.05,ids.flowers,1.12,-.7],[1076.76,-19.65,ids.grass,.81,-1.23],
+  [1075.49,-18.04,ids.groundcover,1.18,1.0],[1074.92,-18.12,ids.grass,.84,2.05],
+  [1083.57,-20.44,plants[1],1.19,-1.02],[1084.56,-20.51,plants[0],1.04,.66],
+  [1084.13,-18.58,ids.grass,.89,.73],[1083.22,-19.75,ids.flowers,1.10,1.35],
+  [1084.62,-18.81,ids.bloom,1.15,-3.04],[1085.02,-20.69,ids.grass,.76,1.54],
+  [1083.93,-21.65,ids.bloom,.88,2.36]
+ ]
+ for(const [x,s,id,size,spin] of outlookBeds){
+  const z=shoreZ(x,s),pad=(id>=3&&id<=5?.64:.23)*size
+  if(height(x,z)<.62||Math.abs(x-1080)<2.4+pad
+    ||sites.some(([a,b])=>hypot(a-x,b-z)<4.8+pad)
+    ||reserved.some(([a,b])=>hypot(a-x,b-z)<2.2+pad)
+    ||obstacles.some(([a,b,r])=>hypot(a-x,b-z)<r+.13+pad))continue
+  place(id,x,z,size,spin)
  }
  // A dry pocket around the beach entry. Start left/right of the path, with
  // dispersed burrows. Native rabbits are rendered with the map's own floor
@@ -294,7 +306,11 @@ export function southBeachArt({scene,world,template,place,group,blob,rod,obstacl
   if(!life.visible)return
   fauna.tick(dt,t,localPlayer.set(p.x-habitatX,p.y,p.z-habitatZ))
  }
- return {update,detailLimits,windDetails}
+ return {update,detailLimits,windDetails,sourceDetailIds,plantKinds:new Map(Object.entries(ids).map(([k,id])=>[id,k==='flowers'?'flower':'grass'])),
+  fauna:{rabbits:rabbits.rabbits,tick(){/* drawn once in update() */},
+   reset(){rabbits.reset();fauna.reset();for(const a of fauna.rabbits)a.hp=0},
+   frighten(p,radius){rabbits.frighten(p,radius);fauna.frighten(localPlayer.set(p.x-habitatX,p.y,p.z-habitatZ),radius)}
+  }}
 }
 
 // For the existing terrain material, after the base sand blend. Same

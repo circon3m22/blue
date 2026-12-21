@@ -1,7 +1,7 @@
 import {hud,icon} from '../hud.js'
+import {mountSouthBeachCombatInput} from './south-beach-combat-input.js'
 
-// Only the playable beach uses the prototype HUD. Combat and collectible
-// components are intentionally not exposed where the map lacks those systems.
+// Walking shares the map HUD, but combat controls belong only to the south beach.
 export function mountSouthBeachHud(actions){
  const root=document.querySelector('#southBeachHud')
  const $=id=>root.querySelector('#'+id)
@@ -9,14 +9,21 @@ export function mountSouthBeachHud(actions){
  const menu=$('southMenu'),pad=$('southPad'),stick=$('southPadStick')
  const view=$('southView'),camera=$('southCam'),graphics=$('southGraphics')
  const audio=$('southAudio'),run=$('southRun'),jump=$('southJump'),state=$('southState')
- let active=false,paused=false,photoMode=false
+ const peaceButton=$('southPeace'),helpText=$('southSettingsHelp'),battleHud=$('southBattleHud')
+ let active=false,paused=false,photoMode=false,combatZone=false,fixedView=true,peaceful=false
+ try{peaceful=localStorage.getItem('korda-south-peaceful')==='1'}catch{}
  const modes=['3D','Пиксели','Крупные пиксели']
  const walkingKeys='WASD · Shift бег · Пробел прыжок · C камера · F фото · P графика'
+ const combatKeys='WASD · Shift бег · Пробел прыжок · Q кувырок · ЛКМ атака · 1–4 оружие · G граната · R магазин · C камера'
+ const zoomHelp='Для масштаба зажми Shift и крути колесо. На телефоне разведи два пальца.'
+ const combatHelp='Солнца лечат. Оружие выбирай колесом мыши или веди палец от кнопки оружия. '
  hud()
+ const combat=mountSouthBeachCombatInput({root,actions,enabled:()=>active&&combatZone&&!paused&&!photoMode})
  audio.hidden=!actions.mute
  view.hidden=!actions.view
  camera.hidden=!actions.photo
  graphics.hidden=!actions.graphics
+ peaceButton.hidden=!actions.peace
  function setMuted(muted){
   audio.innerHTML=icon(muted?'mute':'sound')
   audio.setAttribute('aria-pressed',String(muted))
@@ -58,13 +65,17 @@ export function mountSouthBeachHud(actions){
  function resetInput(){
   releasePad();releaseRun();releaseJump()
   actions.move(0,0);actions.run(false)
+  combat.stop()
+ }
+ function showKeys(){
+  const help=(combatZone?combatKeys:walkingKeys)+(fixedView?'':combatZone?' · ПКМ обзор':' · Мышь обзор')
+  if(keys.textContent!==help)keys.textContent=help
  }
  function setViewState({fixed,graphics:mode,photo=photoMode}={}){
   if(typeof fixed==='boolean'){
    view.classList.toggle('on',fixed&&!photo)
    view.setAttribute('aria-pressed',String(fixed&&!photo))
-   const help=walkingKeys+(fixed?'':' · Мышь обзор')
-   if(keys.textContent!==help)keys.textContent=help
+   fixedView=fixed;showKeys()
   }
   if(modes[mode]){
    const label='Графика · '+modes[mode]
@@ -83,22 +94,43 @@ export function mountSouthBeachHud(actions){
   if(!active||paused===on)return
   paused=on
   resetInput()
-  header.inert=touch.inert=on
+  header.inert=touch.inert=battleHud.inert=on
   menu.hidden=!on
   actions.pause(on)
   if(focus)(on?$('southResume'):document.querySelector('canvas')).focus({preventScroll:true})
  }
  function setActive(value){
   if(active===value)return
-  if(!value){showPause(false,false);setViewState({photo:false})}
+  if(!value){showPause(false,false);setViewState({photo:false});setCombatActive(false)}
   resetInput()
   active=value;root.hidden=!value
  }
- function update({village,swimming,indoors,run:running}){
+ function setCombatActive(on){
+  on=Boolean(on)
+  if(combatZone===on)return
+  combat.stop();combatZone=on
+  root.classList.toggle('combat',on)
+  helpText.textContent=(on?combatHelp:'')+zoomHelp
+  showKeys()
+  if(on){combat.sync();combat.setBusy()}
+ }
+ function update({village,swimming,indoors,run:running,rolling=false,rollCooldown=0}){
   if(!active)return
   const label=swimming?'В воде':indoors?'В домике':village?'Ракушки':'Южный пляж'
   if(state.textContent!==label)state.textContent=label
   run.classList.toggle('on',running)
+  if(combatZone)combat.setBusy({swimming,rolling,rollCooldown})
+ }
+ function showPeace(){
+  peaceButton.textContent=peaceful?'Без врагов · вкл':'Без врагов · выкл'
+  peaceButton.classList.toggle('on',peaceful);peaceButton.setAttribute('aria-pressed',String(peaceful))
+ }
+ showPeace()
+ peaceButton.onclick=()=>{
+  if(!paused||!combatZone||!actions.peace)return
+  peaceful=!peaceful;showPeace()
+  try{localStorage.setItem('korda-south-peaceful',peaceful?'1':'0')}catch{}
+  actions.peace(peaceful)
  }
  $('southPause').onclick=()=>showPause(true)
  $('southResume').onclick=()=>showPause(false)
@@ -114,5 +146,5 @@ export function mountSouthBeachHud(actions){
   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
  }
- return {setActive,update,setViewState,togglePause:()=>showPause(!paused),pause:()=>showPause(true),resetInput,setMuted,get paused(){return paused}}
+ return {setActive,setCombatActive,combat,update,setViewState,togglePause:()=>showPause(!paused),pause:()=>showPause(true),resetInput,setMuted,get paused(){return paused},get peaceful(){return peaceful}}
 }

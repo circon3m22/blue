@@ -71,3 +71,51 @@ test('Walking naturally makes dry steps, then splash and swimming sounds, and re
  step(12,0,false);step(12,0)
  assert.equal(sounds.length,count)
 })
+
+test('A wet impact lifts the shared surface like the prototype, propagates, then fades before foam',()=>{
+ const scene=new T.Scene(),water=surf(scene,seabed),x=1080,z=point(x,5),pos=new T.Vector3(x,3,z)
+ const t=19;water.update(pos,t)
+ const active=scene.children[0].children.find(mesh=>mesh.visible)
+ const u=active.material.uniforms
+ assert.equal(u.hasImpact.value,0)
+ const base=wave(x,z,t,seabed(x,z))
+ assert.equal(water.surface(x,z,t),base)
+ water.blast({x,z},t)
+ assert.equal(u.hasImpact.value,1)
+ assert.equal(u.impacts.value.length,4)
+ assert.deepEqual(u.impacts.value[0].toArray(),[x,z,t,.49])
+ assert.ok(u.rings.value.every(r=>r.z<-1e5))
+ assert.ok(Math.abs(water.surface(x,z,t)-base-.49)<1e-12)
+ for(const age of [-.04,0,.03,.20,.43,.75,1.2,1.599,1.7,2.4]){
+  for(const [dx,dz] of [[0,0],[4.4*age,0],[-.35,4.4*age],[15,11]]){
+   const X=x+dx,Z=z+dz,time=t+age,bed=seabed(X,Z)
+   const f=time-t,offset=Math.hypot(X-x,Z-z)-4.4*f
+   const added=f>=0&&f<1.6?.49*(1-f/1.6)*Math.exp(-2.6*offset*offset):0
+   assert.equal(water.surface(X,Z,time,bed),wave(X,Z,time,bed)+added)
+  }
+ }
+ water.update(pos,t+1.7);assert.equal(u.hasImpact.value,1,'foam lasts after height expires')
+ water.update(pos,t+2.81);assert.equal(u.hasImpact.value,0)
+})
+
+test('Wet blasts round-robin four samples; reset and unrelated shore cannot inherit an impact',()=>{
+ const scene=new T.Scene(),water=surf(scene,seabed),x=1080,z=point(x,3),pos=new T.Vector3(x,3,z)
+ const t=31;water.update(pos,t)
+ const u=scene.children[0].children.find(mesh=>mesh.visible).material.uniforms
+ water.blast({x:1800,z},t)
+ water.blast({x,z:point(x,-20)},t)
+ assert.equal(u.hasImpact.value,0)
+ for(let i=0;i<5;i++)water.blast({x:x+i*.2,z})
+ assert.equal(u.impacts.value.filter(r=>r.z===t).length,4)
+ assert.equal(u.impacts.value[0].x,x+.8,'oldest blast overwritten')
+ water.wake({x,z},t)
+ water.reset()
+ assert.equal(u.hasImpact.value,0)
+ assert.ok([...u.impacts.value,...u.rings.value].every(r=>r.z<-1e5))
+ assert.equal(water.surface(x,z,t),wave(x,z,t,seabed(x,z)))
+ assert.equal(water.surface(1800,z,t),wave(1800,z,t,seabed(1800,z)))
+ // Vertex slope and foam consume the same four impulse uniforms as CPU height.
+ const mat=scene.children[0].children.find(mesh=>mesh.visible).material
+ assert.match(mat.vertexShader,/slope\.xz\+=\.055\*5\.2\*u\*amp/)
+ assert.match(mat.fragmentShader,/froth\+=wake\*\(1\.-age\/2\.8\)\*1\.45/)
+})

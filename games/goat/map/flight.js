@@ -19,7 +19,7 @@ const sun=new T.DirectionalLight(0xffefd7,2.1)
 sun.position.set(-5,7,3);scene.add(sun)
 const updateTerrain=terrain(scene);objects(scene)
 const audio=createSouthBeachAudio(),listener={x:0,y:0,z:0,yaw:0,shoreZ:0,shoreSlope:0,across:0,inside:false}
-const beach=beachWalk(scene,sun,renderer,audio)
+const beach=beachWalk(scene,sun,renderer,audio,{combat:true})
 const beachView=beachViews({ground,seabed}),lightBeach=beachLight(scene,hemi,sun)
 let village=false,walk=false,run=false,jumpRequest=false,graphics=1,beachTime=0,renderBeach
 try{
@@ -30,11 +30,16 @@ const pos=camera.position,keys=new Set(),vec=new T.Vector3(),forward=new T.Vecto
 let zoom=0,yaw=0,pitch=0,flight=null,mode=1,labels=true,overview=true
 const speeds=[6,55,210],marks=[],nodes=[]
 const fmt=n=>n>=1000?(n/1000).toFixed(2)+' км':Math.round(n)+' м'
-let stickX=0,stickZ=0,muted=false,pausedAt=null,pausedDuration=0
+let stickX=0,stickZ=0,muted=false,pausedAt=null,pausedDuration=0,firing=false,queued=false
 const south=mountSouthBeachHud({
  move:(x,z)=>{stickX=x;stickZ=z},
  run:active=>{run=active},
  jump:()=>{jumpRequest=true},
+ equip:i=>beach.combat('equip',i),reload:()=>beach.combat('reload'),
+ attack:(active,cancel)=>{firing=active;if(active)queued=true;else if(cancel)queued=false},
+ grenadeStart:()=>beach.combat('start'),grenadeDrag:(x,z)=>beach.combat('drag',x,z),
+ grenadeEnd:()=>beach.combat('toss'),grenadeCancel:()=>beach.combat('cancel'),
+ roll:()=>beach.requestRoll(),peace:on=>beach.combat('setPeace',on),
  pause:active=>{
   clearWalkInputs()
   if(active)pausedAt=performance.now()
@@ -56,6 +61,7 @@ function updateAudio(dt){
  listener.shoreZ=shore(p.x)
  listener.shoreSlope=(shore(p.x+1)-shore(p.x-1))*.5
  listener.across=(p.z-listener.shoreZ)/hypot(1,listener.shoreSlope)
+ listener.combat=walk&&!village
  listener.harbour=walk&&village
  if(listener.harbour){
   listener.shoreSlope=-.5
@@ -75,7 +81,7 @@ document.addEventListener('visibilitychange',()=>syncAudioVisibility())
 addEventListener('pageshow',()=>{pagePresent=true;syncAudioVisibility()})
 addEventListener('pagehide',e=>{pagePresent=false;syncAudioVisibility();if(!e.persisted)audio.dispose()})
 function clearWalkInputs(){
- keys.clear();resetStick();cancelLook();cancelFlightStick();south.resetInput();run=false;jumpRequest=false
+ keys.clear();resetStick();cancelLook();cancelFlightStick();south.resetInput();south.combat.stop();run=false;jumpRequest=firing=queued=false
  beginPinch=0;pinching=false;lastPhotoTap=null;beach.cancelMove()
 }
 function showBeachView(){
@@ -112,6 +118,7 @@ function resetWalk(){
  stop();clear();zoom=0;beach.start(0,14.5,village);beachView.reset(beach.p,village)
  $('#southRestart').textContent=village?'На пирс':'На пляж'
  beach.refreshView(beachView,beachTime);showBeachView()
+ if(!village)beach.combat('setPeace',south.peaceful)
 }
 function toggle(active,port=hypot(pos.x-2110,pos.z-1660)<200){
  if(active)village=port
@@ -124,8 +131,9 @@ function toggle(active,port=hypot(pos.x-2110,pos.z-1660)<200){
  walk=active
  south.setActive(walk)
  document.body.classList.toggle('walking',walk)
- if(walk)resetWalk()
+ if(walk){resetWalk();south.setCombatActive(!village)}
  else{
+  beach.leaveBattle()
   lightBeach(false);speed(1)
   delete document.body.dataset.beachView;delete document.body.dataset.beachGraphics
  }
@@ -193,6 +201,7 @@ onkeydown=e=>{
  if(walk&&south.paused)return
  if(walk&&e.code==='KeyC'){if(!e.repeat)switchBeachView();return}
  if(walk&&e.code==='KeyF'){if(!e.repeat)switchBeachPhoto();return}
+ if(walk&&south.combat.keyDown(e)){e.preventDefault();return}
  // Let ordinary keyboard activation reach a focused HUD button.
  if(walk&&e.target.closest?.('#southBeachHud button')&&(e.code==='Space'||e.code==='Enter'))return
  if(!walk||!e.repeat)keys.add(e.code)
@@ -200,7 +209,7 @@ onkeydown=e=>{
  if(e.code==='KeyK'&&!e.repeat)toggle(!walk)
  if(e.code==='Home')home()
 }
-onkeyup=e=>keys.delete(e.code)
+onkeyup=e=>{if(walk&&south.combat.keyUp(e))e.preventDefault();keys.delete(e.code)}
 function drag(el,start,move,end,allowed=()=>true){
  let id=null
  function cancel(e){
@@ -218,10 +227,12 @@ function drag(el,start,move,end,allowed=()=>true){
 }
 let sx,sy,photoDrag,lastPhotoTap,beginPinch=0,pinching=false
 const cancelLook=drag(canvas,e=>{
+ if(walk&&south.combat.beginCanvasAttack(e))return
  sx=e.clientX;sy=e.clientY
  if(walk&&beachView.photo&&e.pointerType!=='mouse')photoDrag={x:sx,y:sy,left:sx<innerWidth*.45,t:e.timeStamp}
 },e=>{
  if(walk){
+  if(south.combat.moveCanvasAttack(e))return
   if(!beginPinch){
    if(photoDrag?.left){
     const dx=e.clientX-photoDrag.x,dz=e.clientY-photoDrag.y,k=max(50,hypot(dx,dz))
@@ -234,6 +245,7 @@ const cancelLook=drag(canvas,e=>{
  }
  sx=e.clientX;sy=e.clientY
 },e=>{
+ if(south.combat.endCanvasAttack(e,!e))return
  if(photoDrag){
   const finished=photoDrag;photoDrag=null;stickX=stickZ=0
   if(e&&!beginPinch&&!pinching&&e.timeStamp-finished.t<300&&hypot(e.clientX-finished.x,e.clientY-finished.y)<12){
@@ -242,7 +254,8 @@ const cancelLook=drag(canvas,e=>{
    else lastPhotoTap={x:e.clientX,y:e.clientY,t:now}
   }
  }
-},e=>!walk||!south.paused&&(beachView.photo||e.pointerType!=='mouse'||e.button===2))
+},e=>!walk||!south.paused&&(beachView.photo||e.pointerType!=='mouse'||e.button===2||south.combat.enabled&&(e.button===0||e.button===1)))
+canvas.addEventListener('pointermove',e=>{if(walk&&!e.buttons&&!beachView.photo)south.combat.aim(e)})
 const separation=t=>hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)
 canvas.addEventListener('touchstart',e=>{
  if(!walk||south.paused||e.targetTouches.length!==2)return
@@ -274,7 +287,12 @@ onblur=()=>{
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&walk)south.pause()})
 canvas.onwheel=e=>{
- if(walk){e.preventDefault();if(!south.paused&&e.shiftKey&&!e.ctrlKey)beachView.wheel(e.deltaY);return}
+ if(walk){
+  e.preventDefault()
+  if(!south.paused&&e.shiftKey&&!e.ctrlKey)beachView.wheel(e.deltaY)
+  else if(!e.shiftKey&&!e.ctrlKey)south.combat.selectorWheel(e.deltaY)
+  return
+ }
  e.preventDefault();stop();zoom-=Math.sign(e.deltaY)*min(550,4+pos.y*.12)
 }
 function hit(){
@@ -322,8 +340,9 @@ function ruler(){
 const ordered=[nodes[8],...nodes.slice(10),...nodes.slice(0,8),nodes[9]]
 let last=performance.now(),previous=""
 function frame(now){
- const dt=min(.08,(now-last)/1000);last=now
+ const frameMs=now-last,dt=min(.08,frameMs/1000);last=now
  if(walk&&south.paused){requestAnimationFrame(frame);return}
+ if(walk&&south.combat.wheelOpen){pausedDuration+=frameMs;requestAnimationFrame(frame);return}
  beachTime=(now-pausedDuration)*.001
  const x=(key('KeyD')||(walk&&key('ArrowRight')))-(key('KeyA')||(walk&&key('ArrowLeft')))+stickX,
   z=(key('KeyS')||(walk&&key('ArrowDown')))-(key('KeyW')||(walk&&key('ArrowUp')))+stickZ,y=key('KeyE')-key('KeyQ')
@@ -333,7 +352,9 @@ function frame(now){
   const cam=beachView.camera
   beach.update(cam.position,beachTime,dt,true,beachView.turn,cam.rotation.x,x,z,running,jumpRequest,beachView)
   jumpRequest=false
-  south.update({village,swimming:beach.swimming,indoors:beach.indoors,run:running})
+  if(!village)beach.stepBattle(dt,beachTime,cam,{fire:firing||queued,fly:beachView.photo,cursor:south.combat.cursor,touch:south.combat.touch})
+  queued=false
+  south.update({village,swimming:beach.swimming,indoors:beach.indoors,run:running,rolling:beach.rolling,rollCooldown:beach.rollCooldown})
   updateAudio(dt);paintBeach(cam);requestAnimationFrame(frame);return
  }
  const v=dt*speeds[mode]*(key('ShiftLeft')?4:1)/max(1,hypot(x,z,y))

@@ -37,14 +37,19 @@ body.walking > :is(header,footer,#stick,#vertical,#tags,#aim,#hud,#hint){display
   -webkit-tap-highlight-color:transparent;
 }
 #southBeachHud [hidden]{display:none}
-#southBeachHud.photo :is(header,footer,#southStatus){display:none!important}
+#southBeachHud:not(.combat) [data-combat]{display:none!important}
+#southBeachHud.combat #southStatus,#southBeachHud.photo :is(header,footer,#southStatus,[data-combat]){display:none!important}
 body.walking:has(#southBeachHud.photo)>canvas{cursor:none}
+body.walking:has(#southBeachHud.combat #wheel.open)>canvas{filter:blur(4px)}
+body.walking:has(#southBeachHud.combat #wheel.open) :is(#southTouch,#guide,#ret){opacity:0}
+body.walking>canvas{transition:filter .18s}
 #southSettingsHelp{font-size:17px}
 #southBeachHud :is(header,footer){
   position:fixed;display:flex;align-items:center;gap:8px;
   left:var(--left);right:var(--right);pointer-events:none;
   white-space:normal;transform:none;
 }
+#southBeachHud :is(header,footer,#southStatus,#southBattleHud){z-index:2}
 #southBeachHud header{top:var(--top)}
 #southBeachHud footer{bottom:var(--bottom)}
 #southBeachHud :is(button,.panel){
@@ -57,6 +62,35 @@ body.walking:has(#southBeachHud.photo)>canvas{cursor:none}
 #southBeachHud header button,#southBeachHud #southTouch button{display:grid;place-items:center;width:44px;padding:0}
 #southBeachHud header button[hidden]{display:none}
 #southBeachHud #portrait{width:40px;height:38px;margin-right:auto}
+#southBeachHud.combat #portrait{margin-right:2px}
+#hearts{display:flex;gap:2px;margin-right:auto;color:#be3037}
+#hearts .empty{color:#384867}#hearts .empty .glint{display:none}
+#southBattleHud{position:fixed;top:calc(var(--top) + 52px);left:var(--left);font-size:17px}
+#southBeachHud #southBattleHud .panel{background:#15192deb;padding:5px 10px;display:flex;align-items:center;gap:8px}
+#southBattleHud strong{font-weight:400;color:var(--gold)}
+#southBeachHud #ammo{display:flex;align-items:center;gap:6px;min-height:30px;font-size:16px;margin-top:5px;width:max-content;padding:3px 8px}
+#ammo::before{content:"";width:6px;height:13px;border-top:3px solid #fff3ae;background:var(--gold);box-shadow:inset 0 -3px #be763f}
+#ammo:disabled::before{display:none}
+#southBeachHud #ammo.loading{color:var(--gold)}
+#southBeachHud #guide{position:fixed;z-index:1;inset:0;pointer-events:none;width:100%;height:100%;filter:drop-shadow(0 1px #1e1837)}
+#southBeachHud #guide[hidden]{display:none}
+#guide path,#guide ellipse{fill:#fff6cf;stroke:#291f3f;stroke-width:2px;paint-order:stroke}
+#guide.lob path{fill:#ffdc54}
+#guide ellipse{fill:none;stroke:#ffe065;stroke-width:3px}
+#ret{position:fixed;z-index:2;pointer-events:none;width:26px;height:26px;transform:translate(-50%,-50%);filter:drop-shadow(1px 2px #15192d)}
+#southBeachHud #ret svg{width:100%;height:100%}
+#hurt{position:fixed;z-index:0;inset:0;opacity:0;pointer-events:none;background:radial-gradient(ellipse,#ec192412,#d0002080);box-shadow:inset 0 0 13vmin #ff2727}
+#wheel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:242px;height:242px;pointer-events:none;z-index:3;opacity:0;transition:opacity .15s}
+#wheel.open{opacity:1}
+#wheel::before{content:"";position:absolute;inset:-150vh -150vw;background:#09152e40}
+#southBeachHud #wheel .panel{position:absolute;display:grid;place-items:center;min-width:60px;height:60px}
+#southBeachHud #wheel .panel.on{background:var(--gold);color:var(--night)}
+#southBeachHud #wheel svg{width:30px;height:30px}
+#southBeachHud #wheel span.panel{width:108px;left:67px;top:99px;height:44px;font-size:19px;padding:3px}
+#wheel div:nth-child(2){left:91px;top:0}
+#wheel div:nth-child(3){right:0;top:91px}
+#wheel div:nth-child(4){left:91px;bottom:0}
+#wheel div:nth-child(5){left:0;top:91px}
 #southStatus{
   position:fixed;top:calc(var(--top) + 52px);left:var(--left);
   display:flex;align-items:center;gap:8px;font-size:17px;
@@ -78,6 +112,14 @@ body.walking:has(#southBeachHud.photo)>canvas{cursor:none}
 #southBeachHud #southTouch button{width:56px;height:56px}
 #southJump{position:absolute;right:0;bottom:84px}
 #southRun{position:absolute;right:84px;bottom:126px}
+#southBeachHud #southTouch #fire{width:78px;height:78px}
+#southBeachHud #fire svg{width:34px;height:34px}
+#toss{position:absolute;right:84px;bottom:64px;color:var(--gold)}
+#southBeachHud #toss{color:var(--gold)}
+#southBeachHud #toss:active{color:var(--night)}
+#weapon{position:absolute;right:0;bottom:146px}
+#southBeachHud #weapon{color:var(--gold);background:var(--slate)}
+#southBeachHud :is(#roll,#toss).cool,#southBeachHud :is(#fire,#toss)[aria-disabled=true]{opacity:.55}
 #southMenu{
   position:fixed;inset:0;z-index:4;background:#0b102b8f;backdrop-filter:blur(4px);
   display:grid;place-items:center;pointer-events:auto;
@@ -99,7 +141,7 @@ body.walking:has(#southBeachHud.photo)>canvas{cursor:none}
   #southBeachHud #southTouch button{width:50px;height:50px}#southPad{width:96px;height:96px}#southPadStick{inset:24px}
 }
 @media(max-width:350px){
-  #southBeachHud header button{min-height:34px;width:34px}#southBeachHud #portrait{width:32px}
+  #southBeachHud header button{min-height:34px;width:34px}#southBeachHud #portrait{width:32px}#southBeachHud .heart{width:18px}
 }
 </style>
 <body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
@@ -109,21 +151,29 @@ body.walking:has(#southBeachHud.photo)>canvas{cursor:none}
 <footer><button id="play">Кнопик</button><button id="speed"></button><button id="measure">Линейка</button><button id="clear" hidden>Сброс</button></footer>
 <div id="hint">WASD · Q / E высота · Shift ускорение · Обзор мышью</div>
 <div id="southBeachHud" hidden>
-<header><svg id="portrait" viewBox="0 0 20 19" aria-label="Кнопик" role="img"></svg><div id="hearts" hidden></div>
+<header><svg id="portrait" viewBox="0 0 20 19" aria-label="Кнопик" role="img"></svg><div id="hearts" aria-label="Здоровье" data-combat></div>
 <button id="southFlight" data-icon="map" title="Свободный полёт (K)" aria-label="Свободный полёт"></button>
 <button id="southView" data-icon="cube" title="Вид сверху (C)" aria-label="Вид сверху"></button>
 <button id="southCam" data-icon="goal" title="Фоторежим · F или двойное касание для выхода" aria-label="Фоторежим"></button>
 <button id="southAudio" data-icon="sound" hidden aria-label="Звук"></button>
 <button id="southPause" data-icon="pause" title="Пауза (Esc)" aria-label="Пауза"></button></header>
 <div id="southStatus" class="panel"><strong>БУХТА</strong><span id="southState"></span></div>
+<div id="southBattleHud" data-combat><div class="panel"><strong>БУХТА</strong><span id="left"></span><strong aria-hidden="true">☀</strong><span id="count" aria-label="Солнца">0 / 5</span></div><button id="ammo" class="panel" aria-label="Перезарядить (R)">17 / ∞</button></div>
+<svg id="guide" data-combat hidden aria-hidden="true"><path/><ellipse/></svg><div id="ret" data-icon="fire" data-combat hidden aria-hidden="true"></div><div id="hurt" data-combat aria-hidden="true"></div>
 <footer id="southKeys"><div class="panel"></div></footer>
 <footer id="southTouch"><div id="southPad" aria-label="Джойстик"><div id="southPadStick"></div></div>
 <button id="southRun" data-icon="run" aria-label="Бег"></button>
-<button id="southJump" data-icon="jump" aria-label="Прыжок"></button></footer>
+<button id="weapon" data-icon="pistol" data-combat aria-label="Оружие"></button>
+<button id="roll" data-icon="roll" data-combat aria-label="Кувырок (Q)"></button>
+<button id="toss" data-icon="toss" data-combat aria-label="Граната (G)"></button>
+<button id="southJump" data-icon="jump" aria-label="Прыжок"></button>
+<button id="fire" class="gold" data-icon="fire" data-combat aria-label="Атака (J)"></button></footer>
+<div id="wheel" data-combat><span class="panel"></span></div>
 <div id="southMenu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="southMenuTitle">
 <h2 id="southMenuTitle">Пауза</h2>
 <div id="southSettingsHelp">Для масштаба зажми Shift и крути колесо. На телефоне разведи два пальца.</div>
 <button class="gold" id="southResume">Продолжить</button>
+<button id="southPeace" data-combat hidden>Без врагов · выкл</button>
 <button id="southRestart">На пляж</button>
 <button id="southGraphics" title="Графика (P)"></button>
 <button id="southExit">Свободный полёт</button></section></div>

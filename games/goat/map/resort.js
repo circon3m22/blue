@@ -4,8 +4,10 @@ import {cottages} from '../cottages.js'
 import {crab} from '../crabs.js'
 import {shore} from './shore.js'
 import {ground,seabed} from './terrain.js'
-import {drawSouthPalm,southBeachArt} from './south-beach-art.js'
-import {beachPalmSprites,beachPalmSurface,beachPalmMask,PALM_RANGE,PALM_NEAR,PALM_CROWN,PALM_CARD} from './south-beach-lod.js'
+import {southBeachArt} from './south-beach-art.js'
+import {createSouthBeachPropPhysics} from './south-beach-prop-physics.js'
+import {drawSourcePalm,drawSourceShrub,drawSourceDetail,sourceVegetation} from './south-beach-vegetation.js'
+import {beachMeshBounds,beachVisibility,indexExactBeachMesh} from './south-beach-lod.js'
 // Model builders from GOAT main.js, beach.js and shrubs.js, adapted for
 // instanced placement along the bay instead of a fixed miniature island.
 const {sin,cos,PI,abs,sqrt,hypot,max,min}=Math, tau=2*PI,V=T.Vector3
@@ -14,79 +16,8 @@ const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=
 function group(p,x=0,y=0,z=0){
  const g=new T.Group();p.add(g);g.position.set(x,y,z);return g
 }
-function foliage(kind,rand){
- const points=[],colors=[],flex=[]
- const palettes=[
-   [0x104e49,0x166a52,0x278957,0x54ab50,0x9aca57,0xc0df67],
-   [0x123e4b,0x145553,0x197960,0x2a9879,0x63bd64,0xa9d957],
-   [0x26433f,0x396134,0x51923c,0x88af39,0xb7d551,0xe1ec77]
- ]
- const paint=palettes[kind]
- function tri(a,b,c,ink){
-   const color=new T.Color(ink)
-   for(const v of [a,b,c]){
-     points.push(...v);colors.push(color.r,color.g,color.b);flex.push(.34*v[1]**2)
-   }
- }
- if(kind===1){
-   // Broad-leaved hibiscus with multiple crowns and outward-facing leaves.
-   for(let j=0;j<7;j++){
-     const a=j*2.4,r=j?.5:0,cx=r*sin(a),cz=r*cos(a),cy=j?.42+.14*rand():.74
-     for(let k=0;k<32;k++){
-       const v=k*2.4+j,t=k/32,l=.33*Math.sqrt(1-t*t)
-       const x=cx+sin(v)*l,z=cz+cos(v)*l,y=cy+t*.34
-       const base=[cx,cy-.29,cz],tip=[x+sin(v)*.148,y-.072,z+cos(v)*.148]
-       const middle=[x,y+.035,z],tone=min(4,Math.floor(t*3+rand()+(j?0:1)))
-       for(const s of [-1,1]){
-         const edge=[x+s*.117*cos(v)-.042*sin(v),y-.058,z-s*.117*sin(v)-.042*cos(v)]
-         tri(base,middle,edge,paint[tone]);tri(middle,tip,edge,paint[tone+(s>0?1:0)])
-       }
-     }
-   }
- }else for(let tier=0;tier<4;tier++){
-   const n=19-3*tier
-   for(let j=0;j<n;j++){
-     const a=tau*j/n+rand()*.36+tier*.97,l=.91-.14*tier+rand()*.24
-     const h=.14+tier*.19+.22*rand(),width=.126+rand()*.072
-     const tilt=rand()-.5
-     function pt(t,s){
-       const w=width*s*sin(PI*t)**.77
-       const r=l*t+.082
-       const y=.035+h*t+sin(PI*t)*.235-Math.abs(w)*.54+w*tilt
-       return [r*cos(a)-w*sin(a),y,r*sin(a)+w*cos(a)]
-     }
-     for(const side of [-1,1]){
-       const tone=max(0,tier+(side===1?1:0)-(rand()>.82?1:0))
-       for(let i=0;i<4;i++){
-         const a=i/4,b=(i+1)/4,color=paint[tone+(i>2?1:0)]
-         tri(pt(a,0),pt(a,side),pt(b,0),color)
-         tri(pt(b,0),pt(a,side),pt(b,side),color)
-       }
-     }
-   }
- }
- for(let j=0;j<(kind===2?2:6);j++){
-   const a=j*2.4,r=.46+.27*rand()
-   const x=r*cos(a),z=r*sin(a),y=kind===1?.87+rand()*.117:.98-r*.52+rand()*.065
-   const c=[x,y,z]
-   for(let k=0;k<5;k++){
-     const v=tau*k/5
-     const petal=(l,w,h)=>[x+l*cos(v)-w*sin(v),y+h,z+l*sin(v)+w*cos(v)]
-     const tip=petal(.125,0,.065),left=petal(.084,-.056,.054),right=petal(.084,.056,.054)
-     tri(c,left,tip,[0xff5151,0xffeee0,0xffcb43][kind])
-     tri(c,tip,right,[0xf0274d,0xffb49c,0xf57b2b][kind])
-     tri(c,petal(.034,.031,.083),petal(.034,-.031,.083),0xffcf38)
-   }
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- geo.setAttribute('flex',new T.Float32BufferAttribute(flex,1))
- geo.computeVertexNormals()
- return geo
-}
-export function resort(scene){
-const height=ground,audio={play(){}}
+export function resort(scene,audio={play(){}}){
+const height=ground
 const world=new T.Group(),mats=new Map(),cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,8,6),rock=new T.DodecahedronGeometry(1)
 function mesh(p,geo,color=0x218581,x,y,z,w=1,h=1,d=1){
  if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color,side:T.DoubleSide}))
@@ -103,7 +34,7 @@ function rod(p,c,a,b,r){
  const v=b.clone().sub(a),m=tube(p,c,...a.clone().lerp(b,.5),r,r,v.length(),8)
  m.quaternion.setFromUnitVectors(new V(0,1,0),v.normalize());return m
 }
-const obstacles=[],navy=0x20344b,wood=0x8a4750,white=0xffeed2
+const obstacles=[],{furniture,bushes}=createSouthBeachPropPhysics({obstacles,audio}),reefs=[],navy=0x20344b,wood=0x8a4750,white=0xffeed2
 const homes=cottages({scene,group,box,tube,ball,blob,obstacles,height,audio})
 function house(x,z,angle,col){
  const g=group(world,x,height(x,z),z);g.rotation.y=angle
@@ -200,21 +131,7 @@ function house(x,z,angle,col){
    }
  }
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
- const timer={value:0},walker={value:new V()}
- const breeze=mat.clone()
- breeze.onBeforeCompile=s=>{
-  s.uniforms.clock=timer;s.uniforms.walker=walker
-  s.vertexShader='uniform float clock;uniform vec3 walker;attribute float flex;\n'+s.vertexShader.replace('#include <project_vertex>',`
-   vec4 windPos=instanceMatrix*vec4(transformed,1.);
-   vec2 delta=windPos.xz-walker.xz;
-   float gust=sin(clock*1.54+windPos.x*.71+windPos.z*.4)+.43*sin(clock*2.39+windPos.z);
-   transformed+=flex*vec3(.16,.064,.043)*gust;
-   #include <project_vertex>
-   vec2 sway=delta*max(0.,1.4-length(delta))*flex;
-   mvPosition+=viewMatrix*vec4(sway.x,0.,sway.y,0.);
-   gl_Position=projectionMatrix*mvPosition;
-  `)
- }
+ const source=sourceVegetation(),breeze=source.material,timer=source.clock,walker=source.paws
  // Merge construction primitives by movable layer, retaining the sliding
  // doors and roof cutaways. Templates stay in local coordinates.
  function bake(root){
@@ -229,7 +146,7 @@ function house(x,z,angle,col){
    g.applyMatrix4(m.matrixWorld);g.deleteAttribute('uv')
    const n=g.attributes.position.count,cs=new Float32Array(n*3)
    for(let j=0;j<cs.length;j+=3)m.material.color.toArray(cs,j)
-   g.setAttribute('color',new T.BufferAttribute(cs,3))
+   if(!g.attributes.color)g.setAttribute('color',new T.BufferAttribute(cs,3))
    if(!g.attributes.flex)g.setAttribute('flex',new T.BufferAttribute(new Float32Array(n),1))
    if(!layers.has(id))layers.set(id,[])
    layers.get(id).push(g)
@@ -258,10 +175,10 @@ function house(x,z,angle,col){
  function template(fn){
   fn();templates.push(bake(world)[0][1]);return templates.length-1
  }
- const trees=[0,1,2].map(i=>template(()=>drawSouthPalm({world,group,tube,ball,mesh,rnd},4.7+i*.62)))
- const plants=[0,1,2].map(i=>templates.push(foliage(i,rnd))-1)
- const sets=[red,teal,0xf3a62d].map(c=>template(()=>{
-  parasol(0,0,c);chair(-1.16,.91,.19,c);chair(1.16,.85,-.22,c)
+ const trees=[0,1,2].map(i=>template(()=>drawSourcePalm({world,group,tube,mesh,rnd},4.7+i*.62)))
+ const plants=[0,1,2].map(i=>templates.push(drawSourceShrub(i,rnd))-1)
+ const sets=[red,teal].map(c=>({
+  c,parasolId:template(()=>parasol(0,0,c)),chairId:template(()=>chair(0,0,0,c))
  }))
  const boulder=template(()=>{
   for(let i=0;i<6;i++)blob(world,i%2?0x805650:0x9c7563,cos(i)*1.25,-.28,sin(i)*.78,1.34,.87+rnd(),1.12).rotation.x=i
@@ -270,27 +187,32 @@ function house(x,z,angle,col){
    for(let k=0;k<5;k++)blob(world,0xf57549,.09*sin(k*tau/5),.03,.09*cos(k*tau/5),.043,.032,.124).rotation.y=k*tau/5
  })
  const tuft=template(()=>{
-  for(let i=0;i<14;i++){
-   const a=i*2.4
-   blob(world,pick([0x769c37,0x9db842,0x3e973d]),.19*cos(a),.12,.19*sin(a),.055,.16+rnd()*.18,.052).rotation.z=cos(a)*.62
-  }
-  for(let i=0;i<3;i++)blob(world,i?0xff6234:0xffe071,.1*i,.36+i*.048,0,.079,.077,.081)
+  for(let i=0;i<28;i++)rnd() // match the old placement stream, not the removed model
+  let seed=90302
+  drawSourceDetail('sprout',{world,blob,box,mesh,rnd:()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)})
  })
  const dummy=new T.Object3D(),bins=new Map()
  function place(id,x,z,scale=1,angle=rnd()*tau,y=height(x,z)){
   const key=id+':'+floor(x/48)
   if(!bins.has(key))bins.set(key,{id,items:[]})
   dummy.position.set(x,y,z);dummy.scale.setScalar(scale);dummy.rotation.y=angle;dummy.updateMatrix()
-  bins.get(key).items.push(dummy.matrix.clone())
+  const matrix=dummy.matrix.clone()
+  bins.get(key).items.push(matrix)
+  return matrix
  }
  function floor(n){return Math.floor(n)}
  const reserved=[]
  for(const x of [927,936,1011,1047,1065,1073,1088,1097,1150,1159,1221,1277,1350,1364,1430,1510,1519,1581]){
   const z=shore(x)-14-rnd()*4
-  place(pick(sets),x,z,1,-Math.atan((shore(x+1)-shore(x-1))*.5))
-  reserved.push([x,z]);obstacles.push([x,z,.44,2.8])
+  const {c,parasolId,chairId}=pick(sets),a=-Math.atan((shore(x+1)-shore(x-1))*.5)
+  furniture.add({matrix:place(parasolId,x,z,1,a),pole:true,paint:c})
+  for(const [u,v,b] of [[-1.16,.91,.19],[1.16,.85,-.22]]){
+   const east=x+u*cos(a)+v*sin(a),north=z-u*sin(a)+v*cos(a)
+   furniture.add({matrix:place(chairId,east,north,1,a+b),paint:c})
+  }
+  reserved.push([x,z])
  }
- const art=southBeachArt({scene,world,template,place,group,blob,rod,obstacles,sites,reserved,trees,plants,tuft,shell,boulder,homes,height,bed:seabed})
+ const art=southBeachArt({scene,world,template,place,group,blob,box,mesh,rod,obstacles,sites,reserved,trees,plants,tuft,shell,boulder,homes,height,bed:seabed})
  // Far silhouettes share the very same transforms as the close models.
  const crowns=trees.map((_,i)=>template(()=>{
   const h=4.7+i*.62
@@ -304,67 +226,114 @@ function house(x,z,angle,col){
  const scrub=template(()=>{
   for(let j=0;j<3;j++)blob(world,[0x2d8147,0x539d44,0x21643b][j],.29*cos(j*2.1),.29,.29*sin(j*2.1),.57,.43,.49)
  })
- const batches=[],localPalm={value:false}
- const palmNear=beachPalmSurface(breeze,localPalm,true),palmCrown=beachPalmSurface(mat,localPalm,false)
- const spriteItems=[]
+ // Keep water spray anchored to the submerged subset of the actual rocks.
+ for(const {id,items} of bins.values())if(id===boulder)for(const m of items){
+  const pos=new V().setFromMatrixPosition(m)
+  if(seabed(pos.x,pos.z)<0)reefs.push({position:pos,scale:new V().setFromMatrixScale(m)})
+ }
+ const poseFor=(matrix,t)=>furniture.pose(bushes.pose(matrix,t),t)
+ const batches=[],visibility=beachVisibility(),fullTypes=new Map()
+ let fullGroups=null,wasLocal=false
  for(const {id,items} of bins.values()){
   const build=(index,material)=>{
    const m=new T.InstancedMesh(templates[index],material,items.length)
+   if(material===breeze)m.customDepthMaterial=source.depth
    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
    items.forEach((v,i)=>m.setMatrixAt(i,v))
    m.computeBoundingSphere();m.receiveShadow=true
    scene.add(m);return m
   }
-  const palm=id<3
-  const m=build(id,palm?palmNear:id<6||art.windDetails.has(id)?breeze:mat)
-  const far=id<6?build(palm?crowns[id]:scrub,palm?palmCrown:mat):null
+  const palm=id<3,soft=id>=3&&id<6?'shrub':art.windDetails.has(id)||id===tuft?(art.plantKinds?.get(id)||'grass'):null
+  if(soft)for(const matrix of items)bushes.add(matrix,{kind:soft})
+  const wind=palm||Boolean(soft),dynamic=Boolean(soft)||sets.some(v=>v.parasolId===id||v.chairId===id)
+  const m=build(id,wind?breeze:mat),far=id<6?build(palm?crowns[id]:scrub,mat):null
   const [limit,horizon]=art.detailLimits.get(id)??[palm?42:id<6?19:id===shell?27:id===tuft?34:104,palm?355:93]
-  if(palm)spriteItems.push(...items)
-  batches.push({m,far,palm,items,limit,horizon})
+  if(!fullTypes.has(id))fullTypes.set(id,{m,total:0,groups:null})
+  const type=fullTypes.get(id);type.total+=items.length
+  batches.push({m,far,items,limit,horizon,type,viewBounds:beachMeshBounds(m.geometry,items,{wind}),dynamic,previousFull:[],previousFar:[]})
  }
- // The billboards are all two triangles each. Combining the bins saves
- // many draw calls when the photo camera looks along the whole bay.
- const palmSprites=beachPalmSprites(spriteItems),spriteSlots=spriteItems.slice()
- scene.add(palmSprites)
  const crabs=[]
  for(const x of [1077,1084,925,999,1050,1128,1170,1203,1250,1331,1390,1480,1550,1599]){
   const a=crab({scene,group,rod,blob,ball,box},x===1203)
   a.root.scale.setScalar(.6);crabs.push({...a,x,z:shore(x)-6-rnd()*3})
  }
- function update(pos,dt,t,p,yaw,local=false){
-  timer.value=t;walker.value.copy(p);art.update(pos,dt,t,p)
-  localPalm.value=local
-  let spriteCount=0,spritesChanged=false
-  for(const {m,far,palm,items,limit,horizon} of batches){
-   const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius
-   let nearCount=0,farCount=0
-   const long=local&&palm
-   const localHorizon=local&&far&&!palm?155:horizon
-   if(d<(long?PALM_RANGE.endTo+5:far?localHorizon:limit))for(const matrix of items){
-    const e=matrix.elements,r=(pos.x-e[12])**2+(pos.y-e[13])**2+(pos.z-e[14])**2
-    if(long){
-     const band=beachPalmMask(sqrt(r))
-     if(band&PALM_NEAR)m.setMatrixAt(nearCount++,matrix)
-     if(band&PALM_CROWN)far.setMatrixAt(farCount++,matrix)
-     if(band&PALM_CARD){
-      if(spriteSlots[spriteCount]!==matrix){
-       spriteSlots[spriteCount]=matrix
-       palmSprites.setMatrixAt(spriteCount,matrix);spritesChanged=true
-      }
-      spriteCount++
-     }
-    }else if(r<limit*limit)m.setMatrixAt(nearCount++,matrix)
-    else if(far&&r<localHorizon*localHorizon)far.setMatrixAt(farCount++,matrix)
-   }
-   m.visible=nearCount>0;m.count=nearCount;m.castShadow=d<28
-   if(m.visible)m.instanceMatrix.needsUpdate=true
-   if(far){
-    far.visible=farCount>0;far.count=farCount
-    if(far.visible)far.instanceMatrix.needsUpdate=true
+ // Keep every selected original, batching by exact template and shadow
+ // ownership instead of one draw per retained x strip. Flight remains on
+ // the old batch ordering and buffers. All culling is still per instance.
+ function combineLocal(){
+  const groups=[]
+  for(const type of fullTypes.values()){
+   const {m,total}=type,geometry=indexExactBeachMesh(m.geometry)
+   type.groups=[false,true].map(cast=>{
+    const mesh=new T.InstancedMesh(geometry,m.material,total)
+    mesh.customDepthMaterial=m.customDepthMaterial;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.receiveShadow=true;mesh.castShadow=cast;mesh.frustumCulled=false
+    mesh.visible=false;mesh.count=0;scene.add(mesh)
+    const group={mesh,n:0,dirty:false,slots:[],moving:[]}
+    groups.push(group);return group
+   })
+  }
+  return groups
+ }
+ function localFrame(pos,t){
+  const groups=fullGroups??=combineLocal()
+  for(const g of groups){g.n=0;g.dirty=false}
+  for(const {m,far,items,type,viewBounds,dynamic} of batches){
+   m.visible=false
+   if(far)far.visible=false
+   const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius,cast=d<28
+   if(!visibility.batch(viewBounds,cast,dynamic))continue
+   const g=type.groups[Number(cast)]
+   for(let i=0;i<items.length;i++){
+    const matrix=items[i]
+    if(furniture.isBroken(matrix))continue
+    const posed=dynamic?poseFor(matrix,t):matrix,moving=posed!==matrix
+    if(!visibility.model(viewBounds,i,cast,moving?posed:null))continue
+    const n=g.n++
+    if(g.slots[n]!==matrix||g.moving[n]||moving){
+     g.slots[n]=matrix;g.moving[n]=moving;g.mesh.setMatrixAt(n,posed);g.dirty=true
+    }
    }
   }
-  palmSprites.visible=spriteCount>0;palmSprites.count=spriteCount
-  if(spritesChanged)palmSprites.instanceMatrix.needsUpdate=true
+  for(const {mesh,n,dirty} of groups){
+   mesh.visible=n>0;mesh.count=n
+   if(dirty)mesh.instanceMatrix.needsUpdate=true
+  }
+  wasLocal=true
+ }
+ function updateVisibility(pos,camera=null){
+  const local=visibility.prepare(camera),t=timer.value
+  if(local){localFrame(pos,t);return}
+  if(wasLocal){for(const {mesh} of fullGroups)mesh.visible=false;wasLocal=false}
+  for(const {m,far,items,limit,horizon,dynamic,previousFull,previousFar} of batches){
+   const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius,cast=d<28
+   let nearCount=0,farCount=0,movedFull=false,movedFar=false
+   if(d<(far?horizon:limit))for(let i=0;i<items.length;i++){
+    const matrix=items[i],e=matrix.elements
+    if(furniture.isBroken(matrix))continue
+    const posed=dynamic?poseFor(matrix,t):matrix
+    const r=(pos.x-e[12])**2+(pos.y-e[13])**2+(pos.z-e[14])**2
+    if(r<limit*limit){
+     if(dynamic||previousFull[nearCount]!==i){previousFull[nearCount]=i;m.setMatrixAt(nearCount,posed);movedFull=true}
+     nearCount++
+    }else if(far&&r<horizon*horizon){
+     if(dynamic||previousFar[farCount]!==i){previousFar[farCount]=i;far.setMatrixAt(farCount,posed);movedFar=true}
+     farCount++
+    }
+   }
+   m.visible=nearCount>0;m.count=nearCount;m.castShadow=cast
+   if(movedFull)m.instanceMatrix.needsUpdate=true
+   if(far){
+    far.visible=farCount>0;far.count=farCount
+    if(movedFar)far.instanceMatrix.needsUpdate=true
+   }
+  }
+ }
+ function update(pos,dt,t,p,yaw,local=false,camera=null,motion=null){
+  timer.value=t;walker.value.copy(p);art.update(pos,dt,t,p)
+  bushes.update(dt,t,p,motion?.v,motion?.rolling,motion?.active)
+  const hit=bushes.lastImpulse;source.impact.value.set(hit.x,hit.z,Number.isFinite(hit.time)?hit.time:-1e6,hit.power)
+  updateVisibility(pos,local?camera:null)
   for(const {x,z,meshes,door} of blocks){
    const visible=hypot(pos.x-x,pos.z-z,pos.y)<134
    for(const m of meshes)m.visible=visible
@@ -373,12 +342,12 @@ function house(x,z,angle,col){
   const inside=homes.visit(p,dt,-yaw)
   for(const {x,z,meshes} of blocks)if(hypot(pos.x-x,pos.z-z,pos.y)>=134)for(const m of meshes)m.visible=false
   for(const a of crabs){
-   a.root.visible=hypot(a.x-pos.x,a.z-pos.z,pos.y)<26
+   a.root.visible=!(local&&Math.abs(a.x-1080)<32)&&hypot(a.x-pos.x,a.z-pos.z,pos.y)<26
    if(!a.root.visible)continue
    const x=a.x+sin(t*.72+a.x)*1.85,z=a.z+sin(t*.39+a.x)
    a.root.position.set(x,height(x,z),z);a.root.rotation.y=.27*sin(t+a.x);a.pose(6*t,hypot(x-p.x,z-p.z)<2?1:0,0)
   }
   return inside
  }
- return {obstacles,homes,update}
+ return {obstacles,homes,update,updateVisibility,furniture,bushes,reefs,fauna:art.fauna}
 }

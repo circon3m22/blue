@@ -6,31 +6,36 @@ const {PI,sin,cos,tan,abs,max,min,hypot,sqrt,exp}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))
 const heading=PI/5,elevation=.803
 
-// Keep the prototype's orthographic scale. Only the orbit and local photo
-// camera can see the distant backdrop; neither controls the island camera.
+// These are local cameras. Enlarge the visible southern strand without
+// touching Rakushki's ranges, the character, or the global island flight.
 export function beachViews({ground,seabed}){
- const top=new OrthographicCamera(-1,1,1,-1,.06,160),orbit=new PerspectiveCamera(48,1,.06,950),photo=new PerspectiveCamera(48,1,.06,950)
+ const top=new OrthographicCamera(-1,1,1,-1,.06,225),orbit=new PerspectiveCamera(48,1,.06,1280),photo=new PerspectiveCamera(48,1,.06,1320)
  top.fixedView=true;photo.photo=true
  const target=new Vector3(),back=new Vector3(),aim=new Vector3()
- let fixed=true,flying=false,aspect=1,span=9.1,dist=6.6,yaw=PI,tilt=.16,photoYaw=heading,photoTilt=elevation
+ let fixed=true,flying=false,aspect=1,dist=6.6,yaw=PI,tilt=.16,photoYaw=heading,photoTilt=elevation
  let followY=0,roomZoom=0
  const current=()=>flying?photo:fixed?top:orbit
- function resize(w,h){
-  aspect=max(1,w)/max(1,h)
-  frameTop(top,span*max(1,.75/aspect)*portraitScale(aspect),aspect)
+ let portMode=false,savedFixed=false
+ const spans=[10.25,9.1]
+ const span=()=>spans[Number(portMode)]
+ function project(){
+  top.far=portMode?160:225
+  orbit.far=portMode?950:1280
+  photo.far=portMode?950:1320
+  frameTop(top,span()*max(1,.75/aspect)*portraitScale(aspect),aspect)
   for(const cam of [orbit,photo]){
    cam.aspect=aspect;cam.fov=2*Math.atan(tan(PI*24/180)*portraitScale(aspect))*180/PI;cam.updateProjectionMatrix()
   }
  }
+ function resize(w,h){aspect=max(1,w)/max(1,h);project()}
  function fixedMode(on){flying=false;fixed=Boolean(on)}
- let portMode=false,savedFixed=false
  function reset(p,village=false){
   if(village&&!portMode){savedFixed=fixed;fixed=false}
   if(!village&&portMode)fixed=savedFixed
-  portMode=village
+  if(village!==portMode){portMode=village;project()}
   flying=false;followY=p.y;roomZoom=0;yaw=village?Math.atan(.5):PI;tilt=.16;dist=6.6
  }
- function setSpan(v){span=clamp(v,7,18);frameTop(top,span*max(1,.75/aspect)*portraitScale(aspect),aspect)}
+ function setSpan(v){spans[Number(portMode)]=clamp(v,7,18);frameTop(top,span()*max(1,.75/aspect)*portraitScale(aspect),aspect)}
  function clipPhoto(){
   const p=photo.position
   if(portMode){
@@ -62,13 +67,13 @@ export function beachViews({ground,seabed}){
  }
  function wheel(delta){
   if(flying)return
-  if(fixed)setSpan(span+delta*.008)
+  if(fixed)setSpan(span()+delta*.008)
   else dist=clamp(dist+delta*.005,2.2,13)
  }
  function pinch(before,after){
   if(before<=0||after<=0)return
   if(flying){photo.position.y+=(after-before)*.025;clipPhoto()}
-  else if(fixed)setSpan(span*before/after)
+  else if(fixed)setSpan(span()*before/after)
   else dist=clamp(dist*before/after,2.2,13)
  }
  function movePhoto(x,z,y,dt,run){
@@ -115,5 +120,5 @@ export function beachViews({ground,seabed}){
  return {resize,fixedMode,reset,setPhoto,pan,wheel,pinch,movePhoto,frame,
   get camera(){return current()},get fixed(){return fixed},get photo(){return flying},
   get turn(){return -(flying?photoYaw:fixed?heading:yaw)},
-  get width(){return span},get distance(){return dist}}
+  get width(){return span()},get distance(){return dist}}
 }

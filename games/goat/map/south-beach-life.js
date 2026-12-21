@@ -37,7 +37,8 @@ export function beachRabbits({scene,land,safe,homes}){
    }
    if(!found)continue
   }
-  a.y=land(a.x,a.z);rabbits.push(a)
+  a.y=land(a.x,a.z);a.p=new T.Vector3(a.x,a.y,a.z);a.hp=1;a.rabbit=true;a.panic=0
+  a.homeX=a.x;a.homeZ=a.z;rabbits.push(a)
  }
  function route(a,x,z){
   const dx=x-a.x,dz=z-a.z,n=max(1,Math.ceil(hypot(dx,dz)/.18))
@@ -54,8 +55,8 @@ export function beachRabbits({scene,land,safe,homes}){
  }
  function begin(a,player){
   const distance=hypot(a.x-player.x,a.z-player.z)
-  const alert=distance<2.6
-  const forward=alert?Math.atan2(a.x-player.x,a.z-player.z):a.heading+(random()-.5)*1.6
+  const alert=distance<2.6||a.panic>0
+  const forward=alert?(a.panic>0?a.heading:Math.atan2(a.x-player.x,a.z-player.z)):a.heading+(random()-.5)*1.6
   const homeward=Math.atan2(a.cx-a.x,a.cz-a.z)
   for(let i=0;i<18;i++){
    let az,reach
@@ -90,7 +91,7 @@ export function beachRabbits({scene,land,safe,homes}){
   }else if((a.wait-=dt)<0){
    begin(a,player)
   }
-  a.y=land(a.x,a.z)+a.lift
+  a.y=land(a.x,a.z)+a.lift;a.p.set(a.x,a.y,a.z);a.panic=max(0,a.panic-dt)
  }
  function part(shape,c,x,y,z,w,h,d){
   local.compose(v.set(x,y,z),q.identity(),scale.set(w,h,d))
@@ -137,7 +138,7 @@ export function beachRabbits({scene,land,safe,homes}){
  function update(pos,dt,t,player){
   round.count=cube.count=0
   for(const a of rabbits){
-   if(hypot(pos.x-a.x,pos.z-a.z,pos.y-a.y)>33)continue
+   if(!a.hp||hypot(pos.x-a.x,pos.z-a.z,pos.y-a.y)>33)continue
    advance(a,dt,player);draw(a,t)
   }
   for(const m of [round,cube]){
@@ -145,84 +146,16 @@ export function beachRabbits({scene,land,safe,homes}){
    if(m.count)m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true
   }
  }
- return {update,rabbits}
-}
-
-// Batched close foliage: articulated blade folds, warm flowers with gold
-// centres, two kinds of seed pods. Each clip-patch is placed as one model.
-export function beachGarden({world,template,place,isClear,shoreZ,height,detailLimits}){
- const random=beachSeed(7018),windDetails=new Set()
- const materials=new Map()
- const add=(ink,verts,flex)=>{
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
-  geo.setAttribute('flex',new T.Float32BufferAttribute(flex,1));geo.computeVertexNormals()
-  if(!materials.has(ink))materials.set(ink,new T.MeshLambertMaterial({color:ink,side:T.DoubleSide}))
-  world.add(new T.Mesh(geo,materials.get(ink)))
- }
- function model(kind){
-  const id=template(()=>{
-   const buckets=new Map()
-   function tri(ink,a,b,c){
-    if(!buckets.has(ink))buckets.set(ink,[[],[]])
-    const [pts,f]=buckets.get(ink)
-    for(const v of [a,b,c]){pts.push(...v);f.push(.85*v[1]**1.75)}
-   }
-   const leafColors=[[0x176953,0x297e55,0x70b747],[0x2d6c3e,0x4c8f49,0x88af39],[0x456b3d,0x749e45,0xaac66a]]
-   function blade(x,z,w,h,a,l,palette){
-    const y=.009,point=(r,j,v)=>[x+r*cos(a)-v*sin(a),y+j,z+r*sin(a)+v*cos(a)]
-    const foot=point(0,0,0),rib=point(.29*l,.69*h,0)
-    const u=point(.29*l,.64*h,-w),v=point(.29*l,.59*h,w),tip=point(l,h,0)
-    tri(palette[0],foot,u,rib);tri(palette[0],u,tip,rib)
-    tri(palette[1],foot,rib,v);tri(palette[2],rib,tip,v)
-   }
-   for(let tuft=0;tuft<5;tuft++){
-    const a=tuft*2.4,r=tuft?.14+.48*random():0,x=r*cos(a),z=r*sin(a)
-    for(let i=0;i<8;i++){
-     blade(x,z,.028+random()*.025,.1+random()*.42,a+i*2.4,.15+random()*.22,leafColors[(tuft+i+kind)%3])
-    }
-   }
-   for(let i=0;i<(kind===2?3:7);i++){
-    const a=i*2.4,r=.17+random()*.48,x=r*cos(a),z=r*sin(a),h=.21+random()*.27
-    blade(x,z,.034,h,a,.08,leafColors[(i+kind)%3])
-    const xr=x+.075*cos(a),zr=z+.075*sin(a),c=[xr,h,zr],point=(d,j,k)=>[xr+d*cos(k),h+j,zr+d*sin(k)]
-    const inks=[[0xff6566,0xb32e50,0xffb6a1],[0xffdd66,0xe29d3c,0xfff1a2],[0xfff2d4,0xd78e88,0xffcbb8]][kind]
-    const petals=kind===1?6:5,size=.055+random()*.068
-    for(let j=0;j<petals;j++){
-     const az=j*TAU/petals+i
-     const tip=point(size,.031,az),inner=point(size*.63,.014,az-.36),outer=point(size*.63,.016,az+.36)
-     tri(inks[0],c,inner,tip);tri(inks[1],c,tip,outer)
-     tri(inks[2],point(.017,.018,az-.3),point(.017,.018,az+.3),point(.031,.023,az))
-    }
-    const center=point(0,.026,0)
-    for(let j=0;j<5;j++)tri(0xffaf3c,center,point(.027,.005,j*TAU/5),point(.027,.005,(j+1)*TAU/5))
-   }
-   for(const [ink,[pts,flex]] of buckets)add(ink,pts,flex)
-  })
-  detailLimits.set(id,[kind===2?21:34,34]);windDetails.add(id);return id
- }
- const ids=[0,1,2].map(model)
- // The start camera reads these as small gardens framing a continuous
- // strip of clean beach. They are never physical barriers.
- const entries=[
-  [1074.6,-19.7,1,1.08],[1074.1,-22.3,0,1.18],[1074.6,-25.1,2,.81],
-  [1075.45,-26.4,1,.84],[1072.9,-27.1,0,1.21],[1070.8,-24.3,2,1.27],
-  [1085.2,-17.35,1,1.11],[1085.7,-20.4,0,1.24],[1086.65,-22.25,1,1.07],
-  [1085.8,-25.7,2,1.25],[1087.6,-27.35,0,1.11],[1089.1,-24.3,2,1.14]
- ]
- const anchors=[932,1006,1036,1080,1117,1192,1274,1311,1413,1502,1530,1565]
- for(const x of anchors){
-  for(const dir of [-1,1])for(let n=0;n<11;n++){
-   const s=-20-24*random(),u=x+dir*(5+4.4*random()+max(0,-s-29)*.32)
-   entries.push([u,s,n%3,.64+random()*.56])
+ function reset(){
+  for(const a of rabbits){
+   a.hp=1;a.x=a.homeX;a.z=a.homeZ;a.y=land(a.x,a.z)
+   a.p.set(a.x,a.y,a.z);a.lift=a.stride=a.panic=0;a.hop=null;a.wait=.15+.85*random()
   }
  }
- const placed=[]
- for(const [x,s,k,size] of entries){
-  if(!isClear(x,s,size*.6))continue
-  const z=shoreZ(x,s),y=height(x,z)
-  if(y<.55||placed.some(([a,b])=>hypot(a-x,b-z)<1.17))continue
-  placed.push([x,z]);place(ids[k],x,z,size,random()*TAU)
+ function frighten(p,radius){
+  for(const a of rabbits)if(a.hp&&a.p.distanceToSquared(p)<radius*radius){
+   a.wait=0;a.panic=1.6;a.heading=Math.atan2(a.x-p.x,a.z-p.z)
+  }
  }
- return windDetails
+ return {update,rabbits,reset,frighten}
 }

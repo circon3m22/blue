@@ -1,13 +1,17 @@
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {waterDetail,waterGLSL} from '../water-detail.js'
-import {shore,shoreSlope,across,southSurfGLSL} from './shore.js'
+import {shore,shoreSlope,across,southSurfGLSL,wave} from './shore.js'
 
 const {sqrt,hypot}=Math
 // Adapt the prototype ocean to one curved inlet. The bottom height is
 // the same terrain sample used by wading, wet sand and the paw prints.
 export function surf(scene,bedAt){
  const time={value:0},texture=waterDetail(),rings=Array.from({length:10},()=>new T.Vector4(0,0,-1e6,0))
+ // Four blast envelopes distinct from the short paw/footprint wake rings.
+ // These samples reproduce the prototype's expanding impact in world metres.
+ const impacts=Array.from({length:4},()=>new T.Vector4(0,0,-1e6,0)),hasImpact={value:0}
+ let blastIndex=0,lastBlast=-Infinity
  const size=new T.Vector2(),frame={value:new T.Vector2(1,1)},detail={value:0},copyIsDisplay={value:1}
  const reflector=new Reflector(new T.PlaneGeometry(1,1),{textureWidth:448,textureHeight:304,multisample:0})
  reflector.rotation.x=-Math.PI/2;reflector.updateMatrixWorld()
@@ -16,11 +20,12 @@ export function surf(scene,bedAt){
  const mirrorCam=new T.OrthographicCamera(),eye=new T.Vector3(),clip=new T.Plane()
  const plane=new T.Vector4(),q=new T.Vector4()
  const mat=new T.ShaderMaterial({
-  uniforms:{time,waterDetail:{value:texture},rings:{value:rings},seafloor,frame,detail,copyIsDisplay,
+  uniforms:{time,waterDetail:{value:texture},rings:{value:rings},impacts:{value:impacts},hasImpact,seafloor,frame,detail,copyIsDisplay,
     mirrorMap:mirror.tDiffuse,textureMatrix:mirror.textureMatrix},
   transparent:true,depthWrite:false,side:T.DoubleSide,
   vertexShader:`
-    uniform float time;
+    uniform float time,hasImpact;
+    uniform vec4 impacts[4];
     uniform mat4 textureMatrix;
     attribute vec3 floorSamples,coastSamples;
     varying vec3 wp,slope;
@@ -34,12 +39,22 @@ export function surf(scene,bedAt){
       p.y=beachWave(p.x,margin,time,bed);
       slope=vec3(p.y-beachWave(p.x+.055,coastSamples.y,time,floorSamples.y),.055,
                  p.y-beachWave(p.x,coastSamples.z,time,floorSamples.z));
+      if(hasImpact>.0) for(int i=0;i<4;i++){
+        vec4 hit=impacts[i];float age=time-hit.z;
+        if(age>=.0&&age<1.6){
+          vec2 delta=p.xz-hit.xy;
+          float r=length(delta),u=r-age*4.4;
+          float amp=hit.w*(1.-age/1.6)*exp(-2.6*u*u);
+          p.y+=amp;
+          slope.xz+=.055*5.2*u*amp*delta/max(.05,r);
+        }
+      }
       wp=p;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
   fragmentShader:`
-    uniform float time,detail,copyIsDisplay;
-    uniform vec4 rings[10];
+    uniform float time,detail,copyIsDisplay,hasImpact;
+    uniform vec4 rings[10],impacts[4];
     uniform sampler2D seafloor,mirrorMap;
     uniform vec2 frame;
     varying vec3 wp,slope;
@@ -126,6 +141,14 @@ export function surf(scene,bedAt){
       float breaker=smoothstep(.17,.57,wave+.18*dot(-swellN.xz,front)+.15*(foam.a-.5));
       breaker*=1.-smoothstep(1.15,3.8,depth);
       float froth=churn+sheet*.48+breaker*.73;
+      if(hasImpact>.0) for(int i=0;i<4;i++){
+        vec4 hit=impacts[i];float age=time-hit.z;
+        if(age>=.0&&age<2.8){
+          float d=distance(q,hit.xy)+.21*fine.y;
+          float wake=(1.-smoothstep(.11,.61,abs(d-4.4*age)))+.94*(1.-smoothstep(1.,2.8,d))*foam.a;
+          froth+=wake*(1.-age/2.8)*1.45;
+        }
+      }
       float coverage=smoothstep(.48,.97,flecks+.52*froth)*min(1.,froth*2.6);
       float whites=clamp(coverage+.81*lip+.23*lace*min(froth,1.),0.,1.);
       vec3 salt=mix(vec3(.34,.61,.695),vec3(.92,.995,.942),smoothstep(.25,.86,flecks+.17*lip+.09*wave));
@@ -222,6 +245,7 @@ export function surf(scene,bedAt){
  return {
   update(pos,t){
    time.value=t
+   hasImpact.value=Number(t-lastBlast<2.8)
    captured=false;detail.value=0
    capture=pos.x>855&&pos.x<1635&&pos.y<38&&Math.abs(across(pos.x,pos.z))<43
    for(const {x,lod} of strips){
@@ -230,6 +254,29 @@ export function surf(scene,bedAt){
    }
   },
   wake(p,t,size=1){rings[ringIndex++%rings.length].set(p.x,p.z,t,size)},
-  reset(){for(const ring of rings)ring.z=-1e6}
+  blast(p,t=time.value){
+   if(!Number.isFinite(t)||p.x<830||p.x>1660||!Number.isFinite(p.z))return
+   const margin=across(p.x,p.z)
+   if(margin< -9||margin>85)return
+   impacts[blastIndex++%impacts.length].set(p.x,p.z,t,.49)
+   lastBlast=Math.max(lastBlast,t);hasImpact.value=1
+  },
+  surface(x,z,t,bed=bedAt(x,z)){
+   let y=wave(x,z,t,bed)
+   if(t-lastBlast>=1.6||x<830||x>1660)return y
+   for(const hit of impacts){
+    const age=t-hit.z
+    if(age>=0&&age<1.6){
+     const u=hypot(x-hit.x,z-hit.y)-4.4*age
+     y+=hit.w*(1-age/1.6)*Math.exp(-2.6*u*u)
+    }
+   }
+   return y
+  },
+  reset(){
+   for(const ring of rings)ring.z=-1e6
+   for(const hit of impacts)hit.z=-1e6
+   blastIndex=0;lastBlast=-Infinity;hasImpact.value=0
+  }
  }
 }

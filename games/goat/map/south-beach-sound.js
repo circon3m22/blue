@@ -1,3 +1,5 @@
+import recordings from './south-beach-recordings.json' with {type:'json'}
+import clips from '../clips.json' with {type:'json'}
 // The same recordings used by GOAT's sound.js, already served in BLUE's
 // SNOW audio directory. No additional origin, inline copies or music.
 // Attribution/licences: ../../snow/audio/credits.txt (Ganesh Mohan T and
@@ -6,6 +8,9 @@
 const BED_IDS=['waves','wind','forest']
 const TAKES={sand:3,water:3,splash:5,gull:3}
 const FILES=[...BED_IDS,...Object.entries(TAKES).flatMap(([id,n])=>Array.from({length:n},(_,i)=>id+(i+1)))]
+const COMBAT_TAKES={pop:2,yelp:2,rattle:2,boom:1,tool:3,choppy:3,cracky:3,action1:1,action2:1,action3:1,action4:1}
+const combatSample=(id,take)=>id.startsWith('action')?id:id+take
+const COMBAT_FILES=Object.entries(COMBAT_TAKES).flatMap(([id,n])=>Array.from({length:n},(_,i)=>combatSample(id,i+1)))
 const {abs,min,max,sin,cos,hypot,random}=Math
 const clamp=(x,low=0,high=1)=>max(low,min(high,x))
 function smooth(x){x=clamp(x);return x*x*(3-2*x)}
@@ -28,7 +33,7 @@ export function createSouthBeachAudio({
  fetchAudio=(url)=>globalThis.fetch(url),
 }={}){
  let ctx,master,disposed=false,visible=true,muted=false,factor=0
- let busOpen=false,t=0,nextTick=0,nextGull=5
+ let combat=false,busOpen=false,t=0,nextTick=0,nextGull=5
  let x=0,y=0,z=0,rightX=1,rightZ=0
  const beds=Object.create(null),buffers=Object.create(null),lastTake=Object.create(null)
  const pending=new Set(),tryAt=Object.create(null),tries=Object.create(null),voices=new Set()
@@ -63,7 +68,7 @@ export function createSouthBeachAudio({
   const current=ctx
   void (async()=>{
    try{
-    const response=await fetchAudio(baseUrl+id+'.mp3')
+    const response=await fetchAudio(clips[id]||recordings[id]||baseUrl+id+'.mp3')
     if(!response.ok)throw Error('beach audio '+response.status)
     const bytes=await response.arrayBuffer()
     if(disposed||ctx!==current)return
@@ -82,6 +87,7 @@ export function createSouthBeachAudio({
   if(!ctx||ctx.state!=='running'||factor<=.004||!visible||muted)return
   // At most four requests/decodes at once; start beds before details.
   for(const id of FILES){if(pending.size>=4)break;request(id)}
+  if(combat)for(const id of COMBAT_FILES){if(pending.size>=4)break;request(id)}
  }
  function unlock(){
   if(!Context||disposed||muted||!visible)return
@@ -114,13 +120,13 @@ export function createSouthBeachAudio({
   target(voice.gain.gain,voice.level*factor/(1+max(0,d-1.6)*.265),now,.035)
  }
  function play(id,pos,level=.45,rate=1){
-  const n=TAKES[id]
+  const n=TAKES[id]||(combat?COMBAT_TAKES[id]:0)
   if(!n||!pos||factor<.015||muted||!visible||disposed||ctx?.state!=='running'||voices.size>=12)return false
   let i=1+Math.floor(random()*n)
   if(i===lastTake[id])i=i%n+1
   lastTake[id]=i
-  const buffer=buffers[id+i]
-  if(!buffer)return false
+  const sample=combatSample(id,i),buffer=buffers[sample]
+  if(!buffer){if(combat&&pending.size<4)request(sample);return false}
   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),pan=spatial(),gain=ctx.createGain()
   source.buffer=buffer;source.playbackRate.value=rate*(.94+.13*random())
   filter.Q.value=-3;gain.gain.value=0
@@ -139,6 +145,7 @@ export function createSouthBeachAudio({
  const gull={x:0,y:0,z:0}
  function tick(dt,state){
   if(disposed)return
+  combat=state.combat===true
   x=state.x;y=state.y;z=state.z
   const shoreZ=Number.isFinite(state.shoreZ)?state.shoreZ:z
   const slope=Number.isFinite(state.shoreSlope)?state.shoreSlope:0

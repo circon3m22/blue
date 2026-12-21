@@ -127,3 +127,18 @@ test('absent recording remains silent and neither queues stale steps nor breaks 
  await h.frames(230)
  assert.ok(h.urls.filter(url=>url.endsWith('waves.mp3')).length>=2)
 })
+
+test('all twenty original battle takes are local and gated away from observation flight or Rakushki',async()=>{
+ const h=audioHarness();h.scene.unlock();await h.frames(20)
+ assert.equal(h.urls.length,17)
+ assert.equal(h.scene.play('pop',h.state),false)
+ h.state.combat=true;await h.frames(25)
+ const extra=h.urls.slice(17)
+ assert.equal(extra.length,20)
+ assert.equal(extra.filter(url=>url.startsWith('data:audio/')).length,11)
+ assert.deepEqual(extra.filter(url=>url.startsWith('../../snow/audio/')).map(url=>url.split('/').pop()).sort(),
+  ['choppy1','choppy2','choppy3','cracky1','cracky2','cracky3','tool1','tool2','tool3'].map(id=>id+'.mp3'))
+ for(const id of ['pop','rattle','yelp','boom','action1','tool'])assert(h.scene.play(id,h.state,.4))
+ h.state.combat=false;h.state.harbour=true;await h.frames(4)
+ for(const id of ['pop','rattle','yelp','boom','action1','tool'])assert.equal(h.scene.play(id,h.state),false)
+})
