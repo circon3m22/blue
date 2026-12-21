@@ -22,6 +22,18 @@ footer{bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translate
 @media(max-width:520px){#hud{top:calc(max(12px,env(safe-area-inset-top)) + 44px);border:0;box-shadow:none;padding:5px 7px}#tags button{font-size:10px}}
 #play{background:#ffcf69;color:#172135;border-color:#ffe3a2}
 body.walking > :is(header,footer,#stick,#vertical,#tags,#aim,#hud,#hint){display:none}
+#goatBoot[hidden],#goatBoot [hidden]{display:none}
+#goatBoot{
+ position:fixed;inset:auto;left:50%;top:50%;z-index:9;transform:translate(-50%,-50%);
+ width:min(415px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;
+ padding:16px;text-align:center;background:#102038f5;border:2px solid #485b70;border-radius:8px;
+ color:#fff4d4;box-shadow:0 6px 26px #071625b0;pointer-events:none;touch-action:pan-y;
+}
+#goatBoot:is([data-state="error"],[data-state="lost"],[data-state="timeout"]){pointer-events:auto}
+#goatBoot p{margin:8px 0;font-weight:400}
+#goatBoot code{display:block;color:#a6f1db;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#goatBoot button{margin-top:8px}
+
 </style>
 <style>
 /*beach-font*/
@@ -220,4 +232,74 @@ body.walking>canvas{transition:filter .18s}
 <button id="southGraphics" title="Графика (P)"></button>
 <button id="southExit">Свободный полёт</button></section></div>
 </div>
+<aside id="goatBoot" role="status" aria-live="polite" data-state="loading">
+<strong id="goatBootTitle">Загрузка карты Корды…</strong>
+<p id="goatBootHint" hidden></p><code id="goatBootDetail" hidden></code>
+<button id="goatBootReload" type="button" hidden>Перезагрузить карту</button>
+<noscript><p>Для запуска карты нужен JavaScript.</p></noscript>
+</aside>
+<script id="goatBootMonitor">
+(()=>{
+ const byId=id=>document.getElementById(id)
+ const panel=byId('goatBoot'),title=byId('goatBootTitle'),hint=byId('goatBootHint'),detail=byId('goatBootDetail'),retry=byId('goatBootReload')
+ const canvas=document.querySelector('canvas')
+ const messages={
+  script:['Не удалось запустить карту','Браузер остановил код до запуска 3D.'],
+  webgl:['Не удалось запустить WebGL 2','Попробуйте перезагрузить карту или открыть этот адрес в Chrome или Edge с включённым графическим ускорением.'],
+  scene:['Не удалось подготовить карту','Ошибка возникла после запуска 3D, до первого кадра.'],
+  frame:['Не удалось показать карту','Ошибка возникла при отрисовке первого кадра.'],
+  shader:['Не удалось нарисовать карту','Не удалось собрать графическую программу.'],
+  restore:['Не удалось восстановить 3D','Попробуйте перезагрузить карту.']
+ }
+ const codes={script:'GOAT-BOOT',webgl:'GOAT-WEBGL2',scene:'GOAT-SCENE',frame:'GOAT-FIRST-FRAME',shader:'GOAT-SHADER',restore:'GOAT-RESTORE'}
+ let stage='script',ready=false,failed=false,lost=false,timer=null
+ function show(state,line,help='',reason=''){
+  panel.dataset.state=state;panel.hidden=false
+  title.textContent=line;hint.textContent=help;hint.hidden=!help
+  detail.textContent=reason;detail.hidden=!reason
+  retry.hidden=state==='loading'
+ }
+ const needsFrame=()=>!ready&&!failed&&!lost
+ function cancelWait(){
+  if(timer===null)return
+  clearTimeout(timer);timer=null
+ }
+ function watch(){
+  cancelWait()
+  if(document.hidden||!needsFrame()||panel.dataset.state==='timeout')return
+  timer=setTimeout(()=>{
+   timer=null
+   if(!document.hidden&&needsFrame())show('timeout','Карта пока не нарисовалась','Можно подождать ещё или перезагрузить карту.','GOAT-FIRST-FRAME-TIMEOUT')
+  },15000)
+ }
+ function fail(code,error){
+  if(!needsFrame())return
+  const [line,help]=messages[code]||messages.script
+  const short=code==='shader'?'Ошибка компиляции или линковки.':String(error&&error.message||error||'').trim().split(/\r?\n/,1)[0].slice(0,120)
+  failed=true;cancelWait()
+  show('error',line,help,[codes[code]||codes.script,short].filter(Boolean).join(' · '))
+ }
+ retry.addEventListener('click',()=>window.location.reload())
+ window.addEventListener('error',e=>{if(e.message)fail(stage,e.error||e.message)})
+ canvas.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();lost=true;ready=false;cancelWait()
+  show('lost','3D временно недоступна','Графический контекст потерян. Карта попробует восстановиться.','GOAT-CONTEXT-LOST')
+ })
+ canvas.addEventListener('webglcontextrestored',()=>{
+  stage='restore';lost=false;failed=false;ready=false
+  show('loading','Восстанавливаем карту Корды…');watch()
+ })
+ document.addEventListener('visibilitychange',watch)
+ window.goatBoot={
+  stage:code=>{if(stage!=='restore')stage=code},fail,
+  get needsFrame(){return needsFrame()},
+  get contextLost(){return lost},
+  frame(calls,contextLost){
+   if(!needsFrame()||!(calls>0)||contextLost)return
+   ready=true;cancelWait();panel.dataset.state='ready';panel.hidden=true
+  }
+ }
+ watch()
+})()
+</script>
 <script>/*bundle*/</script></body></html>

@@ -13,7 +13,34 @@ import {flightReachSettings} from './south-beach-reach.js'
 import {createAuthoredCanopy} from './south-beach-authored-canopy.js'
 import {objects,sites} from './objects.js'
 const $=q=>document.querySelector(q),{min,max,abs,sin,cos,hypot,PI}=Math
-const canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+const canvas=$('canvas'),boot=window.goatBoot
+boot.stage('webgl')
+function createRenderer(){
+ try{return new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}
+ catch(error){boot.fail('webgl',error);console.error('GOAT-WEBGL2:',error.message);return null}
+}
+const renderer=createRenderer()
+if(renderer)startMap()
+function startMap(){
+boot.stage('scene')
+if(renderer.debug){
+ renderer.debug.checkShaderErrors=true
+ renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
+  const logs=[gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].filter(Boolean)
+  const message=logs.join('\n')||'WebGL shader link failed.'
+  console.error('GOAT WebGL:',message)
+  boot.fail('shader',message)
+ }
+}
+function watchDraw(){
+ const info=renderer.info
+ return boot.needsFrame?{info,frame:info.render.frame}:null
+}
+function confirmDraw(watch){
+ if(!watch||!boot.needsFrame||renderer.getRenderTarget()!==null)return
+ const {info,frame}=watch
+ if(renderer.info===info&&info.render.frame>frame)boot.frame(info.render.calls,renderer.getContext().isContextLost())
+}
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.35,22000)
 scene.background=new T.Color(0xbde2ec)
 scene.fog=new T.FogExp2(0xc9e7e9,.00019)
@@ -61,7 +88,7 @@ const south=mountSouthBeachHud({
 })
 let pagePresent=true,flightUp=false,flightDown=false
 function syncAudioVisibility(paused=south.paused){
- audio.setVisible(pagePresent&&!document.hidden&&!paused)
+ audio.setVisible(pagePresent&&!document.hidden&&!paused&&!boot.contextLost)
 }
 function updateAudio(dt){
  const p=walk?(beachView.photo?beachView.camera.position:beach.p):pos
@@ -142,7 +169,9 @@ function paintBeach(cam){
  lightBeach(true,cam.isOrthographicCamera,beachView.photo,village)
  updateTerrain(cam.position,village?0:1)
  ecosystem.update(cam,0,beachTime,{local:true,inside:beach.indoors,port:village,photo:beachView.photo,walker:beach.p,authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight})
+ const watch=watchDraw()
  ;(renderBeach??=createSouthBeachRender(renderer))(scene,graphics,cam)
+ confirmDraw(watch)
 }
 function resetWalk(){
  // The shore route begins on dry sand between the old beds and the swash.
@@ -234,7 +263,7 @@ function speed(i){mode=i;$('#speed').textContent=speeds[i]+' м/с'}
 speed(2);$('#speed').onclick=()=>speed((mode+1)%3)
 const key=k=>Number(keys.has(k))
 onkeydown=e=>{
- if(e.target.tagName==='SELECT')return
+ if(boot.contextLost||e.target.tagName==='SELECT')return
  // Arrows and Home/End edit the native range; they must never move Knopik
  // or send a player up to the world overview while the slider has focus.
  if(e.target.id==='southZoomRange'&&/^(?:Arrow|Home$|End$|Page)/.test(e.code))return
@@ -385,11 +414,40 @@ function ruler(){
  $('#info').textContent='А ··· Б   '+fmt(hypot(a.x-p.x,a.z-p.z))+'   /   Δh '+Math.round(p.y-a.y)+' м'
 }
 const ordered=[nodes[8],...nodes.slice(10),...nodes.slice(0,8),nodes[9]]
-let last=performance.now(),previous=""
+let last=performance.now(),previous="",pending=false,lostAt=null
+function queueFrame(){
+ if(!pending&&!boot.contextLost){pending=true;requestAnimationFrame(frame)}
+}
+function lockMapInput(locked){
+ for(const el of document.querySelectorAll('body > :is(canvas,header,footer,#stick,#vertical,#southBeachHud)'))el.inert=locked
+}
+canvas.addEventListener('webglcontextlost',()=>{
+ lostAt=performance.now();lockMapInput(true)
+ if(walk)clearWalkInputs();else releaseMapControls()
+ syncAudioVisibility()
+})
+// Three reinitializes GL before this handler. Resume from the same world pose.
+canvas.addEventListener('webglcontextrestored',()=>{
+ const now=performance.now()
+ if(lostAt!==null){
+  if(walk)pausedDuration+=max(0,(pausedAt??now)-lostAt)
+  else if(flight)flight.start+=max(0,(flightHiddenAt??now)-lostAt)
+  lostAt=null
+ }
+ last=now;previous='';lockMapInput(false);syncAudioVisibility()
+ renderer.setPixelRatio(min(devicePixelRatio,1.65))
+ renderer.setSize(innerWidth,innerHeight,false)
+ if(walk&&south.paused)requestAnimationFrame(()=>{
+  if(walk&&south.paused&&!boot.contextLost)paintBeach(beach.refreshView(beachView,beachTime))
+ })
+ queueFrame()
+})
 function frame(now){
+ pending=false
+ if(boot.contextLost)return
  const frameMs=max(0,now-last),dt=min(.08,frameMs/1000);last=now
- if(!walk&&(document.hidden||!pagePresent)||walk&&south.paused){requestAnimationFrame(frame);return}
- if(walk&&south.combat.wheelOpen){pausedDuration+=frameMs;requestAnimationFrame(frame);return}
+ if(!walk&&(document.hidden||!pagePresent)||walk&&south.paused){queueFrame();return}
+ if(walk&&south.combat.wheelOpen){pausedDuration+=frameMs;queueFrame();return}
  beachTime=(now-pausedDuration)*.001
  const x=(key('KeyD')||key('ArrowRight'))-(key('KeyA')||key('ArrowLeft'))+stickX,
   z=(key('KeyS')||key('ArrowDown'))-(key('KeyW')||key('ArrowUp'))+stickZ
@@ -402,7 +460,7 @@ function frame(now){
   if(!village)beach.stepBattle(dt,beachTime,cam,{fire:firing||queued,fly:beachView.photo,cursor:south.combat.cursor,touch:south.combat.touch})
   queued=false
   south.update({village,swimming:beach.swimming,indoors:beach.indoors,run:running,rolling:beach.rolling,rollCooldown:beach.rollCooldown})
-  updateAudio(dt);paintBeach(cam);requestAnimationFrame(frame);return
+  updateAudio(dt);paintBeach(cam);queueFrame();return
  }
  const y=(key('KeyE')||Number(flightUp))-(key('KeyQ')||Number(flightDown))
  const ceiling=max(9000,3400/camera.aspect)
@@ -438,16 +496,19 @@ function frame(now){
  }
  ruler()
  const next=[walk,...pos,yaw,pitch,innerWidth,innerHeight,marks.length].join()
- if(hypot(pos.x-2110,pos.z-1660)<265||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||previous!==next){
+ if(hypot(pos.x-2110,pos.z-1660)<265||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||boot.needsFrame||previous!==next){
   updateTerrain(pos,reach.southern)
   ecosystem.update(camera,dt,beachTime,{authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight})
   authoredCanopy.update(camera,{resortActive:beach.hasResort,atlas:reach.atlas,viewportHeight:innerHeight})
-  renderer.render(scene,camera);previous=next
+  const watch=watchDraw()
+  renderer.render(scene,camera);confirmDraw(watch);previous=next
  }
- requestAnimationFrame(frame)
+ queueFrame()
 }
-requestAnimationFrame(frame)
 
 if(location.hash==="#beach")toggle(true,false)
 if(location.hash==="#shells")toggle(true,true)
 if(location.hash==="#port"){stop();const back=max(158,174/camera.aspect);pos.set(2089+sin(.74)*back,10+.425*back,1619+cos(.74)*back);yaw=-.74;pitch=-.403;freeFlight.reset(yaw,pitch);labels=false;$('#tags').hidden=true;$('#names').classList.add('on');speed(1)}
+boot.stage('frame')
+queueFrame()
+}
