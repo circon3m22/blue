@@ -321,7 +321,7 @@ export function terrain(scene){
     }
     diffuseColor.rgb*=1.+textureGain*mix(.24,1.,smoothstep(.0,.8,landPos.y));
     ${townShader}
-    diffuseColor.rgb=southBeachSand(diffuseColor.rgb,landPos,px);`)
+    diffuseColor.rgb=southBeachSand(diffuseColor.rgb,landPos,px,dFdx(st),dFdy(st));`)
  }
  // Single draw at the island overview; individual tiles for low flights.
  const overview=new T.PlaneGeometry((w-1)*step,(d-1)*step,(w-1)/8,(d-1)/8)

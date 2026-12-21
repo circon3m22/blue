@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {beachPaint} from './south-beach-sand-paint.js'
+import {grassPaintUniforms,southGrassGLSL} from './south-beach-grass.js'
 
 let material
 export function sandPaintUniforms(){
@@ -12,17 +13,25 @@ export function sandPaintUniforms(){
   texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter
   texture.anisotropy=4
  }
- return material={sandPaint:{value:texture},sandPaintReady:ready}
+ return material={sandPaint:{value:texture},sandPaintReady:ready,...grassPaintUniforms()}
 }
 
 export const southSandGLSL=`
  uniform sampler2D sandPaint;
  uniform float sandPaintReady,coastClock;
+ ${southGrassGLSL}
 
- vec3 southBeachSand(vec3 base,vec3 p,float px){
+ vec3 southBeachSand(vec3 base,vec3 p,float px,vec2 gx,vec2 gy){
    // The rest of the map still takes the exact original path and atlas.
-   if(p.x<=830.||p.x>=1660.||p.z<=2350.||p.y>=2.55)return base;
+   if(p.x<=830.||p.x>=1660.||p.z<=2350.||(p.y>=2.55&&(p.y>=3.9||base.g<=base.r+.026)))return base;
    float s=beachMargin(p.xz),cover=beachExtent(p.x);
+   vec2 turfMeter=p.xz-vec2(1080.,2540.);
+   float atlasGrass=southGroundGrassMask(base,p,s);
+   if(atlasGrass>.001){
+     vec3 dust=base*vec3(1.09,.98,.85);
+     base=mix(base,southGrassInk(base,dust,turfMeter,px,gx,gy),atlasGrass);
+   }
+   if(p.y>=2.55)return base;
    float dryMask=smoothstep(-56.,-32.,s)*(1.-smoothstep(-2.,4.,s))*(1.-smoothstep(1.48,2.52,p.y));
    float wetMask=smoothstep(-10.,-4.,s)*(1.-smoothstep(45.,85.,s))*(1.-smoothstep(.52,.85,p.y));
    cover*=max(.94*dryMask,wetMask);
@@ -72,7 +81,14 @@ export const southSandGLSL=`
      vec3 meadow=mix(vec3(.118,.265,.101),vec3(.402,.506,.139),smoothstep(-.32,.53,grow));
      meadow*=1.-shade*.26;
      meadow*=1.+grain(strand*5.)*.17*little;
-     sand=mix(sand,meadow,turf*gaps*.82);
+     // Keep the existing meadow pigment and mask. Blades sit on top
+     // of that blended pigment rather than being diluted by it twice.
+     vec3 bare=sand;
+     float planted=turf*gaps;
+     sand=mix(bare,meadow,planted*.82);
+     float paintBand=smoothstep(-35.,-31.,s)*(1.-smoothstep(-26.,-21.,s));
+     float visibleInk=paintBand*.89*smoothstep(.096,.245,planted);
+     if(visibleInk>.001)sand=mix(sand,southGrassInk(sand,bare,turfMeter,px,gx,gy),visibleInk);
    }
 
 
