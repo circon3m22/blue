@@ -14,6 +14,8 @@ Knopik SNOW доступна [по прямой ссылке](https://circon3m22
 
 ## Сборка и публикация
 
+Для проверки изменений перед публикацией используйте отдельную ветку и локальную сборку: автоматическая публикация GitHub Pages происходит после push в `main`.
+
 В GitHub Actions workflow **BLUE Launcher for GitHub Pages** собирает обе Next.js-игры и добавляет остальные три готовые игры. Публикация автоматически запускается после push в `main`; также доступен ручной запуск **Run workflow**. В **Settings → Pages → Build and deployment → Source** должен быть выбран **GitHub Actions**.
 
 Для локальной сборки используйте Node.js 24, npm и FFmpeg с `ffprobe` и кодеком `libmp3lame` в PATH. Из корня репозитория в PowerShell:
