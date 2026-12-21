@@ -92,6 +92,11 @@ body.walking>canvas{transition:filter .18s}
 #southBeachHud #southBattleHud .panel{background:#15192deb;padding:5px 10px;display:flex;align-items:center;gap:8px}
 #southBattleHud strong{font-weight:400;color:var(--gold)}
 body[data-swamp] #southCountIcon{color:#ff9aab}
+body[data-swamp] #southBattleHud #left{color:#ffce94}
+body[data-swamp] #southBattleHud #southRegionTitle{color:#9ff0cc}
+body[data-swamp] #southBattleHud{font-size:clamp(12px,3.8vw,16px)}
+body[data-swamp] #southBattleHud .panel{gap:6px}
+body[data-swamp] #swampSurfaceStatus[data-hazard]{color:#ffad7b;border-color:#c26558}
 #southBeachHud #swampSurfaceStatus{margin-top:4px;width:max-content;font-size:13px;color:#c5f3d9}
 #southBeachHud #swampSurfaceStatus[hidden]{display:none!important}
 #southBeachHud #ammo{display:flex;align-items:center;gap:6px;min-height:30px;font-size:16px;margin-top:5px;width:max-content;padding:3px 8px}
@@ -4700,21 +4705,21 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
   }
   function c0(i, t, e) {
     let n = Gf(i, t, e),
-      s = 1 - ic(0.68, 1, n),
+      s = 1 - ic(0.78, 1, n),
       r = i.id === "marsh",
       o = DT(i, t, e),
-      a = 1 - ic(2.15, 5.9, o),
+      a = 1 - ic(1.05, 2.85, o),
       c = Vy(i.channel, t, e),
       l = Go(t * 0.14 + e * 0.091) * 0.31 + Go(t * 0.24 - e * 0.105) * 0.16 + Go(t * 0.385 + e * 0.17) * 0.055,
       u = (0.5 + 0.5 * Go(t * 0.318 + 0.45 * Go(e * 0.152)) * dy(e * 0.289 + t * 0.072)) * (0.7 + 0.3 * Go(t * 0.075 - e * 0.099)),
       h = Go(t * 0.049 + e * 0.043) * 0.35 + dy(t * 0.072 - e * 0.051) * 0.22,
       f = r
-        ? Of(Ll(t, e, 963, 1947, 20, 19), 0.9 * Ll(t, e, 943, 1902, 23, 14), 0.7 * Ll(t, e, 995, 1929, 16, 19))
-        : Of(0.9 * Ll(t, e, 443, 1335, 20, 15), 0.76 * Ll(t, e, 395, 1274, 15, 20), 0.77 * Ll(t, e, 474, 1324, 23, 22)),
-      A = Of(1 - ic(r ? 4.6 : 5.2, r ? 17 : 15, c + l * 3), f),
-      d = i.waterY + (r ? 0.23 : 0.36) + l * 0.58 + h * 0.36 + u * (r ? 0.65 : 0.42) - A * (r ? 2.48 : 1.97);
-    d = gy(d, i.waterY + 0.62 + 0.075 * Go(t * 0.14 + e * 0.08), a * 0.97);
-    let p = a0((r ? 0.52 : 0.48) + 0.17 * h + 0.35 * f + 0.31 * (1 - ic(5, 14, c)) + 0.14 * l);
+        ? Of(Ll(t, e, mapX(963), mapZ(1947), 20/3, 19/3), 0.9 * Ll(t, e, mapX(943), mapZ(1902), 23/3, 14/3), 0.7 * Ll(t, e, mapX(995), mapZ(1929), 16/3, 19/3))
+        : Of(0.9 * Ll(t, e, mapX(443), mapZ(1335), 20/3, 15/3), 0.76 * Ll(t, e, mapX(395), mapZ(1274), 15/3, 20/3), 0.77 * Ll(t, e, mapX(474), mapZ(1324), 23/3, 22/3)),
+      A = Of(1 - ic(r ? 1.05 : 1.6, r ? 5.9 : 6.35, c + l * 1.65), f),
+      d = i.waterY + (r ? -.055 : .10) + l*.53 + h*.23 + u*(r?.78:.56) - A*(r?1.31:1.55) + .13*Go(t*.85+e*.39)*dy(e*.91);
+    d = gy(d, i.waterY + 0.39 + 0.075 * Go(t * 0.14 + e * 0.08), a * 0.97);
+    let p = a0((r ? 0.52 : 0.48) + 0.17 * h + 0.35 * f + 0.37 * (1 - ic(2.1, 8, c)) + 0.14 * l);
     return { id: i.id, zone: i, blend: s, edge: n, local: d, waterY: i.waterY, pathDistance: o, trail: a, sediment: p, hummock: u };
   }
   function xy(i, t, e, n) {
@@ -4725,7 +4730,7 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
     let e = Of(0, i.waterY - t),
       n = 1 - ic(0.48, 0.97, e),
       s = a0(i.blend * (1 - i.trail * 0.93) * n * (i.sediment * 0.86 + (1 - ic(i.waterY + 0.17, i.waterY + 0.79, t)) * 0.25) + i.trail * 0.07),
-      r = s >= 0.7 && i.pathDistance >= 5 ? "deep" : i.trail > 0.39 || (e < 0.045 && i.hummock > 0.19) ? "peat" : "silt";
+      r = s >= .59 && i.pathDistance >= 2.6 ? "deep" : i.trail > 0.39 || (e < 0.045 && i.hummock > 0.19) ? "peat" : "silt";
     return { waterDepth: e, mud: s, mudKind: r, soft: s > 0.23, mudDepth: 0.62 * s };
   }
   function qy({ bed: i }) {
@@ -5157,7 +5162,25 @@ function kl(x,z){
    if(z>2410)y=SouthCoast.inland(x,z,z2(x,z,y));
    cn[k]=y;
  }
- let t=j2(),e=new In(data.biomes(),Se,Hs);
+ const pixels=data.biomes();
+ // Encode the swamp blend in the atlas alpha. The land pass stays opaque.
+ for(const zone of Vr){
+   for(let j=Math.floor((zone.z-zone.rz-zOrigin)/Ue);j<=(zone.z+zone.rz-zOrigin)/Ue;j++)
+    for(let i=Math.floor((zone.x-zone.rx-xOrigin)/Ue);i<=(zone.x+zone.rx-xOrigin)/Ue;i++){
+      const x=xOrigin+i*Ue,z=zOrigin+j*Ue,idx=i+j*Se,samp=Wf(x,z);
+      if(!samp)continue;
+      const wet=samp.mud,trail=samp.trail,marsh=zone.id==='marsh';
+      const palette=samp.waterDepth>.015?[36,58,60]:samp.mudKind==='deep'?[72,48,53]:
+        marsh?[79+28*wet,102-33*wet,59]:[41+31*wet,97-32*wet,69];
+      const dry=marsh?[157,127,81]:[145,102,71];
+      for(let k=0;k<3;k++){
+        let at=4*idx+k;
+        pixels[at]=gy(pixels[at],gy(palette[k],dry[k],trail*.88)*(.8+samp.hummock*.42),samp.blend);
+      }
+      pixels[4*idx+3]=255*(1-samp.blend);
+   }
+ }
+ let t=j2(),e=new In(pixels,Se,Hs);
  e.colorSpace=nn;e.generateMipmaps=true;e.minFilter=TA;e.magFilter=Be;e.needsUpdate=true;
       n = new Re({ map: e });
     n.onBeforeCompile = (d) => {
@@ -5198,6 +5221,21 @@ landPos=position;coastNormal=normal;`,
       +.22*grain(st*1.35)*(1.-smoothstep(.25,1.1,px))
       +.18*grain(st*7.)*(1.-smoothstep(.04,.19,px));
     diffuseColor.rgb*=1.+textureGain*.75;
+    float fen=1.-sampledDiffuseColor.a;
+    if(fen>.01){
+      vec2 bank=landPos.xz;
+      float tuft=grain(bank*.87)+.44*grain(bank*3.1)+.27*grain(bank*7.);
+      float tarn=grain(bank*.33)+.55*grain(bank*.71)+tuft*.29;
+      float shore=landPos.y-(bank.y<2250.?.24:.18);
+      float dew=1.-smoothstep(.005,.2,abs(shore+.095*tuft));
+      float moss=smoothstep(.03,.41,tarn)*smoothstep(.04,.31,shore);
+      vec3 peat=diffuseColor.rgb*(.82+.42*tuft+.25*grain(bank*.18));
+      peat=mix(peat,vec3(.113,.221,.042)*(1.+tuft*.49),moss*.62);
+      float fleck=smoothstep(.424,.5,grain(floor(bank*11.)*.89));
+      peat+=vec3(.062,.04,.019)*fleck;
+      peat+=vec3(.045,.119,.096)*dew*(.42+.59*tuft);
+      diffuseColor.rgb=mix(diffuseColor.rgb,peat,fen);
+    }
     ${Z2}
     float x=landPos.x;
     if(x>997.&&x<1274.&&landPos.z>2410.){
@@ -13888,20 +13926,128 @@ void main(){
       f
     );
   }
+  // Wetland silhouettes are built once per species and detail tier.
+  function bogGeometry(kind,lod=0){
+    const R=tm(84803+kind.length*377), tau=2*Math.PI, {sin,cos}=Math;
+    const pos=[],rgb=[],flex=[],ink=new Ht();
+    function tri(a,b,c,col,light=1,wind=0){
+      ink.setHex(col).multiplyScalar(light);
+      for(const v of [a,b,c]){
+        pos.push(...v);rgb.push(ink.r,ink.g,ink.b);flex.push(wind*Math.max(0,v[1]));
+      }
+    }
+    function polar(p,a,r,h=0){return [p[0]+r*cos(a),p[1]+h,p[2]+r*sin(a)]}
+    // Tapered branches, with an orthogonal cross-section even along root arches.
+    function cane(a,b,r,s,color,N=5){
+      const axis=new Z().fromArray(b).sub(new Z().fromArray(a)).normalize();
+      const u=new Z().crossVectors(axis,Math.abs(axis.y)>.9?new Z(1,0,0):new Z(0,1,0)).normalize();
+      const v=new Z().crossVectors(axis,u);
+      const at=(p,w,j)=>new Z().fromArray(p).addScaledVector(u,w*cos(j*tau/N)).addScaledVector(v,w*sin(j*tau/N)).toArray();
+      for(let j=0;j<N;j++){
+        const l=.76+.21*cos(j*tau/N)+.11*sin(j*11.4),a0=at(a,r,j),a1=at(a,r,j+1),b0=at(b,s,j),b1=at(b,s,j+1);
+        tri(a0,a1,b0,color,l);
+        if(s)tri(b0,a1,b1,color,l*1.1);
+      }
+    }
+    function blade(p,a,r,y,w,color,bend=0,wind=.55){
+      const m=polar(p,a,r*.5,y*.49+bend),end=polar(p,a,r,y);
+      const left=polar(m,a+1.57,w),right=polar(m,a-1.57,w);
+      m[1]+=.43*w;
+      tri(p,left,m,color,.64,wind);tri(m,left,end,color,1.08,wind);
+      tri(p,m,right,color,.49,wind);tri(m,end,right,color,.84,wind);
+    }
+    function cap(p,r,h,col,N=7){
+      const top=polar(p,0,0,h),base=polar(p,0,0,-h*.58);
+      let prev=polar(p,0,r);
+      for(let k=1;k<=N;k++){
+        const next=polar(p,k*tau/N,r*(1+.11*sin(k*9)),h*.14*sin(k*8));
+        tri(top,next,prev,col,.87+.19*sin(k*17));tri(base,prev,next,col,.43);prev=next;
+      }
+    }
+    function shrooms(p,a,k){
+      const tip=polar(p,a,.1*k,.24*k);
+      cane(p,tip,.027*k,.017*k,0xcac395,4);
+      cap(tip,.14*k,.08*k,kind==='ghost-caps'?0x77ffd4:0xff9a43);
+    }
+    const root=[0,-.08,0], willow=kind==='veil-willow', snag=kind==='lightning-snag';
+    if(willow||snag||kind==='tidal-arch'){
+      const bark=willow?0x534450:snag?0x715351:0x693932;
+      const trunk=willow?[[0,0,0],[.26,1.2,.08],[-.35,2.4,.12],[.1,3.8,.34],[.54,5.3,.12]]:
+        snag?[[0,0,0],[-.12,1,0],[.4,2.3,.2],[.08,3.6,.6],[.51,5.1,.95]]:
+        [[0,.5,0],[.12,1.41,.03],[-.45,2.05,.17],[-.28,3,.43],[.37,4.4,.24]];
+      for(let i=0;i<4;i++)cane(trunk[i],trunk[i+1],[.55,.38,.28,.19][i],[.38,.29,.2,snag?0:.1][i],bark,lod===2?4:8);
+      for(let j=0;j<(lod===2?4:9);j++){
+        let a=j*2.399,r=(willow||snag?.88:1.55)*(.75+.42*R());
+        let knee=polar(root,a,r*.77,willow||snag?.31:1.14+.41*R()),foot=polar(root,a+.22,r,-.99);
+        cane(trunk[1],knee,.17,.114,bark);cane(knee,foot,.13,.083,bark);
+        if(!lod) cane(knee,polar(foot,a-.64,.55),.061,.026,bark,4);
+      }
+      const canopy=willow?[0x155955,0x366b50,0x4b874e,0x86a644]:[0x095552,0x177351,0x54943d,0x90ad33];
+      for(let j=0;j<(snag?6:9);j++){
+        const a=j*2.399,base=trunk[j%2+2],rad=snag?1.13:1.45+.84*R();
+        const joint=polar(base,a,rad*.48,.32),tip=polar(joint,a+.48,rad*.48,.94+j*.079);
+        cane(base,joint,.17,.093,bark);cane(joint,tip,.104,snag?0:.055,bark);
+        if(snag){
+          cane(joint,polar(joint,a-.72,.7,.52),.084,0,bark);
+          if(lod<2)for(let k=0;k<4;k++)blade(joint,a+k,.14,-.27-R()*.75,.043,0x5d714a,.054);
+          continue;
+        }
+        const col=canopy[j%3];
+        cap(tip,1.02,.52,col,lod===2?5:9);
+        if(lod<2)for(let k=0;k<(lod?6:13);k++){
+          const b=k*2.4+j,p=polar(tip,b,.47,.23);
+          blade(p,b,.47+R()*.53,-.42+.59*R(),.22,canopy[(j+k)%4],.23);
+          if(!lod)blade(p,b+.3,.56,.47,.19,canopy[2+k%2],.24);
+        }
+        for(let k=0;k<(willow?(lod===2?3:lod?7:14):lod===2?0:3);k++){
+          const b=k*2.399+j,p=polar(tip,b,.85);
+          const len=willow?1.04+R()*1.97:.44+R()*1.32;
+          blade(p,b,.26,-len,willow?.12:.044,willow?canopy[1+k%3]:0x6a8f52,.05);
+          if(!lod)for(let m=1;m<4;m++)blade(polar(p,b,.21,-len*m*.23),b+m,.24,-.26,.057,canopy[(k+m)%4]);
+        }
+      }
+      if(lod<2) for(let j=0;j<7;j++){
+        const p=polar(trunk[1],j*.57,.32,.13*j-.64);
+        cap(p,.14+.11*R(),.085,j%2?0xf69942:0xec6339);
+      }
+    }else if(kind==='ghost-caps'){
+      for(let j=0;j<6;j++)shrooms(polar(root,j*2.4,.1+R()*.25),j,.68+R()*.88);
+    }else if(kind==='knees'){
+      for(let j=0;j<8;j++){
+        let p=polar(root,2.4*j,.12+.5*R()),q=polar(p,j,.04,.32+R()*.48);
+        cane(p,q,.09,.04,0x65443e);cane(q,polar(q,j,.05,.11),.045,0,0xae8846);
+      }
+    }else if(kind==='sun-cup'||kind==='fen-iris'){
+      const iris=kind==='fen-iris';
+      for(let j=0;j<10;j++)blade(root,2.4*j,.12+R()*.43,.33+.5*R(),.06, j%2?0x559537:0x228357,.195);
+      for(let j=0;j<3;j++){
+        const tip=polar(root,2.4*j,.23,.65+.16*j);
+        cane(root,tip,.022,.013,0x83a83d,4);
+        if(!iris){cane(polar(tip,0,0,-.3),tip,.052,.098,0xc64741);cap(tip,.109,.024,0xff9635)}
+        for(let k=0;k<6;k++)blade(tip,k*1.047,k%2?.105:.185,k%2?.16:-.055,.066,iris?(k%2?0xeea0ff:0x9953f9):0xff6945,.09);
+        cap(tip,.046,.09,0xffda49);
+      }
+    }
+    const geo=new se();
+    geo.setAttribute("position",new Wt(pos,3));geo.setAttribute("color",new Wt(rgb,3));
+    geo.setAttribute("swampPlantFlex",new Wt(flex,1));geo.computeVertexNormals();geo.computeBoundingSphere();
+    return geo;
+  }
+
   var { min: G0, max: Q0, sin: su, cos: md, sqrt: Vd, floor: fs, hypot: au, PI: rC } = Math,
     io = 2 * rC,
     MV = (i) => Q0(0, G0(1, i)),
     oC = (i) => ((i = MV(i)), i * i * (3 - 2 * i)),
     aC = (i) => () => (i = (Math.imul(i, 1664525) + 1013904223) >>> 0) / 4294967296,
-    ou = [hV, dV, mV, gV, yV],
-    cC = [3.87, 3.21, 4.14, 2.52, 2.59],
-    lC = [0.75, 0.65, 0.79, 0.6, 0.83],
-    uC = [6.63, 3.85, 5.62, 6.52, 8.5],
+    ou = [hV,dV,mV,gV,yV,...["tidal-arch","veil-willow","lightning-snag"].map(id=>({spec:{id}}))],
+    cC = [3.87, 3.21, 4.14, 2.52, 2.59,2.95,3.2,1.66],
+    lC = [0.75, 0.65, 0.79, 0.6, 0.83,.77,.56,.45],
+    uC = [6.63, 3.85, 5.62, 6.52, 8.5,6.1,6.8,5.6],
     hC = 958137,
     XM = (i, t) => fs(i / 9) + 2048 * fs(t / 9),
     fC = Object.freeze({
-      mangrove: Object.freeze({ trees: 118, plants: 440, berries: 4 }),
-      marsh: Object.freeze({ trees: 106, plants: 424, berries: 7 }),
+      mangrove: Object.freeze({ trees: 118, plants: 980, berries: 4 }),
+      marsh: Object.freeze({ trees: 106, plants: 1040, berries: 7 }),
     }),
     dC = Object.freeze({ mangrove: [2.05, -3], marsh: [3.55, -2.25] }),
     ZM = Object.freeze({ wood: ["brackish-sedge", "marsh-fern", "sphagnum"], soil: ["cattail", "cotton-grass", "sphagnum", "marsh-fern"] }),
@@ -13958,25 +14104,25 @@ void main(){
     for (let p of i) {
       let C = function (V, x, E, b, B, q) {
           let y = ru(t, V, x, p);
-          if (!y || y.blend < 0.35 || y.waterDepth > (m ? 0.86 : 0.68) || y.pathDistance < 4.2) return !1;
+          if (!y || y.blend < 0.35 || y.waterDepth > (m ? 0.86 : 0.68) || y.pathDistance < 2.22) return !1;
           let I = y.waterDepth > 0.015,
             F = MV(0.46 * y.mud + 1.4 * y.waterDepth),
             R = su(V * 0.104 + x * 0.088 + su(x * 0.039) * 1.3) * md(x * 0.057 - V * 0.036);
           if (E > oC((y.blend - 0.35) / 0.48) * (0.6 + 0.36 * F) * (0.6 + 0.38 * R) && E > 0) return !1;
-          let U = m ? (I || y.mud > 0.58 ? (b < 0.48 + 0.2 * F ? 0 : b < 0.88 ? 1 : 2) : b < 0.25 ? 0 : b < 0.42 ? 1 : b < 0.73 ? 2 : 3) : 4,
+          let U = b<.48 ? (m?5:6) : b<.68 ? 7 : m ? (I || y.mud > 0.58 ? (b < 0.78 + 0.04 * F ? 0 : b < 0.88 ? 1 : 2) : b < 0.75 ? 0 : b < 0.83 ? 1 : b < 0.93 ? 2 : 3) : 4,
             L = (m ? 0.77 : 0.82) + B * (m ? 0.57 : 0.61),
             k = cC[U] * L,
             O = lC[U] * L;
           if (
-            y.pathDistance < 3.35 + k ||
-            au(V - w, x - T) < 8.6 + O ||
+            y.pathDistance < 1.55 + O ||
+            au(V - w, x - T) < 3.55 + O ||
             n(V, x, k, p.id) ||
-            l(V, x, k + 6, (Q) => er(Q, V, x) < Q0(m ? 3.9 : 4.7, (Q.radius + k) * (0.74 + 0.12 * (1 - F))) ** 2)
+            l(V, x, k + 6, (Q) => er(Q, V, x) < Q0(m ? 3.3 : 3.65, (Q.radius+k)*.60) ** 2)
           )
             return !1;
           let z = G0(2.1, O * 1.65);
           if (
-            [t(V + z, x), t(V - z, x), t(V, x + z), t(V, x - z)].some((Q) => Q?.id !== p.id || mC(Q.bed, y.bed) > 0.85 || Q.pathDistance < 3.2)
+            [t(V + z, x), t(V - z, x), t(V, x + z), t(V, x - z)].some((Q) => Q?.id !== p.id || mC(Q.bed, y.bed) > 0.85 || Q.pathDistance < 1.35)
           )
             return !1;
           let et = {
@@ -13999,20 +14145,21 @@ void main(){
           let q = B || ru(t, V, x, p);
           if (
             !q ||
-            q.pathDistance < 1.46 ||
+            q.pathDistance < 1.05 ||
             n(V, x, 0.27, p.id) ||
             au(V - w, x - T) < 1.9 ||
             l(V, x, 1.1, (R) => er(R, V, x) < ((R.collar ?? 0.23) + 0.23) ** 2) ||
-            q.waterDepth > 0.52 ||
-            q.bed < -0.85
+            q.waterDepth > 1.06 ||
+            q.bed < -1.05
           )
             return !1;
           let y;
           if (q.waterDepth > 0.065)
-            if (!m && E < 0.24 && q.waterDepth > 0.105) y = "water-lily";
-            else if (q.waterDepth < 0.27 && E > 0.56) y = m ? "brackish-sedge" : "cattail";
+            if (E < (m?.17:.48) && q.waterDepth > 0.105) y = "water-lily";
+            else if(m&&E<.5&&q.waterDepth<.31)y="knees";
+            else if (q.waterDepth < 0.33 && E > 0.52) y = m ? "brackish-sedge" : "cattail";
             else return !1;
-          else m ? (y = ZM.wood[G0(2, fs(E * 3))]) : (y = ZM.soil[G0(3, fs(E * 4))]);
+          else if(E<.15)y="ghost-caps";else if(E<.36)y=m?"sun-cup":"fen-iris";else if(E<.49&&m)y="knees";else m ? (y = ZM.wood[G0(2, fs((E-.49)*5.85))]) : (y = ZM.soil[G0(3, fs((E-.36)*6.24))]);
           let I = (y === "sphagnum" ? 0.88 : 0.73) + v() * 0.59,
             F = {
               x: V,
@@ -14035,6 +14182,12 @@ void main(){
         M = [s.length, r.length],
         S = o.length,
         [w, T] = p.entry;
+      for(const side of [-1,1]){
+        for(const offset of [4.6,5.3,4,6.1]){
+          const [px,pz]=gd(p.path,0,.49,side*offset);
+          if(C(px,pz,0,side===1?.37:.56,.39,side*1.35))break;
+        }
+      }
       for (let V of [-1, 1])
         for (let x of [0.18, 0.27, 0.39]) {
           let [E, b] = gd(p.path, 0, x, V * (8.92 + x * 0.8)),
@@ -14056,10 +14209,10 @@ void main(){
       for (let V = 0; V < p.path.length - 1; V++)
         for (let x of [-1, 1])
           for (let E = 0; E < 11; E++) {
-            let [b, B] = gd(p.path, V, 0.08 + 0.87 * v(), x * (1.6 + 3.75 * v()));
+            let [b, B] = gd(p.path, V, 0.08 + 0.87 * v(), x * (1.15 + 2.9 * v()));
             D(b, B, v(), io * v());
           }
-      for (let V = 0; V < 176; V++) {
+      for (let V = 0; V < 345; V++) {
         let x = v() * io,
           E = Vd(v()),
           b = p.x + p.rx * E * md(x),
@@ -14088,7 +14241,7 @@ void main(){
               au(b - w, B - T) < 4.4 ||
               n(b, B, 0.4, p.id) ||
               l(b, B, 0.95, (I) => er(I, b, B) < ((I.collar ?? 0) + 0.33) ** 2) ||
-              o.some((I) => er(I, b, B) < 7.1 ** 2)
+              o.some((I) => er(I, b, B) < 5.4 ** 2)
             )
               continue;
             let y = o.filter((I) => I.zone === p.id).length + 1;
@@ -14140,6 +14293,10 @@ void main(){
   }
   function gC(i, t = 0) {
     let e = ou[i];
+    if(i>=5){
+      const tree=new re(bogGeometry(e.spec.id,t),new ke({vertexColors:true,side:De,flatShading:true}));
+      tree.name=e.spec.id;return tree;
+    }
     return jM(be, e.create(be, { seed: 1, lod: t }), { id: e.spec.id, lod: t });
   }
   function VC(i) {
@@ -14265,8 +14422,13 @@ void main(){
     }
     function U(st) {
       if (T.has(st)) return T.get(st);
-      let K = O0(be, st),
+      let K = sC.includes(st)?O0(be,st):bogGeometry(st),
         [P] = y([[K, S]], o.plants.filter((tt) => tt.kind === st).length, "Swamp plant " + st);
+      if(st==="ghost-caps"){
+        P.material=S.clone();
+        P.material.emissive.setHex(0x0b4431);
+        P.material.onBeforeCompile=S.onBeforeCompile;
+      }
       return (T.set(st, P), P);
     }
     function L() {
@@ -14339,7 +14501,7 @@ void main(){
       st,
       K = 0,
       P = 0,
-      { local: tt = !1, zone: Y = null, active: it = !0, viewportHeight: rt = 720, reducedMotion: at = !1, anchor: ot = null } = {},
+      { local: tt = !1, zone: Y = null, active: it = !0, viewportHeight: rt = 720, reducedMotion: at = !1, anchor: ot = null, danger = null } = {},
     ) {
       if (!st || !it) return mt();
       let At = st.position;
@@ -14367,7 +14529,34 @@ void main(){
         let Ot = er(Bt, At.x, At.z),
           Ut = At.y - Bt.y,
           Nt = Vd(Ot + Ut * Ut);
-        if (Nt > 365 || !W(Bt, st, 3.5)) continue;
+        if (Nt > 245 || !W(Bt, st, 1.1)) continue;
+        // Keep crowns between the top camera and the walker out of the aiming lane.
+        if(tt && danger && !pt){
+          const dx=At.x-danger.x,dz=At.z-danger.z;
+          const f=Math.max(.0,Math.min(1,((Bt.x-danger.x)*dx+(Bt.z-danger.z)*dz)/(dx*dx+dz*dz+.01)));
+          if(f>0 && er(Bt,danger.x+dx*f,danger.z+dz*f)<1.9**2)continue;
+        }
+        if(tt && !pt && ot && Math.hypot(At.x-ot.x,At.z-ot.z)<18){
+          const dx=At.x-ot.x,dz=At.z-ot.z;
+          const frac=Math.max(0,Math.min(1,((Bt.x-ot.x)*dx+(Bt.z-ot.z)*dz)/(dx*dx+dz*dz+.001)));
+          const rel=ot.y+1+frac*(At.y-ot.y-1)-Bt.y;
+          const safety=rel>Bt.height*.41?Bt.radius:Bt.kind===5||Bt.kind===0?1.95:1.26;
+          if(frac>.025 && er(Bt,ot.x+dx*frac,ot.z+dz*frac)<safety*safety && rel<Bt.height+1)continue;
+        }
+        if(pt && ot){
+          // Follow the view ray at several canopy heights, including the
+          // warning ring. Orthographic rays are parallel across the field.
+          let masked=false;
+          const eye=st.matrixWorld.elements,dy=Math.max(.08,eye[9]);
+          for(const point of danger?[ot,danger]:[ot]){
+            for(const level of [.24,.54,.79,1]){
+              const q=(Bt.y+Bt.height*level-point.y)/dy;
+              const radius=(level===.24?1.38:Bt.radius*.92+.76)+(point===danger?1.6:0);
+              if(q>-.45 && er(Bt,point.x+eye[8]*q,point.z+eye[10]*q)<radius*radius){masked=true;break}
+            }
+          }
+          if(masked)continue;
+        }
         let Kt = et[Bt.id],
           jt = pt ? Vd(er(Bt, Vt.x, Vt.z)) : Nt,
           qt = pt ? jt < (Kt === 0 ? 16 : 13) : jt < (Kt === 0 ? 32 : 26),
@@ -14394,16 +14583,16 @@ void main(){
           (Ut === 1 ? (xt++, b.middle++) : b.far++, (et[Et.id] = Ut));
         }
       }
-      let bt = tt ? 44 : 24;
+      let bt = tt ? 38 : 24;
       for (let Et of o.plants) {
-        if (!H(Et) || er(Et, At.x, At.z) > bt * bt || Math.abs(At.y - Et.y) > bt * 0.83 || !W(Et, st, 1.1)) continue;
+        if ((danger && er(Et,danger.x,danger.z)<.88) || (tt && !pt && er(Et,At.x,At.z)<1.25) || !H(Et) || er(Et,Vt.x,Vt.z) > (pt?19:bt)**2 || (!pt && Math.abs(At.y - Et.y) > bt * 0.83) || !W(Et, st, 1.1)) continue;
         let Bt = U(Et.kind);
         (q(Bt, Bt.count++, Et), (Bt.visible = !0), b.plants++);
       }
       if (tt) {
         L();
         for (let [Et, Bt] of C)
-          ((Bt.bundle.visible = H(Bt.row) && er(Bt.row, At.x, At.z) < 39 ** 2 && W(Bt.row, st, 1)),
+          ((Bt.bundle.visible = H(Bt.row) && er(Bt.row,Vt.x,Vt.z) < 39 ** 2 && W(Bt.row, st, 1)),
             (Bt.berry.visible = !k.has(Et)),
             Bt.bundle.visible && Bt.berry.visible && b.berries++);
       } else for (let Et of C.values()) Et.bundle.visible = !1;
@@ -14421,37 +14610,13 @@ void main(){
     tv = (i) => ro(0, so(1, i)),
     ev = (i) => ((i = tv(i)), i * i * (3 - 2 * i)),
     cu = (i, t, e) => i + (t - i) * e,
-    nr = Object.freeze({ grid: 4, shoreBias: 0.013, mirrorSize: 64, wakeSlots: 8, wakeLife: 1.55, reach: 430, ceiling: 440 });
+    nr = Object.freeze({ grid: Ue, shoreBias: 0.005, mirrorSize: 64, wakeSlots: 8, wakeLife: 1.55, reach: 430, ceiling: 440 });
   var yC = new Ht(),
     nv = {
-      mangrove: {
-        fog: 7376772,
-        sky: 9218449,
-        hemi: 11785923,
-        ground: 6512966,
-        sun: 16766618,
-        ambient: 1.73,
-        key: 2.08,
-        density: 0.0113,
-        shallow: 8228440,
-        deep: 3231561,
-        glint: 11318162,
-        reflection: 3364428,
-      },
-      marsh: {
-        fog: 9017001,
-        sky: 10595770,
-        hemi: 12768997,
-        ground: 7954790,
-        sun: 16768173,
-        ambient: 1.75,
-        key: 1.95,
-        density: 0.0091,
-        shallow: 8616551,
-        deep: 4216681,
-        glint: 11056573,
-        reflection: 4736863,
-      },
+      mangrove:{fog:0x42777c,sky:0x50777b,hemi:0x99d5df,ground:0x886363,sun:0xffc688,
+       ambient:1.58,key:1.98,density:.030,shallow:0x36726a,deep:0x0d3344,glint:0x8febbb,reflection:0x112f39},
+      marsh:{fog:0x66587c,sky:0x715d85,hemi:0xa8bef7,ground:0x82556a,sun:0xffb873,
+       ambient:1.49,key:1.79,density:.034,shallow:0x42565a,deep:0x201e3b,glint:0x84a8ad,reflection:0x281e37},
     },
     bV = (i) => [i.x - i.rx, i.z - i.rz, i.x + i.rx, i.z + i.rz],
     iv = (i, t, e) => wV((t - i.x) / i.rx, (e - i.z) / i.rz);
@@ -14599,6 +14764,10 @@ void main(){
   float ink=smoothstep(.38,.84,crease)*(.24+.76*grazing);
   float silt=smoothstep(.04,1.05,swampD);
   vec3 c=mix(swampShallow,swampDeep,silt);
+  float caustic=sin(p.x*4.+fold*2.+swampClock*.6)*sin(p.y*6.+flow*1.6);
+  float rims=(1.-smoothstep(.02,.17,swampD))*(.5+.5*caustic);
+  float flotsam=smoothstep(.82,.98,sin(p.x*15.+flow)*cos(p.y*16.+fold));
+  c+=fine*(.08*rims+.035*caustic*crease+vec3(.12,.19,.04)*flotsam*(1.-silt));
   c=mix(c,swampGlint, (.07+.12*grazing)*ink*fine);
   if(swampMirrorReady>.5){
    vec2 drift=-eye.xz*(2.1+grazing*5.3)+vec2(flow,fold)*(.32+.26*grazing);
@@ -14723,7 +14892,7 @@ void main(){
       let I = h,
         F = A;
       (xd(i.fog.color, I.fog, q.fog, F),
-        (i.fog.density = cu(I.density, q.density * (x?.isOrthographicCamera ? 0.73 : E ? 0.82 : 1), F)),
+        (i.fog.density = cu(I.density, q.density * (x?.isOrthographicCamera ? 0.49 : E ? 0.82 : 1), F)),
         I.bg && i.background?.isColor && xd(i.background, I.bg, q.sky, F),
         xd(t.color, I.hemi, q.hemi, F),
         xd(t.groundColor, I.ground, q.ground, F),
@@ -15621,7 +15790,7 @@ void main(){
     let D = T ? 0 : Math.min(0.168, f * (0.122 + 0.057 * M + 0.155 * v + (d === "deep" ? 0.017 * v : 0))),
       V = (1 - Ts(0.012, 0.17, c)) * Ts(0.016, 0.205, f),
       x = Number.isFinite(i.pathDistance) ? i.pathDistance : 0,
-      E = d === "deep" && i.soft !== !1 && f >= 0.36 && c >= 0.03 && c <= 0.45 && x >= 5,
+      E = d === "deep" && i.soft !== !1 && f >= .30 && c <= .56 && x >= 2.65,
       b = w ? ao(0.24 + 0.54 * S + 0.27 * v) * Ts(0.025, 0.17, c) : v * 0.46,
       B = E ? Ts(0.34, 0.56, f) * Ts(0.03, 0.11, c) * (1 - Ts(0.33, 0.45, c)) : 0;
     return (
@@ -16005,21 +16174,21 @@ diffuseColor.a*=wetlandAlpha;`,
         pace: 0.71,
         hop: [0.53, 1.3],
         age: 6.4,
-        size: [0.84, 1.06],
+        size: [1.32,1.56],
         count: 10,
         inks: [6837830, 9598288, 4798004, 12561010, 15581300, 2310458, 4084800],
         tint: [16770753, 13879940, 12512740, 16766373],
-        glow: 11393133,
+        glow: 0xb9ff47,
       },
       marsh: {
         pace: 1.04,
         hop: [0.42, 1.07],
         age: 8.1,
-        size: [0.94, 1.23],
+        size: [1.38,1.68],
         count: 11,
         inks: [5661496, 8492624, 3883329, 12303233, 14529126, 3759433, 6845251],
         tint: [13825455, 14936759, 11979972, 15914902],
-        glow: 14273147,
+        glow: 0xffbb39,
       },
     };
   function tm(i) {
@@ -16116,8 +16285,8 @@ diffuseColor.a*=wetlandAlpha;`,
   function KC(i, t, e) {
     let n = [],
       s = [],
-      r = FV(6, i.length),
-      o = t === "mangrove" ? 6 : 5;
+      r = FV(12, i.length),
+      o = t === "mangrove" ? 9 : 11;
     for (let u = 0; u < r; u++) {
       let h = i[Math.floor((u * i.length) / r)];
       for (let f = 0; f < o; f++) {
@@ -16140,16 +16309,16 @@ diffuseColor.a*=wetlandAlpha;`,
   vec3 p=position+uMotion*vec3(sin(uTime*.71+aPhase)*.22,sin(uTime*.63+aPhase*1.71)*.14,cos(uTime*.55+aPhase)*.18);
   vec4 mv=modelViewMatrix*vec4(p,1.0);
   float phase=sin(uTime*(.53+.23*sin(aPhase))+aPhase);
-  float distanceFade=1.0-smoothstep(29.0,41.0,-mv.z);
+  float distanceFade=1.0-smoothstep(30.,54.,-mv.z);
   vPulse=(.38+.58*smoothstep(-.4,.69,mix(.29,phase,uMotion)))*distanceFade;
-  gl_PointSize=3.0+3.0*vPulse;gl_Position=projectionMatrix*mv;
+  gl_PointSize=5.0+11.0*vPulse;gl_Position=projectionMatrix*mv;
  }`,
         fragmentShader: `uniform vec3 uTint;
  varying float vPulse;
  void main(){
   float r=length(gl_PointCoord-.5)*2.0;
   if(r>1.0||vPulse<.001)discard;
-  float core=1.0-smoothstep(.15,.43,r),halo=(1.0-smoothstep(.21,1.0,r))*.29;
+  float core=1.0-smoothstep(.075,.24,r),halo=(1.0-smoothstep(.08,1.0,r))*.37;
   gl_FragColor=vec4(mix(uTint,vec3(1.0,.95,.66),core*.83),vPulse*(core+halo));
  }`,
       }),
@@ -16210,7 +16379,7 @@ diffuseColor.a*=wetlandAlpha;`,
             );
           })
         : [],
-      p = KC(u, t, c);
+      p = KC(u, t, c);p.renderOrder=4;
     ((p.name = "goat-swamp-fireflies"), l.add(p));
     let g = 0,
       m = !1;
@@ -16232,7 +16401,7 @@ diffuseColor.a*=wetlandAlpha;`,
           U = 0;
         if (
           (q.hop ||
-            ((I = !!C && pv(C.y - q.y) < 1.9 && co(C.x - q.x, C.z - q.z) < 1.55),
+            ((I = !!C && pv(C.y - q.y) < 1.9 && co(C.x - q.x, C.z - q.z) < 2.15),
             (I && q.fleeDelay <= 0) || q.rest <= 0
               ? ((q.hop = YC(q, u, s, C, I, c, a)),
                 q.hop ? Object.assign(q.hop, { x0: q.x, y0: q.y, z0: q.z }) : ((q.rest = 0.6 + c() * 0.42), (q.fleeDelay = 0.35)))
@@ -16311,9 +16480,9 @@ diffuseColor.a*=wetlandAlpha;`,
   }
   function ZC() {
     return qv([
-      gi(new qn(0.83, 0.96, 1.22, 8, 1), 5587006),
+      gi(new qn(.83,.96,1.22,8,1),0x511f42),
       gi(bd(0.87, 0.111, 10), 8741971, 0, 0.33),
-      gi(bd(0.82, 0.043, 10), 11897447, 0, 0.39),
+      gi(bd(.88,.071,10),0xff793e, 0, 0.39),
       gi(bd(0.92, 0.058, 8), 6504510, 0, -0.24),
       gi(wr(0.19, 0.16, 0.13), 9992037, 0, 0.17, 0.89),
       gi(wr(0.12, 0.12, 0.13), 13214838, 0.4, 0.16, 0.83),
@@ -16322,11 +16491,11 @@ diffuseColor.a*=wetlandAlpha;`,
   }
   function XC() {
     let i = [
-      gi(wr(0.42, 0.51, 0.38), 6903121),
-      gi(wr(0.32, 0.23, 0.36), 10188638, 0, 0.3),
+      gi(wr(.46,.51,.42),0x9a224a),
+      gi(wr(.39,.25,.40),0xb84639, 0, 0.3),
       gi(bd(0.235, 0.105, 10), 13279604, 0, 0.49),
       gi(wr(0.21, 0.036, 0.21), 3419449, 0, 0.485),
-      gi(bd(0.15, 0.024, 8), 8801114, 0, 0.527),
+      gi(bd(.15,.024,8),0x311831, 0, 0.527),
     ];
     for (let t of [-1, 1])
       i.push(
@@ -16335,6 +16504,11 @@ diffuseColor.a*=wetlandAlpha;`,
         gi(wr(0.034, 0.061, 0.045), 2239278, 0.281 * t, 0.24, 0.36),
         gi(wr(0.121, 0.15, 0.08), 11173992, 0.356 * t, 0.11, -0.06),
       );
+    for(let k=0;k<12;k++){
+      const a=k*Math.PI/6;
+      i.push(gi(new qn(.006,.045,k%2?.105:.167,5).rotateX(-.42).rotateY(a),0xffecb2,.216*Math.sin(a),.58,.216*Math.cos(a)));
+      if(k%2===0)i.push(gi(new qn(.01,.079,.32,5).rotateX(.9).rotateY(a),0xf57b2f,.41*Math.sin(a),.23,.41*Math.cos(a)));
+    }
     return qv(i);
   }
   function $C(i) {
@@ -16346,7 +16520,7 @@ diffuseColor.a*=wetlandAlpha;`,
       (e.frustumCulled = n.frustumCulled = !1),
       e.instanceMatrix.setUsage(Je));
     let s = new Le(new $i(1, 0), new ke({ color: 12363381 }), NV),
-      r = new Le(new ts(0.87, 1, 18).rotateX(-Au / 2), new Re({ color: 12032877, transparent: !0, opacity: 0.38, depthWrite: !1, side: De }), 3);
+      r = new Le(new ts(0.87, 1, 18).rotateX(-Au / 2), new Re({ color: 0xff9745, transparent: !0, opacity: 0.79, depthWrite: !1, side: De }), 3);
     ((s.name = "swamp-worm-mud-bubbles"), (r.name = "swamp-worm-visible-warning"));
     for (let o of [s, r]) ((o.frustumCulled = !1), o.instanceMatrix.setUsage(Je));
     return (i.add(e, n, s, r), { body: e, head: n, bubbles: s, wake: r, skin: t });
@@ -16355,6 +16529,52 @@ diffuseColor.a*=wetlandAlpha;`,
     let n = i(t, e);
     return n && Number.isFinite(n.y) && !n.safe && (n.deep === !0 || (n.deep !== !1 && Number.isFinite(n.depth) && n.depth >= 0.27)) ? n : null;
   };
+  // Divide each wetland into burrows along the winding channel. Only the
+  // nearest living resident responds to footsteps. Retreat keeps its wounds.
+  function burrows(parent,zone,options){
+    const root=new ge(), nests=[],count=zone.id==="marsh"?4:3;
+    parent.add(root);
+    for(let i=0;i<count;i++){
+      const segment=Math.round((i+.5)*(zone.channel.length-1)/count);
+      const [x,z]=zone.channel[segment];
+      const worm=yv(root,{...options,seed:options.seed+491*i});
+      nests.push({x,z,worm});
+    }
+    let current=null,delay=1.1;
+    const living=()=>nests.filter(n=>n.worm.health>0);
+    function stop(){
+      if(current)current.update(0,{active:false});
+      current=null;delay=1.1;
+    }
+    function update(dt,ctx){
+      if(!ctx.active||ctx.peace){stop();return}
+      if(ctx.paused||!ctx.player)return;
+      if(current){
+        current.update(dt,ctx);
+        if(current.state==="idle"){current=null;delay=4.3}
+        return;
+      }
+      const p=ctx.player, ground=options.surfaceAt(p.x,p.z);
+      if(!ground || p.y-ground.y>.45){delay=Math.max(.87,delay);return}
+      delay-=Math.min(.1,dt)*(.65+.7*ground.depth);
+      if(delay>0)return;
+      let best=22;
+      for(const row of living()){
+        const dist=Math.hypot(p.x-row.x,p.z-row.z);
+        if(dist<best){best=dist;current=row.worm}
+      }
+      if(!current){delay=.64;return}
+      current.update(dt,ctx);
+      if(current.state==="idle"){current=null;delay=.6}
+    }
+    return {root,update,hitTargets:()=>current?.hitTargets()??[],
+      reset(){stop();for(const n of nests)n.worm.revive()},
+      get state(){return current?.state??"idle"},get at(){return current?.at},
+      get health(){return current?.health??0},
+      get remaining(){return living().length}
+    };
+  }
+
   function yv(i, { seed: t = 96013, surfaceAt: e = () => null, onGrab: n = () => !1, reducedMotion: s = () => !1, onCue: r = () => {} } = {}) {
     let o = tm(t),
       a = new ge();
@@ -16368,12 +16588,13 @@ diffuseColor.a*=wetlandAlpha;`,
       v = new Z(),
       M = new Ro(d, g, p);
     M.arcLengthDivisions = 24;
-    let S = { p, radius: 0.52, applyDamage: Q },
+    const wormInk=new Ht(0x410d11);
+    let S = { p, radius: 0.63, applyDamage: Q },
       w = [S],
       T = "idle",
       C = 0,
       D = 0,
-      V = 35 + o() * 35,
+      V = 0,
       x = 3,
       E = !1,
       b = !1,
@@ -16389,7 +16610,7 @@ diffuseColor.a*=wetlandAlpha;`,
       ((T = st), (D = K), (C = 0), (a.visible = st !== "idle"));
     }
     function O() {
-      ((V = 35 + o() * 35), k("idle", 0), (E = !1));
+      ((V = 0), k("idle", 0), (E = !1));
     }
     function z(st) {
       let K = o() * kV,
@@ -16415,16 +16636,16 @@ diffuseColor.a*=wetlandAlpha;`,
         V = 2.5;
         return;
       }
-      ((B = P.x), (q = P.z), (y = P.sample.y), (I = st.x), (F = st.z), (x = 3), (E = !1), k("warning", 1.22), r("stir", { x: B, y, z: q }));
+      ((B = P.x), (q = P.z), (y = P.sample.y), (I = st.x), (F = st.z), (E = !1), k("warning", 1.48), r("stir", { x: B, y, z: q }));
     }
     function W() {
-      ((R = p.x), (L = p.y), (U = p.z), k("retreat", 0.96));
+      ((R=p.x),(L=p.y),(U=p.z),k("retreat",x?.96:.44));
     }
     function et() {
-      return (T === "rise" || T === "lunge") && p.y > y + 0.23 ? w : [];
+      return (T === "rise" || T === "lunge") && p.y > y + 0.10 ? w : [];
     }
     function Q(st = 1) {
-      return !et().length || !Number.isFinite(st) || st <= 0 ? !1 : ((x = pu(0, x - st)), x === 0 && W(), !0);
+      return !et().length || !Number.isFinite(st) || st <= 0 ? !1 : ((x = pu(0, x - st)), f.emissive.setHex(0xa32a15), x === 0 && W(), !0);
     }
     function j(st, K, P, tt, Y, it, rt, at, ot = 0) {
       (A.position.set(P, tt, Y), A.rotation.set(0, ot, 0), A.scale.set(it, rt, at), A.updateMatrix(), st.setMatrixAt(K, A.matrix));
@@ -16462,9 +16683,9 @@ diffuseColor.a*=wetlandAlpha;`,
           (A.scale.set(H, pu(0.093, rt / c.count), H), A.updateMatrix(), c.setMatrixAt(ot, A.matrix));
         }
         ((c.instanceMatrix.needsUpdate = !0),
-          l.position.copy(p),
-          l.quaternion.setFromUnitVectors(Vv, M.getTangentAt(1, v)),
-          l.scale.setScalar(0.91));
+          l.layers.enable(1),l.position.copy(p),
+          l.quaternion.setFromUnitVectors(Vv,v.set(I-B,T==="rise"?1.43:-.38,F-q).normalize()),
+          l.scale.setScalar(1.13));
       } else p.set(B, y, q);
       for (let rt = 0; rt < NV; rt++) {
         let at = st ? (K * 0.91 + rt / NV) % 1 : 0.43 + rt * 0.013,
@@ -16475,9 +16696,11 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       for (let rt = 0; rt < 3; rt++) {
         let at = st ? (K * 0.98 + rt / 3) % 1 : 0.42 + rt * 0.18,
-          ot = 0.19 + 1.29 * at;
+          ot = 0.22 + 1.19 * at;
         T === "lunge" && rt > 0 ? h.setMatrixAt(rt, jC) : j(h, rt, B, y + 0.024 + rt * 0.004, q, ot, 1, ot * (0.86 + 0.04 * rt), rt * 0.31);
       }
+      h.material.depthTest=T!=="warning";
+      h.renderOrder=5;
       ((u.instanceMatrix.needsUpdate = !0), (h.instanceMatrix.needsUpdate = !0));
     }
     function mt(st, { active: K = !1, paused: P = !1, peace: tt = !1, player: Y } = {}) {
@@ -16487,7 +16710,7 @@ diffuseColor.a*=wetlandAlpha;`,
         return;
       }
       if (P) return;
-      let it = _V(0.1, pu(0, st || 0));
+      let it = _V(0.1, pu(0, st || 0)); f.emissive.lerp(wormInk,1-Math.exp(-it*11));
       !Y ||
         !Number.isFinite(Y.x) ||
         !Number.isFinite(Y.z) ||
@@ -16495,9 +16718,9 @@ diffuseColor.a*=wetlandAlpha;`,
           ? ((V -= it), V <= 0 && (em(e, Y.x, Y.z) ? z(Y) : (V = 1.6)))
           : ((C += it),
             T === "warning" && C >= D
-              ? (k("rise", 0.45), r("rise", { x: B, y, z: q }))
+              ? (k("rise", 1.07), r("rise", { x: B, y, z: q }))
               : T === "rise" && C >= D
-                ? k("lunge", 0.41)
+                ? k("lunge", .59)
                 : T === "lunge"
                   ? (dt(),
                     !E &&
@@ -16518,6 +16741,8 @@ diffuseColor.a*=wetlandAlpha;`,
     return {
       root: a,
       update: mt,
+      revive(){x=3;O()},
+      get health(){return x},get at(){return p},
       hitTargets: et,
       dispose: lt,
       get state() {
@@ -16534,6 +16759,48 @@ diffuseColor.a*=wetlandAlpha;`,
     iI = { rabbits: [], reset: mu, tick: mu, frighten: mu },
     sI = { impulse: mu },
     wv = 2 * Sd;
+  // Low-ground vapour in one transparent pass, clipped by trunks and banks.
+  function bogVapour(arena,zone,reduced){
+    const R=tm(zone.id==='marsh'?431:1361),points=[],uv=[],phase=[];
+    for(let j=0;j<52;j++){
+      const theta=R()*Math.PI*2,r=Math.sqrt(R())*.89;
+      const x=zone.x+Math.cos(theta)*r*zone.rx,z=zone.z+Math.sin(theta)*r*zone.rz;
+      const y=Math.max(zone.waterY,Mn(x,z))+.36+R()*.48;
+      const seed=R()*17;
+      for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
+        points.push(x,y,z);uv.push(a,b);phase.push(seed);
+      }
+    }
+    const geo=new se();
+    geo.setAttribute("position",new Wt(points,3));
+    geo.setAttribute("uv",new Wt(uv,2));
+    geo.setAttribute("seed",new Wt(phase,1));
+    const clock={value:0},mat=new en({
+      transparent:true,depthWrite:false,uniforms:{clock,ink:{value:new Ht(zone.id==='marsh'?0xc7afe2:0x9fe0c6)}},
+      vertexShader:`attribute float seed; uniform float clock; varying vec2 q; varying float f;
+        void main(){
+          vec3 center=position+vec3(1.33*sin(seed+clock*.18),.08*sin(seed+clock*.37),.68*cos(seed+clock*.23));
+          vec4 mv=viewMatrix*vec4(center,1.);
+          f=smoothstep(3.,10.,-mv.z)*(1.-smoothstep(27.,48.,-mv.z))*(.71+.28*sin(seed+clock*.42));
+          if(projectionMatrix[3][3]>.5)f*=.26;
+          mv.xy+=uv*vec2(4.7+sin(seed)*1.6,.65+.21*cos(seed));
+          q=uv;gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader:`uniform float clock;uniform vec3 ink;varying vec2 q;varying float f;
+        void main(){
+          float t=clock*.28;
+          vec2 b=q+vec2(.0,.13*sin(t+q.x*5.)+.07*sin(q.x*13.-t));
+          float d=max(0.,1.-dot(b,b));
+          gl_FragColor=vec4(ink,.195*f*d*d*(.78+.22*cos(b.y*9.+b.x*3.+t)));
+          #include <colorspace_fragment>
+        }`
+    });
+    const vapour=new re(geo,mat);
+    vapour.name="Fen mist";vapour.renderOrder=2;
+    arena.add(vapour);
+    return dt=>{if(!reduced())clock.value+=dt};
+  }
+
   function bv({ scene: i, sampleSwamp: t, vegetation: e, water: n, audio: s, ambient: r, renderLayer: o = 2, reducedMotion: a = () => !1 }) {
     let c = new Map(),
       l = new Qt(),
@@ -16549,6 +16816,7 @@ diffuseColor.a*=wetlandAlpha;`,
       V = new ge(),
       x = [...A.children];
     ((V.position.y = 0.79), (D.position.y = -0.79), A.add(V), V.add(D), D.add(...x));
+    let suction=0;
     let E = fv(i, t, { renderLayer: o, reducedMotion: a() }),
       b = {},
       B = {},
@@ -16604,19 +16872,25 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     function H(qt, Lt, G) {
       let ut = Ct(qt, Lt, G);
-      if (!ut || gc(Lt - qt.entry[0], G - qt.entry[1]) < 12 || e.blocked?.(Lt, G, 0.48, qt.id)) return null;
+      if (!ut || ut.blend<.55 || gc(Lt - qt.entry[0], G - qt.entry[1]) < 5.2 || e.blocked?.(Lt, G, 0.48, qt.id)) return null;
       let gt = uu(ut, !1);
-      return gt.deepMud ? { y: ut.waterY, depth: gt.mudDepth, deep: !0, safe: !1 } : null;
+      return gt.deepMud || (ut.pathDistance>2.42 && !gt.swimming && ut.mud>.52 && ut.hummock<.56) ? { y: Math.max(ut.bed,ut.waterY), depth: gt.mudDepth, deep: !0, safe: !1 } : null;
     }
     function N(qt, Lt, G) {
       let ut = Ct(qt, Lt, G);
-      return !ut || ut.blend < 0.47 || ut.waterDepth > 0.07 || ut.pathDistance < 2 || e.blocked?.(Lt, G, 0.2, qt.id)
+      return !ut || ut.blend < 0.47 || ut.waterDepth > 0.07 || ut.pathDistance < 1.38 || e.blocked?.(Lt, G, 0.2, qt.id)
         ? null
         : { y: ut.bed, kind: "dry" };
     }
     function pt(qt) {
       let Lt = [],
         G = e.anchors?.(qt.id) || [];
+      for(const idx of [0,2,4,1,3]){
+        for(const offset of [2.4,-2.5,3.2,-3.15,1.85,-1.9]){
+          const [x,z]=gd(qt.path,idx,.41,offset);
+          if(N(qt,x,z)&&Lt.every(m=>Math.hypot(x-m.x,z-m.z)>2.8)){Lt.push({x,z});break}
+        }
+      }
       for (let ut of G) {
         let { x: gt, z: X } = Array.isArray(ut) ? { x: ut[0], z: ut[1] } : ut;
         for (let _ = 0; _ < 4; _++) {
@@ -16653,7 +16927,7 @@ diffuseColor.a*=wetlandAlpha;`,
       let qt = u.zone,
         [Lt, G] = qt.entry,
         ut = Ct(qt, Lt, G);
-      (w.set(Lt, ut?.bed ?? 0.8, G),
+      (w.set(Lt, ut?.bed ?? 0.8, G), (suction=0),
         (A.rotation.y = Sd),
         (y = I = F = R = U = L = k = 0),
         (O = z = W = !1),
@@ -16682,15 +16956,16 @@ diffuseColor.a*=wetlandAlpha;`,
         zone: qt,
         arena: Lt,
         life: ut,
+        mist:bogVapour(Lt,qt,a),
         berries: e.cranberries.filter((ct) => ct.zone === qt.id),
         collected: new Set(),
         feedbackUntil: 0,
       };
-      ((gt.worm = yv(Lt, {
+      ((gt.worm = burrows(Lt,qt,{
         seed: G + 533,
         surfaceAt: (ct, ft) => H(qt, ct, ft),
         reducedMotion: a,
-        onCue: (ct, ft) => r.cue(qt.id, ft, ct),
+        onCue: (ct,ft)=>{r.cue(qt.id,ft,ct);n.wake(ft,j,ct==="rise"?1:.58)},
         onGrab: () => (u === gt && !Bt && !h && !k && I < 0.2 ? !!gt.battle.hurt() : !1),
       })),
         mt(gt.worm.root));
@@ -16724,15 +16999,13 @@ diffuseColor.a*=wetlandAlpha;`,
         revive: xt,
         status: (ct) =>
           ct
-            ? "\u041F\u0440\u043E\u0433\u0443\u043B\u043A\u0430"
-            : gt.worm.state === "warning"
-              ? "\u0413\u0440\u044F\u0437\u044C \u0431\u0443\u0440\u043B\u0438\u0442!"
-              : gt.worm.hitTargets().length
-                ? "\u0411\u043E\u043B\u043E\u0442\u043D\u044B\u0439 \u0447\u0435\u0440\u0432\u044C"
-                : qt.label,
+            ? "Прогулка"
+            : gt.worm.state==="warning" ? "Грязь бурлит!"
+            : gt.worm.hitTargets().length ? "Червь  " + "◆".repeat(gt.worm.health)
+            : "Черви "+gt.worm.remaining,
         targets: () => {
           q.length = 0;
-          for (let ct of gt.worm.hitTargets()) q.push({ worm: !0, hp: 3, p: ct.p, radius: ct.radius, centerOffset: 0, damage: ct.applyDamage });
+          for (let ct of gt.worm.hitTargets()) q.push({ worm: !0, hp:gt.worm.health, p: ct.p, radius: ct.radius, centerOffset: 0, damage: ct.applyDamage });
           return q;
         },
         audio: { play: (ct, ft, yt, Mt) => s.play(ct, ft, yt, Mt) },
@@ -16761,7 +17034,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (u.feedbackUntil = 0),
         Lt)
       ) {
-        (u.battle.reset(), u.collected.clear());
+        (u.battle.reset(),u.worm.reset(), u.collected.clear());
         for (let G of u.berries) e.setCranberryVisible(G.id, !0);
       }
       for (let [G, ut] of c) if (ut !== u) for (let gt of ut.grips) gt.visible = !1;
@@ -16828,6 +17101,11 @@ diffuseColor.a*=wetlandAlpha;`,
         ct = uu(Ct(J, w.x, w.z), z, b),
         ft = ut * sa(G) - gt * Tn(G),
         yt = gt * sa(G) + ut * Tn(G);
+      const pressure=ct.deepMud && !I && !z ? (X?.97:Math.hypot(ft,yt)>.01?.52:.83) : 0;
+      suction=CV(suction,pressure,pressure>suction?1.12:4.7,qt);
+      ct.speedScale*=1-.36*suction;
+      ct.driveRate*=1-.54*suction;
+      if(ct.material==="silt" && !ct.swimming)ct.stopRate*=.5;
       if (((L = mc(0, L - qt)), O && !L && !I && !z)) {
         let zt = gc(ft, yt);
         (zt > 0.02 ? C.set(ft / zt, 0, yt / zt) : C.set(Tn(A.rotation.y), 0, sa(A.rotation.y)),
@@ -16846,7 +17124,7 @@ diffuseColor.a*=wetlandAlpha;`,
       let St = uu(Ct(J, w.x, w.z), z, B),
         Dt = I,
         vt = W;
-      (_ && !I && !z && !Mt && (F = 6.9 * St.jumpScale),
+      (_ && !I && !z && !Mt && (F = 6.9 * St.jumpScale*(1-.18*suction),suction*=.15),
         (F -= qt * 18),
         (I = mc(0, I + qt * F)),
         I || (F = 0),
@@ -16855,7 +17133,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (z = W && St.swimming && I < 0.2),
         z && (U = k = 0),
         (R = uv(R, z || I ? 0 : St.sink, qt)),
-        (D.position.y = -0.79 - R));
+        (D.position.y = -0.79 - R - .16*suction));
       let It = gc(T.x, T.z),
         _t = Dt > 0 && !I;
       (W && !I && (W !== vt || (Lt >= et && It > 0.29)) && (n.wake(w, Lt, W !== vt ? 1.02 : 0.32 + It * 0.074), (et = Lt + 0.24)),
@@ -16887,6 +17165,7 @@ diffuseColor.a*=wetlandAlpha;`,
       let J = jt(G, qt, Lt);
       return (
         u.worm.update(Lt, { active: !G.photo, paused: !1, peace: h, player: w }),
+        u.mist(Lt),
         u.life.update(Lt, { active: !0, camera: J, player: G.photo ? null : w }),
         u.battle.refreshHUD(),
         J
@@ -16946,10 +17225,13 @@ diffuseColor.a*=wetlandAlpha;`,
       get audioAnchors() {
         return u?.audioAnchors ?? [];
       },
+      get threat(){return u?.worm.at},
       get mud() {
         return B.material;
       },
       get feedback() {
+        if(u && !h && u.worm.state==="warning")return "Уклоняйся или прыгай!";
+        if(suction>.69 && !z)return "Засасывает! Прыгай";
         return u && j < u.feedbackUntil ? "\u041A\u043B\u044E\u043A\u0432\u0430 \u0441\u043E\u0431\u0440\u0430\u043D\u0430" : "";
       },
     };
@@ -17612,7 +17894,7 @@ diffuseColor.a*=wetlandAlpha;`,
         V?.update(ht, Ce, te, {
           local: Gt,
           zone: Gt ? T.id : null,
-          anchor: Gt ? C.p : ht.position,
+          anchor: Gt ? C.p : ht.position, danger: Gt ? C.threat : null,
           active: ze,
           viewportHeight: innerHeight,
           reducedMotion: q(),
@@ -17838,7 +18120,7 @@ diffuseColor.a*=wetlandAlpha;`,
                 S(!1),
                 (v.dog.visible = !1),
                 v.leaveBattle(),
-                (Te("#southRegionTitle").textContent = "\u0411\u041E\u041B\u041E\u0422\u041E"),
+                (Te("#southRegionTitle").textContent=te.label),
                 (Te("#southCountIcon").textContent = "\u25CF"),
                 Te("#count").setAttribute("aria-label", "\u041A\u043B\u044E\u043A\u0432\u0430"),
                 g.getContext() && b.bind(g.getContext())),
@@ -18263,6 +18545,7 @@ diffuseColor.a*=wetlandAlpha;`,
                     : C.mud === "peat"
                       ? "\u041C\u044F\u0433\u043A\u0438\u0439 \u0442\u043E\u0440\u0444"
                       : "");
+          Ir.toggleAttribute("data-hazard",!!C.threat||C.mud==="deep");
           (Ir.textContent !== qu && (Ir.textContent = qu), (Ir.hidden = !qu));
         } else (v.update(xi.position, dt, te, !0, w.turn, xi.rotation.x, Ce, ze, hn, Q, w), z || v.stepBattle(te, dt, xi, Dd));
         ((Q = !1), (jt = !1));
