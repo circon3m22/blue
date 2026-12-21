@@ -259,7 +259,7 @@ export function beachWalk(scene,sun,renderer,audio,{combat=false}={}){
    sun.target.position.set(0,0,0);sun.position.set(-5,7,3)
   }
   coastClock.value=t;water.update(pos,t)
-  if(town)inside=town.update(pos,dt,t,p,yaw,Boolean(view)&&!village,walkCamera,{v,rolling:rollPose>0,active:walk&&!village&&!view?.photo,externalCrowns:!walk&&display?.externalCrowns})
+  if(town)inside=town.update(pos,dt,t,p,yaw,Boolean(view)&&!village,walkCamera,{v,rolling:rollPose>0,active:walk&&!village&&!view?.photo,externalCrowns:!walk&&display?.externalCrowns,flightCamera:!walk?display?.camera:null})
   if(!walk||village)fight?.setActive(false)
   return pitch
  }

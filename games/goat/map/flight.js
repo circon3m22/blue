@@ -23,7 +23,7 @@ const sun=new T.DirectionalLight(0xffefd7,2.1)
 sun.position.set(-5,7,3);scene.add(sun)
 const updateTerrain=terrain(scene);objects(scene)
 const ecosystem=createSouthBeachEcosystem(scene,updateTerrain),authoredCanopy=createAuthoredCanopy(scene)
-const flightDisplay={externalCrowns:true}
+const flightDisplay={externalCrowns:true,camera}
 const audio=createSouthBeachAudio(),listener={x:0,y:0,z:0,yaw:0,shoreZ:0,shoreSlope:0,across:0,inside:false}
 const beach=beachWalk(scene,sun,renderer,audio,{combat:true})
 const beachView=beachViews({ground,seabed}),lightBeach=beachLight(scene,hemi,sun)
@@ -55,6 +55,7 @@ const south=mountSouthBeachHud({
  },
  restart:()=>{clearWalkInputs();resetWalk()},
  view:switchBeachView,graphics:cycleBeachGraphics,photo:switchBeachPhoto,
+ zoom:value=>{if(walk&&!village&&beachView.setTopSpan(value))syncBeachZoom()},
  exit:()=>toggle(false),
  mute:()=>{muted=!muted;audio.setMuted(muted);if(!muted)audio.unlock();return muted}
 })
@@ -111,9 +112,10 @@ function clearWalkInputs(){
  releaseMapControls();south.resetInput();south.combat.stop();run=false;jumpRequest=firing=queued=false
  beginPinch=0;pinching=false;lastPhotoTap=null;beach.cancelMove()
 }
+function syncBeachZoom(){south.setZoomState(beachView.topSpan)}
 function showBeachView(){
  const {fixed,photo}=beachView
- south.setViewState({fixed,graphics,photo})
+ south.setViewState({fixed,graphics,photo});syncBeachZoom()
  document.body.dataset.beachView=photo?'photo':fixed?'top':'orbit'
  document.body.dataset.beachGraphics=String(graphics)
 }
@@ -194,7 +196,10 @@ function resize(){
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
  beachView.resize(innerWidth,innerHeight)
  if(overview)home(true)
- else if(walk&&south.paused)paintBeach(beach.refreshView(beachView,beachTime))
+ else if(walk){
+  clearWalkInputs()
+  if(south.paused)paintBeach(beach.refreshView(beachView,beachTime))
+ }
 }
 resize();window.addEventListener('resize',resize)
 function jump(i){
@@ -230,6 +235,9 @@ speed(2);$('#speed').onclick=()=>speed((mode+1)%3)
 const key=k=>Number(keys.has(k))
 onkeydown=e=>{
  if(e.target.tagName==='SELECT')return
+ // Arrows and Home/End edit the native range; they must never move Knopik
+ // or send a player up to the world overview while the slider has focus.
+ if(e.target.id==='southZoomRange'&&/^(?:Arrow|Home$|End$|Page)/.test(e.code))return
  if(walk&&e.code==='Escape'){
   if(!e.repeat){if(beachView.photo&&!south.paused)switchBeachPhoto();else south.togglePause()}
   return
@@ -305,7 +313,7 @@ canvas.addEventListener('touchmove',e=>{
  e.preventDefault()
  const d=separation(e.targetTouches)
  if(d<20||(!pinching&&abs(d-beginPinch)<14))return
- if(pinching)beachView.pinch(beginPinch,d)
+ if(pinching){beachView.pinch(beginPinch,d);syncBeachZoom()}
  beginPinch=d;pinching=true
 },{passive:false})
 function endPinch(e){if(e.targetTouches.length<2){beginPinch=0;pinching=false}}
@@ -326,7 +334,7 @@ onblur=()=>{if(walk)south.pause();else releaseMapControls()}
 canvas.onwheel=e=>{
  if(walk){
   e.preventDefault()
-  if(!south.paused&&e.shiftKey&&!e.ctrlKey)beachView.wheel(e.deltaY)
+  if(!south.paused&&e.shiftKey&&!e.ctrlKey){beachView.wheel(e.deltaY);syncBeachZoom()}
   else if(!e.shiftKey&&!e.ctrlKey)south.combat.selectorWheel(e.deltaY)
   return
  }
@@ -411,12 +419,12 @@ function frame(now){
   const speed=speeds[mode]*(key('ShiftLeft')||key('ShiftRight')?4:1)
   ;({yaw,pitch}=freeFlight.step(pos,dt,{yaw,pitch,x,y,z,speed,ground,ceiling}))
  }
- beach.update(pos,beachTime,dt,false,yaw,pitch,0,0,false,false,null,flightDisplay)
- updateAudio(dt)
  camera.rotation.set(pitch,-yaw,0,'YXZ')
  const reach=flightReachSettings(pos.x,pos.y,pos.z,overview)
  camera.near=max(.22,(pos.y-500)/30);camera.far=reach.far;camera.updateProjectionMatrix();camera.updateMatrixWorld()
  scene.fog.density=reach.fog
+ beach.update(pos,beachTime,dt,false,yaw,pitch,0,0,false,false,null,flightDisplay)
+ updateAudio(dt)
  $('#hud').textContent='↥ '+fmt(pos.y-ground(pos.x,pos.z))+'   ·   '+['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][T.MathUtils.euclideanModulo(Math.round(yaw*4/PI),8)]
  $("#aim").hidden=overview&&labels&&!marks.length
  if(labels&&!walk){

@@ -43,6 +43,11 @@ export function beachViews({ground,seabed}){
   flying=false;followY=p.y;roomZoom=0;yaw=village?Math.atan(.5):PI;tilt=.16;dist=6.6
  }
  function setSpan(v){spans[Number(portMode)]=clamp(v,7,profile().span);frameTop(top,visibleSpan(),aspect)}
+ function setTopSpan(v){
+  if(!fixed||flying||portMode||!Number.isFinite(v))return false
+  setSpan(v)
+  return true
+ }
  function clipPhoto(){
   const p=photo.position
   if(portMode){
@@ -124,8 +129,8 @@ export function beachViews({ground,seabed}){
   target.y+=limit*tan(max(-.08,tilt)-tilt)*(1-roomZoom)
   orbit.lookAt(target);orbit.updateMatrixWorld();return orbit
  }
- return {resize,fixedMode,reset,setPhoto,pan,wheel,pinch,movePhoto,frame,
+ return {resize,fixedMode,reset,setPhoto,pan,wheel,pinch,setTopSpan,movePhoto,frame,
   get camera(){return current()},get fixed(){return fixed},get photo(){return flying},
   get turn(){return -(flying?photoYaw:fixed?heading:yaw)},
-  get width(){return span()},get distance(){return dist}}
+  get width(){return span()},get topSpan(){return {value:span(),min:7,max:profile().span}},get distance(){return dist}}
 }

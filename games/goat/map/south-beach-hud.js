@@ -7,6 +7,9 @@ export function mountSouthBeachHud(actions){
  const $=id=>root.querySelector('#'+id)
  const header=root.querySelector('header'),touch=$('southTouch'),keys=$('southKeys').firstElementChild
  const menu=$('southMenu'),pad=$('southPad'),stick=$('southPadStick')
+ const zoom=$('southZoom'),zoomToggle=$('southZoomToggle'),zoomDrawer=$('southZoomDrawer')
+ const zoomRange=$('southZoomRange'),zoomValue=$('southZoomValue')
+ const zoomNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2})
  const view=$('southView'),camera=$('southCam'),graphics=$('southGraphics')
  const audio=$('southAudio'),run=$('southRun'),jump=$('southJump'),state=$('southState')
  const peaceButton=$('southPeace'),helpText=$('southSettingsHelp'),battleHud=$('southBattleHud')
@@ -15,7 +18,8 @@ export function mountSouthBeachHud(actions){
  const modes=['3D','Пиксели','Крупные пиксели']
  const walkingKeys='WASD · Shift бег · Пробел прыжок · C камера · F фото · P графика'
  const combatKeys='WASD · Shift бег · Пробел прыжок · Q кувырок · ЛКМ атака · 1–4 оружие · G граната · R магазин · C камера'
- const zoomHelp='Для масштаба зажми Shift и крути колесо. На телефоне разведи два пальца.'
+ const zoomHelp='Для масштаба зажми Shift и крути колесо. На телефоне сведи или разведи два пальца.'
+ const combatZoomHelp='В виде сверху отдаление настраивается ползунком, Shift + колесом или двумя пальцами.'
  const combatHelp='Солнца лечат. Оружие выбирай колесом мыши или веди палец от кнопки оружия. '
  hud()
  const combat=mountSouthBeachCombatInput({root,actions,enabled:()=>active&&combatZone&&!paused&&!photoMode})
@@ -52,10 +56,8 @@ export function mountSouthBeachHud(actions){
  }
  function steer(e){
   const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2
-  // The original 35 px stick travel is in layout pixels. Convert from the
-  // visually scaled footer so short mobile landscape has the same response.
-  const scale=r.width/pad.offsetWidth||1,k=Math.max(35*scale,Math.hypot(x,z)),dx=x/k,dz=z/k
-  stick.style.transform='translate('+35*dx+'px,'+35*dz+'px)'
+  const travel=r.width*35/108,k=Math.max(travel,Math.hypot(x,z)),dx=x/k,dz=z/k
+  stick.style.transform='translate('+travel*dx+'px,'+travel*dz+'px)'
   actions.move(dx,dz)
  }
  const releasePad=drag(pad,steer,steer,()=>{stick.style.transform='';actions.move(0,0)})
@@ -71,6 +73,25 @@ export function mountSouthBeachHud(actions){
   const help=(combatZone?combatKeys:walkingKeys)+(fixedView?'':combatZone?' · ПКМ обзор':' · Мышь обзор')
   if(keys.textContent!==help)keys.textContent=help
  }
+ function zoomAvailable(){return active&&combatZone&&fixedView&&!photoMode&&!paused&&Boolean(actions.zoom)}
+ function toggleZoom(open){
+  zoomDrawer.hidden=!open
+  zoomToggle.classList.toggle('on',open)
+  zoomToggle.setAttribute('aria-expanded',String(open))
+ }
+ function syncZoomVisibility(){
+  zoom.hidden=!zoomAvailable()
+  if(zoom.hidden&&!zoomDrawer.hidden)toggleZoom(false)
+ }
+ function setZoomState({value,min,max}){
+  zoomRange.min=String(min);zoomRange.max=String(max)
+  const v=value.toFixed(2),label=zoomNumber.format(Number(v))+' м'
+  if(zoomRange.value!==v)zoomRange.value=v
+  if(zoomValue.textContent!==label)zoomValue.textContent=label
+  zoomRange.setAttribute('aria-valuetext',label)
+ }
+ zoomToggle.onclick=()=>{if(zoomAvailable()&&!combat.wheelOpen)toggleZoom(zoomDrawer.hidden)}
+ zoomRange.oninput=()=>{if(zoomAvailable()&&!combat.wheelOpen)actions.zoom(Number(zoomRange.value))}
  function setViewState({fixed,graphics:mode,photo=photoMode}={}){
   if(typeof fixed==='boolean'){
    view.classList.toggle('on',fixed&&!photo)
@@ -87,6 +108,7 @@ export function mountSouthBeachHud(actions){
    root.classList.toggle('photo',photo)
    camera.setAttribute('aria-pressed',String(photo))
   }
+  syncZoomVisibility()
  }
  setViewState({fixed:true,graphics:1})
  camera.setAttribute('aria-pressed','false')
@@ -94,7 +116,8 @@ export function mountSouthBeachHud(actions){
   if(!active||paused===on)return
   paused=on
   resetInput()
-  header.inert=touch.inert=battleHud.inert=on
+  header.inert=touch.inert=battleHud.inert=zoom.inert=on
+  syncZoomVisibility()
   menu.hidden=!on
   actions.pause(on)
   if(focus)(on?$('southResume'):document.querySelector('canvas')).focus({preventScroll:true})
@@ -103,14 +126,15 @@ export function mountSouthBeachHud(actions){
   if(active===value)return
   if(!value){showPause(false,false);setViewState({photo:false});setCombatActive(false)}
   resetInput()
-  active=value;root.hidden=!value
+  active=value;root.hidden=!value;syncZoomVisibility()
  }
  function setCombatActive(on){
   on=Boolean(on)
   if(combatZone===on)return
   combat.stop();combatZone=on
   root.classList.toggle('combat',on)
-  helpText.textContent=(on?combatHelp:'')+zoomHelp
+  helpText.textContent=on?combatHelp+combatZoomHelp:zoomHelp
+  syncZoomVisibility()
   showKeys()
   if(on){combat.sync();combat.setBusy()}
  }
@@ -146,5 +170,5 @@ export function mountSouthBeachHud(actions){
   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
  }
- return {setActive,setCombatActive,combat,update,setViewState,togglePause:()=>showPause(!paused),pause:()=>showPause(true),resetInput,setMuted,get paused(){return paused},get peaceful(){return peaceful}}
+ return {setActive,setCombatActive,combat,update,setViewState,setZoomState,togglePause:()=>showPause(!paused),pause:()=>showPause(true),resetInput,setMuted,get paused(){return paused},get peaceful(){return peaceful}}
 }

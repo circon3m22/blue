@@ -4,16 +4,18 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {cottages} from '../cottages.js'
 import {crab} from '../crabs.js'
 import {shore} from './shore.js'
-import {ground,seabed} from './terrain.js'
+import {ground,seabed,sampleSouthBeachGrowth} from './terrain.js'
 import {southBeachArt} from './south-beach-art.js'
 import {southBeachStones} from './south-beach-stones.js'
 import {createSouthBeachPropPhysics} from './south-beach-prop-physics.js'
 import {drawSourcePalm,drawSourceShrub,drawSourceDetail,sourceVegetation} from './south-beach-vegetation.js'
 import {beachMeshBounds,beachVisibility,indexExactBeachMesh} from './south-beach-lod.js'
-import {makeGrowthFootprints} from './south-beach-growth.js'
+import {makeGrowthFootprints,reservedSouthGrowth,SOUTH_GROWTH_RENDER_LAYER} from './south-beach-growth.js'
+import {decorateSouthBeachGround,mountSouthBeachPetals} from './south-beach-original-groundlife.js'
 // Model builders from GOAT main.js, beach.js and shrubs.js, adapted for
 // instanced placement along the bay instead of a fixed miniature island.
 const {sin,cos,PI,abs,sqrt,hypot,max,min}=Math, tau=2*PI,V=T.Vector3
+const GARDEN_REACH=64
 let seed=557
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[Math.floor(rnd()*a.length)]
 function group(p,x=0,y=0,z=0){
@@ -239,6 +241,7 @@ function house(x,z,angle,col){
  }
  // Read-only footprints of the already authored meshes. They neither add
  // gameplay collision nor alter the template/layout random stream.
+ const hardGardenBlocks=makeGrowthFootprints(obstacles.map(([x,z,r])=>[x,z,r+.19]))
  const groundCoverBlocks=obstacles.map(([x,z,r])=>[x,z,r+.09])
  for(const {id,items} of bins.values()){
   const shrub=plants.includes(id),soft=art.windDetails.has(id)||id===tuft
@@ -249,7 +252,25 @@ function house(x,z,angle,col){
   const r=Math.min(shrub?1.38:.38,Math.hypot(Math.max(-min.x,max.x),Math.max(-min.z,max.z))*.78)
   for(const {elements:a} of items)groundCoverBlocks.push([a[12],a[14],r*Math.hypot(a[0],a[2])])
  }
- const vegetationOccupancy=makeGrowthFootprints(groundCoverBlocks)
+ const bareCover=makeGrowthFootprints(groundCoverBlocks)
+ const hardOccupancy=(x,z,r)=>reservedSouthGrowth(x,z,r)||hardGardenBlocks(x,z,r)
+ const garden=decorateSouthBeachGround({world,template,place,mesh,blob,box,height,sampleGrowth:sampleSouthBeachGrowth,
+  occupancy:(x,z,r)=>hardOccupancy(x,z,r)||bareCover(x,z,r),hardOccupancy,softHabitat:bareCover})
+ const vegetationOccupancy=makeGrowthFootprints([...groundCoverBlocks,...garden.footprints])
+ const petals=mountSouthBeachPetals(scene,height,{renderLayer:SOUTH_GROWTH_RENDER_LAYER})
+ // A subpixel foliage bed shrinks into its turf; there is no hard visible
+ // perspective cut or extra shadow/reflection pass. Fixed top is unchanged.
+ const gardenInk=breeze.clone(),nativeInk=breeze.onBeforeCompile
+ gardenInk.customProgramCacheKey=()=> 'goat-original-groundlife-fade'
+ gardenInk.onBeforeCompile=(shader,renderer)=>{
+  nativeInk.call(breeze,shader,renderer)
+  shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+   if(!isOrthographic){
+    vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+    transformed*=1.-smoothstep(37.,${GARDEN_REACH.toFixed(1)},distance(cameraPosition,root));
+   }
+   #include <project_vertex>`)
+ }
  const crownKinds=new Map(trees.map((id,i)=>[id,i]))
  let broad=3
  for(const id of art.treeLods.keys())crownKinds.set(id,broad++)
@@ -267,23 +288,26 @@ function house(x,z,angle,col){
  const batches=[],visibility=beachVisibility(),fullTypes=new Map()
  let fullGroups=null,wasLocal=false
  for(const {id,items} of bins.values()){
+  const gardenDetail=garden.ids.has(id)
   const build=(index,material)=>{
    const m=new T.InstancedMesh(templates[index],material,items.length)
    if(material===breeze)m.customDepthMaterial=source.depth
+   if(gardenDetail)m.layers.set(SOUTH_GROWTH_RENDER_LAYER)
    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
    items.forEach((v,i)=>m.setMatrixAt(i,v))
    m.computeBoundingSphere();m.receiveShadow=true
+   if(gardenDetail){m.visible=false;m.count=0}
    scene.add(m);return m
   }
   const palm=id<3,soft=id>=3&&id<6?'shrub':art.windDetails.has(id)||id===tuft?(art.plantKinds?.get(id)||'grass'):null
   if(soft)for(const matrix of items)bushes.add(matrix,{kind:soft})
   const tropical=art.treeLods?.get(id)
-  const wind=palm||Boolean(soft)||tropical!==undefined,dynamic=Boolean(soft)||sets.some(v=>v.parasolId===id||v.chairId===id)
-  const m=build(id,wind?breeze:mat),far=tropical!==undefined?build(tropical,mat):id<6?build(palm?crowns[id]:scrub,mat):null
-  const [limit,horizon]=art.detailLimits.get(id)??[palm?42:id<6?19:id===shell?27:id===tuft?34:104,palm?355:93]
-  if(!fullTypes.has(id))fullTypes.set(id,{m,total:0,groups:null})
+  const wind=gardenDetail||palm||Boolean(soft)||tropical!==undefined,dynamic=Boolean(soft)||sets.some(v=>v.parasolId===id||v.chairId===id)
+  const m=build(id,gardenDetail?gardenInk:wind?breeze:mat),far=tropical!==undefined?build(tropical,mat):id<6?build(palm?crowns[id]:scrub,mat):null
+  const [limit,horizon]=(gardenDetail?[GARDEN_REACH,GARDEN_REACH]:art.detailLimits.get(id))??[palm?42:id<6?19:id===shell?27:id===tuft?34:104,palm?355:93]
+  if(!fullTypes.has(id))fullTypes.set(id,{m,total:0,groups:null,gardenDetail})
   const type=fullTypes.get(id);type.total+=items.length
-  batches.push({m,far,items,limit,horizon,type,crownKind:crownKinds.get(id),viewBounds:beachMeshBounds(m.geometry,items,{wind}),dynamic,previousFull:[],previousFar:[]})
+  batches.push({m,far,items,limit,horizon,type,gardenDetail,crownKind:crownKinds.get(id),viewBounds:beachMeshBounds(m.geometry,items,{wind}),dynamic,previousFull:[],previousFar:[]})
  }
  const crabs=[]
  for(const x of [1077,1084,925,999,1050,1128,1170,1203,1250,1331,1390,1480,1550,1599]){
@@ -296,10 +320,10 @@ function house(x,z,angle,col){
  function combineLocal(){
   const groups=[]
   for(const type of fullTypes.values()){
-   const {m,total}=type,geometry=indexExactBeachMesh(m.geometry)
+   const {m,total,gardenDetail}=type,geometry=gardenDetail?m.geometry:indexExactBeachMesh(m.geometry)
    type.groups=[false,true].map(cast=>{
     const mesh=new T.InstancedMesh(geometry,m.material,total)
-    mesh.customDepthMaterial=m.customDepthMaterial;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.customDepthMaterial=m.customDepthMaterial;mesh.layers.mask=m.layers.mask;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.receiveShadow=true;mesh.castShadow=cast;mesh.frustumCulled=false
     mesh.visible=false;mesh.count=0;scene.add(mesh)
     const group={mesh,n:0,dirty:false,slots:[],moving:[]}
@@ -308,17 +332,21 @@ function house(x,z,angle,col){
   }
   return groups
  }
- function localFrame(pos,t){
+ function localFrame(pos,t,perspective){
   const groups=fullGroups??=combineLocal()
   for(const g of groups){g.n=0;g.dirty=false}
-  for(const {m,far,items,type,viewBounds,dynamic} of batches){
+  for(const {m,far,items,type,viewBounds,dynamic,gardenDetail} of batches){
    m.visible=false
    if(far)far.visible=false
-   const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius,cast=d<28
-   if(!visibility.batch(viewBounds,cast,dynamic))continue
+   const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius,cast=!gardenDetail&&d<28
+   if(gardenDetail&&perspective&&d>=GARDEN_REACH||!visibility.batch(viewBounds,cast,dynamic))continue
    const g=type.groups[Number(cast)]
    for(let i=0;i<items.length;i++){
     const matrix=items[i]
+    if(gardenDetail&&perspective){
+     const a=matrix.elements
+     if((a[12]-pos.x)**2+(a[13]-pos.y)**2+(a[14]-pos.z)**2>=GARDEN_REACH**2)continue
+    }
     if(furniture.isBroken(matrix))continue
     const posed=dynamic?poseFor(matrix,t):matrix,moving=posed!==matrix
     if(!visibility.model(viewBounds,i,cast,moving?posed:null))continue
@@ -334,15 +362,18 @@ function house(x,z,angle,col){
   }
   wasLocal=true
  }
- function updateVisibility(pos,camera=null,{externalCrowns=false}={}){
-  const local=visibility.prepare(camera),t=timer.value
-  if(local){localFrame(pos,t);return}
+ function updateVisibility(pos,camera=null,{externalCrowns=false,flightCamera=null}={}){
+  const t=timer.value
+  if(camera&&visibility.prepare(camera)){localFrame(pos,t,camera.isPerspectiveCamera);return}
+  const filterGarden=flightCamera&&visibility.prepare(flightCamera)
   if(wasLocal){for(const {mesh} of fullGroups)mesh.visible=false;wasLocal=false}
-  for(const {m,far,items,limit,horizon,dynamic,previousFull,previousFar,crownKind} of batches){
-   const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius,cast=d<28
+  for(const {m,far,items,limit,horizon,dynamic,previousFull,previousFar,crownKind,gardenDetail,viewBounds} of batches){
+   const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius,cast=!gardenDetail&&d<28
    const handled=externalCrowns&&crownKind!==undefined
    let nearCount=0,farCount=0,movedFull=false,movedFar=false
-   if(d<(far&&!handled?horizon:limit))for(let i=0;i<items.length;i++){
+   const gardenInFlight=gardenDetail&&filterGarden
+   if(d<(far&&!handled?horizon:limit)&&(!gardenInFlight||visibility.batch(viewBounds)))for(let i=0;i<items.length;i++){
+    if(gardenInFlight&&!visibility.model(viewBounds,i))continue
     const matrix=items[i],e=matrix.elements
     if(furniture.isBroken(matrix))continue
     const posed=dynamic?poseFor(matrix,t):matrix
@@ -367,13 +398,14 @@ function house(x,z,angle,col){
   timer.value=t;walker.value.copy(p);art.update(pos,dt,t,p)
   bushes.update(dt,t,p,motion?.v,motion?.rolling,motion?.active)
   const hit=bushes.lastImpulse;source.impact.value.set(hit.x,hit.z,Number.isFinite(hit.time)?hit.time:-1e6,hit.power)
-  updateVisibility(pos,local?camera:null,{externalCrowns:motion?.externalCrowns})
+  updateVisibility(pos,local?camera:null,{externalCrowns:motion?.externalCrowns,flightCamera:motion?.flightCamera})
   for(const {x,z,meshes,door} of blocks){
    const visible=hypot(pos.x-x,pos.z-z,pos.y)<134
    for(const m of meshes)m.visible=visible
    door.parent.visible=visible
   }
   const inside=homes.visit(p,dt,-yaw)
+  petals(pos,t,local&&!inside)
   for(const {x,z,meshes} of blocks)if(hypot(pos.x-x,pos.z-z,pos.y)>=134)for(const m of meshes)m.visible=false
   for(const a of crabs){
    a.root.visible=!(local&&Math.abs(a.x-1080)<32)&&hypot(a.x-pos.x,a.z-pos.z,pos.y)<26

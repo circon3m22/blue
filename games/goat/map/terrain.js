@@ -1,6 +1,8 @@
 import {villageHeight} from './village-plan.js'
 import {paving,townShader} from './village-surface.js'
 import {sandPaintUniforms,southSandGLSL} from './south-beach-sand.js'
+import {southGrassGLSL} from './south-beach-grass.js'
+import {mapGrassUniforms,mapGrassGLSL,terrainGrassWeight} from './map-grass.js'
 import {sculpt,across,southSurfGLSL} from './shore.js'
 import {southGrowthEdge,reservedSouthGrowth,meadowGrowth} from './south-beach-growth.js'
 import {terrainReachLevel} from './south-beach-reach.js'
@@ -218,7 +220,7 @@ function atlas(){
  for(let j=0,k=0;j<d;j++)for(let i=0;i<w;i++,k++){
   const h=heights[k],x=i*step-200,z=j*step-200
   const grain=noise(x/12,z/12)*.34+noise(x/45,z/45)*.55+noise(x/137,z/137)*.75
-  let r,g,b
+  let r,g,b,stone=1
   function tint(R,G,B,t){r+=(R-r)*t;g+=(G-g)*t;b+=(B-b)*t}
   if(h<=0||wet[k]){
    r=13;g=59;b=91
@@ -248,7 +250,7 @@ function atlas(){
    tint(126,161,75,clamp(.65+grain*.43-h*.0045))
    tint(29,96,75,clamp(.85*low+grain*.18))
    tint(239,217,162,(1-low*.85)*smooth((10-h+grain*3)/7))
-   const stone=max(smooth((slope+grain*.25-.32)/.51),smooth((h+grain*35-242)/105),shore[k]<0&&x>1900&&z>2200?1:0)
+   stone=max(smooth((slope+grain*.25-.32)/.51),smooth((h+grain*35-242)/105),shore[k]<0&&x>1900&&z>2200?1:0)
    tint(134,127,106,stone)
    tint(211,194,163,stone*clamp(grain*.48+.48*rock[k]))
    if(plain[k]){
@@ -281,7 +283,8 @@ function atlas(){
    const grow=smooth((1-r/g-.045)/.16)*smooth((1-b/g-.09)/.34)
    growing[k]=Math.round(255*grow)
   }
-  data[4*k]=min(255,r);data[4*k+1]=min(255,g);data[4*k+2]=min(255,b);data[4*k+3]=255
+  data[4*k]=min(255,r);data[4*k+1]=min(255,g);data[4*k+2]=min(255,b)
+  data[4*k+3]=Math.round(255*terrainGrassWeight(r,g,b,h,wet[k],sand[k]/255,roads[k],stone,fen[k]/255,estuary[k],shore[k]))
  }
  const map=new T.DataTexture(data,w,d)
  map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true
@@ -324,7 +327,7 @@ export function terrain(scene){
  mat.onBeforeCompile=shader=>{
   shader.uniforms.quay={value:quay}
   shader.uniforms.coastClock=coastClock;shader.uniforms.waterDetail={value:waterDetail()}
-  Object.assign(shader.uniforms,sandPaintUniforms())
+  Object.assign(shader.uniforms,sandPaintUniforms(),mapGrassUniforms())
   shader.vertexShader='varying vec3 landPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlandPos=position;')
   shader.fragmentShader=`varying vec3 landPos;
     uniform sampler2D quay;
@@ -339,10 +342,16 @@ export function terrain(scene){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
       return mix(mix(grit(i),grit(i+vec2(1,0)),f.x),mix(grit(i+vec2(0,1)),grit(i+1.),f.x),f.y)-.5;
     }
+    ${southGrassGLSL}
+    ${mapGrassGLSL}
     ${southSandGLSL}
   `+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     vec2 st=landPos.xz+landPos.y*vec2(.55,-.67);
     float px=length(fwidth(st));
+    vec2 grassDX=dFdx(st),grassDY=dFdy(st);
+    // Atlas alpha is a material hint, not a transparent terrain surface.
+    float grassMask=sampledDiffuseColor.a;
+    diffuseColor.a=opacity;
     float textureGain=.28*grain(st*.26)*(1.-smoothstep(.85,5.,px))
       +.22*grain(st*1.35)*(1.-smoothstep(.25,1.1,px))
       +.18*grain(st*7.)*(1.-smoothstep(.04,.19,px));
@@ -352,8 +361,20 @@ export function terrain(scene){
      diffuseColor.rgb=mix(diffuseColor.rgb,beach,band*smoothstep(0.,.16,landPos.y)*(1.-smoothstep(1.63,2.27,landPos.y)));
     }
     diffuseColor.rgb*=1.+textureGain*mix(.24,1.,smoothstep(.0,.8,landPos.y));
+    vec2 mapVillage=landPos.xz-vec2(2110.,1660.);
+    vec2 localVillage=vec2(2.*mapVillage.x-mapVillage.y,mapVillage.x+2.*mapVillage.y)*.4472135955;
+    bool villageSoil=abs(localVillage.x)<116.&&localVillage.y>-144.&&localVillage.y<78.;
+    float localSouthMask=0.;
+    if(landPos.x>830.&&landPos.x<1660.&&landPos.z>2350.&&landPos.y<3.9)
+      localSouthMask=southGroundGrassMask(diffuseColor.rgb,landPos,beachMargin(landPos.xz));
+    if(!villageSoil&&localSouthMask<.001&&landPos.y>.72&&
+       diffuseColor.g>diffuseColor.r+.012&&diffuseColor.g>diffuseColor.b+.032){
+      float owned=smoothstep(.22,.74,grassMask);
+      vec3 soil=diffuseColor.rgb*vec3(1.07,.94,.88);
+      diffuseColor.rgb=worldGrassInk(diffuseColor.rgb,soil,landPos.xz,px,grassDX,grassDY,owned);
+    }
     ${townShader}
-    diffuseColor.rgb=southBeachSand(diffuseColor.rgb,landPos,px,dFdx(st),dFdy(st));`)
+    diffuseColor.rgb=southBeachSand(diffuseColor.rgb,landPos,px,grassDX,grassDY);`)
  }
  // Single draw at the island overview; individual tiles for low flights.
  const overview=new T.PlaneGeometry((w-1)*step,(d-1)*step,(w-1)/8,(d-1)/8)

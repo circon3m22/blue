@@ -6,6 +6,7 @@ import {selector} from '../weapons.js'
 export function mountSouthBeachCombatInput({root,actions,enabled}){
  const $=id=>root.querySelector('#'+id)
  const fire=$('fire'),toss=$('toss'),roll=$('roll'),ammo=$('ammo'),weapon=$('weapon')
+ const wheelElement=$('wheel'),header=root.querySelector('header'),touchFooter=$('southTouch')
  const cursor=new Vector2();cursor.manual=false
  let touch=matchMedia('(pointer:coarse)').matches,selected=1,ready=false
  let mouseContact=null,mouseButton=null,grenade=null,busy=false,rollBlocked=false
@@ -37,6 +38,14 @@ export function mountSouthBeachCombatInput({root,actions,enabled}){
   grenade=null
   if(cancelled)actions.grenadeCancel?.();else actions.grenadeEnd?.()
  }
+ function fitWheel(){
+  // The actual selector reads this DOM rectangle when resolving its sectors,
+  // so keep the visible outer icons and the active sectors centered together.
+  const b=wheelElement.getBoundingClientRect(),h=header.getBoundingClientRect(),f=touchFooter.getBoundingClientRect()
+  function center(value,a,z,half){return z-a<2*half?(a+z)*.5:Math.max(a+half,Math.min(z-half,value))}
+  wheelElement.style.left=center(b.x+b.width*.5,h.left,h.right,b.width*.5+4)+'px'
+  wheelElement.style.top=center(b.y+b.height*.5,h.top,f.bottom,b.height*.5+4)+'px'
+ }
  function drag(el,down,move,up,cancel=up,allow=enabled){
   let id=null
   function clear(e,stopped=true){
@@ -49,6 +58,7 @@ export function mountSouthBeachCombatInput({root,actions,enabled}){
   el.onpointerdown=e=>{
    if(!allow()||id!==null||e.button!==0)return
    e.preventDefault();id=e.pointerId;el.setPointerCapture(id);down(e)
+   if(el===weapon)fitWheel()
   }
   el.onpointermove=e=>{if(id===e.pointerId)move(e)}
   el.onpointerup=e=>{if(id===e.pointerId)clear(e,false)}

@@ -39,6 +39,13 @@ export const townShader=`
   soil=mix(soil,vec3(.36,.31,.25),smoothstep(-11.,-2.,d+grain(q*.5)*3.));
   soil=mix(soil,vec3(.91,.776,.53)*(1.+textureGain),smoothstep(.18,.61,cove)*smoothstep(-15.,-9.,d));
   vec4 path=texture2D(quay,vec2(q.x+128.,112.-q.y)/256.);
+  // The actual olive soil of Rakushki takes the same painter. Quay,
+  // cobblestone alpha edges, mud and the wet cove still use their source.
+  if(path.a<.022&&d<-14.&&landPos.y>.62&&soil.g>soil.r+.007&&soil.g>soil.b+.032){
+   float grassy=smoothstep(.007,.088,soil.g-soil.r)*smoothstep(.032,.16,soil.g-soil.b);
+   float dry=(1.-smoothstep(-26.,-14.,d))*smoothstep(.62,1.32,landPos.y);
+   soil=worldGrassInk(soil,soil*vec3(1.10,.96,.85),landPos.xz,px,grassDX,grassDY,grassy*dry);
+  }
   vec2 blocks=q*vec2(2.4,3.8);
   blocks.x+=.5*mod(floor(blocks.y),2.);
   vec2 mortar=abs(fract(blocks)-.5);

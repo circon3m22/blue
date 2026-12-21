@@ -36,7 +36,7 @@ test('Baked tuft map is reproducible and low density, with all three material ch
 })
 test('Grass uses derivative-correct world mips only on the two existing green paint fractions',()=>{
  const terrain=readFileSync(new URL('./terrain.js',import.meta.url),'utf8')
- assert.match(terrain,/southBeachSand\(diffuseColor\.rgb,landPos,px,dFdx\(st\),dFdy\(st\)\)/)
+ assert.match(terrain,/southBeachSand\(diffuseColor\.rgb,landPos,px,grassDX,grassDY\)/)
  assert.match(southGrassGLSL,/textureGrad\(grassPaint,uv,frame\*gx\*\.114,frame\*gy\*\.114\)/)
  assert.match(southGrassGLSL,/s>=-23\.\|\|s<=-47\./)
  assert.match(southGrassGLSL,/base\.g<=base\.r\+\.026\|\|base\.g<=base\.b\+\.048/)
@@ -45,7 +45,7 @@ test('Grass uses derivative-correct world mips only on the two existing green pa
  assert.equal([...southGrassGLSL.matchAll(/textureGrad\(grassPaint/g)].length,1)
  assert.match(southSandGLSL,/turf\*=smoothstep\(-35\.,-28\.,s\)\*\(1\.-smoothstep\(-17\.,-12\.,s\)\);/)
  assert.match(southSandGLSL,/paintBand=smoothstep\(-35\.,-31\.,s\)\*\(1\.-smoothstep\(-26\.,-21\.,s\)\);/)
- assert.match(southSandGLSL,/sand=mix\(bare,meadow,planted\*\.82\);[\s\S]*southGrassInk\(sand,bare/)
+ assert.match(southSandGLSL,/sand=mix\(bare,meadow,planted\*\.82\);[\s\S]*worldGrassInk\(sand,bare/)
  assert.match(southSandGLSL,/visibleInk=paintBand\*\.89\*smoothstep\(\.096,\.245,planted\)/)
  assert.match(southSandGLSL,/float wash=beachWave\(p.x,s,coastClock,p.y\)/)
 })
