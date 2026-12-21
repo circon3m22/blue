@@ -12,24 +12,27 @@ import {createSouthBeachEcosystem} from './south-beach-ecosystem.js'
 import {flightReachSettings} from './south-beach-reach.js'
 import {createAuthoredCanopy} from './south-beach-authored-canopy.js'
 import {objects,sites} from './objects.js'
+import {startMapRenderer} from './map-renderer-start.js'
 const $=q=>document.querySelector(q),{min,max,abs,sin,cos,hypot,PI}=Math
-const canvas=$('canvas'),boot=window.goatBoot
+const boot=window.goatBoot
 boot.stage('webgl')
-function createRenderer(){
- try{return new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}
- catch(error){boot.fail('webgl',error);console.error('GOAT-WEBGL2:',error.message);return null}
-}
-const renderer=createRenderer()
-if(renderer)startMap()
-function startMap(){
+let startup
+try{startup=startMapRenderer(T.WebGLRenderer,$('canvas'))}
+catch(error){boot.fail('webgl',error);console.error('GOAT-WEBGL2:',error.message)}
+if(startup){boot.watchCanvas(startup.canvas);startMap(startup.canvas,startup.renderer)}
+function startMap(canvas,renderer){
 boot.stage('scene')
+let renderBeach,postFailureDetail=''
+const postNotice=$('#goatPostModeStatus')
+function showUnfiltered(active){if(postNotice.hidden===active)postNotice.hidden=!active}
 if(renderer.debug){
  renderer.debug.checkShaderErrors=true
  renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
   const logs=[gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].filter(Boolean)
   const message=logs.join('\n')||'WebGL shader link failed.'
   console.error('GOAT WebGL:',message)
-  boot.fail('shader',message)
+  if(renderBeach?.noteShaderError(gl,program,vertex,fragment))postFailureDetail=message
+  else boot.fail('shader',message)
  }
 }
 function watchDraw(){
@@ -54,7 +57,7 @@ const flightDisplay={externalCrowns:true,camera}
 const audio=createSouthBeachAudio(),listener={x:0,y:0,z:0,yaw:0,shoreZ:0,shoreSlope:0,across:0,inside:false}
 const beach=beachWalk(scene,sun,renderer,audio,{combat:true})
 const beachView=beachViews({ground,seabed}),lightBeach=beachLight(scene,hemi,sun)
-let village=false,walk=false,run=false,jumpRequest=false,graphics=1,beachTime=0,renderBeach
+let village=false,walk=false,run=false,jumpRequest=false,graphics=1,beachTime=0
 try{
  beachView.fixedMode(localStorage.getItem('korda-south-view')!=='orbit')
  const saved=localStorage.getItem('korda-south-graphics');if(saved!==null&&/^[012]$/.test(saved))graphics=Number(saved)
@@ -170,8 +173,13 @@ function paintBeach(cam){
  updateTerrain(cam.position,village?0:1)
  ecosystem.update(cam,0,beachTime,{local:true,inside:beach.indoors,port:village,photo:beachView.photo,walker:beach.p,authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight})
  const watch=watchDraw()
- ;(renderBeach??=createSouthBeachRender(renderer))(scene,graphics,cam)
+ const result=(renderBeach??=createSouthBeachRender(renderer))(scene,graphics,cam)
+ if(result==='failed'){
+  showUnfiltered(false);boot.failAfterFrame(postFailureDetail||'WebGL shader link failed.');return
+ }
+ if(result==='lost'||result==='pending')return
  confirmDraw(watch)
+ showUnfiltered(result==='degraded')
 }
 function resetWalk(){
  // The shore route begins on dry sand between the old beds and the swash.
@@ -196,7 +204,7 @@ function toggle(active,port=hypot(pos.x-2110,pos.z-1660)<200){
  document.body.classList.toggle('walking',walk)
  if(walk){resetWalk();south.setCombatActive(!village)}
  else{
-  beach.leaveBattle()
+  showUnfiltered(false);beach.leaveBattle()
   lightBeach(false);speed(1)
   delete document.body.dataset.beachView;delete document.body.dataset.beachGraphics
  }
@@ -422,13 +430,14 @@ function lockMapInput(locked){
  for(const el of document.querySelectorAll('body > :is(canvas,header,footer,#stick,#vertical,#southBeachHud)'))el.inert=locked
 }
 canvas.addEventListener('webglcontextlost',()=>{
- lostAt=performance.now();lockMapInput(true)
+ lostAt=performance.now();showUnfiltered(false);lockMapInput(true)
  if(walk)clearWalkInputs();else releaseMapControls()
  syncAudioVisibility()
 })
 // Three reinitializes GL before this handler. Resume from the same world pose.
 canvas.addEventListener('webglcontextrestored',()=>{
  const now=performance.now()
+ renderBeach?.resetContext();postFailureDetail=''
  if(lostAt!==null){
   if(walk)pausedDuration+=max(0,(pausedAt??now)-lostAt)
   else if(flight)flight.start+=max(0,(flightHiddenAt??now)-lostAt)

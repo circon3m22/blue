@@ -108,7 +108,38 @@ export function createSouthBeachRender(r){
  gl_FragColor=vec4(mix(printColor,col,character?.69:alpine?.26:.27),1.);
  }`})
  scene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))
- return (world,mode,camera)=>{
+
+ // Three's lazy link handler runs synchronously inside render(). Never
+ // re-enter it there. Match this precise shader without changing its source
+ // or name on the healthy path. Ignore identical reports in other passes.
+ // Three resolves the colorspace include before gl.shaderSource. The two
+ // long shader-body segments on either side are unchanged by this step.
+ const exactFragment=mat.fragmentShader.split('#include <colorspace_fragment>').map(part=>part.trim())
+ let pass='',state='normal',postFailed=false,otherFailed=false
+ function noteShaderError(gl,program,vertex,fragment){
+  if(!pass)return false
+  if(pass==='composite'){
+   // getShaderSource includes Three's version/defines prefix. The complete
+   // original body must still be identifiable, not just a generic define.
+   let source=''
+   try{source=gl.getShaderSource(fragment)||''}catch{}
+   if(exactFragment.every(part=>part&&source.includes(part))){postFailed=true;return true}
+  }
+  otherFailed=true
+  return false
+ }
+ function inPass(name,scene,camera){
+  pass=name
+  try{r.render(scene,camera)}finally{pass=''}
+ }
+ function screen(name,scene,camera,gl){
+  const info=r.info,frame=info.render.frame
+  const screenTarget=r.getRenderTarget()===null
+  inPass(name,scene,camera)
+  return screenTarget&&r.getRenderTarget()===null&&r.info===info&&
+   info.render.frame>frame&&info.render.calls>0&&!gl.isContextLost()
+ }
+ function paintEffects(world,mode,camera,gl){
  mat.uniforms.ortho.value=!!camera.isOrthographicCamera
  mat.uniforms.overhead.value=!!camera.fixedView
  mat.uniforms.raw.value=!mode
@@ -139,16 +170,43 @@ export function createSouthBeachRender(r){
  try{
    if(rt.width!==width||rt.height!==height)rt.setSize(width,height)
    if(hero.width!==width||hero.height!==height)hero.setSize(width,height)
-   r.setRenderTarget(rt);r.render(world,camera)
+   r.setRenderTarget(rt);inPass('color',world,camera)
    // Keep the original sharper character mask and outline, but never render
    // it in photo mode or change the terrain/water layer visibility.
    camera.layers.set(1);world.overrideMaterial=silhouette;r.shadowMap.autoUpdate=false
-   r.setRenderTarget(hero);if(camera.photo)r.clear();else r.render(world,camera)
+   r.setRenderTarget(hero);if(camera.photo)r.clear();else inPass('hero',world,camera)
  }finally{
    projection[ix]=x;projection[iy]=y
    camera.layers.mask=mask;world.overrideMaterial=override;r.shadowMap.autoUpdate=shadows
    r.setRenderTarget(target)
  }
- r.render(scene,cam)
+ return screen('composite',scene,cam,gl)
  }
+ function direct(world,camera,gl){
+  if(r.getRenderTarget()!==null)return 'failed'
+  const drawn=screen('direct',world,camera,gl)
+  if(gl.isContextLost())return 'lost'
+  if(!drawn||otherFailed){state='failed';return state}
+  state='degraded'
+  return state
+ }
+ function paint(world,mode,camera){
+  const gl=r.getContext()
+  if(gl.isContextLost())return 'lost'
+  if(state==='failed')return state
+  postFailed=otherFailed=false
+  if(state==='degraded')return direct(world,camera,gl)
+  const drawn=paintEffects(world,mode,camera,gl)
+  if(gl.isContextLost())return 'lost'
+  if(otherFailed){state='failed';return state}
+  if(!postFailed)return drawn?'normal':'pending'
+  // paintEffects's finally has already restored target, layer mask, depth
+  // override, pixel-snap projection and shadow state. Burn the single retry
+  // before attempting it; thrown renderer errors are not recoverable here.
+  state='failed'
+  return direct(world,camera,gl)
+ }
+ paint.noteShaderError=noteShaderError
+ paint.resetContext=()=>{state='normal';postFailed=otherFailed=false}
+ return paint
 }

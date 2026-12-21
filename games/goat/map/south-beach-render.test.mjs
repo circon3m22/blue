@@ -4,13 +4,14 @@ import * as T from 'three'
 import {createSouthBeachRender} from './south-beach-render.js'
 
 function instrument(width=568,height=320){
- const calls=[]
+ const calls=[],gl={isContextLost:()=>false}
  const r={
-  shadowMap:{autoUpdate:true},target:null,
+  shadowMap:{autoUpdate:true},target:null,info:{render:{frame:0,calls:0}},
+  getContext(){return gl},
   getSize(out){return out.set(width,height)},
   getRenderTarget(){return this.target},
   setRenderTarget(target){this.target=target},
-  render(scene,camera){calls.push({
+  render(scene,camera){this.info.render.frame++;this.info.render.calls=1;calls.push({
    type:'render',scene,camera,override:scene.overrideMaterial,mask:camera.layers.mask,
    autoUpdate:this.shadowMap.autoUpdate,target:this.target,dimensions:this.target?[this.target.width,this.target.height]:null
   })},

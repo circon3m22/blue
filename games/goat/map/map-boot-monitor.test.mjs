@@ -47,6 +47,7 @@ test('pre-boot, scene, first frame and shader errors are distinguishable and sti
 })
 test('healthy real draws and actual context restoration are required before hiding',()=>{
  const m=monitor()
+ m.boot.watchCanvas(m.canvas)
  assert.equal(m.boot.needsFrame,true)
  m.boot.frame(0,false);m.boot.frame(NaN,false);m.boot.frame(4,true)
  assert.equal(m.ids.goatBoot.hidden,false)
@@ -77,4 +78,32 @@ test('watchdog only waits while visible and a late first draw may still recover'
  m.fireTimers();assert.equal(m.ids.goatBoot.dataset.state,'timeout')
  assert.equal(m.ids.goatBootReload.hidden,false)
  m.boot.frame(3,false);assert.equal(m.ids.goatBoot.dataset.state,'ready')
+})
+
+
+test('failed/retired canvas events cannot affect startup or restore on another canvas',()=>{
+ const m=monitor(),event=()=>new Event('webglcontextlost',{cancelable:true})
+ const original=m.canvas,fresh=new EventTarget()
+ assert.equal(original.dispatchEvent(event()),true)
+ m.boot.watchCanvas(original);m.boot.watchCanvas(fresh);m.boot.watchCanvas(fresh)
+ assert.equal(original.dispatchEvent(event()),true)
+ original.dispatchEvent(new Event('webglcontextrestored'))
+ assert.equal(m.ids.goatBoot.dataset.state,undefined)
+ m.boot.frame(9,false);assert.equal(m.ids.goatBoot.hidden,true)
+ assert.equal(fresh.dispatchEvent(event()),false);assert.equal(m.ids.goatBoot.dataset.state,'lost')
+ original.dispatchEvent(new Event('webglcontextrestored'));assert.equal(m.ids.goatBoot.dataset.state,'lost')
+ fresh.dispatchEvent(new Event('webglcontextrestored'));assert.equal(m.ids.goatBoot.dataset.state,'loading')
+ m.boot.frame(5,false);assert.equal(m.ids.goatBoot.hidden,true)
+})
+
+
+test('specific beach shader failure can report after an earlier healthy overview',()=>{
+ const m=monitor()
+ m.boot.frame(5,false);assert.equal(m.ids.goatBoot.hidden,true)
+ m.boot.fail('shader','unrelated late callback');assert.equal(m.ids.goatBoot.hidden,true)
+ m.boot.failAfterFrame('failed draw after an earlier valid map frame')
+ assert.equal(m.ids.goatBoot.hidden,false)
+ assert.equal(m.ids.goatBoot.dataset.state,'error')
+ assert.match(m.ids.goatBootDetail.textContent,/^GOAT-SHADER/)
+ m.boot.frame(7,false);assert.equal(m.ids.goatBoot.hidden,false)
 })

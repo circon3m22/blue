@@ -33,6 +33,8 @@ body.walking > :is(header,footer,#stick,#vertical,#tags,#aim,#hud,#hint){display
 #goatBoot p{margin:8px 0;font-weight:400}
 #goatBoot code{display:block;color:#a6f1db;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 #goatBoot button{margin-top:8px}
+#goatPostModeStatus{position:absolute;z-index:18;pointer-events:none;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 50px);transform:translateX(-50%);max-width:85vw;text-align:center;padding:6px 10px;border:1px solid #7998a8;border-radius:6px;background:#102633e8;color:#fff4d4;font:600 12px system-ui}
+#goatPostModeStatus[hidden]{display:none}
 
 </style>
 <style>
@@ -232,6 +234,7 @@ body.walking>canvas{transition:filter .18s}
 <button id="southGraphics" title="Графика (P)"></button>
 <button id="southExit">Свободный полёт</button></section></div>
 </div>
+<div id="goatPostModeStatus" role="status" aria-live="polite" hidden>Режим совместимости: графический фильтр отключён</div>
 <aside id="goatBoot" role="status" aria-live="polite" data-state="loading">
 <strong id="goatBootTitle">Загрузка карты Корды…</strong>
 <p id="goatBootHint" hidden></p><code id="goatBootDetail" hidden></code>
@@ -242,7 +245,7 @@ body.walking>canvas{transition:filter .18s}
 (()=>{
  const byId=id=>document.getElementById(id)
  const panel=byId('goatBoot'),title=byId('goatBootTitle'),hint=byId('goatBootHint'),detail=byId('goatBootDetail'),retry=byId('goatBootReload')
- const canvas=document.querySelector('canvas')
+ let canvas
  const messages={
   script:['Не удалось запустить карту','Браузер остановил код до запуска 3D.'],
   webgl:['Не удалось запустить WebGL 2','Попробуйте перезагрузить карту или открыть этот адрес в Chrome или Edge с включённым графическим ускорением.'],
@@ -272,8 +275,8 @@ body.walking>canvas{transition:filter .18s}
    if(!document.hidden&&needsFrame())show('timeout','Карта пока не нарисовалась','Можно подождать ещё или перезагрузить карту.','GOAT-FIRST-FRAME-TIMEOUT')
   },15000)
  }
- function fail(code,error){
-  if(!needsFrame())return
+ function fail(code,error,afterReady=false){
+  if(!needsFrame()&&!(afterReady&&code==='shader'&&ready&&!failed&&!lost))return
   const [line,help]=messages[code]||messages.script
   const short=code==='shader'?'Ошибка компиляции или линковки.':String(error&&error.message||error||'').trim().split(/\r?\n/,1)[0].slice(0,120)
   failed=true;cancelWait()
@@ -281,17 +284,27 @@ body.walking>canvas{transition:filter .18s}
  }
  retry.addEventListener('click',()=>window.location.reload())
  window.addEventListener('error',e=>{if(e.message)fail(stage,e.error||e.message)})
- canvas.addEventListener('webglcontextlost',e=>{
+ function onLost(e){
   e.preventDefault();lost=true;ready=false;cancelWait()
   show('lost','3D временно недоступна','Графический контекст потерян. Карта попробует восстановиться.','GOAT-CONTEXT-LOST')
- })
- canvas.addEventListener('webglcontextrestored',()=>{
+ }
+ function onRestored(){
   stage='restore';lost=false;failed=false;ready=false
   show('loading','Восстанавливаем карту Корды…');watch()
- })
+ }
+ function watchCanvas(next){
+  if(next===canvas)return
+  canvas?.removeEventListener('webglcontextlost',onLost)
+  canvas?.removeEventListener('webglcontextrestored',onRestored)
+  canvas=next
+  canvas?.addEventListener('webglcontextlost',onLost)
+  canvas?.addEventListener('webglcontextrestored',onRestored)
+ }
+ // Bind only after renderer construction: rejected canvases cannot change status.
  document.addEventListener('visibilitychange',watch)
  window.goatBoot={
-  stage:code=>{if(stage!=='restore')stage=code},fail,
+  stage:code=>{if(stage!=='restore')stage=code},fail,watchCanvas,
+  failAfterFrame:error=>fail('shader',error,true),
   get needsFrame(){return needsFrame()},
   get contextLost(){return lost},
   frame(calls,contextLost){
