@@ -1204,21 +1204,23 @@ function setup(){
   weaponButtons.forEach((button,i)=>{
     const choose=()=>{
       if(selected!==i)selectWeapon(i);
-      if(mode==="play")arena.focus();
+      if(mode==="play"&&document.activeElement!==arena)arena.focus();
     };
     button.onclick=choose;
-    // Keep the native click for a single tap, mouse, and keyboard. A second
-    // finger can release over the button without producing a click.
+    // Adding a gameplay finger before lifting the weapon finger can swallow
+    // its click even when the weapon finger was the primary contact.
     button.addEventListener("pointerdown",e=>{
-      if(e.pointerType!=="touch"||e.isPrimary||e.button!==0||mode!=="play"||button.disabled||weaponPress)return;
-      weaponPress={id:e.pointerId,button};
-      button.setPointerCapture(e.pointerId);
+      if(e.pointerType!=="touch"||e.button!==0||mode!=="play"||rotationBlocked||button.disabled||weaponPress)return;
+      weaponPress={id:e.pointerId,button,primary:e.isPrimary};
+      if(!e.isPrimary)button.setPointerCapture(e.pointerId);
     });
     const owns=e=>weaponPress?.button===button&&weaponPress.id===e.pointerId;
     button.addEventListener("pointerup",e=>{
       if(!owns(e))return;
+      const primary=weaponPress.primary;
       weaponPress=null;
-      if(button.contains(document.elementFromPoint(e.clientX,e.clientY)))choose();
+      const otherHeld=(stickPointer!==null&&stickPointer!==e.pointerId)||(firePointer!==null&&firePointer!==e.pointerId);
+      if((!primary||otherHeld)&&!rotationBlocked&&button.contains(document.elementFromPoint(e.clientX,e.clientY)))choose();
     });
     for(const event of ["pointercancel","lostpointercapture"]){
       button.addEventListener(event,e=>{if(owns(e))weaponPress=null;});

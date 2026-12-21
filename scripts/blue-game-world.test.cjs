@@ -434,3 +434,28 @@ test("secondary pause and resume require a deliberate release inside; ordinary a
   run('showOverlay("dead","Сила выбыла","Повтори уровень с начала.","Повторить",()=>loadLevel(level))');
   hit(resume);resume.emit("pointerdown",touch(48));resume.emit("pointerup",touch(48));assert.equal(run('mode'),"dead","do not add multi-touch shortcuts to retry or level transitions");
 });
+
+
+test("adding motion or fire while the weapon finger is down does not swallow the primary touch release",()=>{
+  const {run,slots,hit}=game();
+  run("saved={0:10,1:15};setup();loadLevel(3);var selects=0;var originalSelect=selectWeapon;selectWeapon=(i)=>{selects++;originalSelect(i)};");
+  const shotgun=slots[1],touch={pointerType:"touch",isPrimary:true,pointerId:51,button:0,clientX:10,clientY:10};
+  for(const contacts of ['stick','fire','both']){
+    const stick=contacts!=="fire",fire=contacts!=="stick";
+    run("resetInput();selected=0;selects=0;");hit(shotgun);
+    shotgun.emit("pointerdown",touch);assert.equal(run('selected'),0);
+    if(stick)run("stickPointer=52;touchVector=[1,0];");if(fire)run("firePointer=53;");
+    shotgun.emit("pointerup",{...touch,pointerId:99});assert.equal(run('selected'),0);
+    shotgun.emit("pointerup",touch);assert.equal(run('selected'),1);assert.equal(run('selects'),1);
+    shotgun.onclick();assert.equal(run('selects'),1,"a compatibility click does not reselect");
+    assert.equal(run('stickPointer'),stick?52:null);assert.equal(run('firePointer'),fire?53:null);
+  }
+  run("resetInput();selected=0;firePointer=53;");
+  shotgun.emit("pointerdown",touch);shotgun.emit("pointerup",{...touch,clientX:-50});assert.equal(run('selected'),0);
+  for(const type of ["pointercancel","lostpointercapture"]){
+    shotgun.emit("pointerdown",touch);shotgun.emit(type,touch);shotgun.emit("pointerup",touch);assert.equal(run('selected'),0);
+  }
+  run("resetInput();selected=0;");
+  shotgun.emit("pointerdown",touch);shotgun.emit("pointerup",touch);assert.equal(run('selected'),0,"lone primary touch still uses click");
+  shotgun.onclick();assert.equal(run('selected'),1);
+});
