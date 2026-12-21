@@ -1,3 +1,4 @@
+import {sculpt,across} from './shore.js'
 import * as T from 'three'
 const {min,max,sin,cos,exp,sqrt,floor,hypot,abs}=Math
 const clamp=x=>max(0,min(1,x))
@@ -234,6 +235,14 @@ function atlas(){
    const light=(.65+face*.5+grain*.1+random()*.065)*(1-.34*smooth((shade-.63)/.72))
    r*=light;g*=light;b*=light
   }
+  if(x>825&&x<1670&&z>2350&&h>0){
+   const s=across(x,z),wind=grain*5
+   const edge=smooth((x-825)/55)*smooth((1670-x)/60)*smooth((s+110)/47)
+   const lane=smooth((18-abs(x-1080-3*sin(z*.081)))/12)
+   tint(41+grain*21,126+grain*35,72+grain*9,edge)
+   tint(161,187,78,edge*smooth((s+69+wind)/23))
+   tint(255,244,208,edge*max(lane,smooth((s+45+wind)/16)))
+  }
   data[4*k]=min(255,r);data[4*k+1]=min(255,g);data[4*k+2]=min(255,b);data[4*k+3]=255
  }
  const map=new T.DataTexture(data,w,d)
@@ -262,6 +271,10 @@ function indices(stride){
 export function terrain(scene){
  shoreline()
  for(let j=0,k=0;j<d;j++)for(let i=0;i<w;i++,k++)relief(i*step-200,j*step-200,k)
+ for(let j=638;j<=805;j++)for(let i=256;i<469;i++){
+  const k=j*w+i
+  heights[k]=sculpt(i*step-200,j*step-200,heights[k])
+ }
  const mat=new T.MeshBasicMaterial({map:atlas()})
  // World-space detail stays put as the camera moves. Fade it before
  // individual grains become smaller than a screen pixel.
@@ -283,6 +296,11 @@ export function terrain(scene){
     float textureGain=.28*grain(st*.26)*(1.-smoothstep(.85,5.,px))
       +.22*grain(st*1.35)*(1.-smoothstep(.25,1.1,px))
       +.18*grain(st*7.)*(1.-smoothstep(.04,.19,px));
+    if(landPos.x>850.&&landPos.x<1645.&&landPos.z>2410.&&landPos.y>0.001){
+     float band=smoothstep(850.,890.,landPos.x)*(1.-smoothstep(1600.,1645.,landPos.x))*smoothstep(2410.,2460.,landPos.z);
+     vec3 beach=mix(vec3(.68,.46,.24),vec3(1.,.945,.755),smoothstep(.39,.84,landPos.y+.05*grain(st*.8)));
+     diffuseColor.rgb=mix(diffuseColor.rgb,beach,band*smoothstep(0.,.16,landPos.y)*(1.-smoothstep(1.63,2.27,landPos.y)));
+    }
     diffuseColor.rgb*=1.+textureGain*mix(.24,1.,smoothstep(.0,.8,landPos.y));`)
  }
  // Single draw at the island overview; individual tiles for low flights.
@@ -300,7 +318,7 @@ export function terrain(scene){
   const geo=new T.BufferGeometry(),pts=[],uv=[]
   let top=0
   for(let v=0;v<=tile;v++)for(let u=0;u<=tile;u++){
-   const x=i+u,z=j+v,y=max(0,heights[x+w*z])
+   const x=i+u,z=j+v,y=max(x>262&&x<466&&z>653&&z<790?-.65:0,heights[x+w*z])
    pts.push(x*step-200,y,z*step-200);top=max(top,y)
    uv.push((x+.5)/w,(z+.5)/d)
   }
@@ -309,6 +327,15 @@ export function terrain(scene){
   geo.setIndex(levels[3]);geo.computeBoundingBox();geo.computeBoundingSphere()
   const mesh=new T.Mesh(geo,mat)
   near.add(mesh);tiles.push({geo,top})
+  if(i>=192&&i<=448&&j>=576&&j<=768){
+   // LOD indices omit some vertices, so give the shadow receiver stable normals.
+   const normals=new Float32Array(pts.length)
+   for(let p=1;p<normals.length;p+=3)normals[p]=1
+   geo.setAttribute("normal",new T.BufferAttribute(normals,3))
+   const shade=new T.Mesh(geo,new T.ShadowMaterial({opacity:.34,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
+   shade.receiveShadow=true;shade.visible=false;near.add(shade)
+   tiles.at(-1).shade=shade
+  }
  }
  const ocean=new T.Mesh(new T.PlaneGeometry(30000,30000),new T.MeshBasicMaterial({color:0x0d3b5b}))
  ocean.rotation.x=-Math.PI/2;ocean.position.y=-8;scene.add(ocean)
@@ -316,9 +343,10 @@ export function terrain(scene){
   far.visible=pos.y>2100
   near.visible=!far.visible
   if(far.visible)return
-  for(const {geo,top} of tiles){
+  for(const {geo,top,shade} of tiles){
    if(!top)continue
    const distance=geo.boundingBox.distanceToPoint(pos)
+   if(shade)shade.visible=distance<80
    const index=levels[distance<240?0:distance<640?1:distance<1550?2:3]
    if(geo.index!==index)geo.setIndex(index)
   }

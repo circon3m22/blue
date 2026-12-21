@@ -1,0 +1,141 @@
+import * as T from 'three'
+import {knopik} from '../knopik.js'
+import {surf,shore,across,wave} from './shore.js'
+import {resort} from './resort.js'
+import {ground} from './terrain.js'
+const {abs,sin,cos,hypot,min,max,exp,atan2,PI}=Math
+export function beachWalk(scene,sun,renderer){
+ const {dog,head,tail,ears,body,legs,arms,eyes}=knopik(scene)
+ const water=surf(scene),v=new T.Vector3(),p=dog.position
+ let town,gait=0,vy=0,lift=0,swim=false,inside=null
+ const marker=new T.Mesh(new T.CircleGeometry(.51,22),new T.MeshBasicMaterial({transparent:true,opacity:.22,color:0x432935,depthWrite:false}))
+ marker.rotation.x=-PI/2;scene.add(marker)
+ const foam=new T.InstancedMesh(new T.IcosahedronGeometry(.045),new T.MeshBasicMaterial({color:0xe6ffff}),36)
+ foam.frustumCulled=false;scene.add(foam)
+ const droplets=Array.from({length:36},()=>({age:1,p:new T.Vector3(),v:new T.Vector3()})),dummy=new T.Object3D()
+ // Alternating impressions sit on the sampled sand slope. Incoming
+ // water erases each print as soon as the crest reaches that spot.
+ const prints=new T.InstancedMesh(new T.CircleGeometry(1,9),new T.MeshBasicMaterial({
+   color:0x9b6244,transparent:true,opacity:.37,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1
+ }),48)
+ prints.frustumCulled=false;scene.add(prints)
+ const tracks=[],lastStep=new T.Vector3()
+ let foot=1
+ function footprints(t){
+  if(v.length()>1&&!lift&&p.distanceTo(lastStep)>.54&&across(p.x,p.z)>-37&&across(p.x,p.z)<1){
+   const x=p.x+foot*.132*cos(dog.rotation.y),z=p.z-foot*.132*sin(dog.rotation.y)
+   tracks.push({x,z,at:t,y:ground(x,z),a:dog.rotation.y})
+   if(tracks.length>48)tracks.shift()
+   lastStep.copy(p);foot=-foot
+  }
+  let n=0
+  for(let i=tracks.length-1;i>=0;i--){
+   const {x,z,at,y,a}=tracks[i],size=min(1,(at+13-t)/4)
+   if(size<=0||wave(x,z,t)>y){tracks.splice(i,1);continue}
+   dummy.position.set(x,y+.026,z)
+   dummy.rotation.set(ground(x,z+.5)-ground(x,z-.5),0,ground(x+.5,z)-ground(x-.5))
+   dummy.rotateY(a);dummy.rotateX(-PI/2);dummy.scale.set(.088*size,.138*size,1)
+   dummy.updateMatrix();prints.setMatrixAt(n++,dummy.matrix)
+  }
+  prints.count=n;prints.instanceMatrix.needsUpdate=true;dummy.rotation.set(0,0,0)
+ }
+ prints.count=0;foam.count=0
+ let next=0
+ function spray(dt,speed,wet){
+  if(wet&&speed>.3){
+   const b=droplets[next++%droplets.length]
+   b.age=0;b.p.set(p.x,max(p.y+.06,0),p.z)
+   b.v.set(3*Math.random()-1.5,1.3+Math.random()*1.6,3*Math.random()-1.5)
+  }
+  let n=0
+  for(const a of droplets)if(a.age<.42){
+   a.age+=dt;a.v.y-=10*dt;a.p.addScaledVector(a.v,dt)
+   dummy.position.copy(a.p);dummy.scale.setScalar(max(.01,1-a.age/.42));dummy.updateMatrix()
+   foam.setMatrixAt(n++,dummy.matrix)
+  }
+  foam.count=n;foam.instanceMatrix.needsUpdate=true
+ }
+ scene.add(sun.target)
+ sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00032;sun.shadow.normalBias=.027
+ Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:90})
+ sun.shadow.camera.updateProjectionMatrix()
+ renderer.shadowMap.type=T.PCFShadowMap
+ function start(){
+  p.set(1080,ground(1080,shore(1080)-21),shore(1080)-21)
+  dog.rotation.y=1.98;lift=vy=0;swim=false;v.set(0,0,0)
+ }
+ start()
+ function move(dt,t,yaw,x,z,run,jump){
+  const {obstacles,homes}=town
+  const speed=(swim?3.7:run?8.8:4.65)/max(1,hypot(x,z)),f=1-exp(-dt*(swim?5:15))
+  v.x+=((x*cos(yaw)-z*sin(yaw))*speed-v.x)*f
+  v.z+=((z*cos(yaw)+x*sin(yaw))*speed-v.z)*f
+  const n=Math.max(1,Math.ceil(dt/.02))
+  for(let i=0;i<n;i++){
+   p.x+=v.x*dt/n;p.z+=v.z*dt/n
+   for(const [a,b,r] of obstacles){
+    const dx=p.x-a,dz=p.z-b
+    if(abs(dx)>r+.26||abs(dz)>r+.26)continue
+    const d=max(.001,hypot(dx,dz)),push=max(0,r+.226-d)/d
+    p.x+=dx*push;p.z+=dz*push
+   }
+   p.x=max(884,min(1604,p.x))
+   const edge=shore(p.x)
+   p.z=max(edge-103,min(edge+39,p.z))
+  }
+  const s=across(p.x,p.z),waterY=wave(p.x,p.z,t)
+  const floor=s>0?-s*.095:homes.floor(p.x,p.z)
+  swim=waterY-floor>(swim?.78:1.04)&&s>0
+  if(jump&&lift===0&&!swim)vy=6.9
+  vy-=dt*18;lift=max(0,lift+dt*vy)
+  if(!lift)vy=0
+  const y=swim?waterY-.66:max(floor,waterY-.75)
+  p.y+=(y+lift-p.y)*(1-exp(-dt*(swim?14:38)))
+  const power=min(1,v.length()/4)
+  if(power>.04){
+   const a=atan2(v.x,v.z)-dog.rotation.y
+   dog.rotation.y+=atan2(sin(a),cos(a))*(1-exp(-dt*16))
+  }
+  gait+=dt*(swim?7:4+v.length()*1.85)
+  body.position.y=.54+.012*sin(t*3)+power*.055*abs(sin(gait))
+  body.rotation.x=swim?.68:.14*power;head.rotation.set(swim?-.56:-power*.08,.095*sin(t*1.6)*(1-power),.045*sin(t*2.3))
+  tail.rotation.set(swim?.53:0,.27*sin(t*3+gait*.22),.09*sin(t*5+gait*.28))
+  for(let i=0;i<2;i++){
+   const k=i?1:-1
+   legs[i].rotation.x=swim?1.1+k*.37*sin(gait):lift?k*.72:k*sin(gait)*power*.85
+   arms[i].rotation.set(swim?-1.65+k*.78*cos(gait):-legs[i].rotation.x*.84,0,k*(swim?.91+.51*sin(gait):lift?1.1:.14))
+   eyes[i].scale.y=max(.08,min(1,abs((t%3.8)-3)*13))
+   ears[i].rotation.x=.082*sin(t*4+i)+power*.13*sin(gait*2)
+  }
+  footprints(t)
+  spray(dt,v.length(),s>-.8&&lift<.2)
+ }
+ function update(pos,t,dt,walk,yaw,pitch,x,z,run,jump){
+  const close=walk||pos.x>605&&pos.x<1920&&pos.z>2060&&pos.y<650
+  if(close&&!town)town=resort(scene)
+  if(walk)move(dt,t,yaw,x,z,run,jump)
+  else {foam.count=0;prints.count=0}
+  if(walk){
+   const radius=inside?4.7:globalThis.innerWidth<globalThis.innerHeight?6.8:5.25
+   const tilt=inside?max(.85,-pitch):-pitch
+   pos.set(p.x-sin(yaw)*cos(tilt)*radius,p.y+.91+sin(tilt)*radius,p.z+cos(yaw)*cos(tilt)*radius)
+   pos.y=max(ground(pos.x,pos.z)+.48,pos.y)
+   pitch=-tilt
+  }
+  dog.visible=walk||pos.distanceTo(p)<65
+  marker.visible=dog.visible&&!swim&&across(p.x,p.z)<0&&!lift
+  marker.position.set(p.x,(town?.homes.floor(p.x,p.z)??p.y)+.034,p.z)
+  const shadows=close&&pos.y<65
+  renderer.shadowMap.enabled=shadows;sun.castShadow=shadows
+  if(shadows){
+   sun.target.position.copy(walk?p:pos)
+   sun.position.set(sun.target.position.x-24,sun.target.position.y+32,sun.target.position.z+14)
+  }else{
+   sun.target.position.set(0,0,0);sun.position.set(-5,7,3)
+  }
+  water(pos,t,p,walk&&v.length()>.2&&across(p.x,p.z)>-1)
+  if(town)inside=town.update(pos,dt,t,p,yaw)
+  return pitch
+ }
+ return {start,update,p,get swimming(){return swim},get indoors(){return Boolean(inside)}}
+}

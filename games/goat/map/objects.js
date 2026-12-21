@@ -18,7 +18,6 @@ export function objects(scene){
   box(dark,x,y+3.3,z+4.6,2,3.8,.3)
   for(const s of [-1,1])box(0x285267,x+3.7*s,y+4.7,z+4.6,2,2,.3)
  }
- for(let i=0;i<5;i++)house(1048+17*i,2440+4*Math.sin(i),0xeb9337)
  for(let i=0;i<16;i++)house(2000+i%4*25,1500+Math.floor(i/4)*30,i%3?red:0xffa038)
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4
@@ -58,9 +57,6 @@ export function objects(scene){
  for(const [x,z,len,angle,y] of [[545,1940,130,1.9,9],[735,1141,150,-.42,22]]){
   box(wood,x,y,z,10,2,len,angle)
  }
- // A 1.7 m silhouette and a 4 m buggy for scale at the start.
- box(red,1082,6.8,2476,4,1.5,2)
- box(dark,1078,6.85,2476,.5,1.7,.5)
  const material=new T.MeshLambertMaterial({flatShading:true})
  for(const [type,items] of meshes){
   const geo=type==='box'?new T.BoxGeometry():new T.CylinderGeometry(type==='roof'?0:1,1,1,type==='roof'?4:12)

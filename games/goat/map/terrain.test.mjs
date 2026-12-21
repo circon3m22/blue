@@ -50,3 +50,27 @@ test('Interior has shallow plains, wetland pools and dry dunes',()=>{
  assert.ok(wetland.dry>.05&&wetland.dry<.95)
  assert.ok(dunes.range>plain.range&&dunes.dry===1)
 })
+test('South bay is continuous from the west headland to the eastern dunes',async()=>{
+ const {shore,wave}=await import('./shore.js')
+ for(let x=884;x<=1604;x+=8){
+  const z=shore(x)
+  assert.ok(ground(x,z-23)>.65)
+  assert.ok(ground(x,z+14)<.1)
+  assert.ok(Number.isFinite(wave(x,z,2)))
+ }
+})
+test('Knopik walks into the cottage, exits, swims and comes back ashore',async()=>{
+ const {beachWalk}=await import('./walk.js')
+ const view=new T.Scene(),camera=new T.Vector3()
+ const beach=beachWalk(view,new T.DirectionalLight(),{shadowMap:{}})
+ let t=0
+ function move(n,z){
+  for(let i=0;i<n;i++)beach.update(camera,t+=.04,.04,true,0,-.32,0,z,false,false)
+ }
+ move(86,-1)
+ assert.ok(beach.indoors)
+ move(290,1)
+ assert.ok(!beach.indoors&&beach.swimming)
+ move(135,-1)
+ assert.ok(!beach.swimming&&beach.p.y>0)
+})

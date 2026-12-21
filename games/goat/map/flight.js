@@ -1,3 +1,4 @@
+import {beachWalk} from './walk.js'
 import * as T from 'three'
 import {terrain,ground} from './terrain.js'
 import {objects,sites} from './objects.js'
@@ -10,16 +11,31 @@ scene.add(new T.HemisphereLight(0xfffcf4,0xb7d4ee,1.76))
 const sun=new T.DirectionalLight(0xffefd7,2.1)
 sun.position.set(-5,7,3);scene.add(sun)
 const updateTerrain=terrain(scene);objects(scene)
+const beach=beachWalk(scene,sun,renderer)
+let walk=false,run=false,jumpRequest=false,angle=-.31
 const pos=camera.position,keys=new Set(),vec=new T.Vector3(),forward=new T.Vector3()
 let zoom=0,yaw=0,pitch=0,flight=null,mode=1,labels=true,overview=true
 const speeds=[6,55,210],marks=[],nodes=[]
 const fmt=n=>n>=1000?(n/1000).toFixed(2)+' км':Math.round(n)+' м'
+function toggle(active){
+ walk=active;run=false;jumpRequest=false
+ document.body.classList.toggle('walking',walk)
+ $('#play').textContent=walk?'Полёт':'Кнопик'
+ $('#run').classList.remove('on')
+ if(walk){
+  stop();clear();zoom=0;yaw=-1.98;angle=-.28;beach.start()
+ }else speed(1)
+}
+$('#play').onclick=()=>toggle(!walk)
+$('#run').onclick=()=>{$('#run').classList.toggle('on',run=!run)}
+$('#hop').onpointerdown=()=>jumpRequest=true
 function stop(){flight=null;overview=false}
 function go(x,y,z,az,el){
  zoom=0
  flight={start:performance.now(),t:0,from:pos.clone(),to:new T.Vector3(x,y,z),az,el,dy:T.MathUtils.euclideanModulo(yaw-az+PI,PI*2)-PI,dp:pitch-el}
 }
 function home(instant=false){
+ if(walk)toggle(false)
  overview=true
  if(!instant)speed(2)
  const angle=innerWidth<innerHeight?1.32:1.04
@@ -34,6 +50,8 @@ function resize(){
 }
 resize();window.addEventListener('resize',resize)
 function jump(i){
+ if(walk)toggle(false)
+ if(i===0){toggle(true);return}
  stop();speed(1)
  if(i===5){
   const back=innerWidth<innerHeight?1210:785
@@ -61,7 +79,7 @@ $('#names').onclick=()=>{labels=!labels;$('#tags').hidden=!labels;$('#names').cl
 function speed(i){mode=i;$('#speed').textContent=speeds[i]+' м/с'}
 speed(2);$('#speed').onclick=()=>speed((mode+1)%3)
 const key=k=>Number(keys.has(k))
-onkeydown=e=>{if(e.target.tagName==='SELECT')return;keys.add(e.code);if(e.code==='Home')home()}
+onkeydown=e=>{if(e.target.tagName==='SELECT')return;keys.add(e.code);if(e.code==='Space'){e.preventDefault();if(!e.repeat)jumpRequest=true}if(e.code==='KeyK'&&!e.repeat)toggle(!walk);if(e.code==='Home')home()}
 onkeyup=e=>keys.delete(e.code)
 let stickX=0,stickZ=0
 function drag(el,start,move,end){
@@ -72,7 +90,7 @@ function drag(el,start,move,end){
 }
 let sx,sy
 drag(canvas,e=>{sx=e.clientX;sy=e.clientY},e=>{
- stop();yaw+=(e.clientX-sx)*.005;pitch+=(sy-e.clientY)*.005
+ stop();yaw+=(e.clientX-sx)*.005;if(walk)angle=max(-1.32,min(.04,angle+(sy-e.clientY)*.005));else pitch+=(sy-e.clientY)*.005
  pitch=max(-1.568,min(1.48,pitch));sx=e.clientX;sy=e.clientY
 },()=>{})
 function joystick(e){
@@ -83,7 +101,7 @@ function resetStick(){stickX=stickZ=0;$('#stick b').style.transform=''}
 drag($('#stick'),joystick,joystick,resetStick)
 for(const [id,k] of [['#up','KeyE'],['#down','KeyQ']])drag($(id),()=>keys.add(k),()=>{},()=>keys.delete(k))
 onblur=()=>{keys.clear();resetStick();zoom=0}
-canvas.onwheel=e=>{e.preventDefault();stop();zoom-=Math.sign(e.deltaY)*min(550,4+pos.y*.12)}
+canvas.onwheel=e=>{if(walk)return;e.preventDefault();stop();zoom-=Math.sign(e.deltaY)*min(550,4+pos.y*.12)}
 function hit(){
  camera.getWorldDirection(forward)
  let last=0
@@ -133,7 +151,9 @@ function frame(now){
  const x=key('KeyD')-key('KeyA')+stickX,z=key('KeyS')-key('KeyW')+stickZ,y=key('KeyE')-key('KeyQ')
  const v=dt*speeds[mode]*(key('ShiftLeft')?4:1)/max(1,hypot(x,z,y))
  if(x||y||z)stop()
- if(flight){
+ if(walk){
+  pitch=beach.update(pos,now*.001,dt,true,yaw,angle,x,z,run||key("ShiftLeft"),jumpRequest);jumpRequest=false
+ }else if(flight){
   const f=flight;f.t=min(1,max(0,(now-f.start)/1350))
   const t=f.t*f.t*(3-2*f.t)
   pos.lerpVectors(f.from,f.to,t);pos.y+=sin(t*PI)*min(520,f.from.distanceTo(f.to)*.25)
@@ -145,13 +165,14 @@ function frame(now){
   pos.addScaledVector(camera.getWorldDirection(forward),impulse)
  }
  pos.x=max(-2400,min(4900,pos.x));pos.z=max(-2500,min(5700,pos.z))
- pos.y=max(ground(pos.x,pos.z)+1.7,min(max(9000,3400/camera.aspect),pos.y))
+ if(!walk)pos.y=max(ground(pos.x,pos.z)+1.7,min(max(9000,3400/camera.aspect),pos.y))
+ if(!walk)beach.update(pos,now*.001,dt,false,yaw,pitch)
  camera.rotation.set(pitch,-yaw,0,'YXZ')
  camera.near=max(.22,(pos.y-500)/30);camera.updateProjectionMatrix();camera.updateMatrixWorld()
- scene.fog.density=.00023/(1+pos.y*.0014)
+ scene.fog.density=walk?.005:.00023/(1+pos.y*.0014)
  $('#hud').textContent='↥ '+fmt(pos.y-ground(pos.x,pos.z))+'   ·   '+['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][T.MathUtils.euclideanModulo(Math.round(yaw*4/PI),8)]
  $("#aim").hidden=overview&&labels&&!marks.length
- if(labels){
+ if(labels&&!walk){
   const taken=[]
   for(const {tag,p} of ordered){
    vec.copy(p).project(camera)
@@ -161,8 +182,10 @@ function frame(now){
   }
  }
  ruler()
- const next=[...pos,yaw,pitch,innerWidth,innerHeight,marks.length].join()
- if(previous!==next){updateTerrain(pos);renderer.render(scene,camera);previous=next}
+ const next=[walk,...pos,yaw,pitch,innerWidth,innerHeight,marks.length].join()
+ if(walk||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||previous!==next){updateTerrain(pos);renderer.render(scene,camera);previous=next}
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
+
+if(location.hash==="#beach")toggle(true)

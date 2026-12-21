@@ -20,11 +20,20 @@ footer{bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translate
 @media(pointer:coarse),(max-width:760px){#stick,#vertical{display:flex;bottom:max(72px,calc(62px + env(safe-area-inset-bottom)))}#stick{width:110px;height:110px;border:2px solid #fff9;border-radius:50%;background:#10203880;position:absolute;left:max(19px,env(safe-area-inset-left));align-items:center;justify-content:center}#stick b{border-radius:50%;background:#ffde9e;border:3px solid #273147;width:41px;height:41px;pointer-events:none}#vertical{flex-direction:column;right:max(20px,env(safe-area-inset-right))}#vertical button{font-size:22px;width:54px;height:49px}
 #tags button{font-size:10px;padding:4px 5px}header{gap:4px}button,select,.panel{font-size:12px;padding:9px 7px}select{max-width:121px}#hud{font-size:12px}footer{gap:5px}}
 @media(max-width:520px){#hud{top:calc(max(12px,env(safe-area-inset-top)) + 44px);border:0;box-shadow:none;padding:5px 7px}#tags button{font-size:10px}}
+#play{background:#ffcf69;color:#172135;border-color:#ffe3a2}
+#playActions,.walking :is(#speed,#measure,#clear,#low,#names,#tags,#aim,#hud,#vertical,#hint){display:none}
+.walking #playActions{display:flex;position:absolute;bottom:max(32px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right));align-items:end;gap:12px}
+.walking #stick{bottom:max(26px,env(safe-area-inset-bottom))}
+#playActions button{height:55px;min-width:60px;font-size:15px}
+#playActions #hop{height:72px;background:#ffcd62;color:#152743}
+.walking footer{left:auto;right:14px;top:max(12px,env(safe-area-inset-top));bottom:auto;transform:none}
+@media(min-width:1000px){.walking #help{display:block;color:white;text-shadow:0 1px 3px #000;position:absolute;bottom:15px;left:15px}}
+#help{display:none}
 </style>
 <body><canvas></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
 <header><button id="home">Корда</button><select aria-label="Перелёт"><option>Перелететь…</option></select><button id="names">Метки</button><button id="low">К земле</button></header>
 <div id="hud" class="panel"></div>
 <div id="stick"><b></b></div><div id="vertical"><button id="up">▲</button><button id="down">▼</button></div>
-<footer><button id="speed"></button><button id="measure">Линейка</button><button id="clear" hidden>Сброс</button></footer>
+<div id="playActions"><button id="run">Бег</button><button id="hop">Прыжок</button></div><div id="help">WASD · Shift бег · Пробел прыжок · Обзор мышью</div><footer><button id="play">Кнопик</button><button id="speed"></button><button id="measure">Линейка</button><button id="clear" hidden>Сброс</button></footer>
 <div id="hint">WASD · Q / E высота · Shift ускорение · Обзор мышью</div>
 <script>/*bundle*/</script></body></html>
