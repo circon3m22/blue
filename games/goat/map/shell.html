@@ -21,19 +21,103 @@ footer{bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translate
 #tags button{font-size:10px;padding:4px 5px}header{gap:4px}button,select,.panel{font-size:12px;padding:9px 7px}select{max-width:121px}#hud{font-size:12px}footer{gap:5px}}
 @media(max-width:520px){#hud{top:calc(max(12px,env(safe-area-inset-top)) + 44px);border:0;box-shadow:none;padding:5px 7px}#tags button{font-size:10px}}
 #play{background:#ffcf69;color:#172135;border-color:#ffe3a2}
-#playActions,.walking :is(#speed,#measure,#clear,#low,#names,#tags,#aim,#hud,#vertical,#hint){display:none}
-.walking #playActions{display:flex;position:absolute;bottom:max(32px,env(safe-area-inset-bottom));right:max(18px,env(safe-area-inset-right));align-items:end;gap:12px}
-.walking #stick{bottom:max(26px,env(safe-area-inset-bottom))}
-#playActions button{height:55px;min-width:60px;font-size:15px}
-#playActions #hop{height:72px;background:#ffcd62;color:#152743}
-.walking footer{left:auto;right:14px;top:max(12px,env(safe-area-inset-top));bottom:auto;transform:none}
-@media(min-width:1000px){.walking #help{display:block;color:white;text-shadow:0 1px 3px #000;position:absolute;bottom:15px;left:15px}}
-#help{display:none}
+body.walking > :is(header,footer,#stick,#vertical,#tags,#aim,#hud,#hint){display:none}
 </style>
-<body><canvas></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
+<style>
+/*beach-font*/
+#southBeachHud{
+  --night:#15192d;--board:#222c46;--slate:#384867;--cream:#fff2cf;--gold:#ffca66;
+  --gap:clamp(12px,1.5vw,24px);
+  --left:max(var(--gap),env(safe-area-inset-left));--right:max(var(--gap),env(safe-area-inset-right));
+  --top:max(var(--gap),env(safe-area-inset-top));--bottom:max(var(--gap),env(safe-area-inset-bottom));
+  --cut:polygon(0 6px,3px 6px,3px 3px,6px 3px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0 calc(100% - 6px));
+  --edge:inset 0 3px #ffffff38,inset 0 -4px #12162c55;
+  position:fixed;inset:0;z-index:2;pointer-events:none;color:var(--cream);
+  font:20px/1.2 Tiny,monospace;font-synthesis:none;
+  -webkit-tap-highlight-color:transparent;
+}
+#southBeachHud [hidden]{display:none}
+#southBeachHud :is(header,footer){
+  position:fixed;display:flex;align-items:center;gap:8px;
+  left:var(--left);right:var(--right);pointer-events:none;
+  white-space:normal;transform:none;
+}
+#southBeachHud header{top:var(--top)}
+#southBeachHud footer{bottom:var(--bottom)}
+#southBeachHud :is(button,.panel){
+  background:var(--board);border:3px solid var(--night);color:var(--cream);
+  font:inherit;clip-path:var(--cut);box-shadow:var(--edge);padding:7px 12px;border-radius:0;
+}
+#southBeachHud button{pointer-events:auto;cursor:pointer;min-height:42px}
+#southBeachHud button:is(:hover,:active,.gold,.on){background:var(--gold);color:var(--night)}
+#southBeachHud svg{width:22px;height:22px;display:block;shape-rendering:crispEdges}
+#southBeachHud header button,#southBeachHud #southTouch button{display:grid;place-items:center;width:44px;padding:0}
+#southBeachHud header button[hidden]{display:none}
+#southBeachHud #portrait{width:40px;height:38px;margin-right:auto}
+#southStatus{
+  position:fixed;top:calc(var(--top) + 52px);left:var(--left);
+  display:flex;align-items:center;gap:8px;font-size:17px;
+}
+#southBeachHud #southStatus{background:#15192deb;padding:5px 10px;font-size:17px}
+#southStatus strong{font-weight:400;color:var(--gold)}
+#southBeachHud #southKeys{justify-content:center;font-size:16px}
+#southBeachHud #southTouch{display:none;align-items:flex-end}
+#southPad{
+  width:111px;height:111px;background:#18264380;border:3px solid #fff3;
+  pointer-events:auto;position:relative;margin-right:auto;clip-path:var(--cut);
+}
+#southPad:before,#southPad:after{
+  content:"";position:absolute;inset:5px 40px;background:var(--cream);
+  clip-path:polygon(50% 0,100% 14%,0 14%,50% 0,50% 100%,0 86%,100% 86%,50% 100%);
+}
+#southPad:after{transform:rotate(90deg)}
+#southPadStick{position:absolute;background:var(--cream);inset:31px;clip-path:var(--cut);box-shadow:inset 0 -7px #c39b75,inset 0 6px white}
+#southBeachHud #southTouch button{width:56px;height:56px}
+#southJump{position:absolute;right:0;bottom:84px}
+#southRun{position:absolute;right:84px;bottom:126px}
+#southMenu{
+  position:fixed;inset:0;z-index:4;background:#0b102b8f;backdrop-filter:blur(4px);
+  display:grid;place-items:center;pointer-events:auto;
+}
+#southBeachHud #southMenu section{
+  display:grid;gap:10px;text-align:center;padding:22px;width:min(330px,90vw);
+  max-height:94dvh;overflow:auto;touch-action:pan-y;
+}
+#southMenu h2{font-size:26px;color:var(--gold);margin:0}
+@media(pointer:coarse),(max-width:740px){
+  #southBeachHud #southTouch{display:flex}#southBeachHud #southKeys{display:none}
+  #southBeachHud header{gap:4px}#southBeachHud header button{width:39px;min-height:39px}
+}
+@media(max-height:460px){
+  #southBeachHud #southMenu section{gap:4px;padding:8px}#southBeachHud #southMenu button{min-height:32px;padding:4px}
+  #southBeachHud #southTouch{transform:scale(.85);transform-origin:bottom right}#southPad{margin-left:-17%}
+}
+@media(max-width:375px){
+  #southBeachHud #southTouch button{width:50px;height:50px}#southPad{width:96px;height:96px}#southPadStick{inset:24px}
+}
+@media(max-width:350px){
+  #southBeachHud header button{min-height:34px;width:34px}#southBeachHud #portrait{width:32px}
+}
+</style>
+<body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
 <header><button id="home">Корда</button><select aria-label="Перелёт"><option>Перелететь…</option></select><button id="names">Метки</button><button id="low">К земле</button></header>
 <div id="hud" class="panel"></div>
 <div id="stick"><b></b></div><div id="vertical"><button id="up">▲</button><button id="down">▼</button></div>
-<div id="playActions"><button id="run">Бег</button><button id="hop">Прыжок</button></div><div id="help">WASD · Shift бег · Пробел прыжок · Обзор мышью</div><footer><button id="play">Кнопик</button><button id="speed"></button><button id="measure">Линейка</button><button id="clear" hidden>Сброс</button></footer>
+<footer><button id="play">Кнопик</button><button id="speed"></button><button id="measure">Линейка</button><button id="clear" hidden>Сброс</button></footer>
 <div id="hint">WASD · Q / E высота · Shift ускорение · Обзор мышью</div>
+<div id="southBeachHud" hidden>
+<header><svg id="portrait" viewBox="0 0 20 19" aria-label="Кнопик" role="img"></svg><div id="hearts" hidden></div>
+<button id="southCam" data-icon="goal" title="Свободный полёт (K)" aria-label="Свободный полёт"></button>
+<button id="southAudio" data-icon="sound" hidden aria-label="Звук"></button>
+<button id="southPause" data-icon="pause" title="Пауза (Esc)" aria-label="Пауза"></button></header>
+<div id="southStatus" class="panel"><strong>БУХТА</strong><span id="southState"></span></div>
+<footer id="southKeys"><div class="panel">WASD · Shift бег · Пробел прыжок · Мышь обзор</div></footer>
+<footer id="southTouch"><div id="southPad" aria-label="Джойстик"><div id="southPadStick"></div></div>
+<button id="southRun" data-icon="run" aria-label="Бег"></button>
+<button id="southJump" data-icon="jump" aria-label="Прыжок"></button></footer>
+<div id="southMenu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="southMenuTitle">
+<h2 id="southMenuTitle">Пауза</h2>
+<button class="gold" id="southResume">Продолжить</button>
+<button id="southRestart">На пляж</button><button id="southExit">Свободный полёт</button></section></div>
+</div>
 <script>/*bundle*/</script></body></html>

@@ -1,13 +1,14 @@
 import * as T from 'three'
 import {knopik} from '../knopik.js'
-import {surf,shore,across,wave} from './shore.js'
+import {shore,across,wave,drift} from './shore.js'
+import {surf} from './south-beach-water.js'
 import {resort} from './resort.js'
-import {ground} from './terrain.js'
+import {ground,seabed,coastClock} from './terrain.js'
 const {abs,sin,cos,hypot,min,max,exp,atan2,PI}=Math
-export function beachWalk(scene,sun,renderer){
+export function beachWalk(scene,sun,renderer,audio){
  const {dog,head,tail,ears,body,legs,arms,eyes}=knopik(scene)
- const water=surf(scene),v=new T.Vector3(),p=dog.position
- let town,gait=0,vy=0,lift=0,swim=false,inside=null
+ const water=surf(scene,seabed),v=new T.Vector3(),p=dog.position
+ let town,gait=0,vy=0,lift=0,swim=false,wet=false,inside=null,wakeAt=0,stepDistance=0
  const marker=new T.Mesh(new T.CircleGeometry(.51,22),new T.MeshBasicMaterial({transparent:true,opacity:.22,color:0x432935,depthWrite:false}))
  marker.rotation.x=-PI/2;scene.add(marker)
  const foam=new T.InstancedMesh(new T.IcosahedronGeometry(.045),new T.MeshBasicMaterial({color:0xe6ffff}),36)
@@ -22,16 +23,16 @@ export function beachWalk(scene,sun,renderer){
  const tracks=[],lastStep=new T.Vector3()
  let foot=1
  function footprints(t){
-  if(v.length()>1&&!lift&&p.distanceTo(lastStep)>.54&&across(p.x,p.z)>-37&&across(p.x,p.z)<1){
+  if(v.length()>1&&!lift&&!wet&&p.distanceTo(lastStep)>.54&&across(p.x,p.z)>-37&&across(p.x,p.z)<1){
    const x=p.x+foot*.132*cos(dog.rotation.y),z=p.z-foot*.132*sin(dog.rotation.y)
-   tracks.push({x,z,at:t,y:ground(x,z),a:dog.rotation.y})
+   tracks.push({x,z,at:t,y:seabed(x,z),a:dog.rotation.y})
    if(tracks.length>48)tracks.shift()
    lastStep.copy(p);foot=-foot
   }
   let n=0
   for(let i=tracks.length-1;i>=0;i--){
    const {x,z,at,y,a}=tracks[i],size=min(1,(at+13-t)/4)
-   if(size<=0||wave(x,z,t)>y){tracks.splice(i,1);continue}
+   if(size<=0||wave(x,z,t,y)>y){tracks.splice(i,1);continue}
    dummy.position.set(x,y+.026,z)
    dummy.rotation.set(ground(x,z+.5)-ground(x,z-.5),0,ground(x+.5,z)-ground(x-.5))
    dummy.rotateY(a);dummy.rotateX(-PI/2);dummy.scale.set(.088*size,.138*size,1)
@@ -41,10 +42,10 @@ export function beachWalk(scene,sun,renderer){
  }
  prints.count=0;foam.count=0
  let next=0
- function spray(dt,speed,wet){
-  if(wet&&speed>.3){
+ function spray(dt,speed,wet,waterY,entered){
+  if(wet&&(speed>.3||entered)){
    const b=droplets[next++%droplets.length]
-   b.age=0;b.p.set(p.x,max(p.y+.06,0),p.z)
+   b.age=0;b.p.set(p.x,waterY+.06,p.z)
    b.v.set(3*Math.random()-1.5,1.3+Math.random()*1.6,3*Math.random()-1.5)
   }
   let n=0
@@ -62,17 +63,20 @@ export function beachWalk(scene,sun,renderer){
  renderer.shadowMap.type=T.PCFShadowMap
  function start(){
   p.set(1080,ground(1080,shore(1080)-21),shore(1080)-21)
-  dog.rotation.y=1.98;lift=vy=0;swim=false;v.set(0,0,0)
+  dog.rotation.y=1.98;lift=vy=wakeAt=stepDistance=0;swim=wet=false;v.set(0,0,0)
+  lastStep.copy(p);tracks.length=0;prints.count=foam.count=0;water.reset()
+  for(const drop of droplets)drop.age=1
  }
  start()
  function move(dt,t,yaw,x,z,run,jump){
   const {obstacles,homes}=town
-  const speed=(swim?3.7:run?8.8:4.65)/max(1,hypot(x,z)),f=1-exp(-dt*(swim?5:15))
+  const speed=(swim?3.7:(run?8.8:4.65)*(wet?.72:1))/max(1,hypot(x,z)),f=1-exp(-dt*(swim?5:15))
   v.x+=((x*cos(yaw)-z*sin(yaw))*speed-v.x)*f
   v.z+=((z*cos(yaw)+x*sin(yaw))*speed-v.z)*f
   const n=Math.max(1,Math.ceil(dt/.02))
   for(let i=0;i<n;i++){
    p.x+=v.x*dt/n;p.z+=v.z*dt/n
+   if(wet)drift(p,dt/n,t,seabed(p.x,p.z),swim)
    for(const [a,b,r] of obstacles){
     const dx=p.x-a,dz=p.z-b
     if(abs(dx)>r+.26||abs(dz)>r+.26)continue
@@ -83,14 +87,29 @@ export function beachWalk(scene,sun,renderer){
    const edge=shore(p.x)
    p.z=max(edge-103,min(edge+39,p.z))
   }
-  const s=across(p.x,p.z),waterY=wave(p.x,p.z,t)
-  const floor=s>0?-s*.095:homes.floor(p.x,p.z)
-  swim=waterY-floor>(swim?.78:1.04)&&s>0
+  const bottom=seabed(p.x,p.z),waterY=wave(p.x,p.z,t,bottom)
+  const floor=bottom>0?homes.floor(p.x,p.z):bottom
+  const wasWet=wet,wasLift=lift
   if(jump&&lift===0&&!swim)vy=6.9
   vy-=dt*18;lift=max(0,lift+dt*vy)
   if(!lift)vy=0
-  const y=swim?waterY-.66:max(floor,waterY-.75)
-  p.y+=(y+lift-p.y)*(1-exp(-dt*(swim?14:38)))
+  const swimNow=waterY-floor>(swim?.63:.77)
+  const y=max(floor,waterY-.82)
+  p.y+=(y+lift-p.y)*(1-exp(-dt*(swimNow?14:38)))
+  wet=waterY-p.y>(wasWet?.01:.06)
+  swim=wet&&swimNow&&lift<.2
+  const entered=wet&&(!wasWet||wasLift>0&&!lift),speedNow=v.length()
+  if(wet&&(entered||t>=wakeAt)){
+   water.wake(p,t,entered?1.12:.59+speedNow*.1)
+   wakeAt=t+(speedNow>.3?.22:.93)
+  }
+  if(entered){audio?.play('splash',p,.46);stepDistance=0}
+  if(!lift&&speedNow>.4){
+   stepDistance+=dt*speedNow
+   if(stepDistance>(swim?.82:run?.68:.55)){
+    stepDistance=0;audio?.play(wet?'water':'sand',p,.21+speedNow*.024)
+   }
+  }else if(!lift)stepDistance=0
   const power=min(1,v.length()/4)
   if(power>.04){
    const a=atan2(v.x,v.z)-dog.rotation.y
@@ -108,7 +127,7 @@ export function beachWalk(scene,sun,renderer){
    ears[i].rotation.x=.082*sin(t*4+i)+power*.13*sin(gait*2)
   }
   footprints(t)
-  spray(dt,v.length(),s>-.8&&lift<.2)
+  spray(dt,speedNow,wet&&lift<.2,waterY,entered)
  }
  function update(pos,t,dt,walk,yaw,pitch,x,z,run,jump){
   const close=walk||pos.x>605&&pos.x<1920&&pos.z>2060&&pos.y<650
@@ -133,9 +152,9 @@ export function beachWalk(scene,sun,renderer){
   }else{
    sun.target.position.set(0,0,0);sun.position.set(-5,7,3)
   }
-  water(pos,t,p,walk&&v.length()>.2&&across(p.x,p.z)>-1)
+  coastClock.value=t;water.update(pos,t)
   if(town)inside=town.update(pos,dt,t,p,yaw)
   return pitch
  }
- return {start,update,p,get swimming(){return swim},get indoors(){return Boolean(inside)}}
+ return {start,update,p,get swimming(){return swim},get wet(){return wet},get indoors(){return Boolean(inside)}}
 }

@@ -1,4 +1,7 @@
 import {beachWalk} from './walk.js'
+import {mountSouthBeachHud} from './south-beach-hud.js'
+import {createSouthBeachAudio,southBeachAudioFactor} from './south-beach-sound.js'
+import {shore} from './shore.js'
 import * as T from 'three'
 import {terrain,ground} from './terrain.js'
 import {objects,sites} from './objects.js'
@@ -11,24 +14,66 @@ scene.add(new T.HemisphereLight(0xfffcf4,0xb7d4ee,1.76))
 const sun=new T.DirectionalLight(0xffefd7,2.1)
 sun.position.set(-5,7,3);scene.add(sun)
 const updateTerrain=terrain(scene);objects(scene)
-const beach=beachWalk(scene,sun,renderer)
+const audio=createSouthBeachAudio(),listener={x:0,y:0,z:0,yaw:0,shoreZ:0,shoreSlope:0,across:0,inside:false}
+const beach=beachWalk(scene,sun,renderer,audio)
 let walk=false,run=false,jumpRequest=false,angle=-.31
 const pos=camera.position,keys=new Set(),vec=new T.Vector3(),forward=new T.Vector3()
 let zoom=0,yaw=0,pitch=0,flight=null,mode=1,labels=true,overview=true
 const speeds=[6,55,210],marks=[],nodes=[]
 const fmt=n=>n>=1000?(n/1000).toFixed(2)+' км':Math.round(n)+' м'
+let stickX=0,stickZ=0,muted=false,pausedAt=null,pausedDuration=0
+const south=mountSouthBeachHud({
+ move:(x,z)=>{stickX=x;stickZ=z},
+ run:active=>{run=active},
+ jump:()=>{jumpRequest=true},
+ pause:active=>{
+  clearWalkInputs()
+  if(active)pausedAt=performance.now()
+  else if(pausedAt!==null){pausedDuration+=performance.now()-pausedAt;pausedAt=null}
+  syncAudioVisibility(active)
+ },
+ restart:()=>{clearWalkInputs();resetWalk()},
+ exit:()=>toggle(false),
+ mute:()=>{muted=!muted;audio.setMuted(muted);if(!muted)audio.unlock();return muted}
+})
+let pagePresent=true
+function syncAudioVisibility(paused=south.paused){
+ audio.setVisible(pagePresent&&!document.hidden&&!paused)
+}
+function updateAudio(dt){
+ const p=walk?beach.p:pos
+ listener.x=p.x;listener.y=p.y+(walk?.66:0);listener.z=p.z;listener.yaw=yaw
+ listener.shoreZ=shore(p.x)
+ listener.shoreSlope=(shore(p.x+1)-shore(p.x-1))*.5
+ listener.across=(p.z-listener.shoreZ)/hypot(1,listener.shoreSlope)
+ listener.inside=walk&&beach.indoors
+ audio.tick(dt,listener)
+}
+function unlockAudio(e){
+ if(e.isTrusted&&!south.paused&&(walk||southBeachAudioFactor(listener.x,listener.y,listener.z,listener.across)>.004))audio.unlock()
+}
+// Never spend network or create a context at startup. A real user click,
+// tap or key can resume the same shoreline mix, including on #beach.
+for(const type of ['pointerdown','click','keydown'])addEventListener(type,unlockAudio)
+document.addEventListener('visibilitychange',()=>syncAudioVisibility())
+addEventListener('pageshow',()=>{pagePresent=true;syncAudioVisibility()})
+addEventListener('pagehide',e=>{pagePresent=false;syncAudioVisibility();if(!e.persisted)audio.dispose()})
+function clearWalkInputs(){
+ keys.clear();resetStick();cancelLook();cancelFlightStick();run=false;jumpRequest=false
+}
+function resetWalk(){
+ stop();clear();zoom=0;yaw=-1.98;angle=-.28;beach.start()
+}
 function toggle(active){
- walk=active;run=false;jumpRequest=false
+ if(active===walk)return
+ clearWalkInputs()
+ walk=active
+ south.setActive(walk)
  document.body.classList.toggle('walking',walk)
- $('#play').textContent=walk?'Полёт':'Кнопик'
- $('#run').classList.remove('on')
- if(walk){
-  stop();clear();zoom=0;yaw=-1.98;angle=-.28;beach.start()
- }else speed(1)
+ if(walk)resetWalk()
+ else speed(1)
 }
 $('#play').onclick=()=>toggle(!walk)
-$('#run').onclick=()=>{$('#run').classList.toggle('on',run=!run)}
-$('#hop').onpointerdown=()=>jumpRequest=true
 function stop(){flight=null;overview=false}
 function go(x,y,z,az,el){
  zoom=0
@@ -47,6 +92,7 @@ function resize(){
  renderer.setPixelRatio(min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight,false)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
  if(overview)home(true)
+ else if(walk&&south.paused){updateTerrain(pos);renderer.render(scene,camera)}
 }
 resize();window.addEventListener('resize',resize)
 function jump(i){
@@ -79,28 +125,52 @@ $('#names').onclick=()=>{labels=!labels;$('#tags').hidden=!labels;$('#names').cl
 function speed(i){mode=i;$('#speed').textContent=speeds[i]+' м/с'}
 speed(2);$('#speed').onclick=()=>speed((mode+1)%3)
 const key=k=>Number(keys.has(k))
-onkeydown=e=>{if(e.target.tagName==='SELECT')return;keys.add(e.code);if(e.code==='Space'){e.preventDefault();if(!e.repeat)jumpRequest=true}if(e.code==='KeyK'&&!e.repeat)toggle(!walk);if(e.code==='Home')home()}
+onkeydown=e=>{
+ if(e.target.tagName==='SELECT')return
+ if(walk&&e.code==='Escape'){
+  if(!e.repeat)south.togglePause()
+  return
+ }
+ if(walk&&south.paused)return
+ // Let ordinary keyboard activation reach a focused HUD button.
+ if(walk&&e.target.closest?.('#southBeachHud button')&&(e.code==='Space'||e.code==='Enter'))return
+ if(!walk||!e.repeat)keys.add(e.code)
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)jumpRequest=true}
+ if(e.code==='KeyK'&&!e.repeat)toggle(!walk)
+ if(e.code==='Home')home()
+}
 onkeyup=e=>keys.delete(e.code)
-let stickX=0,stickZ=0
-function drag(el,start,move,end){
+function drag(el,start,move,end,allowed=()=>true){
  let id=null
- el.onpointerdown=e=>{if(id!==null)return;id=e.pointerId;el.setPointerCapture(id);start(e)}
+ function cancel(){
+  const captured=id
+  id=null
+  if(captured===null)return
+  if(el.hasPointerCapture(captured))el.releasePointerCapture(captured)
+  end()
+ }
+ el.onpointerdown=e=>{if(id!==null||!allowed())return;id=e.pointerId;el.setPointerCapture(id);start(e)}
  el.onpointermove=e=>{if(id===e.pointerId)move(e)}
- el.onlostpointercapture=e=>{if(id===e.pointerId){id=null;end()}}
+ el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{if(id===e.pointerId)cancel()}
+ return cancel
 }
 let sx,sy
-drag(canvas,e=>{sx=e.clientX;sy=e.clientY},e=>{
+const cancelLook=drag(canvas,e=>{sx=e.clientX;sy=e.clientY},e=>{
  stop();yaw+=(e.clientX-sx)*.005;if(walk)angle=max(-1.32,min(.04,angle+(sy-e.clientY)*.005));else pitch+=(sy-e.clientY)*.005
  pitch=max(-1.568,min(1.48,pitch));sx=e.clientX;sy=e.clientY
-},()=>{})
+},()=>{},()=>!walk||!south.paused)
 function joystick(e){
  const r=$('#stick').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,k=max(35,hypot(x,z))
  stickX=x/k;stickZ=z/k;$('#stick b').style.transform='translate('+35*stickX+'px,'+35*stickZ+'px)'
 }
 function resetStick(){stickX=stickZ=0;$('#stick b').style.transform=''}
-drag($('#stick'),joystick,joystick,resetStick)
+const cancelFlightStick=drag($('#stick'),joystick,joystick,resetStick,()=>!walk)
 for(const [id,k] of [['#up','KeyE'],['#down','KeyQ']])drag($(id),()=>keys.add(k),()=>{},()=>keys.delete(k))
-onblur=()=>{keys.clear();resetStick();zoom=0}
+onblur=()=>{
+ if(walk)south.pause()
+ else {keys.clear();resetStick();zoom=0}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&walk)south.pause()})
 canvas.onwheel=e=>{if(walk)return;e.preventDefault();stop();zoom-=Math.sign(e.deltaY)*min(550,4+pos.y*.12)}
 function hit(){
  camera.getWorldDirection(forward)
@@ -148,11 +218,16 @@ const ordered=[nodes[8],...nodes.slice(10),...nodes.slice(0,8),nodes[9]]
 let last=performance.now(),previous=""
 function frame(now){
  const dt=min(.08,(now-last)/1000);last=now
- const x=key('KeyD')-key('KeyA')+stickX,z=key('KeyS')-key('KeyW')+stickZ,y=key('KeyE')-key('KeyQ')
+ if(walk&&south.paused){requestAnimationFrame(frame);return}
+ const beachTime=(now-pausedDuration)*.001
+ const x=(key('KeyD')||(walk&&key('ArrowRight')))-(key('KeyA')||(walk&&key('ArrowLeft')))+stickX,
+  z=(key('KeyS')||(walk&&key('ArrowDown')))-(key('KeyW')||(walk&&key('ArrowUp')))+stickZ,y=key('KeyE')-key('KeyQ')
  const v=dt*speeds[mode]*(key('ShiftLeft')?4:1)/max(1,hypot(x,z,y))
  if(x||y||z)stop()
  if(walk){
-  pitch=beach.update(pos,now*.001,dt,true,yaw,angle,x,z,run||key("ShiftLeft"),jumpRequest);jumpRequest=false
+  const running=run||key('ShiftLeft')||key('ShiftRight')
+  pitch=beach.update(pos,beachTime,dt,true,yaw,angle,x,z,running,jumpRequest);jumpRequest=false
+  south.update({swimming:beach.swimming,indoors:beach.indoors,run:running})
  }else if(flight){
   const f=flight;f.t=min(1,max(0,(now-f.start)/1350))
   const t=f.t*f.t*(3-2*f.t)
@@ -166,7 +241,8 @@ function frame(now){
  }
  pos.x=max(-2400,min(4900,pos.x));pos.z=max(-2500,min(5700,pos.z))
  if(!walk)pos.y=max(ground(pos.x,pos.z)+1.7,min(max(9000,3400/camera.aspect),pos.y))
- if(!walk)beach.update(pos,now*.001,dt,false,yaw,pitch)
+ if(!walk)beach.update(pos,beachTime,dt,false,yaw,pitch)
+ updateAudio(dt)
  camera.rotation.set(pitch,-yaw,0,'YXZ')
  camera.near=max(.22,(pos.y-500)/30);camera.updateProjectionMatrix();camera.updateMatrixWorld()
  scene.fog.density=walk?.005:.00023/(1+pos.y*.0014)

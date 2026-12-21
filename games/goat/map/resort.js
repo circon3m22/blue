@@ -3,7 +3,8 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {cottages} from '../cottages.js'
 import {crab} from '../crabs.js'
 import {shore} from './shore.js'
-import {ground} from './terrain.js'
+import {ground,seabed} from './terrain.js'
+import {drawSouthPalm,southBeachArt} from './south-beach-art.js'
 // Model builders from GOAT main.js, beach.js and shrubs.js, adapted for
 // instanced placement along the bay instead of a fixed miniature island.
 const {sin,cos,PI,abs,sqrt,hypot,max,min}=Math, tau=2*PI,V=T.Vector3
@@ -102,32 +103,6 @@ function rod(p,c,a,b,r){
  m.quaternion.setFromUnitVectors(new V(0,1,0),v.normalize());return m
 }
 const obstacles=[],navy=0x20344b,wood=0x8a4750,white=0xffeed2
-function palm(x,z,h){
- const y=height(x,z),g=group(world,x,y-.3,z);g.rotation.y=rnd()*tau
- obstacles.push([x,z,.44,h+1])
- for(let i=0;i<13;i++){
-   let f=i/13
-   tube(g,i%2?0xb96941:0x864157,f*f*h*.15,f*h,0,.174-.07*f,.226-.072*f,h/12,9).rotation.z=-f*.31
- }
- const crown=group(g,h*.135,h-.27)
- for(let j=0;j<13;j++){
-   const leaf=group(crown);leaf.rotation.y=j*2.4
-   const len=1.92+rnd()*.8,up=j<5?1.35:j<10?.56:.1
-   const pts=[],c=pick(j<5?[0x76ce65,0xb2db49]:[0x128469,0x28b276,0x196471])
-   // Continuous folded fronds. Each split tapers toward the spine.
-   function pt(i,s){
-     const f=i/28,notch=i>3&&i<27&&(i+(s<0?2:0))%4===0
-     const w=s*(notch?.16+.066*((i+j)%3):1)*sin(PI*f)**.68
-     return [len*f+abs(w)*.265,up*f+sin(PI*f)*.68-f*f*.94-abs(w)*.235,w*.48]
-   }
-   for(let i=0;i<28;i++)for(let s of [-1,1]){
-     const a=pt(i,0),b=pt(i+1,0),u=pt(i,s),v=pt(i+1,s)
-     pts.push(...a,...b,...v,...a,...v,...u)
-   }
-   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pts,3));geom.setAttribute('flex',new T.Float32BufferAttribute(pts.filter((_,i)=>i%3===0).map(x=>(x/len)**1.5),1));geom.computeVertexNormals();mesh(leaf,geom,c,0,0,0)
- }
- for(let i=0;i<4;i++)ball(crown,0x603028,.22*cos(i*1.6),-.21,.22*sin(i*1.6),.17,.23,.17)
-}
 const homes=cottages({scene,group,box,tube,ball,blob,obstacles,height,audio})
 function house(x,z,angle,col){
  const g=group(world,x,height(x,z),z);g.rotation.y=angle
@@ -282,8 +257,7 @@ function house(x,z,angle,col){
  function template(fn){
   fn();templates.push(bake(world)[0][1]);return templates.length-1
  }
- const trees=[0,1,2].map(i=>template(()=>palm(0,0,4.7+i*.62)))
- obstacles.splice(-3)
+ const trees=[0,1,2].map(i=>template(()=>drawSouthPalm({world,group,tube,ball,mesh,rnd},4.7+i*.62)))
  const plants=[0,1,2].map(i=>templates.push(foliage(i,rnd))-1)
  const sets=[red,teal,0xf3a62d].map(c=>template(()=>{
   parasol(0,0,c);chair(-1.16,.91,.19,c);chair(1.16,.85,-.22,c)
@@ -315,32 +289,7 @@ function house(x,z,angle,col){
   place(pick(sets),x,z,1,-Math.atan((shore(x+1)-shore(x-1))*.5))
   reserved.push([x,z]);obstacles.push([x,z,.44,2.8])
  }
- const open=(x,z,r)=>abs(x-1080)>3.4&&sites.every(([a,b])=>hypot(a-x,b-z)>4.8+r)&&reserved.every(([a,b])=>hypot(a-x,b-z)>2.6+r)
- const planted=[]
- function tree(x,z){
-  if(!open(x,z,.65)||planted.some(([a,b])=>hypot(x-a,z-b)<3.2))return
-  planted.push([x,z]);place(pick(trees),x,z,.83+rnd()*.67)
-  obstacles.push([x,z,.39,6])
- }
- for(const x of [1074,1086,1068,1091])tree(x,shore(x)-25)
- for(let i=0;i<750;i++){
-  const x=878+rnd()*734,z=shore(x)-21-rnd()*67
-  if(sin(x*.07+z*.13)+rnd()>.17)tree(x,z)
- }
- for(let i=0;i<3600;i++){
-  const x=878+rnd()*734,z=shore(x)-23-rnd()*67
-  if(open(x,z,0)&&sin(.126*x+.21*z)+cos(x*.19)+rnd()>.09)place(i%3?pick(plants):tuft,x,z,.44+1.04*rnd())
- }
- for(let i=0;i<560;i++){
-  const x=883+rnd()*721,z=shore(x)-2-rnd()*16
-  place(shell,x,z,.5+rnd()*.68)
- }
- for(let i=0;i<82;i++){
-  const x=887+rnd()*707
-  if(abs(x-1080)<19)continue
-  const z=shore(x)+rnd()*19-4,s=.47+rnd()*1.23
-  place(boulder,x,z,s,rnd()*tau,-.48);obstacles.push([x,z,s*1.33,1.6])
- }
+ const art=southBeachArt({scene,world,template,place,group,blob,rod,obstacles,sites,reserved,trees,plants,tuft,shell,boulder,homes,height,bed:seabed})
  // Far silhouettes share the very same transforms as the close models.
  const crowns=trees.map((_,i)=>template(()=>{
   const h=4.7+i*.62
@@ -365,8 +314,8 @@ function house(x,z,angle,col){
   }
   const m=build(id,id<6)
   const far=id<6?build(id<3?crowns[id]:scrub,false):null
-  batches.push({m,far,items,limit:id<3?42:id<6?19:id===shell?27:id===tuft?34:104,
-    horizon:id<3?355:93})
+  const [limit,horizon]=art.detailLimits.get(id)??[id<3?42:id<6?19:id===shell?27:id===tuft?34:104,id<3?355:93]
+  batches.push({m,far,items,limit,horizon})
  }
  const crabs=[]
  for(const x of [1077,1084,925,999,1050,1128,1170,1203,1250,1331,1390,1480,1550,1599]){
@@ -374,7 +323,7 @@ function house(x,z,angle,col){
   a.root.scale.setScalar(.6);crabs.push({...a,x,z:shore(x)-6-rnd()*3})
  }
  function update(pos,dt,t,p,yaw){
-  timer.value=t;walker.value.copy(p)
+  timer.value=t;walker.value.copy(p);art.update(pos,dt,t,p)
   for(const {m,far,items,limit,horizon} of batches){
    const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius
    let nearCount=0,farCount=0
