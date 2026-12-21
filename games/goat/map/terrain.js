@@ -1,10 +1,47 @@
 import * as T from 'three'
-const {min,max,sin,cos,exp,sqrt,floor,hypot}=Math
+const {min,max,sin,cos,exp,sqrt,floor,hypot,abs}=Math
 const clamp=x=>max(0,min(1,x))
 function smooth(x){x=clamp(x);return x*x*(3-2*x)}
-const coast=[[1190,0],[1290,55],[1380,253],[1660,361],[1880,267],[2130,337],[2206,495],[2420,580],[2500,870],[2350,1080],[2150,1150],[2170,1260],[2410,1370],[2460,1570],[2310,1700],[2180,1650],[2070,1780],[2100,1880],[2280,1940],[2180,2120],[1880,2190],[1780,2420],[1900,2670],[1780,2940],[1640,2980],[1570,2700],[1360,2560],[1140,2550],[920,2640],[780,2850],[700,3000],[510,2850],[430,2600],[540,2400],[210,2310],[60,2110],[150,1870],[0,1570],[88,1340],[0,1170],[175,860],[240,525],[473,310],[764,370],[939,249]]
-const step=8,w=364,d=426,N=w*d
+// Coast control points in metres, north to south, including the lee-side coves.
+const coast=[[1180,0],[1250,38],[1286,140],[1380,265],[1540,322],[1630,310],[1780,214],[1940,193],[2130,328],[2155,446],[2250,492],[2330,480],[2490,680],[2450,820],[2310,897],[2180,1064],[2050,1185],[2140,1270],[2300,1280],[2430,1390],[2460,1550],[2400,1670],[2300,1740],[2250,1650],[2140,1656],[2040,1740],[2090,1830],[2230,1910],[2370,1880],[2270,2020],[2120,2140],[1910,2160],[1740,2300],[1730,2440],[1820,2530],[1980,2590],[1940,2750],[1750,2880],[1660,2860],[1590,2730],[1420,2620],[1220,2540],[995,2600],[880,2730],[868,2860],[730,2990],[634,2930],[537,2770],[415,2680],[488,2540],[396,2370],[205,2320],[80,2200],[162,2050],[62,1920],[123,1700],[0,1550],[108,1430],[37,1170],[198,940],[128,760],[226,574],[431,298],[561,266],[749,380],[888,312],[925,170],[1040,165]]
+const step=4,tile=64,w=12*tile+1,d=14*tile+1,N=w*d
 const heights=new Float32Array(N),roads=new Float32Array(N),flow=new Float32Array(N)
+const estuary=new Float32Array(N),shore=new Float32Array(N),wet=new Float32Array(N),rock=new Float32Array(N)
+let seed=455
+const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+const table=Float32Array.from({length:65536},()=>2*random()-1)
+function noise(x,z){
+ const a=floor(x),b=floor(z),u=smooth(x-a),v=smooth(z-b),k=a+257*b
+ return (table[k&65535]*(1-u)+table[k+1&65535]*u)*(1-v)+(table[k+257&65535]*(1-u)+table[k+258&65535]*u)*v
+}
+// Signed distance to the smoothed coastline. Scan line fill and two
+// chamfer passes avoid testing every terrain sample against every segment.
+function shoreline(){
+ const path=new T.CatmullRomCurve3(coast.map(([x,z])=>new T.Vector3((x+200)/step,0,(z+200)/step)),true)
+ const rows=Array.from({length:d},()=>[])
+ let last=path.getPoint(0)
+ for(const p of path.getPoints(2600)){
+  const a=last;last=p
+  for(let j=Math.ceil(min(a.z,p.z));j<max(a.z,p.z);j++)rows[j].push(a.x+(j-a.z)*(p.x-a.x)/(p.z-a.z))
+ }
+ shore.fill(500)
+ const land=new Uint8Array(N)
+ rows.forEach((xs,j)=>{
+  xs.sort((a,b)=>a-b)
+  for(let i=0;i<xs.length;i+=2){
+   land.fill(1,j*w+Math.ceil(xs[i]),j*w+Math.ceil(xs[i+1]))
+   for(const x of [xs[i],xs[i+1]])shore[j*w+Math.round(x)]=abs(x-Math.round(x))
+  }
+ })
+ for(const s of [1,-1])for(let n=0;n<N;n++){
+  const k=s===1?n:N-1-n
+  if(k<w||k>=N-w||k%w===0||k%w===w-1)continue
+  if(land[k]!==land[k-w])shore[k]=min(.5,shore[k])
+  const a=k-s*w
+  shore[k]=min(shore[k],1+min(shore[k-s],shore[a]),1.4142+min(shore[a-1],shore[a+1]))
+ }
+ for(let i=0;i<N;i++)shore[i]*=land[i]?step:-step
+}
 function stamp(field,width,...nodes){
  const curve=new T.CatmullRomCurve3(nodes.map(([x,z])=>new T.Vector3(x,0,z)))
  const r=Math.ceil(width/step)
@@ -16,11 +53,13 @@ function stamp(field,width,...nodes){
   }
  }
 }
-stamp(flow,52,[1280,790],[1280,1080],[980,1190],[745,1130],[636,1290],[430,1320],[289,1510],[-60,1430])
-stamp(flow,68,[640,1240],[682,1480],[500,1650],[574,1890],[412,2070],[296,2000],[-35,2140])
-stamp(flow,38,[578,1290],[320,1160],[124,1270],[-32,1180])
-stamp(flow,42,[273,1480],[401,1710],[235,1810],[96,1660],[-45,1730])
-stamp(flow,35,[414,2050],[452,2240],[300,2390])
+const valley=new Float32Array(N)
+stamp(valley,175,[1278,756],[1246,905],[1300,1040],[1200,1140],[920,1210],[745,1130],[636,1290])
+stamp(flow,38,[1278,756],[1246,905],[1300,1040],[1200,1140],[920,1210],[745,1130],[636,1290],[430,1320],[289,1510],[-60,1430])
+stamp(flow,46,[640,1240],[682,1480],[500,1650],[574,1890],[412,2070],[296,2000],[-35,2140])
+stamp(flow,26,[578,1290],[320,1160],[124,1270],[-32,1180])
+stamp(flow,27,[273,1480],[401,1710],[235,1810],[96,1660],[-45,1730])
+stamp(flow,26,[414,2050],[452,2240],[300,2390])
 stamp(roads,10,[1080,2490],[966,2270],[835,2180],[724,1830],[830,1590],[800,1390],[720,1155],[882,934],[805,806],[972,641],[913,526],[1140,305],[1198,115])
 stamp(roads,10,[966,2270],[1380,2130],[1670,2120],[1840,1840],[1740,1610],[1840,1360],[1690,1110],[1810,970],[2050,790])
 stamp(roads,10,[1840,1840],[2050,1570],[2240,1540])
@@ -35,69 +74,253 @@ function height(x,z){
  return (heights[k]*(1-u)+heights[k+1]*u)*(1-v)+(heights[k+w]*(1-u)+heights[k+w+1]*u)*v
 }
 export const ground=(x,z)=>max(0,height(x,z))
-function land(x,z,k){
- let inside=false,best=1e8
- for(let i=0,j=coast.length-1;i<coast.length;j=i++){
-  const [a,b]=coast[j],[c,d]=coast[i],u=c-a,v=d-b
-  if((b>z)!=(d>z)&&x<a+u*(z-b)/v)inside=!inside
-  const t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v))
-  best=min(best,(x-a-u*t)**2+(z-b-v*t)**2)
+const pads=[[1198,115,100,78],[2050,790,232,158],[1280,1660,106,81],[2040,1550,165,20],[1080,2460,91,6]]
+// Three inland zones follow the southern watershed. Store the blend weights
+// as bytes for the atlas so no biome sampling runs in the frame loop.
+const plain=new Uint8Array(N),fen=new Uint8Array(N),sand=new Uint8Array(N)
+function interior(x,z,k,h,wide,mid,fine,grit){
+ if(x<540||x>2130||z<1120||z>2550)return h
+ const u=x+wide*69+mid*31+fine*10,v=z+noise(x/153+14,z/168)*54+mid*16+fine*7
+ const basin=(a,b,rx,rz,skew)=>{
+  const t=(v-b)/rz
+  return smooth((1-((u-a)/rx+skew*t)**2-t*t)*1.48)
  }
- const ripple=sin(x*.048+z*.017)*cos(z*.063)+.46*sin(x*.124-z*.18)
- const dist=(inside?1:-1)*sqrt(best)+7*ripple+18*cos(z*.021+x*.016)
- const peak=(a,b,r,s)=>exp(-((x-a)**2/(r*r)+(z-b)**2/(s*s)))
- const north=smooth((1500-z)/600)
- const marsh=smooth((950-x)/380)*smooth((z-930)/300)*smooth((2450-z)/300)
- const noise=sin(x*.017+cos(z*.02))*cos(z*.013)+.052*ripple
- let h=8+34*smooth((2450-z)/1150)+north*73+noise*(4+north*10)
- h+=328*peak(1120,790,158,266)+377*peak(1444,750,142,255)+180*peak(467,568,225,230)+80*peak(1985,710,390,248)
- h+=peak(1200,1480,359,364)*54+44*peak(1880,2240,255,190)
- h=h*(1-marsh)+marsh*(3.4+3.4*noise)
- h*=smooth(dist/(190-134*north))
- h+=min(0,dist)*.16+min(max(dist,0),35)*.12
- const f=flow[k]
- if(f>0){
-   const bed=-4+max(0,1110-z)*.60
-   h+=(min(h,bed)-h)*smooth(f*1.65)
-  }
- for(const [a,b,r,y] of pads)h+=(y-h)*smooth((r-hypot(x-a,z-b))/(r*.42))
- // Isolated reef spires southeast of the harbour.
- if(x>1920&&z>2200)for(let i=0;i<18;i++){
-  const a=2020+i*30,b=2920-32*i+sin(i*1.7)*56
-  h=max(h,18+sin(i*21)*12-hypot(x-a,z-b)*.69)
+ const meadow=max(basin(1315,1480,575,278,.22),basin(1210,1990,409,348,-.2))
+ if(meadow){
+  // Gravel terraces under the pass, broad grassland below the camp.
+  const terrace=19+.053*(2240-z)+wide*4+mid*1.6+fine*.38
+  h+=(terrace-h)*meadow*.94
+  plain[k]=255*meadow
+ }
+ const bog=max(basin(927,1930,295,352,-.29),basin(799,1650,180,254,.15))
+ if(bog){
+  const oxbow=abs(x-913-91*sin(z*.016)-34*mid)
+  const pool=1.1+wide*2.7+mid*2.9+fine*1.25+grit*.43-4.1*smooth((35-oxbow)/30)
+  h+=(pool-h)*bog
+  // Raised roadbed across saturated ground.
+  if(roads[k]>0)h=max(h,roads[k]*3.2-.6)
+  fen[k]=255*bog
+ }
+ const dunes=max(basin(1580,1950,331,374,-.48),basin(1710,2220,260,197,.45))
+ if(dunes){
+  // Leeward slip faces are steeper than the exposed windward flanks.
+  const drift=noise(x/110+13,z/135-7)
+  const a=.063*x-.029*z+1.9*wide+.55*mid+1.35*sin(z*.021+x*.008)+1.85*drift
+  const crest=.5+.5*sin(a+.57*sin(a))
+  const relief=5+crest*(12+7*drift)+wide*6+mid*2
+  h+=dunes*(relief+.54*(14+.038*(2300-z)-h))
+  sand[k]=255*dunes
  }
  return h
 }
-const pads=[[1198,115,74,78],[2050,790,200,158],[1280,1660,92,81],[2040,1550,158,20],[1080,2460,74,6]]
-export function terrain(scene){
- const g=new T.PlaneGeometry(2904,3400,w-1,d-1).rotateX(-Math.PI/2),p=g.attributes.position
- const col=new T.BufferAttribute(new Float32Array(N*3),3),c=new T.Color(),sand=new T.Color(0xffdf96),rock=new T.Color(0x877167),path=new T.Color(0xe4ae65)
- for(let k=0;k<N;k++)heights[k]=land(p.getX(k)+1252,p.getZ(k)+1500,k)
- for(let k=0;k<N;k++){
-  const x=p.getX(k)+1252,z=p.getZ(k)+1500,h=heights[k]
-  const slope=Math.hypot((heights[k-1]??h)-(heights[k+1]??h),(heights[k-w]??h)-(heights[k+w]??h))/10
-  p.setXYZ(k,x,max(0,h),z)
-  if(h<=0){
-   c.setHex(0x124b70).lerp(new T.Color(0x13afbb),smooth(1+h/29)).lerp(new T.Color(0x93f1d8),smooth(1+h/6))
-   if(h>-.6)c.setHex(0xd2fff1)
+function relief(x,z,k){
+ const wide=noise(x/186,z/186),mid=noise(x/62,z/62),fine=noise(x/21,z/21),grit=noise(x/9,z/9)
+ const marsh=smooth((960-x)/370)*smooth((z-840)/430)*smooth((2470-z)/360)
+ const north=smooth((1450-z)/820)
+ const headland=clamp(north+.6*noise(x/270,z/270)+.42*noise(x/110,z/110)+.18)
+ const dist=shore[k]+(1.2*wide*38+mid*26+fine*14+grit*6)*(.35+headland*.86+marsh)
+ const shelf=noise(x/115+4,z/113)*7+fine*2
+ let deep=min(-.05,dist*(.095+headland*.18)+shelf*smooth(-dist/80))
+ if(dist<0&&x>1820&&z>2170){
+  // Broken basalt ridges instead of a string of identical cones.
+  const cross=x+.85*z-4535+mid*53+fine*30
+  deep=max(deep,7+wide*12+mid*24+grit*8-abs(cross)*.49-30*exp(-(((x-2270)/36)**2+((z-2680)/20)**2))-max(0,abs(z-2690)-225)*.52)
+ }
+ if(dist<0){
+  heights[k]=min(deep,-52+min(x+200,z+200,2872-x,3384-z)*.23);rock[k]=deep>0?1:0;return
+ }
+ const beach=smooth((dist+5)/150)
+ const u=x+mid*21+wide*30+fine*6,v=z+wide*21+fine*9
+ function ridge(a,b,rx,rz,shear){
+  const dx=(u-a+(v-b)*shear)/rx,dz=(v-b)/rz
+  return max(0,1-sqrt(dx*dx+dz*dz))**1.55
+ }
+ const mass=exp(-(((x-1260)/525)**2+((z-744)/494)**2))
+ const spine=max(211*ridge(1110,779,294,454,-.37),316*ridge(1450,716,301,523,.42),
+   122*ridge(1050,919,368,226,.9),144*ridge(1516,856,282,312,-.72))
+ const edge=1-abs(noise(u/75,v/128))
+ const ribs=(edge*edge-.5)*35+(1-abs(noise(x/32,z/55)))*13+grit*3
+ let h=8+smooth((2510-z)/1520)*43+north*47+wide*22+mid*7+fine*2
+ h+=mass*(91+ribs)+spine+188*ridge(467,568,488,411,.33)+96*ridge(1940,698,571,420,-.25)
+ h+=52*ridge(1230,1470,499,538,.45)+80*ridge(1840,2120,470,349,-.48)+45*ridge(751,2660,215,412,-.63)
+ h+=north*(ribs*.68+wide*17)
+ h=max(3,h)*(1-marsh)+marsh*(3.4+3.1*mid+fine*1.9+grit*.65)
+ h=h*(beach*(1-headland)+headland*smooth(dist/60))+.096*min(dist,45)
+ h=interior(x,z,k,h,wide,mid,fine,grit)
+ // Continuous catchment from the saddle to the estuary.
+ const dz=max(0,1150-z)
+ const level=.19*dz+48*smooth((dz-114)/39)+39*smooth((dz-238)/100)
+ const flood=smooth((x-950)/200)*smooth((1420-z)/126)
+ const delta=smooth((920-x)/290)*smooth((z-920)/290)
+ const warpX=delta*(wide*37+mid*17+fine*5)
+ const warpZ=delta*(noise(x/94,z/107)*31+noise(x/28,z/41)*9)
+ const px=warpX/step,pz=warpZ/step,ix=floor(px),iz=floor(pz)
+ const u0=px-ix,v0=pz-iz,a=k+ix+w*iz
+ const channel=((flow[a]*(1-u0)+flow[a+1]*u0)*(1-v0)+(flow[a+w]*(1-u0)+flow[a+w+1]*u0)*v0)||0
+ const water=level*flood
+ const gorge=valley[k]
+ if(gorge>0){
+  // Lower a broad catchment before cutting the narrow stream itself.
+  const sides=clamp(gorge+(mid*.15+fine*.07)*sin(Math.PI*gorge))
+  h+=(min(h,water+6+9*abs(mid))-h)*smooth(sides*1.12)
+ }
+ estuary[k]=channel
+ if(channel>0){
+  const cut=smooth(channel*(1.46+delta*(.36+mid*.64)))
+  h+=(min(h,water-1.6)-h)*cut
+  if(channel>.69&&water>0){wet[k]=water;h=water}
+ }
+ for(const [a,b,r,y] of pads){
+  if(abs(x-a)>r||abs(z-b)>r)continue
+  h+=(y-h)*smooth((r-hypot(x-a,z-b))/(r*.43))
+ }
+ heights[k]=h
+ rock[k]=headland
+}
+// Bake slope, surface colour and sunlight into one mipmapped terrain atlas.
+// The same shoreline and trails survive every change of mesh resolution.
+function atlas(){
+ const data=new Uint8Array(N*4)
+ for(let j=0,k=0;j<d;j++)for(let i=0;i<w;i++,k++){
+  const h=heights[k],x=i*step-200,z=j*step-200
+  const grain=noise(x/12,z/12)*.34+noise(x/45,z/45)*.55+noise(x/137,z/137)*.75
+  let r,g,b
+  function tint(R,G,B,t){r+=(R-r)*t;g+=(G-g)*t;b+=(B-b)*t}
+  if(h<=0||wet[k]){
+   r=13;g=59;b=91
+   tint(12,118,151,smooth((h+46)/38))
+   tint(47,193,188,smooth((h+16)/15))
+   tint(160,228,199,smooth((h+5)/6))
+   if(estuary[k]>.1)tint(26,104,113,.93*smooth((shore[k]+75)/97))
+   if(wet[k])tint(197,241,232,clamp((heights[k-w]-h)*.12+.25))
+   else tint(247,255,234,smooth((h+.85)/.82)*.8*(1-smooth(estuary[k]*5)))
+   if(fen[k]){
+    tint(32,75,74,fen[k]/255)
+    tint(91,124,80,fen[k]/255*smooth((h+2.6)/2.6))
+   }
+   const light=1+grain*.115*smooth((h+40)/32)
+   r*=light;g*=light;b*=light
   }else{
-   c.setHex(0x79b85b).lerp(new T.Color(0x418c75),smooth((890-x)/320)*smooth((z-930)/380)*smooth((2450-z)/340)).lerp(new T.Color(0x2a8163),smooth(h/105))
-   if(h<9)c.lerp(sand,smooth((9-h)/5))
-   c.lerp(rock,max(smooth((slope-.34)/.65),smooth((h-180)/110)))
-   c.lerp(new T.Color(0xe6c79e),smooth((h-300)/150))
-   c.multiplyScalar(.94+.05*sin(x*.035+z*.017)+.04*cos(z*.051))
-   c.lerp(path,smooth(roads[k]*1.65))
-   if(flow[k]>.48&&z>800)c.setHex(0x56cace)
+   const dx=(heights[k+1]-heights[k-1])/8,dz=(heights[k+w]-heights[k-w])/8
+   const slope=sqrt(dx*dx+dz*dz)
+   const face=(.75+.62*dx-.35*dz)/sqrt(1+slope*slope)
+   let shade=0
+   for(let a=1;a<80;a=a*2+1){
+    const sample=heights[k-a+Math.round(.55*a)*w]
+    if(sample>h)shade=max(shade,(sample-h)/(step*a))
+   }
+   const low=smooth((910-x)/285)*smooth((z-965)/380)*smooth((2390-z)/305)
+   r=61;g=130;b=77
+   tint(126,161,75,clamp(.65+grain*.43-h*.0045))
+   tint(29,96,75,clamp(.85*low+grain*.18))
+   tint(239,217,162,(1-low*.85)*smooth((10-h+grain*3)/7))
+   const stone=max(smooth((slope+grain*.25-.32)/.51),smooth((h+grain*35-242)/105),shore[k]<0&&x>1900&&z>2200?1:0)
+   tint(134,127,106,stone)
+   tint(211,194,163,stone*clamp(grain*.48+.48*rock[k]))
+   if(plain[k]){
+    const grass=clamp(.51+.6*grain+.16*sin(.033*z+.016*x+grain*3))
+    tint(105+72*grass,155+22*grass,61+17*grass,plain[k]/255*.92)
+   }
+   if(fen[k]){
+    const dry=smooth((h+grain*2)/6)
+    tint(66+69*dry,102+36*dry,57-5*dry,fen[k]/255)
+    tint(154,158,73,fen[k]/255*smooth((1.45-abs(h-.7))/1.4)*.69)
+   }
+   if(sand[k]){
+    const bleach=clamp(.53+grain*.57)
+    tint(213+28*bleach,153+55*bleach,87+59*bleach,sand[k]/255)
+   }
+   tint(214-52*sand[k]/255,168-50*sand[k]/255,103-31*sand[k]/255,.88*smooth(roads[k]*1.35))
+   const light=(.65+face*.5+grain*.1+random()*.065)*(1-.34*smooth((shade-.63)/.72))
+   r*=light;g*=light;b*=light
   }
-  col.setXYZ(k,c.r,c.g,c.b)
+  data[4*k]=min(255,r);data[4*k+1]=min(255,g);data[4*k+2]=min(255,b);data[4*k+3]=255
  }
- g.setAttribute('color',col);g.computeVertexNormals()
- const mat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
- mat.onBeforeCompile=s=>{
-  s.vertexShader='varying float alt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nalt=position.y;')
-  s.fragmentShader='varying float alt;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat line=abs(fract(alt/25.+.5)-.5);diffuseColor.rgb*=1.-.145*step(12.,alt)*(1.-smoothstep(.0,.04+min(.18,fwidth(alt)*.022),line));')
+ const map=new T.DataTexture(data,w,d)
+ map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true
+ map.minFilter=T.LinearMipMapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true
+ return map
+}
+// Every tile retains the same border vertices at all levels. Fan out
+// coarse edge triangles to those vertices so adjacent tiles never split.
+function indices(stride){
+ const out=[],row=tile+1
+ for(let j=0;j<tile;j+=stride)for(let i=0;i<tile;i+=stride){
+  const a=j*row+i,b=a+stride,c=b+stride*row,d=c-stride
+  if(stride===1||i*j&&(i+stride)<tile&&(j+stride)<tile){
+   out.push(a,d,b,b,d,c);continue
+  }
+  const m=(a+c)/2
+  function edge(start,end,inc){
+   for(let v=start;v!==end;v+=inc)out.push(m,v,v+inc)
+  }
+  edge(a,d,i?stride*row:row);edge(d,c,j+stride===tile?1:stride)
+  edge(c,b,i+stride===tile?-row:-stride*row);edge(b,a,j?-stride:-1)
  }
- scene.add(new T.Mesh(g,mat))
- const ocean=new T.Mesh(new T.PlaneGeometry(30000,30000),new T.MeshLambertMaterial({color:0x124b70}))
+ return new T.Uint16BufferAttribute(out,1)
+}
+export function terrain(scene){
+ shoreline()
+ for(let j=0,k=0;j<d;j++)for(let i=0;i<w;i++,k++)relief(i*step-200,j*step-200,k)
+ const mat=new T.MeshBasicMaterial({map:atlas()})
+ // World-space detail stays put as the camera moves. Fade it before
+ // individual grains become smaller than a screen pixel.
+ mat.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 landPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlandPos=position;')
+  shader.fragmentShader=`varying vec3 landPos;
+    float grit(vec2 p){
+      vec3 a=fract(vec3(p.xyx)*.1031);
+      a+=dot(a,a.yzx+33.33);
+      return fract((a.x+a.y)*a.z);
+    }
+    float grain(vec2 p){
+      vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(grit(i),grit(i+vec2(1,0)),f.x),mix(grit(i+vec2(0,1)),grit(i+1.),f.x),f.y)-.5;
+    }
+  `+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    vec2 st=landPos.xz+landPos.y*vec2(.55,-.67);
+    float px=length(fwidth(st));
+    float textureGain=.28*grain(st*.26)*(1.-smoothstep(.85,5.,px))
+      +.22*grain(st*1.35)*(1.-smoothstep(.25,1.1,px))
+      +.18*grain(st*7.)*(1.-smoothstep(.04,.19,px));
+    diffuseColor.rgb*=1.+textureGain*mix(.24,1.,smoothstep(.0,.8,landPos.y));`)
+ }
+ // Single draw at the island overview; individual tiles for low flights.
+ const overview=new T.PlaneGeometry((w-1)*step,(d-1)*step,(w-1)/8,(d-1)/8)
+ const pos=overview.attributes.position,tex=overview.attributes.uv
+ for(let k=0;k<pos.count;k++){
+  const i=k%((w-1)/8+1)*8,j=floor(k/((w-1)/8+1))*8
+  pos.setXYZ(k,i*step-200,max(0,heights[i+j*w]),j*step-200)
+  tex.setXY(k,(i+.5)/w,(j+.5)/d)
+ }
+ const far=new T.Mesh(overview,mat),near=new T.Group()
+ scene.add(far,near)
+ const levels=[1,2,4,8].map(indices),tiles=[]
+ for(let j=0;j<d-1;j+=tile)for(let i=0;i<w-1;i+=tile){
+  const geo=new T.BufferGeometry(),pts=[],uv=[]
+  let top=0
+  for(let v=0;v<=tile;v++)for(let u=0;u<=tile;u++){
+   const x=i+u,z=j+v,y=max(0,heights[x+w*z])
+   pts.push(x*step-200,y,z*step-200);top=max(top,y)
+   uv.push((x+.5)/w,(z+.5)/d)
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(levels[3]);geo.computeBoundingBox();geo.computeBoundingSphere()
+  const mesh=new T.Mesh(geo,mat)
+  near.add(mesh);tiles.push({geo,top})
+ }
+ const ocean=new T.Mesh(new T.PlaneGeometry(30000,30000),new T.MeshBasicMaterial({color:0x0d3b5b}))
  ocean.rotation.x=-Math.PI/2;ocean.position.y=-8;scene.add(ocean)
+ return pos=>{
+  far.visible=pos.y>2100
+  near.visible=!far.visible
+  if(far.visible)return
+  for(const {geo,top} of tiles){
+   if(!top)continue
+   const distance=geo.boundingBox.distanceToPoint(pos)
+   const index=levels[distance<240?0:distance<640?1:distance<1550?2:3]
+   if(geo.index!==index)geo.setIndex(index)
+  }
+ }
 }

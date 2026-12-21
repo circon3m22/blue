@@ -9,7 +9,7 @@ scene.fog=new T.FogExp2(0xc9e7e9,.00019)
 scene.add(new T.HemisphereLight(0xfffcf4,0xb7d4ee,1.76))
 const sun=new T.DirectionalLight(0xffefd7,2.1)
 sun.position.set(-5,7,3);scene.add(sun)
-terrain(scene);objects(scene)
+const updateTerrain=terrain(scene);objects(scene)
 const pos=camera.position,keys=new Set(),vec=new T.Vector3(),forward=new T.Vector3()
 let zoom=0,yaw=0,pitch=0,flight=null,mode=1,labels=true,overview=true
 const speeds=[6,55,210],marks=[],nodes=[]
@@ -35,7 +35,18 @@ function resize(){
 resize();window.addEventListener('resize',resize)
 function jump(i){
  stop();speed(1)
- const [,x,z]=sites[i],rise=i===5||i===6?370:155
+ if(i===5){
+  const back=innerWidth<innerHeight?1210:785
+  go(1290,620,740+back,0,-Math.atan2(355,back))
+  return
+ }
+ const [,x,z]=sites[i]
+ if(i>=10){
+  const back=innerWidth<innerHeight?480:340
+  go(x,ground(x,z)+235,z+back,0,-Math.atan2(235,back))
+  return
+ }
+ const rise=i===6?370:155
  go(x,max(ground(x,z)+rise,ground(x,z+245)+65),z+245,0,-Math.atan2(rise,245))
 }
 sites.forEach(([name,x,z],i)=>{
@@ -115,7 +126,7 @@ function ruler(){
  line.geometry.setFromPoints([a,p]);line.frustumCulled=false
  $('#info').textContent='А ··· Б   '+fmt(hypot(a.x-p.x,a.z-p.z))+'   /   Δh '+Math.round(p.y-a.y)+' м'
 }
-const ordered=[nodes[8],...nodes.filter((_,i)=>i!==8)]
+const ordered=[nodes[8],...nodes.slice(10),...nodes.slice(0,8),nodes[9]]
 let last=performance.now(),previous=""
 function frame(now){
  const dt=min(.08,(now-last)/1000);last=now
@@ -151,7 +162,7 @@ function frame(now){
  }
  ruler()
  const next=[...pos,yaw,pitch,innerWidth,innerHeight,marks.length].join()
- if(previous!==next){renderer.render(scene,camera);previous=next}
+ if(previous!==next){updateTerrain(pos);renderer.render(scene,camera);previous=next}
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
