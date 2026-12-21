@@ -94,9 +94,9 @@ export function mountSouthBeachHud(actions){
   resetInput()
   active=value;root.hidden=!value
  }
- function update({swimming,indoors,run:running}){
+ function update({village,swimming,indoors,run:running}){
   if(!active)return
-  const label=swimming?'В воде':indoors?'В домике':'Южный пляж'
+  const label=swimming?'В воде':indoors?'В домике':village?'Ракушки':'Южный пляж'
   if(state.textContent!==label)state.textContent=label
   run.classList.toggle('on',running)
  }

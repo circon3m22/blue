@@ -1,3 +1,5 @@
+import {harbour} from './village.js'
+import {world} from './village-plan.js'
 import * as T from 'three'
 import {knopik} from '../knopik.js'
 import {followSun} from '../retro-camera.js'
@@ -11,6 +13,7 @@ export function beachWalk(scene,sun,renderer,audio){
  dog.traverse(node=>node.layers.enable(1))
  const water=surf(scene,seabed),v=new T.Vector3(),p=dog.position
  const beachSun=followSun(sun,new T.Vector3(-21,22,6))
+ let port,village=false
  let town,gait=0,vy=0,lift=0,swim=false,wet=false,inside=null,wakeAt=0,stepDistance=0
  const marker=new T.Mesh(new T.CircleGeometry(.51,22),new T.MeshBasicMaterial({transparent:true,opacity:.22,color:0x432935,depthWrite:false}))
  marker.rotation.x=-PI/2;scene.add(marker)
@@ -30,7 +33,11 @@ export function beachWalk(scene,sun,renderer,audio){
    const x=p.x+foot*.132*cos(dog.rotation.y),z=p.z-foot*.132*sin(dog.rotation.y)
    tracks.push({x,z,at:t,y:seabed(x,z),a:dog.rotation.y})
    if(tracks.length>48)tracks.shift()
-   lastStep.copy(p);foot=-foot
+   if(village){
+   const [x,z]=world(0,14)
+   p.set(x,1.48,z);dog.rotation.y=.46
+  }
+  lastStep.copy(p);foot=-foot
   }
   let n=0
   for(let i=tracks.length-1;i>=0;i--){
@@ -64,22 +71,25 @@ export function beachWalk(scene,sun,renderer,audio){
  Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:90})
  sun.shadow.camera.updateProjectionMatrix()
  renderer.shadowMap.type=T.PCFShadowMap
- function start(direction=1.98,edgeOffset=21){
+ function start(direction=1.98,edgeOffset=21,inPort=false){
+  village=inPort
   const z=shore(1080)-edgeOffset
   p.set(1080,ground(1080,z),z)
   dog.rotation.y=direction;inside=null;lift=vy=wakeAt=stepDistance=0;swim=wet=false;v.set(0,0,0)
+  if(village){const [x,z]=world(0,14);p.set(x,1.48,z);dog.rotation.y=.46}
   lastStep.copy(p);tracks.length=0;prints.count=foam.count=0;water.reset()
   for(const drop of droplets)drop.age=1
  }
  start()
  function move(dt,t,yaw,x,z,run,jump){
-  const {obstacles,homes}=town
+  const {obstacles,homes}=town||{}
   const speed=(swim?3.7:(run?8.8:4.65)*(wet?.72:1))/max(1,hypot(x,z)),f=1-exp(-dt*(swim?5:15))
   v.x+=((x*cos(yaw)-z*sin(yaw))*speed-v.x)*f
   v.z+=((z*cos(yaw)+x*sin(yaw))*speed-v.z)*f
   const n=Math.max(1,Math.ceil(dt/.02))
   for(let i=0;i<n;i++){
    p.x+=v.x*dt/n;p.z+=v.z*dt/n
+   if(village){port.contact(p);continue}
    if(wet)drift(p,dt/n,t,seabed(p.x,p.z),swim)
    for(const [a,b,r] of obstacles){
     const dx=p.x-a,dz=p.z-b
@@ -91,8 +101,8 @@ export function beachWalk(scene,sun,renderer,audio){
    const edge=shore(p.x)
    p.z=max(edge-103,min(edge+39,p.z))
   }
-  const bottom=seabed(p.x,p.z),waterY=wave(p.x,p.z,t,bottom)
-  const floor=bottom>0?homes.floor(p.x,p.z):bottom
+  const bottom=seabed(p.x,p.z),waterY=village?.06*sin(t*1.3+p.x):wave(p.x,p.z,t,bottom)
+  const floor=village?port.floor(p.x,p.z):bottom>0?homes.floor(p.x,p.z):bottom
   const wasWet=wet,wasLift=lift
   if(jump&&lift===0&&!swim)vy=6.9
   vy-=dt*18;lift=max(0,lift+dt*vy)
@@ -103,7 +113,7 @@ export function beachWalk(scene,sun,renderer,audio){
   wet=waterY-p.y>(wasWet?.01:.06)
   swim=wet&&swimNow&&lift<.2
   const entered=wet&&(!wasWet||wasLift>0&&!lift),speedNow=v.length()
-  if(wet&&(entered||t>=wakeAt)){
+  if(!village&&wet&&(entered||t>=wakeAt)){
    water.wake(p,t,entered?1.12:.59+speedNow*.1)
    wakeAt=t+(speedNow>.3?.22:.93)
   }
@@ -130,19 +140,21 @@ export function beachWalk(scene,sun,renderer,audio){
    eyes[i].scale.y=max(.08,min(1,abs((t%3.8)-3)*13))
    ears[i].rotation.x=.082*sin(t*4+i)+power*.13*sin(gait*2)
   }
-  footprints(t)
+  if(!village)footprints(t)
   spray(dt,speedNow,wet&&lift<.2,waterY,entered)
  }
  function update(pos,t,dt,walk,yaw,pitch,x,z,run,jump,view=null){
-  const close=walk||pos.x>605&&pos.x<1920&&pos.z>2060&&pos.y<650
+  const nearby=(walk&&village)||hypot(pos.x-2110,pos.z-1660)<1250
+  if(nearby&&!port)port=harbour(scene)
+  const close=walk&&!village||pos.x>605&&pos.x<1920&&pos.z>2060&&pos.y<650
   if(close&&!town)town=resort(scene)
   if(walk){
    if(view?.photo){footprints(t);spray(dt,0,false,0,false)}
    else move(dt,t,yaw,x,z,run,jump)
   }else {foam.count=0;prints.count=0}
   if(view){
-   const camera=view.frame(p,dt,inside,town.obstacles,town.homes.floor(p.x,p.z))
-   camera.occlusionFloor=wet?wave(p.x,p.z,t,seabed(p.x,p.z))+.05:-1000
+   const camera=view.frame(p,dt,inside,village?[]:town.obstacles,village?port.floor(p.x,p.z):town.homes.floor(p.x,p.z))
+   camera.occlusionFloor=wet?(village?.05:wave(p.x,p.z,t,seabed(p.x,p.z))+.05):-1000
    pitch=camera.rotation.x
   }else if(walk){
    const radius=inside?4.7:globalThis.innerWidth<globalThis.innerHeight?6.8:5.25
@@ -151,10 +163,25 @@ export function beachWalk(scene,sun,renderer,audio){
    pos.y=max(ground(pos.x,pos.z)+.48,pos.y)
    pitch=-tilt
   }
+  if(port){
+   if(walk&&village&&!view?.photo&&!view?.fixed){
+    const target=new T.Vector3(p.x,p.y+.91,p.z)
+    const probe=new T.Vector3(),safe=pos.clone()
+    for(let i=1;i<=16;i++){
+     probe.lerpVectors(target,safe,i/16)
+     const x=probe.x,z=probe.z
+     port.contact(probe,false)
+     if(hypot(x-probe.x,z-probe.z)>.01){
+      pos.lerpVectors(target,safe,Math.max(1,i-1)/16);break
+     }
+    }
+   }
+   port.update(pos)
+  }
   dog.visible=walk||pos.distanceTo(p)<65
-  marker.visible=dog.visible&&!swim&&across(p.x,p.z)<0&&!lift
-  marker.position.set(p.x,(town?.homes.floor(p.x,p.z)??p.y)+.034,p.z)
-  const shadows=close&&pos.y<65
+  marker.visible=dog.visible&&!swim&&(village||across(p.x,p.z)<0)&&!lift
+  marker.position.set(p.x,(village&&port?port.floor(p.x,p.z):town?.homes.floor(p.x,p.z)??p.y)+.034,p.z)
+  const shadows=(close||hypot(pos.x-2110,pos.z-1660)<220)&&pos.y<65
   renderer.shadowMap.enabled=shadows;sun.castShadow=shadows
   if(shadows){
    if(view)beachSun(view.photo?pos:p)
@@ -171,8 +198,8 @@ export function beachWalk(scene,sun,renderer,audio){
  }
  return {start,update,p,dog,cancelMove(){v.set(0,0,0);stepDistance=0},
   refreshView(view,t){
-   const camera=view.frame(p,0,inside,town?.obstacles,town?.homes.floor(p.x,p.z))
-   camera.occlusionFloor=wet?wave(p.x,p.z,t,seabed(p.x,p.z))+.05:-1000
+   const camera=view.frame(p,0,inside,village?[]:town?.obstacles,village?p.y:town?.homes.floor(p.x,p.z))
+   camera.occlusionFloor=wet?(village?.05:wave(p.x,p.z,t,seabed(p.x,p.z))+.05):-1000
    coastClock.value=t;water.update(camera.position,t)
    return camera
   },

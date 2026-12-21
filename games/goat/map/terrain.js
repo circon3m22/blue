@@ -1,3 +1,5 @@
+import {villageHeight} from './village-plan.js'
+import {paving,townShader} from './village-surface.js'
 import {sandPaintUniforms,southSandGLSL} from './south-beach-sand.js'
 import {sculpt,across,southSurfGLSL} from './shore.js'
 import {waterDetail,waterGLSL} from '../water-detail.js'
@@ -279,14 +281,21 @@ export function terrain(scene){
   const k=j*w+i
   heights[k]=sculpt(i*step-200,j*step-200,heights[k])
  }
+ for(let j=415;j<508;j++)for(let i=530;i<=620;i++){
+  const k=j*w+i
+  heights[k]=villageHeight(i*step-200,j*step-200,heights[k])
+ }
+ const quay=paving()
  const mat=new T.MeshBasicMaterial({map:atlas()})
  // World-space detail stays put as the camera moves. Fade it before
  // individual grains become smaller than a screen pixel.
  mat.onBeforeCompile=shader=>{
+  shader.uniforms.quay={value:quay}
   shader.uniforms.coastClock=coastClock;shader.uniforms.waterDetail={value:waterDetail()}
   Object.assign(shader.uniforms,sandPaintUniforms())
   shader.vertexShader='varying vec3 landPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlandPos=position;')
   shader.fragmentShader=`varying vec3 landPos;
+    uniform sampler2D quay;
     ${waterGLSL}
     ${southSurfGLSL}
     float grit(vec2 p){
@@ -311,6 +320,7 @@ export function terrain(scene){
      diffuseColor.rgb=mix(diffuseColor.rgb,beach,band*smoothstep(0.,.16,landPos.y)*(1.-smoothstep(1.63,2.27,landPos.y)));
     }
     diffuseColor.rgb*=1.+textureGain*mix(.24,1.,smoothstep(.0,.8,landPos.y));
+    ${townShader}
     diffuseColor.rgb=southBeachSand(diffuseColor.rgb,landPos,px);`)
  }
  // Single draw at the island overview; individual tiles for low flights.
@@ -337,7 +347,7 @@ export function terrain(scene){
   geo.setIndex(levels[3]);geo.computeBoundingBox();geo.computeBoundingSphere()
   const mesh=new T.Mesh(geo,mat)
   near.add(mesh);tiles.push({geo,top})
-  if(i>=192&&i<=448&&j>=576&&j<=768){
+  if((i>=192&&i<=448&&j>=576&&j<=768)||(i>=512&&i<=576&&j>=384&&j<=448)){
    // LOD indices omit some vertices, so give the shadow receiver stable normals.
    const normals=new Float32Array(pts.length)
    for(let p=1;p<normals.length;p+=3)normals[p]=1

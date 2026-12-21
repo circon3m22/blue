@@ -21,7 +21,7 @@ const updateTerrain=terrain(scene);objects(scene)
 const audio=createSouthBeachAudio(),listener={x:0,y:0,z:0,yaw:0,shoreZ:0,shoreSlope:0,across:0,inside:false}
 const beach=beachWalk(scene,sun,renderer,audio)
 const beachView=beachViews({ground,seabed}),lightBeach=beachLight(scene,hemi,sun)
-let walk=false,run=false,jumpRequest=false,graphics=1,beachTime=0,renderBeach
+let village=false,walk=false,run=false,jumpRequest=false,graphics=1,beachTime=0,renderBeach
 try{
  beachView.fixedMode(localStorage.getItem('korda-south-view')!=='orbit')
  const saved=localStorage.getItem('korda-south-graphics');if(saved!==null&&/^[012]$/.test(saved))graphics=Number(saved)
@@ -56,6 +56,12 @@ function updateAudio(dt){
  listener.shoreZ=shore(p.x)
  listener.shoreSlope=(shore(p.x+1)-shore(p.x-1))*.5
  listener.across=(p.z-listener.shoreZ)/hypot(1,listener.shoreSlope)
+ listener.harbour=walk&&village
+ if(listener.harbour){
+  listener.shoreSlope=-.5
+  listener.shoreZ=1660-(p.x-2110)*.5
+  listener.across=(p.z-listener.shoreZ)/Math.sqrt(1.25)
+ }
  listener.inside=walk&&!beachView.photo&&beach.indoors
  audio.tick(dt,listener)
 }
@@ -103,10 +109,12 @@ function paintBeach(cam){
 }
 function resetWalk(){
  // The shore route begins on dry sand between the old beds and the swash.
- stop();clear();zoom=0;beach.start(0,14.5);beachView.reset(beach.p)
+ stop();clear();zoom=0;beach.start(0,14.5,village);beachView.reset(beach.p,village)
+ $('#southRestart').textContent=village?'На пирс':'На пляж'
  beach.refreshView(beachView,beachTime);showBeachView()
 }
-function toggle(active){
+function toggle(active,port=hypot(pos.x-2110,pos.z-1660)<200){
+ if(active)village=port
  if(active===walk)return
  clearWalkInputs()
  if(walk&&!active){
@@ -147,7 +155,7 @@ function resize(){
 resize();window.addEventListener('resize',resize)
 function jump(i){
  if(walk)toggle(false)
- if(i===0){toggle(true);return}
+ if(i===0||i===1){toggle(true,i===1);return}
  stop();speed(1)
  if(i===5){
   const back=innerWidth<innerHeight?1210:785
@@ -325,7 +333,7 @@ function frame(now){
   const cam=beachView.camera
   beach.update(cam.position,beachTime,dt,true,beachView.turn,cam.rotation.x,x,z,running,jumpRequest,beachView)
   jumpRequest=false
-  south.update({swimming:beach.swimming,indoors:beach.indoors,run:running})
+  south.update({village,swimming:beach.swimming,indoors:beach.indoors,run:running})
   updateAudio(dt);paintBeach(cam);requestAnimationFrame(frame);return
  }
  const v=dt*speeds[mode]*(key('ShiftLeft')?4:1)/max(1,hypot(x,z,y))
@@ -361,9 +369,11 @@ function frame(now){
  }
  ruler()
  const next=[walk,...pos,yaw,pitch,innerWidth,innerHeight,marks.length].join()
- if(walk||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||previous!==next){updateTerrain(pos);renderer.render(scene,camera);previous=next}
+ if(walk||hypot(pos.x-2110,pos.z-1660)<265||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||previous!==next){updateTerrain(pos);renderer.render(scene,camera);previous=next}
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
 
-if(location.hash==="#beach")toggle(true)
+if(location.hash==="#beach")toggle(true,false)
+if(location.hash==="#shells")toggle(true,true)
+if(location.hash==="#port"){stop();const back=max(158,174/camera.aspect);pos.set(2089+sin(.74)*back,10+.425*back,1619+cos(.74)*back);yaw=-.74;pitch=-.403;labels=false;$('#tags').hidden=true;$('#names').classList.add('on');speed(1)}

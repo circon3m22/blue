@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {ground as h} from './terrain.js'
 export const sites=[
- ['Южная бухта',1080,2460],['Ракушки',2040,1550],['Тихая Заводь',370,1980],['Лесной стан',1280,1660],['Мангры',410,1310],['Два Клыка',1450,716],['Гнёзда',467,568],['Громовой двор',2050,790],['Северный маяк',1198,115],['Пасть',2270,2680],
+ ['Южная бухта',1080,2460],['Ракушки',2090,1618],['Тихая Заводь',370,1980],['Лесной стан',1280,1660],['Мангры',410,1310],['Два Клыка',1450,716],['Гнёзда',467,568],['Громовой двор',2050,790],['Северный маяк',1198,115],['Пасть',2270,2680],
  ['Ветреные луга',1330,1440],['Мшистые топи',934,1930],['Янтарные пески',1580,1950]]
 export function objects(scene){
  const meshes=new Map(),dummy=new T.Object3D()
@@ -18,7 +18,6 @@ export function objects(scene){
   box(dark,x,y+3.3,z+4.6,2,3.8,.3)
   for(const s of [-1,1])box(0x285267,x+3.7*s,y+4.7,z+4.6,2,2,.3)
  }
- for(let i=0;i<16;i++)house(2000+i%4*25,1500+Math.floor(i/4)*30,i%3?red:0xffa038)
  for(let i=0;i<8;i++){
   const a=i*Math.PI/4
   house(1280+42*Math.cos(a),1660+42*Math.sin(a),wood)
@@ -47,10 +46,7 @@ export function objects(scene){
   add('drum',wood,x,h(x,z)+3,z,24,9,24)
   add('drum',dark,x,h(x,z)+8,z,19,2,19)
  }
- box(wood,2148,9,1760,10,2,190)
- for(let i=0;i<6;i++)box(wood,2148,4,1670+i*35,6,10,6)
- box(wood,2148,9,1850,87,2,12)
- for(const [x,z] of [[2180,1868],[2270,2680]]){
+ for(const [x,z] of [[2270,2680]]){
   box(0x293f53,x,2,z,51,9,15);box(cream,x,10,z,24,8,14);box(red,x+6,18,z,5,11,6)
  }
  // Footbridges over the delta. Decks follow the path tangents.

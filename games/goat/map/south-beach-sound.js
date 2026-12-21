@@ -143,7 +143,7 @@ export function createSouthBeachAudio({
   const shoreZ=Number.isFinite(state.shoreZ)?state.shoreZ:z
   const slope=Number.isFinite(state.shoreSlope)?state.shoreSlope:0
   const s=Number.isFinite(state.across)?state.across:(z-shoreZ)/hypot(1,slope)
-  factor=southBeachAudioFactor(x,y,z,s)*(Number.isFinite(state.factor)?clamp(state.factor):1)
+  factor=(state.harbour?.78:southBeachAudioFactor(x,y,z,s))*(Number.isFinite(state.factor)?clamp(state.factor):1)
   bus()
   if(!ctx||!visible||muted||ctx.state!=='running')return
   t+=max(0,dt)

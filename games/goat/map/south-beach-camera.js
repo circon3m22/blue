@@ -23,12 +23,21 @@ export function beachViews({ground,seabed}){
   }
  }
  function fixedMode(on){flying=false;fixed=Boolean(on)}
- function reset(p){
-  flying=false;followY=p.y;roomZoom=0;yaw=PI;tilt=.16;dist=6.6
+ let portMode=false,savedFixed=false
+ function reset(p,village=false){
+  if(village&&!portMode){savedFixed=fixed;fixed=false}
+  if(!village&&portMode)fixed=savedFixed
+  portMode=village
+  flying=false;followY=p.y;roomZoom=0;yaw=village?Math.atan(.5):PI;tilt=.16;dist=6.6
  }
  function setSpan(v){span=clamp(v,7,18);frameTop(top,span*max(1,.75/aspect)*portraitScale(aspect),aspect)}
  function clipPhoto(){
   const p=photo.position
+  if(portMode){
+   p.x=clamp(p.x,1940,2280);p.z=clamp(p.z,1480,1780)
+   p.y=clamp(p.y,max(.24,ground(p.x,p.z)+.24),90)
+   return
+  }
   p.x=clamp(p.x,884,1604)
   const edge=shore(p.x),width=hypot(1,shoreSlope(p.x))
   p.z=clamp(p.z,edge-103*width,edge+39*width)
@@ -80,7 +89,7 @@ export function beachViews({ground,seabed}){
   if(abs(top.zoom-roomScale)>.0001){top.zoom=roomScale;top.updateProjectionMatrix()}
   // The original bay mean is -1.52 and the deep follow cutoff -2.16;
   // here mean tide is 0, so its relative cutoff is -0.64.
-  const floorY=fixed?max(seabed(p.x,p.z),-.64):floor+(p.y-floor)*.38
+  const floorY=fixed?max(portMode?floor:seabed(p.x,p.z),-.64):floor+(p.y-floor)*.38
   followY+=(floorY-followY)*(1-exp(-dt*12))
   if(fixed){
    target.set(p.x,followY+1.04,p.z)
