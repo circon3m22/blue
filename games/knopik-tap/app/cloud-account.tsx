@@ -18,7 +18,10 @@ import {
   type SaveData,
 } from "./game-logic";
 import { getSupabaseClient, usernameToEmail } from "./supabase-client";
-import { chooseCloudSave, isCommittedSave, savesMatch, type UnsyncedSave } from "./save-sync-protocol";
+import {
+  chooseCloudSave, isCommittedSave, matchesPendingSnapshot, MAX_SAVE_ATTEMPTS, rebaseOwnAcknowledgement,
+  rememberSaveAttempt, savesMatch, type SaveAttempt, type UnsyncedSave,
+} from "./save-sync-protocol";
 import {
   hasSupportedSaveVersion,
   hasUnflushedProgress,
@@ -144,21 +147,35 @@ function readPendingSave(userId: string): PendingSave | null {
       save: sanitizeSave(record.save),
       baseRevision: Number(record.baseRevision),
       savedAt: Number(record.savedAt) || Date.now(),
+      attempts: Array.isArray(record.attempts)
+        ? record.attempts.slice(0, MAX_SAVE_ATTEMPTS).flatMap((attempt: Partial<SaveAttempt> | null) => {
+            if (!attempt || attempt.accountId !== userId || typeof attempt.sourceId !== "string" ||
+                !attempt.sourceId || attempt.sourceId.length > 128 ||
+                !hasSupportedSaveVersion(attempt.submitted)) return [];
+            return [{ accountId: userId, sourceId: attempt.sourceId, submitted: sanitizeSave(attempt.submitted) }];
+          })
+        : undefined,
     };
   } catch {
     return null;
   }
 }
 
-function writePendingSave(userId: string, save: SaveData, baseRevision: number) {
+function writePendingSave(
+  userId: string, save: SaveData, baseRevision: number,
+  attempts: readonly SaveAttempt[] = [], savedAt = Date.now(), fallbackWithoutReceipt = true,
+) {
+  const snapshot = { save, baseRevision, savedAt } satisfies PendingSave;
   try {
-    localStorage.setItem(pendingSaveKey(userId), JSON.stringify({
-      save,
-      baseRevision,
-      savedAt: Date.now(),
-    } satisfies PendingSave));
-  } catch {
-    // Keep the best available in-memory copy and report a sync error if cloud upload fails.
+    localStorage.setItem(pendingSaveKey(userId), JSON.stringify(
+      attempts.length ? { ...snapshot, attempts } : snapshot,
+    ));
+    return;
+  } catch { /* Optional receipt metadata must not cost the pending snapshot. */ }
+  if (attempts.length && fallbackWithoutReceipt) {
+    try {
+      localStorage.setItem(pendingSaveKey(userId), JSON.stringify(snapshot));
+    } catch { /* Keep the best available copy in memory if storage is unavailable. */ }
   }
 }
 
@@ -166,6 +183,25 @@ function removePendingSave(userId: string) {
   try {
     localStorage.removeItem(pendingSaveKey(userId));
   } catch { /* Storage may be disabled. */ }
+}
+
+// Bookkeeping for an observed acknowledgement must not overwrite progress
+// stored after this operation began. Read and update within the same JS task.
+function updatePendingSaveIfCurrent(
+  userId: string,
+  expectedRevision: number,
+  expectedSave: SaveData,
+  update: (stored: PendingSave) => PendingSave | null,
+) {
+  const stored = readPendingSave(userId);
+  if (!matchesPendingSnapshot(stored, expectedRevision, expectedSave)) return;
+  const next = update(stored);
+  if (next) {
+    // When only adding a receipt, failure can leave the existing pending
+    // snapshot (and any earlier receipts) in place.
+    writePendingSave(userId, next.save, next.baseRevision, next.attempts, next.savedAt,
+      next.baseRevision !== stored.baseRevision);
+  } else removePendingSave(userId);
 }
 
 function backupPendingSave(userId: string) {
@@ -233,6 +269,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   const saveVersionRef = useRef(0);
   const flushedVersionRef = useRef(0);
   const cloudRevisionRef = useRef(0);
+  const ownAttemptsRef = useRef<readonly SaveAttempt[]>([]);
   const conflictRef = useRef(false);
   const promoInFlightRef = useRef(false);
   const flushInFlightRef = useRef<Promise<boolean> | null>(null);
@@ -275,6 +312,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       setAuthLoading(false);
       if (!session?.user) {
         accountRef.current = null;
+        ownAttemptsRef.current = [];
         setAccount(null);
         setInitialSave(null);
         setPromoCodes([]);
@@ -299,6 +337,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       setLoginError("");
       if (accountRef.current?.userId !== userId) {
         accountRef.current = null;
+        ownAttemptsRef.current = [];
         setAccount(null);
         setInitialSave(null);
       }
@@ -376,10 +415,19 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         }
       }
 
+      if (pending) {
+        const acknowledged = rebaseOwnAcknowledgement(cloudSave, pending);
+        if (acknowledged !== pending) {
+          updatePendingSaveIfCurrent(userId, pending.baseRevision, pending.save, () => acknowledged);
+          pending = acknowledged;
+        }
+      }
       const decision = chooseCloudSave(cloudData, cloudRevision, pending);
       const hasConflict = decision === "conflict";
       const needsRecovery = decision === "recover-local";
-      if (pending && !hasConflict && !needsRecovery) removePendingSave(userId);
+      if (pending && !hasConflict && !needsRecovery) {
+        updatePendingSaveIfCurrent(userId, pending.baseRevision, pending.save, () => null);
+      }
 
       const loadedSave = needsRecovery && pending ? pending.save : cloudData;
       const nextAccount: CloudAccount = {
@@ -391,6 +439,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       accountRef.current = nextAccount;
       latestSaveRef.current = loadedSave;
       cloudRevisionRef.current = cloudRevision;
+      ownAttemptsRef.current = needsRecovery ? pending?.attempts ?? [] : [];
       saveVersionRef.current = 0;
       flushedVersionRef.current = 0;
       conflictRef.current = hasConflict;
@@ -478,6 +527,12 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         const expectedRevision = cloudRevisionRef.current;
         if (!currentAccount || !latestSave) return false;
 
+        ownAttemptsRef.current = rememberSaveAttempt(ownAttemptsRef.current, {
+          accountId: currentAccount.userId, sourceId: CLOUD_SOURCE_ID, submitted: latestSave,
+        });
+        updatePendingSaveIfCurrent(currentAccount.userId, expectedRevision, latestSave, stored => ({
+          ...stored, attempts: ownAttemptsRef.current,
+        }));
         setSyncState("saving");
         let response: { data: unknown; error: { message?: string } | null };
         try {
@@ -489,13 +544,13 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         } catch {
           // Fetch can reject directly in offline Safari, rather than returning
           // a Supabase error. The copy in localStorage must remain recoverable.
-          if (accountRef.current?.userId !== currentAccount.userId) return false;
+          if (accountRef.current !== currentAccount || cloudRevisionRef.current !== expectedRevision) return false;
           setSyncState("error");
           scheduleSaveRetry();
           return false;
         }
 
-        if (accountRef.current?.userId !== currentAccount.userId) return false;
+        if (accountRef.current !== currentAccount || cloudRevisionRef.current !== expectedRevision) return false;
         if (response.error || !response.data) {
           setSyncState("error");
           scheduleSaveRetry();
@@ -504,22 +559,49 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
 
         const remote = response.data as GameSaveRow;
         if (!isCommittedSave(remote, expectedRevision, CLOUD_SOURCE_ID, latestSave)) {
-          // The server returned a newer revision owned by another device.
-          // Keep our pending copy and stop; never silently reset progress.
+          const pending: PendingSave = {
+            save: latestSaveRef.current ?? latestSave,
+            baseRevision: expectedRevision,
+            savedAt: Date.now(),
+            attempts: ownAttemptsRef.current,
+          };
+          const acknowledged = rebaseOwnAcknowledgement(remote, pending);
+          if (acknowledged !== pending) {
+            // The earlier upload committed but its reply never reached this
+            // page. Rebase newer local progress without replaying that upload.
+            cloudRevisionRef.current = acknowledged.baseRevision;
+            ownAttemptsRef.current = [];
+            retryAttemptRef.current = 0;
+            if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+            retryTimerRef.current = null;
+            updatePendingSaveIfCurrent(
+              currentAccount.userId, expectedRevision, acknowledged.save, stored => ({
+                ...stored, baseRevision: acknowledged.baseRevision, attempts: undefined,
+              }),
+            );
+            continue;
+          }
+          // No exact proof of our own previous upload. Leave this conflict
+          // and the pending player's copy intact.
           conflictRef.current = true;
           setSyncState("conflict");
           return false;
         }
 
         cloudRevisionRef.current = Number(remote.revision);
+        ownAttemptsRef.current = [];
         flushedVersionRef.current = version;
         retryAttemptRef.current = 0;
         if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
         retryTimerRef.current = null;
         if (version === saveVersionRef.current) {
-          removePendingSave(currentAccount.userId);
+          updatePendingSaveIfCurrent(currentAccount.userId, expectedRevision, latestSave, () => null);
         } else if (latestSaveRef.current) {
-          writePendingSave(currentAccount.userId, latestSaveRef.current, cloudRevisionRef.current);
+          updatePendingSaveIfCurrent(
+            currentAccount.userId, expectedRevision, latestSaveRef.current, stored => ({
+              ...stored, baseRevision: cloudRevisionRef.current, attempts: undefined,
+            }),
+          );
         }
       }
 
@@ -560,7 +642,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     if (latestSaveRef.current && savesMatch(nextSave, latestSaveRef.current)) return;
     latestSaveRef.current = nextSave;
     writeLocalSave(currentAccount.userId, nextSave);
-    writePendingSave(currentAccount.userId, nextSave, cloudRevisionRef.current);
+    writePendingSave(currentAccount.userId, nextSave, cloudRevisionRef.current, ownAttemptsRef.current);
     saveVersionRef.current += 1;
     setSyncState("saving");
     // A fixed throttle, NOT a trailing debounce: continuous tapping uploads

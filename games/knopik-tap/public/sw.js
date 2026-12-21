@@ -1,6 +1,6 @@
 const BASE_PATH = new URL("./", self.location.href).pathname.replace(/\/$/, "");
 const OWN_CACHE_PREFIX = `knopik-tap-release:${BASE_PATH}:`;
-const CACHE_NAME = `${OWN_CACHE_PREFIX}1.0.13`;
+const CACHE_NAME = `${OWN_CACHE_PREFIX}1.0.14`;
 const asset = (path) => `${BASE_PATH}${path}`;
 const APP_SHELL = [
   asset("/"),
