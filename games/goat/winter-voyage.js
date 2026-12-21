@@ -1,3 +1,4 @@
+import {waterDetail,waterGLSL} from './water-detail.js'
 import * as T from 'three'
 import {ease} from '../snow/src/snow-route'
 import {road} from './winter-ice.js'
@@ -94,6 +95,46 @@ const shots=[
  [7,'Шестой день в океане','Скебоб · Маяк погас! Дальше рифы. На шлюпке пройдёшь, а я останусь с грузом.'],
  [8,'Корда · Южная бухта','Скебоб · Как выберешься на берег, ответь по рации!']
 ]
+// The same wind field as the bay, riding the long swell of the crossing.
+// Local hull space keeps the bow wave and wake attached to the moving boat.
+function crossingWater(){
+ const material=new T.MeshPhongMaterial({shininess:47,specular:0x274565})
+ const seaState={value:new T.Vector4()}
+ material.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,{waterDetail:{value:waterDetail()},seaState})
+   shader.vertexShader='varying vec3 seaPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     seaPoint=position;
+   `)
+   shader.fragmentShader=waterGLSL+'varying vec3 seaPoint;uniform vec4 seaState;\n'+shader.fragmentShader
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float t=seaState.x,storm=seaState.y,launch=seaState.z;
+     vec2 q=seaPoint.xz;
+     vec4 wave=facets(q.yx,t*(1.+storm));
+     vec3 V=waterView(seaPoint);
+     vec3 N=normalize(cross(dFdx(seaPoint),dFdy(seaPoint)));
+     N=normalize(N+vec3(wave.r,0.,wave.g)*(.3+.23*storm));
+     float fresnel=.058+.75*pow(1.-clamp(dot(N,V),0.,1.),4.);
+     vec3 R=reflect(-V,N);
+     vec3 cloud=mix(vec3(.32,.54,.73),vec3(.073,.113,.23),storm);
+     outgoingLight=mix(outgoingLight*(.72+.35*wave.b),cloud*(.77+.34*wave.a),fresnel);
+     outgoingLight+=vec3(.58,.78,1.)*sunPath(R,normalize(vec3(.04,.45,-.91)),95.)*(.54-.37*storm);
+     vec2 local=q-vec2(seaState.w,0.);
+     float span=mix(6.6,1.77,launch);
+     float beam=mix(1.86,.75,launch);
+     float edge=length(local/vec2(span,beam));
+     float bow=1.-smoothstep(.0,.27,abs(edge-1.)+.15*wave.r);
+     float path=abs(abs(local.y)-beam+min(.0,local.x)*.225);
+     float wake=(1.-smoothstep(.02,.58,path+.29*wave.g))*smoothstep(.0,1.2,-local.x)*(1.-smoothstep(3.,11.,-local.x));
+     float froth=storm*smoothstep(.22,.96,seaPoint.y)*(.51+.54*wave.a)+bow*.89+wake*.67;
+     froth+=launch*smoothstep(3.1,5.1,q.x+.5*wave.b);
+     vec3 white=mix(vec3(.75,.95,1.),vec3(.32,.48,.62),storm);
+     outgoingLight=mix(outgoingLight,white,smoothstep(.75,1.6,froth+.43*wave.b+.19*wave.a+.26*(1.-smoothstep(.06,.32,texture2D(waterDetail,q*.23+.042*wave.xy-t*.043).b))));
+     #include <opaque_fragment>
+   `)
+ }
+ return {material,seaState}
+}
 export function passage(avatar,island,audio){
  const scene=new T.Scene(),{dog,legs,arms,body}=avatar
  const strip=road(scene);strip.position.set(0,0,0);strip.visible=true
@@ -113,7 +154,7 @@ export function passage(avatar,island,audio){
  }
  box(boat,wood,0,.12,0,3.5,.23,1.58);batch(boat)
  const ocean=new T.PlaneGeometry(110,110,140,140).rotateX(-PI/2),surf=ocean.attributes.position
- const water=new T.Mesh(ocean,new T.MeshPhongMaterial({color:0x167290,flatShading:true,shininess:54}))
+ const {material,seaState}=crossingWater(),water=new T.Mesh(ocean,material)
  const hemi=new T.HemisphereLight(0xfff2ee,0x869ec7,1.2),sun=new T.DirectionalLight(0xffdcac,2)
  sun.position.set(11,14,-4);scene.add(hemi,sun,water,dog)
  scene.background=new T.Color();scene.fog=new T.Fog(0x899ac1,7,40)
@@ -189,6 +230,7 @@ export function passage(avatar,island,audio){
    body.position.y=.54+.049*abs(walk)
    for(let i=0;i<2;i++){legs[i].rotation.x=(i?1:-1)*walk*.75;arms[i].rotation.x=-legs[i].rotation.x*.72}
    if(water.visible){
+     seaState.value.set(t,+storm,+(shot===4),shot===4?boat.position.x:0)
      water.material.color.setHex(storm?0x135174:shot===4?0x19b9bf:0x427ea3)
      for(let i=0;i<surf.count;i++){
        const x=surf.getX(i),z=surf.getZ(i)

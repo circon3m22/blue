@@ -1,3 +1,4 @@
+import {waterDetail,waterGLSL} from './water-detail.js'
 import * as T from 'three'
 import {sea,U} from './winter-land.js'
 import {snowRandom} from '../snow/src/snow-random'
@@ -66,37 +67,51 @@ function faults(p){
 }
 
 function current(){
- const geo=new T.PlaneGeometry(88,88,96,96).rotateX(-Math.PI/2)
+ const geo=new T.PlaneGeometry(88,88,176,176).rotateX(-Math.PI/2)
  const material=new T.ShaderMaterial({
-   uniforms:{clock:{value:0},waves:{value:Array.from({length:6},()=>new T.Vector4(0,0,9,0))}},
+   uniforms:{waterDetail:{value:waterDetail()},clock:{value:0},waves:{value:Array.from({length:6},()=>new T.Vector4(0,0,9,0))}},
    vertexShader:`
-    uniform float clock; varying vec2 world;
+    uniform float clock; varying vec3 world;
     void main(){
       vec4 p=modelMatrix*vec4(position,1.);
-      world=p.xz;
+
       p.y+=.043*sin(3.9*p.z+sin(p.x-clock)+clock)+.028*cos(p.x*3.-clock*4.+p.z*1.6);
-      gl_Position=projectionMatrix*viewMatrix*p;
+      world=p;gl_Position=projectionMatrix*viewMatrix*p;
     }`,
    fragmentShader:`
-    uniform float clock; varying vec2 world;
+    uniform float clock; varying vec3 world;
     uniform vec4 waves[6];
+    ${waterGLSL}
     void main(){
-      vec2 p=world;
-      float g=sin(p.y*3.2+p.x*.4+clock*.61)+.44*sin(p.x*3.9-clock*2.7+sin(p.y*2.6));
-      vec2 q=vec2(p.x-clock*.91,p.y+.065*g);
-      float wake=0.;
+      vec2 p=world.xz;
+      vec2 q=vec2(p.x-clock*.92,p.y+.13*sin(1.43*p.x-clock*1.72));
+      vec4 film=facets(q*vec2(.78,1.46),clock*.47);
+      vec4 fleck=texture2D(waterDetail,q*vec2(.13,.25)+film.xy*.032);
+      vec2 slope=film.xy*.44;
+      float air=.0;
       for(int i=0;i<6;i++){
         vec4 w=waves[i];
         if(w.z>1.3)continue;
-        float ring=distance(p,w.xy)-(.12+w.z*1.6)+g*.029;
-        wake+=(1.-smoothstep(.012,.076,abs(ring)))*(1.-w.z/1.3)*w.w;
+        vec2 delta=p-w.xy-vec2(.36*w.z,0.);
+        float d=length(delta);
+        float ring=d-(.12+w.z*1.62)+film.x*.11;
+        float packet=exp(-19.*ring*ring)*(1.-w.z/1.3)*min(w.w,1.5);
+        slope+=packet*.52*sin(27.*ring)*delta/max(.026,d);
+        air+=packet*(.24+.52*film.b+.25*sin(23.*ring));
       }
-      float ripples=sin(q.y*32.+sin(q.x*4.+q.y)*1.66)+.45*sin(q.y*71.-q.x*3.+clock);
-      float light=.48+.19*g+.14*ripples;
-      vec3 c=mix(vec3(.006,.026,.097),vec3(.034,.32,.44),floor(7.*light)*.143);
-      c+=vec3(.23,.48,.56)*smoothstep(1.19,1.44,ripples)*smoothstep(.0,.84,sin(4.5*q.x+q.y*2.3));
-      gl_FragColor=vec4(mix(c,vec3(.71,.96,1.),min(wake,1.)),1.);
-    }`
+      vec3 normal=normalize(vec3(slope.x+.11*sin(4.*q.x-1.6*clock),1.,slope.y+.13*sin(5.*q.y+clock)));
+      vec3 eye=waterView(world),R=reflect(-eye,normal);
+      float rim=1.-clamp(dot(normal,eye),0.,1.);
+      float deep=.45+.21*sin(q.y*3.2+q.x*.4)+.43*(film.a-.5)+.2*film.y;
+      vec3 bed=mix(vec3(.002,.021,.057),vec3(.014,.196,.231),deep);
+      vec3 overcast=mix(vec3(.21,.42,.59),vec3(.73,.84,1.),smoothstep(.19,.62,film.b+.22*R.y));
+      vec3 c=mix(bed,overcast,.036+.87*rim*rim);
+      c+=vec3(.55,.78,.96)*sunPath(R,normalize(vec3(-.25,.58,-.8)),108.)*.52;
+      float slush=smoothstep(.69,.94,fleck.a)*(1.-smoothstep(.07,.34,fleck.b));
+      c=mix(c,vec3(.63,.86,.97),clamp(slush*.71+air*(1.-fleck.b),0.,.91));
+      gl_FragColor=vec4(c,1.);
+    }
+`
  })
  return new T.Mesh(geo,material)
 }

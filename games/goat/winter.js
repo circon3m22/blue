@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {topCamera,frameTop,followSun} from './retro-camera.js'
+import {topCamera,frameTop,followSun,portraitScale} from './retro-camera.js'
 import {streamX,streamWidth,ease} from '../snow/src/snow-route'
 import {SnowEngine} from '../snow/src/snow-engine'
 import {testPrologueStages,testChapterStages} from '../snow/src/snow-story'
@@ -24,10 +24,28 @@ function weather(scene,e){
  scene.add(sun,sun.target,hemi)
  scene.background=new T.Color()
  scene.fog=new T.Fog(0xcccccc,14,39)
- const day=new T.Color(0xa2d7f3),night=new T.Color(0x414f85),warm=new T.Color(0xffe7c2),cool=new T.Color(0xb6cbff)
+ const day=new T.Color(0xa2d7f3),night=new T.Color(0x414f85),warm=new T.Color(0xffd69a),cool=new T.Color(0x9fbdff)
  const geo=new T.BufferGeometry(),pts=new T.BufferAttribute(new Float32Array(3600*3),3)
  geo.setAttribute('position',pts)
- const flakes=new T.Points(geo,new T.PointsMaterial({color:0xffffff,size:.12,opacity:.81,transparent:true,depthWrite:false,fog:false}))
+ const sizes=new T.BufferAttribute(new Float32Array(3600*2),2)
+ geo.setAttribute('flake',sizes)
+ const flakes=new T.Points(geo,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,
+   vertexShader:`
+    attribute vec2 flake;
+    varying float opacity;
+    void main(){
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      gl_PointSize=flake.x;
+      opacity=flake.y;
+    }`,
+   fragmentShader:`
+    varying float opacity;
+    void main(){
+      vec2 d=abs(gl_PointCoord-.5);
+      gl_FragColor=vec4(.86,.939,1.,opacity*(1.-smoothstep(.27,.64,d.x+d.y)));
+    }`
+ }))
  scene.add(flakes);flakes.frustumCulled=false
  const wrap=(v,m)=>v-m*Math.floor(v/m)
  let wind=0
@@ -37,14 +55,14 @@ function weather(scene,e){
    scene.background.copy(day).lerp(night,darkness)
    scene.fog.color.copy(scene.background);scene.fog.near=distance+2-(e.inside?0:6*force);scene.fog.far=distance+25-11*force-3*whiteout
    shadow(focus)
-   sun.intensity=1.99-1.35*darkness
+   sun.intensity=2.24-1.57*darkness
    sun.color.copy(warm).lerp(cool,darkness)
    hemi.color.copy(cool).lerp(night,darkness*.74)
    hemi.intensity=1.56-.45*darkness
    wind+=dt*(.44+force*6.8+e.windSurge*2.7)
    const n=Math.floor(214+3040*force)
    flakes.visible=!e.inside
-   flakes.material.size=camera.isOrthographicCamera?2.45:.1
+
    // Clip in view space before upload. A flake just in front of the near
    // plane would otherwise cover the player under perspective projection.
    const m=camera.matrixWorldInverse.elements
@@ -56,9 +74,14 @@ function weather(scene,e){
      const X=focus.x+x,Y=focus.y+y,Z=focus.z+z
      const depth=-(m[2]*X+m[6]*Y+m[10]*Z+m[14])
      if(depth<4.2||depth>scene.fog.far)continue
+     const fade=ease(4.2,7.6,depth)*(1-ease(10,14,max(abs(x),abs(z))))*
+       ease(-3,-1,y)*(1-ease(8,11,y))
+     const size=camera.isOrthographicCamera?1:min(1.38,distance/depth)
+     const grain=(i*.618034)%1
+     sizes.setXY(visible,(1.6+grain*2.35)*size,fade*(.49+.42*grain))
      pts.setXYZ(visible++,X,Y,Z)
    }
-   pts.needsUpdate=true;geo.setDrawRange(0,visible)
+   sizes.needsUpdate=pts.needsUpdate=true;geo.setDrawRange(0,visible)
  }
 }
 export function start(island){
@@ -105,7 +128,7 @@ export function start(island){
    const ahead=e.chapter==='descent'?.74+speed*2.15:e.riverRun?1.13:0
    lead+=(ahead-lead)*alpha
    const span=inside?7.1:locked?zoom*.731+(e.riverRun?.87:0)+speed*3.4:zoom*.75+speed*3.3
-   const height=span+max(0,1-orbit.aspect)*3.25
+   const height=(span+max(0,1-orbit.aspect)*3.25)*(photo?1:portraitScale(orbit.aspect))
    if(locked)frameTop(camera,height,orbit.aspect)
    else{
      camera.fov=2*Math.atan(height/(2*distance))*180/PI

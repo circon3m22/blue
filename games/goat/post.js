@@ -62,7 +62,7 @@ export function makeFilter(r,winter=false){
  vec2 dx=vec2(3.*px.x,0.),dy=vec2(0.,3.*px.y);
  vec3 halo=.25*(texture2D(img,v+dx).rgb+texture2D(img,v-dx).rgb+
                texture2D(img,v+dy).rgb+texture2D(img,v-dy).rgb);
- if(!character)col+=(alpine?vec3(.058,.024,.016):vec3(.21,.105,.055))*smoothstep(.48,.91,dot(halo,vec3(.3,.6,.1)));
+ if(!character)col+=(alpine?vec3(.058,.024,.016):vec3(.133,.065,.044))*smoothstep(.48,.91,dot(halo,vec3(.3,.6,.1)));
  col=pow(max(col,vec3(0)),vec3(.4545));
  float lum=dot(col,vec3(.28,.61,.11));
  col=mix(vec3(.05,.13,.245),col,smoothstep(.04,.67,lum)*.24+.76);
@@ -71,8 +71,9 @@ export function makeFilter(r,winter=false){
  float crease=ortho?smoothstep(.19,.62,a-nearZ):smoothstep(.04,.18,(a-nearZ)/a);
  float rim=ortho?smoothstep(.24,1.2,max(u,l)-a):smoothstep(.055,.19,(max(u,l)-a)/a);
  float sun=rim*smoothstep(.45,.87,lum);
+ if(!ortho){float air=smoothstep(42.,94.,z0);line*=1.-air;sun*=1.-air;crease*=1.-air;}
  col*=1.-.13*crease;
- col=mix(col,vec3(.113,.087,.19),line*.39);
+ col=mix(col,vec3(.113,.087,.19),line*.57);
  if(character){
    // Warm copper key against the cold shadows. No bloom in the silhouette.
    col=(col-vec3(.41))*1.12+vec3(.45,.418,.396);
@@ -80,16 +81,27 @@ export function makeFilter(r,winter=false){
    if(outside(vec2(rimPx,0.))||outside(vec2(0.,-rimPx)))col=mix(col,vec3(.18,.08,.14),.44);
  }else{
    col+=sun*(alpine?vec3(.15,.14,.12):vec3(.29,.2,.08));
+   // Two related print palettes. Split the light into a cool ink
+   // shadow and a warm paper highlight before mapping the midtones.
+   float shade=1.-smoothstep(.17,.72,lum);
+   col=(col-vec3(.44))*1.105+.44;
+   col+=shade*(alpine?vec3(.038,.011,.078):vec3(.066,.002,.078));
+   col+=smoothstep(.68,.96,lum)*(alpine?vec3(.064,.031,-.018):vec3(.034,.009,-.038));
    if(alpine){
      float cold=(1.-smoothstep(.0,.28,col.r-col.b));
-     col+=vec3(-.038,.004,.046)*cold*(1.-smoothstep(.62,.95,lum));
-     col=mix(col,floor(col*26.+.5)/26.,.48);
+     col+=vec3(-.055,.006,.052)*cold*(1.-smoothstep(.62,.95,lum));
+
    }
  }
  col*=1.025-.2*dot(v-.5,v-.5);
 
- vec3 printColor=texture(inks,(clamp(col,0.,1.)*31.+.5)/32.).rgb;
- gl_FragColor=vec4(mix(printColor,col,character?.72:alpine?.44:.66),1.);
+ // Snap colour bands in the same pixel grid used for the scene.
+ vec3 key=clamp(col,0.,1.)*31.;
+ vec3 block=texelFetch(inks,ivec3(floor(key+.5)),0).rgb;
+ vec3 graded=texture(inks,(key+.5)/32.).rgb;
+ vec3 printColor=mix(graded,block,character?.18:.69);
+
+ gl_FragColor=vec4(mix(printColor,col,character?.69:alpine?.26:.27),1.);
  }`})
  scene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))
  return (world,mode,camera)=>{

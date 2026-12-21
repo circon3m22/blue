@@ -30,7 +30,8 @@ function bullfinch(root){
 export function encounters(scene,e,audio,seed=Math.random()*4294967296){
  const rand=snowRandom(seed>>>0),actors=group(scene)
  const birds=Array.from({length:6},()=>bullfinch(actors))
- const snowlets=new T.InstancedMesh(new T.IcosahedronGeometry(),new T.MeshLambertMaterial({color:snow}),148)
+ const snowlets=new T.InstancedMesh(new T.IcosahedronGeometry(),
+   new T.MeshBasicMaterial({color:0xe6f4ff,transparent:true,opacity:.64,depthWrite:false}),216)
  snowlets.frustumCulled=false;actors.add(snowlets)
  actors.visible=false
  const tmp=new T.Object3D()
@@ -83,17 +84,26 @@ export function encounters(scene,e,audio,seed=Math.random()*4294967296){
    const powder=a.kind==='powder'
    const h=ground(e,a.x,a.y)
    snowlets.count=0
-   for(let i=0;i<148;i++){
-     const age=t-(i%13)*.053
-     if(age<0||age>(powder?1.74:2.17))continue
-     const x=a.x/U+sin(i*41)*1.25+(powder?age*.98:age*8-8)
-     const z=a.y/U+cos(i*17)*(powder?1.14:4.71)+sin(i+age*4)*.37
-     const rise=powder?max(0,2.75+cos(i*76)*1.29-4*age*age):abs(.36*sin(i+age*4))
-     const y=rise>1.3?h:ground(e,x*U,z*U)
-     tmp.position.set(x,y+rise+.054,z)
-     const size=(.07+.088*(i%4)/3)*(1-ease(.78,powder?1.7:2.17,age))
-     tmp.scale.set(size*(powder?1.17:2.92),size*.69,size)
-     tmp.rotation.y=age*3+i;tmp.updateMatrix()
+   // Loose crystals ride narrow bands of wind. Release gradually and
+   // fade into the snow instead of bouncing solid chunks across the trail.
+   for(let i=0;i<216;i++){
+     const lane=i%6,seed=(i*.618034)%1
+     const age=t-(i*.371%1)*.68
+     const life=powder?1.26:1.75+seed*.41
+     if(age<=0||age>=life)continue
+     const dx=powder?sin(i*41)*.96+age*(.57+seed):age*(6.7+seed*1.63)-7.7
+     const x=a.x/U+dx
+     const z=a.y/U+(powder?cos(i*17)*.9:(lane-2.5)*1.24+.32*sin(dx*1.43+lane))+
+       .19*sin(i+age*3.1)
+     const floor=ground(e,x*U,z*U)
+     const drop=h+2.55+cos(i*76)*1.18-4.25*age*age
+     const y=powder?drop:floor+.055+(.11+.18*seed)*(.5+.5*sin(age*4+lane+i*.2))
+     const fade=ease(0,.15,age)*(1-ease(life-.43,life,age))*(powder?ease(0,.22,y-floor):1)
+     if(fade<=0)continue
+     tmp.position.set(x,y,z)
+     const size=(.015+.028*seed)*fade
+     tmp.scale.set(size*(powder?1.19:2.27),size*(powder?1:.56),size*.74)
+     tmp.rotation.y=powder?age*2+i:.14*sin(dx+lane);tmp.updateMatrix()
      snowlets.setMatrixAt(snowlets.count++,tmp.matrix)
    }
    snowlets.instanceMatrix.needsUpdate=true

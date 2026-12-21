@@ -44,6 +44,11 @@ export class SnowSkiRun {
   roughness=0;
   chatter=0;
   private crossingCreek=false;
+  // The shorter articulated 3D rig has a finite reach in world units.
+  // Leave the original sprite timing unchanged unless a reach is supplied.
+  poleTravel=0;
+  private release=POLE_RELEASE;
+  get driveEnd(){return this.release/POLE_CYCLE;}
   private poleAt=-Infinity;
   private poleDrive:{x:number;y:number;power:number}|null=null;
   private planted:PolePlant[]|null=null;
@@ -65,7 +70,7 @@ export class SnowSkiRun {
   get canPole(){return this.onSkis&&!this.finished&&this.lift===0&&this.seconds>=this.nextPole;}
   get falling(){return !!this.spill&&this.seconds-this.fallAt<1.17;}
   get polePhase(){return this.lift>0||this.spill?1:clamp((this.seconds-this.poleAt)/POLE_CYCLE,0,1);}
-  get polePlants(){return this.polePhase<.61?this.planted:null;}
+  get polePlants(){return this.polePhase<(this.poleTravel?this.driveEnd+.14:.61)?this.planted:null;}
   get stride(){return Math.sin(this.stepDistance/7)*this.strideWeight;}
   canDismount(player:Player){
     return this.onSkis&&!this.finished&&!this.lift&&riverEdge(player.x)-player.y<215;
@@ -95,6 +100,7 @@ export class SnowSkiRun {
     const aim=input>.20&&this.speed<58?Math.atan2(y,x):player.angle;
     if(this.speed<21)player.angle=aim;
     const grade=skiSlope(player.x,player.y).grade;
+    this.release=POLE_RELEASE;
     this.poleAt=this.seconds;
     this.nextPole=this.seconds+POLE_CYCLE;
     this.planted=null;
@@ -109,7 +115,14 @@ export class SnowSkiRun {
     if(age<POLE_PLANT)return;
     if(!this.planted){
       // The baskets stay at the original contact points as the skier moves.
-      const reach=7+Math.min(16,this.speed*.060),spread=18;
+      if(this.poleTravel){
+        // Release as the grip passes the hip. Integrate the same smooth
+        // force curve over a shorter interval at downhill speed.
+        const time=this.poleTravel/(this.speed+drive.power*.5);
+        this.release=POLE_PLANT+clamp(time,.072,.205);
+        drive.power*=1-.76*this.brake;
+      }
+      const reach=this.poleTravel?7+Math.min(6,this.speed*.028):7+Math.min(16,this.speed*.060),spread=18;
       this.planted=[-1,1].map(side=>({
         x:player.x+drive.x*reach-drive.y*side*spread,
         y:player.y+drive.y*reach+drive.x*side*spread,
@@ -117,10 +130,10 @@ export class SnowSkiRun {
       this.poleContactAt=this.seconds;
       for(const tip of this.planted)this.spray(tip,'pole');
     }
-    const portion=ease(POLE_PLANT,POLE_RELEASE,age)-ease(POLE_PLANT,POLE_RELEASE,age-dt);
+    const portion=ease(POLE_PLANT,this.release,age)-ease(POLE_PLANT,this.release,age-dt);
     this.vx+=drive.x*drive.power*portion;
     this.vy+=drive.y*drive.power*portion;
-    if(age>=POLE_RELEASE)this.poleDrive=null;
+    if(age>=this.release)this.poleDrive=null;
   }
 
   jump(player:Player){

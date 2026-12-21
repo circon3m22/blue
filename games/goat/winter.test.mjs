@@ -12,13 +12,13 @@ const result=buildSync({stdin:{resolveDir:fileURLToPath(new URL('.',import.meta.
  export {cabin} from './winter-cabin'
  export {river} from './winter-ice'
  export {drift} from './winter-powder'
- export {topCamera,frameTop} from './retro-camera'
+ export {topCamera,frameTop,portraitScale} from './retro-camera'
  export {encounters} from './winter-encounters'
  export {avalanche} from './winter-avalanche'
  export {brook,channel} from './winter-brook'
  export {streamX,streamWidth} from '../snow/src/snow-route'
 `},write:false,bundle:true,platform:'node',format:'esm'})
-const {T,SnowEngine,testChapterStages,testPrologueStages,terrain,ground,U,hero,life,cabin,river,drift,topCamera,frameTop,encounters,avalanche,brook,channel,streamX,streamWidth}=
+const {T,SnowEngine,testChapterStages,testPrologueStages,terrain,ground,U,hero,life,cabin,river,drift,topCamera,frameTop,portraitScale,encounters,avalanche,brook,channel,streamX,streamWidth}=
  await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
 const events={progress(){},change(){},sound(){}}
 function world(engine){
@@ -141,4 +141,41 @@ test('The avalanche runs down the cliff and leaves deposited snow behind',()=>{
  assert.ok(prev<3751/U)
  assert.ok(!group.visible)
  assert.ok(e.field.height(3795,1176)>start)
+})
+
+test('Portrait zoom widens the view only on narrow screens',()=>{
+ assert.equal(portraitScale(16/9),1)
+ assert.equal(portraitScale(1),1)
+ assert.equal(portraitScale(.52),1.17)
+ assert.ok(portraitScale(.7)>1&&portraitScale(.7)<1.17)
+})
+
+test('Skiers lean forward and release planted poles earlier at speed',()=>{
+ const contacts=[]
+ for(const mode of ['approach','descent']){
+   const e=SnowEngine.forTest({},events,'chapter:'+mode)
+   const {avatar,animate,skiing}=hero(new T.Scene(),e)
+   const s=e.skiRun,high=mode==='descent'
+   animate()
+   if(high)s.speed=s.vy=360
+   e.setInput(high?0:1,high?.7:0)
+   assert.ok(e.beginAction('run'))
+   let frames=0
+   for(let j=0;j<42;j++){
+     e.advance(1/60);animate()
+     assert.ok(avatar.body.rotation.x+avatar.dog.rotation.x>0)
+     if(!s.polePlants||s.polePhase>s.driveEnd)continue
+     frames++
+     avatar.dog.updateMatrixWorld(true)
+     skiing.poles.forEach((pole,i)=>{
+       const tip=new T.Vector3(0,-1,0).applyMatrix4(pole.matrixWorld)
+       const anchor=s.polePlants[1-i]
+       assert.ok(Math.hypot(tip.x-anchor.x/U,tip.z-anchor.y/U)<.001)
+     })
+   }
+   assert.ok(frames>0)
+   assert.equal(s.polePlants,null)
+   contacts.push(frames)
+ }
+ assert.ok(contacts[1]<contacts[0])
 })

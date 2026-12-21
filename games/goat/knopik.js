@@ -14,14 +14,14 @@ fur.onBeforeCompile=shader=>{
 }
 const edge=new T.MeshBasicMaterial({color:ink,fog:false,side:T.BackSide})
 const shine=new T.MeshBasicMaterial({color:0xfff9d1})
-export function knopik(scene){
+export function knopik(scene,articulated=false){
  const joints=new Map()
  function joint(parent,x,y,z){
    const g=new T.Group()
    g.position.set(x*unit,y*unit,z*unit);parent.add(g);joints.set(g,[]);return g
  }
  const dog=joint(scene,0,0,0),body=joint(dog,0,78,0),head=joint(body,0,88,5)
- const legs=[],arms=[],ears=[],eyes=[]
+ const legs=[],arms=[],elbows=[],ears=[],eyes=[]
  // Horizontal sections from sole to crown. The fourth field paints the
  // lower fur band, and the final two move the centre in depth and width.
  function loft(parent,rows,power=1){
@@ -86,9 +86,17 @@ export function knopik(scene){
    oval(head,s*40,-29,66,1.7,1.3,1.7,shade)
    oval(head,s*49,-24,61,7,4,5,ivory)
    const arm=joint(body,s*40,30,0);arms.push(arm)
-   loft(arm,[[-48,0,0,toast],[-43,11,11,toast,1,s*6],[-11,11,12,ginger,0,s*2],[0,9,9,gold],[5,0,0,ginger]])
-   oval(arm,s*7,-47,2,15,12,15,cream)
-   oval(arm,s*6,-55,4,11,4,10,shade)
+   if(articulated){
+     loft(arm,[[-28,0,0,toast],[-24,11,11,toast,0,s*3],[-11,11,12,ginger,0,s*2],[0,9,9,gold],[5,0,0,ginger]])
+     const elbow=joint(arm,s*3,-23,0);elbows.push(elbow)
+     loft(elbow,[[-25,0,0,toast],[-20,11,11,toast,1,s*3],[-1,11,11,ginger],[6,0,0,ginger]])
+     oval(elbow,s*4,-24,2,15,12,15,cream)
+     oval(elbow,s*3,-32,4,11,4,10,shade)
+   }else{
+     loft(arm,[[-48,0,0,toast],[-43,11,11,toast,1,s*6],[-11,11,12,ginger,0,s*2],[0,9,9,gold],[5,0,0,ginger]])
+     oval(arm,s*7,-47,2,15,12,15,cream)
+     oval(arm,s*6,-55,4,11,4,10,shade)
+   }
    const leg=joint(dog,s*21,48,0);legs.push(leg)
    loft(leg,[[-35,0,0,toast],[-32,11,11,toast],[-14,10,10,ginger],[-3,14,14,ginger],[7,0,0,toast]])
    loft(leg,[[-48,0,0,shade,5],[-47,18,19,shade,5],[-41,18,19,cream,5],
@@ -115,5 +123,5 @@ export function knopik(scene){
    }
    g.add(new T.Mesh(shell,edge))
  }
- return {dog,head,body,tail,legs,arms,ears,eyes}
+ return {dog,head,body,tail,legs,arms,elbows,ears,eyes}
 }

@@ -1,3 +1,4 @@
+import {waterDetail,waterGLSL} from './water-detail.js'
 import * as T from 'three'
 import {snowRandom} from '../snow/src/snow-random'
 
@@ -102,14 +103,14 @@ export function frostMaterial(e,plate=false){
  const foot={value:new T.Vector4()},clock={value:0}
  mat.customProgramCacheKey=()=>plate?'alpine-floe':'alpine-snow'
  mat.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{foot,iceSkin:{value:trappedAir()},frost:{value:frostAtlas()},clock})
+   Object.assign(shader.uniforms,{foot,waterDetail:{value:waterDetail()},iceSkin:{value:trappedAir()},frost:{value:frostAtlas()},clock})
    shader.vertexShader='attribute float iceWeight; varying float frozen; varying vec3 terrainPoint; varying vec2 grain;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      frozen=iceWeight;
      terrainPoint=(modelMatrix*vec4(position,1.)).xyz;
      grain=${plate?'uv':'terrainPoint.xz'};
    `)
-   shader.fragmentShader='uniform sampler2D iceSkin; varying float frozen; varying vec3 terrainPoint; varying vec2 grain; uniform vec4 foot; uniform float clock; uniform sampler2D frost;\n'+shader.fragmentShader
+   shader.fragmentShader=waterGLSL+'uniform sampler2D iceSkin; varying float frozen; varying vec3 terrainPoint; varying vec2 grain; uniform vec4 foot; uniform float clock; uniform sampler2D frost;\n'+shader.fragmentShader
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec4 frostTex=texture2D(frost,grain/16.);
      float lee=frostTex.r-.5;
@@ -125,12 +126,19 @@ export function frostMaterial(e,plate=false){
        vec2 iceUV=grain/13.;
        vec4 thin=texture2D(iceSkin,iceUV);
        vec2 flow=terrainPoint.xz-vec2(.28*clock,.04*sin(1.3*clock));
-       float under=texture2D(frost,flow*.078).g;
+       vec4 stream=facets(flow,clock*.35);
+       float under=stream.b+.21*stream.y;
+       vec3 view=waterView(terrainPoint);
+       vec3 iceNormal=normalize(vec3((lee+.2*bank)*.13,1.,bank*.18));
+       float rim=1.-clamp(dot(iceNormal,view),0.,1.);
        vec4 depthLayer=texture2D(iceSkin,mat2(.52,-.26,.26,.52)*iceUV+.12);
        float rime=smoothstep(.58,.93,thin.a*.71+.31*depthLayer.a+.44*bank+.12*dents);
        float sunStrip=smoothstep(.75,.99,sin(grain.y*2.7+grain.x*1.22+lee*.9+depthLayer.a))*depthLayer.a;
        vec3 glass=outgoingLight*vec3(.39,.73,.96)*(.44+.26*under+.20*thin.a+.49*depthLayer.a);
-       glass+=vec3(.075,.124,.165)*sunStrip*(.67+bank);
+       glass+=vec3(.052,.093,.132)*sunStrip*(.57+bank);
+       glass=mix(glass,vec3(.62,.8,.99),(.05+.76*rim*rim)*(1.-.7*rime));
+       glass+=vec3(.41,.57,.65)*sunPath(reflect(-view,iceNormal),normalize(vec3(-.11,.63,-.77)),185.)*(.45+.56*thin.a);
+       glass+=vec3(.006,.041,.046)*stream.a*(1.-thin.a);
        glass+=vec3(.22,.27,.25)*(thin.b+.25*depthLayer.b);
        glass+=vec3(.05,.12,.17)*(depthLayer.g-depthLayer.r);
        glass*=1.-thin.r*.62;
@@ -138,7 +146,10 @@ export function frostMaterial(e,plate=false){
        glass=mix(glass,vec3(.87,.971,1.)*outgoingLight.b*(1.+dents*.43),rime*.77);
        outgoingLight=mix(outgoingLight,glass,frozen);
      }
-     outgoingLight+=crystal*(.17+.8*smoothstep(.78,1.,pulse))*vec3(.87,.98,1.);
+     // Four-point pinpricks of sunlight on the larger crystals.
+     outgoingLight+=vec3(1.,.985,.88)*sparkle(grain,clock)*smoothstep(.27,.79,outgoingLight.b);
+     float glimmer=smoothstep(.86,1.,pulse);
+     outgoingLight+=crystal*(.12+1.12*glimmer)*vec3(1.,.94,.76);
      vec3 rel=terrainPoint-foot.xyz;
      float occlusion=(1.-smoothstep(.0,.32,dot(rel.xz,rel.xz)))*(1.-smoothstep(.11,.41,abs(rel.y)));
      outgoingLight*=1.-vec3(.57,.48,.32)*occlusion*foot.w;

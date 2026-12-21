@@ -6,21 +6,15 @@ import {avalanche} from './winter-avalanche.js'
 import {sloughX,sloughY,sloughProgress,SLOUGH_END} from '../snow/src/snow-slope-snow'
 import {inStream} from '../snow/src/snow-route'
 import {riverEdge,riverFarBank} from '../snow/src/snow-ski-course'
-import {group,rock,rod,box,batch,shade,snow,gold,paint} from './winter-art.js'
-import {ski} from './winter-cabin.js'
+import {group,rock,box,batch,shade,snow,gold,paint} from './winter-art.js'
+import {skiRig} from './winter-ski.js'
 import {ground,bed,U,sea} from './winter-land.js'
 const {abs,PI,max,min,cos,sin,random,hypot}=Math
 export function hero(scene,e){
- const avatar=knopik(scene),{dog,body,head,tail,legs,arms,ears,eyes}=avatar
+ const avatar=knopik(scene,true),{dog,body,head,tail,legs,arms,ears,eyes}=avatar
  const parts=[...dog.children],pivot=group(dog,0,.79,0),rig=group(pivot,0,-.79,0)
  rig.add(...parts)
- const skis=[],poles=[]
- for(const k of [-1,1]){
-   const blade=group(rig,k*.177,.064,0),pole=group(rig,k*.42,.65,.13)
-   ski(blade);skis.push(blade);poles.push(pole)
-   rod(pole,0x26374a,[0,.15,0],[0,-1.13,0],.024)
-   rod(pole,gold,[0,-1,0],[0,-1.04,0],.115)
- }
+ const skiing=skiRig(rig,avatar,e)
  const coat=group(body)
  for(const i of [-1,1]){
    rock(coat,snow,i*.29,.22,0,.144,.069,.17)
@@ -37,17 +31,18 @@ export function hero(scene,e){
    if(ride)h=bed(x,y)+pose.surface/U+.02
    if(r&&y>=riverEdge(x)&&y<riverFarBank(x))h=sea+(r.surface-r.depth)/U-(swim?.21:0)
    dog.position.set(x/U,h+pose.lift/U,y/U)
-   dog.rotation.set(ride?Math.atan2(surface-ground(e,x,y+14),14/U):0,PI/2-angle,0,'YXZ')
+   dog.rotation.set(0,PI/2-angle,0,'YXZ')
    pivot.rotation.set(2*PI*(cycle-.099*sin(2*PI*cycle)),0,fall*1.52+(r?.fallPitch||0)*.014)
    pivot.position.y=.79+.156*sin(PI*cycle)-.196*tuck-.16*fall
    if(sleep){
      dog.position.set(7677/U,.7,474/U)
      dog.rotation.set(0,0,0);pivot.rotation.x=-PI/2
    }
-   const work=e.storyWork?.kind,activity=work?.5+.5*sin(t*12):0,push=ride?sin(s.polePhase*PI):0
-   body.position.y=.54+.012*sin(t*3)+power*.055*abs(sin(phase))-(ride?.12*s.tuck+.06*abs(s.edge):0)
+   const work=e.storyWork?.kind,activity=work?.5+.5*sin(t*12):0
+   body.position.x=0
+   body.position.y=.54+.012*sin(t*3)+power*.055*abs(sin(phase))
    body.position.z=-.106*tuck
-   body.rotation.set(ride?.19+s.tuck*.34+push*.21:swim?.69:.08*power+.28*tuck+activity*.34,e.shake?.33*sin(t*41):0,ride?-s.edge*.47:power*.04*cos(phase))
+   body.rotation.set(swim?.69:.08*power+.28*tuck+activity*.34,e.shake?.33*sin(t*41):0,power*.04*cos(phase))
    head.position.set(0,.616-.176*tuck,.035+.036*tuck)
    head.rotation.set(.97*tuck-body.rotation.x*.72+.24*activity,.095*sin(t*1.6)*(1-power),.057*sin(t*2.3))
    tail.rotation.set(1.03*tuck,.27*sin(t*3+phase*.22)-.63*tuck,.09*sin(t*5+phase*.28))
@@ -55,20 +50,16 @@ export function hero(scene,e){
    for(let i=0;i<2;i++){
      const k=i?1:-1
      legs[i].position.set(k*.147,.336+.118*tuck,.168*tuck)
-     legs[i].rotation.x=ride?-.27*s.stride*k:((pose.lift?k*.72:k*sin(phase)*power*.85)*(1-tuck)-2.15*tuck)
-     arms[i].rotation.set(ride?-.78+push*.97:swim?sin(t*9)*k:work?-1.31+activity*.49:-legs[i].rotation.x*.84*(1-tuck)-1.86*tuck,0,k*(ride?.23:pose.lift&&!tuck?1.12:.14))
+     legs[i].rotation.y=legs[i].rotation.z=0
+     legs[i].rotation.x=((pose.lift?k*.72:k*sin(phase)*power*.85)*(1-tuck)-2.15*tuck)
+     arms[i].rotation.set(swim?sin(t*9)*k:work?-1.31+activity*.49:-legs[i].rotation.x*.84*(1-tuck)-1.86*tuck,0,k*(pose.lift&&!tuck?1.12:.14))
      eyes[i].scale.y=sleep?.04:max(.07,min(1,abs((t%3.8)-3)*13))*(1-.88*tuck)
      ears[i].rotation.x=.082*sin(t*4+i)+power*.13*sin(phase*2)-1.23*tuck
-     skis[i].visible=poles[i].visible=ride
-     if(ride){
-       skis[i].position.z=k*s.stride*.19;skis[i].rotation.set(-.087*s.lift/35,-k*s.brake*.11,s.edge*.21)
-       poles[i].position.set(k*.42,.55,.18-.29*push)
-       poles[i].rotation.set(1.08-push*.58,0,k*.24)
-     }
    }
+   skiing.update(pose)
    return dog
  }
- return {avatar,animate}
+ return {avatar,animate,skiing}
 }
 function animal(scene,kind){
  const g=group(scene),body=group(g),hare=kind==='hare',c=kind==='raven'?0x202139:kind==='owl'?0xae794e:snow
@@ -90,7 +81,7 @@ export function life(scene,e,audio){
  const specks=new T.InstancedMesh(new T.IcosahedronGeometry(),paint(snow),500)
  const prints=new T.InstancedMesh(new T.IcosahedronGeometry(),paint(0x779bba),460)
  specks.frustumCulled=prints.frustumCulled=false;scene.add(specks,prints)
- let steps=0,cue=0,spray=-1,rumble=-6,glide=0,shed=0
+ let steps=0,lastTap=-1,cue=0,spray=-1,rumble=-6,glide=0,shed=0
  const particles=[]
  function puff(x,y,n,power,water=false){
    const h=water?sea-.15:ground(e,x,y)
@@ -119,7 +110,13 @@ export function life(scene,e,audio){
    if(e.shakeSerial!==shed){shed=e.shakeSerial;puff(x,y,35,2)}
    if(s){
      if(e.wearingSkis&&s.speed>30&&!s.lift&&t>glide){audio.play(s.ice>.5?'ice':'snow',pos,.09+s.speed/1570,.78);glide=t+.175}
-     for(const a of s.sprays)if(a.at>spray){spray=a.at;puff(a.x,a.y,9,a.power*1.44)}
+     for(const a of s.sprays)if(a.at>spray){
+       if(a.kind==='pole'){
+         if(a.at!==lastTap){audio.play('ice',pos,.115,.83);lastTap=a.at}
+         puff(a.x,a.y,5,.44)
+       }else puff(a.x,a.y,9,a.power*1.44)
+     }
+     if(s.sprays.length)spray=s.sprays.at(-1).at
    }
    if(r)for(const a of r.sounds)if(a.serial>cue){
      cue=a.serial

@@ -1,3 +1,4 @@
+import {waterDetail,waterGLSL} from './water-detail.js'
 import * as T from 'three'
 import {streamX,streamWidth,ease} from '../snow/src/snow-route'
 import {snowRandom} from '../snow/src/snow-random'
@@ -22,30 +23,39 @@ function rapids(){
  const mat=new T.MeshLambertMaterial({side:T.DoubleSide})
  const time={value:0},splash={value:new T.Vector3(0,0,-10)}
  mat.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{time,splash})
-   shader.vertexShader='attribute vec3 wake;varying vec3 eddy;varying vec2 reach,world;uniform float time;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   Object.assign(shader.uniforms,{time,splash,waterDetail:{value:waterDetail()}})
+   shader.vertexShader='attribute vec3 wake;varying vec3 eddy;varying vec2 reach,world;varying vec3 waterPoint;uniform float time;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
-     reach=uv;eddy=wake;world=position.xz;
+     reach=uv;eddy=wake;world=position.xz;waterPoint=position;
      transformed.y+=.013*sin(uv.y*13.-time*6.+uv.x*3.)+.014*wake.x*sin(uv.y*25.-time*11.);
    `)
-   shader.fragmentShader='varying vec3 eddy;varying vec2 reach,world;uniform float time;uniform vec3 splash;\n'+shader.fragmentShader
+   shader.fragmentShader=waterGLSL+'varying vec3 eddy;varying vec2 reach,world;varying vec3 waterPoint;uniform float time;uniform vec3 splash;\n'+shader.fragmentShader
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-     float x=reach.x+eddy.y+.056*sin(reach.y*8.-time*2.);
-     float y=reach.y-time*.88;
-     float a=sin(19.*x+3.*sin(4.3*y+3.*x)+y*6.);
-     float b=sin(42.*x+sin(25.*y)*.73-3.*y+2.*a);
-     float c=sin(19.*y+sin(7.*x)+b*1.6);
-     float glint=smoothstep(.86,1.,c)*smoothstep(.2,.8,b);
-     float froth=eddy.x*(.72+.29*b+.29*c)+smoothstep(.74,1.,abs(reach.x))*.73;
+     vec2 lane=vec2(reach.x+eddy.y,reach.y-time*.88);
+     vec4 flow=facets(lane*vec2(2.4,.87),time*.42);
+     vec4 foam=texture2D(waterDetail,lane*vec2(.22,.15)+.04*flow.xy);
+     vec2 delta=world-splash.xy;
      float age=time-splash.z;
-     float ring=length(world-splash.xy-vec2(.01,.32)*age)-age*.83;
-     froth+=(1.-smoothstep(.005,.046,abs(ring+a*.016)))*(1.-smoothstep(.07,.71,age));
-     vec3 pool=mix(vec3(.009,.058,.126),vec3(.024,.395,.435),
-        clamp(.37+eddy.z*.31+.14*a+.06*b+.18*c,0.,1.));
-     pool+=vec3(.11,.29,.35)*step(.81,a)*step(-.23,b);
-     pool=mix(pool,vec3(.51,.91,.98),smoothstep(.44,.8,froth));
-     pool+=vec3(.73,.88,.96)*glint;
+     delta.y-=.53*age;
+     float ring=length(delta)-age*.83+.086*flow.y;
+     float wake=exp(-56.*ring*ring)*(1.-smoothstep(.06,.73,age));
+     vec2 slope=flow.xy*(.36+.44*eddy.x)+delta/max(.02,length(delta))*wake*.28*sin(36.*ring);
+     vec3 N=normalize(vec3(slope.x,1.,slope.y+.19*eddy.x+.086*cos(16.*lane.y)));
+     vec3 V=waterView(waterPoint),R=reflect(-V,N);
+     float fresnel=pow(1.-clamp(dot(N,V),0.,1.),3.);
+     vec4 gravel=texture2D(waterDetail,world*.26+slope*.07);
+     vec3 bed=mix(vec3(.031,.063,.078),vec3(.21,.265,.255),
+          smoothstep(.13,.58,gravel.b)*(.64+.36*gravel.a));
+     vec3 pool=mix(vec3(.004,.042,.084),vec3(.022,.31,.327),
+        clamp(.4+eddy.z*.43+.21*flow.x+.29*slope.y,0.,1.));
+     pool+=bed*(.21+.53*abs(reach.x))+.055*flow.a;
+     pool=mix(pool,vec3(.51,.76,.96),.045+.76*fresnel);
+     float lace=1.-smoothstep(.08,.38,foam.b);
+     float froth=eddy.x*.81+smoothstep(.7,1.,abs(reach.x))*.68+.51*wake;
+     float cap=smoothstep(.62,1.29,froth+.4*lace+.42*flow.b)*min(1.,froth*2.7);
+     pool=mix(pool,vec3(.64,.89,1.)*(.69+.38*flow.a),cap);
      outgoingLight*=pool;
+     outgoingLight+=vec3(.44,.67,.91)*sunPath(R,normalize(vec3(-.24,.49,-.84)),99.);
      #include <opaque_fragment>
    `)
  }

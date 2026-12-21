@@ -11,7 +11,7 @@ import {hud,icon} from './hud.js'
 hud()
 import * as T from 'three'
 import {knopik} from './knopik.js'
-import {topCamera,frameTop,followSun} from './retro-camera.js'
+import {topCamera,frameTop,followSun,portraitScale} from './retro-camera.js'
 import {makeFilter} from './post.js'
 const {sin,cos,PI,abs,sqrt,hypot,max,min}=Math, tau=2*PI,V=T.Vector3
 let seed=557
@@ -80,12 +80,24 @@ vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix
 fragmentShader:`varying vec3 v;
 void main(){
  vec3 n=normalize(v);
- vec3 c=mix(vec3(1.,.51,.34),vec3(.064,.35,.68),smoothstep(.0,.45,n.y));
- float h=distance(n,normalize(vec3(-.32,.095,1.)));
- c+=vec3(1.,.63,.19)*(.32/(.18+h*7.)+1.-smoothstep(.052,.054,h));
- vec2 q=n.xz/max(.02,n.y+.026);
+ // Sunset bands with the edge of the disc cut by low haze.
+ float h=clamp(n.y,0.,1.);
+ float band=mix(h,floor(h*68.)/68.,.66);
+ vec3 c=mix(vec3(1.,.48,.204),vec3(.86,.201,.233),smoothstep(.0,.21,band));
+ c=mix(c,vec3(.185,.104,.38),smoothstep(.18,.48,band));
+ c=mix(c,vec3(.035,.154,.369),smoothstep(.42,.85,band));
+ vec3 sun=normalize(vec3(-.32,.095,1.));
+ float d=distance(n,sun);
+ float halo=exp(-d*6.);
+ c+=vec3(.69,.325,.075)*halo;
+ vec2 q=n.xz/max(.015,h+.019);
  float cloud=sin(q.x*.62+sin(q.y))+cos(q.y*.91+q.x*.45)+.45*sin(q.y*2.+q.x*1.72);
- c=mix(c,vec3(1.,.77,.57),.48*smoothstep(1.02,1.55,cloud)*smoothstep(.01,.11,n.y));
+ float veil=smoothstep(.014,.092,h)*(1.-smoothstep(.23,.44,h));
+ c=mix(c,vec3(.453,.165,.265)+halo*vec3(.5,.3,.2),smoothstep(1.05,1.18,cloud)*veil*.62);
+ float bars=smoothstep(.039,.041,h)-smoothstep(.044,.046,h)
+   +smoothstep(.056,.057,h)-smoothstep(.059,.060,h);
+ c=mix(c,mix(vec3(1.,.59,.18),vec3(1.,1.,.684),smoothstep(.02,.117,h)),
+       (1.-smoothstep(.068,.070,d))*(1.-bars));
  gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`}))
@@ -284,11 +296,13 @@ let roomZoom=0,followY=0,yaw=0,tilt=-.034,dist=6.6,fly=false,mode=1,vY=0,jump=fa
 const clamp=(v,a,b)=>min(b,max(a,v))
 function setSpan(n){
  span=clamp(n,7,18)
- const aspect=innerWidth/innerHeight,h=span*.5*max(1,.75/aspect)
+ const aspect=innerWidth/innerHeight,h=span*.5*max(1,.75/aspect)*portraitScale(aspect)
  frameTop(overhead,2*h,aspect)
 }
 function resize(){
- perspective.aspect=innerWidth/innerHeight;perspective.updateProjectionMatrix()
+ perspective.aspect=innerWidth/innerHeight
+ perspective.fov=2*Math.atan(Math.tan(24*PI/180)*portraitScale(perspective.aspect))*180/PI
+ perspective.updateProjectionMatrix()
  setSpan(span);renderer.setSize(innerWidth,innerHeight,false)
 }
 resize();addEventListener('resize',resize)
@@ -642,6 +656,7 @@ function frame(){
  // Skip the reflection pass only when even the far corners are inland.
  const radius=overhead.top*hypot(overhead.aspect,1.56)
  sea.visible=!high||hypot(pos.x,pos.z+4)+radius*1.35>14
+ if(sea.visible)sea.updateWindow(camera)
  audio.tick(dt,fly?camera.position:pos,camera,obstacles)
  if(!fly){
    if(!vY)walked+=speed*dt

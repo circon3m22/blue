@@ -28,3 +28,8 @@ export function followSun(light,direction){
    light.position.copy(p).add(direction)
  }
 }
+
+// Scale the visible span, leaving landscape framing and the user's zoom intact.
+export function portraitScale(aspect){
+ return 1+.17*Math.min(1,Math.max(0,(1-aspect)/.46))
+}
