@@ -37,6 +37,9 @@ body.walking > :is(header,footer,#stick,#vertical,#tags,#aim,#hud,#hint){display
   -webkit-tap-highlight-color:transparent;
 }
 #southBeachHud [hidden]{display:none}
+#southBeachHud.photo :is(header,footer,#southStatus){display:none!important}
+body.walking:has(#southBeachHud.photo)>canvas{cursor:none}
+#southSettingsHelp{font-size:17px}
 #southBeachHud :is(header,footer){
   position:fixed;display:flex;align-items:center;gap:8px;
   left:var(--left);right:var(--right);pointer-events:none;
@@ -107,17 +110,22 @@ body.walking > :is(header,footer,#stick,#vertical,#tags,#aim,#hud,#hint){display
 <div id="hint">WASD · Q / E высота · Shift ускорение · Обзор мышью</div>
 <div id="southBeachHud" hidden>
 <header><svg id="portrait" viewBox="0 0 20 19" aria-label="Кнопик" role="img"></svg><div id="hearts" hidden></div>
-<button id="southCam" data-icon="goal" title="Свободный полёт (K)" aria-label="Свободный полёт"></button>
+<button id="southFlight" data-icon="map" title="Свободный полёт (K)" aria-label="Свободный полёт"></button>
+<button id="southView" data-icon="cube" title="Вид сверху (C)" aria-label="Вид сверху"></button>
+<button id="southCam" data-icon="goal" title="Фоторежим · F или двойное касание для выхода" aria-label="Фоторежим"></button>
 <button id="southAudio" data-icon="sound" hidden aria-label="Звук"></button>
 <button id="southPause" data-icon="pause" title="Пауза (Esc)" aria-label="Пауза"></button></header>
 <div id="southStatus" class="panel"><strong>БУХТА</strong><span id="southState"></span></div>
-<footer id="southKeys"><div class="panel">WASD · Shift бег · Пробел прыжок · Мышь обзор</div></footer>
+<footer id="southKeys"><div class="panel"></div></footer>
 <footer id="southTouch"><div id="southPad" aria-label="Джойстик"><div id="southPadStick"></div></div>
 <button id="southRun" data-icon="run" aria-label="Бег"></button>
 <button id="southJump" data-icon="jump" aria-label="Прыжок"></button></footer>
 <div id="southMenu" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="southMenuTitle">
 <h2 id="southMenuTitle">Пауза</h2>
+<div id="southSettingsHelp">Для масштаба зажми Shift и крути колесо. На телефоне разведи два пальца.</div>
 <button class="gold" id="southResume">Продолжить</button>
-<button id="southRestart">На пляж</button><button id="southExit">Свободный полёт</button></section></div>
+<button id="southRestart">На пляж</button>
+<button id="southGraphics" title="Графика (P)"></button>
+<button id="southExit">Свободный полёт</button></section></div>
 </div>
 <script>/*bundle*/</script></body></html>

@@ -5,12 +5,18 @@ import {hud,icon} from '../hud.js'
 export function mountSouthBeachHud(actions){
  const root=document.querySelector('#southBeachHud')
  const $=id=>root.querySelector('#'+id)
- const header=root.querySelector('header'),touch=$('southTouch')
+ const header=root.querySelector('header'),touch=$('southTouch'),keys=$('southKeys').firstElementChild
  const menu=$('southMenu'),pad=$('southPad'),stick=$('southPadStick')
+ const view=$('southView'),camera=$('southCam'),graphics=$('southGraphics')
  const audio=$('southAudio'),run=$('southRun'),jump=$('southJump'),state=$('southState')
- let active=false,paused=false
+ let active=false,paused=false,photoMode=false
+ const modes=['3D','Пиксели','Крупные пиксели']
+ const walkingKeys='WASD · Shift бег · Пробел прыжок · C камера · F фото · P графика'
  hud()
  audio.hidden=!actions.mute
+ view.hidden=!actions.view
+ camera.hidden=!actions.photo
+ graphics.hidden=!actions.graphics
  function setMuted(muted){
   audio.innerHTML=icon(muted?'mute':'sound')
   audio.setAttribute('aria-pressed',String(muted))
@@ -29,7 +35,7 @@ export function mountSouthBeachHud(actions){
    end()
   }
   el.onpointerdown=e=>{
-   if(!active||paused||id!==null||e.button!==0)return
+   if(!active||paused||photoMode||id!==null||e.button!==0)return
    e.preventDefault();id=e.pointerId
    el.setPointerCapture(id);down(e)
   }
@@ -48,11 +54,31 @@ export function mountSouthBeachHud(actions){
  const releasePad=drag(pad,steer,steer,()=>{stick.style.transform='';actions.move(0,0)})
  const releaseRun=drag(run,()=>actions.run(true),()=>{},()=>actions.run(false))
  const releaseJump=drag(jump,actions.jump,()=>{},()=>{})
- jump.onclick=e=>{if(e.detail===0&&active&&!paused)actions.jump()}
+ jump.onclick=e=>{if(e.detail===0&&active&&!paused&&!photoMode)actions.jump()}
  function resetInput(){
   releasePad();releaseRun();releaseJump()
   actions.move(0,0);actions.run(false)
  }
+ function setViewState({fixed,graphics:mode,photo=photoMode}={}){
+  if(typeof fixed==='boolean'){
+   view.classList.toggle('on',fixed&&!photo)
+   view.setAttribute('aria-pressed',String(fixed&&!photo))
+   const help=walkingKeys+(fixed?'':' · Мышь обзор')
+   if(keys.textContent!==help)keys.textContent=help
+  }
+  if(modes[mode]){
+   const label='Графика · '+modes[mode]
+   if(graphics.textContent!==label)graphics.textContent=label
+  }
+  if(photoMode!==photo){
+   resetInput()
+   photoMode=photo
+   root.classList.toggle('photo',photo)
+   camera.setAttribute('aria-pressed',String(photo))
+  }
+ }
+ setViewState({fixed:true,graphics:1})
+ camera.setAttribute('aria-pressed','false')
  function showPause(on,focus=true){
   if(!active||paused===on)return
   paused=on
@@ -64,7 +90,7 @@ export function mountSouthBeachHud(actions){
  }
  function setActive(value){
   if(active===value)return
-  if(!value)showPause(false,false)
+  if(!value){showPause(false,false);setViewState({photo:false})}
   resetInput()
   active=value;root.hidden=!value
  }
@@ -77,13 +103,16 @@ export function mountSouthBeachHud(actions){
  $('southPause').onclick=()=>showPause(true)
  $('southResume').onclick=()=>showPause(false)
  $('southRestart').onclick=()=>{actions.restart();showPause(false)}
- $('southExit').onclick=$('southCam').onclick=()=>actions.exit()
- audio.onclick=()=>{if(active&&!paused&&actions.mute)setMuted(actions.mute())}
+ $('southExit').onclick=$('southFlight').onclick=()=>actions.exit()
+ view.onclick=()=>{if(active&&!paused&&!photoMode)actions.view?.()}
+ camera.onclick=()=>{if(active&&!paused)actions.photo?.()}
+ graphics.onclick=()=>{if(active&&paused)actions.graphics?.()}
+ audio.onclick=()=>{if(active&&!paused&&!photoMode&&actions.mute)setMuted(actions.mute())}
  menu.onkeydown=e=>{
   if(e.code!=='Tab')return
   const first=$('southResume'),last=$('southExit')
   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
  }
- return {setActive,update,togglePause:()=>showPause(!paused),pause:()=>showPause(true),resetInput,setMuted,get paused(){return paused}}
+ return {setActive,update,setViewState,togglePause:()=>showPause(!paused),pause:()=>showPause(true),resetInput,setMuted,get paused(){return paused}}
 }

@@ -1,4 +1,4 @@
-import {southBeachSurfaceDetail} from './south-beach-art.js'
+import {sandPaintUniforms,southSandGLSL} from './south-beach-sand.js'
 import {sculpt,across,southSurfGLSL} from './shore.js'
 import {waterDetail,waterGLSL} from '../water-detail.js'
 import * as T from 'three'
@@ -284,8 +284,9 @@ export function terrain(scene){
  // individual grains become smaller than a screen pixel.
  mat.onBeforeCompile=shader=>{
   shader.uniforms.coastClock=coastClock;shader.uniforms.waterDetail={value:waterDetail()}
+  Object.assign(shader.uniforms,sandPaintUniforms())
   shader.vertexShader='varying vec3 landPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlandPos=position;')
-  shader.fragmentShader=`varying vec3 landPos; uniform float coastClock;
+  shader.fragmentShader=`varying vec3 landPos;
     ${waterGLSL}
     ${southSurfGLSL}
     float grit(vec2 p){
@@ -297,7 +298,7 @@ export function terrain(scene){
       vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
       return mix(mix(grit(i),grit(i+vec2(1,0)),f.x),mix(grit(i+vec2(0,1)),grit(i+1.),f.x),f.y)-.5;
     }
-    ${southBeachSurfaceDetail}
+    ${southSandGLSL}
   `+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     vec2 st=landPos.xz+landPos.y*vec2(.55,-.67);
     float px=length(fwidth(st));
@@ -310,30 +311,7 @@ export function terrain(scene){
      diffuseColor.rgb=mix(diffuseColor.rgb,beach,band*smoothstep(0.,.16,landPos.y)*(1.-smoothstep(1.63,2.27,landPos.y)));
     }
     diffuseColor.rgb*=1.+textureGain*mix(.24,1.,smoothstep(.0,.8,landPos.y));
-    diffuseColor.rgb=southBeachDryDetail(diffuseColor.rgb,landPos,px);
-    // The prototype's receding run-up leaves a darker, reflective band
-    // of damp sand. Do not light or recolor the rest of the map.
-    if(landPos.x>830.&&landPos.x<1660.&&landPos.z>2430.&&landPos.y<.85){
-      float margin=beachMargin(landPos.xz),cover=beachExtent(landPos.x);
-      cover*=smoothstep(-10.,-4.,margin)*(1.-smoothstep(45.,85.,margin));
-      cover*=1.-smoothstep(.52,.85,landPos.y);
-      if(cover>.001){
-        float wash=beachWave(landPos.x,margin,coastClock,landPos.y);
-        float wet=1.-smoothstep(max(.30,wash),max(.30,wash)+.19,landPos.y);
-        float film=1.-smoothstep(wash,wash+.24,landPos.y);
-        vec4 grit=texture2D(waterDetail,landPos.xz*.25+landPos.y*.094);
-        vec3 sandy=mix(vec3(1.,.793,.459),vec3(1.,.87,.56),grit.a);
-        sandy*=1.+.14*(grit.a-.5);
-        sandy*=mix(vec3(1.),vec3(.59,.61,.63),wet);
-        vec3 V=waterView(landPos);
-        vec3 R=reflect(-V,vec3(.0,1.,.0));
-        float rim=pow(1.-clamp(V.y,0.,1.),3.);
-        sandy+=vec3(.24,.114,.065)*film*(.36+rim+sunPath(R,normalize(vec3(-.32,.095,1.)),20.)*2.);
-        sandy+=vec3(.05,.074,.102)*wet*grit.r;
-        sandy+=vec3(.35,.25,.13)*step(.89,grit.b)*film;
-        diffuseColor.rgb=mix(diffuseColor.rgb,sandy,cover);
-      }
-    }`)
+    diffuseColor.rgb=southBeachSand(diffuseColor.rgb,landPos,px);`)
  }
  // Single draw at the island overview; individual tiles for low flights.
  const overview=new T.PlaneGeometry((w-1)*step,(d-1)*step,(w-1)/8,(d-1)/8)

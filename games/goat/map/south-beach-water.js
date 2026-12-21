@@ -8,13 +8,15 @@ const {sqrt,hypot}=Math
 // the same terrain sample used by wading, wet sand and the paw prints.
 export function surf(scene,bedAt){
  const time={value:0},texture=waterDetail(),rings=Array.from({length:10},()=>new T.Vector4(0,0,-1e6,0))
- const size=new T.Vector2(),frame={value:new T.Vector2(1,1)},detail={value:0}
+ const size=new T.Vector2(),frame={value:new T.Vector2(1,1)},detail={value:0},copyIsDisplay={value:1}
  const reflector=new Reflector(new T.PlaneGeometry(1,1),{textureWidth:448,textureHeight:304,multisample:0})
  reflector.rotation.x=-Math.PI/2;reflector.updateMatrixWorld()
  const mirror=reflector.material.uniforms
  const seafloor={value:texture}
+ const mirrorCam=new T.OrthographicCamera(),eye=new T.Vector3(),clip=new T.Plane()
+ const plane=new T.Vector4(),q=new T.Vector4()
  const mat=new T.ShaderMaterial({
-  uniforms:{time,waterDetail:{value:texture},rings:{value:rings},seafloor,frame,detail,
+  uniforms:{time,waterDetail:{value:texture},rings:{value:rings},seafloor,frame,detail,copyIsDisplay,
     mirrorMap:mirror.tDiffuse,textureMatrix:mirror.textureMatrix},
   transparent:true,depthWrite:false,side:T.DoubleSide,
   vertexShader:`
@@ -36,7 +38,7 @@ export function surf(scene,bedAt){
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
   fragmentShader:`
-    uniform float time,detail;
+    uniform float time,detail,copyIsDisplay;
     uniform vec4 rings[10];
     uniform sampler2D seafloor,mirrorMap;
     uniform vec2 frame;
@@ -80,7 +82,9 @@ export function surf(scene,bedAt){
         vec2 uv=gl_FragCoord.xy/frame-shift*.045*smoothstep(.0,1.8,depth);
         // This is a linear texture copy of the active framebuffer. Undo
         // the display conversion for the default sRGB drawing buffer.
-        under=mix(under,sRGBTransferEOTF(texture2D(seafloor,clamp(uv,.002,.998))).rgb,nearField);
+        vec4 sampleColor=texture2D(seafloor,clamp(uv,.002,.998));
+        if(copyIsDisplay>.5)sampleColor=sRGBTransferEOTF(sampleColor);
+        under=mix(under,sampleColor.rgb,nearField);
         vec2 refUV=mirrorCoord.xy/mirrorCoord.w+shift*(.036+.046*nv);
         reflected=mix(sky,texture2D(mirrorMap,clamp(refUV,.002,.998)).rgb,nearField);
       }
@@ -135,23 +139,65 @@ export function surf(scene,bedAt){
  mat.forceSinglePass=true
  const surfaceMeshes=new T.Group(),strips=[]
  scene.add(surfaceMeshes)
- let captured=false,capture=false,ringIndex=0,frameTexture
+ let captured=false,capture=false,ringIndex=0
+ const frameCopies=[null,null]
+
+ // Three's Reflector uses a perspective-only clipping formula. The original
+ // GOAT top camera unprojects the opposite corner of the parallel frustum.
+ function parallelReflection(renderer,world,camera,target){
+  mirrorCam.copy(camera)
+  mirrorCam.position.y=-camera.position.y
+  camera.getWorldDirection(eye);eye.y*=-1
+  mirrorCam.up.setFromMatrixColumn(camera.matrixWorld,1)
+  mirrorCam.up.set(-mirrorCam.up.x,mirrorCam.up.y,-mirrorCam.up.z)
+  mirrorCam.lookAt(eye.add(mirrorCam.position))
+  mirrorCam.updateMatrixWorld()
+  const p=mirrorCam.projectionMatrix
+  mirror.textureMatrix.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1)
+   .multiply(p).multiply(mirrorCam.matrixWorldInverse).multiply(reflector.matrixWorld)
+  clip.normal.set(0,1,0);clip.constant=0
+  clip.applyMatrix4(mirrorCam.matrixWorldInverse)
+  plane.set(clip.normal.x,clip.normal.y,clip.normal.z,clip.constant)
+  q.set(Math.sign(plane.x),Math.sign(plane.y),1,1).applyMatrix4(mirrorCam.projectionMatrixInverse.copy(p).invert())
+  plane.multiplyScalar(2/plane.dot(q))
+  p.elements[2]=plane.x;p.elements[6]=plane.y;p.elements[10]=plane.z;p.elements[14]=plane.w-1
+  mirrorCam.projectionMatrixInverse.copy(p).invert()
+  const shadows=renderer.shadowMap.autoUpdate
+  renderer.shadowMap.autoUpdate=false
+  renderer.setRenderTarget(reflector.getRenderTarget())
+  try{renderer.render(world,mirrorCam)}
+  finally{renderer.setRenderTarget(target);renderer.shadowMap.autoUpdate=shadows}
+ }
+
  function captureScene(renderer,world,camera){
-  if(captured||!capture||renderer.getRenderTarget())return
+  if(captured||!capture||world.overrideMaterial)return
+  const target=renderer.getRenderTarget()
+  // The beach print is the only allowed offscreen colour pass. Neither
+  // its sharpened-hero layer nor our own mirror pass is a refraction input.
+  if(target&&target.texture.name!=='goat-south-print-color')return
   captured=true
-  renderer.getDrawingBufferSize(size)
-  if(frame.value.x!==size.x||frame.value.y!==size.y||!frameTexture){
+  if(target)size.set(target.width,target.height)
+  else renderer.getDrawingBufferSize(size)
+  const slot=Number(Boolean(target)),type=target?.texture.type??T.UnsignedByteType
+  const format=target?.texture.format??T.RGBAFormat,internal=target?.texture.internalFormat??null
+  let frameTexture=frameCopies[slot]
+  if(!frameTexture||frameTexture.image.width!==size.x||frameTexture.image.height!==size.y
+   ||frameTexture.type!==type||frameTexture.format!==format||frameTexture.internalFormat!==internal){
    frameTexture?.dispose()
-   frameTexture=new T.FramebufferTexture(size.x,size.y)
+   frameTexture=frameCopies[slot]=new T.FramebufferTexture(size.x,size.y)
+   frameTexture.type=type;frameTexture.format=format;frameTexture.internalFormat=internal
    frameTexture.magFilter=frameTexture.minFilter=T.LinearFilter
-   seafloor.value=frameTexture;frame.value.copy(size)
   }
+  seafloor.value=frameTexture;frame.value.copy(size)
+  copyIsDisplay.value=Number(!target&&renderer.outputColorSpace===T.SRGBColorSpace)
   renderer.copyFramebufferToTexture(frameTexture)
   // One colour capture and one reflection for the entire curved beach,
   // never per strip; do not make a mirror render other water strips.
   surfaceMeshes.visible=false
-  try{reflector.onBeforeRender(renderer,world,camera)}
-  finally{surfaceMeshes.visible=true}
+  try{
+   if(camera.isOrthographicCamera)parallelReflection(renderer,world,camera,target)
+   else reflector.onBeforeRender(renderer,world,camera)
+  }finally{surfaceMeshes.visible=true}
   detail.value=1
  }
  for(let a=830;a<1660;a+=40){

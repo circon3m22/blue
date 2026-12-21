@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {knopik} from '../knopik.js'
+import {followSun} from '../retro-camera.js'
 import {shore,across,wave,drift} from './shore.js'
 import {surf} from './south-beach-water.js'
 import {resort} from './resort.js'
@@ -7,7 +8,9 @@ import {ground,seabed,coastClock} from './terrain.js'
 const {abs,sin,cos,hypot,min,max,exp,atan2,PI}=Math
 export function beachWalk(scene,sun,renderer,audio){
  const {dog,head,tail,ears,body,legs,arms,eyes}=knopik(scene)
+ dog.traverse(node=>node.layers.enable(1))
  const water=surf(scene,seabed),v=new T.Vector3(),p=dog.position
+ const beachSun=followSun(sun,new T.Vector3(-21,22,6))
  let town,gait=0,vy=0,lift=0,swim=false,wet=false,inside=null,wakeAt=0,stepDistance=0
  const marker=new T.Mesh(new T.CircleGeometry(.51,22),new T.MeshBasicMaterial({transparent:true,opacity:.22,color:0x432935,depthWrite:false}))
  marker.rotation.x=-PI/2;scene.add(marker)
@@ -61,9 +64,10 @@ export function beachWalk(scene,sun,renderer,audio){
  Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:90})
  sun.shadow.camera.updateProjectionMatrix()
  renderer.shadowMap.type=T.PCFShadowMap
- function start(){
-  p.set(1080,ground(1080,shore(1080)-21),shore(1080)-21)
-  dog.rotation.y=1.98;lift=vy=wakeAt=stepDistance=0;swim=wet=false;v.set(0,0,0)
+ function start(direction=1.98,edgeOffset=21){
+  const z=shore(1080)-edgeOffset
+  p.set(1080,ground(1080,z),z)
+  dog.rotation.y=direction;inside=null;lift=vy=wakeAt=stepDistance=0;swim=wet=false;v.set(0,0,0)
   lastStep.copy(p);tracks.length=0;prints.count=foam.count=0;water.reset()
   for(const drop of droplets)drop.age=1
  }
@@ -129,12 +133,18 @@ export function beachWalk(scene,sun,renderer,audio){
   footprints(t)
   spray(dt,speedNow,wet&&lift<.2,waterY,entered)
  }
- function update(pos,t,dt,walk,yaw,pitch,x,z,run,jump){
+ function update(pos,t,dt,walk,yaw,pitch,x,z,run,jump,view=null){
   const close=walk||pos.x>605&&pos.x<1920&&pos.z>2060&&pos.y<650
   if(close&&!town)town=resort(scene)
-  if(walk)move(dt,t,yaw,x,z,run,jump)
-  else {foam.count=0;prints.count=0}
   if(walk){
+   if(view?.photo){footprints(t);spray(dt,0,false,0,false)}
+   else move(dt,t,yaw,x,z,run,jump)
+  }else {foam.count=0;prints.count=0}
+  if(view){
+   const camera=view.frame(p,dt,inside,town.obstacles,town.homes.floor(p.x,p.z))
+   camera.occlusionFloor=wet?wave(p.x,p.z,t,seabed(p.x,p.z))+.05:-1000
+   pitch=camera.rotation.x
+  }else if(walk){
    const radius=inside?4.7:globalThis.innerWidth<globalThis.innerHeight?6.8:5.25
    const tilt=inside?max(.85,-pitch):-pitch
    pos.set(p.x-sin(yaw)*cos(tilt)*radius,p.y+.91+sin(tilt)*radius,p.z+cos(yaw)*cos(tilt)*radius)
@@ -147,14 +157,24 @@ export function beachWalk(scene,sun,renderer,audio){
   const shadows=close&&pos.y<65
   renderer.shadowMap.enabled=shadows;sun.castShadow=shadows
   if(shadows){
-   sun.target.position.copy(walk?p:pos)
-   sun.position.set(sun.target.position.x-24,sun.target.position.y+32,sun.target.position.z+14)
+   if(view)beachSun(view.photo?pos:p)
+   else{
+    sun.target.position.copy(walk?p:pos)
+    sun.position.set(sun.target.position.x-24,sun.target.position.y+32,sun.target.position.z+14)
+   }
   }else{
    sun.target.position.set(0,0,0);sun.position.set(-5,7,3)
   }
   coastClock.value=t;water.update(pos,t)
-  if(town)inside=town.update(pos,dt,t,p,yaw)
+  if(town)inside=town.update(pos,dt,t,p,yaw,Boolean(view))
   return pitch
  }
- return {start,update,p,get swimming(){return swim},get wet(){return wet},get indoors(){return Boolean(inside)}}
+ return {start,update,p,dog,cancelMove(){v.set(0,0,0);stepDistance=0},
+  refreshView(view,t){
+   const camera=view.frame(p,0,inside,town?.obstacles,town?.homes.floor(p.x,p.z))
+   camera.occlusionFloor=wet?wave(p.x,p.z,t,seabed(p.x,p.z))+.05:-1000
+   coastClock.value=t;water.update(camera.position,t)
+   return camera
+  },
+  get swimming(){return swim},get wet(){return wet},get indoors(){return Boolean(inside)}}
 }

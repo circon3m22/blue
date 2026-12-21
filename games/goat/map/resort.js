@@ -5,6 +5,7 @@ import {crab} from '../crabs.js'
 import {shore} from './shore.js'
 import {ground,seabed} from './terrain.js'
 import {drawSouthPalm,southBeachArt} from './south-beach-art.js'
+import {beachPalmSprites,beachPalmSurface,beachPalmMask,PALM_RANGE,PALM_NEAR,PALM_CROWN,PALM_CARD} from './south-beach-lod.js'
 // Model builders from GOAT main.js, beach.js and shrubs.js, adapted for
 // instanced placement along the bay instead of a fixed miniature island.
 const {sin,cos,PI,abs,sqrt,hypot,max,min}=Math, tau=2*PI,V=T.Vector3
@@ -303,34 +304,57 @@ function house(x,z,angle,col){
  const scrub=template(()=>{
   for(let j=0;j<3;j++)blob(world,[0x2d8147,0x539d44,0x21643b][j],.29*cos(j*2.1),.29,.29*sin(j*2.1),.57,.43,.49)
  })
- const batches=[]
+ const batches=[],localPalm={value:false}
+ const palmNear=beachPalmSurface(breeze,localPalm,true),palmCrown=beachPalmSurface(mat,localPalm,false)
+ const spriteItems=[]
  for(const {id,items} of bins.values()){
-  const build=(index,wind)=>{
-   const m=new T.InstancedMesh(templates[index],wind?breeze:mat,items.length)
+  const build=(index,material)=>{
+   const m=new T.InstancedMesh(templates[index],material,items.length)
    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
    items.forEach((v,i)=>m.setMatrixAt(i,v))
    m.computeBoundingSphere();m.receiveShadow=true
    scene.add(m);return m
   }
-  const m=build(id,id<6)
-  const far=id<6?build(id<3?crowns[id]:scrub,false):null
-  const [limit,horizon]=art.detailLimits.get(id)??[id<3?42:id<6?19:id===shell?27:id===tuft?34:104,id<3?355:93]
-  batches.push({m,far,items,limit,horizon})
+  const palm=id<3
+  const m=build(id,palm?palmNear:id<6||art.windDetails.has(id)?breeze:mat)
+  const far=id<6?build(palm?crowns[id]:scrub,palm?palmCrown:mat):null
+  const [limit,horizon]=art.detailLimits.get(id)??[palm?42:id<6?19:id===shell?27:id===tuft?34:104,palm?355:93]
+  if(palm)spriteItems.push(...items)
+  batches.push({m,far,palm,items,limit,horizon})
  }
+ // The billboards are all two triangles each. Combining the bins saves
+ // many draw calls when the photo camera looks along the whole bay.
+ const palmSprites=beachPalmSprites(spriteItems),spriteSlots=spriteItems.slice()
+ scene.add(palmSprites)
  const crabs=[]
  for(const x of [1077,1084,925,999,1050,1128,1170,1203,1250,1331,1390,1480,1550,1599]){
   const a=crab({scene,group,rod,blob,ball,box},x===1203)
   a.root.scale.setScalar(.6);crabs.push({...a,x,z:shore(x)-6-rnd()*3})
  }
- function update(pos,dt,t,p,yaw){
+ function update(pos,dt,t,p,yaw,local=false){
   timer.value=t;walker.value.copy(p);art.update(pos,dt,t,p)
-  for(const {m,far,items,limit,horizon} of batches){
+  localPalm.value=local
+  let spriteCount=0,spritesChanged=false
+  for(const {m,far,palm,items,limit,horizon} of batches){
    const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius
    let nearCount=0,farCount=0
-   if(d<(far?horizon:limit))for(const matrix of items){
+   const long=local&&palm
+   const localHorizon=local&&far&&!palm?155:horizon
+   if(d<(long?PALM_RANGE.endTo+5:far?localHorizon:limit))for(const matrix of items){
     const e=matrix.elements,r=(pos.x-e[12])**2+(pos.y-e[13])**2+(pos.z-e[14])**2
-    if(r<limit*limit)m.setMatrixAt(nearCount++,matrix)
-    else if(far&&r<horizon*horizon)far.setMatrixAt(farCount++,matrix)
+    if(long){
+     const band=beachPalmMask(sqrt(r))
+     if(band&PALM_NEAR)m.setMatrixAt(nearCount++,matrix)
+     if(band&PALM_CROWN)far.setMatrixAt(farCount++,matrix)
+     if(band&PALM_CARD){
+      if(spriteSlots[spriteCount]!==matrix){
+       spriteSlots[spriteCount]=matrix
+       palmSprites.setMatrixAt(spriteCount,matrix);spritesChanged=true
+      }
+      spriteCount++
+     }
+    }else if(r<limit*limit)m.setMatrixAt(nearCount++,matrix)
+    else if(far&&r<localHorizon*localHorizon)far.setMatrixAt(farCount++,matrix)
    }
    m.visible=nearCount>0;m.count=nearCount;m.castShadow=d<28
    if(m.visible)m.instanceMatrix.needsUpdate=true
@@ -339,6 +363,8 @@ function house(x,z,angle,col){
     if(far.visible)far.instanceMatrix.needsUpdate=true
    }
   }
+  palmSprites.visible=spriteCount>0;palmSprites.count=spriteCount
+  if(spritesChanged)palmSprites.instanceMatrix.needsUpdate=true
   for(const {x,z,meshes,door} of blocks){
    const visible=hypot(pos.x-x,pos.z-z,pos.y)<134
    for(const m of meshes)m.visible=visible

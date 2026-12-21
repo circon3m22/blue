@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {wildlife} from '../wildlife.js'
 import {across,shore} from './shore.js'
+import {beachGarden,beachRabbits} from './south-beach-life.js'
 
 const {sin,cos,hypot,min,max,PI,floor}=Math
 const TAU=2*PI
@@ -231,8 +232,47 @@ export function southBeachArt({scene,world,template,place,group,blob,rod,obstacl
   position(boulder,x,s,scale)
   obstacles.push([x,z,scale*1.1,scale*1.54])
  }
- // Reuse the actual original GOAT models, locomotion, and poses. It is
- // a small view-culled habitat on the landward side, not 32 actors per bay.
+ const windDetails=beachGarden({world,template,place,isClear,shoreZ,height,detailLimits})
+ // Two asymmetric gardens frame the actual beach entry. Keep a clean
+ // 4.8 m strip along x1080 and leave room around all retained sun loungers.
+ // The existing planted species and winding shore have not moved.
+ const small=[...windDetails]
+ const entryBeds=[
+  [1074.95,-18.95,plants[1],1.29,-1.47],[1075.68,-20.47,plants[0],.83,1.8],
+  [1073.91,-20.21,small[1],1.29,-.6],[1075.73,-17.76,small[1],1.16,.85],
+  [1076.36,-18.62,small[0],.79,-.75],[1074.55,-21.52,small[2],.91,1.01],
+  [1085.28,-21.85,plants[0],1.31,1.2],[1086.03,-20.75,plants[2],.89,-1.35],
+  [1084.17,-21.18,small[0],1.17,.23],[1084.89,-19.7,small[2],1.13,1.91],
+  [1085.48,-18.56,small[1],1.29,-.64],[1086.3,-22.37,small[0],1.01,.71],
+  [1083.88,-22.34,small[1],.82,.33]
+ ]
+ for(const [x,s,id,size,spin] of entryBeds){
+  const z=shoreZ(x,s),pad=.79*size
+  if(height(x,z)<.69||Math.abs(x-1080)<2.4+pad
+   ||sites.some(([a,b])=>hypot(a-x,b-z)<4.85+pad)
+   ||reserved.some(([a,b])=>hypot(a-x,b-z)<2.8+pad)
+   ||obstacles.some(([a,b,r])=>hypot(a-x,b-z)<r+pad))continue
+  place(id,x,z,size,spin)
+ }
+ for(const [x,s,i,size,spin] of [[1071.8,-22.1,1,.96,2.1],[1086.5,-23.25,2,.94,-.77]]){
+  const z=shoreZ(x,s)
+  if(!isClear(x,s,1.12)||height(x,z)<.65||planted.some(([a,b])=>hypot(a-x,b-z)<3.05))continue
+  place(trees[i],x,z,size,spin)
+  obstacles.push([x,z,.44*size,(5.7+i*.62)*size])
+ }
+ // A dry pocket around the beach entry. Start left/right of the path, with
+ // dispersed burrows. Native rabbits are rendered with the map's own floor
+ // and bounded hop routing; the source island and its wildlife are untouched.
+ const rabbitGroup=new T.Group();rabbitGroup.name='south-beach-rabbits';scene.add(rabbitGroup)
+ const burrows=[[1076.5,-21.5,4.0],[1084.5,-22.3,4.5],
+  [1074.6,-29.4,4.4],[1090.9,-28.25,4.3],[1062.4,-24.3,4.7],[1107.6,-30.51,4.1]]
+ const rabbitSafe=(x,z)=>{
+  if(Math.abs(x-1080)<1.9||across(x,z)>-11||across(x,z)<-39||height(x,z)<.71||homes.near(x,z,.56))return false
+  return obstacles.every(([a,b,r])=>(x-a)**2+(z-b)**2>(r+.38)**2)
+ }
+ const rabbits=beachRabbits({scene:rabbitGroup,land:height,safe:rabbitSafe,
+  homes:burrows.map(([x,s,radius])=>[x,shoreZ(x,s),radius])})
+ // Reuse the original birds and butterflies with their source animation.
  const habitatX=1085,habitatZ=shoreZ(habitatX,-29)
  const life=new T.Group();life.name='south-beach-habitat';life.position.set(habitatX,0,habitatZ);life.visible=false
  scene.add(life)
@@ -246,12 +286,15 @@ export function southBeachArt({scene,world,template,place,group,blob,rod,obstacl
    return across(a,b)<-5&&hypot(x,z)<19?height(a,b):-1.4
   }
  })
+ // Only the rabbits owned by this map-local copy are replaced.
+ for(const a of fauna.rabbits)a.hp=0
  function update(pos,dt,t,p){
+  rabbits.update(pos,dt,t,p)
   life.visible=hypot(pos.x-habitatX,pos.z-habitatZ,pos.y)<34
   if(!life.visible)return
   fauna.tick(dt,t,localPlayer.set(p.x-habitatX,p.y,p.z-habitatZ))
  }
- return {update,detailLimits}
+ return {update,detailLimits,windDetails}
 }
 
 // For the existing terrain material, after the base sand blend. Same

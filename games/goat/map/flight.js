@@ -2,21 +2,30 @@ import {beachWalk} from './walk.js'
 import {mountSouthBeachHud} from './south-beach-hud.js'
 import {createSouthBeachAudio,southBeachAudioFactor} from './south-beach-sound.js'
 import {shore} from './shore.js'
+import {beachViews} from './south-beach-camera.js'
+import {createSouthBeachRender} from './south-beach-render.js'
+import {beachLight} from './south-beach-light.js'
 import * as T from 'three'
-import {terrain,ground} from './terrain.js'
+import {terrain,ground,seabed} from './terrain.js'
 import {objects,sites} from './objects.js'
-const $=q=>document.querySelector(q),{min,max,sin,cos,hypot,PI}=Math
+const $=q=>document.querySelector(q),{min,max,abs,sin,cos,hypot,PI}=Math
 const canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.35,22000)
 scene.background=new T.Color(0xbde2ec)
 scene.fog=new T.FogExp2(0xc9e7e9,.00019)
-scene.add(new T.HemisphereLight(0xfffcf4,0xb7d4ee,1.76))
+const hemi=new T.HemisphereLight(0xfffcf4,0xb7d4ee,1.76)
+scene.add(hemi)
 const sun=new T.DirectionalLight(0xffefd7,2.1)
 sun.position.set(-5,7,3);scene.add(sun)
 const updateTerrain=terrain(scene);objects(scene)
 const audio=createSouthBeachAudio(),listener={x:0,y:0,z:0,yaw:0,shoreZ:0,shoreSlope:0,across:0,inside:false}
 const beach=beachWalk(scene,sun,renderer,audio)
-let walk=false,run=false,jumpRequest=false,angle=-.31
+const beachView=beachViews({ground,seabed}),lightBeach=beachLight(scene,hemi,sun)
+let walk=false,run=false,jumpRequest=false,graphics=1,beachTime=0,renderBeach
+try{
+ beachView.fixedMode(localStorage.getItem('korda-south-view')!=='orbit')
+ const saved=localStorage.getItem('korda-south-graphics');if(saved!==null&&/^[012]$/.test(saved))graphics=Number(saved)
+}catch{}
 const pos=camera.position,keys=new Set(),vec=new T.Vector3(),forward=new T.Vector3()
 let zoom=0,yaw=0,pitch=0,flight=null,mode=1,labels=true,overview=true
 const speeds=[6,55,210],marks=[],nodes=[]
@@ -33,6 +42,7 @@ const south=mountSouthBeachHud({
   syncAudioVisibility(active)
  },
  restart:()=>{clearWalkInputs();resetWalk()},
+ view:switchBeachView,graphics:cycleBeachGraphics,photo:switchBeachPhoto,
  exit:()=>toggle(false),
  mute:()=>{muted=!muted;audio.setMuted(muted);if(!muted)audio.unlock();return muted}
 })
@@ -41,12 +51,12 @@ function syncAudioVisibility(paused=south.paused){
  audio.setVisible(pagePresent&&!document.hidden&&!paused)
 }
 function updateAudio(dt){
- const p=walk?beach.p:pos
- listener.x=p.x;listener.y=p.y+(walk?.66:0);listener.z=p.z;listener.yaw=yaw
+ const p=walk?(beachView.photo?beachView.camera.position:beach.p):pos
+ listener.x=p.x;listener.y=p.y+(walk&&!beachView.photo?.66:0);listener.z=p.z;listener.yaw=walk?beachView.turn:yaw
  listener.shoreZ=shore(p.x)
  listener.shoreSlope=(shore(p.x+1)-shore(p.x-1))*.5
  listener.across=(p.z-listener.shoreZ)/hypot(1,listener.shoreSlope)
- listener.inside=walk&&beach.indoors
+ listener.inside=walk&&!beachView.photo&&beach.indoors
  audio.tick(dt,listener)
 }
 function unlockAudio(e){
@@ -59,19 +69,58 @@ document.addEventListener('visibilitychange',()=>syncAudioVisibility())
 addEventListener('pageshow',()=>{pagePresent=true;syncAudioVisibility()})
 addEventListener('pagehide',e=>{pagePresent=false;syncAudioVisibility();if(!e.persisted)audio.dispose()})
 function clearWalkInputs(){
- keys.clear();resetStick();cancelLook();cancelFlightStick();run=false;jumpRequest=false
+ keys.clear();resetStick();cancelLook();cancelFlightStick();south.resetInput();run=false;jumpRequest=false
+ beginPinch=0;pinching=false;lastPhotoTap=null;beach.cancelMove()
+}
+function showBeachView(){
+ const {fixed,photo}=beachView
+ south.setViewState({fixed,graphics,photo})
+ document.body.dataset.beachView=photo?'photo':fixed?'top':'orbit'
+ document.body.dataset.beachGraphics=String(graphics)
+}
+function switchBeachView(){
+ if(!walk||south.paused)return
+ clearWalkInputs()
+ beachView.fixedMode(beachView.photo||!beachView.fixed)
+ try{localStorage.setItem('korda-south-view',beachView.fixed?'top':'orbit')}catch{}
+ showBeachView()
+}
+function switchBeachPhoto(){
+ if(!walk||south.paused)return
+ clearWalkInputs();beachView.setPhoto(!beachView.photo);showBeachView()
+}
+function cycleBeachGraphics(){
+ if(!walk)return
+ graphics=(graphics+1)%3
+ try{localStorage.setItem('korda-south-graphics',String(graphics))}catch{}
+ showBeachView()
+ if(south.paused)paintBeach(beach.refreshView(beachView,beachTime))
+}
+function paintBeach(cam){
+ lightBeach(true,cam.isOrthographicCamera,beachView.photo)
+ updateTerrain(cam.position)
+ ;(renderBeach??=createSouthBeachRender(renderer))(scene,graphics,cam)
 }
 function resetWalk(){
- stop();clear();zoom=0;yaw=-1.98;angle=-.28;beach.start()
+ // The shore route begins on dry sand between the old beds and the swash.
+ stop();clear();zoom=0;beach.start(0,14.5);beachView.reset(beach.p)
+ beach.refreshView(beachView,beachTime);showBeachView()
 }
 function toggle(active){
  if(active===walk)return
  clearWalkInputs()
+ if(walk&&!active){
+  const from=beachView.camera
+  pos.copy(from.position);yaw=-from.rotation.y;pitch=from.rotation.x
+ }
  walk=active
  south.setActive(walk)
  document.body.classList.toggle('walking',walk)
  if(walk)resetWalk()
- else speed(1)
+ else{
+  lightBeach(false);speed(1)
+  delete document.body.dataset.beachView;delete document.body.dataset.beachGraphics
+ }
 }
 $('#play').onclick=()=>toggle(!walk)
 function stop(){flight=null;overview=false}
@@ -91,8 +140,9 @@ function home(instant=false){
 function resize(){
  renderer.setPixelRatio(min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight,false)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+ beachView.resize(innerWidth,innerHeight)
  if(overview)home(true)
- else if(walk&&south.paused){updateTerrain(pos);renderer.render(scene,camera)}
+ else if(walk&&south.paused)paintBeach(beach.refreshView(beachView,beachTime))
 }
 resize();window.addEventListener('resize',resize)
 function jump(i){
@@ -128,37 +178,81 @@ const key=k=>Number(keys.has(k))
 onkeydown=e=>{
  if(e.target.tagName==='SELECT')return
  if(walk&&e.code==='Escape'){
-  if(!e.repeat)south.togglePause()
+  if(!e.repeat){if(beachView.photo&&!south.paused)switchBeachPhoto();else south.togglePause()}
   return
  }
+ if(walk&&e.code==='KeyP'){if(!e.repeat)cycleBeachGraphics();return}
  if(walk&&south.paused)return
+ if(walk&&e.code==='KeyC'){if(!e.repeat)switchBeachView();return}
+ if(walk&&e.code==='KeyF'){if(!e.repeat)switchBeachPhoto();return}
  // Let ordinary keyboard activation reach a focused HUD button.
  if(walk&&e.target.closest?.('#southBeachHud button')&&(e.code==='Space'||e.code==='Enter'))return
  if(!walk||!e.repeat)keys.add(e.code)
- if(e.code==='Space'){e.preventDefault();if(!e.repeat)jumpRequest=true}
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat&&!beachView.photo)jumpRequest=true}
  if(e.code==='KeyK'&&!e.repeat)toggle(!walk)
  if(e.code==='Home')home()
 }
 onkeyup=e=>keys.delete(e.code)
 function drag(el,start,move,end,allowed=()=>true){
  let id=null
- function cancel(){
+ function cancel(e){
   const captured=id
   id=null
   if(captured===null)return
   if(el.hasPointerCapture(captured))el.releasePointerCapture(captured)
-  end()
+  end(e)
  }
- el.onpointerdown=e=>{if(id!==null||!allowed())return;id=e.pointerId;el.setPointerCapture(id);start(e)}
+ el.onpointerdown=e=>{if(id!==null||!allowed(e))return;id=e.pointerId;el.setPointerCapture(id);start(e)}
  el.onpointermove=e=>{if(id===e.pointerId)move(e)}
- el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{if(id===e.pointerId)cancel()}
+ el.onpointerup=e=>{if(id===e.pointerId)cancel(e)}
+ el.onpointercancel=el.onlostpointercapture=e=>{if(id===e.pointerId)cancel()}
  return cancel
 }
-let sx,sy
-const cancelLook=drag(canvas,e=>{sx=e.clientX;sy=e.clientY},e=>{
- stop();yaw+=(e.clientX-sx)*.005;if(walk)angle=max(-1.32,min(.04,angle+(sy-e.clientY)*.005));else pitch+=(sy-e.clientY)*.005
- pitch=max(-1.568,min(1.48,pitch));sx=e.clientX;sy=e.clientY
-},()=>{},()=>!walk||!south.paused)
+let sx,sy,photoDrag,lastPhotoTap,beginPinch=0,pinching=false
+const cancelLook=drag(canvas,e=>{
+ sx=e.clientX;sy=e.clientY
+ if(walk&&beachView.photo&&e.pointerType!=='mouse')photoDrag={x:sx,y:sy,left:sx<innerWidth*.45,t:e.timeStamp}
+},e=>{
+ if(walk){
+  if(!beginPinch){
+   if(photoDrag?.left){
+    const dx=e.clientX-photoDrag.x,dz=e.clientY-photoDrag.y,k=max(50,hypot(dx,dz))
+    stickX=dx/k;stickZ=dz/k
+   }else beachView.pan(e.clientX-sx,e.clientY-sy)
+  }
+ }else{
+  stop();yaw+=(e.clientX-sx)*.005;pitch+=(sy-e.clientY)*.005
+  pitch=max(-1.568,min(1.48,pitch))
+ }
+ sx=e.clientX;sy=e.clientY
+},e=>{
+ if(photoDrag){
+  const finished=photoDrag;photoDrag=null;stickX=stickZ=0
+  if(e&&!beginPinch&&!pinching&&e.timeStamp-finished.t<300&&hypot(e.clientX-finished.x,e.clientY-finished.y)<12){
+   const last=lastPhotoTap,now=e.timeStamp
+   if(last&&now-last.t<370&&hypot(last.x-e.clientX,last.y-e.clientY)<40)switchBeachPhoto()
+   else lastPhotoTap={x:e.clientX,y:e.clientY,t:now}
+  }
+ }
+},e=>!walk||!south.paused&&(beachView.photo||e.pointerType!=='mouse'||e.button===2))
+const separation=t=>hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)
+canvas.addEventListener('touchstart',e=>{
+ if(!walk||south.paused||e.targetTouches.length!==2)return
+ beginPinch=separation(e.targetTouches);pinching=false;lastPhotoTap=null
+ if(photoDrag){photoDrag=null;stickX=stickZ=0}
+},{passive:true})
+canvas.addEventListener('touchmove',e=>{
+ if(!walk||south.paused||e.targetTouches.length!==2||!beginPinch)return
+ e.preventDefault()
+ const d=separation(e.targetTouches)
+ if(d<20||(!pinching&&abs(d-beginPinch)<14))return
+ if(pinching)beachView.pinch(beginPinch,d)
+ beginPinch=d;pinching=true
+},{passive:false})
+function endPinch(e){if(e.targetTouches.length<2){beginPinch=0;pinching=false}}
+canvas.addEventListener('touchend',endPinch);canvas.addEventListener('touchcancel',endPinch)
+canvas.addEventListener('contextmenu',e=>{if(walk)e.preventDefault()})
+canvas.addEventListener('gesturestart',e=>{if(walk)e.preventDefault()},{passive:false})
 function joystick(e){
  const r=$('#stick').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,k=max(35,hypot(x,z))
  stickX=x/k;stickZ=z/k;$('#stick b').style.transform='translate('+35*stickX+'px,'+35*stickZ+'px)'
@@ -171,7 +265,10 @@ onblur=()=>{
  else {keys.clear();resetStick();zoom=0}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&walk)south.pause()})
-canvas.onwheel=e=>{if(walk)return;e.preventDefault();stop();zoom-=Math.sign(e.deltaY)*min(550,4+pos.y*.12)}
+canvas.onwheel=e=>{
+ if(walk){e.preventDefault();if(!south.paused&&e.shiftKey&&!e.ctrlKey)beachView.wheel(e.deltaY);return}
+ e.preventDefault();stop();zoom-=Math.sign(e.deltaY)*min(550,4+pos.y*.12)
+}
 function hit(){
  camera.getWorldDirection(forward)
  let last=0
@@ -219,16 +316,21 @@ let last=performance.now(),previous=""
 function frame(now){
  const dt=min(.08,(now-last)/1000);last=now
  if(walk&&south.paused){requestAnimationFrame(frame);return}
- const beachTime=(now-pausedDuration)*.001
+ beachTime=(now-pausedDuration)*.001
  const x=(key('KeyD')||(walk&&key('ArrowRight')))-(key('KeyA')||(walk&&key('ArrowLeft')))+stickX,
   z=(key('KeyS')||(walk&&key('ArrowDown')))-(key('KeyW')||(walk&&key('ArrowUp')))+stickZ,y=key('KeyE')-key('KeyQ')
- const v=dt*speeds[mode]*(key('ShiftLeft')?4:1)/max(1,hypot(x,z,y))
- if(x||y||z)stop()
  if(walk){
   const running=run||key('ShiftLeft')||key('ShiftRight')
-  pitch=beach.update(pos,beachTime,dt,true,yaw,angle,x,z,running,jumpRequest);jumpRequest=false
+  if(beachView.photo)beachView.movePhoto(x,z,(key('KeyE')||key('Space'))-key('KeyQ'),dt,running)
+  const cam=beachView.camera
+  beach.update(cam.position,beachTime,dt,true,beachView.turn,cam.rotation.x,x,z,running,jumpRequest,beachView)
+  jumpRequest=false
   south.update({swimming:beach.swimming,indoors:beach.indoors,run:running})
- }else if(flight){
+  updateAudio(dt);paintBeach(cam);requestAnimationFrame(frame);return
+ }
+ const v=dt*speeds[mode]*(key('ShiftLeft')?4:1)/max(1,hypot(x,z,y))
+ if(x||y||z)stop()
+ if(flight){
   const f=flight;f.t=min(1,max(0,(now-f.start)/1350))
   const t=f.t*f.t*(3-2*f.t)
   pos.lerpVectors(f.from,f.to,t);pos.y+=sin(t*PI)*min(520,f.from.distanceTo(f.to)*.25)
