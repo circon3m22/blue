@@ -83,11 +83,14 @@ export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number
   // The static plane is only safe on maps whose current artwork does not
   // have to stay interleaved with this immutable environment.
   const layered=dungeonCameraLayers&&!desktop&&area==="sewer"&&graphicsQuality==="ultra"&&data.currents.length===0;
+  // A hidden <use href> can still instantiate a browser-owned copy. For mobile
+  // solo dungeons let the renderer link a rig as part of its first visible pose.
+  const deferEnemyMeshes=dungeonCameraLayers&&!desktop&&area==="sewer"&&graphicsQuality==="ultra";
   return <>
     {layered&&<svg className="dungeon-camera-scenery" data-dungeon-camera-scenery="" aria-hidden="true" viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges">
       <g transform={`scale(1 ${ADVENTURE_DEPTH})`}><LevelChambers prefix={prefix} id={level} layout={data} pass="scenery"/></g>
     </svg>}
-    <svg ref={ref} className="adventure-scene" data-dungeon-camera-live={layered?"":undefined} data-render-quality={graphicsQuality} data-home-layout={area==="apartment"&&!legacyHome?"expanded":"legacy"} viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" role={area === "apartment" && onDestination ? "group" : "img"} aria-label={area === "apartment" ? "Квартира Кнопика: гостиная, прихожая, бар, гардеробная, сейфовая и лаборатория" : area === "basement" ? "Подвал с проломом в канализацию, вид сверху" : `Уровень ${level}: ${data.rooms.length} залов канализации с Сахурами, вид с перспективой`}>
+    <svg ref={ref} className="adventure-scene" data-dungeon-camera-live={layered?"":undefined} data-defer-enemy-meshes={deferEnemyMeshes?"":undefined} data-render-quality={graphicsQuality} data-home-layout={area==="apartment"&&!legacyHome?"expanded":"legacy"} viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" role={area === "apartment" && onDestination ? "group" : "img"} aria-label={area === "apartment" ? "Квартира Кнопика: гостиная, прихожая, бар, гардеробная, сейфовая и лаборатория" : area === "basement" ? "Подвал с проломом в канализацию, вид сверху" : `Уровень ${level}: ${data.rooms.length} залов канализации с Сахурами, вид с перспективой`}>
     <defs>
       {graphicsQuality==="ultra"&&!simpleLighting&&<UltraActorLightDefs prefix={prefix} partner={!!coop} theme={theme} night={area!=="sewer"&&(theme==="night"||theme==="observatory")}/> }
       {(theme === "night"||theme === "observatory") && area === "apartment" && <filter id={`${prefix}-home-actor-light`} colorInterpolationFilters="sRGB"><feColorMatrix data-home-actor-light="" type="matrix" values={neighborhoodActorMatrix(.3)}/></filter>}
@@ -107,7 +110,7 @@ export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number
     <g data-bullets="">{Array.from({ length: 64 }, (_, i) => <g data-bullet={i} key={i} display="none"><g data-bullet-round=""><path d="M-14-1H5v2h-19Z" fill="#f4d889" opacity=".6"/><rect x="-4" y="-2" width="9" height="4" fill="#fff1d1"/></g><g data-bullet-grenade="" display="none"><path d="M-5-7H5v3h3v8H5v3H-5V4h-3v-8h3Z" fill="#343b44"/><path d="M-4-5H4v3h2v5H4v2H-4V3h-2v-5h2Z" fill="#a1b68a"/><path d="M-2-9h4v4h-4Z" fill="#f4d889"/></g></g>)}</g>
     <g data-actors="">{area==="apartment"&&!legacyHome&&<HomeDoorsArtwork theme={theme}/>}{area==="apartment"&&!legacyHome&&<ApartmentRoomProps weaponTier={weaponTier} upgrades={weaponUpgrades} theme={theme} keepsakes={keepsakes} balance={vaultBalance} drinks={barDrinks} brewing={brewing}/>}{area==="sewer"&&<DungeonInteractiveProps level={data}/>} {area === "sewer" && adventureChestPositions(data).map(c => <AdventureChestArt key={`chest-${c.room}`} room={c.room} x={c.x} y={projectAdventureY(c.y)}/>)}{Array.from({ length: area === "sewer" ? data.enemies.length : 7 }, (_, i) => <g data-enemy={i} key={i} display={engine?.enemies[i] ? undefined : "none"} transform={engine?.enemies[i] ? `translate(${engine.enemies[i].x} ${projectAdventureY(engine.enemies[i].y)})` : undefined}>
       <g data-warning="" display="none"><path data-bat-warning="" d="M0 0 64-37A74 74 0 0 1 64 37Z" fill="#d97b7077" stroke="#b76253" strokeWidth="2"/><path data-charge-warning="" display="none" d="M0-16h175v-16l42 32-42 32V16H0Z" fill="#dfad643d" stroke="#dfad64" strokeWidth="2"/>{data.zone===4?<path data-boss-warning="" display="none" d="M166 0A166 166 0 1 0-166 0A166 166 0 1 0 166 0ZM58 0A58 58 0 1 1-58 0A58 58 0 1 1 58 0Z" fillRule="evenodd" fill="#d97b7044" stroke="#d97b70" strokeWidth="3"/>:<circle data-boss-warning="" display="none" r="104" fill="#d97b7044" stroke="#d97b70" strokeWidth="3"/>}<g data-gun-warning=""><path d="M0-2h270v4H0Z" fill="#d97b7077"/><path d="M255-8v16m-8-8h16" fill="none" stroke="#fff1d1" strokeWidth="2"/></g></g>
-      <g data-enemy-body="">{area==="sewer"&&data.enemies[i]?.species==="verity"?<AdventureVerity/>:<SahurRig prefix={prefix} kind={area==="sewer"&&data.enemies[i]?sahurKind(data.enemies[i]):"grunt"} zone={data.zone}/>}</g>
+      <g data-enemy-body="">{area==="sewer"&&data.enemies[i]?.species==="verity"?<AdventureVerity/>:<SahurRig prefix={prefix} kind={area==="sewer"&&data.enemies[i]?sahurKind(data.enemies[i]):"grunt"} zone={data.zone} deferMeshes={deferEnemyMeshes}/>}</g>
       <g data-enemy-health="" transform="translate(-14 -91)">{[0, 1, 2].map(n => <rect key={n} data-hp={n} x={n * 10} width="8" height="4" fill="#b76253"/>)}</g>
       <g data-extra-health="" display="none"><path d="M-24-2h48v8h-48Z" fill="#343041"/><rect x="-22" width="44" height="4" fill="#746875"/><rect data-health-width="" x="-22" width="44" height="4" fill="#d97b70"/></g>
     </g>)}
@@ -126,6 +129,7 @@ export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number
 
 export class AdventureRenderer {
   private expandedHome:boolean;
+  private deferEnemyMeshes:boolean;
   private player: SVGGElement | null;
   private playerBody: SVGGElement | null;
   private companionNode: SVGGElement|null;
@@ -179,6 +183,7 @@ export class AdventureRenderer {
   constructor(private svg: SVGSVGElement, private reducedMotion: boolean, private desktop=false) {
     this.pcFx=new PcCombatRenderer(svg);
     this.expandedHome=svg.getAttribute("data-home-layout")==="expanded";
+    this.deferEnemyMeshes=svg.getAttribute("data-defer-enemy-meshes")!==null;
     this.homeActorLight=svg.querySelector("[data-home-actor-light]");
     this.doorNodes=Array.from(svg.querySelectorAll("[data-home-door-object]")).map(object=>({object,angle:NaN,leaf:object.querySelector("[data-home-door-leaf]")!,shadow:object.querySelector("[data-home-door-shadow]"),cap:object.querySelector("[data-home-door-cap]"),edge:object.querySelector("[data-home-door-edge]")}));
     this.player = svg.querySelector("[data-player]"); this.playerBody = svg.querySelector("[data-player-body]");
@@ -274,7 +279,10 @@ export class AdventureRenderer {
       // Only presentation is culled; enemy simulation and collision stay live.
       const visible=!!e&&e.awake!==false&&(!cull||this.actorWindow.intersectsProjectedEffect(e.x,projectAdventureY(e.y),e.mode==="windup"?620:150));
       setSvgAttribute(node, "display", visible ? "inline" : "none");
-      if (!e||e.awake===false||(!visible&&!snap)) continue;
+      const rig=this.sahurRigs[i];
+      // The unbound rig has no cached pose; the first eligible paint fills every
+      // href before the browser can draw the already-positioned enemy group.
+      if (!e||e.awake===false||(!visible&&(!snap||this.deferEnemyMeshes&&rig))) continue;
       // No new clock: steps follow distance traveled, impacts follow the simulation.
       const paintKey=`${e.species}/${e.rollTime}/${e.species==="verity"&&e.room===engine.room&&e.hp>0?Math.floor(engine.time*24):0}/${e.x}/${e.y}/${e.angle}/${e.hp}/${e.flash}/${e.kind}/${e.boss}/${e.maxHp}/${e.mode}/${e.timer}/${e.attackAngle}/${e.role}/${e.moving}/${e.walkDistance}/${e.windupDuration}/${e.recoveryDuration}/${e.attackRecovery}/${engine.levelData.zone}/${e.attackCount}`;
       if(!snap&&this.enemyPaintKeys[i]===paintKey)continue;
@@ -282,7 +290,6 @@ export class AdventureRenderer {
       setSvgAttribute(node, "transform", `translate(${e.x.toFixed(2)} ${projectAdventureY(e.y).toFixed(2)})`);
       setSvgAttribute(node, "opacity", e.hp <= 0 ? ".35" : e.flash > 0 ? ".65" : "1");
       const enemyBody = this.one(node,"[data-enemy-body]"); setSvgAttribute(enemyBody, "transform", e.hp <= 0 ? "translate(0 -4) rotate(90) scale(.65)" : e.boss ? "scale(1.35)" : "translate(0 0)");
-      const rig=this.sahurRigs[i];
       if(rig){
         const facing=e.mode==="windup"||e.mode==="charge"||e.attackRecovery?adventureFacing(e.attackAngle):stableSahurFacing(e.angle,rig.facing);
         const {row,column}=sahurAnimationFrame(e,facing,this.reducedMotion);

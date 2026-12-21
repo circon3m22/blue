@@ -62,8 +62,8 @@ function joints(kind:SahurKind,facing:AdventureFacing,action:SahurAction,step:nu
   // Firearms recoil opposite to their orientation; the grip and mesh move as one.
   wield:`translate(${gun&&(hit||recoil)&&!depth?(hit?-3:-1):0} ${gun&&hit&&depth?(rear?2:-2):0}) rotate(${pitch} 11 -50)`};
 }
-export function SahurRig({prefix,kind,zone=1,facing='front-right',action='idle',step=0,flash=true}:Model&{prefix:string;facing?:AdventureFacing;action?:SahurAction;step?:number;flash?:boolean}){
- const p=joints(kind,facing,action,step),base='#'+prefix+'-sahur-'+modelKey({kind,zone})+'-',ref=(part:string)=>base+p.view+'-'+part;
+export function SahurRig({prefix,kind,zone=1,facing='front-right',action='idle',step=0,flash=true,deferMeshes=false}:Model&{prefix:string;facing?:AdventureFacing;action?:SahurAction;step?:number;flash?:boolean;deferMeshes?:boolean}){
+ const p=joints(kind,facing,action,step),base='#'+prefix+'-sahur-'+modelKey({kind,zone})+'-',ref=(part:string)=>deferMeshes?undefined:base+p.view+'-'+part;
  return <g data-sahur-rig={kind} data-rig-base={base} aria-hidden="true">
    <path d="M-19-3h38v2h5v5h-5v2h-38V4h-5v-5h5Z" fill="#20232e55"/>
    <g data-rig-mirror="" transform={p.mirror}>
