@@ -104,6 +104,7 @@ export function beachWalk(scene,sun,renderer,audio,{combat=false}={}){
   lastStep.copy(p);tracks.length=0;prints.count=foam.count=0;water.reset()
   roll=rollRest=rollPose=0;rollRequest=false
   pivot.rotation.x=0;pivot.position.y=.79
+  if(!village)body.rotation.z=0
   if(village)fight?.setActive(false)
   else if(starting)ensureBattle()?.reset()
   for(const drop of droplets)drop.age=1
@@ -187,6 +188,9 @@ export function beachWalk(scene,sun,renderer,audio,{combat=false}={}){
   const tuck=T.MathUtils.smoothstep(rollPose,0,.235)*(1-T.MathUtils.smoothstep(rollPose,.775,1))
   pivot.rotation.x=2*PI*(rollPose-.099*sin(2*PI*rollPose))
   pivot.position.y=.79+.156*sin(PI*rollPose)-.196*tuck
+  // The original weapon rig adds club roll to this frame's walking pose;
+  // never feed the previous swing's roll back into the next frame.
+  body.rotation.z=power*.04*cos(gait)
   body.rotation.y=0;head.position.set(0,.616-.176*tuck,.035+.036*tuck)
   body.position.z=-.106*tuck
   for(const arm of arms){arm.scale.setScalar(1);arm.position.y=.21;arm.position.z=0}
@@ -266,7 +270,7 @@ export function beachWalk(scene,sun,renderer,audio,{combat=false}={}){
   leaveBattle(){
    if(!fight)return
    fight.setActive(false)
-   pivot.rotation.x=body.rotation.y=body.position.z=0;pivot.position.y=.79
+   pivot.rotation.x=body.rotation.y=body.rotation.z=body.position.z=0;pivot.position.y=.79
    for(const arm of arms){arm.scale.setScalar(1);arm.position.y=.21;arm.position.z=0}
   },
   get rolling(){return rollPose>0},get rollCooldown(){return rollRest>0},
