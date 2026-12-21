@@ -7,6 +7,7 @@ import {sculpt,across,southSurfGLSL} from './shore.js'
 import {southGrowthEdge,reservedSouthGrowth,meadowGrowth} from './south-beach-growth.js'
 import {terrainReachLevel} from './south-beach-reach.js'
 import {waterDetail,waterGLSL} from '../water-detail.js'
+import {SWAMP_ZONES,swampZoneAt,swampDesign,swampHeight,swampSoil,createSwampSampler} from './swamp-zones.js'
 import * as T from 'three'
 const {min,max,sin,cos,exp,sqrt,floor,hypot,abs}=Math
 const clamp=x=>max(0,min(1,x))
@@ -86,6 +87,7 @@ function height(x,z){
 export const ground=(x,z)=>max(0,height(x,z))
 export const seabed=height
 export const coastClock={value:0}
+export const sampleSwamp=createSwampSampler({bed:seabed})
 
 // Queries use the same heightfield/material as rendering, not a second map
 // of hand-placed green patches. The atlas suitability survives canopy baking.
@@ -283,7 +285,22 @@ function atlas(){
    const grow=smooth((1-r/g-.045)/.16)*smooth((1-b/g-.09)/.34)
    growing[k]=Math.round(255*grow)
   }
-  data[4*k]=min(255,r);data[4*k+1]=min(255,g);data[4*k+2]=min(255,b)
+  const area=swampZoneAt(x,z)
+  if(area){
+   const s=swampDesign(area,x,z),fresh=area.id==='marsh',soil=swampSoil(s,h)
+   const mottled=noise(x/12,z/12)*8+noise(x/45,z/45)*10+noise(x/7,z/7)*6
+   const wet=smooth(soil.waterDepth/.64),light=grain*7+mottled,peat=soil.mudKind==='peat',deep=soil.mudKind==='deep'
+   let R=(fresh?71:78)+light,G=(fresh?76:86)+light*.98,B=(fresh?51:44)+light*.68
+   if(peat){R+=13*s.hummock;G+=22*s.hummock;B+=6*s.hummock}
+   else if(deep){R-=22;G-=27;B-=15}
+   else{R-=3;G+=4;B+=8}
+   // Dark submerged mud, olive/silver silt and warmer, distinctly legible
+   // peat on the dry footpath use the same material classifier as movement.
+   R+=(fresh?34:39)*s.trail*(1-wet);G+=13*s.trail*(1-wet);B+=11*s.trail*(1-wet)
+   R+=(fresh?-18:-20)*wet;G+=(fresh?-8:1)*wet;B+=(fresh?11:13)*wet
+   tint(R,G,B,s.blend*.97)
+  }
+  data[4*k]=area?max(0,min(255,r)):min(255,r);data[4*k+1]=area?max(0,min(255,g)):min(255,g);data[4*k+2]=area?max(0,min(255,b)):min(255,b)
   data[4*k+3]=Math.round(255*terrainGrassWeight(r,g,b,h,wet[k],sand[k]/255,roads[k],stone,fen[k]/255,estuary[k],shore[k]))
  }
  const map=new T.DataTexture(data,w,d)
@@ -319,6 +336,15 @@ export function terrain(scene){
  for(let j=415;j<508;j++)for(let i=530;i<=620;i++){
   const k=j*w+i
   heights[k]=villageHeight(i*step-200,j*step-200,heights[k])
+ }
+ // Carve only the two authored wetland masks, with an unaltered perimeter.
+ for(const a of SWAMP_ZONES){
+  const i0=Math.ceil((a.x-a.rx+200)/step),i1=Math.floor((a.x+a.rx+200)/step)
+  const j0=Math.ceil((a.z-a.rz+200)/step),j1=Math.floor((a.z+a.rz+200)/step)
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const x=i*step-200,z=j*step-200,k=i+j*w
+   if(swampZoneAt(x,z)===a)heights[k]=swampHeight(a,x,z,heights[k])
+  }
  }
  const quay=paving()
  const landAtlas=atlas(),mat=new T.MeshBasicMaterial({map:landAtlas})
@@ -391,8 +417,10 @@ export function terrain(scene){
   const geo=new T.BufferGeometry(),pts=[],uv=[]
   let top=0
   for(let v=0;v<=tile;v++)for(let u=0;u<=tile;u++){
-   const x=i+u,z=j+v,y=max(x>262&&x<466&&z>653&&z<790?-.65:0,heights[x+w*z])
-   pts.push(x*step-200,y,z*step-200);top=max(top,y)
+   const x=i+u,z=j+v,wx=x*step-200,wz=z*step-200
+   const actual=swampZoneAt(wx,wz)
+   const y=actual?heights[x+w*z]:max(x>262&&x<466&&z>653&&z<790?-.65:0,heights[x+w*z])
+   pts.push(wx,y,wz);top=max(top,y)
    uv.push((x+.5)/w,(z+.5)/d)
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))

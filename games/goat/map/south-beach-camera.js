@@ -10,7 +10,7 @@ const heading=PI/5,elevation=.803
 // existing near plane/portrait framing and the Rakushki projection profile.
 const beach={top:365,orbit:1950,photo:2140,span:25,distance:17}
 const harbour={top:160,orbit:950,photo:950,span:18,distance:13}
-export function beachViews({ground,seabed}){
+export function beachViews({ground,seabed,clipLocalPhoto,localOrbitYaw}){
  const top=new OrthographicCamera(-1,1,1,-1,.06,beach.top)
  const orbit=new PerspectiveCamera(48,1,.06,beach.orbit),photo=new PerspectiveCamera(48,1,.06,beach.photo)
  top.fixedView=true;photo.photo=true
@@ -40,7 +40,7 @@ export function beachViews({ground,seabed}){
   if(village&&!portMode){savedFixed=fixed;fixed=false}
   if(!village&&portMode)fixed=savedFixed
   if(village!==portMode){portMode=village;project()}
-  flying=false;followY=p.y;roomZoom=0;yaw=village?Math.atan(.5):PI;tilt=.16;dist=6.6
+  flying=false;followY=p.y;roomZoom=0;yaw=village?Math.atan(.5):(localOrbitYaw?.(p)??PI);tilt=.16;dist=6.6
  }
  function setSpan(v){spans[Number(portMode)]=clamp(v,7,profile().span);frameTop(top,visibleSpan(),aspect)}
  function setTopSpan(v){
@@ -50,6 +50,7 @@ export function beachViews({ground,seabed}){
  }
  function clipPhoto(){
   const p=photo.position
+  if(clipLocalPhoto?.(p))return
   if(portMode){
    p.x=clamp(p.x,1940,2280);p.z=clamp(p.z,1480,1780)
    p.y=clamp(p.y,max(.24,ground(p.x,p.z)+.24),90)

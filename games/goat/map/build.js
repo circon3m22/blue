@@ -1,7 +1,8 @@
 import {buildSync} from 'esbuild'
 import fs from 'node:fs'
 import {generate as bakeBattle} from './bake-south-beach-battle.mjs'
-bakeBattle()
+import {generateSwampBattle} from './bake-swamp-battle.mjs'
+bakeBattle();generateSwampBattle()
 // These seven cuts are inline in the source game, not deployed MP3 URLs.
 // Full source checkouts regenerate them; sparse GOAT builds use the tracked copy.
 const soundSource=new URL('../../snow/lab/recordings.json',import.meta.url)

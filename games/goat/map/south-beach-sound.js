@@ -33,7 +33,7 @@ export function createSouthBeachAudio({
  fetchAudio=(url)=>globalThis.fetch(url),
 }={}){
  let ctx,master,disposed=false,visible=true,muted=false,factor=0
- let combat=false,busOpen=false,t=0,nextTick=0,nextGull=5
+ let combat=false,inSwamp=false,busOpen=false,t=0,nextTick=0,nextGull=5
  let x=0,y=0,z=0,rightX=1,rightZ=0
  const beds=Object.create(null),buffers=Object.create(null),lastTake=Object.create(null)
  const pending=new Set(),tryAt=Object.create(null),tries=Object.create(null),voices=new Set()
@@ -86,7 +86,7 @@ export function createSouthBeachAudio({
  function load(){
   if(!ctx||ctx.state!=='running'||factor<=.004||!visible||muted)return
   // At most four requests/decodes at once; start beds before details.
-  for(const id of FILES){if(pending.size>=4)break;request(id)}
+  for(const id of FILES){if(pending.size>=4)break;if(!inSwamp||!BED_IDS.includes(id))request(id)}
   if(combat)for(const id of COMBAT_FILES){if(pending.size>=4)break;request(id)}
  }
  function unlock(){
@@ -106,6 +106,7 @@ export function createSouthBeachAudio({
   // anything before asking the browser to resume.
   if(ctx.state!=='running')void ctx.resume().then(load,()=>{})
   else load()
+  return ctx
  }
  function applyBed(id,volume,pan,frequency,now){
   const layer=beds[id];if(!layer)return
@@ -146,11 +147,12 @@ export function createSouthBeachAudio({
  function tick(dt,state){
   if(disposed)return
   combat=state.combat===true
+  inSwamp=state.swamp===true
   x=state.x;y=state.y;z=state.z
   const shoreZ=Number.isFinite(state.shoreZ)?state.shoreZ:z
   const slope=Number.isFinite(state.shoreSlope)?state.shoreSlope:0
   const s=Number.isFinite(state.across)?state.across:(z-shoreZ)/hypot(1,slope)
-  factor=(state.harbour?.78:southBeachAudioFactor(x,y,z,s))*(Number.isFinite(state.factor)?clamp(state.factor):1)
+  factor=(inSwamp?.72:state.harbour?.78:southBeachAudioFactor(x,y,z,s))*(Number.isFinite(state.factor)?clamp(state.factor):1)
   bus()
   if(!ctx||!visible||muted||ctx.state!=='running')return
   t+=max(0,dt)
@@ -160,6 +162,7 @@ export function createSouthBeachAudio({
   const yaw=state.yaw||0
   rightX=cos(yaw);rightZ=sin(yaw)
   const now=ctx.currentTime
+  if(inSwamp){for(const id of BED_IDS)applyBed(id,0,0,2000,now);for(const voice of voices)locate(voice,now);return}
   const air=max(0,y),indoor=state.inside?1:0
   // A near point on the curved strip gives the wash a stable direction
   // as the camera turns; slightly offshore still hears the actual shore.
@@ -192,5 +195,5 @@ export function createSouthBeachAudio({
   for(const voice of voices)voice.source.stop()
   void ctx.close().catch(()=>{})
  }
- return {unlock,tick,play,setMuted,setVisible,dispose}
+ return {unlock,tick,play,setMuted,setVisible,dispose,getContext:()=>ctx}
 }

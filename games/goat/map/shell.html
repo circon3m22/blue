@@ -91,6 +91,9 @@ body.walking>canvas{transition:filter .18s}
 #southBattleHud{position:fixed;top:calc(var(--top) + var(--head-button) + var(--control-gap));left:var(--left);font-size:17px}
 #southBeachHud #southBattleHud .panel{background:#15192deb;padding:5px 10px;display:flex;align-items:center;gap:8px}
 #southBattleHud strong{font-weight:400;color:var(--gold)}
+body[data-swamp] #southCountIcon{color:#ff9aab}
+#southBeachHud #swampSurfaceStatus{margin-top:4px;width:max-content;font-size:13px;color:#c5f3d9}
+#southBeachHud #swampSurfaceStatus[hidden]{display:none!important}
 #southBeachHud #ammo{display:flex;align-items:center;gap:6px;min-height:30px;font-size:16px;margin-top:5px;width:max-content;padding:3px 8px}
 #ammo::before{content:"";width:6px;height:13px;border-top:3px solid #fff3ae;background:var(--gold);box-shadow:inset 0 -3px #be763f}
 #ammo:disabled::before{display:none}
@@ -210,7 +213,7 @@ body.walking>canvas{transition:filter .18s}
 <button id="southAudio" data-icon="sound" hidden aria-label="Звук"></button>
 <button id="southPause" data-icon="pause" title="Пауза (Esc)" aria-label="Пауза"></button></div></header>
 <div id="southStatus" class="panel"><strong>БУХТА</strong><span id="southState"></span></div>
-<div id="southBattleHud" data-combat><div class="panel"><strong>БУХТА</strong><span id="left"></span><strong aria-hidden="true">☀</strong><span id="count" aria-label="Солнца">0 / 5</span></div><button id="ammo" class="panel" aria-label="Перезарядить (R)">17 / ∞</button></div>
+<div id="southBattleHud" data-combat><div class="panel"><strong id="southRegionTitle">БУХТА</strong><span id="left"></span><strong id="southCountIcon" aria-hidden="true">☀</strong><span id="count" aria-label="Солнца">0 / 5</span></div><button id="ammo" class="panel" aria-label="Перезарядить (R)">17 / ∞</button><output id="swampSurfaceStatus" class="panel" hidden></output></div>
 <div id="southZoom" hidden>
 <button id="southZoomToggle" aria-expanded="false" aria-controls="southZoomDrawer">Отдаление <small id="southZoomValue"></small></button>
 <div id="southZoomDrawer" class="panel" hidden><label for="southZoomRange">Масштаб сверху</label>

@@ -7,7 +7,12 @@ import {createSouthBeachRender} from './south-beach-render.js'
 import {beachLight} from './south-beach-light.js'
 import {createFreeFlight,flightAngles,flightStick,flightWheelPixels,freeFlightBounds} from './free-flight-input.js'
 import * as T from 'three'
-import {terrain,ground,seabed} from './terrain.js'
+import {terrain,ground,seabed,sampleSwamp} from './terrain.js'
+import {SWAMP_ZONES,swampById,swampZoneAt,clampSwampTravel} from './swamp-zones.js'
+import {makeSwampVegetation} from './swamp-vegetation.js'
+import {createSwampWorldLook} from './swamp-light-water.js'
+import {createSwampAudio} from './swamp-audio.js'
+import {createSwampGame} from './swamp-game.js'
 import {createSouthBeachEcosystem} from './south-beach-ecosystem.js'
 import {flightReachSettings} from './south-beach-reach.js'
 import {createAuthoredCanopy} from './south-beach-authored-canopy.js'
@@ -56,11 +61,43 @@ const ecosystem=createSouthBeachEcosystem(scene,updateTerrain),authoredCanopy=cr
 const flightDisplay={externalCrowns:true,camera}
 const audio=createSouthBeachAudio(),listener={x:0,y:0,z:0,yaw:0,shoreZ:0,shoreSlope:0,across:0,inside:false}
 const beach=beachWalk(scene,sun,renderer,audio,{combat:true})
-const beachView=beachViews({ground,seabed}),lightBeach=beachLight(scene,hemi,sun)
+const shoreView=beachViews({ground,seabed}),lightBeach=beachLight(scene,hemi,sun)
+let beachView=shoreView,swampZone=null,swampGame,swampLook,swampVegetation,swampGraphics=1,shoreGraphics=1
+const swampAudio=createSwampAudio(),growthLayer=2,reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+const wetlandView=beachViews({ground:(x,z)=>max(ground(x,z),sampleSwamp(x,z)?.waterY??0),seabed,localOrbitYaw:p=>swampZone?Math.atan2(p.x-swampZone.x,p.z-swampZone.z):0,clipLocalPhoto:p=>{
+ if(!swampZone)return false
+ clampSwampTravel(swampZone,p,.99)
+ p.y=max(max(ground(p.x,p.z),swampZone.waterY)+.26,min(46,p.y))
+ return true
+}})
+function ensureSwampWorld(){
+ if(!swampVegetation){
+  swampVegetation=makeSwampVegetation({scene,regions:SWAMP_ZONES,sampleSwamp,renderLayer:growthLayer})
+  swampLook=createSwampWorldLook({scene,hemi,sun,zones:SWAMP_ZONES,sampleSwamp,renderLayer:growthLayer})
+  for(const area of SWAMP_ZONES)swampLook.setReflectionAnchors(area.id,swampVegetation.anchors(area.id))
+ }
+}
+function ensureSwampGame(){
+ ensureSwampWorld()
+ return swampGame??=createSwampGame({scene,sampleSwamp,vegetation:swampVegetation,water:swampLook,audio,ambient:swampAudio,renderLayer:growthLayer,reducedMotion})
+}
+function tryAudio(){const context=audio.unlock();if(swampZone&&context)swampAudio.bind(context)}
+function swampFlightReach(p){return p.y<440&&SWAMP_ZONES.some(a=>Math.abs(p.x-a.x)<a.rx+210&&Math.abs(p.z-a.z)<a.rz+210)}
+function worldSwamp(camera,walking,time,dt=0){
+ const near=walking||swampFlightReach(camera.position)
+ if(near){ensureSwampWorld();camera.layers.enable(growthLayer)}
+ swampLook?.update({camera:near?camera:null,position:walking?swampGame.p:camera.position,walking,photo:walking&&beachView.photo,time})
+ swampVegetation?.update(camera,dt,time,{local:walking,zone:walking?swampZone.id:null,anchor:walking?swampGame.p:camera.position,active:near,viewportHeight:innerHeight,reducedMotion:reducedMotion()})
+}
+const walkBody=()=>swampZone?swampGame:beach
+const combatAction=(name,...args)=>swampZone?swampGame.attack(name,...args):beach.combat(name,...args)
 let village=false,walk=false,run=false,jumpRequest=false,graphics=1,beachTime=0
 try{
  beachView.fixedMode(localStorage.getItem('korda-south-view')!=='orbit')
  const saved=localStorage.getItem('korda-south-graphics');if(saved!==null&&/^[012]$/.test(saved))graphics=Number(saved)
+ shoreGraphics=graphics
+ wetlandView.fixedMode(localStorage.getItem('korda-swamp-view')!=='orbit')
+ const wetFx=localStorage.getItem('korda-swamp-graphics');if(wetFx!==null&&/^[012]$/.test(wetFx))swampGraphics=Number(wetFx)
 }catch{}
 const pos=camera.position,keys=new Set(),vec=new T.Vector3(),forward=new T.Vector3(),freeFlight=createFreeFlight()
 const {minX,maxX,minZ,maxZ,clearance}=freeFlightBounds
@@ -72,45 +109,47 @@ const south=mountSouthBeachHud({
  move:(x,z)=>{stickX=x;stickZ=z},
  run:active=>{run=active},
  jump:()=>{jumpRequest=true},
- equip:i=>beach.combat('equip',i),reload:()=>beach.combat('reload'),
+ equip:i=>combatAction('equip',i),reload:()=>combatAction('reload'),
  attack:(active,cancel)=>{firing=active;if(active)queued=true;else if(cancel)queued=false},
- grenadeStart:()=>beach.combat('start'),grenadeDrag:(x,z)=>beach.combat('drag',x,z),
- grenadeEnd:()=>beach.combat('toss'),grenadeCancel:()=>beach.combat('cancel'),
- roll:()=>beach.requestRoll(),peace:on=>beach.combat('setPeace',on),
+ grenadeStart:()=>combatAction('start'),grenadeDrag:(x,z)=>combatAction('drag',x,z),
+ grenadeEnd:()=>combatAction('toss'),grenadeCancel:()=>combatAction('cancel'),
+ roll:()=>walkBody().requestRoll(),peace:on=>swampZone?swampGame.setPeace(on):beach.combat('setPeace',on),
  pause:active=>{
   clearWalkInputs()
   if(active)pausedAt=performance.now()
   else if(pausedAt!==null){pausedDuration+=performance.now()-pausedAt;pausedAt=null}
   syncAudioVisibility(active)
  },
- restart:()=>{clearWalkInputs();resetWalk()},
+ restart:()=>{clearWalkInputs();resetWalk(true)},
  view:switchBeachView,graphics:cycleBeachGraphics,photo:switchBeachPhoto,
  zoom:value=>{if(walk&&!village&&beachView.setTopSpan(value))syncBeachZoom()},
  exit:()=>toggle(false),
- mute:()=>{muted=!muted;audio.setMuted(muted);if(!muted)audio.unlock();return muted}
+ mute:()=>{muted=!muted;audio.setMuted(muted);swampAudio.setMuted(muted);if(!muted)tryAudio();return muted}
 })
 let pagePresent=true,flightUp=false,flightDown=false
 function syncAudioVisibility(paused=south.paused){
- audio.setVisible(pagePresent&&!document.hidden&&!paused&&!boot.contextLost)
+ const visible=pagePresent&&!document.hidden&&!paused&&!boot.contextLost
+ audio.setVisible(visible);swampAudio.setVisible(visible)
 }
 function updateAudio(dt){
- const p=walk?(beachView.photo?beachView.camera.position:beach.p):pos
+ const p=walk?(beachView.photo?beachView.camera.position:walkBody().p):pos
  listener.x=p.x;listener.y=p.y+(walk&&!beachView.photo?.66:0);listener.z=p.z;listener.yaw=walk?beachView.turn:yaw
  listener.shoreZ=shore(p.x)
  listener.shoreSlope=(shore(p.x+1)-shore(p.x-1))*.5
  listener.across=(p.z-listener.shoreZ)/hypot(1,listener.shoreSlope)
  listener.combat=walk&&!village
- listener.harbour=walk&&village
+ listener.harbour=walk&&village;listener.swamp=walk&&Boolean(swampZone)
  if(listener.harbour){
   listener.shoreSlope=-.5
   listener.shoreZ=1660-(p.x-2110)*.5
   listener.across=(p.z-listener.shoreZ)/Math.sqrt(1.25)
  }
- listener.inside=walk&&!beachView.photo&&beach.indoors
+ listener.inside=walk&&!beachView.photo&&!swampZone&&beach.indoors
  audio.tick(dt,listener)
+ swampAudio.tick(dt,walk&&swampZone?{kind:swampZone.id,listener,anchors:swampGame.audioAnchors,level:beachView.photo?.79:1}:null)
 }
 function unlockAudio(e){
- if(e.isTrusted&&!south.paused&&(walk||southBeachAudioFactor(listener.x,listener.y,listener.z,listener.across)>.004))audio.unlock()
+ if(e.isTrusted&&!south.paused&&(walk||southBeachAudioFactor(listener.x,listener.y,listener.z,listener.across)>.004))tryAudio()
 }
 // Never spend network or create a context at startup. A real user click,
 // tap or key can resume the same shoreline mix, including on #beach.
@@ -123,7 +162,7 @@ addEventListener('pageshow',()=>{pagePresent=true;resumeFlight();syncAudioVisibi
 addEventListener('pagehide',e=>{
  pagePresent=false
  if(!walk)suspendFlight()
- syncAudioVisibility();if(!e.persisted)audio.dispose()
+ syncAudioVisibility();if(!e.persisted){swampAudio.dispose();audio.dispose()}
 })
 function releaseMapControls(){
  keys.clear();cancelLook();cancelFlightStick();cancelUp();cancelDown()
@@ -140,7 +179,7 @@ function resumeFlight(){
 }
 function clearWalkInputs(){
  releaseMapControls();south.resetInput();south.combat.stop();run=false;jumpRequest=firing=queued=false
- beginPinch=0;pinching=false;lastPhotoTap=null;beach.cancelMove()
+ beginPinch=0;pinching=false;lastPhotoTap=null;beach.cancelMove();swampGame?.cancel()
 }
 function syncBeachZoom(){south.setZoomState(beachView.topSpan)}
 function showBeachView(){
@@ -153,7 +192,7 @@ function switchBeachView(){
  if(!walk||south.paused)return
  clearWalkInputs()
  beachView.fixedMode(beachView.photo||!beachView.fixed)
- try{localStorage.setItem('korda-south-view',beachView.fixed?'top':'orbit')}catch{}
+ try{localStorage.setItem(swampZone?'korda-swamp-view':'korda-south-view',beachView.fixed?'top':'orbit')}catch{}
  showBeachView()
 }
 function switchBeachPhoto(){
@@ -163,15 +202,23 @@ function switchBeachPhoto(){
 function cycleBeachGraphics(){
  if(!walk)return
  graphics=(graphics+1)%3
- try{localStorage.setItem('korda-south-graphics',String(graphics))}catch{}
+ if(swampZone)swampGraphics=graphics;else shoreGraphics=graphics
+ try{localStorage.setItem(swampZone?'korda-swamp-graphics':'korda-south-graphics',String(graphics))}catch{}
  showBeachView()
- if(south.paused)paintBeach(beach.refreshView(beachView,beachTime))
+ if(south.paused)paintBeach(refreshWalk())
 }
+function refreshWalk(){return swampZone?swampGame.refresh(beachView,beachTime):beach.refreshView(beachView,beachTime)}
 function paintBeach(cam){
  authoredCanopy.hide()
- lightBeach(true,cam.isOrthographicCamera,beachView.photo,village)
- updateTerrain(cam.position,village?0:1)
- ecosystem.update(cam,0,beachTime,{local:true,inside:beach.indoors,port:village,photo:beachView.photo,walker:beach.p,authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight})
+ if(swampZone){
+  renderer.shadowMap.enabled=false;sun.castShadow=false
+  updateTerrain(cam.position,0);worldSwamp(cam,true,beachTime)
+ }else{
+  if(swampLook){swampLook.update();swampVegetation.update(null)}
+  lightBeach(true,cam.isOrthographicCamera,beachView.photo,village)
+  updateTerrain(cam.position,village?0:1)
+  ecosystem.update(cam,0,beachTime,{local:true,inside:beach.indoors,port:village,photo:beachView.photo,walker:beach.p,authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight})
+ }
  const watch=watchDraw()
  const result=(renderBeach??=createSouthBeachRender(renderer))(scene,graphics,cam)
  if(result==='failed'){
@@ -181,14 +228,19 @@ function paintBeach(cam){
  confirmDraw(watch)
  showUnfiltered(result==='degraded')
 }
-function resetWalk(){
+function resetWalk(hard=false){
+ if(swampZone){
+  stop();clear();ensureSwampGame().activate(swampZone,hard);beachView.reset(swampGame.p)
+  $('#southRestart').textContent='К началу тропы'
+  refreshWalk();showBeachView();swampGame.setPeace(south.peaceful);return
+ }
  // The shore route begins on dry sand between the old beds and the swash.
  stop();clear();beach.start(0,14.5,village);beachView.reset(beach.p,village)
  $('#southRestart').textContent=village?'На пирс':'На пляж'
  beach.refreshView(beachView,beachTime);showBeachView()
  if(!village)beach.combat('setPeace',south.peaceful)
 }
-function toggle(active,port=hypot(pos.x-2110,pos.z-1660)<200){
+function toggle(active,port=hypot(pos.x-2110,pos.z-1660)<200,zone=active&&!port&&pos.y<440?swampZoneAt(pos.x,pos.z):null){
  if(active)village=port
  if(active===walk)return
  clearWalkInputs()
@@ -202,10 +254,25 @@ function toggle(active,port=hypot(pos.x-2110,pos.z-1660)<200){
  walk=active
  south.setActive(walk)
  document.body.classList.toggle('walking',walk)
- if(walk){resetWalk();south.setCombatActive(!village)}
- else{
+ if(walk){
+  swampZone=zone;south.setCombatRegion(zone?.id)
+  beachView=zone?wetlandView:shoreView;graphics=zone?swampGraphics:shoreGraphics
+  if(zone){
+   document.body.dataset.swamp=zone.id;lightBeach(false)
+   beach.dog.visible=false;beach.leaveBattle()
+   $('#southRegionTitle').textContent='БОЛОТО';$('#southCountIcon').textContent='●';$('#count').setAttribute('aria-label','Клюква')
+   if(audio.getContext())swampAudio.bind(audio.getContext())
+  }
+  resetWalk();south.setCombatActive(!village)
+ }else{
+  if(swampZone){
+   swampGame.deactivate();swampAudio.tick(0,null);swampLook.clear();swampZone=null
+   delete document.body.dataset.swamp;$('#swampSurfaceStatus').hidden=true;south.setCombatRegion(null)
+   $('#southRegionTitle').textContent='БУХТА';$('#southCountIcon').textContent='☀';$('#count').setAttribute('aria-label','Солнца')
+  }
   showUnfiltered(false);beach.leaveBattle()
   lightBeach(false);speed(1)
+  beachView=shoreView;graphics=shoreGraphics
   delete document.body.dataset.beachView;delete document.body.dataset.beachGraphics
  }
 }
@@ -231,18 +298,19 @@ function home(instant=false){
 function resize(){
  renderer.setPixelRatio(min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight,false)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
- beachView.resize(innerWidth,innerHeight)
+ shoreView.resize(innerWidth,innerHeight);wetlandView.resize(innerWidth,innerHeight)
  if(overview)home(true)
  else if(walk){
   clearWalkInputs()
-  if(south.paused)paintBeach(beach.refreshView(beachView,beachTime))
+  if(south.paused)paintBeach(refreshWalk())
  }
 }
 resize();window.addEventListener('resize',resize)
 function jump(i){
  if(walk)toggle(false)
  else releaseMapControls()
- if(i===0||i===1){toggle(true,i===1);return}
+ if(i===0||i===1){toggle(true,i===1,null);return}
+ if(i===4||i===11){toggle(true,false,SWAMP_ZONES[i===4?0:1]);return}
  stop();speed(1)
  if(i===5){
   const back=innerWidth<innerHeight?1210:785
@@ -447,7 +515,7 @@ canvas.addEventListener('webglcontextrestored',()=>{
  renderer.setPixelRatio(min(devicePixelRatio,1.65))
  renderer.setSize(innerWidth,innerHeight,false)
  if(walk&&south.paused)requestAnimationFrame(()=>{
-  if(walk&&south.paused&&!boot.contextLost)paintBeach(beach.refreshView(beachView,beachTime))
+  if(walk&&south.paused&&!boot.contextLost)paintBeach(refreshWalk())
  })
  queueFrame()
 })
@@ -464,11 +532,21 @@ function frame(now){
   const running=run||key('ShiftLeft')||key('ShiftRight')
   if(beachView.photo)beachView.movePhoto(x,z,(key('KeyE')||key('Space'))-key('KeyQ'),dt,running)
   const cam=beachView.camera
-  beach.update(cam.position,beachTime,dt,true,beachView.turn,cam.rotation.x,x,z,running,jumpRequest,beachView)
-  jumpRequest=false
-  if(!village)beach.stepBattle(dt,beachTime,cam,{fire:firing||queued,fly:beachView.photo,cursor:south.combat.cursor,touch:south.combat.touch})
-  queued=false
-  south.update({village,swimming:beach.swimming,indoors:beach.indoors,run:running,rolling:beach.rolling,rollCooldown:beach.rollCooldown})
+  const input={fire:firing||queued,fly:beachView.photo,cursor:south.combat.cursor,touch:south.combat.touch}
+  if(swampZone){
+   swampGame.update(beachTime,dt,{view:beachView,x,z,run:running,jump:jumpRequest})
+   swampGame.combatStep(dt,beachTime,cam,input)
+   const badge=$('#swampSurfaceStatus')
+   const status=swampGame.feedback||(swampGame.swimming?'В воде':swampGame.mud==='deep'?'Вязкая грязь':swampGame.mud==='silt'?'Влажный ил':swampGame.mud==='peat'?'Мягкий торф':'')
+   if(badge.textContent!==status)badge.textContent=status
+   badge.hidden=!status
+  }else{
+   beach.update(cam.position,beachTime,dt,true,beachView.turn,cam.rotation.x,x,z,running,jumpRequest,beachView)
+   if(!village)beach.stepBattle(dt,beachTime,cam,input)
+  }
+  jumpRequest=false;queued=false
+  const walking=walkBody()
+  south.update({village,region:swampZone?.label,swimming:walking.swimming,indoors:!swampZone&&beach.indoors,run:running,rolling:walking.rolling,rollCooldown:walking.rollCooldown})
   updateAudio(dt);paintBeach(cam);queueFrame();return
  }
  const y=(key('KeyE')||Number(flightUp))-(key('KeyQ')||Number(flightDown))
@@ -505,18 +583,21 @@ function frame(now){
  }
  ruler()
  const next=[walk,...pos,yaw,pitch,innerWidth,innerHeight,marks.length].join()
- if(hypot(pos.x-2110,pos.z-1660)<265||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||boot.needsFrame||previous!==next){
+ if(hypot(pos.x-2110,pos.z-1660)<265||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||swampFlightReach(pos)||boot.needsFrame||previous!==next){
   updateTerrain(pos,reach.southern)
   ecosystem.update(camera,dt,beachTime,{authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight})
   authoredCanopy.update(camera,{resortActive:beach.hasResort,atlas:reach.atlas,viewportHeight:innerHeight})
+  worldSwamp(camera,false,beachTime,dt)
   const watch=watchDraw()
   renderer.render(scene,camera);confirmDraw(watch);previous=next
  }
  queueFrame()
 }
 
-if(location.hash==="#beach")toggle(true,false)
-if(location.hash==="#shells")toggle(true,true)
+if(location.hash==="#beach")toggle(true,false,null)
+if(location.hash==="#shells")toggle(true,true,null)
+if(location.hash==="#mangroves")toggle(true,false,swampById('mangrove'))
+if(location.hash==="#swamp"||location.hash==="#bog")toggle(true,false,swampById('marsh'))
 if(location.hash==="#port"){stop();const back=max(158,174/camera.aspect);pos.set(2089+sin(.74)*back,10+.425*back,1619+cos(.74)*back);yaw=-.74;pitch=-.403;freeFlight.reset(yaw,pitch);labels=false;$('#tags').hidden=true;$('#names').classList.add('on');speed(1)}
 boot.stage('frame')
 queueFrame()
