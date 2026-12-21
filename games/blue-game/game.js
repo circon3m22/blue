@@ -229,7 +229,7 @@ function noise(x,y) {
 let world, mode="menu", level=0, selected=0, action, frameTime=null, pendingFrame=null;
 let mouse=null, pointerHeld=false, sound=true, audio;
 let stickPointer=null, touchVector=null, firePointer=null, dodgePointer=null;
-let weaponPress=null;
+let weaponPress=null, overlayTouchPress=null;
 const keys=new Set();
 let saved={};
 try {
@@ -441,6 +441,7 @@ function resetInput() {
   firePointer=null;
   dodgePointer=null;
   weaponPress=null;
+  overlayTouchPress=null;
   resetStick();
 }
 function syncDialogInput() {
@@ -1136,6 +1137,25 @@ function setupTouchControls(){
     else if(world.cooldown<=0&&world.dodgeTime===0)attack();
   });
 }
+// A second contact can reach pointerdown/up without producing a click.
+// Pause uses the active gameplay pointer IDs, not the browser's primary flag.
+function bindOverlayTouchTap(button,available,activate){
+  const owns=e=>overlayTouchPress?.button===button&&overlayTouchPress.id===e.pointerId;
+  button.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="touch"||e.button!==0||overlayTouchPress||!available(e))return;
+    e.preventDefault();
+    overlayTouchPress={button,id:e.pointerId};
+    button.setPointerCapture(e.pointerId);
+  });
+  button.addEventListener("pointerup",e=>{
+    if(!owns(e))return;
+    overlayTouchPress=null;
+    if(available(e)&&button.contains(document.elementFromPoint(e.clientX,e.clientY)))activate();
+  });
+  for(const event of ["pointercancel","lostpointercapture"]){
+    button.addEventListener(event,e=>{if(owns(e))overlayTouchPress=null;});
+  }
+}
 function setup(){
   if(window.BLUE_PLATFORM_HOME){
     const home=new URL(window.BLUE_PLATFORM_HOME);
@@ -1168,8 +1188,13 @@ function setup(){
   $("brand").onclick=()=>showMenu();
   $("quit").onclick=()=>showMenu();
   $("rotate-back").onclick=()=>showMenu();
-  $("pause").onclick=pause;
-  $("action").onclick=()=>action();
+  const pauseButton=$("pause"),actionButton=$("action");
+  const canPause=()=>mode==="play"&&!rotationBlocked;
+  const canResume=()=>mode==="pause"&&!rotationBlocked;
+  pauseButton.onclick=()=>{if(canPause())pause();};
+  actionButton.onclick=()=>{if(!$("overlay").hidden&&!rotationBlocked)action();};
+  bindOverlayTouchTap(pauseButton,e=>canPause()&&(stickPointer!==null||firePointer!==null)&&e.pointerId!==stickPointer&&e.pointerId!==firePointer,pause);
+  bindOverlayTouchTap(actionButton,canResume,resumeScene);
   function toggleSound(){
     sound=!sound;
     for(const id of ["sound","pause-sound"])$(id).setAttribute("aria-pressed",String(sound));

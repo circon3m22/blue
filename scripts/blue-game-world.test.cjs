@@ -388,3 +388,49 @@ test("secondary weapon touches respect locked slots, drag-off, cancellation, and
   shotgun.emit("pointerup",touch);
   assert.equal(run("selected"),1,"a new press still works after resume");
 });
+
+test("secondary touch pauses and resumes with the previous movement and fire contacts still down",()=>{
+  const {run,nodes,hit}=game();
+  run('setup();loadLevel(3);stickPointer=21;touchVector=[1,0];firePointer=22;');
+  const pause=nodes.get("pause"), resume=nodes.get("action"),hud=nodes.get("game-hud"),overlay=nodes.get("overlay");
+  function touch(id,x=12){return {pointerType:"touch",pointerId:id,button:0,isPrimary:false,clientX:x,clientY:9,preventDefault(){this.cancelled=true;}};}
+  hit(pause);
+  const down=touch(31);pause.emit("pointerdown",down);
+  assert.equal(down.cancelled,true);assert.equal(run('mode'),"play");
+  pause.emit("pointerup",touch(99));assert.equal(run('mode'),"play");
+  pause.emit("pointerup",touch(31));
+  assert.equal(run('mode'),"pause");assert.equal(hud.inert,true);assert.equal(overlay.hidden,false);
+  assert.equal(run('stickPointer===null&&touchVector===null&&firePointer===null'),true);
+  pause.onclick();assert.equal(run('mode'),"pause","a late compatibility click must not resume");
+  hit(resume);resume.emit("pointerdown",touch(32));resume.emit("pointerup",touch(32));
+  assert.equal(run('mode'),"play");assert.equal(overlay.hidden,true);assert.equal(hud.inert,false);
+  resume.onclick();assert.equal(run('mode'),"play","a late overlay click is ignored after resume");
+  nodes.get("stick").emit("pointermove",touch(21));
+  nodes.get("touch-action").emit("pointerup",touch(22));
+  assert.equal(run('stickPointer===null&&touchVector===null&&firePointer===null'),true,"the old live contacts cannot drive the resumed world");
+});
+
+test("secondary pause and resume require a deliberate release inside; ordinary activation remains",()=>{
+  const {run,nodes,hit,key}=game();
+  run('setup();loadLevel(3);stickPointer=21;touchVector=[1,0];');
+  const pause=nodes.get("pause"),resume=nodes.get("action");
+  function touch(id,x=12){return {pointerType:"touch",pointerId:id,button:0,isPrimary:false,clientX:x,clientY:9,preventDefault(){this.cancelled=true;}};}
+  hit(pause);
+  pause.emit("pointerdown",touch(41));pause.emit("pointerup",touch(41,-1));
+  assert.equal(run('mode'),"play");assert.equal(run('stickPointer'),21);
+  pause.emit("pointerdown",touch(42));pause.emit("pointercancel",touch(42));pause.emit("pointerup",touch(42));assert.equal(run('mode'),"play");
+  pause.emit("pointerdown",touch(43));pause.emit("lostpointercapture",touch(43));pause.emit("pointerup",touch(43));assert.equal(run('mode'),"play");
+  const stick={...touch(21),isPrimary:true};pause.emit("pointerdown",stick);pause.emit("pointerup",stick);assert.equal(run('mode'),"play","the original movement contact cannot activate pause");
+  const primaryLabel={...touch(44),isPrimary:true};pause.emit("pointerdown",primaryLabel);pause.emit("pointerup",primaryLabel);
+  assert.equal(run('mode'),"pause","a different live contact may be reported primary");
+  hit(resume);resume.emit("pointerdown",primaryLabel);resume.emit("pointerup",primaryLabel);assert.equal(run('mode'),"play");
+  pause.emit("pointerdown",primaryLabel);pause.emit("pointerup",primaryLabel);assert.equal(run('mode'),"play","ordinary touch remains on click without a held contact");
+  pause.onclick();assert.equal(run('mode'),"pause");
+  hit(resume);resume.emit("pointerdown",touch(45));resume.emit("pointerup",touch(45,-1));assert.equal(run('mode'),"pause");
+  resume.emit("pointerdown",touch(46));resume.emit("pointercancel",touch(46));resume.emit("pointerup",touch(46));assert.equal(run('mode'),"pause");
+  resume.onclick();assert.equal(run('mode'),"play");
+  key("keydown","Escape");assert.equal(run('mode'),"pause");key("keydown","Escape");assert.equal(run('mode'),"play");
+  hit(pause);pause.emit("pointerdown",touch(47));pause.emit("pointerup",touch(47));assert.equal(run('mode'),"play","no shortcut without an active game contact");
+  run('showOverlay("dead","Сила выбыла","Повтори уровень с начала.","Повторить",()=>loadLevel(level))');
+  hit(resume);resume.emit("pointerdown",touch(48));resume.emit("pointerup",touch(48));assert.equal(run('mode'),"dead","do not add multi-touch shortcuts to retry or level transitions");
+});
