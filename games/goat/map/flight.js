@@ -5,8 +5,10 @@ import {shore} from './shore.js'
 import {beachViews} from './south-beach-camera.js'
 import {createSouthBeachRender} from './south-beach-render.js'
 import {beachLight} from './south-beach-light.js'
+import {createFreeFlight,flightAngles,flightStick,flightWheelPixels,freeFlightBounds} from './free-flight-input.js'
 import * as T from 'three'
 import {terrain,ground,seabed} from './terrain.js'
+import {createSouthBeachEcosystem} from './south-beach-ecosystem.js'
 import {objects,sites} from './objects.js'
 const $=q=>document.querySelector(q),{min,max,abs,sin,cos,hypot,PI}=Math
 const canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
@@ -18,6 +20,7 @@ scene.add(hemi)
 const sun=new T.DirectionalLight(0xffefd7,2.1)
 sun.position.set(-5,7,3);scene.add(sun)
 const updateTerrain=terrain(scene);objects(scene)
+const ecosystem=createSouthBeachEcosystem(scene,updateTerrain)
 const audio=createSouthBeachAudio(),listener={x:0,y:0,z:0,yaw:0,shoreZ:0,shoreSlope:0,across:0,inside:false}
 const beach=beachWalk(scene,sun,renderer,audio,{combat:true})
 const beachView=beachViews({ground,seabed}),lightBeach=beachLight(scene,hemi,sun)
@@ -26,8 +29,9 @@ try{
  beachView.fixedMode(localStorage.getItem('korda-south-view')!=='orbit')
  const saved=localStorage.getItem('korda-south-graphics');if(saved!==null&&/^[012]$/.test(saved))graphics=Number(saved)
 }catch{}
-const pos=camera.position,keys=new Set(),vec=new T.Vector3(),forward=new T.Vector3()
-let zoom=0,yaw=0,pitch=0,flight=null,mode=1,labels=true,overview=true
+const pos=camera.position,keys=new Set(),vec=new T.Vector3(),forward=new T.Vector3(),freeFlight=createFreeFlight()
+const {minX,maxX,minZ,maxZ,clearance}=freeFlightBounds
+let yaw=0,pitch=0,flight=null,mode=1,labels=true,overview=true,flightHiddenAt=null
 const speeds=[6,55,210],marks=[],nodes=[]
 const fmt=n=>n>=1000?(n/1000).toFixed(2)+' км':Math.round(n)+' м'
 let stickX=0,stickZ=0,muted=false,pausedAt=null,pausedDuration=0,firing=false,queued=false
@@ -51,7 +55,7 @@ const south=mountSouthBeachHud({
  exit:()=>toggle(false),
  mute:()=>{muted=!muted;audio.setMuted(muted);if(!muted)audio.unlock();return muted}
 })
-let pagePresent=true
+let pagePresent=true,flightUp=false,flightDown=false
 function syncAudioVisibility(paused=south.paused){
  audio.setVisible(pagePresent&&!document.hidden&&!paused)
 }
@@ -77,11 +81,31 @@ function unlockAudio(e){
 // Never spend network or create a context at startup. A real user click,
 // tap or key can resume the same shoreline mix, including on #beach.
 for(const type of ['pointerdown','click','keydown'])addEventListener(type,unlockAudio)
-document.addEventListener('visibilitychange',()=>syncAudioVisibility())
-addEventListener('pageshow',()=>{pagePresent=true;syncAudioVisibility()})
-addEventListener('pagehide',e=>{pagePresent=false;syncAudioVisibility();if(!e.persisted)audio.dispose()})
+document.addEventListener('visibilitychange',()=>{
+ syncAudioVisibility()
+ if(document.hidden){if(walk)south.pause();else suspendFlight()}else resumeFlight()
+})
+addEventListener('pageshow',()=>{pagePresent=true;resumeFlight();syncAudioVisibility()})
+addEventListener('pagehide',e=>{
+ pagePresent=false
+ if(!walk)suspendFlight()
+ syncAudioVisibility();if(!e.persisted)audio.dispose()
+})
+function releaseMapControls(){
+ keys.clear();cancelLook();cancelFlightStick();cancelUp();cancelDown()
+ resetStick();flightUp=flightDown=false;freeFlight.reset(yaw,pitch)
+}
+function suspendFlight(){
+ if(flightHiddenAt===null)flightHiddenAt=performance.now()
+ releaseMapControls()
+}
+function resumeFlight(){
+ if(flightHiddenAt===null)return
+ if(flight)flight.start+=performance.now()-flightHiddenAt
+ flightHiddenAt=null
+}
 function clearWalkInputs(){
- keys.clear();resetStick();cancelLook();cancelFlightStick();south.resetInput();south.combat.stop();run=false;jumpRequest=firing=queued=false
+ releaseMapControls();south.resetInput();south.combat.stop();run=false;jumpRequest=firing=queued=false
  beginPinch=0;pinching=false;lastPhotoTap=null;beach.cancelMove()
 }
 function showBeachView(){
@@ -111,11 +135,12 @@ function cycleBeachGraphics(){
 function paintBeach(cam){
  lightBeach(true,cam.isOrthographicCamera,beachView.photo)
  updateTerrain(cam.position)
+ ecosystem.update(cam,0,beachTime,{local:true,inside:beach.indoors,port:village,photo:beachView.photo,walker:beach.p,authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight})
  ;(renderBeach??=createSouthBeachRender(renderer))(scene,graphics,cam)
 }
 function resetWalk(){
  // The shore route begins on dry sand between the old beds and the swash.
- stop();clear();zoom=0;beach.start(0,14.5,village);beachView.reset(beach.p,village)
+ stop();clear();beach.start(0,14.5,village);beachView.reset(beach.p,village)
  $('#southRestart').textContent=village?'На пирс':'На пляж'
  beach.refreshView(beachView,beachTime);showBeachView()
  if(!village)beach.combat('setPeace',south.peaceful)
@@ -126,7 +151,10 @@ function toggle(active,port=hypot(pos.x-2110,pos.z-1660)<200){
  clearWalkInputs()
  if(walk&&!active){
   const from=beachView.camera
-  pos.copy(from.position);yaw=-from.rotation.y;pitch=from.rotation.x
+  from.updateMatrixWorld(true)
+  pos.copy(from.position)
+  ;({yaw,pitch}=flightAngles(from.getWorldDirection(forward),yaw))
+  freeFlight.reset(yaw,pitch)
  }
  walk=active
  south.setActive(walk)
@@ -140,18 +168,22 @@ function toggle(active,port=hypot(pos.x-2110,pos.z-1660)<200){
 }
 $('#play').onclick=()=>toggle(!walk)
 function stop(){flight=null;overview=false}
+function beginManualFlight(){
+ if(flight)freeFlight.reset(yaw,pitch)
+ stop()
+}
 function go(x,y,z,az,el){
- zoom=0
+ freeFlight.reset(yaw,pitch)
  flight={start:performance.now(),t:0,from:pos.clone(),to:new T.Vector3(x,y,z),az,el,dy:T.MathUtils.euclideanModulo(yaw-az+PI,PI*2)-PI,dp:pitch-el}
 }
 function home(instant=false){
  if(walk)toggle(false)
  overview=true
- if(!instant)speed(2)
+ if(!instant){releaseMapControls();speed(2)}
  const angle=innerWidth<innerHeight?1.32:1.04
  const dist=max(3770,3040/camera.aspect)
  go(1250,dist*sin(angle),1310+dist*cos(angle),0,-angle)
- if(instant){pos.copy(flight.to);yaw=0;pitch=-angle;flight=null}
+ if(instant){pos.copy(flight.to);yaw=0;pitch=-angle;freeFlight.reset(yaw,pitch);flight=null}
 }
 function resize(){
  renderer.setPixelRatio(min(devicePixelRatio,1.65));renderer.setSize(innerWidth,innerHeight,false)
@@ -163,6 +195,7 @@ function resize(){
 resize();window.addEventListener('resize',resize)
 function jump(i){
  if(walk)toggle(false)
+ else releaseMapControls()
  if(i===0||i===1){toggle(true,i===1);return}
  stop();speed(1)
  if(i===5){
@@ -202,10 +235,11 @@ onkeydown=e=>{
  if(walk&&e.code==='KeyC'){if(!e.repeat)switchBeachView();return}
  if(walk&&e.code==='KeyF'){if(!e.repeat)switchBeachPhoto();return}
  if(walk&&south.combat.keyDown(e)){e.preventDefault();return}
- // Let ordinary keyboard activation reach a focused HUD button.
- if(walk&&e.target.closest?.('#southBeachHud button')&&(e.code==='Space'||e.code==='Enter'))return
+ // Let ordinary keyboard activation reach focused HUD and map buttons.
+ if(e.target.closest?.('button')&&(e.code==='Space'||e.code==='Enter'))return
  if(!walk||!e.repeat)keys.add(e.code)
- if(e.code==='Space'){e.preventDefault();if(!e.repeat&&!beachView.photo)jumpRequest=true}
+ if(!walk&&e.code.startsWith('Arrow'))e.preventDefault()
+ if(e.code==='Space'&&walk){e.preventDefault();if(!e.repeat&&!beachView.photo)jumpRequest=true}
  if(e.code==='KeyK'&&!e.repeat)toggle(!walk)
  if(e.code==='Home')home()
 }
@@ -240,8 +274,8 @@ const cancelLook=drag(canvas,e=>{
    }else beachView.pan(e.clientX-sx,e.clientY-sy)
   }
  }else{
-  stop();yaw+=(e.clientX-sx)*.005;pitch+=(sy-e.clientY)*.005
-  pitch=max(-1.568,min(1.48,pitch))
+  const dx=e.clientX-sx,dy=e.clientY-sy
+  if(dx||dy){beginManualFlight();freeFlight.look(dx,dy)}
  }
  sx=e.clientX;sy=e.clientY
 },e=>{
@@ -272,20 +306,19 @@ canvas.addEventListener('touchmove',e=>{
 },{passive:false})
 function endPinch(e){if(e.targetTouches.length<2){beginPinch=0;pinching=false}}
 canvas.addEventListener('touchend',endPinch);canvas.addEventListener('touchcancel',endPinch)
-canvas.addEventListener('contextmenu',e=>{if(walk)e.preventDefault()})
+canvas.addEventListener('contextmenu',e=>e.preventDefault())
 canvas.addEventListener('gesturestart',e=>{if(walk)e.preventDefault()},{passive:false})
 function joystick(e){
- const r=$('#stick').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,k=max(35,hypot(x,z))
- stickX=x/k;stickZ=z/k;$('#stick b').style.transform='translate('+35*stickX+'px,'+35*stickZ+'px)'
+ const r=$('#stick').getBoundingClientRect()
+ const {x,z,dx,dz}=flightStick(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
+ stickX=x;stickZ=z;$('#stick b').style.transform='translate('+dx+'px,'+dz+'px)'
 }
 function resetStick(){stickX=stickZ=0;$('#stick b').style.transform=''}
-const cancelFlightStick=drag($('#stick'),joystick,joystick,resetStick,()=>!walk)
-for(const [id,k] of [['#up','KeyE'],['#down','KeyQ']])drag($(id),()=>keys.add(k),()=>{},()=>keys.delete(k))
-onblur=()=>{
- if(walk)south.pause()
- else {keys.clear();resetStick();zoom=0}
-}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&walk)south.pause()})
+const stopPointerFlight=e=>{if(!e)freeFlight.reset(yaw,pitch)}
+const cancelFlightStick=drag($('#stick'),joystick,joystick,e=>{resetStick();stopPointerFlight(e)},e=>!walk&&e.button===0)
+const cancelUp=drag($('#up'),()=>flightUp=true,()=>{},e=>{flightUp=false;stopPointerFlight(e)},e=>!walk&&e.button===0)
+const cancelDown=drag($('#down'),()=>flightDown=true,()=>{},e=>{flightDown=false;stopPointerFlight(e)},e=>!walk&&e.button===0)
+onblur=()=>{if(walk)south.pause();else releaseMapControls()}
 canvas.onwheel=e=>{
  if(walk){
   e.preventDefault()
@@ -293,7 +326,8 @@ canvas.onwheel=e=>{
   else if(!e.shiftKey&&!e.ctrlKey)south.combat.selectorWheel(e.deltaY)
   return
  }
- e.preventDefault();stop();zoom-=Math.sign(e.deltaY)*min(550,4+pos.y*.12)
+ if(e.ctrlKey||e.metaKey||!e.deltaY||abs(e.deltaX)>abs(e.deltaY))return
+ e.preventDefault();beginManualFlight();freeFlight.zoom(flightWheelPixels(e.deltaY,e.deltaMode,innerHeight),pos.y)
 }
 function hit(){
  camera.getWorldDirection(forward)
@@ -312,6 +346,7 @@ function hit(){
  }
 }
 $('#low').onclick=()=>{
+ releaseMapControls()
  const focus=hit()||pos.clone()
  focus.x-=sin(yaw)*24;focus.z+=cos(yaw)*24
  stop();speed(0)
@@ -340,12 +375,12 @@ function ruler(){
 const ordered=[nodes[8],...nodes.slice(10),...nodes.slice(0,8),nodes[9]]
 let last=performance.now(),previous=""
 function frame(now){
- const frameMs=now-last,dt=min(.08,frameMs/1000);last=now
- if(walk&&south.paused){requestAnimationFrame(frame);return}
+ const frameMs=max(0,now-last),dt=min(.08,frameMs/1000);last=now
+ if(!walk&&(document.hidden||!pagePresent)||walk&&south.paused){requestAnimationFrame(frame);return}
  if(walk&&south.combat.wheelOpen){pausedDuration+=frameMs;requestAnimationFrame(frame);return}
  beachTime=(now-pausedDuration)*.001
- const x=(key('KeyD')||(walk&&key('ArrowRight')))-(key('KeyA')||(walk&&key('ArrowLeft')))+stickX,
-  z=(key('KeyS')||(walk&&key('ArrowDown')))-(key('KeyW')||(walk&&key('ArrowUp')))+stickZ,y=key('KeyE')-key('KeyQ')
+ const x=(key('KeyD')||key('ArrowRight'))-(key('KeyA')||key('ArrowLeft'))+stickX,
+  z=(key('KeyS')||key('ArrowDown'))-(key('KeyW')||key('ArrowUp'))+stickZ
  if(walk){
   const running=run||key('ShiftLeft')||key('ShiftRight')
   if(beachView.photo)beachView.movePhoto(x,z,(key('KeyE')||key('Space'))-key('KeyQ'),dt,running)
@@ -357,21 +392,21 @@ function frame(now){
   south.update({village,swimming:beach.swimming,indoors:beach.indoors,run:running,rolling:beach.rolling,rollCooldown:beach.rollCooldown})
   updateAudio(dt);paintBeach(cam);requestAnimationFrame(frame);return
  }
- const v=dt*speeds[mode]*(key('ShiftLeft')?4:1)/max(1,hypot(x,z,y))
- if(x||y||z)stop()
+ const y=(key('KeyE')||Number(flightUp))-(key('KeyQ')||Number(flightDown))
+ const ceiling=max(9000,3400/camera.aspect)
+ if(x||y||z)beginManualFlight()
  if(flight){
   const f=flight;f.t=min(1,max(0,(now-f.start)/1350))
   const t=f.t*f.t*(3-2*f.t)
   pos.lerpVectors(f.from,f.to,t);pos.y+=sin(t*PI)*min(520,f.from.distanceTo(f.to)*.25)
+  pos.x=max(minX,min(maxX,pos.x));pos.z=max(minZ,min(maxZ,pos.z))
+  pos.y=max(ground(pos.x,pos.z)+clearance,min(ceiling,pos.y))
   yaw=f.az+f.dy*(1-t);pitch=f.el+f.dp*(1-t)
-  if(f.t===1)flight=null
+  if(f.t===1){freeFlight.reset(yaw,pitch);flight=null}
  }else{
-  pos.x+=v*(x*cos(yaw)-z*sin(yaw));pos.z+=v*(z*cos(yaw)+x*sin(yaw));pos.y+=v*y
-  const impulse=zoom*(1-Math.exp(-11*dt));zoom-=impulse
-  pos.addScaledVector(camera.getWorldDirection(forward),impulse)
+  const speed=speeds[mode]*(key('ShiftLeft')||key('ShiftRight')?4:1)
+  ;({yaw,pitch}=freeFlight.step(pos,dt,{yaw,pitch,x,y,z,speed,ground,ceiling}))
  }
- pos.x=max(-2400,min(4900,pos.x));pos.z=max(-2500,min(5700,pos.z))
- if(!walk)pos.y=max(ground(pos.x,pos.z)+1.7,min(max(9000,3400/camera.aspect),pos.y))
  if(!walk)beach.update(pos,beachTime,dt,false,yaw,pitch)
  updateAudio(dt)
  camera.rotation.set(pitch,-yaw,0,'YXZ')
@@ -390,11 +425,11 @@ function frame(now){
  }
  ruler()
  const next=[walk,...pos,yaw,pitch,innerWidth,innerHeight,marks.length].join()
- if(walk||hypot(pos.x-2110,pos.z-1660)<265||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||previous!==next){updateTerrain(pos);renderer.render(scene,camera);previous=next}
+ if(walk||hypot(pos.x-2110,pos.z-1660)<265||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||previous!==next){updateTerrain(pos);ecosystem.update(camera,dt,beachTime,{authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight});renderer.render(scene,camera);previous=next}
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
 
 if(location.hash==="#beach")toggle(true,false)
 if(location.hash==="#shells")toggle(true,true)
-if(location.hash==="#port"){stop();const back=max(158,174/camera.aspect);pos.set(2089+sin(.74)*back,10+.425*back,1619+cos(.74)*back);yaw=-.74;pitch=-.403;labels=false;$('#tags').hidden=true;$('#names').classList.add('on');speed(1)}
+if(location.hash==="#port"){stop();const back=max(158,174/camera.aspect);pos.set(2089+sin(.74)*back,10+.425*back,1619+cos(.74)*back);yaw=-.74;pitch=-.403;freeFlight.reset(yaw,pitch);labels=false;$('#tags').hidden=true;$('#names').classList.add('on');speed(1)}

@@ -9,6 +9,7 @@ import {southBeachStones} from './south-beach-stones.js'
 import {createSouthBeachPropPhysics} from './south-beach-prop-physics.js'
 import {drawSourcePalm,drawSourceShrub,drawSourceDetail,sourceVegetation} from './south-beach-vegetation.js'
 import {beachMeshBounds,beachVisibility,indexExactBeachMesh} from './south-beach-lod.js'
+import {makeGrowthFootprints} from './south-beach-growth.js'
 // Model builders from GOAT main.js, beach.js and shrubs.js, adapted for
 // instanced placement along the bay instead of a fixed miniature island.
 const {sin,cos,PI,abs,sqrt,hypot,max,min}=Math, tau=2*PI,V=T.Vector3
@@ -235,6 +236,19 @@ function house(x,z,angle,col){
   const pos=new V().setFromMatrixPosition(m)
   if(seabed(pos.x,pos.z)<0)reefs.push({position:pos,scale:new V().setFromMatrixScale(m)})
  }
+ // Read-only footprints of the already authored meshes. They neither add
+ // gameplay collision nor alter the template/layout random stream.
+ const groundCoverBlocks=obstacles.map(([x,z,r])=>[x,z,r+.09])
+ for(const {id,items} of bins.values()){
+  const shrub=plants.includes(id),soft=art.windDetails.has(id)||id===tuft
+  if(!shrub&&!soft)continue
+  const geo=templates[id]
+  if(!geo.boundingBox)geo.computeBoundingBox()
+  const {min,max}=geo.boundingBox
+  const r=Math.min(shrub?1.38:.38,Math.hypot(Math.max(-min.x,max.x),Math.max(-min.z,max.z))*.78)
+  for(const {elements:a} of items)groundCoverBlocks.push([a[12],a[14],r*Math.hypot(a[0],a[2])])
+ }
+ const vegetationOccupancy=makeGrowthFootprints(groundCoverBlocks)
  const poseFor=(matrix,t)=>furniture.pose(bushes.pose(matrix,t),t)
  const batches=[],visibility=beachVisibility(),fullTypes=new Map()
  let fullGroups=null,wasLocal=false
@@ -354,5 +368,5 @@ function house(x,z,angle,col){
   }
   return inside
  }
- return {obstacles,homes,update,updateVisibility,furniture,bushes,reefs,fauna:art.fauna}
+ return {obstacles,homes,update,updateVisibility,furniture,bushes,reefs,fauna:art.fauna,vegetationOccupancy}
 }

@@ -274,6 +274,7 @@ export function beachWalk(scene,sun,renderer,audio,{combat=false}={}){
    for(const arm of arms){arm.scale.setScalar(1);arm.position.y=.21;arm.position.z=0}
   },
   get rolling(){return rollPose>0},get rollCooldown(){return rollRest>0},
+  get vegetationOccupancy(){return town?.vegetationOccupancy},
   refreshView(view,t){
    const camera=view.frame(p,0,inside,village?[]:town?.obstacles,village?p.y:town?.homes.floor(p.x,p.z))
    camera.occlusionFloor=wet?(village?.05:water.surface(p.x,p.z,t,seabed(p.x,p.z))+.05):-1000

@@ -2,6 +2,7 @@ import {villageHeight} from './village-plan.js'
 import {paving,townShader} from './village-surface.js'
 import {sandPaintUniforms,southSandGLSL} from './south-beach-sand.js'
 import {sculpt,across,southSurfGLSL} from './shore.js'
+import {southGrowthEdge,reservedSouthGrowth,meadowGrowth} from './south-beach-growth.js'
 import {waterDetail,waterGLSL} from '../water-detail.js'
 import * as T from 'three'
 const {min,max,sin,cos,exp,sqrt,floor,hypot,abs}=Math
@@ -12,6 +13,7 @@ const coast=[[1180,0],[1250,38],[1286,140],[1380,265],[1540,322],[1630,310],[178
 const step=4,tile=64,w=12*tile+1,d=14*tile+1,N=w*d
 const heights=new Float32Array(N),roads=new Float32Array(N),flow=new Float32Array(N)
 const estuary=new Float32Array(N),shore=new Float32Array(N),wet=new Float32Array(N),rock=new Float32Array(N)
+const growing=new Uint8Array(N)
 let seed=455
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const table=Float32Array.from({length:65536},()=>2*random()-1)
@@ -81,6 +83,29 @@ function height(x,z){
 export const ground=(x,z)=>max(0,height(x,z))
 export const seabed=height
 export const coastClock={value:0}
+
+// Queries use the same heightfield/material as rendering, not a second map
+// of hand-placed green patches. The atlas suitability survives canopy baking.
+function fieldAt(values,i,a,b){
+ return (values[i]*(1-a)+values[i+1]*a)*(1-b)+(values[i+w]*(1-a)+values[i+w+1]*a)*b
+}
+export function sampleSouthBeachGrowth(x,z){
+ if(x<=830||x>=1660||z<2270||z>2950)return 0
+ const s=across(x,z),edge=southGrowthEdge(x,s)
+ if(!edge||reservedSouthGrowth(x,z,0,s))return 0
+ const u=(x+200)/step,v=(z+200)/step,px=floor(u),pz=floor(v),i=px+pz*w,a=u-px,b=v-pz
+ const trail=fieldAt(roads,i,a,b)
+ if(fieldAt(shore,i,a,b)<-1||trail>.21||fieldAt(estuary,i,a,b)>.12||fieldAt(wet,i,a,b)>.025||fieldAt(fen,i,a,b)>137)return 0
+ const h=fieldAt(heights,i,a,b)
+ if(h<.72)return 0
+ const dx=(heights[i+1]-heights[i-1])/8,dz=(heights[i+w]-heights[i-w])/8
+ const slope=Math.hypot(dx,dz)
+ if(slope>.75)return 0
+ const base=fieldAt(growing,i,a,b)/255
+ const green=Math.max(base,meadowGrowth(x,s))
+ return green*edge*(1-smooth((slope-.42)/.33))*(1-smooth((trail-.048)/.162))
+}
+
 const pads=[[1198,115,100,78],[2050,790,232,158],[1280,1660,106,81],[2040,1550,165,20],[1080,2460,91,6]]
 // Three inland zones follow the southern watershed. Store the blend weights
 // as bytes for the atlas so no biome sampling runs in the frame loop.
@@ -188,6 +213,7 @@ function relief(x,z,k){
 // The same shoreline and trails survive every change of mesh resolution.
 function atlas(){
  const data=new Uint8Array(N*4)
+ growing.fill(0)
  for(let j=0,k=0;j<d;j++)for(let i=0;i<w;i++,k++){
   const h=heights[k],x=i*step-200,z=j*step-200
   const grain=noise(x/12,z/12)*.34+noise(x/45,z/45)*.55+noise(x/137,z/137)*.75
@@ -249,6 +275,11 @@ function atlas(){
    tint(161,187,78,edge*smooth((s+69+wind)/23))
    tint(255,244,208,edge*max(lane,smooth((s+45+wind)/16)))
   }
+  if(x>825&&x<1670&&z>2270&&z<2950&&h>.65&&g>0){
+   // Ratios cancel the small original atlas light variation.
+   const grow=smooth((1-r/g-.045)/.16)*smooth((1-b/g-.09)/.34)
+   growing[k]=Math.round(255*grow)
+  }
   data[4*k]=min(255,r);data[4*k+1]=min(255,g);data[4*k+2]=min(255,b);data[4*k+3]=255
  }
  const map=new T.DataTexture(data,w,d)
@@ -286,7 +317,7 @@ export function terrain(scene){
   heights[k]=villageHeight(i*step-200,j*step-200,heights[k])
  }
  const quay=paving()
- const mat=new T.MeshBasicMaterial({map:atlas()})
+ const landAtlas=atlas(),mat=new T.MeshBasicMaterial({map:landAtlas})
  // World-space detail stays put as the camera moves. Fade it before
  // individual grains become smaller than a screen pixel.
  mat.onBeforeCompile=shader=>{
@@ -359,7 +390,7 @@ export function terrain(scene){
  }
  const ocean=new T.Mesh(new T.PlaneGeometry(30000,30000),new T.MeshBasicMaterial({color:0x0d3b5b}))
  ocean.rotation.x=-Math.PI/2;ocean.position.y=-8;scene.add(ocean)
- return pos=>{
+ function update(pos){
   far.visible=pos.y>2100
   near.visible=!far.visible
   if(far.visible)return
@@ -371,4 +402,30 @@ export function terrain(scene){
    if(geo.index!==index)geo.setIndex(index)
   }
  }
+ let stamped=false
+ return Object.assign(update,{stampSouthForest(coverage,crowns){
+  if(stamped||typeof coverage!=='function'||!crowns?.length)return 0
+  stamped=true
+  const data=landAtlas.image.data,candidates=new Set()
+  let changed=0
+  // Visit only texels under the same generated crowns, rather than scan
+  // a broad strip. The existing atlas still needs no extra overview draw.
+  for(const {x,z,radius} of crowns){
+   const a=(x+200)/step,b=(z+200)/step,r=(radius+.65)/step
+   for(let j=Math.max(618,Math.ceil(b-r));j<=Math.min(792,floor(b+r));j++)
+    for(let i=Math.max(258,Math.ceil(a-r));i<=Math.min(465,floor(a+r));i++){
+     const k=j*w+i;if(growing[k])candidates.add(k)
+    }
+  }
+  for(const k of candidates){
+   const x=k%w*step-200,z=floor(k/w)*step-200,a=coverage(x,z)
+   if(!(a>.025)||!sampleSouthBeachGrowth(x,z))continue
+   const ink=Math.min(.53,a*.50),v=k*4
+   const r=Math.round(data[v]*(1-ink)+28*ink),g=Math.round(data[v+1]*(1-ink)+92*ink),b=Math.round(data[v+2]*(1-ink)+57*ink)
+   if(r===data[v]&&g===data[v+1]&&b===data[v+2])continue
+   data[v]=r;data[v+1]=g;data[v+2]=b;changed++
+  }
+  if(changed)landAtlas.needsUpdate=true
+  return changed
+ }})
 }

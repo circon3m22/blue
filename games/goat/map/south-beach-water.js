@@ -1,3 +1,4 @@
+import {SOUTH_GROWTH_RENDER_LAYER} from './south-beach-growth.js'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {waterDetail,waterGLSL} from '../water-detail.js'
@@ -169,6 +170,9 @@ export function surf(scene,bedAt){
  // GOAT top camera unprojects the opposite corner of the parallel frustum.
  function parallelReflection(renderer,world,camera,target){
   mirrorCam.copy(camera)
+  // The cheap canopy is already in terrain color; do not repeat exterior
+  // grass/forest geometry in this second world render.
+  mirrorCam.layers.disable(SOUTH_GROWTH_RENDER_LAYER)
   mirrorCam.position.y=-camera.position.y
   camera.getWorldDirection(eye);eye.y*=-1
   mirrorCam.up.setFromMatrixColumn(camera.matrixWorld,1)
