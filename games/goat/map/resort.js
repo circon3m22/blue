@@ -5,6 +5,7 @@ import {crab} from '../crabs.js'
 import {shore} from './shore.js'
 import {ground,seabed} from './terrain.js'
 import {southBeachArt} from './south-beach-art.js'
+import {southBeachStones} from './south-beach-stones.js'
 import {createSouthBeachPropPhysics} from './south-beach-prop-physics.js'
 import {drawSourcePalm,drawSourceShrub,drawSourceDetail,sourceVegetation} from './south-beach-vegetation.js'
 import {beachMeshBounds,beachVisibility,indexExactBeachMesh} from './south-beach-lod.js'
@@ -213,6 +214,9 @@ function house(x,z,angle,col){
   reserved.push([x,z])
  }
  const art=southBeachArt({scene,world,template,place,group,blob,box,mesh,rod,obstacles,sites,reserved,trees,plants,tuft,shell,boulder,homes,height,bed:seabed})
+ const geology=southBeachStones({world,template,place,mesh,height,bed:seabed,sites,reserved,obstacles})
+ for(const [id,limits] of geology.detailLimits)art.detailLimits.set(id,limits)
+ for(const id of geology.windDetails){art.windDetails.add(id);art.plantKinds.set(id,'grass')}
  // Far silhouettes share the very same transforms as the close models.
  const crowns=trees.map((_,i)=>template(()=>{
   const h=4.7+i*.62
@@ -245,8 +249,9 @@ function house(x,z,angle,col){
   }
   const palm=id<3,soft=id>=3&&id<6?'shrub':art.windDetails.has(id)||id===tuft?(art.plantKinds?.get(id)||'grass'):null
   if(soft)for(const matrix of items)bushes.add(matrix,{kind:soft})
-  const wind=palm||Boolean(soft),dynamic=Boolean(soft)||sets.some(v=>v.parasolId===id||v.chairId===id)
-  const m=build(id,wind?breeze:mat),far=id<6?build(palm?crowns[id]:scrub,mat):null
+  const tropical=art.treeLods?.get(id)
+  const wind=palm||Boolean(soft)||tropical!==undefined,dynamic=Boolean(soft)||sets.some(v=>v.parasolId===id||v.chairId===id)
+  const m=build(id,wind?breeze:mat),far=tropical!==undefined?build(tropical,mat):id<6?build(palm?crowns[id]:scrub,mat):null
   const [limit,horizon]=art.detailLimits.get(id)??[palm?42:id<6?19:id===shell?27:id===tuft?34:104,palm?355:93]
   if(!fullTypes.has(id))fullTypes.set(id,{m,total:0,groups:null})
   const type=fullTypes.get(id);type.total+=items.length

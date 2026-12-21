@@ -3,6 +3,7 @@ import {wildlife} from '../wildlife.js'
 import {across,shore} from './shore.js'
 import {beachRabbits} from './south-beach-life.js'
 import {drawSourceDetail} from './south-beach-vegetation.js'
+import {drawSecondLineTree,secondLineTreeKinds} from './south-beach-backtrees.js'
 
 const {sin,cos,hypot,min,max,PI,floor}=Math
 const TAU=2*PI
@@ -272,6 +273,93 @@ export function southBeachArt({scene,world,template,place,group,blob,box,mesh,ro
     ||obstacles.some(([a,b,r])=>hypot(a-x,b-z)<r+.13+pad))continue
   place(id,x,z,size,spin)
  }
+ // The second line sits behind the open sand. Bridge gaps between the
+ // established groves with uneven, two-depth meadows of the native rosette.
+ // Do this last with its own seed: beach entry, props and old plantings stay put.
+ const vergeRng=randomStream(522601)
+ // The collection glade stays readable at player height, including the two
+ // east-side suns near the path and the deep approach to the red cottage.
+ const glade=[[1077.35,-23.75],[1083.41,-28.47],[1084.5,-29.9],[1079,-31.74]]
+ const gladeClear=(x,z,r)=>glade.every(([a,s])=>hypot(a-x,shoreZ(a,s)-z)>r)
+ const dry=(x,s,r)=>s>=-41.8&&s<=-24.8&&isClear(x,s,r)&&height(x,shoreZ(x,s))>.78
+ const coves=[
+  // Tall leaves gather in the lee of each grove; lower spears show in
+  // the foreground before the trees, rather than underneath shrub meshes.
+  [1067.9,-27.5,4.2,2.1,16],[1072.55,-31.5,3.55,3.8,24],
+  [1069.4,-37.4,6.2,3.55,25],[1074.85,-36.6,1.8,3.0,12],
+  [1088.3,-26.65,3.2,2.0,18],[1087.3,-33.5,2.7,3.25,18],
+  [1090.9,-36.3,4.4,4.05,23],[1100.1,-34.25,4.7,3.75,16]
+ ]
+ const newPalms=[
+  [1064.15,-29.0,2,.97],[1066.8,-39.62,0,1.09],[1072.9,-35.4,1,1.02],
+  [1074.45,-39.28,2,.94],[1086.55,-36.56,0,.96],[1088.45,-40.64,1,.97],
+  [1094.5,-33.56,2,1.05],[1099.77,-37.1,0,1.01]
+ ]
+ for(let j=1;j<33;j++){
+  const [a]=banks[j-1],[b]=banks[j],gap=b-a
+  if(gap<15||a>1048&&a<1110)continue
+  const x=a+gap*(.38+.24*vergeRng()),s=-28.6-5.3*vergeRng()
+  coves.push([x,s,3.8+1.9*vergeRng(),2.3+vergeRng(),12+j%4])
+  if(j%4!==2)coves.push([x+2.7*(j%2?1:-1),s-5.3,2.9+1.9*vergeRng(),2.6,7+j%5])
+  newPalms.push([x+2.4*(j%2?-1:1),s-5.1,j%3,.88+.31*vergeRng()])
+  if(j%3!==1)newPalms.push([x-3.1*(j%2?-1:1),s-8,(j+1)%3,.83+.27*vergeRng()])
+ }
+ for(const [x,s,i,size] of newPalms){
+  const z=shoreZ(x,s),r=.44*size
+  if(!dry(x,s,1.35)||!gladeClear(x,z,3.5*size)
+    ||obstacles.some(([a,b,r0])=>hypot(a-x,b-z)<r0+r+.78)
+    ||planted.some(([a,b])=>hypot(a-x,b-z)<3.4))continue
+  place(trees[i],x,z,size,vergeRng()*TAU)
+  obstacles.push([x,z,r,(5.7+i*.62)*size]);planted.push([x,z])
+ }
+ const verge=[]
+ for(const [cx,cs,rx,rs,n] of coves){
+  const turn=vergeRng()*TAU
+  for(let j=0;j<n;j++){
+   const a=turn+j*2.39996+(vergeRng()-.5)*.37,d=Math.sqrt((j+.45)/n)
+   const x=cx+rx*d*cos(a),s=cs+rs*d*sin(a)+(x-cx)*.19
+   const z=shoreZ(x,s),grass=j%11!==5&&j%11!==9
+   const size=grass?.68+.44*(1-d)+.43*vergeRng():.68+.37*vergeRng()
+   if(!dry(x,s,.52*size)||!gladeClear(x,z,1.48+.38*size)
+     ||obstacles.some(([a,b,r])=>hypot(a-x,b-z)<r+.4*size)
+     ||understory.some(([a,b,r])=>hypot(a-x,b-z)<r+.31*size)
+     ||sourcePlaces.some(([a,b])=>hypot(a-x,b-z)<.45+.13*size)
+     ||verge.some(([a,b,r])=>hypot(a-x,b-z)<r+.27*size))continue
+   verge.push([x,z,.34*size])
+   place(grass?ids.grass:j%2?ids.flowers:ids.bloom,x,z,size,vergeRng()*TAU)
+  }
+ }
+ // The original palms still lead the view. Deeper, irregular groves
+ // add two different broadleaf silhouettes to the back of the same strip.
+ const treeLods=new Map()
+ const treesByKind=secondLineTreeKinds.map(kind=>{
+  const id=template(()=>drawSecondLineTree(kind,{world,mesh}))
+  treeLods.set(id,template(()=>drawSecondLineTree(kind,{world,mesh},1)))
+  detailLimits.set(id,[48,285]);return id
+ })
+ const canopyRng=randomStream(771906)
+ const backwoods=[
+  [1061.7,-38.9,1,1.08],[1072.0,-36.85,0,1.03],[1071.65,-42.5,1,.91],
+  [1085.8,-42.9,1,1.03],[1087.36,-33.13,0,.92],[1100.18,-33.1,0,1.02],[1108.28,-43.1,1,1.01]
+ ]
+ for(let j=0;j<33;j++){
+  const [cx,cs]=banks[j]
+  if(cx>1048&&cx<1115)continue
+  const side=j%2?1:-1
+  const x=cx+side*(4.2+4.1*canopyRng()),s=-35.6-canopyRng()*6.6
+  backwoods.push([x,s,j%2,.88+.25*canopyRng()])
+  if(j%4!==1)backwoods.push([x-side*(5.2+5.0*canopyRng()),s+(cs<-32?3.7:-4.7),(j+1)%2,.86+.22*canopyRng()])
+ }
+ const broadleaf=[]
+ for(const [x,s,kind,size] of backwoods){
+  const z=shoreZ(x,s),r=(kind===0?.45:.49)*size
+  if(s< -44||s> -33||!isClear(x,s,1.35)||height(x,z)<.97||!gladeClear(x,z,3.8*size)
+    ||obstacles.some(([a,b,r0])=>hypot(a-x,b-z)<r0+r+.9)
+    ||planted.some(([a,b])=>hypot(a-x,b-z)<3.15)
+    ||broadleaf.some(([a,b])=>hypot(a-x,b-z)<4.35))continue
+  place(treesByKind[kind],x,z,size,canopyRng()*TAU)
+  obstacles.push([x,z,r,(kind===0?6.31:4.17)*size]);broadleaf.push([x,z])
+ }
  // A dry pocket around the beach entry. Start left/right of the path, with
  // dispersed burrows. Native rabbits are rendered with the map's own floor
  // and bounded hop routing; the source island and its wildlife are untouched.
@@ -306,7 +394,7 @@ export function southBeachArt({scene,world,template,place,group,blob,box,mesh,ro
   if(!life.visible)return
   fauna.tick(dt,t,localPlayer.set(p.x-habitatX,p.y,p.z-habitatZ))
  }
- return {update,detailLimits,windDetails,sourceDetailIds,plantKinds:new Map(Object.entries(ids).map(([k,id])=>[id,k==='flowers'?'flower':'grass'])),
+ return {update,detailLimits,windDetails,sourceDetailIds,treeLods,plantKinds:new Map(Object.entries(ids).map(([k,id])=>[id,k==='flowers'?'flower':'grass'])),
   fauna:{rabbits:rabbits.rabbits,tick(){/* drawn once in update() */},
    reset(){rabbits.reset();fauna.reset();for(const a of fauna.rabbits)a.hp=0},
    frighten(p,radius){rabbits.frighten(p,radius);fauna.frighten(localPlayer.set(p.x-habitatX,p.y,p.z-habitatZ),radius)}
