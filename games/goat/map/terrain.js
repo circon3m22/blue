@@ -3,6 +3,7 @@ import {paving,townShader} from './village-surface.js'
 import {sandPaintUniforms,southSandGLSL} from './south-beach-sand.js'
 import {sculpt,across,southSurfGLSL} from './shore.js'
 import {southGrowthEdge,reservedSouthGrowth,meadowGrowth} from './south-beach-growth.js'
+import {terrainReachLevel} from './south-beach-reach.js'
 import {waterDetail,waterGLSL} from '../water-detail.js'
 import * as T from 'three'
 const {min,max,sin,cos,exp,sqrt,floor,hypot,abs}=Math
@@ -377,7 +378,9 @@ export function terrain(scene){
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setIndex(levels[3]);geo.computeBoundingBox();geo.computeBoundingSphere()
   const mesh=new T.Mesh(geo,mat)
-  near.add(mesh);tiles.push({geo,top})
+  const bounds=geo.boundingBox
+  const southern=bounds.max.x>820&&bounds.min.x<1680&&bounds.max.z>2290&&bounds.min.z<2890
+  near.add(mesh);tiles.push({geo,top,southern})
   if((i>=192&&i<=448&&j>=576&&j<=768)||(i>=512&&i<=576&&j>=384&&j<=448)){
    // LOD indices omit some vertices, so give the shadow receiver stable normals.
    const normals=new Float32Array(pts.length)
@@ -390,15 +393,15 @@ export function terrain(scene){
  }
  const ocean=new T.Mesh(new T.PlaneGeometry(30000,30000),new T.MeshBasicMaterial({color:0x0d3b5b}))
  ocean.rotation.x=-Math.PI/2;ocean.position.y=-8;scene.add(ocean)
- function update(pos){
+ function update(pos,southReach=0){
   far.visible=pos.y>2100
   near.visible=!far.visible
   if(far.visible)return
-  for(const {geo,top,shade} of tiles){
+  for(const {geo,top,shade,southern} of tiles){
    if(!top)continue
    const distance=geo.boundingBox.distanceToPoint(pos)
    if(shade)shade.visible=distance<80
-   const index=levels[distance<240?0:distance<640?1:distance<1550?2:3]
+   const index=levels[terrainReachLevel(distance,southern?southReach:0)]
    if(geo.index!==index)geo.setIndex(index)
   }
  }

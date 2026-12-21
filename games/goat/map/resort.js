@@ -1,3 +1,4 @@
+import { keepAuthoredCrownOriginal } from './south-beach-authored-canopy-policy.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {cottages} from '../cottages.js'
@@ -249,6 +250,19 @@ function house(x,z,angle,col){
   for(const {elements:a} of items)groundCoverBlocks.push([a[12],a[14],r*Math.hypot(a[0],a[2])])
  }
  const vegetationOccupancy=makeGrowthFootprints(groundCoverBlocks)
+ const crownKinds=new Map(trees.map((id,i)=>[id,i]))
+ let broad=3
+ for(const id of art.treeLods.keys())crownKinds.set(id,broad++)
+ // This getter is used by the build-time bake only; entering the live
+ // resort allocates no second set of transforms.
+ function crownLayout(){
+  const rows=[]
+  for(const {id,items} of bins.values())if(crownKinds.has(id)){
+   const kind=crownKinds.get(id)
+   for(const {elements:[a,,c,,,s,,,,,,,x,y,z]} of items)rows.push([kind,x,y,z,a,c,s].map(Math.fround))
+  }
+  return rows
+ }
  const poseFor=(matrix,t)=>furniture.pose(bushes.pose(matrix,t),t)
  const batches=[],visibility=beachVisibility(),fullTypes=new Map()
  let fullGroups=null,wasLocal=false
@@ -269,7 +283,7 @@ function house(x,z,angle,col){
   const [limit,horizon]=art.detailLimits.get(id)??[palm?42:id<6?19:id===shell?27:id===tuft?34:104,palm?355:93]
   if(!fullTypes.has(id))fullTypes.set(id,{m,total:0,groups:null})
   const type=fullTypes.get(id);type.total+=items.length
-  batches.push({m,far,items,limit,horizon,type,viewBounds:beachMeshBounds(m.geometry,items,{wind}),dynamic,previousFull:[],previousFar:[]})
+  batches.push({m,far,items,limit,horizon,type,crownKind:crownKinds.get(id),viewBounds:beachMeshBounds(m.geometry,items,{wind}),dynamic,previousFull:[],previousFar:[]})
  }
  const crabs=[]
  for(const x of [1077,1084,925,999,1050,1128,1170,1203,1250,1331,1390,1480,1550,1599]){
@@ -320,22 +334,23 @@ function house(x,z,angle,col){
   }
   wasLocal=true
  }
- function updateVisibility(pos,camera=null){
+ function updateVisibility(pos,camera=null,{externalCrowns=false}={}){
   const local=visibility.prepare(camera),t=timer.value
   if(local){localFrame(pos,t);return}
   if(wasLocal){for(const {mesh} of fullGroups)mesh.visible=false;wasLocal=false}
-  for(const {m,far,items,limit,horizon,dynamic,previousFull,previousFar} of batches){
+  for(const {m,far,items,limit,horizon,dynamic,previousFull,previousFar,crownKind} of batches){
    const b=m.boundingSphere,d=pos.distanceTo(b.center)-b.radius,cast=d<28
+   const handled=externalCrowns&&crownKind!==undefined
    let nearCount=0,farCount=0,movedFull=false,movedFar=false
-   if(d<(far?horizon:limit))for(let i=0;i<items.length;i++){
+   if(d<(far&&!handled?horizon:limit))for(let i=0;i<items.length;i++){
     const matrix=items[i],e=matrix.elements
     if(furniture.isBroken(matrix))continue
     const posed=dynamic?poseFor(matrix,t):matrix
     const r=(pos.x-e[12])**2+(pos.y-e[13])**2+(pos.z-e[14])**2
-    if(r<limit*limit){
+    if(handled?keepAuthoredCrownOriginal(pos,crownKind,Math.fround(e[12]),Math.fround(e[13]),Math.fround(e[14]),false):r<limit*limit){
      if(dynamic||previousFull[nearCount]!==i){previousFull[nearCount]=i;m.setMatrixAt(nearCount,posed);movedFull=true}
      nearCount++
-    }else if(far&&r<horizon*horizon){
+    }else if(far&&!handled&&r<horizon*horizon){
      if(dynamic||previousFar[farCount]!==i){previousFar[farCount]=i;far.setMatrixAt(farCount,posed);movedFar=true}
      farCount++
     }
@@ -352,7 +367,7 @@ function house(x,z,angle,col){
   timer.value=t;walker.value.copy(p);art.update(pos,dt,t,p)
   bushes.update(dt,t,p,motion?.v,motion?.rolling,motion?.active)
   const hit=bushes.lastImpulse;source.impact.value.set(hit.x,hit.z,Number.isFinite(hit.time)?hit.time:-1e6,hit.power)
-  updateVisibility(pos,local?camera:null)
+  updateVisibility(pos,local?camera:null,{externalCrowns:motion?.externalCrowns})
   for(const {x,z,meshes,door} of blocks){
    const visible=hypot(pos.x-x,pos.z-z,pos.y)<134
    for(const m of meshes)m.visible=visible
@@ -368,5 +383,5 @@ function house(x,z,angle,col){
   }
   return inside
  }
- return {obstacles,homes,update,updateVisibility,furniture,bushes,reefs,fauna:art.fauna,vegetationOccupancy}
+ return {obstacles,homes,update,updateVisibility,furniture,bushes,reefs,fauna:art.fauna,vegetationOccupancy,get crownPlacements(){return crownLayout()}}
 }

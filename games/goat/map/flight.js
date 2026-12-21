@@ -9,6 +9,8 @@ import {createFreeFlight,flightAngles,flightStick,flightWheelPixels,freeFlightBo
 import * as T from 'three'
 import {terrain,ground,seabed} from './terrain.js'
 import {createSouthBeachEcosystem} from './south-beach-ecosystem.js'
+import {flightReachSettings} from './south-beach-reach.js'
+import {createAuthoredCanopy} from './south-beach-authored-canopy.js'
 import {objects,sites} from './objects.js'
 const $=q=>document.querySelector(q),{min,max,abs,sin,cos,hypot,PI}=Math
 const canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
@@ -20,7 +22,8 @@ scene.add(hemi)
 const sun=new T.DirectionalLight(0xffefd7,2.1)
 sun.position.set(-5,7,3);scene.add(sun)
 const updateTerrain=terrain(scene);objects(scene)
-const ecosystem=createSouthBeachEcosystem(scene,updateTerrain)
+const ecosystem=createSouthBeachEcosystem(scene,updateTerrain),authoredCanopy=createAuthoredCanopy(scene)
+const flightDisplay={externalCrowns:true}
 const audio=createSouthBeachAudio(),listener={x:0,y:0,z:0,yaw:0,shoreZ:0,shoreSlope:0,across:0,inside:false}
 const beach=beachWalk(scene,sun,renderer,audio,{combat:true})
 const beachView=beachViews({ground,seabed}),lightBeach=beachLight(scene,hemi,sun)
@@ -133,8 +136,9 @@ function cycleBeachGraphics(){
  if(south.paused)paintBeach(beach.refreshView(beachView,beachTime))
 }
 function paintBeach(cam){
- lightBeach(true,cam.isOrthographicCamera,beachView.photo)
- updateTerrain(cam.position)
+ authoredCanopy.hide()
+ lightBeach(true,cam.isOrthographicCamera,beachView.photo,village)
+ updateTerrain(cam.position,village?0:1)
  ecosystem.update(cam,0,beachTime,{local:true,inside:beach.indoors,port:village,photo:beachView.photo,walker:beach.p,authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight})
  ;(renderBeach??=createSouthBeachRender(renderer))(scene,graphics,cam)
 }
@@ -407,11 +411,12 @@ function frame(now){
   const speed=speeds[mode]*(key('ShiftLeft')||key('ShiftRight')?4:1)
   ;({yaw,pitch}=freeFlight.step(pos,dt,{yaw,pitch,x,y,z,speed,ground,ceiling}))
  }
- if(!walk)beach.update(pos,beachTime,dt,false,yaw,pitch)
+ beach.update(pos,beachTime,dt,false,yaw,pitch,0,0,false,false,null,flightDisplay)
  updateAudio(dt)
  camera.rotation.set(pitch,-yaw,0,'YXZ')
- camera.near=max(.22,(pos.y-500)/30);camera.updateProjectionMatrix();camera.updateMatrixWorld()
- scene.fog.density=walk?.005:.00023/(1+pos.y*.0014)
+ const reach=flightReachSettings(pos.x,pos.y,pos.z,overview)
+ camera.near=max(.22,(pos.y-500)/30);camera.far=reach.far;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+ scene.fog.density=reach.fog
  $('#hud').textContent='↥ '+fmt(pos.y-ground(pos.x,pos.z))+'   ·   '+['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][T.MathUtils.euclideanModulo(Math.round(yaw*4/PI),8)]
  $("#aim").hidden=overview&&labels&&!marks.length
  if(labels&&!walk){
@@ -425,7 +430,12 @@ function frame(now){
  }
  ruler()
  const next=[walk,...pos,yaw,pitch,innerWidth,innerHeight,marks.length].join()
- if(walk||hypot(pos.x-2110,pos.z-1660)<265||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||previous!==next){updateTerrain(pos);ecosystem.update(camera,dt,beachTime,{authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight});renderer.render(scene,camera);previous=next}
+ if(hypot(pos.x-2110,pos.z-1660)<265||pos.z>2060&&pos.x>605&&pos.x<1920&&pos.y<650||previous!==next){
+  updateTerrain(pos,reach.southern)
+  ecosystem.update(camera,dt,beachTime,{authoredFootprints:beach.vegetationOccupancy,viewportHeight:innerHeight})
+  authoredCanopy.update(camera,{resortActive:beach.hasResort,atlas:reach.atlas,viewportHeight:innerHeight})
+  renderer.render(scene,camera);previous=next
+ }
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

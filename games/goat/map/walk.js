@@ -208,7 +208,7 @@ export function beachWalk(scene,sun,renderer,audio,{combat=false}={}){
   }
   spray(dt,speedNow,wet&&lift<.2,waterY,entered)
  }
- function update(pos,t,dt,walk,yaw,pitch,x,z,run,jump,view=null){
+ function update(pos,t,dt,walk,yaw,pitch,x,z,run,jump,view=null,display=null){
   const nearby=(walk&&village)||hypot(pos.x-2110,pos.z-1660)<1250
   if(nearby&&!port)port=harbour(scene)
   const close=walk&&!village||pos.x>605&&pos.x<1920&&pos.z>2060&&pos.y<650
@@ -259,7 +259,7 @@ export function beachWalk(scene,sun,renderer,audio,{combat=false}={}){
    sun.target.position.set(0,0,0);sun.position.set(-5,7,3)
   }
   coastClock.value=t;water.update(pos,t)
-  if(town)inside=town.update(pos,dt,t,p,yaw,Boolean(view)&&!village,walkCamera,{v,rolling:rollPose>0,active:walk&&!village&&!view?.photo})
+  if(town)inside=town.update(pos,dt,t,p,yaw,Boolean(view)&&!village,walkCamera,{v,rolling:rollPose>0,active:walk&&!village&&!view?.photo,externalCrowns:!walk&&display?.externalCrowns})
   if(!walk||village)fight?.setActive(false)
   return pitch
  }
@@ -274,7 +274,7 @@ export function beachWalk(scene,sun,renderer,audio,{combat=false}={}){
    for(const arm of arms){arm.scale.setScalar(1);arm.position.y=.21;arm.position.z=0}
   },
   get rolling(){return rollPose>0},get rollCooldown(){return rollRest>0},
-  get vegetationOccupancy(){return town?.vegetationOccupancy},
+  get vegetationOccupancy(){return town?.vegetationOccupancy},get hasResort(){return Boolean(town)},
   refreshView(view,t){
    const camera=view.frame(p,0,inside,village?[]:town?.obstacles,village?p.y:town?.homes.floor(p.x,p.z))
    camera.occlusionFloor=wet?(village?.05:water.surface(p.x,p.z,t,seabed(p.x,p.z))+.05):-1000

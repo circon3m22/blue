@@ -205,6 +205,13 @@ function proxy(kind,far){
  vertexMesh(world,geo,0xffffff)
  return stitched(world)
 }
+// The authored strand reuses the same opaque low crown silhouettes as the
+// rear woods, scaled only to match the older three palm template heights.
+export function makeAuthoredCrownGeometry(kind){
+ const g=proxy(kind<3?0:kind-2,true)
+ if(kind<3)g.scale(1,(4.7+kind*.62)/5.1,1)
+ return g
+}
 function exact(kind){
  const world=new T.Group()
  // The broadleaf originals already contain one complete coloured mesh.
@@ -228,7 +235,7 @@ export function makeSouthBeachForest({scene,sampleGrowth,height,occupancy=()=>fa
  let breeze=null,plan=null,anchors=[],prevLod=new Int8Array(),pools=[],totals=[],warmMask=0
  const geom=species.map((_,kind)=>[proxy(kind,true),proxy(kind,false),null])
  const white=new T.Color(),body=new T.Object3D(),clip=new T.Frustum(),pv=new T.Matrix4(),expanded=new T.Box3()
- const lastPos=new T.Vector3(Infinity,Infinity,Infinity),lastQuat=new T.Quaternion(),lastStats=[0,0,0]
+ const lastPos=new T.Vector3(Infinity,Infinity,Infinity),lastQuat=new T.Quaternion(),lastProjection=new T.Matrix4(),lastStats=[0,0,0]
  const hiId=new Int32Array(10),hiRange=new Float64Array(10)
  let lastTime=-Infinity,lastFlags=-1,lastScale=0,lastClock=0,preparePending=false
  function pool(kind,lod){
@@ -306,12 +313,12 @@ export function makeSouthBeachForest({scene,sampleGrowth,height,occupancy=()=>fa
   if(breeze)breeze.clock.value=t
   for(const row of pools)if(row[2])row[2].castShadow=local&&castShadows
   const flags=(local?1:0)|(overview?2:0)|(atlas?4:0),scale=camera.projectionMatrix.elements[5]*viewportHeight*.5
-  const changed=flags!==lastFlags||Math.abs(scale-lastScale)>.4
+  const changed=flags!==lastFlags||Math.abs(scale-lastScale)>.4||!lastProjection.equals(camera.projectionMatrix)
   const shift=lastPos.distanceToSquared(camera.position),turn=1-Math.abs(lastQuat.dot(camera.quaternion))
   if(!changed&&Number.isFinite(lastTime)&&t>=lastTime&&shift<(local?8:256)&&turn<.00052&&(t-lastTime<.087||shift<.018&&turn<.000015))return
-  lastPos.copy(camera.position);lastQuat.copy(camera.quaternion);lastTime=t;lastScale=scale;lastFlags=flags
+  lastPos.copy(camera.position);lastQuat.copy(camera.quaternion);lastTime=t;lastScale=scale;lastFlags=flags;lastProjection.copy(camera.projectionMatrix)
   camera.updateMatrixWorld()
-  pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);clip.setFromProjectionMatrix(pv)
+  pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);clip.setFromProjectionMatrix(pv,camera.coordinateSystem,camera.reversedDepth)
   const ep=camera.matrixWorldInverse.elements,proj=camera.projectionMatrix.elements
   const ortho=camera.isOrthographicCamera,pad=local?3.2:13.9,compact=viewportHeight<630,limit=compact?6:10
   let nHi=0

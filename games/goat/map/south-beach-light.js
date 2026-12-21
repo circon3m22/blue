@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {beachWalkFog} from './south-beach-reach.js'
 
 // The mini-island sunset rig. It is installed only while walking on the
 // southern beach; the island's flight lighting and sky stay untouched.
@@ -31,7 +32,7 @@ void main(){
 }`}))
  sky.frustumCulled=false;sky.renderOrder=-50;sky.visible=false;scene.add(sky)
  let current=false
- return (active,overhead,photo)=>{
+ return (active,overhead,photo,port=false)=>{
   if(current!==active){
    current=active;sky.visible=active
    hemi.color.setHex(active?0xbde9ff:0xfffcf4)
@@ -40,6 +41,6 @@ void main(){
    sun.color.setHex(active?0xffde9d:0xffefd7);sun.intensity=active?2.94:2.1
    scene.fog.color.setHex(active?0xffbda2:0xc9e7e9)
   }
-  if(active)scene.fog.density=overhead?.0045:photo?.0031:.0068
+  if(active)scene.fog.density=beachWalkFog(overhead,photo,port)
  }
 }
