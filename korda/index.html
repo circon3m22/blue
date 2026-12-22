@@ -5331,10 +5331,12 @@ const rs=64,Se=769,Hs=897,Ue=4/3,cn=new Float32Array(Se*Hs),xOrigin=mapX(-200),z
   function duneBed(k,u,v,base){
     const mix=((1-u)*((1-v)*duneWeights[k]+v*duneWeights[k+Se])+u*((1-v)*duneWeights[k+1]+v*duneWeights[k+Se+1]))/255;
     if(!mix)return base;
-    return base+mix*(cubicSand(duneRow(k-Se,u),duneRow(k,u),duneRow(k+Se,u),duneRow(k+Se*2,u),v)-base);
+    return base+mix*je((base-.96)/1.52)*(cubicSand(duneRow(k-Se,u),duneRow(k,u),duneRow(k+Se,u),duneRow(k+Se*2,u),v)-base);
   }
   function refineSand(p,d,m,v){
-    if(p+rs<374||p>576||d+rs<451||d>615)return null;
+    let active=false;
+    for(let j=d;j<=d+rs&&!active;j++)for(let i=p;i<=p+rs;i++)if(duneWeights[i+Se*j]){active=true;break}
+    if(!active)return null;
     const stride=rs+1,n=3,cache=new Map(),idx=[],size=n*rs+1;
     let changed=false;
     function id(i,j){
@@ -6173,7 +6175,7 @@ function kl(x,z){
           const edge=stream?abs(x-stream.x)-stream.w:100;
           const lx=x-mapX(1198),lz=z-mapZ(115),lr=hypot(lx,lz);
           if(lr<22){
-            const path=min(abs(lr-5.8),abs(lr-15.15),lz>0?abs(lx):99,lz>0&&lz<8?abs(lx+10):99,lx<0&&lx> -10?abs(lz-8):99);
+            const path=min(abs(lr-5.8),abs(lr-13.35-1.43*sin(lx*.29)-.93*cos(lz*.44)),lz>0?abs(lx):99,lz>0&&lz<8?abs(lx+10):99,lx<0&&lx> -10?abs(lz-8):99);
             const gravel=je((1.76-path+.41*Ed(33,x,z))/1.18),blend=je((22-lr)/4);
             for(let c=0;c<3;c++)pixels[p+c]=gy(pixels[p+c],gy([91,131,69][c],[194,164,119][c],gravel)*(.79+.29*Ed(72,x*.6,z*.6)),blend);
             continue;
@@ -6346,6 +6348,15 @@ function kl(x,z){
     const cells=new Map(),fixed=[],sizes=[10,10,9,8,7,3,7,7,3,2,3,1,1,1,1];
     function put(x,z,k,s,rot){
       if(Ridge.nests.some(([a,b])=>Math.abs(x-a)<11&&z>b-3&&z<b+16))return;
+      if(z<1980&&k<=10){
+        const steep=Math.hypot(Mn(x+1.8,z)-Mn(x-1.8,z),Mn(x,z+1.8)-Mn(x,z-1.8))/3.6;
+        if(steep>(k<8?.88:1.04))return;
+        if(k<8&&Mn(x,z)<43){
+          const drop=Mn(x,z)-min(Mn(x+3,z),Mn(x-3,z),Mn(x,z+3),Mn(x,z-3));
+          if(drop>1.8){k=5;s*=.81}
+          else if(k===3||k===4)k=1;
+        }
+      }
       const y=Mn(x,z),cx=Math.floor(x/24),cz=Math.floor(z/24),id=cx+cz*128;
       if(!cells.has(id))cells.set(id,{x:cx*24+12,z:cz*24+12,rows:[]});
       const p={x,y,z,k,s,rot,height:s*sizes[k],collar:s*(k<8?.2:.98)};
@@ -6880,7 +6891,7 @@ function kl(x,z){
   function sandMotion(){
     let sink=0,wet=0;
     function move(p,v,s,dt,jump,air,rolling){
-      const m=Amber.mask(p.x,p.z);
+      const m=Amber.mask(p.x,p.z)*(1-.78*Amber.field(p.x,p.z));
       if(!m||s.wet){sink=wet=0;return}
       wet=sinkField(p.x,p.z);
       if(air){sink=Math.max(0,sink-3*dt);return}
@@ -6921,7 +6932,16 @@ function kl(x,z){
       const u=x-X,v=z-Z0;
       if(abs(u)>123||abs(v)>92||sc(x,z))return 0;
       const d=hypot((u+.21*v)/105,(v-.12*u)/78);
-      return je((1.06-d+.17*(Ed(884,x*.044,z*.044)-.5))/.23);
+      return je((1.11-d+.17*(Ed(884,x*.044,z*.044)-.5))/.39)
+        *je((123-abs(u))/12)*je((92-abs(v))/11);
+    }
+    function field(x,z){
+      const u=x-X,v=z-Z0;
+      const wind=.968*u+.25*v,cross=.968*v-.25*u;
+      const hollow=max(1-hypot((wind-18)/20,(cross-8)/9),1-hypot((wind+27)/30,(cross+15)/12),
+          1-hypot((wind+36)/26,(cross-28)/15),1-hypot((wind-52)/33,(cross+32)/14));
+      const dry=.38*Ed(813,x*.053,z*.067)+.19*Ed(224,x*.17,z*.184)-.28;
+      return je((max(hollow,.74-mask(x,z)*.93)+dry+.09)/.64)*(1-sinkField(x,z));
     }
     function sculpt(surface){
       const rand=tm(1926),crests=[];
@@ -6942,12 +6962,14 @@ function kl(x,z){
             // Crescent horns trail east; the slip face is steeper than the stoss side.
             const d=(wind-a-13*s*w*w-1.6*sin(w*4+p))/s;
             const face=d<0?je((d+26)/26):je(1-d/12.1);
-            const ridge=face*(1-w*w)**1.37*s*5.45;
+            const ridge=face*(1-w*w)**1.37*s*3.49;
             const blend=max(.64-abs(ridge-dune),0);
             if(ridge>0)dune=max(dune,ridge)+blend*blend*.39*je(min(ridge,dune)/.47);
           }
-          const hummock=1.28*(Ed(718,x*.061,z*.066)-.5)+.31*sin(.14*v+.2*u);
-          cn[k]+=m*(dune+.72*sin(.26*wind+.9*sin(.12*cross))+.47*sin(.095*v)-1.14+hummock);
+          const hummock=.67*(Ed(718,x*.061,z*.066)-.5)+.17*sin(.14*v+.2*u);
+          const cover=field(x,z);
+          surface[k*4+2]=Math.round(255*cover);
+          cn[k]+=m*((1-.54*cover)*dune+.36*sin(.23*wind+.9*sin(.12*cross))+.28*sin(.095*v)-.73+hummock);
         }
       }
       for(const [a,b,r,s] of basins){
@@ -6961,7 +6983,7 @@ function kl(x,z){
         }
       }
     }
-    let blocks=()=>{};const lizards=[];
+    let blocks=()=>{};const lizards=[],distant=[];
     function create(scene){
       const rand=tm(2603),obj=new Ve(),fr=new En(),vp=new $t(),ball=new rn(),rows=[],solid=[],pools=[],life=[];
       const labels=["Зонтичная акация","Тамариск","Колючка","Ковыль","Песчаник","Агава","Перекати-поле","Агама","Хвост агамы","Песчаный шлейф"];
@@ -7081,7 +7103,7 @@ function kl(x,z){
           }
         },labels[k]);
         const mat=art.material.clone();
-        if(k===9){mat.transparent=true;mat.depthWrite=false;mat.opacity=.54;mat.forceSinglePass=true}
+        if(k===9){mat.transparent=true;mat.depthWrite=false;mat.opacity=.28;mat.forceSinglePass=true}
         if(k<4||k===5)mat.onBeforeCompile=s=>{
           s.uniforms.air=d0;
           s.vertexShader='uniform float air;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -7089,6 +7111,7 @@ function kl(x,z){
             transformed.x+=.048*gust*max(position.y,0.);`);
         };
         const m=new Le(art.geometry,mat,k<6?rows.filter(v=>v.k===k).length:life.length);
+        m.count=0;
         m.name=labels[k];m.frustumCulled=false;m.castShadow=k<=1||k===4||k===7;m.receiveShadow=k<9;
         scene.add(m);return m;
       }
@@ -7096,25 +7119,38 @@ function kl(x,z){
         const x=X+rand()*224-112,z=Z0+rand()*172-86;
         if(mask(x,z)<rand()||hypot(x-X,z-Z0)<2.6)continue;
         const y=Mn(x,z),p=rand(),s=.49+rand()*.77;
-        const k=p<.026?0:p<.05?1:p<.22?2:p<.77?3:p<.85?4:5;
+        const k=p<.024?0:p<.049?1:p<.143?2:p<.81?3:p<.87?4:5;
         if(k<2&&solid.some(t=>hypot(t.x-x,t.z-z)<6))continue;
-        if(k<4&&Ed(125,x*.096,z*.096)<.32)continue;
+        if(k<4&&Ed(125,x*.096,z*.096)<.26&&field(x,z)<.24)continue;
         const r={x,z,k,s,y,angle:rand()*6.28,collar:(k===4?1.02:.24)*s};
         if(x>X-1&&x<X+8&&abs(z-Z0-.15*(x-X))<1.6)continue;
         if(sinkField(x,z)>.06)continue;
         rows.push(r);if(k<2||k===4&&s>.9)solid.push(r);
       }
+      // Tussocks gather in sheltered pockets, away from exposed slip faces.
+      const fields=tm(30145);
+      for(let j=0;j<19700;j++){
+        const x=X+240*fields()-120,z=Z0+180*fields()-90;
+        if(mask(x,z)<.025||sinkField(x,z)>.025||Mn(x,z)<1.9)continue;
+        const cover=field(x,z);
+        if(cover<.16||fields()>cover)continue;
+        rows.push({k:3,x,z,y:Mn(x,z),s:.34+fields()*.61,angle:fields()*1.41,cover});
+      }
+      distant.length=0;
+      for(const r of rows)if(r.k===3||r.k<2||r.k===5)distant.push(r);
       blocks=pC(solid);const search=pC(rows);
       for(let i=0;i<185;i++){
         const a=i*2.4,r=i===0?3:rand()**.5*78;
         const critter={id:"agama"+i,x:X+r*cos(a),z:Z0+r*sin(a)*.84,k:i%4===0?7:i%9===1?6:9,phase:rand()*6.28};
         life.push(critter);if(critter.k===7)lizards.push(critter);
       }
-      function draw(k,x,y,z,s,a,roll=0){
+      const tint=new Ht();
+      function draw(k,x,y,z,s,a,roll=0,cover=0){
         const m=pools[k]??=make(k);
         obj.position.set(x,y,z);obj.rotation.set(roll,a,0,"YXZ");obj.scale.setScalar(s);
         obj.updateMatrix();
         if(k===2||k===3||k===5)Brush.bend(obj.matrix,s*(k===3?.38:.73),k===3?.19:.85);
+        if(k===3)m.setColorAt(m.count,tint.setRGB(1.-cover*.49,1.+cover*.16,1.-cover*.23));
         m.setMatrixAt(m.count++,obj.matrix);m.visible=true;
       }
       return (cam,time,player)=>{
@@ -7125,7 +7161,7 @@ function kl(x,z){
           const {x,z,y,k,s,angle}=r;
           if(hypot(x-p.x,z-p.z)>[184,139,47,37,110,56][k])return;
           ball.center.set(x,y+s,z);ball.radius=4*s;
-          if(fr.intersectsSphere(ball)||Brush.near(x,z))draw(k,x,y,z,s,angle);
+          if(fr.intersectsSphere(ball)||Brush.near(x,z))draw(k,x,y,z,s,angle,0,r.cover);
         });
         for(const r of life){
           let {x,z,k,phase}=r;
@@ -7145,20 +7181,55 @@ function kl(x,z){
             const tilt=-Math.atan2(grade,.84);
             draw(k,x,y+.012,z,1.13,a,tilt);draw(8,x-.21*sin(a),y+.116-.25*grade,z-.21*cos(a),1.12,a+.47*sin(11*t),tilt);
           }else{
-            const f=((time*(k===6?2.7:5.7)+phase*11+1.17*sin(time*1.4+phase))%56)/56;
+            const f=((time*(k===6?1.57:3.26)+phase*11+1.17*sin(time*1.4+phase))%56)/56;
             x+=56*f-28;z+=.25*(56*f-28)+.45*sin(t);
             const s=mask(x,z)*je(min(f,1-f)*9);
             if(s<.08||hypot(p.x-x,p.z-z)>62)continue;
-            draw(k,x,Mn(x,z)+(k===6?.49*s+.17*abs(sin(t*4)):.09),z,s,k===6?1.326:-.245,k===6?f*112:0);
+            draw(k,x,Mn(x,z)+(k===6?.49*s+.17*abs(sin(t*4)):.09),z,s,k===6?1.326:-.245,k===6?f*79:0);
           }
         }
-        for(const m of pools)if(m?.visible)m.instanceMatrix.needsUpdate=true;
+        for(const m of pools)if(m?.visible){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
       };
     }
-    return {mask,sculpt,create,block:(...args)=>blocks(...args),targets(out,p){
+    return {mask,field,sculpt,create,silhouettes(add){
+      for(const r of distant){
+        const {x,y,z,k,s,cover}=r;
+        const h=k===0?3.6:k===1?2.45:k===3?.92:.82;
+        add(x,y,z,h*s,k<2?1:0,[184,139,47,37,110,56][k],k<2?0x75823c:k===5?0x527959:cover>.62?0x929439:0xc49149);
+      }
+    },block:(...args)=>blocks(...args),targets(out,p){
       for(const r of lizards)if(hypot(p.x-r.x,p.z-r.z)<36)wildlife.target(out,r.id,r.x,Mn(r.x,r.z)+.16,r.z,.32);
     }};
   })();
+  // Integrate layered mist along the view ray. Built-in fog still supplies
+  // the long distance fade and the individual marsh colour palettes.
+  const airVarying="\n#ifdef USE_FOG\nvarying vec3 airRay;\n#endif\n";
+  Fe.fog_pars_vertex+=airVarying;
+  Fe.fog_pars_fragment+=airVarying;
+  Fe.fog_vertex+=`
+    #ifdef USE_FOG
+      airRay=mvPosition.xyz*mat3(viewMatrix);
+    #endif
+  `;
+  Fe.fog_fragment+=`
+    #ifdef USE_FOG
+      float reach=length(airRay);
+      if(!isOrthographic && reach>12. && cameraPosition.y<420.){
+        float mass=0.;
+        for(int i=0;i<5;i++){
+          vec3 q=cameraPosition+airRay*(.1+.2*float(i));
+          float sheets=sin(.047*q.x+.023*q.z)+.68*sin(.11*q.z-.044*q.x);
+          float marine=1.-smoothstep(3.,27.,q.y-3.6*sheets);
+          float valley=1.-smoothstep(4.,30.,abs(q.y-37.-7.*sheets));
+          mass+=.000112+.00043*marine+.00014*valley;
+        }
+        float scatter=pow(max(0.,dot(airRay/reach,vec3(-.57,.48,.66))),5.);
+        float airWeight=(1.-exp(-mass*min(350.,reach-12.)))*(1.-smoothstep(185.,420.,cameraPosition.y));
+        vec3 mist=mix(vec3(.71,.804,.884),vec3(1.,.876,.676),.13+.84*scatter);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,mist,airWeight*(1.-fogFactor));
+      }
+    #endif
+  `;
   const Wilds=(()=>{
     const {sin,cos,hypot,floor,max,min,abs,PI}=Math,tau=2*PI;
     const camp=[mapX(1280),mapZ(1660)],fort=[mapX(2050),mapZ(790)],light=[mapX(1198),mapZ(115)],jaw=[mapX(2270),mapZ(2680)];
@@ -7184,6 +7255,123 @@ function kl(x,z){
       const north=distance(x,z,light),west=hypot((x-957)*.82,z-2679),east=hypot((x-1300)*.84,z-2667);
       return max(je((84-north)/49),je((87-west)/49),je((86-east)/48));
     }
+    // Distance from the zero contour in world metres. Keep estuaries, villages
+    // and the authored resort separate from the exposed coastline.
+    const strand=new Float32Array(Se*Hs),surf=[];
+    function shoreline(){
+      const src=cn.slice(),L=cn.length;
+      strand.fill(150);
+      for(let k=Se+1;k<L-Se-1;k++){
+        const land=src[k]>0;
+        for(const n of [k-1,k+1,k-Se,k+Se])if((src[n]>0)!==land)
+          strand[k]=min(strand[k],Ue*abs(src[k]/(src[k]-src[n])));
+      }
+      for(const s of [1,-1]){
+        for(let j=1;j<Hs-1;j++)for(let i=1;i<Se-1;i++){
+          const k=s===1?i+j*Se:L-1-i-j*Se,b=k-s*Se;
+          strand[k]=min(strand[k],min(strand[k-s],strand[b])+Ue,min(strand[b-1],strand[b+1])+1.41421*Ue);
+        }
+      }
+      function blur(a,r){
+        const q=new Float32Array(L),b=new Float32Array(L),span=2*r+1;
+        for(let j=0;j<Hs;j++){
+          let sum=0;
+          for(let i=0,k=j*Se;i<Se;i++,k++){
+            sum+=a[k]-(i>=span?a[k-span]:0);
+            if(i>=2*r)q[k-r]=sum/span;
+          }
+        }
+        for(let i=0;i<Se;i++){
+          let sum=0;
+          for(let j=0,k=i;j<Hs;j++,k+=Se){
+            sum+=q[k]-(j>=span?q[k-span*Se]:0);
+            if(j>=2*r)b[k-r*Se]=sum/span;
+          }
+        }
+        return b;
+      }
+      const local=blur(src,2),broad=blur(blur(src,6),5);
+      for(let j=12;j<Hs-12;j++)for(let i=12;i<Se-12;i++){
+        const k=i+j*Se,x=xOrigin+i*Ue,z=zOrigin+j*Ue,n=distance(x,z,light),y=src[k];
+        const d=strand[k]*(y>0?1:-1),north=je((2030-z)/175);
+        if((d< -18||d>42)&&n>80||p0(x,z)||sc(x,z)||Cove.nearby(x,z)||Amber.mask(x,z)>.01)continue;
+        const protect=je((distance(x,z,fort)-39)/13)*je((distance(x,z,jaw)-9)/14);
+        const strength=max(je((42-d)/21)*je((18+d)/10),je((80-n)/26))*protect;
+        if(!strength)continue;
+        const fold=Ed(134,x*.044,z*.049)-.5,vein=Ed(346,x*.17,z*.184)-.5;
+        const fault=sin(.52*x+.22*z+fold*4+vein),cut=1-abs(fault);
+        const rocky=max(north,je((broad[k]-1.4)/6),cliff(x,z)*.89);
+        const t=d+(fold*8+vein*1.74+1.26*fault)*(.54+.56*rocky);
+        // Recessed tidal platform, wave-cut step and the weathered shoulder.
+        const platform=.14*t-.16+.34*vein;
+        const face=je((t-2.6+1.8*fold)/(11+4*fold));
+        const mass=.31*local[k]+.69*broad[k];
+        const terrace=je((t+.6)/4.3)*(.98+.64*fault)+je((t-8)/9)*1.6;
+        const wall=platform+terrace+face*max(0,mass-platform-2.3);
+        const beach=platform+je((t-.8)/13)*(local[k]-platform);
+        let h=gy(beach,wall,rocky);
+        h=gy(h,.4*y+.6*local[k],je((d-12)/17));
+        // Wide shelves are separated by steep risers. Their widths and
+        // setbacks vary independently so a bay has coves and spurs.
+        const exposed=north*je((n-37)/26)*je((d+18)/8)*je((38-d)/13);
+        if(exposed>0){
+          const swell=Ed(561,x*.026,z*.026),notch=Ed(225,x*.082,z*.082);
+          const joint=abs(sin(.17*x-.078*z+fold*2.7+vein*.71));
+          const run=d+14*swell+8*fold+5*(notch-.5)-2+1.6*vein;
+          const scar=je((.32-joint)/.32);
+          const lower=je((run-1.6-2*joint)/6.7);
+          const upper=je((run-12.4-5*fold+notch*3)/8.6);
+          const lip=je((run-21-3*notch)/10.7);
+          const depth=.26*min(0,run)+.31*vein;
+          const first=1.14+je(run/2.1)*1.76+lower*(6+9*swell+4*notch);
+          const shoulder=first+upper*(9.6+10.2*notch+3.4*joint);
+          const rock=depth+gy(shoulder,max(shoulder,mass),lip)-1.77+vein*1.57
+            -scar*je(run/6)*(2+notch*3.1)+.87*sin(run*.52+fold);
+          h=gy(h,rock,exposed);
+        }
+        if(n<78){
+          const u=x-light[0],v=z-light[1];
+          // Intersecting headlands and tilted beds, cut by a cove on the east.
+          const radius=25+7*je((v+26)/25)+.32*max(0,v-5);
+          const spine=radius-hypot(u+.31*v+3*sin(.11*v),min(0,v+14)*.94);
+          const spur=12-hypot((u+21+.51*v)*.89,(v+5)*.49);
+          const inlet=je((v+6)/18)*je((29-v)/12)*je((u-6)/12);
+          const edge=max(spine,spur)-inlet*7+6*fold+2.25*vein+fault*1.04;
+          const bench=.34*edge-.3+vein+.17*fault;
+          const head=bench+je((edge+.4)/4)*(3.1+fault)+je((edge-3.3+1.6*fault)/9)*(10.4+3.1*fold)
+            +je((edge-11.4)/6)*(8.3+1.9*vein)-je((edge-14)/9)*3.4;
+          const apron=26+2.3*fold+vein+.42*sin(u*.32+v*.17);
+          const ridge=gy(head,apron,je((edge-12)/9));
+          h=gy(h,ridge,je((76-n)/28)*je((u+49)/19)*je((43-v)/22));
+          const path=abs(u+2.3*sin(.22*v));
+          if(v>8&&v<47)h=gy(h,26+.54*max(0,v-14),je((5.5-path)/4)*je((47-v)/19));
+          const base=max(je((12-n)/5),je((8-hypot(u+10,v+4))/3),je((4-abs(u))/2)*je((16-abs(v-3))/5));
+          h=gy(h,26,base);
+        }
+        const detail=rocky*je((h+.2)/3)*je((n-15)/7);
+        const bed=h+.23*x-.12*z+2.9*fold;
+        h+=detail*(.29*sin(.89*bed+3*vein)+.12*sin(2.84*bed)+vein*1.31-1.29*cut**3);
+        cn[k]=gy(y,h,strength);
+        if(cn[k]>-.5&&cn[k]<78)duneWeights[k]=max(duneWeights[k],floor(255*strength));
+      }
+      // Recompute distance over the final bed for breakers and spray.
+      strand.fill(80);
+      for(let k=Se+1;k<L-Se-1;k++){
+        if(cn[k]>=0){strand[k]=0;continue}
+        for(const step of [1,-1,Se,-Se]){
+          if(cn[k+step]<=0)continue;
+          const f=cn[k]/(cn[k]-cn[k+step]);
+          strand[k]=min(strand[k],f*Ue);
+          const x=xOrigin+(k%Se+(abs(step)===1?step*f:0))*Ue,z=zOrigin+(floor(k/Se)+(abs(step)===Se?step*f/Se:0))*Ue;
+          if(cn[k+step]-cn[k]>.46&&!sc(x,z)&&!p0(x,z))
+            surf.push({x,z,dx:abs(step)===1?-step:0,dz:abs(step)===Se?-step/Se:0});
+        }
+      }
+      for(const s of [1,-1])for(let i=Se+1;i<L-Se-1;i++){
+        const k=s===1?i:L-1-i,b=k-s*Se;
+        strand[k]=min(strand[k],min(strand[k-s],strand[b])+Ue,min(strand[b-1],strand[b+1])+1.41421*Ue);
+      }
+    }
     function shape(){
       for(let j=2;j<Hs-2;j++)for(let i=2;i<Se-2;i++){
         const k=i+j*Se,x=xOrigin+i*Ue,z=zOrigin+j*Ue;
@@ -7191,18 +7379,8 @@ function kl(x,z){
         if(sc(x,z)||p0(x,z)||Cove.nearby(x,z)||Amber.mask(x,z)>.01)continue;
         const n=distance(x,z,light),strength=cliff(x,z);
         const rock=Ed(318,x*.065,z*.056),rib=Ed(79,x*.21,z*.17)-.5;
-        if(n<79){
-          const u=x-light[0],v=z-light[1],a=Math.atan2(v,u);
-          const edge=n-28-6*sin(3*a)-3.4*cos(5*a)-3*rock;
-          const bank=je((9-edge)/15);
-          const base=25+3.1*rock+rib*2.7+1.6*sin(.4*u+.18*v);
-          const cliffY=-5+bank*(base+5)+2.4*sin(11*bank+a)*bank;
-          const keep=je((20-n)/6);
-          const amount=je((67-n)/29)*je((u+35)/20)*je((38-v)/17);
-          y+=(cliffY-y)*amount*(1-keep);
-          y+=(26-y)*keep;
-          if(v>10&&v<42)y+=(26+(v-10)*.46-y)*je((4-abs(u+2*sin(v*.27)))/3)*je((42-v)/11);
-        }else if(strength&&y>-9){
+        if(n<79)continue;
+        if(strength&&y>-9){
           const mass=je((y+6)/11)*strength;
           y+=mass*(4.4+11*rock+3.7*rib+1.43*sin(x*.45+z*.27+y*.7));
         }else if(y>0&&z>2114&&z<2456&&hypot(x-1423,z-2263)>127){
@@ -7218,16 +7396,18 @@ function kl(x,z){
         }
         cn[k]=y;
       }
+      shoreline();
     }
     function add(x,z,k,s,a,y=Mn(x,z)){
       // Keep just the sight lines from the lookouts clear of tall silhouettes.
+      if(k<5&&(distance(x,z,light)<24||z<1970&&hypot(Mn(x+2,z)-Mn(x-2,z),Mn(x,z+2)-Mn(x,z-2))>3.1))return;
       if((k<5||k===7||k===8)&&(
         abs(x-mapX(1153))<4&&abs(z-mapZ(1510)-6)<5||
         abs(x-mapX(727))<4.7&&abs(z-mapZ(2880)+3)<9||
         abs(x-mapX(1700))<4.7&&abs(z-mapZ(2800)+3)<9||
         abs(x-mapX(2258))<4.5&&abs(z-mapZ(2721)-4)<7
       ))return;
-      const p={x,y,z,k,s,a,h:heights[k]*s,collar:(k<5?.31:k===9?.47:.79)*s};
+      const p={x,y,z,k,s,a,h:(k===16?.57:heights[k])*s,collar:(k<5?.31:k===9?.47:.79)*s};
       rows.push(p);
       const id=floor(x/22)+128*floor(z/22);
       if(!tiles.has(id))tiles.set(id,[]);
@@ -7250,14 +7430,14 @@ function kl(x,z){
         const patch=Ed(770,x*.041,z*.043),core=je((1.22-heart(x,z))/.56);
         const stone=y<1.6||steep>.76;
         if(stone){
-          if(rand()<(ridge?.49:.13)&&y<66&&!(z<2110&&y>7&&!ridge))
-            add(x,z,7+floor(rand()*2),(.33+rand()**2*1.52)*(1+ridge*.83),rand()*tau);
+          if(north>58&&rand()<(ridge?.116:.045)&&y<66&&!(z<2110&&y>7&&!ridge))
+            add(x,z,7+floor(rand()*2),(.17+rand()**2*.79)*(1+ridge*.44),rand()*tau);
           continue;
         }
         if(z<2110&&Ridge.zone(x,z,y)>.23||y>78||trail(x,z)<2.05)continue;
         const meadowZone=meadow(x,z)<1,small=rand();
         const lane=abs(x-millSite[0])<8&&z>millSite[1]-3&&z<millSite[1]+32;
-        const density=(.11+.28*core)*(.5+patch*1.23)*(meadowZone?.19:1);
+        const density=(.128+.285*core)*(.55+patch*1.21)*(meadowZone?.19:1);
         const size=.68+.69*rand();
         if(!lane&&small<density){
           const k=ridge||y<4?4:rand()<.31?1:patch<.29?3:rand()<.47?2:0;
@@ -7266,10 +7446,28 @@ function kl(x,z){
             const angle=rand()*tau,X=x+1.43*sin(angle),Z=z+1.43*cos(angle);
             if(trail(X,Z)>1.3)add(X,Z,l?6:5,.45+.73*rand(),angle);
           }
-        }else if(small<density+.28+core*.29||meadowZone){
+        }else if(small<density+.45+core*.22||meadowZone){
           const k=meadowZone?10:rand()<.06?9:rand()<.36?5:6;
           add(x,z,k,size,rand()*tau);
           if(meadowZone)for(let q=0;q<3;q++)add(x+rand()*2,z+rand()*2,10,.29+rand()*.61,rand()*tau);
+        }
+      }
+      // Colonise exposed ledges and the open spaces between the old planting
+      // grids with clumps rather than a uniform lawn. Keep paths passable.
+      const tufts=tm(4371);
+      for(let j=1704;j<2760;j+=4.42)for(let i=698;i<1638;i+=4.42){
+        const x=i+tufts()*4.39,z=j+tufts()*4.39,y=Mn(x,z);
+        if(y<.75||y>69||sc(x,z)||p0(x,z)||Cove.nearby(x,z)||Amber.mask(x,z)>.1||
+          distance(x,z,light)<15||distance(x,z,camp)<19||distance(x,z,fort)<36||
+          trail(x,z)<1.9||Cove.route(x,z)&&Cove.trace(x,z).d<6)continue;
+        const k=Ridge.index({x,z}),delta=hypot(cn[k+1]-cn[k-1],cn[k+Se]-cn[k-Se])*.375;
+        if(delta>1.3||surface[k*4+2]>65||Ridge.water(x,z)>0)continue;
+        const hardy=y<5||delta>.56||z<1920;
+        if(tufts()>(hardy?.75:.22+.51*Ed(87,x*.069,z*.069)))continue;
+        for(let l=0;l<(hardy?5:3);l++){
+          const a=tufts()*tau,r=tufts()**.76*1.52;
+          const X=x+r*sin(a),Z=z+r*cos(a),Y=Mn(X,Z);
+          if(Y>.61&&abs(Y-y)<.92)add(X,Z,16,(.49+tufts()*.78)*(hardy?.79:1),a,Y);
         }
       }
       search=pC(rocks);
@@ -7279,13 +7477,13 @@ function kl(x,z){
         const close=distance(x,z,light),crag=cliff(x,z);
         const dx=(cn[k+1]-cn[k-1])*.375,dz=(cn[k+Se]-cn[k-Se])*.375;
         const slope=hypot(dx,dz),shade=.82+.4*(dx*.85-dz*.53)/hypot(1,slope);
-        const green=je((1.32-heart(x,z))/.53);
+        const green=je((1.32-heart(x,z)+.2*(Ed(903,x*.044,z*.04)-.5))/.53);
         const campDist=distance(x,z,camp),keep=max(abs(x-fort[0]),abs(z-fort[1]));
         let color;
         if(close<16)continue;
         if(keep<31)color=[163,141,118];
         else if(campDist<21)color=[142,118,69];
-        else if(crag>.06)color=slope>.51?[113,106,108]:[111,137,65];
+        else if(crag>.06)color=[111,137,65].map((c,b)=>gy(c,[137,128,124][b],je((slope-.24)/.76)));
         else if(y<3)color=slope>.62?[131,119,107]:[228,200,141];
         else if(meadow(x,z)<1)color=[155,163,74];
         else if(green>0)color=[62,124,68];
@@ -7344,6 +7542,14 @@ function kl(x,z){
               if(k===3||k===0)bud(k===3?0xffb52c:0xdd6035,tip[0]+1.27*sin(b),tip[1]-.12,tip[2]+1.27*cos(b),.135,.145,.145);
             }
           }
+        }else if(k===16){
+          for(let j=0;j<20;j++){
+            const a=j*2.39,h=.18+.49*rnd(),r=.11+.41*rnd(),w=.021+.033*rnd();
+            const p=(t,b)=>[r*t*sin(a)+b*cos(a)+.21*t*t,h*t-.084*t*t-.052,r*t*cos(a)-b*sin(a)];
+            tri(j%2?0x486736:0x788330,p(.06,-w),p(.05,w),p(.65,w*.4));
+            tri(j%3?0xaaba52:0xd9b35b,p(.06,-w),p(.65,w*.4),p(1,0));
+            if(j%6===0)tri(0xf1d696,p(.87,0),p(1.05,w*.92),p(1.29,0));
+          }
         }else if(k===7||k===8){
           const palette=k===7?[0x423e4d,0x585562,0x776b6a,0x988577,0xaf9f8b]:[0x4d464a,0x79635b,0x956f5f,0xb99171,0xcead87];
           function point(i,j){
@@ -7379,10 +7585,11 @@ function kl(x,z){
             }
           }
         }
-      },["Дуб","Пихта","Берёза","Рябина","Прибрежная сосна","Шиповник","Папоротник","Базальт","Известняк","Валежник","Луговые цветы"][k]);
+      },k===16?"Береговой злак":["Дуб","Пихта","Берёза","Рябина","Прибрежная сосна","Шиповник","Папоротник","Базальт","Известняк","Валежник","Луговые цветы"][k]);
     }
     function create(scene,horizon){
       horizon.append(add=>{
+        Amber.silhouettes(add);
         for(const p of rows)if(p.k<5||p.k===5||p.k===10)add(p.x,p.y,p.z,p.h,p.k===1?2:p.k<5?1:0,p.k<5?171:46,colors[p.k]);
       });
       const obj=new Ve(),fr=new En(),vp=new $t(),sphere=new rn();
@@ -7421,7 +7628,7 @@ function kl(x,z){
           const m=pool.m;m.count=0;m.visible=true;
           for(const row of list){
             obj.rotation.y=row.a;obj.position.set(row.x,row.y,row.z);obj.scale.setScalar(row.s);obj.updateMatrix();
-            if(row.k===5||row.k===6||row.k===10)Brush.bend(obj.matrix,.67*row.s,row.k===5?.92:.31);
+            if(row.k===5||row.k===6||row.k===10||row.k===16)Brush.bend(obj.matrix,.67*row.s,row.k===5?.92:.31);
             m.setMatrixAt(m.count++,obj.matrix);
           }
           m.instanceMatrix.needsUpdate=true;
@@ -7430,13 +7637,67 @@ function kl(x,z){
     }
     function wave(x,z,t){
       const a=.43*x+.32*z+2.18*t+.29*sin(.12*z-t*.26);
-      return .235*sin(a)+.045*cos(2*a)+.106*sin(.74*z-.2*x+2.79*t)+.042*sin(1.13*x-.51*z-3.63*t);
+      const u=(x-xOrigin)/Ue,v=(z-zOrigin)/Ue,k=floor(u)+Se*floor(v);
+      const b=gy(gy(strand[k],strand[k+1],u%1),gy(strand[k+Se],strand[k+Se+1],u%1),v%1);
+      const crest=cos(1.67*t+.12*x+.083*z+1.4*sin(.091*x-.074*z)+b*.867);
+      return (Number.isFinite(b)?je((13-b)/11)*(.34*crest+.19*crest**4):0)+.235*sin(a)+.045*cos(2*a)+.106*sin(.74*z-.2*x+2.79*t)+.042*sin(1.13*x-.51*z-3.63*t);
+    }
+    function driftSprites(scene){
+      const rnd=tm(7289),pos=[],vel=[],seed=[];
+      function emit(x,y,z,a,b,c,k){
+        pos.push(x,y,z);vel.push(a,b,c);seed.push(k,rnd(),rnd());
+      }
+      for(const {x,z,dx,dz} of surf){
+        for(let i=0;i<11;i++)emit(x,.03,z,dx*(.34+1.6*rnd())+.72*(rnd()-.5),.72+3.1*rnd()**2,dz*(.34+1.6*rnd())+.72*(rnd()-.5),0);
+      }
+      for(const p of rows){
+        if(p.k>6||rnd()>.18)continue;
+        emit(p.x,p.y+.35+rnd()*min(4,p.h),p.z,rnd(),rnd(),rnd(),1);
+      }
+      const geo=new se();
+      geo.setAttribute("position",new Wt(pos,3));geo.setAttribute("motion",new Wt(vel,3));geo.setAttribute("life",new Wt(seed,3));
+      const mat=new en({transparent:true,depthWrite:false,uniforms:{clock:d0},
+        vertexShader:`
+          uniform float clock;
+          attribute vec3 motion,life;
+          varying vec4 tint;
+          void main(){
+            float d=distance(position,cameraPosition);
+            if(d>185.||life.x>.5&&d>37.){gl_Position=vec4(3.,3.,3.,1.);gl_PointSize=1.;return;}
+            vec3 p=position;
+            float size;
+            if(life.x<.5){
+              float t=fract((clock*1.67+.12*p.x+.083*p.z+1.4*sin(.091*p.x-.074*p.z))*.159155-.105*life.y);
+              float age=min(1.,t*3.12);
+              if(age>=1.){gl_Position=vec4(3.,3.,3.,1.);gl_PointSize=1.;return;}
+              p.xz+=motion.xz*(.19+age)+.27*sin(life.y*71.+age);
+              p.y+=4.*motion.y*age*(1.-age);
+              size=mix(.048,.41,life.z)*(.81+.59*age);
+              tint=vec4(.86,.975,1.,(.59-.49*life.z)*sin(3.14159*age)*(1.-smoothstep(100.,185.,d)));
+            }else{
+              float t=clock+life.y*83.;
+              p+=vec3(sin(t*.43),.5+.56*cos(t*.81),sin(t*.72))*(.45+motion);
+              size=.018+.044*life.z;
+              tint=vec4(1.,.865,.45,(.47+.37*sin(t*2.7))*(1.-smoothstep(12.,37.,d)));
+            }
+            gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+            gl_PointSize=clamp(size*projectionMatrix[1][1]*430./max(.1,gl_Position.w),1.,38.);
+          }`,
+        fragmentShader:`
+          varying vec4 tint;
+          void main(){
+            float r=length(gl_PointCoord-.5);
+            gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(.06,.5,r)));
+          }`});
+      const drops=new Ca(geo,mat);drops.renderOrder=10;drops.name="Морская пыль и пыльца";scene.add(drops);
     }
     function ocean(scene){
+      driftSprites(scene);
       const swimmer={value:new Z(0,-10,0)};
       const mat=new en({side:De,transparent:true,depthWrite:false,uniforms:{clock:d0,detail:{value:Ul()},swimmer},
         vertexShader:`
-        attribute vec2 level;
+        attribute vec3 level;
+        varying vec2 breaker;
         uniform float clock;
         varying vec3 sea;
         varying vec2 floorMask;
@@ -7444,13 +7705,19 @@ function kl(x,z){
           float x=position.x,z=position.z,t=clock;
           float a=.43*x+.32*z+2.18*t+.29*sin(.12*z-t*.26);
           float h=.235*sin(a)+.045*cos(2.*a)+.106*sin(.74*z-.2*x+2.79*t)+.042*sin(1.13*x-.51*z-3.63*t);
+          float b=level.z;
+          float shift=1.67*t+.12*x+.083*z+1.4*sin(.091*x-.074*z)+b*.867;
+          float crest=cos(shift);
+          h+=(1.-smoothstep(2.,13.,b))*(.34*crest+.19*pow(abs(crest),4.));
+          breaker=vec2(b,crest);
           sea=vec3(x,h,z);
-          floorMask=level;
+          floorMask=level.xy;
           gl_Position=projectionMatrix*viewMatrix*vec4(sea,1.);
         }`,
         fragmentShader:`
         varying vec2 floorMask;
         varying vec3 sea;
+        varying vec2 breaker;
         uniform vec3 swimmer;
         uniform sampler2D detail;
         uniform float clock;
@@ -7483,14 +7750,20 @@ function kl(x,z){
           tint=mix(tint,sky,fresnel);
           tint+=vec3(1.,.88,.59)*pow(max(0.,dot(R,normalize(vec3(-.57,.48,.68)))),142.)*1.52;
           float edge=depth+.23*(g.a-.5)+.086*ripple.x;
-          float white=1.-smoothstep(.014,.19,edge);
+          float white=.81*(1.-smoothstep(.014,.15,edge));
           white+=smoothstep(.34,.84,lace*.72+g.a*.48)*(1.-smoothstep(.08,.99,edge));
-          white+=smoothstep(.186,.39,sea.y)*smoothstep(.49,.85,d.a+.23*lace)*.68;
+          white+=smoothstep(.275,.63,sea.y)*smoothstep(.49,.85,d.a+.23*lace)*.68;
+          float rush=breaker.x+.53*ripple.x+.47*(g.a-.5);
+          float froth=smoothstep(.19,.81,breaker.y+.41*lace+.18*ripple.y);
+          float surge=1.-smoothstep(.17,1.58+1.4*froth,rush);
+          white+=surge*(.18+.28*froth+.29*lace)+froth*(1.-smoothstep(.7,8.,rush))*(.12+.48*lace);
+          white*=.64+.31*g.a+.13*d.a;
+          tint=mix(tint,vec3(.039,.55,.49),.25*surge);
           float ring=distance(uv,swimmer.xz)+.084*ripple.x;
           if(swimmer.y>0.)white+=exp(-12.*pow(abs(ring-.4-fract(t*1.28)*1.3),2.))*(1.-fract(t*1.28));
           white=clamp(white,0.,1.)*(1.-smoothstep(96.,365.,rangeToEye));
           tint=mix(tint,vec3(.882,.996,.973),white);
-          tint=mix(tint,vec3(.42,.675,.813),smoothstep(180.,1550.,distance(cameraPosition,sea)));
+          tint=mix(tint,vec3(.56,.794,.836),smoothstep(180.,1250.,distance(cameraPosition,sea)));
           gl_FragColor=vec4(tint,floorMask.y*mix(.47,1.,max(white,smoothstep(.02,2.4,depth))));
           #include <colorspace_fragment>
         }`});
@@ -7501,15 +7774,15 @@ function kl(x,z){
           const x=xOrigin+(i+u)*Ue,z=zOrigin+(j+v)*Ue,k=i+u+Se*(j+v),y=cn[k];
           const bay=je((x-997)/18)*je((1274-x)/19)*je((z-2410)/23)*(1-je((dn(x,z)-45)/40));
           const fade=sc(x,z)?0:1-bay;
-          pos.push(x,0,z);uv.push(y,fade);
+          pos.push(x,0,z);uv.push(y,fade,strand[k]);
           if(u&&v){
             const r=u+v*(rs+1);
-            if(min(cn[k],cn[k-1],cn[k-Se],cn[k-Se-1])<.51&&uv[r*2+1]+uv[(r-1)*2+1]+uv[(r-rs-1)*2+1]+uv[(r-rs-2)*2+1]>.01)
+            if(min(cn[k],cn[k-1],cn[k-Se],cn[k-Se-1])<1.12&&uv[r*3+1]+uv[(r-1)*3+1]+uv[(r-rs-1)*3+1]+uv[(r-rs-2)*3+1]>.01)
               index.push(r-rs-2,r-1,r-rs-1,r-rs-1,r-1,r);
           }
         }
         if(!index.length)continue;
-        const geo=new se();geo.setAttribute("position",new Wt(pos,3));geo.setAttribute("level",new Wt(uv,2));geo.setIndex(index);
+        const geo=new se();geo.setAttribute("position",new Wt(pos,3));geo.setAttribute("level",new Wt(uv,3));geo.setIndex(index);
         geo.computeBoundingSphere();geo.boundingSphere.radius+=1;
         const mesh=new re(geo,mat);mesh.layers.set(qs);mesh.renderOrder=8;mesh.name="Внешний прибой";scene.add(mesh);
       }
@@ -7522,12 +7795,12 @@ function kl(x,z){
           const x=xOrigin+Ue*[i,Se-1,Se-1-i,0][edge],z=zOrigin+Ue*[0,i,Hs-1,Hs-1-i][edge];
           for(let s of [1,1.04,1.23,1.9,4,12,24]){
             const k=xyz.length/3;
-            xyz.push(cx+(x-cx)*s,0,cz+(z-cz)*s);levels.push(-8,1);
+            xyz.push(cx+(x-cx)*s,0,cz+(z-cz)*s);levels.push(-8,1,80);
             if(i&&s>1)faces.push(k-8,k-7,k,k-8,k,k-1);
           }
         }
       }
-      far.setAttribute("position",new Wt(xyz,3));far.setAttribute("level",new Wt(levels,2));far.setIndex(faces);
+      far.setAttribute("position",new Wt(xyz,3));far.setAttribute("level",new Wt(levels,3));far.setIndex(faces);
       const offshore=new re(far,mat);offshore.layers.set(qs);offshore.renderOrder=8;scene.add(offshore);
       return (cam,time,p)=>{
         if(p&&p.y<.66&&p.y> -2)swimmer.value.set(p.x,1,p.z);else swimmer.value.y=-1;
@@ -8102,15 +8375,19 @@ landPos=position;coastNormal=normal;`,
       vec2 wind=vec2(dot(bank,vec2(.968,.25)),dot(bank,vec2(-.25,.968)));
       vec3 slope=normalize(coastNormal);
       float drift=grain(wind*.118);
-      float waves=wind.x*24.+5.7*sin(wind.y*.72+drift*4.)+14.*drift+2.*grain(bank*1.13);
+      float waves=wind.x*18.+5.7*sin(wind.y*.72+drift*4.)+14.*drift+2.*grain(bank*1.13);
       float ripples=(sin(waves)+.32*sin(waves*2.))*(1.-smoothstep(.048,.15,px));
       float shadow=dot(slope,normalize(vec3(-.84,1.,.32)));
-      vec3 ochre=mix(vec3(.542,.227,.098),vec3(.894,.594,.273),smoothstep(.17,.98,shadow));
+      vec3 ochre=mix(vec3(.52,.319,.176),vec3(.831,.627,.353),smoothstep(.17,.98,shadow));
       float gust=grain(vec2(wind.x*.18-coastClock*.93,wind.y*1.35));
       float streak=smoothstep(.19,.42,gust+.16*sin(.25*wind.x-1.6*coastClock));
       float grains=grit(floor(wind*39.))-.5;
       float dust=(.12*grains+.24*step(.486,grains))*(1.-smoothstep(.018,.056,px));
-      ochre*=.91+dust+.046*ripples+.48*textureGain+.13*drift+.11*streak;
+      ochre*=.94+dust+.028*ripples+.31*textureGain+.09*drift+.037*streak;
+      float hay=smoothstep(.04,.97,soil.b+.18*tufts+.24*grain(bank*.37));
+      float fresh=smoothstep(.28,.8,.58+grain(bank*.067)+.15*tufts-.16*aeolian);
+      vec3 straw=mix(vec3(.54,.376,.128),vec3(.157,.306,.064),fresh);
+      ochre=mix(ochre,straw*(.84+.27*shadow+.36*tufts+.17*drift),hay*.93);
       float sink=smoothstep(.01,.94,soil.g+.15*tufts);
       if(sink>0.){
         float swirl=sin(sink*17.+3.3*tufts+coastClock*1.76);
@@ -8120,9 +8397,39 @@ landPos=position;coastNormal=normal;`,
         slurry+=vec3(.53,.33,.15)*bubbles*smoothstep(.39,.91,sin(coastClock*2.+81.*grain(floor(bank*1.77))));
         ochre=mix(ochre,slurry,sink);
       }
-      diffuseColor.rgb=mix(diffuseColor.rgb,ochre,aeolian);
-      sandWeight=max(sandWeight,aeolian);
+      float fringe=4.*aeolian*(1.-aeolian);
+      vec3 scrub=mix(vec3(.33,.31,.095),vec3(.43,.354,.152),.5+drift);
+      diffuseColor.rgb=mix(mix(diffuseColor.rgb,ochre,aeolian),scrub*(1.+tufts*.23),fringe*.44);
+      sandWeight=max(sandWeight,aeolian*(1.-hay));
     }
+    if(fen<.03&&landPos.y<69.&&sandWeight<.11){
+      vec3 nf=normalize(coastNormal+vec3(0.,.0001,0.));
+      float incline=1.-mix(flatness,max(0.,nf.y),.52);
+      float cliffMix=smoothstep(.105,.38,incline+.061*tufts)*(1.-smoothstep(39.,69.,landPos.y));
+      float splash=1.-smoothstep(.72,2.4,landPos.y+.21*tufts);
+      if(cliffMix>.001){
+        vec2 faceUV=vec2(dot(bank,vec2(.71,.56)),landPos.y+.18*bank.x-.11*bank.y);
+        vec2 faceAlt=vec2(dot(bank,vec2(-.56,.71)),landPos.y-.19*bank.x+.17*bank.y);
+        float beds=faceUV.y*.74+1.15*grain(faceUV*.39)+2.55*grain(bank*.078);
+        float striation=.67*grain(vec2(faceUV.x*.24,beds*1.9))+.43*grain(faceAlt*vec2(1.7,3.8))+.41*grain(faceAlt*.75);
+        float seams=abs(grain(faceUV*vec2(.88,.16)+.13*striation));
+        float fracture=smoothstep(.014,.067,seams+fwidth(seams)*.3);
+        float split=1.-smoothstep(.018,.099,abs(fract(beds*.47)-.5));
+        float strata=.49+.64*grain(faceUV*.16)+.28*striation+.12*grain(st*.9);
+        vec3 shale=mix(vec3(.087,.096,.142),vec3(.445,.356,.274),smoothstep(.04,.97,strata));
+        shale*=.81+.21*fracture-.16*split+.23*tufts;
+        vec3 lit=normalize(nf+.093*vec3(striation,tufts,1.-fracture));
+        float sun=max(0.,dot(lit,normalize(vec3(-.64,.72,.42))));
+        shale*=vec3(.68,.76,.93)+sun*vec3(.85,.68,.49);
+        float moss=smoothstep(.34,.71,nf.y+.36*tufts+.23*grain(faceUV*.3))*smoothstep(2.,6.,landPos.y);
+        shale=mix(shale,vec3(.129,.203,.065)*(.91+.42*striation+.34*sun),moss*.71);
+        diffuseColor.rgb=mix(diffuseColor.rgb,shale,cliffMix);
+      }
+      diffuseColor.rgb*=1.-splash*(.095+cliffMix*.28);
+    }
+    vec3 facing=normalize(coastNormal+vec3(.0001));
+    float warmth=clamp(dot(facing,vec3(-.54,.73,.4)),0.,1.);
+    diffuseColor.rgb*=mix(vec3(.81,.856,.982),vec3(1.085,1.036,.955),warmth);
     if(closeup>.002){
       vec3 base=diffuseColor.rgb;
       float green=smoothstep(.002,.059,base.g-base.r*.79);
@@ -8140,6 +8447,14 @@ landPos=position;coastNormal=normal;`,
       mat2 rot=mat2(.53,.69,-.69,.53);
       vec3 second=printAt(rot*groundUV,tile,rot*gradX,rot*gradY);
       vec3 pigment=mix(fine,second,smoothstep(-.36,.41,grain(bank*.285)));
+      if(flatness<.73&&fen<.02){
+        vec2 vertical=vec2(dot(bank,vec2(-.51,.85)),landPos.y)*.19;
+        vec2 other=vec2(dot(bank,vec2(.85,.51)),landPos.y)*.19;
+        vec3 aStone=printAt(vertical,vec2(2.,1.),dFdx(vertical),dFdy(vertical));
+        vec3 bStone=printAt(other,vec2(2.,1.),dFdx(other),dFdy(other));
+        float w=abs(dot(facing.xz,vec2(.85,.51)));
+        pigment=mix(pigment,mix(bStone,aStone,w*w),1.-smoothstep(.36,.73,flatness));
+      }
       float snow=bank.y<2125.&&fen<.01?soil.g:0.;
       diffuseColor.rgb*=mix(vec3(1.),max(vec3(.29),1.+(pigment-1.)*mix(1.36,.26,snow)),closeup*(1.-.98*sandWeight));
       if(snow>.01){
@@ -8210,12 +8525,12 @@ landPos=position;coastNormal=normal;`,
             const normal=new Z();
             for(let idx=0;idx<m.length;idx+=3){
               const x=m[idx],z=m[idx+2];
-              if(x>1160&&x<1415&&z>2220&&z<2455&&Amber.mask(x,z)>0)
+              if(duneWeights[Math.round((x-xOrigin)/Ue)+Math.round((z-zOrigin)/Ue)*Se])
                 normal.set(Mn(x-.63,z)-Mn(x+.63,z),1.26,Mn(x,z-.63)-Mn(x,z+.63)).normalize().toArray(C,idx);
             }
           }
           g.setAttribute("normal", new de(C, 3));
-          let D = new re(g, new Ua({ opacity: 0.34, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+          let D = new re(g, new Ua({ opacity: 0.268, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
           ((D.receiveShadow = !0), (D.visible = !1), c.add(D), (u.at(-1).shade = D));
         }
       }
@@ -8230,7 +8545,7 @@ landPos=position;coastNormal=normal;`,
           const bb=g.boundingBox;
           const gorge=bb.min.x<1173 && bb.max.x>1115 && bb.min.z<2100 && bb.max.z>1945;
           let w = l[gorge && S<485 ? 0 : Math.min(2,fy(S, M ? p : 0))];
-          if(g.sandDetail&&S<98)w=g.sandDetail;
+          if(g.sandDetail&&S<(bb.min.z<1930?156:98))w=g.sandDetail;
           g.index !== w && g.setIndex(w);
         }
     }
@@ -13403,7 +13718,7 @@ landPos=position;coastNormal=normal;`,
       ((et.count = H), (et.instanceMatrix.needsUpdate = !0));
     }
     (i.add(t.target),
-      t.shadow.mapSize.set(1024, 1024),
+      t.shadow.mapSize.set(1024, 1024),t.shadow.radius=2.28,
       (t.shadow.bias = -32e-5),
       (t.shadow.normalBias = 0.027),
       Object.assign(t.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 90 }),
@@ -14936,9 +15251,9 @@ void main(){
         (n.visible = r),
         t.color.setHex(r ? 12446207 : 16776436),
         t.groundColor.setHex(r ? 0xead6b1 : 12047598),
-        (t.intensity = r ? 1.62 : 1.76),
-        e.color.setHex(r ? 0xfff0cc : 16773079),
-        (e.intensity = r ? 2.94 : 2.1),
+        (t.intensity = r ? 1.76 : 1.94),
+        e.color.setHex(r ? 0xffe7be : 0xffe4bd),
+        (e.intensity = r ? 2.62 : 2.02),
         i.fog.color.setHex(r ? 0xc3e6ee : 13232105)),
         r&&(t.groundColor.lerp(earth,amount),e.color.lerp(sunset,amount),i.fog.color.lerp(haze,amount))),
         r && (i.fog.density = hy(o, a, c)));
@@ -20658,8 +20973,8 @@ diffuseColor.a*=wetlandAlpha;`,
       box(0x235c61,-10,1.46,-1.13,1.68,2.98,.24);box(0x915342,-12.1,5.8,-5,.81,2.64,.86);
       box(iron,-12.1,7.14,-5,1.06,.22,1.08);pole(0x8e5734,-5.7,.74,-2,.68,1.54,.68);
       for(let j=0;j<144;j++){
-        const a=tau*j/144,r=16.48+.38*sin(7*a);
-        if(a<.165||a>6.1||a>1.17&&a<1.46)continue;
+        const a=tau*j/144,r=15.48+1.24*sin(3*a)+.84*cos(5*a);
+        if(a<.21||a>5.85||a>1.17&&a<2.6||a>3.64&&a<4.96)continue;
         const X=r*sin(a),Z=r*cos(a),Y=Mn(x+X,z+Z)-y;
         for(let k=0;k<3;k++)box([0x847472,0x998e81,0xae9e87][k],X,Y+.28*k,Z,.719,.265,.64,.04,a);
       }
@@ -20668,11 +20983,8 @@ diffuseColor.a*=wetlandAlpha;`,
         if(Math.abs(X)<2.47&&Z>0||X< -4&&X> -15&&Z<2&&Z> -9||Math.abs(X+10)<1.2&&Z<9||Math.abs(Z-8)<1.29&&X<0)continue;
         const Y=Mn(x+X,z+Z)-y;
         if(Y< -26)continue;
-        if(r>18){
-          const q=.6+rand()*1.66;
-          bud(j%2?0x615768:0x877974,X,Y-.69,Z,q,q*1.37,q*.83,.4,a);
-          if(j%4===0&&Y> -5)bud(0x70793d,X,Y+.62*q,Z,q*.9,.44,q*.96);
-        }else{
+        if(r>16&& (Y< -3||Math.abs(Mn(x+X+1,z+Z)-Mn(x+X-1,z+Z))>1.14))continue;
+        {
           for(let k=0;k<6;k++)bud(k%2?0x708840:0x999e48,X+.18*sin(k),Y+.24,Z+.18*cos(k),.083,.46,.075,.71,k);
           if(j%3===0)for(let k=0;k<5;k++)bud(j%2?0xb976bb:0xffe6a3,X+.15*cos(k),Y+.54,Z+.15*sin(k),.092,.138,.094);
         }
@@ -21245,9 +21557,9 @@ diffuseColor.a*=wetlandAlpha;`,
     let c = new Or(),
       l = new sn(58, 1, 0.35, 22e3);
     ((c.background = new Ht(12444396)), (c.fog = new Ta(13232105, 19e-5)));
-    let u = new Pa(16776436, 12047598, 1.76);
+    let u = new Pa(0xd3e7ff, 0xd5bda2, 1.94);
     c.add(u);
-    let h = new La(16773079, 2.1);
+    let h = new La(0xffe4bd, 2.02);
     (h.position.set(-5, 7, 3), c.add(h));
     l.layers.enable(qs);let f = Sy(c);
     const dunes=Amber.create(c),hamlet=buildHamlet(c),groves=passGroves(c),forest=f.forest,falls=cascade(c),colony=rookery(c);
@@ -21558,7 +21870,7 @@ diffuseColor.a*=wetlandAlpha;`,
         z || v.combat("setPeace", qt.peaceful));
     }
     function landNearCamera(zone){
-      if(zone&&Math.hypot(mt.x-mapX(1198)-23,mt.z-mapZ(115)-39)<2){
+      if(zone&&Math.hypot(mt.x-mapX(1198)-89,mt.z-mapZ(115)-4)<2){
         C.checkpoint(mapX(1198),mapZ(151));w.reset(C.p);return;
       }
       if(!zone){
@@ -21669,8 +21981,8 @@ diffuseColor.a*=wetlandAlpha;`,
     (ie(), window.addEventListener("resize", ie));
     function visitNorth(){
       Zt();xe(0);
-      mt.set(mapX(1198)+23,46,mapZ(115)+39);
-      ot=-Math.atan2(23,39);At=-.087;P.reset(ot,At);
+      mt.set(mapX(1198)+89,41,mapZ(115)+4);
+      ot=-Math.atan2(89,4);At=-.162;P.reset(ot,At);
       H=false;Te("#tags").hidden=true;Te("#names").classList.add("on");
     }
     function visitWild(n){
