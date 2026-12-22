@@ -6818,7 +6818,12 @@ function kl(x,z){
       }
       return;
     }
-    if(Wilds.title(p.x,p.z).endsWith("мыс"))eye.y=Math.max(eye.y,p.y+6);
+    if(p.z>2500&&p.y<86){
+      for(let j=1;j<=20;j++){
+        const f=j/20,x=p.x+(eye.x-p.x)*f,z=p.z+(eye.z-p.z)*f;
+        eye.y=Math.max(eye.y,target.y+(Mn(x,z)+.47-target.y)/f);
+      }
+    }
     if(Amber.mask(p.x,p.z)>.001||Ridge.nests.some(([x,z])=>Math.hypot(x-p.x,z-p.z)<74)){
       let lift=eye.y;
       for(let j=2;j<=14;j++){
@@ -7215,6 +7220,13 @@ function kl(x,z){
       }
     }
     function add(x,z,k,s,a,y=Mn(x,z)){
+      // Keep just the sight lines from the lookouts clear of tall silhouettes.
+      if((k<5||k===7||k===8)&&(
+        abs(x-mapX(1153))<4&&abs(z-mapZ(1510)-6)<5||
+        abs(x-mapX(727))<4.7&&abs(z-mapZ(2880)+3)<9||
+        abs(x-mapX(1700))<4.7&&abs(z-mapZ(2800)+3)<9||
+        abs(x-mapX(2258))<4.5&&abs(z-mapZ(2721)-4)<7
+      ))return;
       const p={x,y,z,k,s,a,h:heights[k]*s,collar:(k<5?.31:k===9?.47:.79)*s};
       rows.push(p);
       const id=floor(x/22)+128*floor(z/22);
@@ -21662,9 +21674,9 @@ diffuseColor.a*=wetlandAlpha;`,
       H=false;Te("#tags").hidden=true;Te("#names").classList.add("on");
     }
     function visitWild(n){
-      const [x,z]=({3:[1280,1682],7:[2050,839],10:[1330,1440],9:[2234,2708],14:[1153,1510],15:[727,2880],16:[1700,2800]})[n];
+      const [x,z]=({3:[1280,1682],7:[2050,839],10:[1330,1440],9:[2258,2721],14:[1153,1510],15:[727,2880],16:[1700,2800]})[n];
       visitHeights(x,z);w.fixedMode(false);w.reset(C.p);
-      w.pan((-w.turn+(n===9?.91:0))/.007,n===14?46:n>=15?107:n===10?-59:-36);w.wheel(540);C.refresh(w,dt);nt();
+      w.pan((-w.turn+(n===9?.29:n>=15?Math.PI:0))/.007,n===14?46:n>=15?54:n===9?32:n===10?-59:-36);w.wheel(540);C.refresh(w,dt);nt();
     }
     function visitAmber(){
       visitHeights(1580,1950);w.fixedMode(false);w.reset(C.p);
