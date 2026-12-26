@@ -63,7 +63,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   replay.hidden=!state.done
   replay.onclick=()=>{if(!confirm('Стереть прогресс всех сюжетных миссий?'))return;try{localStorage.removeItem(key);localStorage.removeItem(stateKey)}catch{}history.replaceState(null,"","#arrival");location.reload()}
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),vec=(x,z)=>new T.Vector3(x,floor(x,z),z)
-  let team=[],guards=[],make,player,route=[],quest=[],drop,boat,peace=false,previous=0,ward=[],last=-1
+  let team=[],guards=[],make,player,route=[],quest=[],drop,boat,peace=false,previous=0,ward=[]
   const target=(pos,name,kind)=>({pos,name,kind})
   const band=new T.Group();root.add(band)
   // Only the atlas draws mission routes and targets.
@@ -488,11 +488,11 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(kind==='start'||kind==='task'){
       interact(current);current=null;reachable=false;action.hidden=true;return
     }
-    if(kind==="club"){state.club=true;drop.m.visible=false;drop=null;say("Дубинка твоя! Очисти берег.",2)}
+    if(kind==="club"){state.club=true;icon?.(2);drop.m.visible=false;drop=null;say("Дубинка твоя! Очисти берег.",2)}
     if(kind==="chest"){state.med++;state.opened|=1<<current.j;for(let j=0;j<3;j++)coin();say("+3 дублона · +1 шприц",2)}
     if(bit){
       mask|=bit
-      if(bit===8){if(peace)state.club=true;flareAt=clock;say("Черемша · Вижу ракету! Я пришвартовалась в Ракушках. Иди к пирсу по фиолетовой тропе.",8)}
+      if(bit===8){if(peace){state.club=true;icon?.(2)}flareAt=clock;say("Черемша · Вижу ракету! Я пришвартовалась в Ракушках. Иди к пирсу по фиолетовой тропе.",8)}
       else say(mask===7?"Груз собран! Подай сигнал у мачты.":"Лекарства спасены!",1.6)
     }
     if(kind==="finish"){state.done=true;state.stage=-1;state.next=2;say("Миссия 01 завершена! Черемша · Ты успел! Лекарства доставлены.",9)}
@@ -599,9 +599,6 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       }
       sparks.instanceMatrix.needsUpdate=true
     }
-    const slot=state.club?2:0
-    command("equip",slot)
-    if(last!==slot){last=slot;icon?.(slot);document.getElementById("fire").setAttribute("aria-label",slot?"Дубинка":"Удар лапой")}
     aid.hidden=!state.med;aid.textContent='✚ '+state.med
     for(const obj of points){
       obj.group.visible=obj.station||!(mask&obj.bit)
