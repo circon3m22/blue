@@ -53,31 +53,246 @@ function islandLight(T,clock){
  return {flash,uniforms,update,shader}
 }
 
-// Drifting seeds among the flowers. One reused point buffer and no colliders.
-function makeBreeze(T,scene,clock){
- const count=82,geo=new T.BufferGeometry(),v=new Float32Array(count*3)
- for(let i=0;i<count;i++){
-   v[3*i]=Math.sin(i*37.27)*104
-   v[3*i+1]=Math.cos(i*13.476)*88
-   v[3*i+2]=Math.cos(i*5.47)*231
+// Both the pollen and the night insects drift in world space. No per-frame
+// buffer uploads and no change to the physical foliage or the combat layers.
+function makeBreeze(T,scene,clock,sky){
+ const center={value:new T.Vector3()},data={...sky.shared,center,t:clock}
+ let seed=21771
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ function field(count,lines,vertexShader,fragmentShader,name){
+   const geo=new T.BufferGeometry(),pts=[],end=[]
+   for(let i=0;i<count;i++){
+     const x=139*random(),y=random()*91,z=201*random()
+     pts.push(x,y,z);end.push(0)
+     if(lines){pts.push(x,y,z);end.push(1)}
+   }
+   geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+   geo.setAttribute('tail',new T.Float32BufferAttribute(end,1))
+   const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:data,
+    vertexShader:sky.uniforms+tradeWind+`
+     attribute float tail;uniform vec3 center;uniform float t;varying vec4 tint;
+    `+vertexShader,
+    fragmentShader:'varying vec4 tint;'+fragmentShader})
+   const mesh=lines?new T.LineSegments(geo,mat):new T.Points(geo,mat)
+   mesh.name=name;mesh.frustumCulled=mesh.visible=false;mesh.renderOrder=5;scene.add(mesh)
+   return mesh
  }
- geo.setAttribute('position',new T.BufferAttribute(v,3))
- const center={value:new T.Vector3()}
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:clock,center},vertexShader:`
- uniform float t;uniform vec3 center;varying float a;
+ const motes=field(148,false,`
  void main(){
-   vec2 q=mod(position.xz-center.xz+vec2(.36,.09)*t+10.,20.)-10.;
-   float y=mod(position.y,3.8)+.39*sin(t*.71+position.z);
-   vec3 p=center+vec3(q.x+.52*sin(.9*t+position.y),y,q.y);
-   a=(1.-smoothstep(5.,10.,length(q)))*(.4+.37*cos(t*2.35+position.y));
+   float flutter=.5+.5*sin(position.z+1.7*t);
+   float dark=dayPhase.z,leaf=step(.73,fract(position.x))*(1.-dark);
+   vec2 offset=vec2(.35,.113)*t*(1.+leaf*.7)+vec2(.46*sin(.9*t+position.y),.33*flutter);
+   vec2 q=mod(position.xz-center.xz+offset+12.,24.)-12.;
+   float y=mod(position.y-t*.78*leaf,4.7)+.21*flutter;
+   vec3 p=center+vec3(q.x,y,q.y);
+   p.x+=.39*leaf*windField(p.xz,t);
+   float f=(1.-smoothstep(6.,12.,length(q)))*smoothstep(.0,.44,y)*(1.-smoothstep(3.9,4.72,y));
+   float pulse=.14+.86*pow(flutter,3.);
+   vec3 color=mix(mix(vec3(1.,.79,.325),vec3(.633,.28,.05),leaf),vec3(1.37,1.98,.39),dark);
+   tint=vec4(color,f*(.2+.49*pulse+.24*leaf+.21*dark)*(1.-.85*weather.x));
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-   gl_PointSize=1.+2.*a;
- }`,fragmentShader:`varying float a;void main(){gl_FragColor=vec4(1.,.85,.41,a);
- #include <colorspace_fragment>
- }`})
- const motes=new T.Points(geo,mat);motes.frustumCulled=false;scene.add(motes)
+   gl_PointSize=clamp(2.+dark*6.+leaf*(1.9+3.*flutter),1.,10.);
+ }`,`
+ void main(){
+   vec2 q=gl_PointCoord-.5;
+   float halo=step(1.,tint.g);
+   float a=mix(1.-smoothstep(.14,.46,length(q)),exp(-15.*dot(q,q)),halo);
+   gl_FragColor=vec4(tint.rgb,a*tint.a);
+ }`,'Светлячки, листва и пыльца')
+ const rain=field(1320,true,`
+ void main(){
+   float speed=10.4+3.1*fract(position.z);
+   vec3 velocity=vec3(2.+1.35*weather.w,-speed,.91);
+   vec3 q=mod(position-center+velocity*t+vec3(12.,4.,12.),vec3(24.,17.,24.))-vec3(12.,4.,12.);
+   float fade=(1.-smoothstep(8.,12.,length(q.xz)))*smoothstep(-2.,.18,q.y);
+   float a=fade*weather.x*(.46-.31*tail);
+   tint=vec4(.64,.796,.91,a);
+   gl_Position=projectionMatrix*viewMatrix*vec4(center+q+velocity*tail*.026,1.);
+ }`,'void main(){gl_FragColor=tint;}','Ливень')
  return (p,open)=>{
-   motes.visible=!!(open&&p.y>1.3&&p.y<53&&p.z>1920&&p.z<2520)
-   if(motes.visible)center.value.copy(p)
+   if(p)center.value.copy(p)
+   motes.visible=!!(p&&open&&p.y<65&&p.z>1910&&p.z<2520&&p.y>-.6&&sky.region.z<.4)
+   rain.visible=!!(p&&open&&sky.rain.x>.01&&p.y<146)
  }
+}
+// All materials share these uniform objects. A change of hour, rain intensity or
+// quality is an update of numbers only, including when a district first appears.
+function islandSky(T,clock){
+ const solar=new T.Vector4(),rain=new T.Vector4(),region=new T.Vector4()
+ const sun=new T.Vector3(),key=new T.Vector3(),tone=new T.Color()
+ const shared={sunAxis:{value:sun},dayPhase:{value:solar},weather:{value:rain},biome:{value:region}}
+ const uniforms=`
+ uniform vec3 sunAxis;
+ uniform vec4 dayPhase,weather,biome;
+ // DayPhase = daylight, horizon glow, moonlight, dawn. Weather = drops,
+ // retained surface water, lightning and cloud cover.
+ `
+ const {sin,cos,PI,min,max,exp,abs}=Math
+ const smooth=(a,b,x)=>{const t=max(0,min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const times=['Цикл','Рассвет','День','Закат','Ночь'],skies=['Авто','Ясно','Дождь','Гроза']
+ const setting=[0,0]
+ let dt=0,previous=0
+ function control(i,names,id){
+   const el=document.getElementById(id)
+   const label=i?'Погода':'Время'
+   function sync(){el.textContent=label+' · '+names[setting[i]]}
+   function change(){setting[i]=(setting[i]+1)%names.length;sync()}
+   el.onclick=change;sync()
+   return change
+ }
+ const nextTime=control(0,times,'daySetting'),nextWeather=control(1,skies,'rainSetting')
+ document.addEventListener('keydown',e=>{
+   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||!e.shiftKey||KordaTitle.active)return
+   if(e.code==='KeyT')nextTime()
+   if(e.code==='KeyY')nextWeather()
+ })
+ function update(p,wet,desert,indoors){
+   const time=clock.value
+   dt=max(0,min(.25,time-previous));previous=time
+   const hour=[(14.55+time/48)%24,6.35,13.8,17.68,22][setting[0]]
+   const angle=(hour-6)*PI/12,alt=sin(angle)
+   const night=1-smooth(-.29,.046,alt)
+   const glow=(1-smooth(.065,.52,abs(alt)))*(1-night)
+   const dawn=glow*smooth(-.1,.3,cos(angle))
+   solar.set(1-night,glow,night,dawn)
+   const peak=(1-smooth(1995,2160,p.z))*smooth(24,93,p.y)
+   const wood=exp(-(((p.x-1118)/128)**2+((p.z-2240)/101)**2))
+   region.set(wood*(1-wet),wet,desert,peak)
+   const front=.5+.5*cos((time-175)*2*PI/341+.007*(p.x-1080)-.003*(p.z-2480))
+   const raininess=[smooth(.87,.981,front)*(1-.92*desert),0,.72,1][setting[1]]
+   const thunder=setting[1]===3||(!setting[1]&&front>.967&&desert<.56)
+   const snow=smooth(69,92,p.y)*(1-smooth(2050,2120,p.z))
+   const strength=raininess*(1-snow)
+   const cover=setting[1]?raininess:smooth(.68,.982,front)*(.89-.64*desert)
+   const beat=(time+4.4)%16.7
+   const lightning=thunder&&!indoors&&!reduced.matches?exp(-6*beat)+.52*exp(-16*abs(beat-.35)):0
+   rain.set(indoors?0:strength,max(strength,rain.y*exp(-dt/32))*(indoors?0:1),lightning,cover)
+   // Keep the solar and shadow directions close at low sun without letting
+   // the shadow camera graze the ground. Rotate towards moonlight at twilight.
+   sun.set(.89*cos(angle)-.27*alt,max(.065,alt),.48+.44*abs(cos(angle)))
+   sun.lerp(key.set(-.42,.66,-.81),night).normalize()
+   key.copy(sun);key.y=max(.34,key.y);key.normalize()
+ }
+ function paint(scene,hemi,direct){
+   const night=solar.z,dawn=solar.w,glow=solar.y,storm=rain.w
+   const hue=(dst,hex,t)=>dst.lerp(tone.setHex(hex),t)
+   const sky=hemi.color.setHex(0xc0e1ff),bounce=hemi.groundColor.setHex(0xf0cdab)
+   hue(sky,0xacc7ff,region.w);hue(sky,0xadf1da,region.y*.54)
+   hue(sky,0xffaca2,glow*.42);hue(sky,0xdbbcff,dawn*.46)
+   hue(sky,0x9dafe7,night);hue(sky,0xaabbd5,.65*storm)
+   hue(bounce,0x91c996,region.x*.77);hue(bounce,0x738b92,region.y*.85)
+   hue(bounce,0xafcafa,region.w);hue(bounce,0xffb76a,region.z)
+   hue(bounce,0x625e97,night)
+   hemi.intensity=(1.61-.84*night+.19*storm)*(1-.06*region.x)+rain.z*.88
+   const solarColor=direct.color.setHex(0xffedcb)
+   hue(solarColor,0xffb06d,glow);hue(solarColor,0xffceb7,dawn)
+   hue(solarColor,0xb4cfff,night);hue(solarColor,0xc0dcfa,storm*.61)
+   direct.intensity=(2.76-.25*glow-1.85*night)*(1-.75*storm)+rain.z*2.35
+   const fog=scene.fog.color.setHex(0xb9dbef)
+   hue(fog,0x74bebb,region.y*.76);hue(fog,0xdbe0ff,region.w)
+   hue(fog,0xffdea6,region.z*.79);hue(fog,0xffb592,glow*.89)
+   hue(fog,0x997ec0,dawn*.42);hue(fog,0x8292ae,storm*.8);hue(fog,0x253469,night*.92)
+ }
+ return {shared,uniforms,sun,key,solar,region,rain,paint,update}
+}
+
+// A projected patch of wind. The same phase reaches blades, shrubs and crowns.
+const tradeWind=`
+ float windField(vec2 p,float t){
+   float band=sin(dot(p,vec2(.183,.092))-1.61*t);
+   float curl=cos(dot(p,vec2(.064,-.174))-t*.52);
+   return .37+.33*band+.27*curl+.16*sin(.53*p.x+.28*p.y-t*3.3);
+ }
+`
+
+// Ripple rings in world space, advected with the surface at river mouths.
+const rainWater=`
+ vec2 dropWave(vec2 pos,float t){
+   if(weather.x<.01)return vec2(0.);
+   vec2 cell=floor(pos*1.61),q=fract(pos*1.61)-.5;
+   vec3 r=fract(cell.xyx*vec3(.1031,.11369,.13787));
+   r+=dot(r,r.yzx+19.19);
+   vec3 seed=fract((r.xxy+r.yzz)*r.zyx);
+   float age=fract(t*1.32+seed.y);
+   q-=(seed.xz-.5)*.24;
+   float x=length(q)-age*.38;
+   return weather.x*q/max(.04,length(q))*(1.-age)*exp(-310.*x*x)*sin(77.*x);
+ }
+ vec3 waterSky(vec3 r){
+   float h=smoothstep(.02,.71,r.y);
+   vec3 c=mix(vec3(.82,.92,1.),vec3(.076,.302,.71),h);
+   c=mix(c,mix(vec3(1.,.51,.255),vec3(.23,.125,.32),h),dayPhase.y);
+   c=mix(c,vec3(.23,.298,.42),.72*weather.w);
+   return mix(c,vec3(.042,.077,.19),dayPhase.z);
+ }
+ vec3 lagoonLight(vec3 c){
+   vec3 tint=mix(vec3(1.),vec3(.94,.735,.721),dayPhase.y);
+   tint=mix(tint,vec3(.437,.559,.676),weather.w);
+   return c*(mix(tint,vec3(.14,.226,.39),dayPhase.z)+weather.z*.47);
+ }`
+
+// Grain on beams follows the planks. Cool grey masonry gets separate seams
+// and mottling. Attach only to scenery, never to the character or pickups.
+function islandSurface(material,sky){
+ material.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,sky.shared)
+   shader.vertexShader='varying vec3 craftPosition;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+     vec4 craftV=vec4(transformed,1.);
+     #ifdef USE_INSTANCING
+       craftV=instanceMatrix*craftV;
+     #endif
+     craftPosition=(modelMatrix*craftV).xyz;
+     #include <project_vertex>`)
+   shader.fragmentShader=sky.uniforms+`
+     varying vec3 craftPosition;
+     float craftHash(vec2 q){
+       vec3 p=fract(q.xyx*vec3(.11369,.11951,.13787));
+       p+=dot(p,p.yzx+19.19);
+       return fract((p.x+p.y)*p.z);
+     }
+   `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 axis=normalize(cross(dFdx(craftPosition),dFdy(craftPosition))+vec3(.000001));
+     float footprint=length(fwidth(craftPosition));
+     float showDetail=1.-smoothstep(.043,.26,footprint);
+     if(showDetail>.0){
+       vec3 pigment=diffuseColor.rgb;
+       float wood=smoothstep(.047,.154,pigment.r-pigment.b)*(1.-smoothstep(.49,.8,pigment.g));
+       vec2 q=abs(axis.y)>.68?craftPosition.xz:vec2(abs(axis.x)>.68?craftPosition.z:craftPosition.x,craftPosition.y);
+       float curl=sin(q.x*1.3+q.y*2.7)+.63*sin(q.x*.64-q.y*3.1);
+       float streak=sin(q.y*66.+1.9*curl+.87*sin(q.y*14.37+q.x*.99));
+       float fiber=craftHash(floor(vec2(q.x*3.,q.y*97.+curl)));
+       float grain=(.048*streak+.17*(fiber-.5)+.047*curl)*(1.-smoothstep(.03,.126,footprint));
+       vec2 brick=q*vec2(.91,2.4);
+       brick.x+=floor(brick.y)*.5;
+       vec2 seam=abs(fract(brick)-.5);
+       float mortar=smoothstep(.468,.498,max(seam.x,seam.y));
+       float block=craftHash(floor(brick));
+       float pores=craftHash(floor(q*24.));
+       float rock=.143*(block-.53)-.133*mortar+.136*(pores-.5);
+       float mineral=1.-smoothstep(.013,.146,abs(pigment.r-pigment.g)+abs(pigment.b-pigment.g));
+       outgoingLight*=1.+showDetail*(wood*grain+rock*min(mineral,1.-wood));
+       float wet=weather.y*max(.18,axis.y);
+       vec3 r=reflect(normalize(craftPosition-cameraPosition),axis);
+       outgoingLight=outgoingLight*(1.-wet*.24)+wet*vec3(.063,.086,.117)*(.57+pow(max(.0,dot(r,sunAxis)),21.));
+     }
+     float lamp=smoothstep(.83,1.,diffuseColor.r)*smoothstep(.31,.53,diffuseColor.g)*(1.-smoothstep(.12,.48,diffuseColor.b));
+     outgoingLight+=vec3(.91,.41,.079)*lamp*(dayPhase.z+.24*dayPhase.y);
+     #include <opaque_fragment>`)
+ }
+ return material
+}
+function grassWind(material,sky,clock){
+ material.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,sky.shared,{leafClock:clock})
+   shader.vertexShader=sky.uniforms+tradeWind+'uniform float leafClock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vec3 center=instanceMatrix[3].xyz;
+     float gust=windField(center.xz,leafClock)*(1.+weather.w);
+     float flex=max(0.,position.y);
+     transformed.xz+=vec2(.348,.14)*flex*flex*gust;
+     vColor.rgb*=mix(vec3(.69,.78,.76),vec3(1.13,1.04,.89),smoothstep(.02,.26,flex))*(1.-.14*weather.y);
+   `)
+ }
+ return material
 }

@@ -1,4 +1,4 @@
-// The title screen can show, play its theme and open settings without starting WebGL.
+// The title screen can show, play its theme and open settings without building the island.
 const KordaTitle=(()=>{
   const by=id=>document.getElementById(id)
   const title=by('titleScene'),game=by('gameStart'),settings=by('preferences')
@@ -13,7 +13,7 @@ const KordaTitle=(()=>{
     by('menuSound').setAttribute('aria-pressed',String(enabled()&&!theme.paused))
     by('menuSound').setAttribute('aria-label',theme.paused?'Включить музыку':'Выключить музыку')
     by('titleMusic').textContent=by('music').textContent
-    by('titleGraphics').textContent='Графика · '+['3D','Пиксели','Крупные пиксели'][mode]
+    by('titleGraphics').textContent='Графика · '+['3D','Пиксели','Крупные пиксели','Cinematic'][mode]
   }
   function play(){
     if(active&&!document.hidden&&enabled())theme.play().catch(sync)
@@ -28,7 +28,7 @@ const KordaTitle=(()=>{
   }
   by('titleMusic').onclick=()=>{by('music').click();play()}
   by('titleGraphics').onclick=()=>{
-    mode=(mode+1)%3
+    mode=(mode+1)%4
     if(returnToGame)by('southGraphics').click()
     write('go2-south-graphics',mode);sync()
   }

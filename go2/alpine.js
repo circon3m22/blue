@@ -47,7 +47,7 @@ function mountainAir(T,clock){
       float silver=clamp(.53+.81*(rho-sky)+.23*(1.-sky),0.,1.);
       vec3 light=mix(vec3(.228,.269,.41),vec3(.986,.916,.876),silver);
       float haze=1.-exp(-.054*rho*ds*smoothstep(2.,21.,reach-d));
-      fog+=light*haze*through;
+      fog+=light*haze*through*mix(vec3(1.),vec3(.19,.28,.52),dayPhase.z)*(1.-.43*weather.w);
       through*=1.-haze;
       if(through<.055)break;
     }

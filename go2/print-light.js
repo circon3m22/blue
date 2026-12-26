@@ -54,3 +54,63 @@ globalThis.kordaPrint = `
    return clamp(rgb+band*ink,0.,1.);
  }
 `
+
+// Island-only extension. Keep the prologue's print palette independent.
+const go2Lens=`
+ uniform sampler2D canopyAtlas;
+ uniform vec4 islandGrid;
+ uniform bool cinematic,oversample;
+ // Use the terrain light map for an orthographic as well as a perspective
+ // view. Alpha encodes crown height, blue carries transmission to the floor.
+ vec3 canopyLight(vec3 rgb,vec3 world, float eye){
+   if(eye>118.||world.y<.24||world.y>78.||dayPhase.z>.96||weather.w>.95)return rgb;
+   vec2 atlas=(world.xz-islandGrid.xy)*islandGrid.zw;
+   float gap=texture2D(canopyAtlas,atlas).b;
+   if(gap>.995&&biome.x<.18)return rgb;
+   vec4 nearHit=inverseView*vec4(v*2.-1.,-1.,1.);
+   vec3 toViewer=normalize(nearHit.xyz/nearHit.w-world);
+   if(toViewer.y<-.01)return rgb;
+   float rays=0.;
+   int taps=cinematic?8:4;
+   float span=min(eye*.84,12.)/float(taps);
+   for(int i=0;i<8;i++){
+     if(i>=taps)break;
+     vec3 q=world+toViewer*(float(i)+.5)*span;
+     vec2 foot=q.xz-sunAxis.xz*(q.y-world.y)*.87;
+     vec4 cover=texture2D(canopyAtlas,(foot-islandGrid.xy)*islandGrid.zw);
+     float under=smoothstep(.0,2.4,(1.-cover.a)*180.-q.y);
+     float slits=sin(dot(foot,vec2(2.26,.84))+.49*sin(foot.y*2.+islandClock))+
+         .58*sin(foot.y*4.11+foot.x*.91-.47*islandClock);
+     float opening=smoothstep(.43,.91,cover.b+.21*slits);
+     rays+=opening*under*cover.r;
+   }
+   vec3 gold=mix(vec3(.067,.064,.03),vec3(.11,.062,.024),dayPhase.y);
+   return rgb+gold*(1.-weather.w)*dayPhase.x*(rays/float(taps))*(1.-smoothstep(48.,118.,eye));
+ }
+ // Area samples are only taken at pixel boundaries in the full-size profile.
+ vec3 resolveEdges(vec3 col){
+   if(oversample){
+     vec2 p=px*.25;
+     return .25*(texture2D(img,v+p).rgb+texture2D(img,v-p).rgb+
+       texture2D(img,v+vec2(-p.x,p.y)).rgb+texture2D(img,v+vec2(p.x,-p.y)).rgb);
+   }
+   vec2 d=vec2(px.x,0.),e=vec2(0.,px.y);
+   vec3 N=texture2D(img,v+e).rgb,S=texture2D(img,v-e).rgb;
+   vec3 E=texture2D(img,v+d).rgb,W=texture2D(img,v-d).rgb;
+   vec3 Y=vec3(.24,.67,.09);
+   float hor=abs(dot(E-W,Y)),vert=abs(dot(N-S,Y));
+   float edge=smoothstep(.06,.29,max(hor,vert));
+   vec3 adjacent=hor>vert?N+S:E+W;
+   return mix(col,adjacent*.5,.34*edge);
+ }
+ vec3 film(vec3 rgb){
+   vec3 c=max(rgb,vec3(0.));
+   float luminance=dot(c,vec3(.231,.703,.066));
+   c*=1.025+.08*weather.w-.061*biome.w;
+   // Hue-preserving shoulder instead of clipping the sun, spray and snow.
+   float peak=max(c.x,max(c.y,c.z));
+   float over=max(0.,peak-.68);
+   c*=(min(.68,peak)+over/(1.+over*3.125))/max(peak,.00001);
+   float bleach=smoothstep(.71,1.96,luminance);
+   return mix(c,vec3(dot(c,vec3(.231,.703,.066))),bleach*.16);
+ }`

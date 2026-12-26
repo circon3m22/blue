@@ -121,3 +121,14 @@ body #goatBoot{z-index:110;font:21px Tiny;background:var(--lagoon);border:4px so
  #titleScene :is(#titleActions,#slots,#preferences){width:max(69%,218px);gap:clamp(5px,1.86dvh,9px)}
  #titleScene .titleLockup button{font-size:clamp(16px,5.3dvh,24px)}
 }
+
+/* Clean view while recording. A paused game and dialogs always stay usable. */
+body.filmFrame:not(.at-title)>:is(header,footer,#stick,#vertical,#hud,#hint,#flightPrint,#aim,#tags,#info,#catchNote),
+body.filmFrame #southBeachHud:has(#southMenu[hidden]){visibility:hidden!important}
+#filmHelp{font-size:16px;grid-column:1/-1;color:var(--honey)}
+body:not([data-beach-graphics="3"]) #filmHelp{display:none}
+@media (max-width:440px){
+ #flightPrint{max-width:calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)))}
+ #flightPrint button{font-size:clamp(12px,4vw,16px);min-width:0;flex:1;padding-inline:4px}
+ #flightPrint button::before{display:none}
+}
