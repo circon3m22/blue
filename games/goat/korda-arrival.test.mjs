@@ -94,3 +94,46 @@ test('Fist, club, loot, rescue signal, ambushes and handoff at the pier',()=>{
  assert.equal(p.z,2280)
  assert.deepEqual(cues,['clubpick','chest','heal','medicine','medicine','medicine','signal','delivery'])
 })
+test('The guide fades, leaves a gap, returns in colour',()=>{
+ const {create,storage}=load('rescue.js','createRescue')
+ storage.set('korda.rescue.1','15')
+ const scene=new T.Scene()
+ const game=create(T,scene,beach,sand,{play(){}},()=>true,(x,z)=>[1420+x,2260+z],()=>new T.Group(),()=>{},()=>{})
+ const guide=scene.getObjectByName('Тропа в Ракушки')
+ const p=new T.Vector3(1080,.8,2490)
+ const at=time=>{game.update(p,0,time,true,false,false,true);return guide.material.opacity}
+ assert.equal(at(0),0)
+ const rising=at(.4),full=at(1.3)
+ assert.ok(rising>0&&rising<full)
+ assert.ok(guide.count>24)
+ const start=new T.Color(),end=new T.Color()
+ guide.getColorAt(0,start);guide.getColorAt(guide.count-1,end)
+ assert.ok(!start.equals(end))
+ assert.ok(guide.instanceMatrix.array.every(Number.isFinite))
+ const fading=at(4.2)
+ assert.ok(fading>0&&fading<full)
+ assert.equal(at(5.5),0)
+ assert.equal(guide.count,0)
+ assert.equal(at(8.1),full)
+})
+
+test('Beach theme continues across attacks and combat music remains available inland',async()=>{
+ const started=[],ctx={state:'running',currentTime:0,
+   createGain:()=>({gain:{setTargetAtTime(){}},connect:target=>target}),
+   createBufferSource:()=>({connect:target=>target,start(){started.push(this.buffer)},stop(){}}),
+   decodeAudioData:data=>data}
+ const script=readFileSync(new URL('../../korda/score.js',import.meta.url),'utf8')
+ const music=runInNewContext(script+'\nKordaScore',{
+   document:{querySelector:()=>null},fetch:async url=>({ok:true,arrayBuffer:()=>url}),
+   setTimeout(){},clearTimeout(){}
+ })
+ const flush=()=>new Promise(resolve=>setImmediate(resolve))
+ music.bind(ctx,{})
+ await flush()
+ music.combat();await flush()
+ assert.deepEqual(started,['./audio/island.mp3'])
+ music.enter('canopy');await flush()
+ music.combat();await flush()
+ music.enter('island');await flush()
+ assert.deepEqual(started.slice(1),['./audio/canopy.mp3','./audio/battle.mp3','./audio/island.mp3'])
+})

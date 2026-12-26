@@ -26,14 +26,20 @@ const KordaScore = (() => {
   async function update() {
     if (!context) return
     const name = fighting ? 'battle' : region
-    output.gain.setTargetAtTime(enabled ? .33 : 0, context.currentTime, .08)
+    output.gain.setTargetAtTime(enabled ? (name === 'island' ? .43 : .33) : 0, context.currentTime, .08)
     if (!enabled || name === current?.name) { pending = null; return }
     if (pending === name) return
     pending = name
     const buffer = await prepare(name)
     if (pending !== name || context.state === 'closed') return
     pending = null
-    if (!buffer) return
+    if (!buffer) {
+      // A missed first download used to silence a region until the next crossing.
+      setTimeout(() => {
+        if (enabled && region === name && context.state !== 'closed') update()
+      }, 5000)
+      return
+    }
     const now = context.currentTime
     const fade = name === 'fracture' || name === 'voyage' ? .16 : .85
     if (current) {
@@ -68,9 +74,17 @@ const KordaScore = (() => {
     if (stage === 'crossed') prepare('voyage')
   }
   function enter(name) {
-    if (name !== region) { region = name; update() }
+    if (name === region) return
+    region = name
+    if (name === 'island') {
+      clearTimeout(combatTimer)
+      fighting = false
+    }
+    update()
   }
   function combat() {
+    // Let the original South Beach theme play through the first fight.
+    if (region === 'island') return
     clearTimeout(combatTimer)
     if (!fighting) { fighting = true; update() }
     combatTimer = setTimeout(() => { fighting = false; update() }, 11000)

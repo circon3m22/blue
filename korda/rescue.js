@@ -70,8 +70,60 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   const band=new T.Group();root.add(band)
   const sign=new T.Mesh(new T.OctahedronGeometry(.2),new T.MeshBasicMaterial({color:0xffdc58}))
   root.add(sign)
-  const routeMesh=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xb450ff,transparent:true,opacity:.91,depthWrite:false}),120)
-  routeMesh.frustumCulled=false;root.add(routeMesh)
+  // Follow the same dry waypoints as the objective. Share the curve with the atlas.
+  const path=new T.CatmullRomCurve3(),bend=new T.Vector3(),sample=new T.Vector3()
+  path.arcLengthDivisions=48
+  const routeMesh=new T.InstancedMesh(cube,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),200)
+  routeMesh.name='Тропа в Ракушки';routeMesh.count=0;routeMesh.frustumCulled=false;root.add(routeMesh)
+  const violet=new T.Color(0x8123ed),orchid=new T.Color(0xd34cff),glow=new T.Color(0xffdbff),ink=new T.Color()
+  const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+  let started=0,task=null
+  function trace(p,goal){
+    const end=goal.pos,points=path.points
+    points.length=0;points.push(p)
+    const dx=end.x-p.x,dz=end.z-p.z
+    if(goal.stop>goal.near){
+      for(let j=goal.near+1;j<goal.stop;j++){
+        const q=route[j]
+        if((q.x-p.x)*dx+(q.z-p.z)*dz>0&&dist(p,q)>1.4)points.push(q)
+      }
+    }
+    // A soft bow to a single nearby target, with no overshoot at its feet.
+    if(points.length===1){
+      const offset=Math.min(.085,1.3/Math.max(1,dist(p,end)))
+      points.push(bend.lerpVectors(p,end,.5))
+      bend.x+=dz*offset;bend.z-=dx*offset
+    }
+    points.push(end);path.needsUpdate=true
+  }
+  function guide(p,time,range){
+    routeMesh.count=0
+    if(!current||reachable||range<1.3){task=null;return}
+    if(task!==current.kind){task=current.kind;started=time}
+    const phase=(time-started)%6.8
+    const alpha=ease(phase/.92)*ease((4.8-phase)/1.32)
+    routeMesh.material.opacity=.91*alpha
+    if(!alpha)return
+    trace(p,current)
+    const length=path.getLength(),span=Math.min(42,length-.37)
+    const cell=.205,head=(phase*.42%1.35)-.16
+    let prevX,prevZ,n=0
+    // Align tiles to a world grid so walking doesn't make the pixels shimmer.
+    for(let d=.8;d<span&&n<200;d+=cell*.7){
+      path.getPointAt(d/length,sample)
+      const x=Math.round(sample.x/cell)*cell,z=Math.round(sample.z/cell)*cell
+      if(x===prevX&&z===prevZ)continue
+      prevX=x;prevZ=z
+      const f=d/Math.min(span,14),shine=ease(1-Math.abs(head-d/span)*7)
+      const size=.194+.033*shine
+      particle.position.set(x,Math.max(floor(x,z),0)+.125,z)
+      particle.rotation.set(0,0,0);particle.scale.set(size,.068,size)
+      ink.copy(violet).lerp(orchid,ease(f*1.25)).lerp(glow,.69*shine+.30*ease((f-.57)*2.3))
+      particle.updateMatrix();routeMesh.setMatrixAt(n,particle.matrix);routeMesh.setColorAt(n++,ink)
+    }
+    routeMesh.count=n
+    if(n){routeMesh.instanceMatrix.needsUpdate=true;routeMesh.instanceColor.needsUpdate=true}
+  }
   const aid=document.createElement('button');aid.id='useMed';aid.title='Вылечиться (H)';panel.append(aid)
   function say(s,d=3){message=s;until=clock+d}
   function treat(){
@@ -228,7 +280,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     let near=0
     for(let j=1;j<=index;j++)if(dist(route[j],p)<dist(route[near],p))near=j
     const stop=Math.min(index,near+(dist(p,route[near])>12?0:3))
-    return [target(route[stop],wave===3?"Пристань Ракушек":"Тропа в Ракушки",stop===index&&wave===3&&dist(p,spot)<2.6?"finish":"walk")]
+    return [{near,stop,...target(route[stop],wave===3?"Пристань Ракушек":"Тропа в Ракушки",stop===index&&wave===3&&dist(p,spot)<2.6?"finish":"walk")}]
   }
   function act(){
     if(!current||!reachable||!canAct())return
@@ -313,25 +365,24 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       const dx=current.pos.x-p.x,dz=current.pos.z-p.z
       arrow.style.transform="rotate("+(Math.atan2(dx,-dz)-heading)+"rad)"
       sign.position.copy(current.pos);sign.position.y+=2.38+.16*Math.sin(time*4);sign.rotation.y=time*2
-      const count=Math.ceil(Math.min(42,range)*2)
-      routeMesh.count=count
-      for(let j=0;j<count;j++){
-        const f=(j+time*1.6%1)/Math.max(1,range*2)
-        const x=p.x+dx*f,z=p.z+dz*f
-        particle.position.set(x,Math.max(floor(x,z),range<7?p.y-.04:0)+.14,z)
-        particle.rotation.y=Math.atan2(dx,dz);particle.scale.set(.12,.068,.47)
-        particle.updateMatrix();routeMesh.setMatrixAt(j,particle.matrix)
-      }
-      routeMesh.instanceMatrix.needsUpdate=true
-    }else routeMesh.count=0
+    }
+    guide(p,time,range)
     label.textContent=time<until?message:current?(current.bit&&current.bit!==8?'Лекарства '+(3-quest.length)+'/3':current.name)+' · '+Math.ceil(range)+' м':'Лекарства доставлены'
   }
   function chart(ctx,sx,sy,rx,ry){
     if(!current)return
     const xy=p=>[sx(rx(p.x)),sy(ry(p.z))]
     const [x,y]=xy(current.pos)
-    ctx.save();ctx.beginPath();ctx.moveTo(...xy(player));ctx.lineTo(x,y)
-    for(const [w,c] of [[6,"#552077"],[3,"#bd72ff"],[1,"#fff3ff"]]){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke()}
+    ctx.save()
+    if(!reachable&&dist(player,current.pos)>=1.3){
+      trace(player,current)
+      const [x0,y0]=xy(player),wash=ctx.createLinearGradient(x0,y0,x,y)
+      wash.addColorStop(0,"#8123ed");wash.addColorStop(.63,"#d34cff");wash.addColorStop(1,"#ffdbff")
+      ctx.beginPath();ctx.moveTo(x0,y0)
+      for(let i=1;i<=36;i++)ctx.lineTo(...xy(path.getPoint(i/36,sample)))
+      ctx.lineJoin="round"
+      for(const [w,c] of [[6,"#552077"],[3,wash]]){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke()}
+    }
     ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
   }
   return {update,chart,setup,struck,get club(){return state.club},get guards(){return guards},get duel(){return !state.club},get current(){return current}}
