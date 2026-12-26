@@ -245,7 +245,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         g.p=g.root.position;g.p.copy(route[index+j]);g.hp=boss?7:3;g.id01=10+j;g.timer=0;g.hit=0
         g.root.scale.setScalar(boss?1.27:1)
         if(boss)part(g.root,red,0,1.45,0,.86,.14,.86)
-        const ring=new T.Mesh(new T.RingGeometry(1.53,1.61,32),new T.MeshBasicMaterial({color:0xff442d,side:T.DoubleSide}))
+        const ring=new T.Mesh(new T.RingGeometry(1.53,1.61,32),new T.MeshBasicMaterial({color:0xff442d}))
         ring.rotation.x=-Math.PI/2;g.ring=ring;band.add(g.root,ring);guards.push(g)
       }
     }
