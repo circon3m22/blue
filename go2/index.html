@@ -8683,7 +8683,10 @@ function kl(x,z){
           // Transition to normal detail before simplifying the deep-water grid.
           h*=1.-smoothstep(102.,208.,distance(position,cameraPosition))*smoothstep(4.,10.,b);
           sea=vec3(x,h,z);
-          floorMask=level.xy;
+          // A separate near surface covers the resort. Continue the ocean
+          // below it before that surface fades in the aerial camera.
+          float high=smoothstep(175.,310.,cameraPosition.y);
+          floorMask=vec2(level.x,level.y<0.?0.:mix(level.y,1.,high));
           gl_Position=projectionMatrix*viewMatrix*vec4(sea,1.);
         }`,
         fragmentShader:`
@@ -8760,7 +8763,22 @@ function kl(x,z){
           if(swimmer.y>0.)white+=exp(-12.*pow(abs(ring-.4-fract(t*1.28)*1.3),2.))*(1.-fract(t*1.28));
           white=clamp(white,0.,1.)*(1.-smoothstep(96.,365.,rangeToEye));
           tint=mix(tint,vec3(.882,.996,.973),white);
-          tint=mix(tint,vec3(.56,.794,.836),smoothstep(180.,1250.,distance(cameraPosition,sea)));
+          // Horizontal viewing distance is a poor proxy for haze when
+          // looking straight down. Resolve the shelf at island scale.
+          float aerial=smoothstep(132.,495.,cameraPosition.y);
+          if(aerial>.0){
+            vec4 patchSea=texture2D(detail,uv*.00148+vec2(.0007,-.00016)*t);
+            float shelf=1.-smoothstep(2.,69.,breaker.x+13.*(patchSea.a-.5));
+            float banks=1.-smoothstep(.36,6.6,path);
+            vec3 blue=mix(vec3(.006,.074,.165),vec3(.01,.173,.266),patchSea.a);
+            blue=mix(blue,vec3(.012,.296,.414),shelf);
+            blue=mix(blue,vec3(.097,.636,.568),banks);
+            blue+=vec3(.087,.131,.126)*(1.-smoothstep(.0,4.,breaker.x));
+            blue+=vec3(.055,.058,.045)*pow(gloss,12.);
+            tint=mix(tint,blue,.86*aerial);
+          }
+          float horizon=1.-aerial*smoothstep(.04,.57,abs(V.y));
+          tint=mix(tint,vec3(.56,.794,.836),smoothstep(180.,1250.,rangeToEye)*horizon);
           gl_FragColor=vec4(lagoonLight(tint),floorMask.y*mix(.47,1.,max(white,smoothstep(.02,2.4,depth))));
           #include <colorspace_fragment>
         }`});
@@ -8770,11 +8788,11 @@ function kl(x,z){
         for(let v=0;v<=rs;v++)for(let u=0;u<=rs;u++){
           const x=xOrigin+(i+u)*Ue,z=zOrigin+(j+v)*Ue,k=i+u+Se*(j+v),y=cn[k];
           const bay=je((x-997)/18)*je((1274-x)/19)*je((z-2410)/23)*(1-je((dn(x,z)-45)/40));
-          const fade=sc(x,z)?0:1-bay;
+          const fade=sc(x,z)?-1:1-bay;
           pos.push(x,0,z);uv.push(y,fade,strand[k]);
           if(u&&v){
             const r=u+v*(rs+1);
-            if(min(cn[k],cn[k-1],cn[k-Se],cn[k-Se-1])<2.22&&uv[r*3+1]+uv[(r-1)*3+1]+uv[(r-rs-1)*3+1]+uv[(r-rs-2)*3+1]>.01)
+            if(min(cn[k],cn[k-1],cn[k-Se],cn[k-Se-1])<2.22&&max(uv[r*3+1],uv[(r-1)*3+1],uv[(r-rs-1)*3+1],uv[(r-rs-2)*3+1])>=0)
               index.push(r-rs-2,r-1,r-rs-1,r-rs-1,r-1,r);
           }
         }
@@ -12652,6 +12670,7 @@ landPos=position;coastNormal=normal;`,
       cut*=1.-smoothstep(1.,8.5,inland)*(1.-smoothstep(.76,1.65,outlet));
       float broken=sin(bottom.y*3.22+time*1.29+fine.x)*cos(bottom.x*3.8-time*.93+fine.y);
       c+=vec3(.097,.18,.142)*smoothstep(.783,.964,broken)*nearField*exp(-.51*travel);
+      cut*=1.-smoothstep(310.,610.,cameraPosition.y);
       gl_FragColor=vec4(lagoonLight(c),cut);
       #include <colorspace_fragment>
     }`,
@@ -12784,7 +12803,7 @@ landPos=position;coastNormal=normal;`,
           (V = q.x > 997 && q.x < 1274 && q.y < 38 && Math.abs(dn(q.x, q.z)) < 43));
         for (let { x: I, lod: F } of C) {
           let R = Py(q.x - I, q.z - he(I), q.y);
-          ((F[0].visible = R < 125), (F[1].visible = R >= 125 && q.y < 850));
+          ((F[0].visible = R < 125), (F[1].visible = R >= 125 && q.y < 610));
         }
       },
       wake(q, y, I = 1) {
