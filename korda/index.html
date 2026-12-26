@@ -367,6 +367,18 @@ body:not(.walking)>#stick:before{content:"";position:absolute;inset:8px;backgrou
 }
 </style>
 <style>
+body.landing #southBeachHud{visibility:hidden}
+#landfall{position:fixed;inset:0;z-index:7;touch-action:none;color:#fff4d0;font:clamp(15px,2.1vw,18px) Tiny,monospace;text-shadow:1px 2px 2px #121427}
+#landfall span{position:absolute;top:5%;left:4%;letter-spacing:1px}
+#landfall p{position:absolute;bottom:max(4vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:4px 8px;text-align:center;background:#0b1528b8;margin:0}
+#landfall button{position:absolute;right:12px;top:max(8px,env(safe-area-inset-top));padding:5px 9px;font:inherit;color:inherit;background:#131f37ad;border:2px solid #252b44}
+#rescue{margin-top:5px;width:fit-content;max-width:min(310px,80vw);font:16px/1.14 Tiny,monospace}
+#southBeachHud #rescue .panel{display:flex;gap:7px;align-items:center;padding:5px 8px;background:#1a2138ec}
+#rescue i{width:15px;height:16px;flex-shrink:0;background:#ffca66;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
+#southBeachHud #rescue button{position:fixed;left:50%;bottom:max(15vh,56px);transform:translateX(-50%);font-size:17px;white-space:nowrap}
+@media(max-width:480px){#southBeachHud #rescue button{bottom:calc(var(--bottom) + 184px)}}
+#southBeachHud:has(#southMenu:not([hidden])) #rescue,#southBeachHud:has(#wheel.open) #rescue{display:none}
+@media(max-height:460px){#rescue{font-size:14px;max-width:215px}}
 #pilot{display:flex;align-items:center;gap:6px;position:fixed;top:calc(var(--top) + var(--head-button) + 12px);right:var(--right);background:#142039e6;color:#ffdf92;padding:4px 8px;border:2px solid #131828;pointer-events:none;font:17px Tiny,monospace}
 #pilot[hidden],#folio [hidden]{display:none!important}
 #pilot i{width:17px;height:17px;display:block;background:linear-gradient(to right,#ffe493 50%,#f99544 50%);clip-path:polygon(50% 0,100% 100%,50% 74%,0 100%)}
@@ -453,8 +465,9 @@ body:not(.walking)>#stick:before{content:"";position:absolute;inset:8px;backgrou
 <button id="southCam" data-icon="goal" title="Фоторежим · F или двойное касание для выхода" aria-label="Фоторежим"></button>
 <button id="southAudio" data-icon="sound" hidden aria-label="Звук"></button>
 <button id="southPause" data-icon="pause" title="Пауза (Esc)" aria-label="Пауза"></button></div></header>
+
 <div id="pilot" hidden><i></i><span></span></div><div id="southStatus" class="panel"><strong>БУХТА</strong><span id="southState"></span></div>
-<div id="southBattleHud" data-combat><div class="panel"><strong id="southRegionTitle">БУХТА</strong><span id="left"></span><strong id="southCountIcon" aria-hidden="true">☀</strong><span id="count" aria-label="Солнца">0 / 5</span></div><button id="ammo" class="panel" aria-label="Перезарядить (R)">17 / ∞</button><output id="swampSurfaceStatus" class="panel" hidden></output></div>
+<div id="southBattleHud" data-combat><div class="panel"><strong id="southRegionTitle">БУХТА</strong><span id="left"></span><strong id="southCountIcon" aria-hidden="true">☀</strong><span id="count" aria-label="Солнца">0 / 5</span></div><button id="ammo" class="panel" aria-label="Перезарядить (R)">17 / ∞</button><div id="rescue" hidden><div class="panel"><i></i><span></span></div><button hidden class="gold"></button></div><output id="swampSurfaceStatus" class="panel" hidden></output></div>
 <div id="southZoom" hidden>
 <button id="southZoomToggle" aria-expanded="false" aria-controls="southZoomDrawer">Отдаление <small id="southZoomValue"></small></button>
 <div id="southZoomDrawer" class="panel" hidden><label for="southZoomRange">Масштаб сверху</label>
@@ -475,6 +488,8 @@ body:not(.walking)>#stick:before{content:"";position:absolute;inset:8px;backgrou
 <button class="gold" id="southResume">Продолжить</button>
 <button id="southPeace" data-combat hidden>Без врагов · выкл</button>
 <button id="music"></button>
+<button onclick="location.assign('./winter.html#voyage')">Как Кнопик попал на Корду</button>
+<button id="rescueReplay" hidden>Повторить миссию 01</button>
 <button id="winterStart" onclick="location.assign('./winter.html')">Зимний пролог</button>
 <button id="southRestart">На пляж</button>
 <button id="southGraphics" title="Графика (P)"></button>
@@ -487,6 +502,8 @@ body:not(.walking)>#stick:before{content:"";position:absolute;inset:8px;backgrou
 <button id="goatBootReload" type="button" hidden>Перезагрузить карту</button>
 <noscript><p>Для запуска карты нужен JavaScript.</p></noscript>
 </aside>
+<script src="./landing.js"></script>
+<script src="./rescue.js"></script>
 <script src="./score.js"></script>
 <script id="goatBootMonitor">
 (()=>{
@@ -9171,6 +9188,7 @@ landPos=position;coastNormal=normal;`,
     Jf = 2569015,
     Ws = (i, t) => Ge(...Fl(i, t));
   // The travelling kit is shared by the coast and inland avatars.
+  let rescue;
   const Journey=(()=>{
     const $=id=>document.getElementById(id),panel=$("folio"),store="korda.journal.1";
     let data={};try{data=JSON.parse(localStorage.getItem(store))||{}}catch{}
@@ -9632,6 +9650,7 @@ landPos=position;coastNormal=normal;`,
         };
         labels.filter(l=>major.has(l[3])).forEach(placeName);
         labels.filter(l=>!major.has(l[3])).forEach(placeName);
+        rescue?.chart(ctx,sx,sy,rx,ry);
         const x=sx(rx(where.x)),y=sy(ry(where.z));
         for(const [color,r] of [["#18243f",10],["#fff6b8",7],["#ff4f38",5]]){
           ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.fill();
@@ -9736,6 +9755,7 @@ landPos=position;coastNormal=normal;`,
       p.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();bag()}};
       $("journal").onclick=atlas;choose(type);
       addEventListener("keydown",e=>{
+        if(document.body.classList.contains("landing"))return;
         if(mode){
           if(["Escape","KeyI","KeyM"].includes(e.code)){e.preventDefault();close()}
           if(e.key!=="Tab")e.stopImmediatePropagation();
@@ -15735,8 +15755,9 @@ landPos=position;coastNormal=normal;`,
         gt = d.length();
       (!q && L && (ut || ot >= O) && (A.wake(p, ot, ut ? 1.12 : 0.59 + gt * 0.1), (O = ot + (gt > 0.3 ? 0.22 : 0.93))),
         ut && (n?.play("splash", p, 0.46), (z = 0)),
-        !R && gt > 0.4
-          ? ((z += at * gt), z > (U ? 0.82 : H ? 0.68 : 0.55) && ((z = 0), n?.play(L ? "water" : q&&Harbour.floor(p.x,p.z)!=null?"tool":"sand", p, 0.21 + gt * 0.024)))
+        !R && !Bt && gt > 0.4
+          ? ((z += at * (U ? 7 : 4 + gt * 1.85)), z >= Math.PI && ((z %= Math.PI),
+            n?.play(L ? "shallows" : q||SouthCoast.floorAt(p.x,p.z,Ut)>Ut+.12?"deck":dn(p.x,p.z)<-34?"grass":"grit", p, .19 + gt*.021)))
           : R || (z = 0));
       let X = jl(1, d.length() / 4);
       if (X > 0.04) {
@@ -15838,6 +15859,19 @@ landPos=position;coastNormal=normal;`,
       );
     }
     return {
+      seaLevel(x,z,time){return A.surface(x,z,time,Mn(x,z))},
+      boatWake(pos,time,strength){A.wake(pos,time,strength)},
+      seatedPose(time,jump,stride){
+        l.position.y=.54+.036*Math.abs(stride);
+        o.rotation.set(-.05,.17*Math.sin(time*1.6),.04*Math.sin(time*2.7));
+        a.rotation.y=.34*Math.sin(time*4);
+        for(let j=0;j<2;j++){
+          const side=j?1:-1;
+          u[j].rotation.x=side*(stride*.82+jump*.68);
+          h[j].rotation.set(-u[j].rotation.x*.76,0,side*(.14+jump*.94));
+          f[j].scale.y=Math.min(1,Math.max(.06,Math.abs((time%3.8)-3)*13));
+        }
+      },
       hideWalker(){r.visible=W.visible=false},
       portContact(pos){
         const [x,z]=Nf(pos.x,pos.z);
@@ -16405,7 +16439,7 @@ landPos=position;coastNormal=normal;`,
     );
   }
   var I0 = ["waves", "wind", "forest"],
-    vM = { sand: 1, water: 1, splash: 1, gull: 3, tool: 1 },
+    vM = { signal:1, grit:1, grass:1, deck:1, shallows:1, sand: 1, water: 1, splash: 1, gull: 3, tool: 1 },
     F5 = [...I0, ...Object.entries(vM).flatMap(([i, t]) => Array.from({ length: t }, (e, n) => i + (n + 1)))],
     wM = { pop: 1, yelp: 1, rattle: 1, boom: 1, choppy: 1, cracky: 1, smoke: 1, fire: 1, action1: 1, action2: 1, action3: 1, action4: 1 },
     bM = (i, t) => (i.startsWith("action") ? i : i + t),
@@ -16548,9 +16582,12 @@ landPos=position;coastNormal=normal;`,
         lt = nV(dt, Q.y - g, mt);
       (fc(Q.pan?.pan, hd((dt * v + mt * M) / dc(2, lt), -0.87, 0.87), j, 0.035),
         fc(Q.filter.frequency, 15e3 / (1 + lt * 0.14), j, 0.05),
-        fc(Q.gain.gain, (Q.level * c) / (1 + dc(0, lt - 1.6) * 0.265), j, 0.035));
+        fc(Q.gain.gain, (Q.level * c) / (1 + dc(0, lt - 1.6) * (Q.blast?.185:.265)), j, Q.blast?.002:.014));
     }
+    const steps=new Set(["grit","deck","grass","shallows"]),previous={};
     function L(Q, j, dt = 0.45, mt = 1) {
+      const blast=Q==="boom"||Q==="pop"||Q==="rattle";
+      if(blast)dt*=Q==="boom"?1.94:1.55;
       if(["pop","rattle","boom","fire","smoke","yelp"].includes(Q))KordaScore.combat();
       let lt = vM[Q] || (l ? wM[Q] : 0);
       if (!lt || !j || c < 0.015 || a || !o || r || n?.state !== "running" || x.size >= 12) return !1;
@@ -16570,14 +16607,14 @@ landPos=position;coastNormal=normal;`,
         tt.connect(Y),
         it ? Y.connect(it).connect(rt) : Y.connect(rt),
         rt.connect(s));
-      let at = { source: tt, filter: Y, pan: it, gain: rt, x: j.x, y: j.y, z: j.z, level: dt * (0.9 + 0.13 * ud()) };
+      let at = { blast, source: tt, filter: Y, pan: it, gain: rt, x: j.x, y: j.y, z: j.z, level: dt * (0.9 + 0.13 * ud()) };
       return (
         U(at, n.currentTime),
         x.add(at),
         (tt.onended = () => {
           (x.delete(at), tt.disconnect(), Y.disconnect(), it?.disconnect(), rt.disconnect());
         }),
-        tt.start(),
+        steps.has(Q)?tt.start(0,(previous[Q]=((previous[Q]??0)+1+Math.floor(ud()*2))%3)*.5,.48):tt.start(),
         !0
       );
     }
@@ -22720,16 +22757,16 @@ diffuseColor.a*=wetlandAlpha;`,
         (D.position.y = -0.79 - R - sand.depth));
       let It = gc(T.x, T.z),
         _t = Dt > 0 && !I;
-      if(!I && R>.07 && (_t||Q+qt*It>(X?.62:.54))){
+      if(!I && R>.07 && (_t||Q+qt*(4+It*1.85)>Math.PI)){
         contact.press(w.x,w.z,Lt,Math.min(1,R*2.6+(_t?.42:0)));
       }
       (W && !I && (W !== vt || (Lt >= et && It > 0.29)) && (n.wake(w, Lt, W !== vt ? 1.02 : 0.32 + It * 0.074), (et = Lt + 0.24)),
         W !== vt && W && s.play("splash", w, 0.35, 0.85),
         !I && It > 0.41
-          ? ((Q += qt * It),
-            Q > (z ? 0.79 : X ? 0.62 : 0.54) &&
-              ((Q = 0),
-              s.play(W ? "water" : St.id==="board"?"tool":"sand", w, 0.17 + It * 0.017, St.material === "deep" ? 0.69 : St.material === "peat" ? 0.86 : 1.04)))
+          ? ((Q += qt * (z?7:4+It*1.85)),
+            Q >= Math.PI &&
+              ((Q %= Math.PI),
+              s.play(W ? "shallows" : St.id==="board"?"deck":sand.depth>.01||Amber.mask(w.x,w.z)>.24?"grit":"grass", w, 0.17 + It * 0.017, St.material === "deep" ? 0.69 : St.material === "peat" ? 0.86 : 1.04)))
           : I || (Q = 0),
         Ut(qt, Lt, It),skidPose(m,v,M,slipping&&!I&&!Mt,Lt),
         (m.position.y += St.rebound * Math.abs(Tn(y))),
@@ -23862,9 +23899,12 @@ diffuseColor.a*=wetlandAlpha;`,
       return T ? C.refresh(w, dt) : v.refreshView(w, dt);
     }
 
+    let landing=null;
+    rescue=createRescue(be,c,he,Ge,g,()=>!landing&&W&&!z&&!T&&!w.photo&&!qt.paused&&!v.indoors&&!qt.combat.wheelOpen);
     const beachLife=SouthCoast.landscape(c),reefView=reefGarden(c),trail=pawTrail(c);
     function _t(ht){
-      Journey.trace(T?C.p:v.p);Journey.orient(T?C.p:v.p,w.turn,w.photo);
+      rescue.update(v.p,w.turn,dt,!T&&!z&&!w.photo&&!v.indoors);
+      if(!landing){Journey.trace(T?C.p:v.p);Journey.orient(T?C.p:v.p,w.turn,w.photo)}
       footLight.value.copy(T?C.p:v.p);
       Brush.frame(w.photo?null:T?C.p:v.p,dt);
       ht.layers.enable(qs);
@@ -23887,7 +23927,7 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       if ((!T && !z)||T===Cove.island) beachLife.update(ht, !T&&v.indoors);
       else beachLife.hide();
-      trail(T?C.p:v.p,dt,T?C:v);
+      if(!landing)trail(T?C.p:v.p,dt,T?C:v);
       let Gt = o(),
         te = (e ??= DM(t))(c, j, ht);
       if (te === "failed") {
@@ -23952,6 +23992,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (
           beachLife.hide(),
           (W = ht),
+          rescue.update(v.p,w.turn,dt,false),
           qt.setActive(W),
           document.body.classList.toggle("walking", W),
           W
@@ -24476,7 +24517,7 @@ diffuseColor.a*=wetlandAlpha;`,
       if (((or = !1), Vi.contextLost)) return;
       let Gt = li(0, ht - Ne),
         te = uo(0.08, Gt / 1e3);
-      if (((Ne = ht), (!W && (document.hidden || !Lt)) || (W && qt.paused))) {
+      if (((Ne = ht), (!W && (document.hidden || !Lt)) || (W && qt.paused&&!landing) || (landing&&document.hidden))) {
         ps();
         return;
       }
@@ -24488,6 +24529,10 @@ diffuseColor.a*=wetlandAlpha;`,
       let Ce = (pe("KeyD") || pe("ArrowRight")) - (pe("KeyA") || pe("ArrowLeft")) + Et,
         ze = (pe("KeyS") || pe("ArrowDown")) - (pe("KeyW") || pe("ArrowUp")) + Bt;
       if (W) {
+        if(landing){
+          const cam=landing.tick(Vi.needsFrame?0:Math.min(.25,Gt/1000),dt);
+          if(cam){X(te);_t(cam);ps();return}
+        }
         let hn = et || pe("ShiftLeft") || pe("ShiftRight");
         w.sprint(hn&&Math.hypot(Ce,ze)>.12&&!w.photo);
         w.photo && w.movePhoto(Ce, ze, (pe("KeyE") || pe("Space")) - pe("KeyQ"), te, hn);
@@ -24617,6 +24662,10 @@ diffuseColor.a*=wetlandAlpha;`,
     if (
       (Journey.bind(),location.hash === "#sunset" && (M.fixedMode(false), E=1, Yt(true,false,null)),
       location.hash === "#beach" && Yt(!0, !1, null),
+      location.hash === "#arrival" && (Yt(true,false,null),R(),
+        landing=southLanding(be,c,v,he,Mn,g,()=>{
+          landing=null;yt();w.reset(v.p,false,!w.fixed);v.refreshView(w,dt);nt()
+        })),
       location.hash === "#shells" && Yt(!0, !0, null),
       location.hash==="#camp" && visitWild(3),
       location.hash==="#castle" && visitWild(7),

@@ -3,7 +3,7 @@ import {buildSync} from 'esbuild'
 import {readFileSync,writeFileSync} from 'node:fs'
 const code = buildSync({
   stdin: {contents: `import {start} from './winter.js'
-    start(() => location.replace('./#beach'))`,resolveDir:process.cwd()},
+    start(() => location.replace('./#arrival'))`,resolveDir:process.cwd()},
   define:{KORDA_WINTER:'true'}, bundle:true,minify:true,write:false
 }).outputFiles[0].text
 const read = path => readFileSync(path,'utf8')

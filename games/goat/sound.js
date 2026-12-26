@@ -4,9 +4,11 @@ import clips from './clips.json'
 import recordings from '../snow/lab/recordings.json'
 const {min,max,sin,hypot,random}=Math
 const korda = typeof KORDA_WINTER !== 'undefined' && KORDA_WINTER
+// Three half-second contact sounds in each surface file.
+const steps=new Set(['powder','frost','deck','shallows','grit','grass'])
 const takes={yelp:2,pop:2,rattle:2,thump:2,boom:1,sand:3,splash:5,water:3,tool:3,choppy:3,cracky:3,gull:3,ice:3}
 export function audioScene(winter=false){
- const counts=korda?{snow:1,yelp:1,ice:1,choppy:1,cracky:1,water:1,tool:1,splash:1,boom:1}:winter?{snow:5,yelp:2,ice:3,choppy:3,cracky:3,water:3,tool:3,splash:5,boom:1}:takes
+ const counts=korda?{diesel:1,foghorn:1,signal:1,thunder:1,powder:1,frost:1,deck:1,grit:1,shallows:1,snow:1,yelp:1,ice:1,choppy:1,cracky:1,water:1,tool:1,splash:1,boom:1}:winter?{snow:5,yelp:2,ice:3,choppy:3,cracky:3,water:3,tool:3,splash:5,boom:1}:takes
  let ctx,master,space,muted=false,paused=false,voices=0,t=0,nextGull=5,nextUpdate=0
  const buffers={},beds={},last={},pending={},active=new Set()
  const listener={x:0,y:0,z:0,right:1,back:0}
@@ -59,6 +61,7 @@ export function audioScene(winter=false){
  }
  function play(id,pos,level=.45,rate=1,ready){
    if(!ctx||muted||paused||voices>=28)return
+   if(!ready&&korda&&id==='boom')level*=1.6
    const n=counts[id]||1
    let take=1+Math.floor(random()*n)
    if(last[id]===take)take=take%n+1
@@ -77,7 +80,10 @@ export function audioScene(winter=false){
    source.connect(filter).connect(pan).connect(gain);gain.connect(master);gain.connect(space)
    voices++;active.add(voice)
    source.onended=()=>{voices--;active.delete(voice);gain.disconnect()}
-   source.start()
+   if(korda&&steps.has(id)){
+     const i=last[id+'Step']=((last[id+'Step']??0)+1+Math.floor(random()*2))%3
+     source.start(0,i*.5,.48)
+   }else source.start()
    if(['boom','pop','thump','rattle'].includes(id)){
      const echo=ctx.createBufferSource(),tail=ctx.createGain(),low=ctx.createBiquadFilter(),side=ctx.createStereoPanner()
      echo.buffer=buffer;echo.playbackRate.value=source.playbackRate.value*.92

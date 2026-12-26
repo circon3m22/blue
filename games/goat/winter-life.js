@@ -29,7 +29,7 @@ export function hero(scene,e){
    const surface=ground(e,x,y)
    let h=surface-min(pose.sink/U,.65)*(ride||r||e.inside?0:.73)
    if(ride)h=bed(x,y)+pose.surface/U+.02
-   if(r&&y>=riverEdge(x)&&y<riverFarBank(x))h=sea+(r.surface-r.depth)/U-(swim?.21:0)
+   if(r&&y>=riverEdge(x)&&y<riverFarBank(x))h=sea+(r.surface-Math.min(25,r.depth))/U
    dog.position.set(x/U,h+pose.lift/U,y/U)
    dog.rotation.set(0,PI/2-angle,0,'YXZ')
    pivot.rotation.set(2*PI*(cycle-.099*sin(2*PI*cycle)),0,fall*1.52+(r?.fallPitch||0)*.014)
@@ -104,7 +104,9 @@ export function life(scene,e,audio){
    if(steps!==e.footfall){
      const land=e.footfallType==='land',wade=inStream(x,y)
      steps=e.footfall
-     audio.play(e.inside?'tool':r?'ice':wade?'splash':'snow',pos,e.inside?.09:land?.55:.31,land?.84:1)
+     const surface=e.inside?'deck':r&&y>=riverEdge(x)&&y<riverFarBank(x)?(r.swimming?'shallows':'frost'):wade?'shallows':'powder'
+     const legacy={deck:'tool',frost:'ice',shallows:'splash',powder:'snow'}
+     audio.play(typeof KORDA_WINTER!=='undefined'&&KORDA_WINTER?surface:legacy[surface],pos,e.inside?.23:land?.51:.28,land?.86:1)
      if(!r&&!e.inside)puff(x,y,land?23:wade?13:6,land?1.27:wade?.91:.66)
    }
    if(e.shakeSerial!==shed){shed=e.shakeSerial;puff(x,y,35,2)}

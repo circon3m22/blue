@@ -124,7 +124,7 @@ function patch(e,x,y,step,material){
      const stream=inStream(X,Y)||(Y>7600&&inSkiCreek(X,Y))
      const lake=X<5700?lakeIce(X,Y):Y>4600&&Y<18500?skiIce(X,Y):0
      tint.copy(white).lerp(packed,min(.78,contact[ix]+max(0,h0-h)*.035+e.field.firmness(X,Y)*.27))
-     iceWeight.setX(ix,bank?1:lake)
+     iceWeight.setX(ix,bank&&e.riverRun&&Y>=e.riverRun.ice.top+12?0:bank?1:lake)
      if(stream)tint.copy(pool)
      else if(bank||lake)tint.lerp(frost,bank?1:lake)
      else if(Y>roadY-88)height=min(height,sea+.23)

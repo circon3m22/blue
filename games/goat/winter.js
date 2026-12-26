@@ -99,6 +99,7 @@ export function start(island){
  const {animate,avatar}=hero(scene,e),dog=avatar.dog
  let travel=null
  const controls=winterControls(e,canvas,stages,island,audio,()=>{
+   animate() // Set the rig visibility even when replaying without a prior winter frame.
    travel=passage(avatar,island,audio)
  })
  const focus=new T.Vector3(),offset=new T.Vector3(),clock=new T.Clock()

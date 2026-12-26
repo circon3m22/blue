@@ -76,7 +76,7 @@ function current(){
       vec4 p=modelMatrix*vec4(position,1.);
 
       p.y+=.043*sin(3.9*p.z+sin(p.x-clock)+clock)+.028*cos(p.x*3.-clock*4.+p.z*1.6);
-      world=p;gl_Position=projectionMatrix*viewMatrix*p;
+      world=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;
     }`,
    fragmentShader:`
     uniform float clock; varying vec3 world;

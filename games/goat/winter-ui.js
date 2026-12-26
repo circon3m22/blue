@@ -26,7 +26,7 @@ export function winterControls(e,canvas,stages,island,audio,voyage){
  #message small{color:var(--gold);display:block;text-align:right}
  #fadeWinter{position:fixed;inset:0;background:#11172e;pointer-events:none;z-index:3;opacity:0}
  .flying #message,.sailing :is(header,footer,#hud,#message,#touch,#hurt){display:none!important}
- .sailing #skip{position:fixed;bottom:18px;right:18px;z-index:3}
+ .sailing #skip{position:fixed;top:max(8px,env(safe-area-inset-top));right:12px;z-index:4;font-size:15px;min-height:32px;padding:4px 8px;background:#131f37ad;color:#ffefc9}
  @media(pointer:coarse),(max-width:740px){#message{bottom:calc(var(--bottom) + 145px);font-size:18px}}
  @media(max-height:460px){#message{bottom:40%;max-width:65vw}}
  </style>`)
@@ -80,7 +80,7 @@ export function winterControls(e,canvas,stages,island,audio,voyage){
  function action(){
    if(state.paused||sailing||state.photo)return
    if(e.talking){e.closeDialogue();return}
-   if(e.chapter==='crossed'&&e.view().interaction){
+   if(location.hash==='#voyage'||(e.chapter==='crossed'&&e.view().interaction)){
      clear();sailing=true;document.body.classList.add('sailing')
      const skip=document.createElement('button')
      skip.id='skip';skip.textContent='Пропустить';skip.onclick=island;document.body.append(skip)
@@ -172,5 +172,6 @@ export function winterControls(e,canvas,stages,island,audio,voyage){
      else prompt.textContent=v.interaction
    }
  }
+ if(location.hash==='#voyage')action()
  return state
 }
