@@ -526,6 +526,9 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./print-light.js"></script>
+<script src="./cinema-budget.js"></script>
+<script src="./cinema-practicals.js"></script>
+<script src="./cinema-live.js"></script>
 <script src="./landing.js?v=voyage3"></script>
 <script src="./rescue.js?v=trail5"></script>
 <script src="./score.js?v=shore5"></script>
@@ -4889,6 +4892,33 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
       gr
     );
   }
+  // One lighting state for the skydome, both ocean surfaces, and wet sand.
+  // This is material-space lighting; transparent water never writes depth or samples it for shading.
+  let coastLightScene;
+  const coastLightDusk = {value:0},
+    coastLightSwitch = {get value(){return coastLightScene?.userData.kordaCinemaActive ? 1 : 0;}};
+  const coastLightGLSL = `
+uniform float coastCinemaLive;
+vec3 coastSun(float late){
+  return normalize(mix(vec3(-.72,.91,.42),vec3(-.32,.095,1.),late));
+}
+// Peach near the setting sun, lavender in the earth-shadow opposite it.
+vec3 coastHorizon(vec3 dir,vec3 sun,float late){
+  float toward=smoothstep(-.72,.83,dot(dir.xz,normalize(sun.xz)));
+  return mix(vec3(.94,.86,.744),mix(vec3(.49,.38,.53),vec3(1.,.658,.29),toward),late);
+}
+vec3 coastEnvironment(vec3 dir,vec3 sun,float late){
+  float alt=smoothstep(.018,.58,max(0.,dir.y));
+  vec3 upper=mix(vec3(.16,.47,.74),vec3(.23,.155,.31),late);
+  return mix(coastHorizon(dir,sun,late),upper,alt);
+}
+// Rough glints are tied to the same solar disc as the sky. Soften their sub-pixel tip at distance.
+float coastGlint(vec3 dir,vec3 sun,float distanceToEye){
+  float gap=1.-clamp(dot(dir,sun),0.,1.);
+  float farField=smoothstep(52.,220.,distanceToEye);
+  return .16*exp2(-gap*30.)+mix(.85,.45,farField)*exp2(-gap*mix(225.,80.,farField));
+}
+`;
   var Pl = `
  uniform sampler2D waterDetail;
  // The two scales travel on different wind headings and at different
@@ -6432,7 +6462,8 @@ function kl(x,z){
     const m=branchSurface=base.clone();
     m.onBeforeCompile=shader=>{
       shader.uniforms.leafClock=d0;
-      shader.vertexShader="uniform float leafClock;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+      shader.uniforms.landSun=landRig.landSun;shader.uniforms.landLive=landRig.landLive;
+      shader.vertexShader="uniform float leafClock,landLive;uniform vec3 landSun;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 center=instanceMatrix[3].xyz;
           float phase=dot(center.xz,vec2(.127,.096));
@@ -6445,6 +6476,12 @@ function kl(x,z){
             float patchTint=fract(sin(phase*18.1)*3271.);
             vec3 tint=mix(vec3(.86,.96,1.05),vec3(1.13,1.035,.85),patchTint);
             vColor.rgb*=mix(vec3(.68,.76,.82),tint*1.19,fraction);
+            // Tree-local light envelope: lift the outward sunward crown but retain
+            // the cool ground-facing side. Vertex-only, stable between animation frames.
+            vec3 crown=mat3(instanceMatrix)*vec3(position.x,0.,position.z);
+            float edge=clamp(dot(crown,landSun)*.39,-1.,1.);
+            vColor.rgb*=vec3(1.)+landLive*fraction*
+              (vec3(.14,.095,.044)*edge+vec3(.032,.025,-.008)*max(0.,edge));
           #endif
         #endif`);
     };
@@ -8023,7 +8060,7 @@ function kl(x,z){
     function ocean(scene){
       driftSprites(scene);
       const swimmer={value:new Z(0,-10,0)};
-      const mat=new en({side:De,transparent:true,depthWrite:false,uniforms:{clock:d0,detail:{value:Ul()},swimmer},
+      const mat=new en({side:De,transparent:true,depthWrite:false,uniforms:{clock:d0,detail:{value:Ul()},swimmer,coastDuskAmount:coastLightDusk,coastCinemaLive:coastLightSwitch},
         vertexShader:`
         attribute vec3 level;
         varying vec2 breaker;
@@ -8047,6 +8084,8 @@ function kl(x,z){
         varying vec2 floorMask;
         varying vec3 sea;
         varying vec2 breaker;
+        ${coastLightGLSL}
+        uniform float coastDuskAmount;
         uniform vec3 swimmer;
         uniform sampler2D detail;
         uniform float clock;
@@ -8054,7 +8093,8 @@ function kl(x,z){
           vec2 uv=sea.xz;
           float depth=sea.y-floorMask.x;
           if(depth<.003||floorMask.y<.003)discard;
-          vec3 V=normalize(cameraPosition-sea);
+          vec3 V=(coastCinemaLive>.5&&isOrthographic)?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):normalize(cameraPosition-sea);
+          vec3 sun=coastSun(coastDuskAmount);
           float t=clock;
           vec4 d=texture2D(detail,uv*.076+vec2(.036,-.018)*t);
           vec4 g=texture2D(detail,mat2(.128,.17,-.17,.128)*uv-vec2(.036,.024)*t);
@@ -8069,15 +8109,36 @@ function kl(x,z){
           float fresnel=.025+.92*pow(1.-clamp(dot(N,V),0.,1.),5.);
           float path=depth/max(.4,-refract(-V,N,.747).y);
           float cold=1.-smoothstep(1850.,2390.,uv.y);
+vec3 tint;
+if(coastCinemaLive>.5){
+
+          vec3 deep=mix(vec3(.009,.112,.233),vec3(.022,.082,.177),cold);
+          vec3 shallow=mix(vec3(.048,.53,.44),vec3(.087,.33,.346),cold);
+          // Transmission drops smoothly over the sloping shoal; no framebuffer-depth dependence.
+          tint=mix(deep,shallow,exp2(-.34*max(0.,path-.25)));
+          tint*=mix(vec3(1.),vec3(.93,.85,.96),coastDuskAmount);
+}else{
+
           vec3 deep=mix(vec3(.006,.126,.258),vec3(.017,.073,.165),cold);
           vec3 shallow=mix(vec3(.043,.61,.536),vec3(.091,.354,.366),cold);
-          vec3 tint=mix(shallow,deep,smoothstep(.35,7.,path));
+          tint=mix(shallow,deep,smoothstep(.35,7.,path));
+}
           tint*=.88+.34*sea.y*(1.-smoothstep(80.,290.,rangeToEye))+.19*ripple.x;
           float lace=1.-smoothstep(.01,.19,d.b+.046*ripple.x);
           tint+=vec3(.18,.29,.26)*lace*exp(-.51*path);
+
+if(coastCinemaLive>.5){
+
+          vec3 sky=coastEnvironment(R,sun,coastDuskAmount);
+          tint=mix(tint,sky,fresnel);
+          vec3 solar=mix(vec3(1.,.90,.69),vec3(1.,.58,.27),coastDuskAmount);
+          tint+=solar*coastGlint(R,sun,rangeToEye)*(.48+.48*fresnel);
+}else{
+
           vec3 sky=mix(vec3(.89,.82,.71),vec3(.175,.54,.81),smoothstep(.02,.65,R.y));
           tint=mix(tint,sky,fresnel);
           tint+=vec3(1.,.88,.59)*pow(max(0.,dot(R,normalize(vec3(-.57,.48,.68)))),142.)*1.52;
+}
           float edge=depth+.23*(g.a-.5)+.086*ripple.x;
           float white=.81*(1.-smoothstep(.014,.15,edge));
           white+=smoothstep(.34,.84,lace*.72+g.a*.48)*(1.-smoothstep(.08,.99,edge));
@@ -8091,8 +8152,18 @@ function kl(x,z){
           float ring=distance(uv,swimmer.xz)+.084*ripple.x;
           if(swimmer.y>0.)white+=exp(-12.*pow(abs(ring-.4-fract(t*1.28)*1.3),2.))*(1.-fract(t*1.28));
           white=clamp(white,0.,1.)*(1.-smoothstep(96.,365.,rangeToEye));
+
+if(coastCinemaLive>.5){
+
+          vec3 foamLight=mix(vec3(.825,.93,.91),vec3(.90,.77,.69),coastDuskAmount);
+          tint=mix(tint,foamLight*(.89+.14*d.a),white);
+          vec3 haze=mix(vec3(.56,.754,.80),coastHorizon(-V,sun,coastDuskAmount),.67);
+          tint=mix(tint,haze,smoothstep(180.,1250.,rangeToEye));
+}else{
+
           tint=mix(tint,vec3(.882,.996,.973),white);
           tint=mix(tint,vec3(.56,.794,.836),smoothstep(180.,1250.,distance(cameraPosition,sea)));
+}
           gl_FragColor=vec4(tint,floorMask.y*mix(.47,1.,max(white,smoothstep(.02,2.4,depth))));
           #include <colorspace_fragment>
         }`});
@@ -8607,9 +8678,53 @@ function kl(x,z){
     const tex=new In(light,Se,Hs);tex.minFilter=tex.magFilter=Be;tex.needsUpdate=true;
     return tex;
   }
+  // Paint and canopy share one live rig. No texture rebakes, extra draw calls or screen-space taps.
+  const landRig={
+    landSun:{value:new Z(-.72,.91,.42).normalize()},
+    landKey:{value:new Z(.984,.842,.544)},landSky:{value:new Z(.394,.498,.672)},
+    landHearth:{value:new ve(0,0,0,0)},landBounce:{value:new Z(.087,.054,.035)},landShadow:{value:new Z(.805,0,-.593)},
+    landLive:{value:0},landBake:{value:1}
+  };
+  function bindLandRig(scene){
+    const key=scene.children.find(o=>o.isDirectionalLight),hemi=scene.children.find(o=>o.isHemisphereLight);
+    if(!key||!hemi)return;
+    const baked=landRig.landSun.value.clone(),dir=landRig.landSun.value,
+      lit=landRig.landKey.value,sky=landRig.landSky.value,soil=landRig.landBounce.value,
+      shadow=landRig.landShadow.value,prev=scene.onBeforeRender;
+    scene.onBeforeRender=function(renderer,scene,camera,rt){
+      prev.call(this,renderer,scene,camera,rt);
+      const hearth=this.userData.kordaLandHearth;
+      const hot=landRig.landHearth.value;
+      if(this.userData.kordaCinemaActive===true&&hearth&&hearth.w>0)hot.set(hearth.x,hearth.y,hearth.z,Math.min(1.25,hearth.w));
+      else hot.w=0;
+      if(this.userData.kordaCinemaActive!==true){
+        // Keep the original raw/retro path, including the authored cast shadow direction.
+        if(landRig.landLive.value){
+          dir.copy(baked);lit.set(.984,.842,.544);sky.set(.394,.498,.672);soil.set(.087,.054,.035);
+          shadow.set(.805,0,-.593);landRig.landLive.value=0;landRig.landBake.value=1;
+        }
+        return;
+      }
+      landRig.landLive.value=1;
+      dir.subVectors(key.position,key.target.position);
+      if(dir.lengthSq()<1e-8)dir.copy(baked);else dir.normalize();
+      // RGB supplied by Three.js is already in linear working colour space.
+      const k=Math.min(1.33,Math.max(0,key.intensity/2.84)),h=Math.min(1.34,Math.max(0,hemi.intensity/1.48)),
+            kc=key.color,hc=hemi.color,gc=hemi.groundColor;
+      lit.set(k*(.13+.87*kc.r),k*(.13+.87*kc.g),k*(.13+.87*kc.b));
+      sky.set(h*(.26+.32*hc.r),h*(.27+.34*hc.g),h*(.31+.37*hc.b));
+      soil.set(h*(.075+.16*gc.r),h*(.055+.12*gc.g),h*(.043+.11*gc.b));
+      const q=dir.x*dir.x+dir.z*dir.z;
+      if(q>1e-6)shadow.set(-dir.x,0,-dir.z).multiplyScalar(1/Math.sqrt(q));
+      else shadow.set(.805,0,-.593);
+      // The baked red channel describes a horizon in the original survey's sun direction.
+      // Let that directional term go if the sun moves; the green ambient occlusion stays put.
+      landRig.landBake.value=Math.min(1,Math.max(0,(dir.dot(baked)-.60)/.39));
+    };
+  }
   const footLight={value:new Z(0,-9999,0)};
   function Sy(i) {
-
+ bindLandRig(i);
  const data=survey();
  buildFen(data);
  const surface=new Uint8Array(Se*Hs*4);
@@ -8657,6 +8772,7 @@ function kl(x,z){
  e.colorSpace=nn;e.generateMipmaps=true;e.minFilter=TA;e.magFilter=Be;e.needsUpdate=true;
       n = new Re({ map: e });
     n.onBeforeCompile = (d) => {
+      Object.assign(d.uniforms,landRig);
       d.uniforms.footLight=footLight;d.uniforms.skyAccess={value:lightMap};d.uniforms.groundTiles={value:details};d.uniforms.fenSoils={value:soils};
       ((d.uniforms.quay = { value: t }),
         (d.uniforms.coastClock = d0),
@@ -8676,6 +8792,7 @@ landPos=position;coastNormal=normal;`,
     ${Pl}
     ${Lf}
     uniform sampler2D groundTiles,fenSoils,skyAccess; uniform vec3 footLight;
+    uniform vec4 landHearth;uniform vec3 landSun,landKey,landSky,landBounce,landShadow;uniform float landLive,landBake;
     vec3 printAt(vec2 uv,vec2 cell,vec2 dx,vec2 dy){
       vec2 s=vec2(1./3.,.5);
       vec2 p=(cell+.03125+fract(uv)*.9375)*s;
@@ -8811,7 +8928,7 @@ landPos=position;coastNormal=normal;`,
       float drift=grain(wind*.118);
       float waves=wind.x*18.+5.7*sin(wind.y*.72+drift*4.)+14.*drift+2.*grain(bank*1.13);
       float ripples=(sin(waves)+.32*sin(waves*2.))*(1.-smoothstep(.048,.15,px));
-      float shadow=dot(slope,normalize(vec3(-.84,1.,.32)));
+      float shadow=dot(slope,mix(normalize(vec3(-.84,1.,.32)),landSun,landLive));
       vec3 ochre=mix(vec3(.52,.319,.176),vec3(.831,.627,.353),smoothstep(.17,.98,shadow));
       float gust=grain(vec2(wind.x*.18-coastClock*.93,wind.y*1.35));
       float streak=smoothstep(.19,.42,gust+.16*sin(.25*wind.x-1.6*coastClock));
@@ -8853,7 +8970,7 @@ landPos=position;coastNormal=normal;`,
         vec3 shale=mix(vec3(.087,.096,.142),vec3(.445,.356,.274),smoothstep(.04,.97,strata));
         shale*=.81+.21*fracture-.16*split+.23*tufts;
         vec3 lit=normalize(nf+.093*vec3(striation,tufts,1.-fracture));
-        float sun=max(0.,dot(lit,normalize(vec3(-.64,.72,.42))));
+        float sun=max(0.,dot(lit,mix(normalize(vec3(-.64,.72,.42)),landSun,landLive)));
         shale*=vec3(.68,.76,.93)+sun*vec3(.85,.68,.49);
         float moss=smoothstep(.34,.71,nf.y+.36*tufts+.23*grain(faceUV*.3))*smoothstep(2.,6.,landPos.y);
         shale=mix(shale,vec3(.129,.203,.065)*(.91+.42*striation+.34*sun),moss*.71);
@@ -8864,9 +8981,11 @@ landPos=position;coastNormal=normal;`,
     vec3 facing=normalize(coastNormal+vec3(.0001));
     float warmth=clamp(dot(facing,vec3(-.54,.73,.4)),0.,1.);
     vec3 sky=texture2D(skyAccess,vMapUv).rgb;
-    float sunMask=sky.r*sky.b;
-    vec3 surfaceN=normalize(mix(facing,normalize(plane*sign(plane.y)+vec3(0.,1.e-9,0.)),.24));
-    float ndl=max(0.,dot(surfaceN,normalize(vec3(-.72,.91,.42))));
+    float horizon=mix(1.,sky.r,landBake);
+    // Keep broad sky occlusion, but soften canopy projections baked for another sun.
+    float sunMask=horizon*mix(1.,sky.b,.66+.34*landBake);
+    vec3 surfaceN=normalize(mix(facing,normalize(plane*sign(plane.y)+vec3(0.,1.e-9,0.)),.24+.17*landLive*(1.-flatness)));
+    float ndl=max(0.,dot(surfaceN,landSun));
     float cloudShade=smoothstep(.04,.44,grain(bank*.018+coastClock*vec2(.008,-.004))+.23*grain(bank*.042));
     // Break the baked canopy shadows into clusters of light on the forest floor.
     float forestShade=smoothstep(.03,.44,1.-sky.b)*(1.-smoothstep(.085,.44,px));
@@ -8874,26 +8993,40 @@ landPos=position;coastNormal=normal;`,
       vec2 uv=bank+vec2(.052,.031)*sin(coastClock*1.12+bank.y*.34);
       float gaps=grain(uv*.78)+.64*grain(uv*2.7)+.33*grain(uv*6.4);
       float spot=smoothstep(.114,.27,gaps);
-      sunMask=mix(sunMask,sky.r*(.086+1.18*spot),forestShade*.79);
+      sunMask=mix(sunMask,horizon*(.086+1.18*spot),forestShade*(.55+.24*landBake));
       diffuseColor.rgb*=mix(vec3(1.),vec3(.59,.79,1.03)+spot*vec3(.91,.59,.22),forestShade*.68);
     }
     float key=sunMask*ndl*(1.-.19*cloudShade);
-    vec3 lightWrap=vec3(.394,.498,.672)*sky.g+vec3(.984,.842,.544)*key;
-    lightWrap+=vec3(.087,.054,.035)*max(0.,-surfaceN.x)*sky.g;
+    vec3 lightWrap=landSky*sky.g+landKey*key;
+    // Ground bounce reaches sheltered rock faces; never evens out the lit ridge.
+    float bounce=mix(max(0.,-surfaceN.x),(.19+.81*(1.-max(0.,surfaceN.y)))*(1.-.62*ndl),landLive);
+    lightWrap+=landBounce*bounce*sky.g;
+    // The survey ground is unlit. Match the nearby practical on the same soil;
+    // no shadow cube, additional texture or fullscreen pass is required.
+    if(landHearth.w>0.){
+      vec3 toFire=landHearth.xyz-landPos;
+      float fireD2=dot(toFire,toFire);
+      if(fireD2<64.){
+        float reach=1.-smoothstep(8.,64.,fireD2);
+        float lambert=max(0.,dot(surfaceN,toFire)*inversesqrt(max(.01,fireD2)));
+        lightWrap+=vec3(.98,.34,.075)*(landHearth.w*reach*(.41+.59*lambert)/(1.+.21*fireD2));
+      }
+    }
     diffuseColor.rgb*=mix(vec3(1.),lightWrap,smoothstep(-.4,.74,landPos.y));
     // Grounding on slopes. Detach this short penumbra as the player jumps.
     vec3 dp=landPos-footLight;
     if(dot(dp,dp)<7.){
       float support=1.-smoothstep(.14,.89,abs(dp.y));
       float toe=exp(-dot(dp.xz,dp.xz)*5.8);
-      vec2 shadowDir=vec2(dot(dp.xz,vec2(.805,-.593))-.57,dot(dp.xz,vec2(.593,.805)));
+      vec2 shadowDir=vec2(dot(dp.xz,landShadow.xz)-.57,dot(dp.xz,vec2(-landShadow.z,landShadow.x)));
       float soft=exp(-dot(shadowDir*vec2(1.37,5.3),shadowDir));
       diffuseColor.rgb*=1.-support*(vec3(.55,.53,.42)*toe+vec3(.28,.29,.19)*soft);
     }
     if(bank.y<2125.&&landPos.y>54.&&fen<.01){
       float crust=grain(st*.31)+.33*grain(st*2.7);
       float powder=smoothstep(.08,.92,soil.g+.33*crust);
-      vec3 snowLight=mix(vec3(.283,.389,.576),vec3(1.,.945,.84),smoothstep(.0,.78,key))*sky.g;
+      vec3 snowLight=mix(mix(vec3(.283,.389,.576),landSky*.84,landLive),
+        mix(vec3(1.,.945,.84),vec3(.27)+.76*landKey,landLive),smoothstep(.0,.78,key))*sky.g;
       diffuseColor.rgb=mix(diffuseColor.rgb,snowLight*(.97+.1*crust),powder*.79);
     }
     if(closeup>.002){
@@ -12114,6 +12247,7 @@ landPos=position;coastNormal=normal;`,
         uniforms: {
           ...SouthCoast.uniforms,
           time: e,
+          coastDuskAmount: coastLightDusk, coastCinemaLive: coastLightSwitch,
           waterDetail: { value: n },
           rings: { value: s },
           impacts: { value: r },
@@ -12158,7 +12292,8 @@ landPos=position;coastNormal=normal;`,
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
         fragmentShader: `
-    ${SouthCoast.shared}uniform float time,detail,copyIsDisplay,hasImpact;
+    ${coastLightGLSL}
+    ${SouthCoast.shared}uniform float coastDuskAmount,time,detail,copyIsDisplay,hasImpact;
     uniform vec4 rings[10],impacts[4];
     uniform sampler2D seafloor,mirrorMap;
     uniform vec2 frame;
@@ -12205,7 +12340,9 @@ landPos=position;coastNormal=normal;`,
       float incline=mix(.094,.179,smoothstep(8.,10.,margin));
       float travel=min(14.,depth/max(.38,-raySea.y-incline*dot(raySea.xz,seaward)));
       vec3 under=vec3(.93,.73,.47);
-      vec3 sky=mix(vec3(.97,.55,.37),vec3(.145,.53,.92),smoothstep(.0,.55,R.y));
+      vec3 sun=coastSun(coastDuskAmount);
+      vec3 sky=coastCinemaLive>.5?coastEnvironment(R,sun,coastDuskAmount)
+          :mix(vec3(.97,.55,.37),vec3(.145,.53,.92),smoothstep(.0,.55,R.y));
       vec3 reflected=sky;
       if(detail>.0&&nearField>.0){
         vec2 shift=(mat3(viewMatrix)*vec3(N.x,0.,N.z)).xy;
@@ -12237,10 +12374,26 @@ landPos=position;coastNormal=normal;`,
       float thickness=smoothstep(.05,.61,wave+.07*fine.x);
       float face=dot(swellN.xz,vec2(-.76,.64));
       scatter*=.86+face*.63+.26*wave+.19*(ripples.b-.5);
+
+if(coastCinemaLive>.5){
+
+      scatter+=vec3(.016,.185,.115)*thickness;
+      scatter*=mix(vec3(1.),vec3(.94,.83,.94),coastDuskAmount);
+}else{
+
       scatter+=vec3(.016,.24,.135)*thickness;
+}
       vec3 c=mix(scatter,under*vec3(.9,1.07,1.14),trans);
       float F=.021+.979*pow(1.-nv,5.);
       c=mix(c,mix(reflected,sky,.07),min(1.,F+(.08+.18*pow(1.-nv,2.))*nearField));
+vec3 sunlight=vec3(1.,.945,.61);float glint=0.;
+if(coastCinemaLive>.5){
+
+      sunlight=mix(vec3(1.,.90,.69),vec3(1.,.58,.27),coastDuskAmount);
+      glint=coastGlint(R,sun,distance(cameraPosition,wp));
+      c+=sunlight*glint*(.55+.48*F);
+}else{
+
       vec3 sun=normalize(vec3(-.32,.095,1.));
       float glitter=sunPath(R,sun,310.),sunband=sunPath(R,sun,31.);
       float beam=exp(-38.*pow(abs(dot(R.xz,vec2(.9524,.3048))),2.));
@@ -12249,6 +12402,7 @@ landPos=position;coastNormal=normal;`,
       float fleck=sunPath(R,normalize(vec3(-.53,.62,-.6)),195.);
       c+=vec3(1.,.69,.34)*(.51*sunband+2.18*glitter);
       c+=vec3(.86,.95,1.)*fleck*.55*nearField;
+}
       vec2 front=normalize(vec2(-beachSlope(q.x),1.));
       vec2 flow=q+.34*swellN.xz+.186*fine;
       vec4 foam=texture2D(waterDetail,flow*.165+vec2(.028,.115)*time);
@@ -12276,6 +12430,7 @@ landPos=position;coastNormal=normal;`,
       float coverage=smoothstep(.53,1.03,flecks+.52*froth)*min(1.,froth*2.6);
       float whites=clamp(coverage+.86*lip+.39*lace*min(froth,1.),0.,1.);
       vec3 salt=mix(vec3(.57,.823,.866),vec3(.99,1.,1.),smoothstep(.25,.86,flecks+.17*lip+.09*wave));
+      if(coastCinemaLive>.5)salt*=mix(vec3(1.),vec3(.98,.86,.81),coastDuskAmount);
       c=mix(c,salt,whites);
       // A widening plume of brackish water and a broken foam line at each river mouth.
       float cx=1142.;
@@ -12287,7 +12442,7 @@ landPos=position;coastNormal=normal;`,
       c=mix(c,vec3(.023,.44,.38),.44*plume*(1.-smoothstep(.08,1.12,outlet))*(1.-whites));
       c+=vec3(.53,.73,.68)*plume*(1.-smoothstep(.03,.24,abs(outlet-.8)))*smoothstep(.41,.77,flecks);
 
-      c+=vec3(1.,.945,.61)*sparkle(q,time)*nearField*smoothstep(.01,.35,depth)*(.58+thickness);
+      c+=sunlight*sparkle(q,time)*nearField*smoothstep(.01,.35,depth)*(coastCinemaLive>.5?(.08+.60*glint)*(.5+thickness):.58+thickness);
       c=mix(c,vec3(.005,.044,.105),smoothstep(13.,50.,depth));
       cut*=1.-smoothstep(1.,8.5,inland)*(1.-smoothstep(.76,1.65,outlet));
       gl_FragColor=vec4(c,cut);
@@ -13026,11 +13181,13 @@ landPos=position;coastNormal=normal;`,
      `,
               )),
             (a.uniforms.paws = t),
+            (a.uniforms.coastDuskAmount = coastLightDusk), (a.uniforms.coastCinemaLive = coastLightSwitch),
             (a.uniforms.waterDetail = { value: Ul() }),
             (a.fragmentShader =
               Pl +
               ZA +
-              `uniform vec3 paws; varying vec3 islandPoint; uniform float seconds;
+              coastLightGLSL+
+              `uniform vec3 paws; varying vec3 islandPoint; uniform float coastDuskAmount,seconds;
 ` +
               a.fragmentShader.replace(
                 "#include <opaque_fragment>",
@@ -13059,8 +13216,18 @@ landPos=position;coastNormal=normal;`,
          float film=1.-smoothstep(wash,wash+.24,islandPoint.y);
          outgoingLight*=mix(vec3(1.),vec3(.59,.61,.63),wet);
          vec3 R=reflect(-waterView(islandPoint),vec3(.0,1.,.0));
+
+if(coastCinemaLive>.5){
+
+         vec3 wetSun=coastSun(coastDuskAmount);
+         float path=sunPath(R,wetSun,32.);
+         vec3 wetLight=mix(vec3(.118,.151,.154),vec3(.238,.123,.082),coastDuskAmount);
+         outgoingLight+=wetLight*film*(.3+rim+path*1.8);
+}else{
+
          float path=sunPath(R,normalize(vec3(-.32,.095,1.)),20.);
          outgoingLight+=vec3(.24,.114,.065)*film*(.36+rim+path*2.);
+}
          outgoingLight+=vec3(.05,.074,.102)*wet*grain.r;
          outgoingLight+=vec3(.35,.25,.13)*step(.89,grain.b)*film;
        }
@@ -16951,6 +17118,11 @@ landPos=position;coastNormal=normal;`,
     s.texture.name = "goat-south-print-color";
     let r = new ti(1, 1, { depthTexture: new Hr(1, 1) });
     r.texture.name = "goat-south-print-hero";
+    // A photo or flight frame never reads a character silhouette. The cinema
+    // path shares a permanently clear 1x1 depth mask instead of drawing/clearing
+    // a full 2x hero framebuffer just to represent that absence.
+    const emptyHero=new ti(1,1,{depthTexture:new Hr(1,1)});
+    let emptyHeroReady=false;
     let a = new Or(),
       c = new bi(-1, 1, 1, -1, 0, 1),
       l = new en({
@@ -17173,24 +17345,28 @@ landPos=position;coastNormal=normal;`,
         E = i.getRenderTarget() === null;
       return (g(w, T, C), E && i.getRenderTarget() === null && i.info === V && V.render.frame > x && V.render.calls > 0 && !D.isContextLost());
     }
-    function v(w, T, C, D) {
-      const light=l.uniforms.lightUV.value;
-      if(C.isOrthographicCamera||!T)light.set(0,0,0);
-      else{
-        const sunset=coastDusk(C.position);
-        light.set(-.72+.4*sunset,.91-.815*sunset,.42+.58*sunset).transformDirection(C.matrixWorldInverse);
-        if(light.z<-.25){
-          light.applyMatrix4(C.projectionMatrix);
-          light.set(.5+.5*light.x,.5+.5*light.y,.53+.47*sunset);
-        }else light.set(0,0,0);
+    function v(w, T, C, D, fx) {
+      // Filmic compositing has its own look and camera data. Only build the
+      // classic sun projection and terrain-height print grade for native DM.
+      if(!fx){
+        const light=l.uniforms.lightUV.value,sunset=coastDusk(C.position);
+        if(C.isOrthographicCamera||!T)light.set(0,0,0);
+        else{
+          light.set(-.72+.4*sunset,.91-.815*sunset,.42+.58*sunset).transformDirection(C.matrixWorldInverse);
+          if(light.z<-.25){
+            light.applyMatrix4(C.projectionMatrix);
+            light.set(.5+.5*light.x,.5+.5*light.y,.53+.47*sunset);
+          }else light.set(0,0,0);
+        }
+        l.uniforms.inkStrength.value=T===2?.94:.67;
+        l.uniforms.ortho.value=!!C.isOrthographicCamera;
+        l.uniforms.overhead.value=!!C.fixedView;
+        l.uniforms.alpine.value=C.position.z<2100&&C.position.y>34;
+        l.uniforms.dusk.value=sunset;
+        l.uniforms.groundView.value=1-je((C.position.y-Ge(C.position.x,C.position.z)-13)/50);
+        l.uniforms.raw.value=!T;
       }
-      l.uniforms.inkStrength.value=T===2?.94:.67;
-      ((l.uniforms.ortho.value = !!C.isOrthographicCamera),
-        (l.uniforms.overhead.value = !!C.fixedView),
-        (l.uniforms.alpine.value = C.position.z<2100&&C.position.y>34),
-        (l.uniforms.dusk.value=coastDusk(C.position)),
-        (l.uniforms.groundView.value=1-je((C.position.y-Ge(C.position.x,C.position.z)-13)/50)),
-        (l.uniforms.raw.value = !T),
+      (
         (l.uniforms.clipNear.value = C.near),
         (l.uniforms.clipFar.value = C.far),
         (l.uniforms.waterline.value = C.occlusionFloor ?? (C.waterline > -10 ? C.waterline : -1e3)),
@@ -17218,41 +17394,57 @@ landPos=position;coastNormal=normal;`,
       let U = x * b,
         L = E * b;
       l.uniforms.px.value.set(1 / x, 1 / E);
+      const heroTarget=fx&&(C.photo||!heroEnabled)?emptyHero:r;
       let k = i.getRenderTarget(),
         O = C.layers.mask,
         z = i.shadowMap.autoUpdate,
         W = w.overrideMaterial;
       try {
-        ((s.width !== U || s.height !== L) && s.setSize(U, L),
-          (r.width !== U || r.height !== L) && r.setSize(U, L),
-          i.setRenderTarget(s),
-          g("color", w, C),
-          C.layers.set(1),
-          (i.shadowMap.autoUpdate = !1),
-          i.setRenderTarget(r),
-          (C.photo || !heroEnabled) ? i.clear() : g("hero", w, C));
+        // Cinema draws the same geometry once, at the exact native pixel-plate
+        // width; the original higher-res character/occlusion mask stays intact.
+        const sceneTarget=fx?fx.targets(x,E):s;
+        ((!fx && (s.width !== U || s.height !== L)) && s.setSize(U, L),
+          (heroTarget===r&&(r.width !== U || r.height !== L)) && r.setSize(U, L),
+          i.setRenderTarget(sceneTarget),
+          fx?.checkTarget(sceneTarget),
+          g("color", w, C));
+        if(heroTarget===emptyHero){
+          if(!emptyHeroReady){
+            i.setRenderTarget(emptyHero);
+            fx.checkTarget(emptyHero);i.clear();
+            emptyHeroReady=true;
+          }
+        }else{
+          C.layers.set(1);
+          i.shadowMap.autoUpdate = !1;
+          i.setRenderTarget(r);
+          (C.photo || !heroEnabled) ? i.clear() : g("hero", w, C);
+        }
       } finally {
         ((B[q] = I), (B[y] = F), (C.layers.mask = O), (w.overrideMaterial = W), (i.shadowMap.autoUpdate = z), i.setRenderTarget(k));
       }
-      return m("composite", a, c, D);
+      if(fx && !D.isContextLost())return fx.compose(C,heroTarget,l.uniforms,k);
+      return !D.isContextLost() && m("composite", a, c, D);
     }
     function M(w, T, C) {
       if (i.getRenderTarget() !== null) return "failed";
       let D = m("direct", w, T, C);
       return C.isContextLost() ? "lost" : !D || d ? ((f = "failed"), f) : ((f = "degraded"), f);
     }
-    function S(w, T, C) {
+    function S(w, T, C, fx) {
       let D = i.getContext();
       if (D.isContextLost()) return "lost";
+      if (fx && f!=="normal") return "degraded";
       if (f === "failed") return f;
       if (((A = d = !1), f === "degraded")) return M(w, C, D);
-      let V = v(w, T, C, D);
+      let V = v(w, T, C, D, fx);
+      if(fx && (A || d))return "degraded"; // Retry the untouched DM material before reporting any failure.
       return D.isContextLost() ? "lost" : d ? ((f = "failed"), f) : A ? ((f = "failed"), M(w, C, D)) : V ? "normal" : "pending";
     }
     return (
       (S.noteShaderError = p),
       (S.resetContext = () => {
-        rejected.clear();shadowsSupported=heroEnabled=true;f="normal";A=d=false;
+        rejected.clear();shadowsSupported=heroEnabled=true;f="normal";A=d=false;emptyHeroReady=false;
       }),
       S
     );
@@ -17261,7 +17453,8 @@ landPos=position;coastNormal=normal;`,
     return Math.max(.58*ST(...Nf(p.x,p.z)),IT(p.x,p.z))*(1-je((p.y-95)/245));
   }
   function BM(i, t, e) {
-    const dusk={value:0};
+    coastLightScene=i;
+    const dusk=i.userData.kordaSkyDusk=coastLightDusk;
     let n = new re(
       new Bn(120, 48, 32),
       new en({
@@ -17269,8 +17462,9 @@ landPos=position;coastNormal=normal;`,
         depthWrite: !1,
         vertexShader:
           "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position.z=gl_Position.w;}",
-        uniforms:{dusk,skyTime:d0},
+        uniforms:{dusk,skyTime:d0,coastCinemaLive:coastLightSwitch},
         fragmentShader: `varying vec3 v;
+${coastLightGLSL}
 uniform float dusk,skyTime;
 // Direction-space cloud banks. Two heights drift separately without a seam
 // around the camera, with a peach light along the underside of each bank.
@@ -17292,11 +17486,14 @@ void main(){
  vec3 c=mix(vec3(.94,.86,.744),vec3(.31,.686,.945),smoothstep(.0,.28,band));
  c=mix(c,vec3(.047,.326,.772),smoothstep(.17,.62,band));
  c=mix(c,vec3(.034,.151,.386),smoothstep(.47,.91,band));
- vec3 late=mix(vec3(1.,.658,.29),vec3(1.,.255,.18),smoothstep(0.,.267,band));
+ vec3 sun=coastSun(dusk);
+ float facing=smoothstep(-.72,.83,dot(n.xz,normalize(sun.xz)));
+ vec3 late=coastCinemaLive>.5
+   ?mix(coastHorizon(n,sun,1.),mix(vec3(.53,.235,.355),vec3(1.,.255,.18),facing),smoothstep(0.,.267,band))
+   :mix(vec3(1.,.658,.29),vec3(1.,.255,.18),smoothstep(0.,.267,band));
  late=mix(late,vec3(.565,.115,.246),smoothstep(.21,.5,band));
  late=mix(late,vec3(.086,.069,.235),smoothstep(.4,.8,band));
  c=mix(c,late,dusk);
- vec3 sun=normalize(mix(vec3(-.72,.91,.42),vec3(-.32,.095,1.),dusk));
  float d=distance(n,sun);
  float halo=exp(-d*5.);
  c+=vec3(.75,.38,.123)*halo;
@@ -23690,7 +23887,7 @@ diffuseColor.a*=wetlandAlpha;`,
   Rd && (Vi.watchCanvas(Rd.canvas), FI(Rd.canvas, Rd.renderer));
   function FI(i, t) {
     Vi.stage("scene");
-    let e,
+    let e, liveCinema=null, cinemaUnavailable=false,
       n = "",
       s = Te("#goatPostModeStatus");
     function r(ht) {
@@ -23702,6 +23899,7 @@ diffuseColor.a*=wetlandAlpha;`,
         let si =
           [ht.getProgramInfoLog(Gt), ht.getShaderInfoLog(te), ht.getShaderInfoLog(Ce)].filter(Boolean).join(`
 `) || "WebGL shader link failed.";
+        if(liveCinema?.noteShaderError(si))return; // optional compositing cannot take down gameplay
         (console.error("GOAT WebGL:", si), e?.noteShaderError(ht, Gt, te, Ce) ? (n = si) : Vi.fail("shader", si));
       }));
     function o() {
@@ -23818,6 +24016,7 @@ diffuseColor.a*=wetlandAlpha;`,
     let flightMode=1,flightAim=-1;
     const flightButtons=Array.from(document.querySelectorAll("#flightPrint button"));
     function setFlightMode(mode,save=true){
+      if(mode!==1)liveCinema?.leave(mode);
       flightMode=mode;
       flightButtons.forEach((b,k)=>b.setAttribute("aria-pressed",String(mode===k)));
       if(save)try{localStorage.setItem("korda-flight-graphics",String(mode))}catch{}
@@ -23975,6 +24174,18 @@ diffuseColor.a*=wetlandAlpha;`,
       return T ? C.refresh(w, dt) : v.refreshView(w, dt);
     }
 
+    function drawPixels(mode,camera,walking){
+      const native=(e??=DM(t));
+      if(mode!==1){liveCinema?.leave(mode);return native(c,mode,camera);}
+      if(!cinemaUnavailable&&!liveCinema){
+        try {
+          if(!globalThis.KordaCinemaLive)throw Error("cinema runtime unavailable");
+          liveCinema=globalThis.KordaCinemaLive.create({THREE:be,scene:c,key:h,hemi:u,renderer:t});
+        } catch(err){cinemaUnavailable=true;document.documentElement.dataset.kordaCinema="fallback";console.warn("Korda Cinema:",err.message);}
+      }
+      const viewer=walking&&!w.photo?k().p:camera.position;
+      return liveCinema?liveCinema.render(native,mode,camera,viewer,walking,T?.id??null,dt,coastDusk(viewer)):native(c,mode,camera);
+    }
     let landing=null;
     timber=globalThis.createTimber(be,c,Ge,g);
     rescue=createRescue(be,c,he,(x,z)=>x>1300&&z>2100&&z<2400?(Harbour.floor(x,z)??Ge(x,z)):Ge(x,z),g,()=>!landing&&W&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen,Fl,
@@ -24004,7 +24215,7 @@ diffuseColor.a*=wetlandAlpha;`,
       else beachLife.hide();
       if(!landing)trail(T?C.p:v.p,dt,T?C:v);
       let Gt = o(),
-        te = (e ??= DM(t))(c, j, ht);
+        te = drawPixels(j,ht,true);
       if (te === "failed") {
         (r(!1), Vi.failAfterFrame(n || "WebGL shader link failed."));
         return;
@@ -24132,6 +24343,7 @@ diffuseColor.a*=wetlandAlpha;`,
       (oe(mapX(1250), te * rm(Gt), mapZ(1310) + te * $V(Gt), 0, -Gt), ht && (mt.copy(Tt.to), (ot = 0), (At = -Gt), P.reset(ot, At), (Tt = null)));
     }
     function ie() {
+      liveCinema?.resetTiming();
       (t.setPixelRatio(uo(devicePixelRatio, Math.min(t.economy?1:1.55,Math.sqrt(2580000/(innerWidth*innerHeight))))),
         t.setSize(innerWidth, innerHeight, !1),
         (l.aspect = innerWidth / innerHeight),
@@ -24521,6 +24733,7 @@ diffuseColor.a*=wetlandAlpha;`,
       for (let Gt of document.querySelectorAll("body > :is(canvas,header,footer,#stick,#vertical,#flightPrint,#southBeachHud)")) Gt.inert = ht;
     }
     (i.addEventListener("webglcontextlost", () => {
+      liveCinema?.dispose();liveCinema=null;cinemaUnavailable=false;
       ((_n = performance.now()), r(!1), un(!0), W ? yt() : J(), gt());
     }),
       i.addEventListener("webglcontextrestored", () => {
@@ -24589,10 +24802,12 @@ diffuseColor.a*=wetlandAlpha;`,
       let Gt = li(0, ht - Ne),
         te = uo(0.08, Gt / 1e3);
       if (((Ne = ht), (!W && (document.hidden || !Lt)) || (W && qt.paused&&!landing) || (landing&&document.hidden))) {
+        liveCinema?.suspendTiming();
         ps();
         return;
       }
       if (W && qt.combat.wheelOpen) {
+        liveCinema?.suspendTiming();
         ((Nt += Gt), ps());
         return;
       }
@@ -24722,13 +24937,13 @@ diffuseColor.a*=wetlandAlpha;`,
           L(l, !1, dt, te));
         let hn = o();
         if(flightMode){
-          const result=(e??=DM(t))(c,flightMode,l);
+          const result=drawPixels(flightMode,l,false);
           if(result==="failed"){Vi.failAfterFrame(n||"WebGL shader link failed.");return}
           if(result!=="lost"&&result!=="pending"){a(hn);r(result==="degraded");ii=qc}
         }else{
-          t.render(c,l);a(hn);r(false);ii=qc;
+          liveCinema?.leave(0);t.render(c,l);a(hn);r(false);ii=qc;
         }
-      }
+      }else liveCinema?.suspendTiming();
       ps();
     }
     if (
