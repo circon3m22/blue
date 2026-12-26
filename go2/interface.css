@@ -125,10 +125,11 @@ body #goatBoot{z-index:110;font:21px Tiny;background:var(--lagoon);border:4px so
 /* Clean view while recording. A paused game and dialogs always stay usable. */
 body.filmFrame:not(.at-title)>:is(header,footer,#stick,#vertical,#hud,#hint,#flightPrint,#aim,#tags,#info,#catchNote),
 body.filmFrame #southBeachHud:has(#southMenu[hidden]){visibility:hidden!important}
+body.filmFrame #citadel:not([hidden]) section:not([hidden]){visibility:visible}
 #filmHelp{font-size:16px;grid-column:1/-1;color:var(--honey)}
 body:not([data-beach-graphics="3"]) #filmHelp{display:none}
 @media (max-width:440px){
- #flightPrint{max-width:calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)))}
- #flightPrint button{font-size:clamp(12px,4vw,16px);min-width:0;flex:1;padding-inline:4px}
+ #flightPrint{width:min(360px,calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right))))}
+ #flightPrint button{font-size:clamp(12px,4vw,16px);min-width:0;flex:1 1 auto;justify-content:center;padding-inline:4px}
  #flightPrint button::before{display:none}
 }

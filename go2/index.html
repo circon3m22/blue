@@ -461,7 +461,7 @@ body.landing #southBeachHud{visibility:hidden}
 #folio.atlas #mapTip{color:#193953;background:#f1faffde;bottom:10px;left:12px;transform:none;text-shadow:1px 1px white}
 #folio.atlas button:disabled{opacity:.55}
 @media(max-height:500px){#folio.atlas .controls{bottom:12px}#folio.atlas #mapTip{font-size:12px}}
-</style><link rel="stylesheet" href="./interface.css?v=film4"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
+</style><link rel="stylesheet" href="./interface.css?v=film5"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
 <header><button id="home">Корда</button><select aria-label="Перелёт"><option>Перелететь…</option></select><button id="names">Метки</button><button id="low">К земле</button></header>
 <div id="hud" class="panel"></div>
 <div id="flightPrint" role="group" aria-label="Графика полёта (P)">
@@ -6062,7 +6062,7 @@ function kl(x,z){
         ink.setHex(color);
         for(const v of [a,b,c]){pos.push(...v);rgb.push(ink.r,ink.g,ink.b)}
       };
-      build({box,pole,bud,cone,rod,tri});
+      build({box,pole,bud,cone,rod,tri,vertexCount:()=>pos.length/3});
       const g=new se();
       g.setAttribute("position",new Wt(pos,3));g.setAttribute("color",new Wt(rgb,3));g.computeVertexNormals();
       const craft=/Причал|сваи|обшивка|Гать|мост|Переправа|Пасть|маяк|мельница|двор|Дом |Мастерская|Арсенал|Пиршественная|зал|Ночлег|стен|Башн|гранит|сланец|базальт|камень|крыша|настил|ферма|развалины/i.test(name);
@@ -8630,6 +8630,36 @@ function kl(x,z){
     function ocean(scene){
       driftSprites(scene);
       const swimmer={value:new Z(0,-10,0)};
+      // Far tiles retain every shoreline vertex and all shared edges. A deep,
+      // fully open tile can reuse the same stitched index as the terrain.
+      const tiles=[],deepIndex=NT(8);
+      function waterIndex(level,full){
+        const N=rs+1,B=8;
+        const deep=k=>level[k*3]<-2.6&&level[k*3+1]===1&&level[k*3+2]>10;
+        let k=0;
+        while(k<N*N&&deep(k))k++;
+        if(k===N*N)return deepIndex;
+        const active=new Uint8Array(N*N);
+        for(let i=0;i<full.length;i+=6)active[full[i]]=1;
+        const indices=[];
+        for(let y=0;y<rs;y+=B)for(let x=0;x<rs;x+=B){
+          const a=x+y*N;
+          let open=true;
+          for(let j=0;j<=B&&open;j++)for(let i=0;i<=B;i++)
+            if(!deep(a+j*N+i)){open=false;break}
+          if(open){
+            const center=a+(N+1)*B/2;
+            let v=a;
+            for(const step of [N,1,-N,-1])for(let i=0;i<B;i++){
+              indices.push(center,v,v+step);v+=step;
+            }
+          }else for(let j=0;j<B;j++)for(let i=0;i<B;i++){
+            const v=a+j*N+i;
+            if(active[v])indices.push(v,v+N,v+1,v+1,v+N,v+1+N);
+          }
+        }
+        return indices.length<full.length?new bo(indices,1):null;
+      }
       const mat=new en({side:De,transparent:true,depthWrite:false,uniforms:{...skyCycle.shared,clock:d0,detail:{value:Ul()},swimmer},
         vertexShader:`
         attribute vec3 level;
@@ -8650,6 +8680,8 @@ function kl(x,z){
           float theta=.215*off.x+.512*off.y+2.28*t+.26*sin(.47*off.x-.61*t);
           h+=storm*(.69*sin(theta-.38*cos(theta))-.15*cos(2.*theta)+.25*sin(.66*off.x-.21*off.y-2.67*t));
           breaker=vec2(b,crest);
+          // Transition to normal detail before simplifying the deep-water grid.
+          h*=1.-smoothstep(102.,208.,distance(position,cameraPosition))*smoothstep(4.,10.,b);
           sea=vec3(x,h,z);
           floorMask=level.xy;
           gl_Position=projectionMatrix*viewMatrix*vec4(sea,1.);
@@ -8749,6 +8781,8 @@ function kl(x,z){
         if(!index.length)continue;
         const geo=new se();geo.setAttribute("position",new Wt(pos,3));geo.setAttribute("level",new Wt(uv,3));geo.setIndex(index);
         geo.computeBoundingSphere();geo.boundingSphere.radius+=2.31;
+        const distant=waterIndex(uv,index);
+        if(distant)tiles.push({geo,fine:geo.index,distant});
         const mesh=new re(geo,mat);mesh.layers.set(qs);mesh.renderOrder=8;mesh.name="Внешний прибой";scene.add(mesh);
       }
       // Radiating strips share the coastal mesh boundary and fade at the horizon.
@@ -8769,6 +8803,12 @@ function kl(x,z){
       const offshore=new re(far,mat);offshore.layers.set(qs);offshore.renderOrder=8;scene.add(offshore);
       return (cam,time,p)=>{
         if(p&&p.y<.66&&p.y> -2)swimmer.value.set(p.x,1,p.z);else swimmer.value.y=-1;
+        for(const {geo,fine,distant} of tiles){
+          const s=geo.boundingSphere;
+          const threshold=211*forestScale.value+s.radius+(geo.index===fine?11:0);
+          const target=cam.position.distanceToSquared(s.center)>threshold*threshold?distant:fine;
+          if(geo.index!==target)geo.setIndex(target);
+        }
       };
     }
     function settlements(scene){
@@ -12358,6 +12398,8 @@ landPos=position;coastNormal=normal;`,
       // A new InstancedMesh starts FULL. The visible prefix is built below,
       // including on the first frame that a reef enters the frustum.
       m.count=0;m.instanceMatrix.setUsage(Je);
+      // Sea life is visible through refraction but not in the planar mirror.
+      m.layers.set(qs);
       m.name=names[k];m.frustumCulled=false;scene.add(m);return m;
     }
     function place(x,z,k,s,up=0){
@@ -12618,6 +12660,7 @@ landPos=position;coastNormal=normal;`,
     let T = new ge(),
       C = [];
     i.add(T);
+    const mirrorPatches=[],mirrorFrustum=new En(),mirrorView=new $t();
     let D = !1,
       V = !1,
       x = 0,
@@ -12661,6 +12704,13 @@ landPos=position;coastNormal=normal;`,
       if (D || !V || y.overrideMaterial) return;
       let F = q.getRenderTarget();
       if (F && F.texture.name !== "goat-south-print-color") return;
+      // Large ocean strips can overlap the camera even when every visible
+      // fragment is buried in sand. Avoid a full second render facing inland.
+      if(!o.value){
+        mirrorFrustum.setFromProjectionMatrix(mirrorView.multiplyMatrices(I.projectionMatrix,I.matrixWorldInverse));
+        V=mirrorPatches.some(box=>mirrorFrustum.intersectsBox(box));
+        if(!V)return;
+      }
       ((D = !0), F ? l.set(F.width, F.height) : q.getDrawingBufferSize(l));
       let R = +!!F,
         U = F?.texture.type ?? ki,
@@ -12700,6 +12750,22 @@ landPos=position;coastNormal=normal;`,
               O.set([mt, dn(dt + 0.055, lt), dn(dt, lt + 0.055)], Q * 3),
               z.set([t(dt, lt), t(dt + 0.055, lt), t(dt, lt + 0.055)], Q * 3));
           }
+        if(F){
+          // Include one sample fringe at the edge for interpolation, and
+          // bypass these conservative bounds during explosion displacement.
+          for(let col=0;col<R;col+=8){
+            const box=new Ke();
+            for(let v=0;v<=U;v++)for(let u=col;u<=col+8;u++){
+              const id=u+v*(R+1);
+              if(z[id*3]>.56)continue;
+              box.expandByPoint(m.fromBufferAttribute(k,id));
+            }
+            if(!box.isEmpty()){
+              box.expandByVector(m.set(1.3,1.3,4.2));
+              mirrorPatches.push(box);
+            }
+          }
+        }
         (L.setAttribute("coastSamples", new de(O, 3)),
           L.setAttribute("floorSamples", new de(z, 3)),
           L.computeBoundingSphere(),
@@ -23281,7 +23347,8 @@ diffuseColor.a*=wetlandAlpha;`,
     root.position.set(x,y,z);scene.add(root);
     const iron=0x203146,brass=0xc47b39,red=0xab392b,white=0xf5ebca;
     const ring=(r,y,a)=>[r*sin(a),y,r*cos(a)];
-    root.add(CoveArt(({tri,box,bud,pole,rod,cone})=>{
+    const flowers=[];
+    const tower=CoveArt(({tri,box,bud,pole,rod,cone,vertexCount})=>{
       const course=(t,h,r,R,c,n=32,phase=0,rough=0)=>{
         for(let i=0;i<n;i++){
           const a=i*tau/n+phase,b=a+tau/n;
@@ -23367,11 +23434,14 @@ diffuseColor.a*=wetlandAlpha;`,
         if(Y< -26)continue;
         if(r>16&& (Y< -3||Math.abs(Mn(x+X+1,z+Z)-Mn(x+X-1,z+Z))>1.14))continue;
         {
+          flowers.push(vertexCount());
           for(let k=0;k<6;k++)bud(k%2?0x708840:0x999e48,X+.18*sin(k),Y+.24,Z+.18*cos(k),.083,.46,.075,.71,k);
           if(j%3===0)for(let k=0;k<5;k++)bud(j%2?0xb976bb:0xffe6a3,X+.15*cos(k),Y+.54,Z+.15*sin(k),.092,.138,.094);
         }
       }
-    },"Северный маяк"));
+    },"Северный маяк");
+    flowers.push(tower.geometry.attributes.position.count);
+    root.add(tower);
     const lamp=CoveArt(({pole,bud})=>{
       for(let j=0;j<15;j++)pole(j%2?0xffdc64:0xfff8cb,0,28.46+j*.19,0,1.08+.24*cos(j*.76),.18,1.08+.24*cos(j*.76));
     },"Линза Френеля");
@@ -23383,7 +23453,13 @@ diffuseColor.a*=wetlandAlpha;`,
         fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(1.,.79,.44,.18*(1.-v.y)*(1.-v.y));}`}));
       beam.position.z=s*38;beam.rotation.x=s*PI/2;rays.add(beam);
     }
-    return time=>{rays.rotation.y=time*.48};
+    return (time,eye)=>{
+      rays.rotation.y=time*.48;
+      // The randomized flower clusters form a progressive draw range.
+      // Keep the entire tower, lens and cottage even at the far horizon.
+      const away=eye.distanceTo(root.position)/forestScale.value;
+      tower.geometry.setDrawRange(0,flowers[Math.round((flowers.length-1)*je((148-away)/73))]);
+    };
   }
   function Hv(scene) {const i=new ge(); i.position.set(mapX(0),0,mapZ(0));i.scale.setScalar(1/3);scene.add(i);
     let t = new Map(),
@@ -24071,7 +24147,7 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       wildDraw(ht,viewer,te,Gt&&!w.photo);
       distancePlants.draw(ht,viewer,Gt,t.domElement.height);
-      dunes(ht,te,Gt?C.p:null);reefView(ht,te);beacon(te);forest.draw(ht,viewer);falls(viewer,te);colony(viewer,te,Gt&&ht.isOrthographicCamera&&!w.photo);
+      dunes(ht,te,Gt?C.p:null);reefView(ht,te);beacon(te,viewer);forest.draw(ht,viewer);falls(viewer,te);colony(viewer,te,Gt&&ht.isOrthographicCamera&&!w.photo);
       groves.draw(ht,viewer);hamlet(ht,Gt&&!w.photo?C.p:null);
       let ze = U(ht.position)||!!(Gt&&T!==Cove.island);
       ((ze||Gt) && (I(), ht.layers.enable(B)),
