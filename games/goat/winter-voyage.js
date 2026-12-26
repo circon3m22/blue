@@ -139,7 +139,7 @@ export function passage(avatar,island,audio){
      if(shot===shots.length){ended=true;island();return}
    }
    const [length,name,text]=shots[shot],u=t/length,storm=shot===3,night=shot===1
-   if(detailed)KordaScore.enter(['winter','winter','harbour','battle'][shot])
+   if(detailed&&!waiting)KordaScore.enter('voyage')
    mate.position.x=storm?2.77:3.26
    mate.rotation.y=storm?.28:.15
    coat.rotation.z=.049*sin(t*3)

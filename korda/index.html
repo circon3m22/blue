@@ -517,8 +517,8 @@ body.landing #southBeachHud{visibility:hidden}
 <noscript><p>Для запуска карты нужен JavaScript.</p></noscript>
 </aside>
 <script src="./landing.js?v=voyage3"></script>
-<script src="./rescue.js?v=voyage3"></script>
-<script src="./score.js?v=voyage3"></script>
+<script src="./rescue.js?v=snow4"></script>
+<script src="./score.js?v=snow4"></script>
 <script id="goatBootMonitor">
 (()=>{
  const byId=id=>document.getElementById(id)
@@ -9225,7 +9225,7 @@ function cheremsha(ball,box){
     const wardrobe=[],names=["Шляпа","Плащ","Ботинки"],places=["Голова","Одежда","Обувь"],bombs=["Осколочная","Молотов","Дымовая"];
     function save(){
       clearTimeout(saveTimer);saveTimer=0;
-      try{localStorage.setItem(store,JSON.stringify({wear:[...worn],tiles:[...seen],trail,loot,type,flag:destination,stamps:[...stamps]}))}catch{}
+      try{localStorage.setItem(store,JSON.stringify({wear:[...worn],tiles:[...seen],loot,type,flag:destination,stamps:[...stamps]}))}catch{}
     }
     addEventListener("pagehide",save);
     function acquire(label){
@@ -9378,19 +9378,17 @@ function cheremsha(ball,box){
       sync();
     }
     const step=18;
-    const trail=Array.isArray(data.trail)?data.trail.filter(Number.isInteger).slice(-180):[];
     let last="",chart,redraw;
     function trace(p){
       where=p;
       const x=Math.floor(p.x/step),y=Math.floor(p.z/step),id=x+256*y;
       if(last===id)return;last=id;
-      if(trail.at(-1)!==id){trail.push(id);if(trail.length>180)trail.shift()}
-
       for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)if(i*i+j*j<=10)seen.add(id+i+j*256);
       if(!saveTimer)saveTimer=setTimeout(save,650);
     }
-    function atlas(full=false){
-      if(!where||!open("atlas",bar('<div><small>О С Т Р О В</small>Корда<em>━  Тропы　▲ Высоты　▰ Мелководье</em></div>')+'<canvas></canvas><div id="mapTip"></div><div class="controls"><button id="minusMap" aria-label="Отдалить">−</button><button id="plusMap" aria-label="Приблизить">+</button><button id="homeMap" aria-label="К Кнопику">◎</button><button id="allMap">Вся карта</button><button id="clearMap">Снять</button></div>'))return;
+    function atlas(){
+      let clear=false;
+      if(!where||!open("atlas",bar('<div><small>О С Т Р О В</small>Корда<em>━  Тропы　▲ Высоты　▰ Мелководье</em></div>')+'<canvas></canvas><div id="mapTip"></div><div class="controls"><button id="allMap" aria-pressed="false">Показать всю карту</button></div>'))return;
       const canvas=panel.querySelector("canvas"),ctx=canvas.getContext("2d"),W=360,H=416,X=613,Y=1618;
       const rx=x=>(x-X)/3,ry=z=>(z-Y)/3;
       function paint(c,seed){
@@ -9440,21 +9438,12 @@ function cheremsha(ball,box){
       const page=sheet(),{g,box,rnd}=paint(page,131);g.drawImage(chart,0,0);
       const points=[["Дикий пляж",1080,he(1080)-14.5],["Ракушки",...Fl(0,-29)],["Тихая Заводь",Cove.X,Cove.Z0],...ZV.slice(3),["Сердце леса",1126,2223],["Западный мыс",1000,he(1000)-15],["Восточный мыс",1270,he(1270)-15]];points[7][0]="Замок сахуров";
       const openAt=(x,z)=>{
-        if(full)return true;
+        if(clear)return true;
         const u=x/step-.5,v=z/step-.5;
         for(let i=Math.floor(u);i<=Math.ceil(u);i++)for(let j=Math.floor(v);j<=Math.ceil(v);j++)
           if((u-i)**2+(v-j)**2<.77&&seen.has(i+256*j))return true;
         return false
       };
-      // Plot the actual journey, skipping flights and checkpoint jumps.
-      for(let j=1;j<trail.length;j++){
-        const a=trail[j-1],b=trail[j],dx=b%256-a%256,dz=(b>>8)-(a>>8);
-        if(Math.abs(dx)>1||Math.abs(dz)>1)continue;
-        for(let d=0;d<1;d+=.5){
-          const u=rx((a%256+.5+dx*d)*step),v=ry(((a>>8)+.5+dz*d)*step);
-          box("#723643",u,v,3,3);box("#ffc557",u,v,2,2);
-        }
-      }
       // A continuous bank under individually scalloped banks of cumulus.
       const cloud=sheet(),ink=paint(cloud,228).box;
       for(let j=0;j<H;j++)for(let i=0;i<W;i++){
@@ -9487,9 +9476,9 @@ function cheremsha(ball,box){
       for(let j=0;j<H;j++)for(let i=0;i<W;i++){
         if(openAt(X+3*i,Y+3*j))pixels.data[4*(i+W*j)+3]=0;
       }
-      sky.putImageData(pixels,0,0);g.drawImage(cloud,0,0);
+      sky.putImageData(pixels,0,0);
       for(const [x,y] of [[44,53],[279,353],[46,312],[304,55]]){
-        if(!openAt(X+3*x,Y+3*y)||Mn(X+3*x,Y+3*y)>-7)continue;
+        if(Mn(X+3*x,Y+3*y)>-7)continue;
         box("#96e2dc",x-11,y+2,24,1);box("#673942",x-8,y,17,2);box("#e28c49",x-10,y-2,21,2);
         box("#413447",x,y-18,1,16);box("#ff6149",x+1,y-18,5,3);
         for(let k=0;k<11;k++){box("#fff6c2",x-1-Math.floor(k*.74),y-14+k,Math.floor(k*.74)+1,1);box("#ffc267",x+1,y-14+k,Math.floor(k*.62)+1,1)}
@@ -9498,7 +9487,6 @@ function cheremsha(ball,box){
       terrain.getContext("2d").drawImage(page,0,0);
       const labels=[];
       points.forEach(([label,x,z],i)=>{
-        if(!openAt(x,z))return;
         const u=Math.round(rx(x)),v=Math.round(ry(z));
         if(i===8){
           box("#524247",u-8,v+1,17,4);
@@ -9537,23 +9525,26 @@ function cheremsha(ball,box){
         if(i===7)for(let k=-2;k<=2;k++)box("#434164",u+k*4,v-4,2,3);
         labels.push([label,u,v,i]);
       });
-      let zoom=full?1:Math.min(5,1650/innerWidth+2),cx=full?W/2:rx(where.x),cy=full?H/2:ry(where.z),scale;
-      const all=$("allMap");all.textContent=full?"К разведке":"Вся карта";all.title="Показать всю карту";
-      all.onclick=()=>{close();atlas(!full)};
-      $("minusMap").disabled=full;
+      let zoom=Math.max(3,Math.min(5,1650/innerWidth+2)),cx=rx(where.x),cy=ry(where.z),scale;
+      const all=$("allMap");
+      all.onclick=()=>{
+        clear=!clear;
+        all.textContent=clear?"Вернуть облака":"Показать всю карту";
+        all.setAttribute("aria-pressed",String(clear));redraw()
+      };
       redraw=()=>{
         if(mode!=="atlas")return;
         const w=innerWidth,h=innerHeight;
         if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
         scale=Math.min(w/W,Math.max(140,h-(h<501&&w>540?20:108))/H)*zoom;
         ctx.imageSmoothingEnabled=false;
-        {const x=(w/2-cx*scale)%(W*scale)-W*scale;
+        if(clear){ctx.fillStyle="#258eac";ctx.fillRect(0,0,w,h)}else{const x=(w/2-cx*scale)%(W*scale)-W*scale;
           // Cloud cover continues across every edge of the chart.
 
           for(let a=x;a<w;a+=W*scale)for(let b=(h/2-cy*scale)%(H*scale)-H*scale;b<h;b+=H*scale)
             ctx.drawImage(backdrop,Math.floor(a),Math.floor(b),Math.ceil(W*scale)+1,Math.ceil(H*scale)+1)
         }
-        const street=scale>5.5&&!full;
+        const street=scale>5.5;
         ctx.drawImage(street?terrain:page,w/2-cx*scale,h/2-cy*scale,W*scale,H*scale);
         housePins.length=0;
         const sx=x=>Math.round(w/2+(x-cx)*scale),sy=y=>Math.round(h/2+(y-cy)*scale);
@@ -9635,6 +9626,7 @@ function cheremsha(ball,box){
             housePins.push([x,y,house]);
           }
         }
+        if(!clear)ctx.drawImage(cloud,w/2-cx*scale,h/2-cy*scale,W*scale,H*scale);
         if(destination){
           const x=sx(rx(destination[0])),y=sy(ry(destination[1]));
           boxes.push([x+7,y-12,13,16]);
@@ -9643,20 +9635,20 @@ function cheremsha(ball,box){
           ctx.fillStyle="#e34442";ctx.fillRect(x+2,y-23,11,8);
         }
         const major=new Set([0,1,2,3,7,8]);
-        for(const [,u,v,i] of labels)if(major.has(i))boxes.push([sx(u),sy(v-4),11*scale,10*scale]);
+        for(const [,u,v,i] of labels)if(major.has(i)&&openAt(...points[i].slice(1)))boxes.push([sx(u),sy(v-4),11*scale,10*scale]);
         const placeName=([label,u,v,i])=>{
-          if(street&&i===1&&!full&&scale>10)return;
-          const size=full&&w<540?(major.has(i)?13:11):major.has(i)?Math.max(14,Math.min(18,13+scale*2)):14;
+          if(!openAt(...points[i].slice(1))||(street&&i===1&&scale>10))return;
+          const size=major.has(i)?Math.max(14,Math.min(18,13+scale*2)):14;
           ctx.font=size+"px Tiny";
           const half=ctx.measureText(label).width/2+6;
           if(sx(u)<0||sx(u)>w||sy(v)<50||sy(v)>h-36)return;
           const x=Math.max(half+7,Math.min(w-half-7,sx(u)));
           const iconScale=street?2:scale;
           const offsets=[8*iconScale+11,-18*iconScale-10,8*iconScale+29,-18*iconScale-29];
-          if(full)offsets.push(0,48,-48,66,-66,84,-84);
+
           for(const d of offsets){
             const y=sy(v)+Math.round(d);
-            if(y<(full&&h<501?25:78)||y>h-(full&&h<501?40:68)||boxes.some(([a,b,r,t])=>Math.abs(a-x)<r+half&&Math.abs(b-y)<t+9))continue;
+            if(y<78||y>h-68||boxes.some(([a,b,r,t])=>Math.abs(a-x)<r+half&&Math.abs(b-y)<t+9))continue;
             boxes.push([x,y,half,9]);
             ctx.lineWidth=4;ctx.strokeStyle="#163450";ctx.fillStyle=major.has(i)?"#fff1c1":"#effcf3";
             if(major.has(i)){
@@ -9692,34 +9684,23 @@ function cheremsha(ball,box){
         ctx.fillStyle="#173852";ctx.fillText("С",0,-29);ctx.restore();
         ctx.strokeStyle="#f6db95";ctx.lineWidth=2;ctx.strokeRect(5,5,w-10,h-10);
       };
-      const fingers=new Map(),unpin=$("clearMap"),help=$("mapTip");
+      const fingers=new Map(),help=$("mapTip");
       let tap=null;
       function constrain(){
         cx=Math.max(0,Math.min(W,cx));cy=Math.max(0,Math.min(H,cy));
-        if(zoom===1){cx=W/2;cy=H/2}
+
       }
       function zoomAt(x,y,mult){
         const prev=zoom;
-        if(full){if(mult>1)all.click();return}zoom=Math.max(3,Math.min(14,zoom*mult));
+        zoom=Math.max(3,Math.min(14,zoom*mult));
         cx+=(x-canvas.width*.5)*(1-prev/zoom)/scale;
         cy+=(y-canvas.height*.5)*(1-prev/zoom)/scale;
         constrain();redraw();
       }
       function status(){
-        unpin.hidden=!destination;
-        help.textContent=destination?"До метки  ·  "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":full?"Обзор острова":"Фиолетовая линия ведёт к цели";
+        help.textContent=destination?"До метки · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":"Фиолетовая линия ведёт к цели";
       }
       status();
-      unpin.onclick=()=>{destination=null;guide.hidden=true;save();status();redraw()};
-      $("homeMap").onclick=()=>{if(full)return all.click();
-        cx=rx(where.x);cy=ry(where.z);
-        zoom=ST(...Nf(where.x,where.z))>.6?Math.min(14,11*zoom/scale):3.5;redraw()
-      };
-      $("plusMap").onclick=()=>{
-        if(zoom===1){cx=rx(where.x);cy=ry(where.z)}
-        zoomAt(canvas.width/2,canvas.height/2,1.56)
-      };
-      $("minusMap").onclick=()=>zoomAt(canvas.width/2,canvas.height/2,1/1.56);
       canvas.onwheel=e=>{e.preventDefault();e.stopPropagation();zoomAt(e.clientX,e.clientY,Math.exp(-Math.max(-450,Math.min(450,e.deltaY))*.002))};
       function span(){
         const [p,q]=fingers.values();
@@ -9743,13 +9724,16 @@ function cheremsha(ball,box){
         if(tap&&e.type==="pointerup"){
           const u=cx+(e.x-canvas.width/2)/scale,v=cy+(e.y-canvas.height/2)/scale;
           if(u>=0&&v>=0&&u<W&&v<H){
+            if(destination&&Math.hypot(u-rx(destination[0]),v-ry(destination[1]))*scale<28){
+              destination=null;guide.hidden=true;tap=null;save();status();redraw();return
+            }
             const pin=housePins.find(([x,y])=>Math.hypot(e.x-x,e.y-y)<Math.min(16,scale*1.41));
             if(pin){
               const h=pin[2];
               destination=Fl(...Harbour.town(h,h.door,h.l+1));
               save();status();help.textContent=h.name+" · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м";redraw();return;
             }
-            const poi=labels.find(([,x,y])=>Math.hypot(x-u,y-v)*scale<14);
+            const poi=labels.find(([,x,y,i])=>openAt(...points[i].slice(1))&&Math.hypot(x-u,y-v)*scale<14);
             destination=poi?points[poi[3]].slice(1):[Math.round(X+u*3),Math.round(Y+v*3)];
             save();status();redraw();
           }
@@ -10221,9 +10205,18 @@ function cheremsha(ball,box){
     if(Ridge.deck(x,z)!=null||Cove.walk(x,z)!=null||ledgeY(x,z)>Mn(x,z)+.2)return false;
     const dx=(Mn(x+.39,z)-Mn(x-.39,z))/.78,dz=(Mn(x,z+.39)-Mn(x,z-.39))/.78;
     const grade=Math.hypot(dx,dz);
-    if(grade<.94)return false;
+    if(grade<.42)return false;
     const vx=dx/grade,vz=dz/grade,speed=velocity.x*vx+velocity.z*vz;
-    const slide=Math.max(0,speed+Math.min(5.6,1.15+4.4*(grade-.94)));
+    // Slow just the uphill component of displacement, once per physics step.
+    // Leave the steering velocity intact so traction is independent of frame rate.
+    if(grade<1.96){
+      if(speed>0){
+        const t=(grade-.42)/1.54,loss=speed*dt*.82*t*t*(3-2*t);
+        pos.x-=vx*loss;pos.z-=vz*loss
+      }
+      return false
+    }
+    const slide=Math.max(0,speed+Math.min(5.6,1.15+4.4*(grade-1.96)));
     velocity.x-=slide*vx;velocity.z-=slide*vz;
     return true;
   }
@@ -16457,7 +16450,7 @@ function cheremsha(ball,box){
     );
   }
   var I0 = ["waves", "wind", "forest"],
-    vM = { signal:1, grit:1, grass:1, deck:1, shallows:1, sand: 1, water: 1, splash: 1, gull: 3, tool: 1 },
+    vM = { signal:1, chest:1, medicine:1, heal:1, clubpick:1, delivery:1, grit:1, grass:1, deck:1, shallows:1, sand: 1, water: 1, splash: 1, gull: 3, tool: 1 },
     F5 = [...I0, ...Object.entries(vM).flatMap(([i, t]) => Array.from({ length: t }, (e, n) => i + (n + 1)))],
     wM = { pop: 1, yelp: 1, rattle: 1, boom: 1, choppy: 1, cracky: 1, smoke: 1, fire: 1, action1: 1, action2: 1, action3: 1, action4: 1 },
     bM = (i, t) => (i.startsWith("action") ? i : i + t),

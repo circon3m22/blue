@@ -77,7 +77,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   function treat(){
     if(!state.med||!canAct())return
     if(!command("recover"))return say("Здоровье уже полное",1.3)
-    state.med--;save();audio.play("signal",player,.5,1.4);say("Здоровье восстановлено",1.6)
+    state.med--;save();audio.play("heal",player,.55);say("Здоровье восстановлено",1.6)
   }
   aid.onclick=treat
   function setup(enemies,factory,homes){
@@ -241,7 +241,9 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       else say(mask===7?"Груз собран! Подай сигнал у мачты.":"Лекарства спасены!",1.6)
     }
     if(kind==="finish"){state.done=true;say("Миссия 01 завершена! Черемша · Ты успел! Лекарства доставлены.",9)}
-    audio.play("signal",pos,.5,1.15);save();action.hidden=true;reachable=false;current=null
+    const cue=bit===8?"signal":({club:"clubpick",box:"medicine",chest:"chest",finish:"delivery"})[kind]
+    if(cue)audio.play(cue,pos,.55)
+    save();action.hidden=true;reachable=false;current=null
   }
   action.onclick=act
   addEventListener("keydown",e=>{

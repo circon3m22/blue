@@ -25,11 +25,11 @@ export function audioScene(winter=false){
    const buf=await ctx.decodeAudioData(await res.arrayBuffer())
    buffers[id]=buf
    if(pending[id]){pending[id]();delete pending[id]}
-   if(!['wind','forest','waves'].includes(id))return
+   if(!['wind','forest','waves','ski'].includes(id))return
    const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner(),filter=ctx.createBiquadFilter()
    source.buffer=buf;source.loop=true;gain.gain.value=0;filter.Q.value=-3
    source.connect(filter).connect(pan).connect(gain).connect(master)
-   source.start(0,random()*buf.duration);beds[id]={gain,filter,pan}
+   source.start(0,random()*buf.duration);beds[id]={gain,filter,pan,source}
  }
  function start(){
    if(!window.AudioContext||muted)return
@@ -45,7 +45,7 @@ export function audioScene(winter=false){
      for(let j=Math.ceil(.024*ctx.sampleRate);j<samples.length;j++)samples[j]=(random()*2-1)*Math.exp(-9*j/ctx.sampleRate)
    }
    reverb.buffer=ir;space=ctx.createGain();space.gain.value=.085;space.connect(reverb).connect(master)
-   const files=['action1','action2','action3','action4',...Object.entries(counts).flatMap(([k,n])=>Array.from({length:n},(_,i)=>k+(i+1))),'waves','wind','forest']
+   const files=['action1','action2','action3','action4',...Object.entries(counts).flatMap(([k,n])=>Array.from({length:n},(_,i)=>k+(i+1))),'waves','wind','forest',...(korda?['ski']:[])]
    for(const id of files)void load(id).catch(e=>console.warn('SNOW audio',id,e))
  }
  addEventListener('pointerdown',start,true);addEventListener('keydown',start,true)
@@ -102,12 +102,17 @@ export function audioScene(winter=false){
    for(const voice of active)locate(voice)
    const set=(name,volume,pan,frequency)=>{
      const bed=beds[name];if(!bed)return
-     bed.gain.gain.setTargetAtTime(volume,ctx.currentTime,.37)
+     bed.gain.gain.setTargetAtTime(volume,ctx.currentTime,name==="ski"?.075:.37)
      bed.pan.pan.setTargetAtTime(max(-.8,min(.8,pan)),ctx.currentTime,.18)
      bed.filter.frequency.setTargetAtTime(frequency,ctx.currentTime,.24)
    }
    if(winter){
      const {storm,inside,river,speed}=trees
+     if(beds.ski){
+       const glide=min(1,max(0,((trees.glide||0)-.04)*1.25))
+       set('ski',.31*Math.sqrt(glide),0,1700+glide*2700)
+       beds.ski.source.playbackRate.setTargetAtTime(.76+.38*glide,ctx.currentTime,.18)
+     }
      set('wind',inside?.036:.07+.31*storm+.16*speed,sin(t*.72)*.44,inside?430:4400+speed*4000)
      set('forest',inside?0:.048*(1-storm),.2,3000)
      set('waves',river*.17,-.18,1900)

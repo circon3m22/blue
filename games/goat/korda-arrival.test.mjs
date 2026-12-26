@@ -43,9 +43,10 @@ for(const skip of [false,true])test('Launch hands control back on dry sand'+(ski
 })
 test('Fist, club, loot, rescue signal, ambushes and handoff at the pier',()=>{
  const {create,storage,events,elements}=load('rescue.js','createRescue')
+ const cues=[]
  let hp=1,coins=0,time=0
  const port=(x,z)=>[1420+x,2260+z]
- const game=create(T,new T.Scene(),beach,sand,{play(){}},()=>true,port,()=>new T.Group(),
+ const game=create(T,new T.Scene(),beach,sand,{play(id){cues.push(id)}},()=>true,port,()=>new T.Group(),
    name=>{if(name==='recover'&&hp<3){hp=3;return true}},()=>coins++)
  const enemy=()=>({root:new T.Group(),pose(){}})
  const team=Array.from({length:5},(_,i)=>{
@@ -91,4 +92,5 @@ test('Fist, club, loot, rescue signal, ambushes and handoff at the pier',()=>{
  assert.deepEqual(counts,[2,3,4])
  assert.equal(progress().done,true)
  assert.equal(p.z,2280)
+ assert.deepEqual(cues,['clubpick','chest','heal','medicine','medicine','medicine','signal','delivery'])
 })

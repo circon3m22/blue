@@ -111,10 +111,10 @@ export function life(scene,e,audio){
    }
    if(e.shakeSerial!==shed){shed=e.shakeSerial;puff(x,y,35,2)}
    if(s){
-     if(e.wearingSkis&&s.speed>30&&!s.lift&&t>glide){audio.play(s.ice>.5?'ice':'snow',pos,.09+s.speed/1570,.78);glide=t+.175}
+     if((typeof KORDA_WINTER==="undefined"||!KORDA_WINTER)&&e.wearingSkis&&s.speed>30&&!s.lift&&t>glide){audio.play(s.ice>.5?'ice':'snow',pos,.09+s.speed/1570,.78);glide=t+.175}
      for(const a of s.sprays)if(a.at>spray){
        if(a.kind==='pole'){
-         if(a.at!==lastTap){audio.play('ice',pos,.115,.83);lastTap=a.at}
+         if(a.at!==lastTap){audio.play(typeof KORDA_WINTER!=='undefined'&&KORDA_WINTER?'powder':'ice',pos,.065,.94);lastTap=a.at}
          puff(a.x,a.y,5,.44)
        }else puff(a.x,a.y,9,a.power*1.44)
      }

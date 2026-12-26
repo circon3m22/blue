@@ -116,6 +116,7 @@ export function start(island){
    const {fixed,photo,yaw,pitch,zoom}=controls
    controls.read(dt)
    if(!photo){e.advance(dt);powder()}
+   if(typeof KORDA_WINTER!=='undefined'&&KORDA_WINTER)KordaScore.winter(e)
    const speed=e.wearingSkis?e.skiRun.speed/500:0
    animate()
    const alpha=1-Math.exp(-dt*5),inside=e.inside
@@ -161,7 +162,7 @@ export function start(island){
    forest();land(camera,focus);ice(focus,camera);house();wildlife(dog.position,camera)
    const {x,y}=e.player
    const brook=ease(0,8,streamWidth(y))*(1-ease(26,244,abs(streamX(y)-x)))
-   audio.tick(dt,dog.position,camera,{storm:e.storyWeather.storm,inside,river:e.riverRun?.waterPresence(x,y)||brook,speed})
+   audio.tick(dt,dog.position,camera,{storm:e.storyWeather.storm,inside,river:e.riverRun?.waterPresence(x,y)||brook,speed,glide:photo||e.skiRun?.lift?0:speed})
    controls.update()
    filter(scene,controls.mode,camera)
  }
