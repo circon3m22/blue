@@ -61,7 +61,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     replay.hidden=!state.done
   }
   replay.hidden=!state.done
-  replay.onclick=()=>{if(!confirm('Стереть прогресс всех сюжетных миссий?'))return;try{localStorage.removeItem(key);localStorage.removeItem(stateKey)}catch{}history.replaceState(null,"","#arrival");location.reload()}
+  replay.onclick=()=>{if(!confirm('Стереть прогресс всех сюжетных миссий?'))return;try{localStorage.removeItem(key);localStorage.removeItem(stateKey);localStorage.removeItem('go2.keep.1')}catch{}history.replaceState(null,"","#arrival");location.reload()}
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),vec=(x,z)=>new T.Vector3(x,floor(x,z),z)
   let team=[],guards=[],make,player,route=[],quest=[],drop,boat,peace=false,previous=0,ward=[]
   const target=(pos,name,kind)=>({pos,name,kind})
@@ -310,7 +310,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       else if(s===1)step(2,"Из журнала · Вчера здесь было девять метров глубины. Между обломками виден новый риф.")
       else if(s===2)step(3,"Свежая порода! Риф поднялся со дна. Проверь глубиномер на восточном берегу.")
       else if(s===3)step(4,"Глубиномер записал толчок до крушения. Отнеси данные Черемше на катер.")
-      else{world.travel(at('boat'));finish("05 · Подводный толчок поднял риф. Черемша нанесла опасную мель на морские карты.")}
+      else{world.travel(at('boat'));finish("05 · Риф отмечен на карте. Черемша · Толчок совпал со звоном на севере. Встретимся у южных ворот Замка Сахуров.")}
     }
     if(idle())return
     audio.play(q.kind==='start'?'medicine':'chest',player,.52);save()
@@ -670,5 +670,5 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
   }
-  return {update,chart,setup,struck,models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&idle()},get duel(){return !state.club},get current(){return current}}
+  return {update,chart,setup,struck,get finale(){return chapter()>5},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&idle()},get duel(){return !state.club},get current(){return current}}
 }

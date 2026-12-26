@@ -532,8 +532,12 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./lightscape.js?v=film4"></script>
 <script src="./alpine.js?v=film4"></script>
 <script src="./landing.js?v=voyage3"></script>
+<link rel="stylesheet" href="./keep.css?v=1">
+<script src="./keep-plan.js?v=1"></script>
+<script src="./keep-art.js?v=1"></script>
+<script src="./keep.js?v=1"></script>
 <script src="./voyage.js?v=film4"></script>
-<script src="./rescue.js?v=film4"></script>
+<script src="./rescue.js?v=crown1"></script>
 <script src="./score.js?v=shore5"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
  <canvas id="sunset" aria-hidden="true"></canvas>
@@ -8222,6 +8226,7 @@ function kl(x,z){
     function add(x,z,k,s,a,y=Mn(x,z)){
       if(distance(x,z,jaw)<31||k<5&&Ridge.nearSpan(x,z)||trail(x,z)<(k<5?2.85:1.55)||(Ridge.roads.get(Ridge.index({x,z}))?.d??8)<2.64)return;
       // Keep just the sight lines from the lookouts clear of tall silhouettes.
+      if(k<5&&abs(x-fort[0])<27&&z>fort[1]+24&&z<fort[1]+43)return;
       if(k<5&&(distance(x,z,light)<24||z<1970&&hypot(Mn(x+2,z)-Mn(x-2,z),Mn(x,z+2)-Mn(x,z-2))>3.1))return;
       if((k<5||k===7||k===8)&&(
         abs(x-mapX(1153))<5.25&&abs(z-mapZ(1510)-6)<6.5||
@@ -8777,15 +8782,8 @@ function kl(x,z){
       function block(g,x,z,w,d,h){
         walls.push({x:g.position.x+x,z:g.position.z+z,w:w/2,d:d/2,top:g.position.y+h});
       }
-      function flag({box,tri},x,y,z,h){
-        box(red,x,y,z,h*.42,h,.06);
-        tri(red,[x-.21*h,y-h*.5,z],[x+.21*h,y-h*.5,z],[x,y-h*.69,z]);
-        box(gold,x,y,z+.04,h*.18,h*.18,.04,0,0,.785);
-        box(iron,x,y,z+.07,h*.08,h*.08,.03,0,0,.785);
-        box(gold,x,y+.5*h,z,.56*h,.08,.12);
-      }
       function home(g,X,Z,w,d,name,kind){
-        const castle=g===court,h=castle?5:3.18,r=w/2,l=d/2,paint=castle?stone:0xc38a53;
+        const h=3.18,r=w/2,l=d/2,paint=0xc38a53;
         const room={x:g.position.x+X,z:g.position.z+Z,w,d,name};rooms.push(room);
         const solid=(x,z,a,b,c)=>block(g,X+x,Z+z,a,b,c);
         const model=f=>art(g,name,X,0,Z,f);
@@ -8811,7 +8809,7 @@ function kl(x,z){
             }
             const a=s*(r-.98);
             solid(a,0,1.36,d*.49,1);
-            if(kind===1||kind===4&&s<0){
+            if(kind===1){
               for(let y of [.5,1.8]){
                 box(oak,a,y,0,1.44,.23,3.25);
                 box(0x40716b,a,y+.19,.31,1.37,.19,2.52);
@@ -8822,7 +8820,7 @@ function kl(x,z){
               box(oak,a,.5,0,1.26,.98,d*.47);
               box(plank,a,1,0,1.41,.1,d*.49);
               for(let j=-1;j<=1;j++){
-                if(kind===2||kind===5){
+                if(kind===2){
                   rod(iron,[a,1,j-.44],[a,1.73,j+.36],.068);
                   rod(0xe4e0bd,[a,1.7,j+.3],[a,2.5,j+.65],.125);
                   box(gold,a,1.69,j+.31,.64,.12,.13);
@@ -8838,40 +8836,14 @@ function kl(x,z){
             const z=-l+.17;
             if(s>0)for(let y of [.23,h-.23])box(bark,0,y,z,w,.24,.21);
             box(bark,s*(r-2.95),h*.5,z,.24,h,.28);
-            if(castle){
-              const wx=s*min(3,r*.56);
-              box(iron,wx,2.52,z,1.58,2.15,.18);
-              bud(iron,wx,3.54,z,.79,.78,.12);
-              bud(0xffcf78,wx,3.49,z+.08,.62,.65,.1);
-              for(let j=-1;j<=1;j++){
-                box(j===0?0xffbe47:0xf78545,wx+j*.41,2.56,z+.15,.35,1.86,.078);
-                box(iron,wx,2.56+j*.55,z+.21,1.34,.067,.08);
-              }
-              box(gold,wx,2.84,z+.27,.54,.54,.06,0,0,.785);
-              box(red,wx,2.84,z+.31,.28,.28,.05,0,0,.785);
-              box(0xc8b395,wx,1.43,z+.19,1.92,.17,.48);
-              for(let j=0;j<7;j++){
-                const b=(j+.5)*PI/7;
-                box(j%2?stone:0xc2b09b,wx+.9*cos(b),3.49+.9*sin(b),z+.12,.26,.38,.27,0,0,b);
-              }
-              for(let j=0;j<4;j++)box(j%2?0xa9a2a3:0x847882,s*(r-.48),.7+j*1.12,z,.82,1.076,.36);
-            }else{
+            {
               rod(oak,[s*r,h-.12,z+.14],[s*r*.43,1.62,z+.14],.13);
               rod(ivory,[0,2.18,z+.19],[s*.86,2.59,z+.19],.071);
               for(let i=0;i<3;i++)rod(ivory,[s*(.25+i*.23),2.3+i*.11,z+.19],[s*(.35+i*.24),2.68+i*.1,z+.19],.05);
               bud(0xb58860,0,2.1,z+.17,.26,.39,.27);
             }
           }
-          if(kind===3){
-            for(let i=0;i<3;i++)box(0x6a6073,0,.12+i*.22,-l+1.6,4-i*.64,.22,2.66-i*.38);
-            box(red,0,2.04,-l+1,1.83,2.88,.5);box(red,0,1,-l+1.68,1.88,.68,1.46);
-            for(const s of [-1,1]){
-              box(gold,s,2.13,-l+1,.2,3.25,.57);box(gold,s,1.42,-l+1.77,.22,.33,1.42);
-              bud(gold,s,3.87,-l+1,.18,.3,.18);
-            }
-            box(gold,0,3,-l+1.26,.6,.6,.1,0,0,.785);
-            solid(0,-l+1.6,4,2.66,2);
-          }else{
+          {
             box(oak,0,.88,-l+1.66,2.54,.18,1.19);solid(0,-l+1.66,2.54,1.2,1);
             for(let s of [-1,1])box(bark,s,.45,-l+1.66,.22,.86,1);
             box(ivory,0,.985,-l+1.6,1.51,.02,.89,0,.13);
@@ -8885,7 +8857,7 @@ function kl(x,z){
             const x=s*(r+1.26)/2,b=r-1.26;
             solid(x,l,b,.32,h);
             box(paint,x,h*.5,l,b,h,.32);
-            for(let i=0;i<8;i++)box(castle?0x827987:oak,x,.21+i*h/8,l+.17,b,.035,.045);
+            for(let i=0;i<8;i++)box(oak,x,.21+i*h/8,l+.17,b,.035,.045);
             for(const u of [1.32,r])box(bark,s*u,h*.5,l,.31,h,.57);
             box(bark,x,1.75,l+.2,1.39,1.56,.19);
             box(0xffba57,x,1.75,l+.31,1.12,1.27,.05);
@@ -8893,7 +8865,7 @@ function kl(x,z){
             box(oak,x,1.75,l+.37,1.22,.11,.11);
             box(oak,x,.99,l+.37,1.64,.15,.45);
             rod(oak,[s*1.32,2.19,l+.17],[s*.54,3.03,l+.17],.12);
-            if(!castle){
+            {
               // Painted shutters, a sill planted with wild strawberries, a hanging lamp.
               const {bud,pole}=api;
               for(const side of [-1,1]){
@@ -8914,10 +8886,8 @@ function kl(x,z){
               pole(0xffcb59,post,2.34,l+.68,.124,.296,.124);
               for(const y of [2.17,2.5])pole(iron,post,y,l+.68,.186,.078,.186);
             }
-            if(castle)flag(api,x,3.92,l+.3,1.51);
           }
           box(oak,0,h-.19,l,w+.39,.38,.54);
-          if(castle)box(stone,0,3.92,l,2.52,1.84,.39);
         });
         const roof=model(api=>{
           const {box,tri,rod}=api,pitch=.65,rise=r*pitch;
@@ -8925,24 +8895,13 @@ function kl(x,z){
             tri(paint,[-r,h,s*l],[r,h,s*l],[0,h+rise,s*l]);
             for(let j=0;j<10;j++){
               const a=(r+.79)*(j+.5)/10;
-              box(castle?[slate,0x334f79,0x3e5582][j%3]:[0x70412f,0x95472c,0xa35834][j%3],s*a,h+rise-a*pitch,0,(r+.79)*.148,.23,d+1.54,0,0,-s*.51);
+              box([0x70412f,0x95472c,0xa35834][j%3],s*a,h+rise-a*pitch,0,(r+.79)*.148,.23,d+1.54,0,0,-s*.51);
             }
             rod(bark,[s*(r+.77),h-.44,l+.81],[0,h+rise,l+.81],.18);
           }
           box(oak,0,h+rise,0,.39,.39,d+1.78);
           box(stone,-r*.54,h+rise*.64,-1,.91,rise*1.24,.99);box(iron,-r*.54,h+rise*1.26,-1,1.1,.24,1.19);
-          if(castle){
-            flag(api,0,h+rise*.39,l+.24,2.58);
-            for(let s of [-1,1]){
-              rod(iron,[s*r,h,l+.12],[0,h+rise,l+.12],.16);
-              for(let i=1;i<=3;i++){
-                const x=r*s*i*.21;
-                box(iron,x,h+(r-abs(x))*.29,l+.09,.15,(r-abs(x))*.6,.16);
-              }
-              rod(gold,[s*r*.43,h,l+.13],[0,h+rise*.79,l+.13],.08);
-            }
-          }
-          else {
+          {
             const trim=0xbe7440,teal=0x3e7667;
             for(let s of [-1,1]){
               const x=s*(r+.56);
@@ -8973,11 +8932,11 @@ function kl(x,z){
         });
         houses.push({room,front,roof});
       }
-      const lodge=group(camp,27),court=group(fort,53);
-      for(const location of [lodge,court]){
-        const keep=location===court
+      const lodge=group(camp,27);
+      {
+        const location=lodge
         art(location,"Фонари и знамена",0,0,0,({pole,rod,box,bud,tri})=>{
-          const gap=keep?7.36:4.71,gate=keep?24.85:12.42,top=keep?5.39:3.37
+          const gap=4.71,gate=12.42,top=3.37
           for(const s of [-1,1]){
             const u=gap*s
             pole(oak,u,top*.5,gate,.084,top,.084)
@@ -8988,7 +8947,7 @@ function kl(x,z){
             for(const k of [-.26,.26])pole(iron,u-.59*s,top-.52+k,gate,.267,.092,.267)
             for(let i=0;i<6;i++){
               const x=u+s*(.28+i*.35),y=top+.036*sin(i*1.7)
-              box(keep?0x8a1933:0x31655a,x,y-.54,gate,.352,1.19,.084)
+              box(0x31655a,x,y-.54,gate,.352,1.19,.084)
               box(gold,x,y-1.05,gate+.046,.349,.043,.039)
               if(i%2===0)box(ivory,x,y-.48,gate+.07,.196,.196,.041,0,0,.785)
             }
@@ -9000,86 +8959,9 @@ function kl(x,z){
           }
         })
       }
-      art(court,"Развалины дозорной стены",0,0,0,({box,bud,pole,rod})=>{
-        for(let i=0;i<15;i++){
-          const x=-24+i*.86,z=27+.57*sin(i*.34),height=1+Math.floor(1.7+1.6*cos(i*.64))
-          for(let j=0;j<height;j++)box([0x89767c,0x977f83,0x6f6472][(i+j)%3],x+.174*(j%2),j*.46+.195,z,.855,.458,.68,0,.126*sin(i))
-          bud(0x667936,x,.46*height,z,.74,.15,.61)
-          if(i%4===0)box(0x83695f,x+.18,.18,z+1.17,.718,.43,.45,.06,.65,.26)
-        }
-      })
       home(lodge,0,-10,10,8,"Дом следопыта",0);
       home(lodge,-11,0,8,7,"Ночлег лесорубов",1);
       home(lodge,11,0,8,7,"Мастерская",2);
-      home(court,0,-12,16,14,"Тронный зал",3);
-      home(court,-16,0,10,10,"Пиршественная",4);
-      home(court,16,0,10,10,"Арсенал",5);
-      art(court,"Громовой двор",0,0,0,api=>{
-        const {box,cone,pole,bud,rod}=api;
-        function curtain(x,z,w,d){
-          block(court,x,z,w,d,5);
-          box(0x736b79,x,2.4,z,w,4.8,d);
-          box(stone,x,4.76,z,w+.45,.39,d+.45);
-          box(iron,x,.42,z,w+.36,.84,d+.36);
-          const n=Math.round(max(w,d)/2);
-          for(let j=0;j<n;j++){
-            const t=(j+.5)/n-.5;
-            box(stone,x+t*w,5.46,z+t*d,1.08,1.04,1.08);
-            for(let k=0;k<4;k++){
-              const a=t+.13*sin(k*7+j*136)/n;
-              box([0x827a84,0x897f83,0x675f72][(j+k)%3],x+a*w,1.27+.94*k,z+a*d,w>d?1.87:w+.11,.86,w>d?d+.11:1.88);
-            }
-          }
-        }
-        curtain(0,-24,50,1.4);
-        for(let s of [-1,1]){
-          curtain(25*s,0,1.4,48);curtain(14*s,24,22,1.4);
-          for(let [x,z,h] of [[25*s,-24,13],[25*s,24,11],[5*s,24,9],[10*s,-17,14]]){
-            block(court,x,z,4.1,4.1,h);
-            pole(stone,x,h/2,z,2.47,h,2.47);
-            for(let a of [.48,h-3,h-.33])pole(iron,x,a,z,2.68,.37,2.68);
-            for(let i=0;i<8;i++){
-              const a=(i+.5)*PI/4;
-              box(bark,x+2.3*sin(a),h-1.65,z+2.3*cos(a),.58,1.74,.11,0,a);
-              box(gold,x+2.36*sin(a),h-1.65,z+2.36*cos(a),.23,1.31,.1,0,a);
-            }
-            cone(slate,x,h+3,z,3.3,6.45,3.3);
-            cone(0x475782,x,h+4.4,z,2,4.84,2);
-            pole(gold,x,h+7,z,.066,2.56,.066);
-            api.tri(red,[x,h+8.22,z],[x,h+6.84,z],[x+2.73,h+7.82,z+.32]);
-          }
-          for(let i=0;i<7;i++){
-            const a=(i+.5)*PI/14;
-            box(i%2?stone:0xc2a38e,s*3.13*sin(a),3+3.13*cos(a),24,1.13,.77,1.74,0,0,-a*s);
-          }
-          for(let z of [1,11,19]){
-            const x=s*5;
-            pole(iron,x,1.5,z,.12,3,.12);pole(gold,x,3,z,.21,.33,.21);
-            flag(api,x,2.09,z+.17,1.56);block(court,x,z,.4,.4,3);
-          }
-          for(let j=0;j<4;j++){
-            const x=s*(11+j*3),z=16+sin(j)*2;
-            pole(0x78615e,x,.35,z,1.24,.71,1.24);
-            cone(0x285843,x,2,z,1.21,4.64,1.21);
-            cone(0x398051,x,3.39,z,.89,3.95,.89);block(court,x,z,1.7,1.7,3);
-          }
-          for(let z of [-3,20]){
-            const x=3.12*s;
-            pole(oak,x,1.34,z,.46,1.84,.46);
-            for(let j of [-1,1]){
-              rod(plank,[x+.32*j,1.44,z],[x+.67*j,.95,z+.41],.14);
-              pole(bark,x+.21*j,.37,z,.15,.74,.15);
-              bud(ivory,x+.16*j,1.86,z+.43,.119,.149,.07);
-              bud(iron,x+.16*j,1.84,z+.5,.057,.091,.03);
-            }
-            cone(iron,x,2.54,z,.64,.91,.64);pole(gold,x,2.21,z,.57,.13,.57);
-            rod(oak,[x+.65,.12,z+.47],[x+.65,2.75,z+.47],.05);
-            cone(iron,x+.65,2.95,z+.47,.14,.56,.14);block(court,x,z,.88,.92,2.4);
-          }
-        }
-        for(let j=0;j<32;j++)for(let i=-2;i<=2;i++)
-          box([0xc3ac93,0x9b8e86,0xb5a490][(i+j*13+3)%3],i*.89+.12*(j%2),-.031,j-4,.865,.096,.966);
-      });
       art(lodge,"Кострище и поленницы",0,0,0,({rod,bud,pole,box})=>{
         for(let i=0;i<13;i++)bud(i%2?iron:stone,-3+1.36*sin(i*.484),.17,3+1.36*cos(i*.484),.4,.31,.39);
         block(lodge,-3,3,2.54,2.54,1);
@@ -9104,26 +8986,26 @@ function kl(x,z){
       const fire=art(lodge,"Угли",-3,0,3,({cone})=>{
         for(let i=0;i<9;i++)cone(i%2?gold:0xff5b15,.47*sin(i*7),.46,.47*cos(i*7),.34,.83+.4*sin(i),.34);
       });
-      for(const g of [lodge,court]){
-        const keep=g===court;
+      {
+        const g=lodge;
         art(g,"Плющ и цветники",0,0,0,({bud,rod,box,pole})=>{
           const rand=tm(392);
           for(let s of [-1,1]){
-            for(const [a,b] of keep?[[7,-4],[10,7],[20,7],[20,12],[8,20],[14,21]]:[[5,-5],[6,3],[14,6],[12,10],[4,13],[9,-7]]){
+            for(const [a,b] of [[5,-5],[6,3],[14,6],[12,10],[4,13],[9,-7]]){
               for(let i=0;i<12;i++){
                 const x=(a+rand()*1.85-.88)*s,z=b+rand()*.83,y=.18+rand()*.39;
                 bud(i%3?0x396341:0x7d9738,x,y*.62,z,.43,y,.41);
-                if(i%2)bud(keep?0xe5514b:0xffce56,x,y*1.64,z,.118,.139,.129);
+                if(i%2)bud(0xffce56,x,y*1.64,z,.118,.139,.129);
               }
             }
-            const x=s*(keep?7.88:4.83),z=keep?-4.64:-5.62;
+            const x=s*4.83,z=-5.62;
             for(let j=0;j<6;j++){
-              const end=x-s*rand()*2.38,h=keep?4.8:3.1;
+              const end=x-s*rand()*2.38,h=3.1;
               rod(0x456136,[x,h,z],[end,h-.45,z],.05);
               for(let k=0;k<8-j;k++)bud(k%2?0x547b31:0x709338,end+.14*sin(k),h-.54-k*.196,z+.06,.21,.23,.095);
             }
             for(let j=0;j<3;j++){
-              const x=s*(keep?19:13)+j*.91,z=keep?-10:8;
+              const x=s*13+j*.91,z=8;
               pole(oak,x,.64,z,.49,1.25,.49);
               for(let y of [.23,1.06])pole(iron,x,y,z,.52,.11,.52);
               block(g,x,z,.88,.88,1.23);
@@ -9876,7 +9758,7 @@ landPos=position;coastNormal=normal;`,
     Jf = 2569015,
     Ws = (i, t) => Ge(...Fl(i, t));
   // The travelling kit is shared by the coast and inland avatars.
-  let rescue,timber;
+  let rescue,timber,keep,makeGuard;
   // Metre grid, north up. Bake once from the same elevation, paint and placements as the game.
   let islandSurvey
   function aerialChart(X,Y,W,H){
@@ -10307,6 +10189,13 @@ landPos=position;coastNormal=normal;`,
         labels.filter(l=>major.has(l[3])).forEach(placeName);
         labels.filter(l=>!major.has(l[3])).forEach(placeName);
         rescue?.chart(ctx,sx,sy,rx,ry);
+        if(keep&&(rescue.finale||keep.data.started)&&!keep.data.end){
+          const x=sx(rx(mapX(2050))),y=sy(ry(mapZ(871)))
+          ctx.save();ctx.translate(x,y)
+          ctx.fillStyle="#302033";ctx.fillRect(-10,-19,20,20)
+          ctx.fillStyle="#ffcc58";ctx.fillRect(-7,-16,14,14)
+          ctx.fillStyle="#381c3c";ctx.fillRect(-1,-14,3,6);ctx.fillRect(-1,-7,3,3);ctx.restore()
+        }
         const x=sx(rx(where.x)),y=sy(ry(where.z));
         for(const [color,r] of [["#18243f",10],["#fff6b8",7],["#ff4f38",5]]){
           ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.fill();
@@ -10401,7 +10290,7 @@ landPos=position;coastNormal=normal;`,
     function bind(){
       const p=$("portrait");p.setAttribute("aria-label","Вещи Кнопика (I)");p.setAttribute("role","button");p.setAttribute("tabindex","0");p.onclick=bag;
       p.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();bag()}};
-      $("journal").onclick=()=>atlas();choose(type);
+      $("journal").onclick=()=>keep?.inside?keep.map():atlas();choose(type);
       addEventListener("keydown",e=>{
         if(document.body.classList.contains("landing"))return;
         if(mode){
@@ -17255,11 +17144,13 @@ landPos=position;coastNormal=normal;`,
       if(TM(roomMix-target)<.002)roomMix=target;
       const indoor=roomMix*roomMix*(3-2*roomMix);
       M += (+!!Q - M) * (1 - IM(-et * 6));
-      let mt = (1 + 0.56 * M)/(1.09+.27*chase);
+      let mt = (1 + 0.56 * M)/(1.09+.27*chase)*(keep?.phase&&!keep.focus ? .85 : 1);
       TM(s.zoom - mt) > 1e-4 && ((s.zoom = mt), s.updateProjectionMatrix());
-      let lt = u ? Ci(w ? dt : Ridge.deck(W.x,W.z)??Cove.walk(W.x,W.z)??t(W.x, W.z), -0.64) : dt + (W.y - dt) * 0.38;
+      let lt = u ? Ci(w||keep?.inside ? dt : Ridge.deck(W.x,W.z)??Cove.walk(W.x,W.z)??t(W.x, W.z), -0.64) : dt + (W.y - dt) * 0.38;
       if (((v += (lt - v) * (1 - IM(-et * 12))), u)) {
-        a.set(W.x, v + 1.04, W.z);
+        if(keep?.inside&&et>0&&a.distanceTo(W)<38){
+          a.lerp(c.set(W.x,v+1.04,W.z),1-IM(-et*(keep.focus?3.5:12)))
+        }else a.set(W.x,v+1.04,W.z);
         let P = (sV + 0.342 * M)*(1-indoor)+1.11*indoor;
         return (s.position.copy(a).addScaledVector(c.set(ws(fd) * ni(P), ws(P), ni(fd) * ni(P)), 32), s.lookAt(a), s.updateMatrixWorld(), s);
       }
@@ -21326,8 +21217,9 @@ void main(){
         return;
       }
       if (!_.hp || (z && !_.rabbit)) return;
+      if(_.keep){J=keep.damage(_,J);if(!J)return}
       ((_.hp = ir(0, _.hp - J)), (_.hit = 0.16));
-      rescue.struck(_);if(!_.hp&&!_.rabbit)Journey.acquire(_.air?"Перо":"Дублон");
+      if(_.keep)keep.struck(_);else rescue.struck(_);if(!_.hp&&!_.rabbit)Journey.acquire(_.air?"Перо":"Дублон");
       let yt = ft || kt(_);
       (ct && f.blood(yt, ct, !_.hp),
         _.rabbit || pt(yt, _.hp > 0 ? 4 : 13, _.air ? [1775923, 15108151] : [12346156, 16764552], 4),
@@ -21351,6 +21243,7 @@ void main(){
         nt = Mt.length(),
         St = 1,
         Dt = Mt.x * Mt.x + Mt.z * Mt.z;
+      if(keep?.inside)return keep.blocked(_,J)?0:1;
       St=Cove.hit(_,J);
       for (let vt of u) {
         let [It, _t, zt, Yt] = vt,
@@ -21482,7 +21375,7 @@ void main(){
           )
             break;
         }
-      if(j===2&&timber.strike(m,_,dt.range))J=true;
+      if(!keep?.inside&&j===2&&timber.strike(m,_,dt.range))J=true;
       O(J ? "choppy" : "sand", m, 0.48, j === 2 ? 0.86 : 1.4);
     }
     function qt(_) {
@@ -21682,6 +21575,11 @@ void main(){
       C || (h(v), (C = 3), (D = 2.35), (V = x = 0), (E = null), H());
     }
     return {
+      clearRoom(){
+        for(const _ of [...M,...S,...F])_.m.removeFromParent()
+        M.length=S.length=F.length=0;E=R=U=null;q=y=false
+        rt.visible=false;et.light.intensity=0;at.setAttribute("hidden","")
+      },
       saveKit(){return {hp:C,ammo:L,slots:mt.slice(),slot:j,reload:k}},
       loadKit(s){C=s.hp;L=s.ammo;mt=s.slots.slice();j=s.slot;dt=Ni[j];k=s.reload;Nt(0);H()},
       step: X,
@@ -22872,6 +22770,10 @@ diffuseColor.a*=wetlandAlpha;`,
       return cameraTrees;
     }
     function Ct(zone,x,z){
+      if(keep?.inside){
+        const y=keep.floor(x,z)
+        return {id:"board",ground:y,bed:y,floor:y,waterDepth:0,waterY:0,blend:0,onTrail:false}
+      }
       const f=Cove.floor(x,z);
       if(x>1250&&x<1600&&z>2090&&z<2440){
         const deck=Harbour.floor(x,z);
@@ -23001,7 +22903,7 @@ diffuseColor.a*=wetlandAlpha;`,
         bushes: sI,
         obstacles: trunks,
         insideBeach: () => true,
-        revive: xt,
+        revive: ()=>{xt();if(keep?.active)keep.revive()},
         status: (ct) =>
           ct
             ? "Прогулка"
@@ -23012,6 +22914,7 @@ diffuseColor.a*=wetlandAlpha;`,
             : "Черви "+gt.worm.remaining,
         targets: () => {
           q.length = 0;
+          if(keep?.active){q.push(...keep.targets);return q}
           q.push(...rescue.guards,...rescue.raiders);gt.life.targets(q,w);Amber.targets(q,w);
           for (let ct of gt.worm.hitTargets()) q.push({ worm: !0, hp:gt.worm.health, p: ct.p, radius: ct.radius, centerOffset: 0, damage: ct.applyDamage });
           for(const guard of gt.watch.guards)if(guard.hp&&guard.root.visible)q.push(guard);
@@ -23063,6 +22966,7 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     let Bt = !1;
     function Ot(qt) {
+      if(keep?.active){keep.collide(w);if(keep.inside)return}
       e.nearbyTrees(w.x,w.z,2.4,({x:Lt,z:G,collar:ut})=>{
         if(timber.removed(Lt,G))return;
         let gt = w.x - Lt,
@@ -23233,9 +23137,10 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     function Kt(qt, Lt, { view: G, x: ut, z: gt, run: X, jump: _ }) {
       if (!u) return G.camera;
-      ((j = qt), (Bt = G.photo), G.photo || Nt(Lt, qt, G.turn, ut, gt, X, _));
+      ((j = qt), (Bt = G.photo), G.photo || keep?.frozen || Nt(Lt, qt, G.turn, ut, gt, X, _));
       u.zone=Cove.district(w.x,w.z);
       let J = jt(G, qt, Lt);
+      if(keep?.inside)return J;
       u.watch.update(Lt,w,h,k>0||I>.44,G.photo);
       return (
         u.worm.update(Lt, { active: !G.photo, paused: !1, peace: h, player: w }),
@@ -23247,12 +23152,13 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     function jt(qt, Lt, G = 0) {
       let ut = u ? Ct(u.zone, w.x, w.z) : null,
-        gt = qt.frame(w, G, null, u ? Tt(u.zone) : [], ut?.bed ?? w.y);
+        gt = qt.frame(keep?.focus||w, G, null, u&&!keep?.inside ? Tt(u.zone) : [], ut?.bed ?? w.y);
       return ((gt.occlusionFloor = W ? (ut?.waterY ?? 0) + 0.034 : -1e3), gt);
     }
     return {
       p: w,
       dog: A,
+      get arena(){return u?.arena},
       depart(){return {p:w.clone(),yaw:A.rotation.y,velocity:T.clone(),jump:I,lift:F,kit:u.battle.saveKit()}},
       arrive(state){
         w.copy(state.p);A.rotation.y=state.yaw;T.copy(state.velocity);I=state.jump;F=state.lift;
@@ -23260,7 +23166,7 @@ diffuseColor.a*=wetlandAlpha;`,
       },
       prepare(){
         if(!c.size)bt(Cove.island)
-        rescue.models(U2({group:dt,box:it,ball:at,blob:rt,tube:ot,rod:At}))
+        const pair=U2({group:dt,box:it,ball:at,blob:rt,tube:ot,rod:At});makeGuard=pair.sahur;rescue.models(pair)
       },
       checkpointHere(){u.spawn=[w.x,w.z]},
       checkpoint(x,z){
@@ -24291,7 +24197,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (m.highlands = W && T===Cove.island && Gt.z<2105 && Gt.y>2),
         m.harbour && ((m.shoreSlope = -0.5), (m.shoreZ = 2262.6666666666665 - (Gt.x - 1423.3333333333333) * 0.5), (m.across = (Gt.z - m.shoreZ) / Math.sqrt(1.25))),
         (m.inside = W && !w.photo && !T && v.indoors),
-        KordaScore.enter(m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
+        KordaScore.enter(keep?.active&&keep.data.end?"dawn":keep?.inside?(keep.phase===3?"fracture":keep.phase?"battle":keep.roomId[0]==="l"?"dawn":"winter"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
           m.swamp?(T.id==="mangrove"?"mangrove":"marsh"):Amber.mask(Gt.x,Gt.z)>.27?"dunes":
           m.highlands?"winter":!T?"island":Wilds.title(Gt.x,Gt.z)==="Ветреные луга"?"meadow":Gt.y<3?"coast":"canopy"),
         g.tick(ht, m),
@@ -24333,6 +24239,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (document.body.dataset.beachGraphics = String(j)));
     }
     function St() {
+      if(keep?.inside)return;
       if (!(!W || qt.paused)) {
         (yt(), w.fixedMode(w.photo || !w.fixed));
         (w===M?y:M).fixedMode(w.fixed);
@@ -24340,7 +24247,7 @@ diffuseColor.a*=wetlandAlpha;`,
       }
     }
     function Dt() {
-      !W || qt.paused || (yt(), w.setPhoto(!w.photo), nt());
+      keep?.inside || !W || qt.paused || (yt(), w.setPhoto(!w.photo), nt());
     }
     function vt() {
       if (W) {
@@ -24368,19 +24275,52 @@ diffuseColor.a*=wetlandAlpha;`,
     };
     rescue=createRescue(be,c,he,questFloor,g,()=>!landing&&W&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen,Fl,
       ()=>globalThis.createCheremsha(be),O,()=>Journey.acquire("Дублон"),slot=>qt.combat.selectorKey(slot),voyage);
+    keep=createKeep(be,c,CoveArt,{
+      x:mapX(2050),z:mapZ(790),enemy:()=>makeGuard(),
+      paused:()=>qt.paused||KordaTitle.active||qt.combat.wheelOpen,
+      stop:()=>C?.cancel(),heal:()=>C.attack("recover"),hurt:()=>C.attack("hurt"),
+      peace:()=>qt.peaceful,dodge:()=>C.rolling||C.airborne,sound:()=>g.getContext(),
+      enabled:()=>!Ot,coin:()=>Journey.acquire("Дублон"),fixed:()=>w.fixed,
+      travel:(target,top)=>{C.attack("clearRoom");w.fixedMode(top);voyage.travel(target);nt()}
+    });
     const seeds=makeBreeze(be,c,d0,skyCycle),snowfall=alpineAir.flurry(c);
     const beachLife=SouthCoast.landscape(c),reefView=reefGarden(c),trail=pawTrail(c);
     function _t(ht){
-      rescue.update(k().p,w.turn,dt,!landing&&!w.photo&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
-      if(!landing){Journey.trace(T?C.p:v.p);Journey.orient(T?C.p:v.p,w.turn,w.photo)}
+      rescue.update(k().p,w.turn,dt,!keep.active&&!landing&&!w.photo&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
+      if(!landing&&!keep.inside){Journey.trace(T?C.p:v.p);Journey.orient(T?C.p:v.p,w.turn,w.photo)}
       footLight.value.copy(T?C.p:v.p);
-      snowfall(w.photo?ht.position:footLight.value);
+      if(!keep.inside)snowfall(w.photo?ht.position:footLight.value);
       const focus=w.photo?ht.position:k().p;
-      const outside=w.photo||!(T?Cove.room(focus.x,focus.z)||Wilds.room(focus):v.indoors||Harbour.room);
+      const outside=!keep.inside&&(w.photo||!(T?Cove.room(focus.x,focus.z)||Wilds.room(focus):v.indoors||Harbour.room));
       skyCycle.update(focus,fenSample(fenGrid.blend,focus.x,focus.z)||0,Amber.mask(focus.x,focus.z),!outside);
       seeds(focus,outside&&!landing);
-      Brush.frame(w.photo?null:T?C.p:v.p,dt);
+      Brush.frame(w.photo||keep.inside?null:T?C.p:v.p,dt);
       ht.layers.enable(qs);
+      if(keep.inside){
+        ht.layers.enable(B);
+        t.shadowMap.enabled=h.castShadow=shadowsSupported;v.followLight(C.p);
+        const hidden=[],bg=c.background,oldFog=c.fog,origColor=h.color.getHex(),hemi=u.color.getHex(),power=h.intensity,sky=u.intensity;
+        for(const obj of c.children){
+          if(!obj.visible||obj.isLight||obj===C.dog||obj===C.arena||obj===keep.stage||obj===h.target)continue
+          hidden.push(obj);obj.visible=false
+        }
+        const level=keep.roomId[0],red=keep.phase===3
+        c.fog=null;c.background=new Ht(red?0x321427:0x151527)
+        h.color.setHex(red?0xff5843:level==="b"?0x99deff:0xffddaa);h.intensity=red?3.8:2.25
+        u.color.setHex(level==="b"?0x889bdd:0xffede1);u.intensity=level==="b"?1.26:1.75
+        const cameraPos=ht.position.clone()
+        if(keep.shake&&!q()){ht.position.x+=keep.shake*Math.sin(dt*80)*.59;ht.updateMatrixWorld()}
+        try{
+          const start=o(),result=(e??=DM(t))(c,j,ht)
+          if(result==="failed"){r(false);Vi.failAfterFrame(n||"WebGL shader link failed.")}
+          else if(result!=="lost"&&result!=="pending"){a(start);r(result==="degraded")}
+        }finally{
+          for(const obj of hidden)obj.visible=true
+          ht.position.copy(cameraPos);c.background=bg;c.fog=oldFog
+          h.color.setHex(origColor);h.intensity=power;u.color.setHex(hemi);u.intensity=sky
+        }
+        return
+      }
       if(T===Cove.island){
         v.update(ht.position,dt,0,false,w.turn,ht.rotation.x,0,0,false,false,null,p);
         v.hideWalker();
@@ -24440,6 +24380,7 @@ diffuseColor.a*=wetlandAlpha;`,
       C.checkpoint(mt.x,mt.z);w.reset(C.p);
     }
     function Yt(ht, Gt = false, te = ht && !Gt && !p0(mt.x,mt.z) ? Cove.district(mt.x, mt.z) : null) {
+      if(!ht&&keep?.active){snapshot("auto");keep.tick(k().p,0,false)}
       const fromFlight=arguments.length===1 && ht;
       if(fromFlight&&flightAim>=0){
         const index=flightAim,[,x,z]=ZV[index];Zt();
@@ -24542,7 +24483,7 @@ diffuseColor.a*=wetlandAlpha;`,
       H=false;Te("#tags").hidden=true;Te("#names").classList.add("on");
     }
     function visitWild(n){
-      const [x,z]=({3:[1280,1682],7:[2050,839],10:[1330,1440],9:[2234,2701],14:[1153,1510],15:[727,2880],16:[1700,2800]})[n];
+      const [x,z]=({3:[1280,1682],7:[2050,871],10:[1330,1440],9:[2234,2701],14:[1153,1510],15:[727,2880],16:[1700,2800]})[n];
       visitHeights(x,z);if(w.fixed)return;w.reset(C.p);
       w.pan((-w.turn+(n===9?.29:n>=15?Math.PI:0))/.007,n===14?17:n>=15?54:n===9?32:n===10?-59:-36);w.wheel(n===14?136:540);C.refresh(w,dt);nt();
     }
@@ -24947,7 +24888,7 @@ diffuseColor.a*=wetlandAlpha;`,
       const {p,yaw,kit}=k().depart()
       if(!p.toArray().every(Number.isFinite)||kit?.hp<=0)return false
       const place=z?"Ракушки":T?Wilds.title(p.x,p.z)||Ridge.title(p.x,p.z)||T.label:"Южный пляж"
-      return KordaTitle.save(slot,{p:p.toArray(),yaw,kit,place,port:z,inland:!!T})
+      return KordaTitle.save(slot,{p:p.toArray(),yaw,kit,place:keep.name||place,port:z,inland:!!T,keepRoom:keep.roomId,keepData:keep.data})
     }
     addEventListener("pagehide",()=>snapshot("auto"))
     function restoreSave(save){
@@ -24958,6 +24899,7 @@ diffuseColor.a*=wetlandAlpha;`,
       else if(save.port)v.p.copy(state.p)
       else v.arrive(state)
       if(save.kit)qt.combat.selectorKey(save.kit.slot);
+      keep.restore(save.keepRoom,save.keepData,k().p);
       w.reset(k().p);It();nt()
     }
     function crossBorder(){
@@ -25026,10 +24968,11 @@ diffuseColor.a*=wetlandAlpha;`,
         let hn = et || pe("ShiftLeft") || pe("ShiftRight");
         w.sprint(hn&&Math.hypot(Ce,ze)>.12&&!w.photo);
         w.photo && w.movePhoto(Ce, ze, (pe("KeyE") || pe("Space")) - pe("KeyQ"), te, hn);
+        keep.tick(k().p,te,!!T&&!w.photo);
         let xi = w.camera,
           Dd = { fire: Kt || jt, fly: w.photo, cursor: qt.combat.cursor, touch: qt.combat.touch };
         if (T) {
-          (C.update(dt, te, { view: w, x: Ce, z: ze, run: hn, jump: Q }), C.combatStep(te, dt, xi, Dd));
+          (C.update(dt, te, { view: w, x: Ce, z: ze, run: hn, jump: Q }), !keep.frozen&&C.combatStep(te, dt, xi, Dd));
           if(T!==C.active){
             T=C.active;document.body.dataset.swamp=T.id;
             qt.setCombatRegion(T.id);C.setPeace(qt.peaceful);Te("#southRegionTitle").textContent=T.label;

@@ -1,0 +1,85 @@
+// Accelerated integration test. Positions are staged, strikes use the native combat step.
+(()=>{
+ const {keep:k,C}=qa
+ const assert=(test,s)=>{if(!test)throw new Error(k.roomId+' '+s+' '+citadel.innerText)}
+ const move=(x,z)=>{const a=k.origin;C.p.set(x+a.x,a.y,z+a.z);k.collide(C.p);C.p.y=k.floor(C.p.x,C.p.z)??a.y}
+ const run=(n=1)=>{for(let i=0;i<n;i++)k.tick(C.p,.06,true)}
+ const click=()=>{run();assert(!keepAct.hidden,'no action');keepAct.click();run(7)}
+ const talk=()=>{let n=0;while(!document.querySelector('#citadel section').hidden&&++n<15)document.querySelector('#citadel section button').click();run(2)}
+ const phases=new Set(),visited=new Set()
+ let elapsed=30
+ // Flood-fill the walkable portion at half-metre resolution using the game's
+ // collision solver. Every reachable exit must have space for interaction.
+ function checkPaths(room){
+   if(room.id==='out')return
+   const a=k.origin,p=a.clone(),front=[[0,12]],seen=new Set(),walkable=[]
+   for(let j=0;j<front.length;j++){
+     const [x,z]=front[j],key=x+' '+z
+     if(seen.has(key))continue
+     seen.add(key)
+     p.set(a.x+x/2,a.y,a.z+z/2)
+     k.collide(p)
+     if(Math.abs(p.x-a.x-x/2)+Math.abs(p.z-a.z-z/2)>.001)continue
+     walkable.push([x/2,z/2])
+     front.push([x+1,z],[x-1,z],[x,z+1],[x,z-1])
+   }
+   for(const d of k.doors)assert(walkable.some(([x,z])=>Math.hypot(x-d.x,z-d.z)<(d.stairs?1:1.75)),'no path to '+d.to)
+   for(const o of k.items)assert(walkable.some(([x,z])=>Math.hypot(x+a.x-o.p.x,z+a.z-o.p.z)<1.9),'no path to '+o.id)
+ }
+ function clear(){
+   const room=k.R
+   checkPaths(room);visited.add(room.id)
+   talk();run(9)
+   let cnt=0
+   C.attack('equip',2)
+   const frame=()=>{
+     const live=k.targets.filter(g=>g.keep&&g.hp),g=live[0]
+     if(!g)return
+     if(g.role==='K')phases.add(k.phase)
+     assert(g.p.toArray().every(Number.isFinite),'enemy NaN')
+     const dummy=room.id==='out'&&!k.data.attempts
+     if(!dummy){
+       let angle=cnt*.123
+       C.p.copy(g.p);C.p.z+=1.02*Math.cos(angle);C.p.x+=1.02*Math.sin(angle);k.collide(C.p)
+       C.p.y=k.floor(C.p.x,C.p.z)??53
+     }
+     C.dog.rotation.y=Math.atan2(g.p.x-C.p.x,g.p.z-C.p.z)
+     k.tick(C.p,.06,true)
+     elapsed+=.06
+     C.combatStep(.06,elapsed,qa.w.camera,{fire:!dummy,cursor:{manual:false,x:0,y:0},touch:true})
+     if(C.depart().kit.hp===1&&!dummy)keepAid.click()
+   }
+   while(k.targets.some(g=>g.keep&&g.hp)&&cnt++<2500)frame()
+   run(2)
+   if(!k.data.flags[room.id+'!'])console.log(room.id,JSON.stringify(k.targets.map(g=>[g.role,g.hp,g.p])),JSON.stringify(C.p))
+   assert(k.data.flags[room.id+'!'],'not cleared')
+   if(room.id==='r5'){talk();return}
+   talk()
+   for(const o of k.items){
+     if(k.data.used[o.id])continue
+     move(o.p.x-k.origin.x,o.p.z-k.origin.z+1);click()
+     if(o.kind==='lever'&&['g0','g7','r0','r3'].includes(k.roomId)){
+       const seq={g0:[0,0],g7:[1],r0:[0,1,1,0],r3:[1,0,1,0,0]}
+       for(const n of seq[k.roomId])document.querySelectorAll('#citadel section button')[n].click()
+     }
+     if(o.kind.startsWith('p')){
+       for(const n of o.kind.slice(1))document.querySelectorAll('#citadel section button')[+n-1].click()
+     }
+     talk();assert(k.data.used[o.id],o.id+' not used')
+   }
+ }
+ move(0,27);click();clear()
+ move(-15,25);click();assert(k.roomId==='b8','drain');clear()
+ let routes='b9 b10 b11 b10 b9 b5 b1 b0 b1 b2 b6 b5 b4 b5 b6 b7 b3 c3 c2 c1 c0 c4 c5 c6 c7 c11 c10 c9 c8 l8 l9 l5 l6 l7 l11 l10 l9 l5 l1 l0 l4 l0 l1 l2 l3 g3 g7 g11 g10 g6 g2 g1 g0 g4 g5 g9 g8 r8 r4 r0 r4 r8 r9 r10 r11 r7 r3 r7 r11 r10 r9 r5'
+ for(const id of routes.split(' ')){
+   const d=k.doors.find(d=>d.to===id)
+   assert(d,'no door to '+id)
+   move(d.x-d.dx*.9,d.z-d.dz*.9);click()
+   assert(k.roomId===id,'expected '+id)
+   if(id==='l9'&&!visited.has(id)){const data=JSON.parse(JSON.stringify(k.data));k.restore('l9',data,C.p);run();k.map();assert(document.querySelectorAll('.keepGrid span').length>=2,'map');document.querySelectorAll('#citadel section button')[2].click()}
+   if(visited.has(id))assert(!k.targets.some(g=>g.hp&&g.keep),'respawn')
+   clear()
+ }
+ assert(visited.size===58&&phases.size===3&&k.data.end&&k.roomId==='out','final')
+ return {defeated:Object.keys(k.data.dead).length,revives:k.data.attempts,locations:visited.size,phases:[...phases],loot:Object.keys(k.data.loot),exit:k.roomId}
+})
