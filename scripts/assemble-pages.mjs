@@ -60,6 +60,7 @@ await cp(join(root, 'games/snow/dist'), join(target, 'games/snow'), { recursive:
 await cp(join(root, 'games/goat/index.html'), join(target, 'games/goat/index.html'));
 await cp(join(root, 'games/goat/map/index.html'), join(target, 'games/goat/map/index.html'));
 await cp(join(root, 'korda'), join(target, 'korda'), { recursive: true });
+await cp(join(root, 'go2'), join(target, 'go2'), { recursive: true });
 const catalog = {};
 const packs = {};
 for (const [id, build] of Object.entries(builds)) {

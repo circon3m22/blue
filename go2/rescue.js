@@ -1,0 +1,674 @@
+// Южная бухта · 01. Progress is independent of combat resets and journal pins.
+function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,icon,world){
+  const key='go2.rescue.1',root=new T.Group(),panel=document.getElementById('rescue')
+  const label=panel.querySelector('span'),notice=panel.querySelector('.panel'),action=panel.querySelector('button')
+  const replay=document.getElementById('rescueReplay')
+  let mask=0,current=null,reachable=false,until=0,message='',clock=0,flareAt=-10
+  try{mask=Number(localStorage.getItem(key))&15}catch{}
+  if(mask!==15)mask&=7
+  scene.add(root)
+  const cube=new T.BoxGeometry(),paint=new Map()
+  function part(group,color,x,y,z,w,h,d){
+    if(!paint.has(color))paint.set(color,new T.MeshLambertMaterial({color}))
+    const mesh=new T.Mesh(cube,paint.get(color))
+    mesh.position.set(x,y,z);mesh.scale.set(w,h,d)
+    mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
+    return mesh
+  }
+  const cream=0xffefb4,red=0xe73529,iron=0x263249
+  function objective(x,depth,bit){
+    const group=new T.Group(),z=shore(x)-depth,station=bit===8
+    group.position.set(x,floor(x,z),z);root.add(group)
+    if(station){
+      for(let j=0;j<10;j++)part(group,j%2?red:cream,0,.26+j*.5,0,.14,.53,.14)
+      for(const s of [-1,1]){
+        part(group,iron,s*.41,1.08,0,.07,2.4,.07).rotation.z=s*.36
+        part(group,iron,0,1.08,s*.41,.07,2.4,.07).rotation.x=-s*.36
+      }
+      for(const y of [3.8,4.35,4.9])part(group,iron,0,y,0,1.27,.065,.09)
+      part(group,iron,0,.96,0,1.23,.84,.72)
+      for(const s of [-1,1]){
+        part(group,0x33cead,-.17,1.08,s*.37,.61,.27,.03)
+        part(group,red,.35,1.08,s*.38,.17,.17,.05)
+        for(let i=0;i<5;i++)part(group,cream,i*.19-.38,.77,s*.37,.08,.08,.05)
+      }
+    }else{
+      group.rotation.y=bit*.37
+      part(group,0xff882b,0,.38,0,.98,.74,.87)
+      for(const s of [-1,1]){
+        part(group,iron,s*.35,.38,0,.072,.8,.91)
+        part(group,0x97411c,0,.38+s*.32,0,1,.063,.89)
+        part(group,cream,0,.4,s*.448,.51,.5,.03)
+        part(group,red,0,.4,s*.47,.35,.105,.023)
+        part(group,red,0,.4,s*.47,.105,.35,.023)
+      }
+      part(group,cream,0,.762,0,.49,.032,.49)
+      part(group,red,0,.79,0,.34,.031,.1)
+      part(group,red,0,.79,0,.1,.031,.34)
+    }
+    return {bit,group,station,pos:group.position}
+  }
+  const points=[objective(1084,7,1),objective(1063,5,2),objective(1103,8,4),objective(1080,25,8)]
+  const tower=points[3],sparks=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xffb93c}),64)
+  const particle=new T.Object3D()
+  sparks.frustumCulled=false;root.add(sparks)
+  const stateKey='go2.delivery.2'
+  let book={}
+  try{book=JSON.parse(localStorage.getItem(stateKey))||{}}catch{}
+  const state=Object.assign({dead:mask===15?31:0,club:mask===15,opened:0,med:0,wave:0,done:false},book)
+  const save=()=>{
+    try{localStorage.setItem(key,String(mask));localStorage.setItem(stateKey,JSON.stringify(state))}catch{}
+    replay.hidden=!state.done
+  }
+  replay.hidden=!state.done
+  replay.onclick=()=>{if(!confirm('Стереть прогресс всех сюжетных миссий?'))return;try{localStorage.removeItem(key);localStorage.removeItem(stateKey)}catch{}history.replaceState(null,"","#arrival");location.reload()}
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),vec=(x,z)=>new T.Vector3(x,floor(x,z),z)
+  let team=[],guards=[],make,player,route=[],quest=[],drop,boat,peace=false,previous=0,ward=[],last=-1
+  const target=(pos,name,kind)=>({pos,name,kind})
+  const band=new T.Group();root.add(band)
+  // Only the atlas draws mission routes and targets.
+  const path=new T.CatmullRomCurve3(),bend=new T.Vector3(),sample=new T.Vector3()
+  path.arcLengthDivisions=48
+  function trace(p,goal){
+    const end=goal.pos,points=path.points
+    points.length=0;points.push(p)
+    const dx=end.x-p.x,dz=end.z-p.z
+    if(world&&chapter()===3&&!idle()){
+      const hub=at('marsh'),west=at('west'),east=at('east'),south=at('sluice')
+      const side=p.x<hub.x?west:east
+      if(p.z<hub.z+14&&Math.abs(p.x-hub.x)<29&&Math.abs(p.z-hub.z)<15){
+        const edge=goal.site==='west'?west:goal.site==='east'?east:side
+        const joint=vec(edge.x,hub.z)
+        if(dist(p,joint)>1.4&&Math.abs(p.z-hub.z)<3)points.push(joint)
+        if(goal.site==='sluice')points.push(vec(edge.x,south.z))
+      }
+    }
+    if(goal.stop>goal.near){
+      for(let j=goal.near+1;j<goal.stop;j++){
+        const q=route[j]
+        if((q.x-p.x)*dx+(q.z-p.z)*dz>0&&dist(p,q)>1.4)points.push(q)
+      }
+    }
+    // A soft bow to a single nearby target, with no overshoot at its feet.
+    if(points.length===1){
+      const offset=Math.min(.085,1.3/Math.max(1,dist(p,end)))
+      points.push(bend.lerpVectors(p,end,.5))
+      bend.x+=dz*offset;bend.z-=dx*offset
+    }
+    points.push(end);path.needsUpdate=true
+  }
+  const aid=document.createElement('button');aid.id='useMed';aid.title='Вылечиться (H)';panel.append(aid)
+  function say(s,d=3){message=s;until=clock+d}
+  function treat(){
+    if(!state.med||!canAct())return
+    if(!command("recover"))return say("Здоровье уже полное",1.3)
+    state.med--;save();audio.play("heal",player,.55);say("Здоровье восстановлено",1.6)
+  }
+  aid.onclick=treat
+  function setup(enemies,factory,homes,flyer){
+    bird=flyer
+    team=enemies;make=factory
+    team.forEach((g,j)=>{
+      g.id01=j;g.hp=state.dead>>j&1?0:j===0?1:3
+      if(!j&&!state.club&&!g.hp&&!drop)g.hp=1
+      g.root.visible=!idle()&&!!g.hp&&(state.club||j===0)
+    })
+    if(ward.length)return
+    for(const [j,h] of homes.houses.entries()){
+      const pos=vec(...h.point(-.49,-.41));pos.y=h.y+.65
+      const m=new T.Group();m.position.copy(pos);root.add(m)
+      part(m,0x84472d,0,.23,0,.77,.41,.49)
+      const lid=new T.Group();m.add(lid);lid.position.set(0,.42,-.25)
+      part(lid,0xb46632,0,.076,.25,.81,.16,.53)
+      for(const x of [-.26,.26]){
+        part(m,0xffb640,x,.23,0,.075,.46,.509)
+        part(lid,0xffc749,x,.08,.25,.086,.18,.55)
+      }
+      part(lid,cream,0,.015,.54,.144,.143,.05)
+      ward.push({...target(pos,"Открыть сундук","chest"),h,m,lid,j})
+    }
+  }
+  const burst=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xffe185}),16)
+  burst.frustumCulled=false;burst.visible=false;root.add(burst)
+  let impact=-9
+  function struck(g){
+    if(g.raid&&!g.hp)g.root.visible=g.ring.visible=false
+    if(g.id01==null&&!g.raid)return
+    impact=clock;burst.position.copy(g.p);burst.position.y+=1
+    const hit=document.getElementById('strike')
+    if(hit){hit.textContent=g.hp?'✦':'✦  НОКАУТ';hit.animate([{opacity:1,transform:'translate(-50%,0) scale(1.38)'},{opacity:0,transform:'translate(-50%,-55px)'}],{duration:480})}
+    if(g.raid)return
+    if(!g.hp&&g.id01>=30){state.fallen|=1<<(g.id01-30);g.root.visible=false;save()}
+    if(!g.hp&&g.id01<5){
+      state.dead|=1<<g.id01
+      if(!g.id01){
+        const m=new T.Group();root.add(m)
+        part(m,0x67322a,0,0,0,.14,.95,.14);part(m,0xe68833,0,.25,0,.26,.56,.25)
+        for(let y of [.05,.4])part(m,cream,0,y,0,.28,.05,.28)
+        drop={...target(g.p.clone(),"Подобрать дубинку","club"),m}
+        say("Подбери дубинку дозорного")
+      }
+      save()
+    }
+    KordaScore.combat()
+  }
+  // Find a dry corridor over the actual island. Penalise steep rises and swims.
+  function plan(){
+    const N=110,step=5,originX=980,originZ=2110
+    const point=i=>vec(originX+i%N*step,originZ+Math.floor(i/N)*step)
+    const cell=p=>Math.round((p.x-originX)/step)+N*Math.round((p.z-originZ)/step)
+    const start=cell(tower.pos),goal=cell(vec(...port(0,-14))),from=new Map(),cost=new Map([[start,0]]),front=new Set([start])
+    const nodes=Array.from({length:N*N},(_,i)=>point(i))
+    while(front.size){
+      let id,best=Infinity
+      for(const i of front){const value=cost.get(i)+dist(nodes[i],nodes[goal]);if(value<best){id=i;best=value}}
+      if(id===goal)break
+      front.delete(id)
+      for(const d of [1,-1,N,-N,N-1,N+1,1-N,-1-N]){
+        const j=id+d,b=nodes[j],a=nodes[id]
+        if(!b||dist(a,b)>8)continue
+        const rise=Math.abs(b.y-a.y),price=cost.get(id)+dist(a,b)+rise*2+(rise>3?70:0)+(b.y<.51?150:0)
+        if(price<(cost.get(j)??Infinity)){cost.set(j,price);from.set(j,id);front.add(j)}
+      }
+    }
+    for(let i=goal;i!=null;i=from.get(i))route.unshift(nodes[i])
+    for(let k=-10;k<=20;k+=5){const p=vec(...port(0,k));p.y=Math.max(p.y,1.48);route.push(p)}
+    const ship=boat=new T.Group();root.add(ship)
+    ship.position.copy(vec(...port(-4.95,20)));ship.rotation.y=Math.atan(.5)
+    ship.position.y=0
+    for(let k=-6;k<=6;k++){
+      const r=4.5-Math.max(0,k-2)*.74
+      part(ship,0x11657a,0,.62,k,r,1.95,1.04)
+      part(ship,0xd95139,0,1.38,k,r+.08,.28,1.04)
+      part(ship,0xb37347,0,1.69,k,r+.12,.18,1.04)
+    }
+    part(ship,cream,0,2.77,-3.3,3.8,2,4.6);part(ship,red,0,3.84,-3.3,4,.21,4.9)
+    for(let s of [-1,1])for(let i=0;i<4;i++)part(ship,iron,1.92*s,3,-4.9+i,.09,.75,.76)
+    part(ship,iron,0,5,-3,.16,4,.16);part(ship,red,.7,6.6,-3,1.4,.7,.1)
+    // Port-side rail opens towards the landing. The two lifebuoys frame the gap.
+    for(const s of [-1,1]){
+      for(let j=-5;j<=2;j++){
+        if(s===1&&j===0)continue
+        part(ship,cream,s*2.15,2.13,j,.045,.72,.045)
+        if(j<2&&!(s===1&&j===-1))for(let y of [2.16,2.47])part(ship,cream,s*2.15,y,j+.5,.04,.04,1.02)
+      }
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6
+        part(ship,j%3?red:cream,2.24,2.12,s*1.65+.29*Math.sin(a),.106,.108,.16).rotation.x=a
+      }
+      for(let j=0;j<6;j++)part(ship,iron,s*2.275,.95,j-4.5,.07,.29,.31)
+      part(ship,iron,.91*s,4.38,-4.52,.62,1.23,.71)
+      part(ship,red,.91*s,4.82,-4.52,.69,.22,.78)
+      part(ship,0xffcf55,s*1.58,3.98,-1.23,.18,.21,.18)
+    }
+    for(let i=0;i<3;i++)part(ship,0x214158,(i-1)*1.12,3,-.974,.94,.76,.072)
+    for(let i=0;i<3;i++){
+      const x=-1.38+i*.9
+      part(ship,0xb86a36,x,2.17,2.6,.83,.76,.75)
+      part(ship,cream,x,2.17,2.215,.46,.42,.04)
+      part(ship,red,x,2.17,2.18,.34,.098,.042)
+      part(ship,red,x,2.17,2.18,.098,.34,.042)
+    }
+    const captain=friend();ship.add(captain);captain.position.set(1.51,1.82,.15);captain.rotation.y=1.6
+  }
+  function road(p,dt,inland){
+    if(!route.length)plan()
+    const wave=state.wave,index=wave===3?route.length-1:Math.floor(route.length*[.36,.58,.79][wave])
+    const spot=route[index]
+    if(wave<3&&!guards.length&&dist(p,spot)<19&&inland&&make){
+      say(["Засада на тропе!","Сахуры перекрыли перевал!","Последний дозор · Берегись вожака!"][wave])
+      for(let j=0;j<wave+2;j++){
+        const g=make(),boss=wave===2&&!j
+        g.p=g.root.position;g.p.copy(route[index+j]);g.hp=boss?7:3;g.id01=10+j;g.timer=0;g.hit=0
+        g.root.scale.setScalar(boss?1.27:1)
+        if(boss)part(g.root,red,0,1.45,0,.86,.14,.86)
+        const ring=new T.Mesh(new T.RingGeometry(1.53,1.61,32),new T.MeshBasicMaterial({color:0xff442d}))
+        ring.rotation.x=-Math.PI/2;g.ring=ring;band.add(g.root,ring);guards.push(g)
+      }
+    }
+    if(guards.length){
+      band.visible=inland
+      let alive=guards.filter(g=>g.hp)
+      if(!alive.length){
+        for(const g of guards){g.ring.geometry.dispose();g.ring.material.dispose()}
+        guards=[];band.clear();state.wave++;save();say("Путь свободен · К пристани!",2);return []
+      }
+      for(const g of guards){
+        g.ring.visible=false
+        if(!g.hp||!inland)continue
+        const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
+        g.root.rotation.y=Math.atan2(dir.x,dir.z);g.timer-=dt;g.hit-=dt
+        let hit=0
+        if(g.wind){
+          g.ring.visible=true;g.ring.position.copy(g.p);g.ring.position.y+=.12
+          g.ring.material.color.setHex(g.timer<.22?0xffdc57:0xff442d)
+          hit=1.2*Math.sin(Math.max(0,g.timer)*4.3)
+          if(g.timer<=0){if(d<1.8&&!peace&&command("hurt"))say("Кувырок спасает от замаха!",1.25);g.wind=false;g.timer=1.14}
+        }else if(d<1.58&&g.timer<=0){g.wind=true;g.timer=.68;KordaScore.combat()}
+        else if(d>1.17&&d<26){
+          g.p.addScaledVector(dir,dt*(g.hit>0?-3:2.13))
+          for(const other of alive)if(other!==g&&dist(other.p,g.p)<1.07)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2)
+          g.p.y=floor(g.p.x,g.p.z)
+        }
+        g.pose(clock*9,d>1.4?1:0,hit,false)
+      }
+      return alive.map(g=>target(g.p,"Засада · "+alive.length,"guard"))
+    }
+    let near=0
+    for(let j=1;j<=index;j++)if(dist(route[j],p)<dist(route[near],p))near=j
+    const stop=Math.min(index,near+(dist(p,route[near])>12?0:3))
+    return [{near,stop,...target(route[stop],wave===3?"Пристань Ракушек":"Тропа в Ракушки",stop===index&&wave===3&&dist(p,spot)<2.6?"finish":"walk")}]
+  }
+  // -1 is an invitation. Only an explicit interaction advances into a chapter.
+  const titles=['','Груз за бортом','Чёрный штемпель','Три затвора','Осколки солнца','Сердце шторма']
+  const starts=['','beach','port','marsh','sands','boat']
+  const chapter=()=>state.done?(state.next||2):1
+  const idle=()=>chapter()<=5&&state.stage===-1
+  if(state.stage==null)state.stage=state.done?-1:mask||state.club||state.dead||state.opened||!world?0:-1
+  const at=name=>vec(...world.sites[name])
+  let bird,timer=0,phase='',pool=[]
+  const go=(name,text,kind='task')=>({...target(at(name),text,kind),site:name})
+  function step(n,text){
+    state.stage=n;state.turn=0;state.fallen=0;timer=0
+    say(text,6);save()
+  }
+  function finish(text){
+    state.next=chapter()+1
+    state.med++;for(let j=0;j<5;j++)coin()
+    step(-1,text);audio.play('delivery',player,.6)
+  }
+  function interact(q){
+    const n=chapter(),s=state.stage
+    if(n>1)world.checkpoint?.()
+    if(q.kind==='start'){
+      step(0,[
+        '',"Черемша · Сначала тихо сними дозорного. Найди три ящика с красным крестом.",
+        "Черемша · На пломбах чужой штемпель. Следопыт в Лесном Стане знает, чей он.",
+        "Фонарщик · Вода затопила шлюз. Запомни порядок затворов — запад, восток, середина.",
+        "Следопыт · Отрази солнце в трёх зеркалах. Наведи их по очереди на восток, юг и запад.",
+        "Черемша · Ложный маяк в Пасти заманивает корабли на рифы. Катер готов!"
+      ][n])
+      if(n>1)state.med++
+    }else if(n===2){
+      if(s===0)step(1,"Следопыт · Печать капитана Грома! Его люди идут за журналом. Защити костёр.")
+      else if(s===2)step(3,"Не отходи от передатчика, пока идёт передача.")
+      else finish("02 · Фонарщик услышал нас. Он ждёт у мостов Тихой Заводи.")
+    }else if(n===3){
+      if(s===2)finish("03 · Вода ушла. Под затвором нашли оправу солнечной линзы. Ищи её в Янтарных песках.")
+      else if(q.site!==['west','east'][s===0?0:1]){
+        step(0,"Сброс давления! Сначала западный затвор, затем восточный.")
+      }else step(s+1,s?"Восточный затвор открыт. Запусти насос в середине моста.":"Запад открыт. Держись настила, на востоке стрелки!")
+    }else if(n===4){
+      if(s===3)finish("04 · В линзе видна Пасть! Найди Черемшу на дальнем конце пирса Ракушек.")
+      else{
+        state.turn=(state.turn+1)%4
+        if(state.turn===s+1)step(s+1,["Луч пойман. Следующее зеркало поверни на юг.","Последний луч направь на запад.","Линза собрана. Забери её у обелиска."][s])
+        else say("Луч смотрит на "+["север","восток","юг","запад"][state.turn],1.3)
+      }
+    }else if(n===5){
+      if(s===0){world.travel(at('landing'));step(1,"Черемша · Сними тормоза двух лебёдок. Я держу катер у пирса.")}
+      else if(s===1)step(2,"Левый трос свободен! Перейди по палубе на другой борт.")
+      else if(s===2)step(3,"Гром · Не трогай мой маяк! Выйди на причал, щенок!")
+      else if(s===3)step(4,"Ложный свет погас. Зажги настоящий огонь для судов и возвращайся к катеру.")
+      else{world.travel(at('boat'));finish("05 · Путь в Ракушки свободен. Черемша · Смотри, Кнопик! Первый корабль идёт домой.")}
+    }
+    if(idle())return
+    audio.play(q.kind==='start'?'medicine':'chest',player,.52);save()
+  }
+  const specs={
+    scout:[3,3.2,1.65,.42,1.1,0x528e68,'Лазутчик'],
+    spear:[4,2.25,2.86,.8,1.55,0x347898,'Копейщик'],
+    gun:[3,1.8,9,1.1,2.8,0x73569d,'Стрелок'],
+    hammer:[6,1.72,2.32,1.02,1.8,0x9e393a,'Молотобоец'],
+    captain:[10,2.08,3.12,.86,1.6,0xc4323e,'Капитан Гром'],
+    wing:[2,4.2,4,.78,2.5,0xffab42,'Скебоб']
+  }
+  function fighter(role){
+    const air=role==='wing',g=air?bird():make()
+    g.air=air;g.role=role;g.p=g.root.position
+    if(!air){
+      const size=role==='captain'?1.31:role==='hammer'?1.13:1
+      g.root.scale.setScalar(size)
+      part(g.root,specs[role][5],0,1.56,0,.81,.145,.81)
+      if(role==='captain'){
+        for(let i=-1;i<=1;i++)part(g.root,0xffd251,i*.26,1.76,.31,.12,.33-.08*Math.abs(i),.13)
+      }
+      const grip=g.grip
+      if(grip&&role!=='scout'){
+        grip.clear()
+        if(role==='spear'){
+          part(grip,0x775033,0,.73,0,.077,2.18,.077)
+          part(grip,0xc7e3ed,0,1.85,0,.21,.21,.08).rotation.z=.785
+          part(grip,red,0,1.64,0,.14,.12,.13)
+        }else if(role==='gun'){
+          part(grip,0x704536,0,0,0,.14,.21,.25)
+          part(grip,iron,0,.31,0,.17,.63,.17)
+          part(grip,0xf5bd4a,0,.57,0,.19,.09,.19)
+        }else{
+          part(grip,0x724537,0,.44,0,.12,1.29,.12)
+          part(grip,iron,0,1,0,.71,.42,.41)
+          part(grip,0xfbc16d,0,1,0,.19,.45,.43)
+        }
+      }
+    }
+    const ring=new T.Mesh(new T.RingGeometry(.95,1,40),new T.MeshBasicMaterial({color:red}))
+    ring.rotation.x=-Math.PI/2
+    const ray=part(band,0xff7c39,0,0,0,.075,.075,1)
+    ray.castShadow=false;ray.visible=ring.visible=g.root.visible=false
+    band.add(g.root,ring)
+    return Object.assign(g,{ring,ray})
+  }
+  function release(){
+    for(const g of guards){g.root.visible=g.ring.visible=g.ray.visible=false;pool.push(g)}
+    guards=[];phase=''
+  }
+  function battle(name,roles,p,dt){
+    const center=at(name),key=chapter()+'/'+state.stage
+    if(peace||!roles.length||state.fallen===(1<<roles.length)-1){if(phase){release();say('Путь свободен!',1)}return null}
+    if(dist(p,center)>30&&phase)release()
+    if(key!==phase){
+      if(phase)release()
+      if(dist(p,center)>13||!make||!bird)return [go(name,'Дойти до цели','walk')]
+      phase=key
+      roles.forEach((role,i)=>{
+        if(state.fallen&1<<i)return
+        const index=pool.findIndex(g=>g.role===role)
+        const g=index<0?fighter(role):pool.splice(index,1)[0]
+        g.landed=false
+        g.hp=specs[role][0];g.id01=30+i;g.hit=0;g.timer=.5+i*.48;g.wind=false
+        g.p.copy(center)
+        const line=name==='east'||name==='west'
+        g.p.x+=line?0:(i%2?-1:1)*(2+i*.52);g.p.z+=line?i-1:name==='wheel'?0:1.55*i-1.6
+        g.p.y=floor(g.p.x,g.p.z)+(g.air?6:0)
+        g.root.visible=true;guards.push(g)
+      })
+    }
+    const live=guards.filter(g=>g.hp)
+    if(!live.length){release();return null}
+    for(const g of guards){
+      g.ring.visible=g.ray.visible=false
+      if(!g.hp)continue
+      const [,speed,range,wind,rest,,title]=specs[g.role]
+      const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
+      const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
+      if(dist(p,center)>25){g.wind=false;continue}
+      g.timer-=dt;g.hit-=dt
+      let swing=0
+      if(g.wind){
+        const t=Math.max(0,g.timer/wind)
+        g.ring.visible=true;g.ring.material.color.setHex(t<.32?0xffdb53:0xf44331)
+        g.ring.position.copy(shot||g.air?g.aim:g.p);g.ring.position.y+=.105
+        g.ring.scale.setScalar(shot?.91:g.air?1.32:range)
+        if(shot){
+          const muzzle=g.p.clone();muzzle.y+=.93
+          g.ray.visible=true;g.ray.position.lerpVectors(muzzle,g.aim,.5)
+          g.ray.lookAt(g.aim);g.ray.scale.z=muzzle.distanceTo(g.aim)
+        }
+        if(g.air)g.p.lerpVectors(g.from,g.aim,1-t*t).y+=.74
+        swing=1.48*Math.sin((1-t)*Math.PI)
+        if(g.timer<=0){
+          if(dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
+          if(shot)audio.play('choppy',g.p,.6)
+          g.wind=false;g.timer=rest;g.landed=g.air
+        }
+      }else{
+        g.root.rotation.y=Math.atan2(dir.x,dir.z)
+        if(g.landed&&g.timer>.52)g.p.y=ground+.79
+        else{
+          g.landed=false
+          if(d<range&&g.timer<=0){
+            g.wind=true;g.timer=wind;g.aim=p.clone();g.aim.y=floor(p.x,p.z);g.from=g.p.clone();if(g.air)g.aim.addScaledVector(dir,-.62)
+            KordaScore.combat()
+          }else if(d>(shot?5:1.04)){
+            g.p.addScaledVector(dir,dt*(g.hit>0?-2:speed))
+            for(const other of live)if(other!==g&&dist(g.p,other.p)<.95)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2)
+          }
+          g.p.y+=((floor(g.p.x,g.p.z)+(g.air?3.5+.34*Math.sin(clock*6):0))-g.p.y)*Math.min(1,dt*10)
+        }
+      }
+      if(g.air)g.pose(clock*16,g.landed)
+      else g.pose(clock*9,d>1.3?1:0,swing,false)
+    }
+    return live.map(g=>target(g.p,specs[g.role][6]+' · '+g.hp+' ♥','guard'))
+  }
+  function campaign(p,dt,inland){
+    const n=chapter(),s=state.stage
+    if(n>5)return []
+    if(idle()){
+      const q=go(starts[n],'Начать 0'+n+' · '+titles[n],'start')
+      return n===1||dist(p,q.pos)<8?[q]:[]
+    }
+    if(!inland)band.visible=false
+    if(!inland&&n===5&&s>0)return [go('boat','Вернуться к катеру','walk')]
+    band.visible=inland
+    const fight=(name,...roles)=>inland?battle(name,roles,p,dt):[go(name,titles[n],'walk')]
+    if(n===5&&s>0&&dist(p,at('landing'))>60)return [go('boat','Вернуться в Пасть','ferry')]
+    if(n===2){
+      if(s===0)return [go('camp','Спросить следопыта')]
+      if(s===1){
+        const q=fight('fire','scout','spear','wing')
+        if(q)return q
+        step(2,'В журнале частота фонарщика. Включи передатчик.')
+      }
+      if(s===3){
+        if(dist(p,at('fire'))<4)timer+=dt
+        const q=fight('fire','hammer','wing')
+        if(timer>=8&&!q)step(4,'Связь есть! Забери ответ фонарщика.')
+        else return [go('fire','Удерживай связь · '+Math.min(8,Math.floor(timer))+'/8 с'+(q?' · Враги':''),'walk')]
+      }
+      return [go('fire',state.stage===4?'Прочесть ответ':'Включить рацию')]
+    }
+    if(n===3){
+      if(s===2)return [go('sluice','Запустить насос')]
+      const name=s?'east':'west'
+      const q=s?fight(name,'gun','spear','wing'):fight(name,'spear','scout')
+      if(q)return q
+      const valves=[go(name,s?'Открыть восточный':'Открыть западный')]
+      if(s===0&&dist(p,at('east'))<2.6)valves.push(go('east','Повернуть восточный'))
+      return valves
+    }
+    if(n===4){
+      if(s===3)return [go('sands','Забрать линзу')]
+      const name=['dawn','noon','dusk'][s]
+      return fight(name,...[['scout','wing'],['gun','spear'],['hammer','gun','wing']][s])||
+        [go(name,'Повернуть · цель '+['В','Ю','З'][s])]
+    }
+    if(s===0)return [go('boat','Отплыть в Пасть')]
+    if(s===1)return fight('landing','gun','wing')||[go('left','Снять левый тормоз')]
+    if(s===2)return fight('wheel','spear','hammer','wing')||[go('right','Снять правый тормоз')]
+    if(s===3)return fight('wheel','captain','gun','wing')||[go('wheel','Зажечь маяк')]
+    return [go('landing','Вернуться в Ракушки')]
+  }
+  function act(){
+    if(!current||!reachable||!canAct())return
+    const {kind,bit,pos}=current
+    if(kind==='ferry'){
+      world.travel(at('landing'));current=null;reachable=false;action.hidden=true;return
+    }
+    if(kind==='start'||kind==='task'){
+      interact(current);current=null;reachable=false;action.hidden=true;return
+    }
+    if(kind==="club"){state.club=true;drop.m.visible=false;drop=null;say("Дубинка твоя! Очисти берег.",2)}
+    if(kind==="chest"){state.med++;state.opened|=1<<current.j;for(let j=0;j<3;j++)coin();say("+3 дублона · +1 шприц",2)}
+    if(bit){
+      mask|=bit
+      if(bit===8){if(peace)state.club=true;flareAt=clock;say("Черемша · Вижу ракету! Я пришвартовалась в Ракушках. Иди к пирсу по фиолетовой тропе.",8)}
+      else say(mask===7?"Груз собран! Подай сигнал у мачты.":"Лекарства спасены!",1.6)
+    }
+    if(kind==="finish"){state.done=true;state.stage=-1;state.next=2;say("Миссия 01 завершена! Черемша · Ты успел! Лекарства доставлены.",9)}
+    const cue=bit===8?"signal":({club:"clubpick",box:"medicine",chest:"chest",finish:"delivery"})[kind]
+    if(cue)audio.play(cue,pos,.55)
+    save();action.hidden=true;reachable=false;current=null
+  }
+  action.onclick=act
+  addEventListener("keydown",e=>{
+    if(e.repeat||!canAct())return
+    if(e.code==="KeyE")act()
+    if(e.code==="KeyH")treat()
+  })
+  // Raids have no chapter IDs. Reuse up to three flyers across both battle systems.
+  const flock=[],raidGroup=new T.Group()
+  root.add(raidGroup)
+  const circle=new T.RingGeometry(.96,1.08,32).rotateX(-Math.PI/2)
+  const warning=new T.MeshBasicMaterial({color:0xff4b26,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})
+  let nextRaid=48+Math.random()*56
+  function raids(p,dt,indoor){
+    raidGroup.visible=!peace&&!indoor
+    if(!raidGroup.visible){
+      for(const g of flock){g.hp=0;g.root.visible=g.ring.visible=false}
+      return
+    }
+    if(!canAct()||!bird)return
+    if((nextRaid-=dt)<=0){
+      const size=state.club?1+Math.floor(Math.random()*3):1
+      const angle=Math.random()*Math.PI*2
+      for(let i=0;i<size;i++){
+        if(!flock[i]){
+          const g=bird(),ring=new T.Mesh(circle,warning)
+          raidGroup.add(g.root,ring)
+          flock.push(Object.assign(g,{p:g.root.position,raid:true,air:true,ring,aim:new T.Vector3(),from:new T.Vector3()}))
+        }
+        const g=flock[i]
+        Object.assign(g,{phase:angle+i*2.4,age:-1.25*i,hit:0,hp:2,pass:0})
+        g.root.visible=true;g.ring.visible=false
+        g.p.copy(p).add(new T.Vector3(Math.sin(g.phase)*10,5,Math.cos(g.phase)*10))
+      }
+      nextRaid=70+Math.random()*76
+      KordaScore.combat()
+      say('Налёт скебобов! Уклоняйся от пикирования.',2.6)
+    }
+    for(const g of flock){
+      if(!g.hp)continue
+      const t=g.age+=dt,a=g.phase+t*.85
+      if(dist(p,g.p)>32||t>7.5){g.hp=0;g.root.visible=g.ring.visible=false;continue}
+      g.hit=Math.max(0,g.hit-dt);g.root.scale.setScalar(1+g.hit)
+      if(t<1.6){
+        const radius=7-1.6*t
+        g.p.set(p.x+radius*Math.sin(a),p.y+4+.4*Math.cos(a*2),p.z+radius*Math.cos(a))
+        g.from.copy(g.p);g.aim.copy(p);g.aim.y=Math.max(p.y-.3,floor(p.x,p.z))
+        g.root.rotation.y=Math.atan2(p.x-g.p.x,p.z-g.p.z)
+      }else if(t<3.1){
+        // Commit to the last position before the warning. No homing during a dive.
+        const u=Math.max(0,(t-2.37)/.73)
+        g.ring.visible=true;g.ring.position.copy(g.aim);g.ring.position.y+=.05
+        g.ring.scale.setScalar(.98+.08*Math.sin(16*t))
+        g.p.lerpVectors(g.from,g.aim,u*u);g.p.y+=.69*u
+      }else if(t<5.2){
+        if(g.ring.visible){
+          g.ring.visible=false
+          if(dist(g.aim,p)<1.07&&Math.abs(g.aim.y-p.y)<1.25)command('hurt')
+        }
+        g.p.copy(g.aim);g.p.y+=.78+.12*Math.sin(8*t)
+        if(t>5&&g.pass++===0){g.age=0;g.phase+=2.2}
+      }else{
+        g.p.x+=dt*6*Math.sin(a);g.p.z+=dt*6*Math.cos(a)
+        g.p.y+=dt*4;g.root.rotation.y=a
+      }
+      g.pose(clock*16,t>=3.1&&t<5.2)
+    }
+  }
+  function update(p,heading,time,active,inland,indoor,quiet){
+    root.visible=active;panel.hidden=!active;player=p;peace=quiet
+    if(!active){reachable=false;return}
+    const dt=Math.max(0,Math.min(.08,time-previous));previous=clock=time
+    raids(p,dt,indoor)
+    if(boat){boat.position.y=.069*Math.sin(time*1.56);boat.rotation.z=.021*Math.sin(time*1.32)}
+    const age=time-flareAt
+    const flash=(time-impact)/.31
+    burst.visible=flash>=0&&flash<1
+    if(burst.visible){
+      for(let i=0;i<16;i++){
+        const a=i*2.4,r=(.36+flash*.68)*(1+.18*Math.sin(i))
+        particle.position.set(Math.sin(a)*r,r*Math.sin(i*12.23),Math.cos(a)*r)
+        particle.rotation.set(0,a,0)
+        particle.scale.set(.07*(1-flash),.09*(1-flash),.41*(1-flash))
+        particle.updateMatrix();burst.setMatrixAt(i,particle.matrix)
+      }
+      burst.instanceMatrix.needsUpdate=true
+    }
+    sparks.visible=age<5
+    if(sparks.visible){
+      for(let i=0;i<sparks.count;i++){
+        const t=Math.max(0,age-i*.009),r=Math.max(0,t-1.6),a=i*2.4
+        particle.rotation.set(0,0,0);particle.position.copy(tower.pos)
+        particle.position.x+=r*Math.cos(a)*2.1
+        particle.position.z+=r*Math.sin(a)*2.1
+        particle.position.y+=5+Math.min(t,1.6)*8-r*r*1.35
+        particle.scale.setScalar(.115*(1-age/5))
+        particle.updateMatrix();sparks.setMatrixAt(i,particle.matrix)
+      }
+      sparks.instanceMatrix.needsUpdate=true
+    }
+    const slot=state.club?2:0
+    command("equip",slot)
+    if(last!==slot){last=slot;icon?.(slot);document.getElementById("fire").setAttribute("aria-label",slot?"Дубинка":"Удар лапой")}
+    aid.hidden=!state.med;aid.textContent='✚ '+state.med
+    for(const obj of points){
+      obj.group.visible=obj.station||!(mask&obj.bit)
+    }
+    const living=team.filter(g=>g.hp)
+    if(drop){drop.m.position.copy(drop.pos);drop.m.position.y+=.62+.1*Math.sin(time*5);drop.m.rotation.set(.3,time*2,.55)}
+    if(world){
+      world.beacon.visible=chapter()>5||chapter()===5&&state.stage>=4
+      world.beacon.rotation.z=clock*.75
+      world.cutter.position.y=.16+.096*Math.sin(clock*1.41)
+      world.cutter.rotation.x=.043*Math.sin(clock*1.86)
+      for(const [name,m] of Object.entries(world.devices)){
+        const index=['dawn','noon','dusk'].indexOf(name),n=chapter()
+        if(index>=0)m.rotation.y=(n>4||n===4&&state.stage>index?index+1:n===4&&state.stage===index?state.turn:0)*Math.PI/2
+        else{
+          const required={west:[3,1],east:[3,2],sluice:[4,-1],left:[5,2],right:[5,3],wheel:[5,4]}[name]
+          m.rotation.z+=(Number(n>required[0]||n===required[0]&&state.stage>=required[1])*4.7-m.rotation.z)*Math.min(1,dt*4)
+        }
+      }
+    }
+    if(world&&(state.done||idle()))quest=campaign(p,dt,inland)
+    else if(state.done)quest=[]
+    else if(mask===15)quest=road(p,dt,inland)
+    else if(drop)quest=[drop]
+    else if(!peace&&living.length)quest=living.filter(g=>state.club||!g.id01).map(g=>target(g.p,state.club?"Сахуры · "+living.length:"Ударь дозорного лапой","enemy"))
+    else quest=points.filter(o=>o.station?mask===7:!(mask&o.bit)).map(o=>({...o,name:o.station?"Передать сигнал":"Забрать ящик",kind:"box"}))
+    for(const box of ward){
+      const opened=!!(state.opened&1<<box.j)
+      box.lid.rotation.x=opened?-1.35:0
+      if(indoor&&box.h.inside&&!opened&&!(idle()&&chapter()===1))quest=[box]
+    }
+    quest.sort((a,b)=>dist(p,a.pos)-dist(p,b.pos));current=quest[0]
+    const range=current?dist(p,current.pos):Infinity
+    reachable=!!current&&["chest","box","club","finish","start","task","ferry"].includes(current.kind)&&range<2.6&&Math.abs(p.y-current.pos.y)<3
+    action.hidden=!reachable
+    if(reachable)action.textContent="E · "+(current.kind==="finish"?"Отдать лекарства":current.name)
+    panel.hidden=time>=until&&!state.med&&!reachable
+    notice.hidden=time>=until
+    label.textContent=message
+  }
+  function chart(ctx,sx,sy,rx,ry){
+    const xy=p=>[sx(rx(p.x)),sy(ry(p.z))]
+    if(world&&idle()){
+      const n=chapter(),[x,y]=xy(at(starts[n]))
+      ctx.save();ctx.translate(x,y)
+      ctx.fillStyle='#212442';ctx.fillRect(-2,-36,4,36);ctx.fillRect(-2,-37,37,24)
+      ctx.fillStyle='#ffcb53';ctx.fillRect(1,-34,31,18)
+      ctx.font="bold 15px monospace";ctx.textAlign="center";ctx.textBaseline="middle"
+      ctx.fillStyle='#352033';ctx.fillText('0'+n,16,-24)
+      const title=titles[n],w=ctx.measureText(title).width
+      ctx.fillStyle='#212442';ctx.fillRect(-w/2-6,-60,w+12,23)
+      ctx.fillStyle='#ffe2a8';ctx.fillText(title,0,-48)
+      ctx.restore();return
+    }
+    if(!current)return
+    const [x,y]=xy(current.pos)
+    ctx.save()
+    if(!reachable&&dist(player,current.pos)>=1.3){
+      trace(player,current)
+      const [x0,y0]=xy(player),wash=ctx.createLinearGradient(x0,y0,x,y)
+      wash.addColorStop(0,"#8123ed");wash.addColorStop(.63,"#d34cff");wash.addColorStop(1,"#ffdbff")
+      ctx.beginPath();ctx.moveTo(x0,y0)
+      for(let i=1;i<=36;i++)ctx.lineTo(...xy(path.getPoint(i/36,sample)))
+      ctx.lineJoin="round"
+      for(const [w,c] of [[6,"#552077"],[3,wash]]){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke()}
+    }
+    ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
+  }
+  return {update,chart,setup,struck,models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&idle()},get duel(){return !state.club},get current(){return current}}
+}

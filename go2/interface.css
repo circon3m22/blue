@@ -1,0 +1,123 @@
+:root {
+ --cutout:polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px));
+ --navy:#251b35;--shell:#fff1ca;--lagoon:#3b2945;--honey:#ffd137;
+ --raised:inset 0 3px #ffffff42,inset 0 -4px #071a354f,inset 0 0 0 2px #fed28755;
+}
+#titleScene [hidden],#titleScene[hidden],body.at-title #goatBoot[data-state=loading],body.at-title> :is(header,footer,#hud,#vertical,#stick,#hint,#flightPrint,#aim,#info,#tags,#southBeachHud){display:none!important}
+#titleScene{position:fixed;inset:0;z-index:90;isolation:isolate;overflow:hidden;background:#113360;color:var(--shell);font:clamp(20px,min(2.4vw,4.4vh),32px)/1 Tiny,monospace;-webkit-tap-highlight-color:transparent}
+#titleScene:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#01153950,transparent 58%),linear-gradient(0deg,#06133070,transparent 20%)}
+#titleScene svg{fill:currentColor;shape-rendering:crispEdges;display:block}
+.titleLockup{position:absolute;top:44%;left:28%;transform:translate(-50%,-50%);width:min(48vw,98dvh,820px);text-align:center;display:grid;justify-items:center;gap:clamp(14px,5.6dvh,70px)}
+#titleScene h1{width:100%;margin:0;font:inherit;filter:drop-shadow(0 5px #05173379)}
+#titleScene h1 svg{width:100%;position:relative}
+#titleActions,#preferences,#slots{display:grid;gap:clamp(6px,1.3dvh,15px);width:61%;filter:drop-shadow(0 4px #04163574)}
+#titleScene button,#southBeachHud #southMenu button,#goatBoot button{
+ font:inherit;line-height:1;cursor:pointer;background:var(--lagoon);border:solid 4px var(--navy);box-shadow:var(--raised);
+ color:var(--shell);border-radius:0;clip-path:var(--cutout);position:relative;padding:.4em .5em .48em;min-height:44px
+}
+#titleScene button svg{width:.92em;height:.92em;position:absolute;left:8%;top:47%;transform:translateY(-50%)}
+#titleScene button.sun,#southBeachHud #southMenu .gold,#goatBoot button{background:var(--honey);color:#18203a;box-shadow:inset 0 4px #ffef96,inset 0 -5px #d6782f,inset 0 0 0 2px #ffdd6b}
+#titleScene #gameStart{font-size:1.26em}
+#titleScene button:is(:hover,:focus-visible),#southBeachHud #southMenu button:is(:hover,:focus-visible){filter:brightness(1.2);border-color:#fff1b1;outline:none}
+#titleScene button:active,#southBeachHud #southMenu button:active{top:3px;filter:brightness(.93)}
+#titleScene #menuSound{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));width:clamp(46px,4.2vw,64px);aspect-ratio:1;padding:0}
+#titleScene #menuSound svg{width:68%;height:68%;left:16%}
+#menuSound[aria-pressed=true] .quiet,#menuSound[aria-pressed=false] .loud{display:none}
+#launching{background:#102844f5;border:4px solid var(--navy);padding:.6em 1em;clip-path:var(--cutout)}
+#launching span{animation:twinkle 1s infinite}
+body #goatBoot{z-index:110;font:21px Tiny;background:var(--lagoon);border:4px solid var(--navy);border-radius:0;clip-path:var(--cutout);box-shadow:var(--raised)}
+#southBeachHud{--night:var(--navy);--board:var(--lagoon);--cream:var(--shell);--gold:var(--honey);--edge:var(--raised)}
+#southBeachHud :is(#southTouchActions,#southHeaderActions) button{box-shadow:var(--raised)}
+#southBeachHud #southVitals{background:#241930e8;border:3px solid var(--navy);padding:0 9px 0 2px;box-shadow:var(--raised);clip-path:var(--cutout);gap:7px}
+#southBeachHud #rescue{background:#241930ee;border-color:var(--navy);color:var(--shell)}
+#southBeachHud #southMenu{background:#06193787;backdrop-filter:blur(5px);z-index:24}
+#southBeachHud #southMenu section{width:min(395px,100%);background:#281d38;border:4px solid #07182f;box-shadow:inset 0 0 0 3px #bf8346;clip-path:var(--cutout);gap:7px;padding:17px}
+#southMenu h2{color:#ffdc7f;font:32px/1 Tiny;margin:1px 0 6px}
+#southMenu h2:before,#southMenu h2:after{content:"";display:inline-block;width:7px;height:7px;background:#ffb73c;margin:0 14px 6px;transform:rotate(45deg)}
+#southMenu :is(#pauseList,#pauseOptions){display:grid;gap:6px}
+#southBeachHud #southMenu [hidden]{display:none}
+#southBeachHud #southMenu button{border-width:3px;font-size:21px}
+#southSettingsHelp{color:#ffdebd;line-height:1.2;padding:4px}
+#southBeachHud #southMenu #southExit{color:#ffdb62}
+#southBeachHud #southMenu #southCam svg{display:none}
+#southBeachHud.photo #photoBack{display:block}
+#photoBack{display:none;position:absolute;top:var(--top);right:var(--right)}
+@media(max-height:560px) and (orientation:landscape){
+ .titleLockup{top:49%;width:min(44vw,88dvh);gap:3dvh}
+ #titleScene{font-size:clamp(16px,5dvh,23px)}
+ #titleScene #gameStart{font-size:1.13em}
+ #titleScene .titleLockup button{min-height:35px;padding:.34em .3em .43em;border-width:3px}
+ #titleActions,#preferences,#slots{width:69%;gap:5px}
+ #southBeachHud #southMenu section{width:min(560px,100%);padding:11px 15px}
+ #southMenu :is(#pauseList,#pauseOptions){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #southMenu :is(#southResume,#pauseBack,#southSettingsHelp){grid-column:1/-1}
+ #southBeachHud #southMenu button{min-height:36px;font-size:17px;padding:.33em .1em .44em}
+ #southMenu h2{font-size:24px;margin:0}
+}
+@media(orientation:portrait){
+ #titleScene{font-size:clamp(18px,min(6vw,3.55dvh),29px)}
+ #titleScene:before{background:linear-gradient(0deg,#061732 1%,#0a285388 23%,transparent 39%),linear-gradient(#05194169,transparent 24%)}
+ .titleLockup{inset:max(6dvh,env(safe-area-inset-top)) 0 max(12dvh,env(safe-area-inset-bottom));width:100%;transform:none;align-content:space-between}
+ #titleScene h1{width:min(85vw,51dvh)}
+ #titleActions,#preferences,#slots{width:min(76vw,370px);gap:.9dvh}
+ #titleScene .titleLockup button{min-height:40px;padding:.39em .25em .48em}
+ #titleScene #menuSound{right:max(9px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));width:41px;min-height:41px}
+}
+#sunset{position:absolute;inset:0;image-rendering:pixelated;z-index:-2}
+#titleScene #brand{width:100%;display:block}
+#titleScene small{display:block;color:#ffdc95;font-size:.68em;margin-top:.32em}
+#titleScene button:disabled{opacity:.83;cursor:default}
+#titleActions button:not(.sun) svg{color:#ffd456}
+#titleScene #preferences button,#titleScene #slots button{font-size:.87em}
+#southBeachHud #southHeaderActions button.on,#folio.atlas button,#folio .bar,#folio button:not(.on){background:#392644;color:#ffdc7f}
+#southBeachHud :is(#rescue .panel,#southKeys .panel,#swampSurfaceStatus,#pilot){background:#271c36ed;border-color:#1d132f;color:#ffedc5}
+#southBeachHud #southMenu #southSettingsHelp{font-size:15px}
+#southBeachHud #southMenu #pauseOptions{max-height:70dvh;overflow-y:auto}
+#southBeachHud #southMenu button{width:100%}
+#southBeachHud #southMenu #southPeace{display:block!important}
+#folio:not(.atlas){background:#2b1d38;color:#ffedc5;border-color:#22162c;outline-color:#ffc84e}
+@keyframes dots{50%{opacity:.1}}
+#launching span{animation:dots .8s alternate infinite}
+@media (orientation:portrait){
+ #titleScene .titleLockup{inset:5dvh 0 11dvh}
+ #titleScene h1{width:min(84vw,54dvh)}
+ #titleScene #menuSound{top:max(2dvh,env(safe-area-inset-top));width:37px;min-height:37px}
+ #titleActions,#preferences,#slots{width:min(72vw,348px);gap:.65dvh}
+ #titleScene .titleLockup button{min-height:5.7dvh;padding:.27em 0 .36em}
+}
+@media (max-aspect-ratio:3/2) and (orientation:landscape){
+ #titleScene .titleLockup{left:26%;width:48vw}
+}
+/* Identical silhouettes, fixed icon column, labels centred in the remaining space. */
+#titleScene .titleLockup{--step:clamp(3px,.56dvh,5px);--row:clamp(42px,8.5dvh,72px)}
+#titleScene :is(#titleActions,#slots,#preferences){width:min(64%,374px);gap:clamp(7px,1.6dvh,14px);filter:none}
+#titleScene .titleLockup button,#southBeachHud #southMenu button{
+ background:#342240;border:3px solid #21162f;clip-path:none;box-shadow:inset 0 2px #68415c,inset 0 -3px #24172d,0 3px #21162f;
+ border-radius:3px;letter-spacing:.015em;text-shadow:0 2px #21162f;
+}
+#titleScene .titleLockup button{
+ width:100%;height:var(--row);min-height:0;padding:.178em 0 0;
+ font-size:clamp(18px,min(2.52vw,4.2dvh),31px);display:flex;align-items:center;justify-content:center;
+}
+#titleScene #titleActions button{padding-left:6%}
+#titleScene #titleActions svg{width:1em;height:1em;left:8%;top:50%;transform:translateY(-50%)}
+#titleScene .titleLockup .sun,#southBeachHud #southMenu .gold{
+ background:#ffd237;color:#281936;box-shadow:inset 0 3px #fff3a7,inset 0 -4px #d58026,0 3px #21162f;text-shadow:none;
+}
+#titleScene #titleActions :is(:hover,:focus-visible),#titleScene .titleLockup button:focus-visible{
+ color:#281936;background:#ffdd5f;text-shadow:none;box-shadow:inset 0 3px #ffefa6,inset 0 -4px #dd9623,0 3px #21162f;filter:none;
+}
+#titleScene #titleActions :is(:hover,:focus-visible) svg{color:#281936}
+#titleScene #slots button{flex-direction:column;height:auto;min-height:var(--row);padding:.33em}
+#titleScene #preferences button{font-size:clamp(16px,min(2.1vw,3.75dvh),25px)}
+#titleScene .titleLockup button:active{top:3px;box-shadow:inset 0 2px #38123855}
+@media (orientation:portrait){
+ #titleScene .titleLockup{--row:clamp(39px,6dvh,64px);inset:5dvh 0 max(6.7dvh,env(safe-area-inset-bottom))}
+ #titleScene .titleLockup button,#titleScene #preferences button{font-size:clamp(18px,5.75vw,29px)}
+ #titleScene :is(#titleActions,#slots,#preferences){width:min(74%,375px);gap:clamp(7px,1.17dvh,12px)}
+}
+@media (orientation:landscape) and (max-height:520px){
+ #titleScene .titleLockup{--row:clamp(32px,10.5dvh,48px)}
+ #titleScene :is(#titleActions,#slots,#preferences){width:max(69%,218px);gap:clamp(5px,1.86dvh,9px)}
+ #titleScene .titleLockup button{font-size:clamp(16px,5.3dvh,24px)}
+}
