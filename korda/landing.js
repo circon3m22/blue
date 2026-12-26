@@ -43,7 +43,7 @@ function southLanding(T,scene,player,shore,ground,audio,finish){
   spray.frustumCulled=false;scene.add(spray)
   const overlay=document.createElement('div')
   overlay.id='landfall'
-  overlay.innerHTML='<button>Пропустить</button><span>ЮЖНЫЙ ПЛЯЖ</span><p></p>'
+  overlay.innerHTML='<button>Пропустить</button><span>ДИКИЙ ПЛЯЖ</span><p></p>'
   document.body.append(overlay)
   const line=overlay.querySelector('p'),title=overlay.querySelector('span')
   let age=0,skip=false,lastWake=-1,landed=false
@@ -95,7 +95,7 @@ function southLanding(T,scene,player,shore,ground,audio,finish){
     cam.updateMatrixWorld()
     player.update(cam.position,time,delta,true,0,cam.rotation.x,0,0,false,false,view)
     title.style.opacity=String(1-ease(2,3,age))
-    line.textContent=age<5?'Скебоб · Прибой вынес лекарства на Южный пляж.':'Найди три ящика и дай сигнал у мачты.'
+    line.textContent=age<5?'Черемша · Слышу тебя! Берег захватили сахуры.':'Сначала сбей дозорного лапой и подбери его дубинку!'
     line.style.opacity=String(ease(.35,1,age)*(1-ease(9.68,10.65,age)))
     overlay.style.backgroundColor='rgba(12,21,38,'+max(1-ease(0,.61,age),ease(10.47,11,age))+')'
     if(age>=11){

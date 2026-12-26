@@ -7,10 +7,10 @@ import * as T from 'three'
 // Exercise the actual island scripts, with no GPU or browser needed.
 function load(file,fn){
  const events={},elements={},storage=new Map()
- const element=()=>({style:{},hidden:false,classList:{add(){},remove(){}},
+ const element=()=>({style:{},animate(){},setAttribute(){},hidden:false,classList:{add(){},remove(){}},
    querySelector:id=>elements[id]??=element(),replaceChildren(){},append(){},remove(){}})
  const document={body:element(),createElement:element,getElementById:id=>elements[id]??=element()}
- const browser={document,innerWidth:390,innerHeight:844,
+ const browser={document,KordaScore:{combat(){}},innerWidth:390,innerHeight:844,
    addEventListener:(name,f)=>events[name]=f,removeEventListener:name=>delete events[name],
    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
    history:{replaceState(a,b,url){browser.url=url}},setTimeout:f=>f()}
@@ -41,21 +41,54 @@ for(const skip of [false,true])test('Launch hands control back on dry sand'+(ski
  assert.equal(player.p.x,1080)
  assert.ok(player.p.y>0&&player.p.z<beach())
 })
-test('Signal requires all three medicine crates, supports either input and saves completion',()=>{
+test('Fist, club, loot, rescue signal, ambushes and handoff at the pier',()=>{
  const {create,storage,events,elements}=load('rescue.js','createRescue')
- const game=create(T,new T.Scene(),beach,sand,{play(){}},()=>true)
- const use=(x,d,t)=>{
-   game.update(new T.Vector3(x,sand(x,2500-d),2500-d),0,t,true)
-   if(t%2)events.keydown({code:'KeyE',preventDefault(){}})
-   else elements.button.onclick()
+ let hp=1,coins=0,time=0
+ const port=(x,z)=>[1420+x,2260+z]
+ const game=create(T,new T.Scene(),beach,sand,{play(){}},()=>true,port,()=>new T.Group(),
+   name=>{if(name==='recover'&&hp<3){hp=3;return true}},()=>coins++)
+ const enemy=()=>({root:new T.Group(),pose(){}})
+ const team=Array.from({length:5},(_,i)=>{
+   const g=enemy();g.p=g.root.position.set(1080+i,1,2480);return g
+ })
+ const hut={point:()=>[1080,2480],y:1}
+ game.setup(team,enemy,{houses:[hut]})
+ const tick=(p,road=false)=>game.update(p,0,time+=.05,true,road,hut.inside,false)
+ const p=team[0].p.clone()
+ tick(p)
+ assert.equal(team.filter(g=>g.root.visible).length,1)
+ assert.equal(team[0].hp,1)
+ assert.equal(game.current.kind,'enemy')
+ team[0].hp=0;game.struck(team[0]);tick(p)
+ assert.equal(game.current.kind,'club')
+ events.keydown({code:'KeyE'})
+ assert.equal(game.club,true)
+ hut.inside=true
+ for(let j=0;j<2;j++){tick(p);elements.button.onclick()}
+ assert.equal(coins,3)
+ events.keydown({code:'KeyH'})
+ assert.equal(hp,3)
+ hp=1;events.keydown({code:'KeyH'});assert.equal(hp,1)
+ hut.inside=false
+ for(const g of team.slice(1)){g.hp=0;game.struck(g)}
+ for(const [x,d,expected] of [[1080,25,'0'],[1103,8,'4'],[1103,8,'4'],[1084,7,'5'],[1063,5,'7'],[1080,25,'15']]){
+   tick(new T.Vector3(x,d*.08,2500-d))
+   elements.button.onclick()
+   assert.equal(storage.get('korda.rescue.1'),expected)
  }
- const state=()=>storage.get('korda.rescue.1')
- use(1080,25,1)
- assert.equal(state(),undefined)
- use(1103,8,2);use(1103,8,3)
- assert.equal(state(),'4')
- use(1084,7,4);use(1063,5,5)
- assert.equal(state(),'7')
- use(1080,25,6)
- assert.equal(state(),'15')
+ const progress=()=>JSON.parse(storage.get('korda.delivery.2'))
+ assert.equal(progress().done,false)
+ tick(p,true)
+ const counts=[]
+ for(let j=0;j<120&&!progress().done;j++){
+   p.copy(game.current.pos);tick(p,true)
+   if(game.guards.length){
+     counts.push(game.guards.length)
+     for(const g of game.guards){g.hp=0;game.struck(g)}
+     tick(p,true);tick(p,true)
+   }else if(game.current.kind==='finish')elements.button.onclick()
+ }
+ assert.deepEqual(counts,[2,3,4])
+ assert.equal(progress().done,true)
+ assert.equal(p.z,2280)
 })

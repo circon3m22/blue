@@ -1,3 +1,4 @@
+import {group,rock,box,batch} from './winter-art.js'
 import {waterDetail,waterGLSL} from './water-detail.js'
 import * as T from 'three'
 import {ease} from '../snow/src/snow-route'
@@ -5,9 +6,45 @@ import {road} from './winter-ice.js'
 import {coach,vessel,port,valley} from './voyage-models.js'
 import {sky} from './voyage-sky.js'
 const {sin,cos,PI,abs,min,max}=Math
+function cheremsha(ball,box){
+  const fur=0x9a7966,ash=0x624a48,light=0xe6c6a4,white=0xffecd0,ink=0x302336;
+  for(const s of [-1,1]){
+    ball(ash,s*.165,.14,0,.136,.172,.165);
+    ball(light,s*.165,.096,.073,.152,.093,.173);
+    ball(fur,s*.31,.47,.02,.113,.214,.119,0,0,s*.14);
+    ball(white,s*.34,.318,.053,.099,.098,.103);
+  }
+  ball(fur,0,.504,0,.342,.413,.303);
+  ball(light,0,.465,.128,.26,.335,.203);
+  for(let j=0;j<20;j++){
+    const a=j*2.4;
+    ball(j%3?0xc0a088:light,.312*Math.sin(a),.705+.049*Math.cos(5*a),.265*Math.cos(a),.146,.23,.143,0,0,.52*Math.sin(a));
+  }
+  ball(0x126572,0,.79,0,.432,.115,.382);
+  ball(0xffc15a,0,.761,.395,.092,.091,.032);
+  ball(fur,0,1.121,0,.459,.386,.405);
+  for(const s of [-1,1]){
+    for(let j=0;j<3;j++){
+      const r=[.146,.151,.093][j];
+      ball(j===2?ash:fur,s*(.235+j*.09),1.468+j*.178,0,r,.228,.088,0,0,-s*.43);
+      ball(j===2?0xb07678:0xecac96,s*(.235+j*.09),1.468+j*.178,.048,r*.62,.186,.058,0,0,-s*.43);
+      ball(j%2?light:0xd9b395,s*(.343+j*.026),1.126-j*.081,.096,.147,.129,.19,0,0,s*.48);
+    }
+    ball(ash,s*.168,1.172,.304,.133,.16,.086);
+    ball(ink,s*.168,1.147,.374,.087,.113,.047);
+    ball(0xe4a341,s*.168,1.139,.409,.06,.076,.026);
+    ball(ink,s*.166,1.148,.429,.043,.066,.02);
+    ball(white,s*.154,1.19,.446,.024,.024,.012);
+    ball(light,s*.19,1.296,.346,.113,.033,.036,0,0,s*.27);
+    ball(white,s*.09,1.014,.365,.148,.104,.099);
+    for(let j=0;j<3;j++)box(ash,.273*s,1.021+j*.023,.439,.271,.008,.01,0,0,s*(j-1)*.19);
+  }
+  ball(ink,0,1.073,.455,.079,.049,.043);
+  ball(light,0,.937,.351,.136,.069,.061);
+}
 const shots=[
  [7.6,'Северный перевал','Последний автобус до порта. Успел!'],
- [5.6,'Ночной рейс','Скебоб по рации · Кнопик, жду у третьего причала.'],
+ [5.6,'Ночной рейс','Черемша по рации · Кнопик, жду у третьего причала.'],
  [7.8,'Северный порт','Везём лекарства на Корду. Помоги закрепить ящики!'],
  [9.4,'Шестая ночь в океане','Маяк погас! Дальше рифы!'],
 ]
@@ -56,6 +93,10 @@ export function passage(avatar,island,audio){
  const strip=road(scene);strip.position.set(-1.85,0,0)
  const forest=valley(scene),{bus,drive}=coach(scene)
  const {ship,flag,radar,load}=vessel(scene),pier=port(scene)
+ const mate=group(ship,2.77,2.09,.61),coat=group(mate)
+ cheremsha((c,x,y,z,a,b,d,r=0,h=0,k=0)=>rock(coat,c,x,y,z,a,b,d).rotation.set(r,h,k),
+   (c,x,y,z,a,b,d,r,h,k)=>box(coat,c,x,y,z,a,b,d).rotation.set(r,h,k))
+ batch(coat)
  const dome=sky(scene)
  const ocean=new T.PlaneGeometry(144,144,168,168).rotateX(-PI/2),surf=ocean.attributes.position
  const {material,seaState}=crossingWater(),water=new T.Mesh(ocean,material)
@@ -99,8 +140,13 @@ export function passage(avatar,island,audio){
    }
    const [length,name,text]=shots[shot],u=t/length,storm=shot===3,night=shot===1
    if(detailed)KordaScore.enter(['winter','winter','harbour','battle'][shot])
-   const line=storm&&t>4.5?'Три ящика за бортом! Я удержу судно. Бери шлюпку!':
-     text
+   mate.position.x=storm?2.77:3.26
+   mate.rotation.y=storm?.28:.15
+   coat.rotation.z=.049*sin(t*3)
+   coat.position.y=.024*sin(t*4)
+   const line=storm?(t<3.1?"Черемша · Волной пробило борт! Нас сносит к Дикому пляжу!":
+     t<6.35?"За бортом три ящика с лекарствами. На берегу сахуры!":
+     "Кнопик, бери шлюпку! Найдёшь груз — дай сигнал. Я спасу судно."):text
    if(label.textContent!==line){
      title.textContent=name.toUpperCase()
      label.innerHTML='<span style="padding:3px 8px;background:#0b1528b8;box-decoration-break:clone">'+line+'</span>'
@@ -156,7 +202,7 @@ export function passage(avatar,island,audio){
      load.rotation.x=-f*3.42;load.rotation.y=.6*f
      if(t<3.42)look(17-8*u,2.2+.63*sin(t),14,1,3.26,0,36,.047*sin(t*2))
      else if(t<6.32)look(5.86,3.57-f,6.53,2.36,2.97-f,1.3+f,41,.054*sin(t*2))
-     else look(4.94-u,3.21,4.14,1.67,dog.position.y+.83,1.17,33,.03*sin(t*3))
+     else look(5.65-u,3.65,5.7,2.13,dog.position.y+.92,.92,cam.aspect<.8?47:33,.03*sin(t*3))
    }
    flag.rotation.y=.19*sin(t*5);radar.rotation.y=t*1.9
    body.position.y=.54+.049*abs(walk)-.065*brace
