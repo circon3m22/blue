@@ -260,7 +260,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     return [{near,stop,...target(route[stop],wave===3?"Пристань Ракушек":"Тропа в Ракушки",stop===index&&wave===3&&dist(p,spot)<2.6?"finish":"walk")}]
   }
   // -1 is an invitation. Only an explicit interaction advances into a chapter.
-  const titles=['','Груз за бортом','Чёрный штемпель','Три затвора','Осколки солнца','Сердце шторма']
+  const titles=['','Груз за бортом','Чёрный штемпель','Три затвора','Осколки солнца','След «Ласточки»']
   const starts=['','beach','port','marsh','sands','boat']
   const chapter=()=>state.done?(state.next||2):1
   const idle=()=>chapter()<=5&&state.stage===-1
@@ -286,7 +286,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         "Черемша · На пломбах чужой штемпель. Следопыт в Лесном Стане знает, чей он.",
         "Фонарщик · Вода затопила шлюз. Запомни порядок затворов — запад, восток, середина.",
         "Следопыт · Отрази солнце в трёх зеркалах. Наведи их по очереди на восток, юг и запад.",
-        "Черемша · Ложный маяк в Пасти заманивает корабли на рифы. Катер готов!"
+        "Черемша · «Ласточка» изучала течения у Пасти. Разберёмся, почему судно село на мель."
       ][n])
       if(n>1)state.med++
     }else if(n===2){
@@ -306,11 +306,11 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         else say("Луч смотрит на "+["север","восток","юг","запад"][state.turn],1.3)
       }
     }else if(n===5){
-      if(s===0){world.travel(at('landing'));step(1,"Черемша · Сними тормоза двух лебёдок. Я держу катер у пирса.")}
-      else if(s===1)step(2,"Левый трос свободен! Перейди по палубе на другой борт.")
-      else if(s===2)step(3,"Гром · Не трогай мой маяк! Выйди на причал, щенок!")
-      else if(s===3)step(4,"Ложный свет погас. Зажги настоящий огонь для судов и возвращайся к катеру.")
-      else{world.travel(at('boat'));finish("05 · Путь в Ракушки свободен. Черемша · Смотри, Кнопик! Первый корабль идёт домой.")}
+      if(s===0){world.travel(at('landing'));step(1,"Черемша · Смотри, корпус расколот. Поищи журнал у кормы.")}
+      else if(s===1)step(2,"Из журнала · Вчера здесь было девять метров глубины. Между обломками виден новый риф.")
+      else if(s===2)step(3,"Свежая порода! Риф поднялся со дна. Проверь глубиномер на восточном берегу.")
+      else if(s===3)step(4,"Глубиномер записал толчок до крушения. Отнеси данные Черемше на катер.")
+      else{world.travel(at('boat'));finish("05 · Подводный толчок поднял риф. Черемша нанесла опасную мель на морские карты.")}
     }
     if(idle())return
     audio.play(q.kind==='start'?'medicine':'chest',player,.52);save()
@@ -378,7 +378,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         g.hp=specs[role][0];g.id01=30+i;g.hit=0;g.timer=.5+i*.48;g.wind=false
         g.p.copy(center)
         const line=name==='east'||name==='west'
-        g.p.x+=line?0:(i%2?-1:1)*(2+i*.52);g.p.z+=line?i-1:name==='wheel'?0:1.55*i-1.6
+        g.p.x+=line?0:(i%2?-1:1)*(2+i*.52);g.p.z+=line?i-1:1.55*i-1.6
         g.p.y=floor(g.p.x,g.p.z)+(g.air?6:0)
         g.root.visible=true;guards.push(g)
       })
@@ -433,7 +433,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   }
   function campaign(p,dt,inland){
     const n=chapter(),s=state.stage
-    if(n>5)return []
+    if(n>5){
+      const dock=dist(p,at('landing'))<5?'landing':'boat'
+      return dist(p,at(dock))<5?[go(dock,dock==='landing'?'В Ракушки':'В Пасть','ferry')]:[]
+    }
     if(idle()){
       const q=go(starts[n],'Начать 0'+n+' · '+titles[n],'start')
       return n===1||dist(p,q.pos)<8?[q]:[]
@@ -474,16 +477,16 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         [go(name,'Повернуть · цель '+['В','Ю','З'][s])]
     }
     if(s===0)return [go('boat','Отплыть в Пасть')]
-    if(s===1)return fight('landing','gun','wing')||[go('left','Снять левый тормоз')]
-    if(s===2)return fight('wheel','spear','hammer','wing')||[go('right','Снять правый тормоз')]
-    if(s===3)return fight('wheel','captain','gun','wing')||[go('wheel','Зажечь маяк')]
+    if(s===1)return [go('journal','Прочитать судовой журнал')]
+    if(s===2)return [go('core','Взять образец породы')]
+    if(s===3)return [go('sounder','Изучить запись глубиномера')]
     return [go('landing','Вернуться в Ракушки')]
   }
   function act(){
     if(!current||!reachable||!canAct())return
     const {kind,bit,pos}=current
     if(kind==='ferry'){
-      world.travel(at('landing'));current=null;reachable=false;action.hidden=true;return
+      world.travel(at(current.site==='landing'?'boat':'landing'));current=null;reachable=false;action.hidden=true;return
     }
     if(kind==='start'||kind==='task'){
       interact(current);current=null;reachable=false;action.hidden=true;return
@@ -606,15 +609,15 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const living=team.filter(g=>g.hp)
     if(drop){drop.m.position.copy(drop.pos);drop.m.position.y+=.62+.1*Math.sin(time*5);drop.m.rotation.set(.3,time*2,.55)}
     if(world){
-      world.beacon.visible=chapter()>5||chapter()===5&&state.stage>=4
-      world.beacon.rotation.z=clock*.75
-      world.cutter.position.y=.16+.096*Math.sin(clock*1.41)
+      const hull=world.cutter.position
+      hull.y=.16+(world.swell?.(hull.x,hull.z,time)??.096*Math.sin(time*1.41))
+      world.cutter.rotation.z=Math.atan(((world.swell?.(hull.x+2,hull.z,time)??0)-(world.swell?.(hull.x-2,hull.z,time)??0))/4)
       world.cutter.rotation.x=.043*Math.sin(clock*1.86)
       for(const [name,m] of Object.entries(world.devices)){
         const index=['dawn','noon','dusk'].indexOf(name),n=chapter()
         if(index>=0)m.rotation.y=(n>4||n===4&&state.stage>index?index+1:n===4&&state.stage===index?state.turn:0)*Math.PI/2
         else{
-          const required={west:[3,1],east:[3,2],sluice:[4,-1],left:[5,2],right:[5,3],wheel:[5,4]}[name]
+          const required={west:[3,1],east:[3,2],sluice:[4,-1]}[name]
           m.rotation.z+=(Number(n>required[0]||n===required[0]&&state.stage>=required[1])*4.7-m.rotation.z)*Math.min(1,dt*4)
         }
       }

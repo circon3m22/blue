@@ -61,39 +61,82 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
   }
   const bank=1.64-.9/7+.61*Math.sin(Math.PI*2/3)-.16
   span(X-24,Z+20,true,48,2.9,u=>bank+.34*Math.sin(Math.PI*u/48),"Мост фонарщиков",[0,48])
-  // A salvage wharf wraps the broken keel. Leave the west approach open for the cutter.
-  span(J-15,K+7,true,29,6,()=>1.68,"Пасть · причал спасателей",[0,8,15,22,29])
-  span(J-7,K+1,false,6,3,()=>1.68,"Левый борт",[0,6])
-  span(J+7,K+1,false,6,3,()=>1.68,"Правый борт",[0,6])
-  span(J-7,K+2,true,14,2.5,()=>1.68,"Палуба каравеллы",[0,14])
-  model(J,0,K,"Пасть · клыки рифа",({box,rod,bud,cone,tri,pole})=>{
+  // Two pieces of a listing survey schooner. The gap between them is walkable.
+  const wrecks=[]
+  for(const side of [-1,1]){
+    const x=side*5.93,z=side<0?-2.1:-4.38
+    const yaw=side<0?-.24:.39,heel=side<0?.29:-.34
+    const ship=model(J+x,1.56,K+z,side<0?'Пасть · корма «Ласточки»':'Пасть · обломок носа',({box,rod,tri,bud,pole})=>{
+      const rib=(i,j,s)=>{
+        const u=i/12,w=2.64-(side<0?.61:2.55)*u*u
+        return [side*(i*.64-3.84),-1.42+.565*j+.82*u*u,w*s*(.21+.171*j)]
+      }
+      for(let i=0;i<13;i++){
+        for(const s of [-1,1]){
+          const last=4+Number(i>2)+Number((i*3+s)%5!==0)
+          for(let j=0;j<last;j++){
+            const a=rib(i,j,s),b=rib(i,j+1,s)
+            rod(oak,a,b,.122)
+            if(!i||j>=4&&i<4||(j===4&&s>0&&i>4&&i<9))continue
+            const c=rib(i-1,j,s),d=rib(i-1,j+1,s),wood=colors[(i+2*j)%5]
+            tri(wood,a,b,c);tri(wood,b,d,c)
+            if(j===3||j===5)rod(j===5?rope:tar,c,a,.058)
+          }
+          if(i<4)rod(colors[i],[side*(i*.64-3.84),.06,s*1.77],[side*(i*.64-4.45),.26+i*.17,s*1.91],.074)
+        }
+        if(i>2){
+          const a=rib(i,4,1)
+          box(colors[i%5],a[0],a[1]-.08,0,.643,.18,2*a[2],0,0,.054*side)
+          rod(tar,rib(i,4,-1),rib(i,4,1),.072)
+        }
+      }
+      if(side<0){
+        box(oak,-2.36,2.1,0,2.43,2.15,3.54)
+        for(const s of [-1,1])for(let i=0;i<3;i++){
+          box(brass,-3.14+.72*i,2.29,1.79*s,.56,.58,.082)
+          box(0x274158,-3.14+.72*i,2.29,1.85*s,.39,.39,.064)
+        }
+        for(let i=0;i<8;i++)box(colors[(i+3)%5],-3.68+.37*i,3.19,0,.35,.17,4.23)
+        rod(tar,[.76,.46,0],[1.04,10.43,0],.213)
+        rod(oak,[-2.2,9.12,0],[4.66,8.48,0],.14)
+        for(const s of [-1,1]){
+          rod(rope,[1.02,9.68,0],[-2.54,2.46,2.15*s],.032)
+          rod(rope,[1.02,9.68,0],[2.5,1.3,1.91*s],.038)
+        }
+        for(let i=0;i<18;i++){
+          if(i===3||i===14)continue
+          const p=n=>[-2.13+n*.36,9.02-n*.032,0]
+          const q=n=>[-2.12+n*.34,5.75+.76*Math.sin(n*2.7),.74+.46*Math.cos(n*.5)]
+          const m=n=>[-2.12+n*.35,7.56-n*.032,1.02]
+          const c=i%4?0xd4bd93:0xbba47d
+          tri(c,p(i),m(i),p(i+1));tri(c,p(i+1),m(i),m(i+1))
+          if(i%5!==1)tri(c,m(i),q(i),m(i+1))
+          if(i%3)tri(c,m(i+1),q(i),q(i+1))
+        }
+      }else{
+        rod(oak,[1,1.86,0],[7,4.54,.08],.14)
+        rod(rope,[7,4.54,.08],[3.57,-.42,0],.05)
+        for(let j=0;j<7;j++)rod(j%2?brass:tar,[.11,1.24,0],[j*.073,2.32+.71*Math.sin(j),.13*Math.cos(j)],.089)
+        for(let i=0;i<8;i++)bud(0x347361,-1.34+.23*i,1.31,1.45,.32,.19,.28)
+      }
+    })
+    ship.rotation.order='YXZ';ship.rotation.y=yaw;ship.rotation.x=heel
+    wrecks.push({x:J+x,z:K+z,yaw})
+  }
+  model(J,0,K,'Пасть · базальтовая гряда',({bud,rod,box})=>{
+    for(let i=0;i<36;i++){
+      const a=.1+i*.105,r=22+2.7*Math.sin(3.43*i)
+      const x=r*Math.cos(a),z=-r*Math.sin(a)-2,h=1.6+7.7*Math.sin(a)**2*(.68+.32*Math.sin(i*12.23))
+      if(z>1&&x<0)continue
+      for(let q=0;q<5;q++)bud([0x293850,0x39415c,0x535072,0x796475,0x9b827a][q],x-.36*q,h*(q*.18)-.97,z,3.08-q*.44,h*.39,2.9-q*.45,.09,a,.29)
+    }
     for(let i=0;i<27;i++){
-      const a=.97+i*.156,r=21+4*Math.sin(i*13.7),h=3+9*(.5+.5*Math.sin(i*2.7))**2
-      const x=r*Math.cos(a),z=-r*Math.sin(a)-3
-      if(z>0&&x<0)continue
-      for(let j=0;j<5;j++){
-        const w=3.9-j*.59
-        bud([0x343349,0x51475b,0x6a5560,0x957268,0xc79978][j],x+j*.38,h*j*.148-1,z,w,h*.36,w*.8,.18,a,.24)
-      }
-      cone(0xdac6a0,x+1,h*.78,z,1.66,h*.72,1.27,.14,a,-.31)
-      for(let v=0;v<4;v++)bud(0x9fe0d3,x+3*Math.sin(v),.12,z+3*Math.cos(v),1.33,.16,.76)
+      const x=13*Math.cos(i*13.9),z=5.1+3.1*Math.sin(i*.72),y=terrain(J+x,K+z)
+      box(colors[i%5],x,y+.042,z,.18,.1,.76+.45*Math.sin(i),0,i*1.9,.064)
     }
-    for(const s of [-1,1]){
-      const x=7*s
-      rod(oak,[x,-2,1],[x,6.5,1],.21)
-      rod(oak,[x-1.25,5.75,1],[x+1.25,5.75,1],.125)
-      rod(rope,[x,6,1],[2,11,0],.04)
-      tri(0xb0383d,[x,6.45,1],[x,5.6,1],[x+2*s,6.12,1])
-      for(let j=0;j<4;j++){
-        const u=s*(10+j),y=2.15
-        pole(oak,u,y,4.64,.42,.94,.42)
-        for(const v of [-.32,.32])pole(tar,u,y+v,4.64,.438,.064,.438)
-      }
-    }
-    for(let i=0;i<11;i++)box(colors[i%5],i-5,1.36,0,1.01,.26,3)
   })
   function deck(x,z){
-    if(Math.abs(x-X)>28&&Math.abs(x-J)>17)return null
+    if(Math.abs(x-X)>28)return null
     for(const r of routes){
       const u=r.horizontal?x-r.x:z-r.z,v=r.horizontal?z-r.z:x-r.x
       if(u>=0&&u<=r.length&&Math.abs(v)<r.width/2)return r.profile(u)
@@ -101,6 +144,14 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
     return null
   }
   function contact(p){
+    for(const hull of wrecks){
+      const dx=p.x-hull.x,dz=p.z-hull.z,c=Math.cos(hull.yaw),s=Math.sin(hull.yaw)
+      const along=dx*c-dz*s,cross=dx*s+dz*c
+      const u=4.23-Math.abs(along),v=2.58-Math.abs(cross)
+      if(u<=0||v<=0||p.y>4.65)continue
+      const a=u<v?u*Math.sign(along||1):0,b=u>=v?v*Math.sign(cross||1):0
+      p.x+=a*c+b*s;p.z+=-a*s+b*c
+    }
     if(deck(p.x,p.z)==null)return
     for(const {a,b,h,horizontal,len} of rails){
       const u=horizontal?p.x-a:p.z-b,v=horizontal?p.z-b:p.x-a
@@ -113,14 +164,15 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
     camp:[3440/3,6788/3+9],fire:[3440/3+2,6788/3+1],
     marsh:[X,Z],west:[X-24,Z+18],east:[X+24,Z+18],sluice:[X,Z+20],
     sands:[1232,2366],dawn:[1253,2351],noon:[1267,2371],dusk:[1238,2380],
-    landing:[J-12,K+7],left:[J-7,K+2],right:[J+7,K+2],wheel:[J,K+7]
+    landing:[J-12,K+7],journal:[J-6,K+2.7],core:[J,K-7.9],sounder:[J+10.7,K+4.4]
   }
   const devices={}
   for(const [name,[x,z]] of Object.entries(sites)){
-    const mirror=['dawn','noon','dusk'].includes(name),winch=['west','east','sluice','left','right','wheel'].includes(name)
+    const mirror=['dawn','noon','dusk'].includes(name),winch=['west','east','sluice'].includes(name)
+    if(!mirror&&!winch&&name!=='fire')continue
     const y=deck(x,z)??cove.walk(x,z)??terrain(x,z)
-    const side=name==='west'?-.89:name==='east'?.89:name==='left'?-.94:name==='right'?.94:0
-    const rear=name==='wheel'?-2.25:name==='sluice'?-.92:winch?0:-.84
+    const side=name==='west'?-.89:name==='east'?.89:0
+    const rear=name==='sluice'?-.92:winch?0:-.84
     model(x+side,y,z+rear,name,({box,rod,pole,cone})=>{
       pole(oak,0,.57,0,.106,1.3,.106)
       for(let j=0;j<3;j++)pole(j===1?brass:tar,0,.09+j*.12,0,.36-j*.062,.12,.36-j*.062)
@@ -132,12 +184,6 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
         box(0x8cdfbb,.22,.98,.34,.44,.13,.024)
         for(const x of [.1,.34])pole(brass,x,.77,.35,.075,.09,.075,Math.PI/2)
         rod(tar,[-.48,1.1,0],[-.65,2.4,0],.024)
-      }else if(!winch&&!mirror){
-        box(oak,0,1.04,0,1.05,.64,.12)
-        for(const s of [-1,1])box(rope,0,1.04+s*.31,0,1.12,.069,.17)
-        box(gold,0,1.04,-.07,.32,.32,.04,0,0,.785)
-        box(gold,0,1.04,.07,.32,.32,.04,0,0,.785)
-        cone(tar,0,1.52,0,.78,.34,.45)
       }
     })
     if(mirror||winch)devices[name]=model(x+side,y+1.26,z+rear,name+" · привод",({box,rod,pole})=>{
@@ -169,15 +215,32 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
     pole(rope,0,1.51,0,.365,.059,.365)
     rod(oak,[.41,.03,.19],[.48,1.46,.22],.045)
   })
-  const beacon=model(J+2,10.48,K,"Пасть · путевой огонь",({bud,rod})=>{
-    bud(0xfff0a2,0,0,0,.61,.8,.61)
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4
-      rod(0xffb433,[.82*Math.cos(a),.82*Math.sin(a),0],[1.44*Math.cos(a),1.44*Math.sin(a),0],.066)
-    }
-  })
-  beacon.visible=false
-  const cutter=model(J-12,.16,K+12,"Катер Черемши",({box,bud,rod})=>{
+  for(const name of ['journal','core','sounder']){
+    const [x,z]=sites[name]
+    model(x,terrain(x,z),z,name,({box,rod,pole,bud})=>{
+      if(name==='journal'){
+        box(oak,0,.24,0,1.26,.55,.73)
+        for(const s of [-1,1]){
+          box(brass,.47*s,.26,0,.058,.58,.76)
+          box(0xeecf8c,s*.153,.559,0,.319,.08,.54,0,0,s*.164)
+          for(let j=0;j<5;j++)box(tar,s*.157,.605,j*.075-.14,.216,.013,.019,0,0,s*.164)
+        }
+      }else if(name==='core'){
+        for(let i=0;i<9;i++){
+          const a=2.4*i,h=.33+.24*Math.cos(i)
+          bud(0x42435a,.68*Math.sin(a),.04,.68*Math.cos(a),.39,.31,.39)
+          rod(i%2?0x4ab79d:0x9ee3c9,[.68*Math.sin(a),.17,.68*Math.cos(a)],[.49*Math.sin(a),.43+h,.49*Math.cos(a)],.133)
+        }
+      }else{
+        pole(0xc3412a,0,.43,0,.38,.96,.38)
+        pole(rope,0,.58,0,.394,.153,.394)
+        pole(tar,0,.96,0,.45,.138,.45)
+        for(let i=0;i<3;i++)rod(brass,[.19*Math.sin(i*2.1),1,.19*Math.cos(i*2.1)],[0,1.45,0],.037)
+        bud(0x6beac9,0,1.51,0,.16,.13,.16)
+      }
+    })
+  }
+  const cutter=model(J-13,.16,K+13,"Катер Черемши",({box,bud,rod})=>{
     for(let i=-5;i<=5;i++){
       const w=1.48-.033*i*i
       box(0x155068,i*.56,.31,0,.585,.82,w*2)
@@ -190,5 +253,5 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
     rod(tar,[-.71,2,0],[-.71,3.54,0],.06)
     bud(gold,-.71,3.55,0,.13,.18,.13)
   })
-  return {sites,deck,contact,devices,beacon,cutter}
+  return {sites,deck,contact,devices,cutter}
 }
