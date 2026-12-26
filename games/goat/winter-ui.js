@@ -49,8 +49,7 @@ export function winterControls(e,canvas,stages,island,audio,voyage){
  const keys=new Set()
  let oldTask,oldHelp,oldPrompt,oldHP
  let x=0,y=0,run=false,drag=null,thumb=null,lastTap=0,last='',sailing=false
- const state={paused:false,mode:1,photo:false,fixed:true,yaw:0,pitch:.823,zoom:12,motion:new Vector3(),read,update}
- try{state.fixed=localStorage.getItem('winter-view')!=='orbit'}catch{}
+ const state={paused:false,mode:1,photo:false,fixed:true,yaw:0,pitch:.823,zoom:14.6,motion:new Vector3(),read,update}
  $('#view').classList.toggle('on',state.fixed)
  function clear(){
    x=y=0;run=false;keys.clear();e.clearInput()
@@ -67,7 +66,6 @@ export function winterControls(e,canvas,stages,island,audio,voyage){
  style()
  function camera(){
    state.fixed=!state.fixed;state.yaw=0
-   try{localStorage.setItem('winter-view',state.fixed?'top':'orbit')}catch{}
    $('#view').classList.toggle('on',state.fixed)
  }
  $('#view').onclick=camera

@@ -1,3 +1,4 @@
+import '../../korda/print-light.js'
 import {inkTable} from './inks.js'
 import * as T from 'three'
 export function makeFilter(r,winter=false){
@@ -6,14 +7,14 @@ export function makeFilter(r,winter=false){
  const silhouette=new T.MeshBasicMaterial({colorWrite:false})
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const mat=new T.ShaderMaterial({
- uniforms:{alpine:{value:winter},offset:{value:new T.Vector2()},heroDepth:{value:hero.depthTexture},waterline:{value:-100},inverseView:{value:new T.Matrix4()},overhead:{value:false},raw:{value:false},inks:{value:inkTable(winter)},ortho:{value:false},img:{value:rt.texture},depth:{value:rt.depthTexture},px:{value:new T.Vector2()}},
+ uniforms:{lightUV:{value:new T.Vector3()},inkStrength:{value:.67},clipRange:{value:new T.Vector2()},alpine:{value:winter},offset:{value:new T.Vector2()},heroDepth:{value:hero.depthTexture},waterline:{value:-100},inverseView:{value:new T.Matrix4()},overhead:{value:false},raw:{value:false},inks:{value:inkTable(winter)},ortho:{value:false},img:{value:rt.texture},depth:{value:rt.depthTexture},px:{value:new T.Vector2()}},
  vertexShader:'varying vec2 screen;void main(){screen=uv;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:`
  varying vec2 screen; uniform vec2 offset; vec2 v;
- uniform vec2 px;uniform bool ortho;
+ uniform vec2 clipRange; uniform vec2 px;uniform bool ortho;
  uniform sampler2D img,depth,heroDepth;
  uniform bool raw,overhead,alpine;uniform mat4 inverseView;uniform float waterline;
- float linearDepth(float d){return ortho?.06+d*159.94:.06/(1.-d*.999625);}
+ float linearDepth(float d){return ortho?mix(clipRange.x,clipRange.y,d):clipRange.x*clipRange.y/(clipRange.x+(1.-d)*(clipRange.y-clipRange.x));}
  bool outside(vec2 offset){return texture2D(heroDepth,v+offset*px).r>=1.;}
  bool outline(){
    float hero=texture2D(heroDepth,v).r;
@@ -32,6 +33,7 @@ export function makeFilter(r,winter=false){
    float range=max(abs(p),abs(q));
    return smoothstep(.025,.28,p+q)*(1.-smoothstep(.3,1.3,range));
  }
+ ${globalThis.kordaPrint}
  uniform highp sampler3D inks;
  float z(vec2 d){float vDepth=texture2D(depth,v+px*d).r;return ortho?vDepth*160.:1./(1.000375-vDepth);}
  void main(){
@@ -47,12 +49,14 @@ export function makeFilter(r,winter=false){
  float z0=linearDepth(texture2D(depth,v).r);
  vec2 stride=vec2(2.,0.)*(raw?2.:1.);
  float ao=cavity(stride,z0)+cavity(stride.yx,z0)+cavity(vec2(stride.x,stride.x),z0)+cavity(vec2(stride.x,-stride.x),z0);
- col*=1.-vec3(.058,.069,.043)*ao;
+
  if(raw){
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
    return;
  }
+ col=bounce(col,z0,ao,character);
+ if(!character&&!ortho)col+=sunVeil(z0);
  float a=z(vec2(0.)),l=z(vec2(-1,0)),r=z(vec2(1,0)),u=z(vec2(0,1)),b=z(vec2(0,-1));
  float edge=max(max(l,r),max(u,b))/a;
  float line=smoothstep(1.065,1.22,edge)*(1.-smoothstep(180.,420.,a));
@@ -96,15 +100,18 @@ export function makeFilter(r,winter=false){
  col*=1.025-.2*dot(v-.5,v-.5);
 
  // Snap colour bands in the same pixel grid used for the scene.
- vec3 key=clamp(col,0.,1.)*31.;
+ col=plate(col,character,z0);
+ vec3 key=col*31.;
  vec3 block=texelFetch(inks,ivec3(floor(key+.5)),0).rgb;
  vec3 graded=texture(inks,(key+.5)/32.).rgb;
- vec3 printColor=mix(graded,block,character?.18:.69);
+ vec3 printColor=mix(graded,block,character?.24:inkStrength);
 
  gl_FragColor=vec4(mix(printColor,col,character?.69:alpine?.26:.27),1.);
  }`})
  scene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))
  return (world,mode,camera)=>{
+ mat.uniforms.clipRange.value.set(camera.near,camera.far)
+ mat.uniforms.inkStrength.value=mode===2?.94:.65
  mat.uniforms.ortho.value=!!camera.isOrthographicCamera
  mat.uniforms.overhead.value=!!camera.fixedView
  mat.uniforms.raw.value=!mode
@@ -114,7 +121,7 @@ export function makeFilter(r,winter=false){
  const w=Math.round(innerWidth/scale),h=Math.round(innerHeight/scale)
  // Resolve four subpixels per printed pixel. Keep the focal plane
  // sampling grid anchored to the world, then pan the print at display resolution.
- const samples=mode?2:1, projection=camera.projectionMatrix.elements
+ const samples=mode&&w*h*4<=1700000?2:1, projection=camera.projectionMatrix.elements
  const ix=camera.isOrthographicCamera?12:8,iy=ix+1
  const x=projection[ix],y=projection[iy],shift=mat.uniforms.offset.value.set(0,0)
  if(camera.fixedView&&mode){
