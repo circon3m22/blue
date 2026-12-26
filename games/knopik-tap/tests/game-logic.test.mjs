@@ -42,20 +42,31 @@ import {
   resolveMiniGameBet,
 } from "../app/mini-game-engine.ts";
 
-test("tap limit rewards speed and keeps requested ranges", () => {
-  assert.equal(calculateTapLimit(1_000, 0, () => 0), 4);
-  assert.equal(calculateTapLimit(1_000, 0, () => 0.999), 7);
-  assert.equal(calculateTapLimit(1_300, 0, () => 0), 2);
-  assert.equal(calculateTapLimit(1_300, 0, () => 0.999), 4);
-  assert.equal(calculateTapLimit(500, 0, () => 0), 15);
-  assert.equal(calculateTapLimit(500, 0, () => 0.999), 32);
-  assert.equal(calculateTapLimit(150, 0, () => 0), 25);
-  assert.equal(calculateTapLimit(150, 0, () => 0.999), 50);
+test("normal tapping is more forgiving at any tempo while rewarding speed", () => {
+  assert.equal(calculateTapLimit(1_000, 0, () => 0), 9);
+  assert.equal(calculateTapLimit(1_000, 0, () => 0.999), 14);
+  assert.equal(calculateTapLimit(1_300, 0, () => 0), 6);
+  assert.equal(calculateTapLimit(1_300, 0, () => 0.999), 9);
+  assert.equal(calculateTapLimit(500, 0, () => 0), 19);
+  assert.equal(calculateTapLimit(500, 0, () => 0.999), 35);
+  assert.equal(calculateTapLimit(150, 0, () => 0), 28);
+  assert.equal(calculateTapLimit(150, 0, () => 0.999), 55);
+  for (const roll of [0, 0.5, 0.999]) {
+    for (const fatigue of [0, 0.25, 0.5, 1]) {
+      let previous = 0;
+      for (let interval = 1_500; interval >= 0; interval -= 5) {
+        const next = calculateTapLimit(interval, fatigue, () => roll);
+        assert.ok(next >= previous, "faster tempo should never reduce patience");
+        assert.ok(next >= 6 && next <= 55);
+        previous = next;
+      }
+    }
+  }
 });
 
-test("post-ultra fatigue starts at 10-20 and fades over its configured duration", () => {
-  assert.equal(calculateTapLimit(150, 1, () => 0), 10);
-  assert.equal(calculateTapLimit(150, 1, () => 0.999), 20);
+test("post-ultra fatigue starts at 13-24 and fades over its configured duration", () => {
+  assert.equal(calculateTapLimit(150, 1, () => 0), 13);
+  assert.equal(calculateTapLimit(150, 1, () => 0.999), 24);
   assert.equal(calculateFatigueRatio(0), 1);
   assert.equal(calculateFatigueRatio(FATIGUE_DURATION_MS), 0);
 });

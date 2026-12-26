@@ -205,13 +205,13 @@ const tutorialSlides = [
     symbol: "TAP",
     eyebrow: "ОСНОВА",
     title: "Тапай по Кнопику и следи за его настроением",
-    copy: "Быстрый ровный темп радует Кнопика и окрашивает фон в синий. Медленные нажатия и паузы утомляют его.",
+    copy: "Тапай в удобном темпе, а Кнопик будет радоваться. Быстрые ровные серии всё ещё позволяют дольше играть.",
   },
   {
     symbol: "MOOD",
     eyebrow: "ЭМОЦИИ",
     title: "Лицо Кнопика и цвет фона предупреждают об опасности",
-    copy: "Весёлый Кнопик терпеливее. Напряжённый или уставший может быстро рассердиться, а при проигрыше пропадут незащищённые монеты и уровни.",
+    copy: "«ПАУЗА» — дай отдохнуть. В обычной серии первый лишний тап без награды, второй — укус и потеря активных монет и уровня.",
   },
   {
     symbol: "HOLD",
@@ -442,6 +442,7 @@ function KnopikGame({
   const [rageSpriteReady, setRageSpriteReady] = useState(false);
 
   const dogStateRef = useRef<DogState>("calm");
+  const normalWarningGraceRef = useRef(false);
   const coinsRef = useRef(coins);
   const settingsRef = useRef(settings);
   const configuredDifficultyRef = useRef(clampDifficulty(difficulty));
@@ -568,6 +569,7 @@ function KnopikGame({
 
   const transitionTo = useCallback((state: DogState) => {
     dogStateRef.current = state;
+    if (state !== "warning") normalWarningGraceRef.current = false;
     setDogState(state);
   }, []);
 
@@ -1280,6 +1282,8 @@ function KnopikGame({
         return;
       }
 
+      // Ear interactions retain their original warning and bite rules.
+      normalWarningGraceRef.current = false;
       transitionTo("warning");
       armIdleTimer("warning");
     },
@@ -1309,13 +1313,25 @@ function KnopikGame({
     }, 650);
   }, []);
 
+  const handleNormalWarningPress = useCallback(() => {
+    if (normalWarningGraceRef.current) {
+      // Forgive one accidental extra press. Do not award anything, start a
+      // hold, extend the warning timer or reset the series.
+      normalWarningGraceRef.current = false;
+      getSound().warning(0.68);
+      vibrate([26, 42, 26], settingsRef.current.vibration);
+      return;
+    }
+    triggerBite();
+  }, [getSound, triggerBite]);
+
   const registerTap = useCallback(
     (x: number, y: number) => {
       if (riskPhaseRef.current !== "normal") return;
       const currentState = dogStateRef.current;
       if (currentState === "angry" || currentState === "recovering") return;
       if (currentState === "warning") {
-        triggerBite();
+        handleNormalWarningPress();
         return;
       }
 
@@ -1385,16 +1401,13 @@ function KnopikGame({
         return;
       }
 
-      if (
+      const tiredSnap =
         currentState === "tired" &&
         Math.random() <
-          TIRED_SNAP_CHANCE * difficultyTiredSnapMultiplier(difficultyRef.current)
-      ) {
-        triggerBite();
-        return;
-      }
-
-      if (nextSeries >= nextLimit) {
+          TIRED_SNAP_CHANCE * difficultyTiredSnapMultiplier(difficultyRef.current);
+      if (tiredSnap || nextSeries >= nextLimit) {
+        // A tired snap now warns first; continuing past the warning still bites.
+        normalWarningGraceRef.current = true;
         transitionTo("warning");
         getSound().warning(effectiveFatigue > 0 ? 0.92 : 0.68);
         vibrate([26, 42, 26], settingsRef.current.vibration);
@@ -1420,8 +1433,8 @@ function KnopikGame({
       awardCoins,
       enterTiredMood,
       getSound,
+      handleNormalWarningPress,
       transitionTo,
-      triggerBite,
       updateStats,
     ],
   );
@@ -1433,7 +1446,7 @@ function KnopikGame({
       const currentState = dogStateRef.current;
       if (currentState === "angry" || currentState === "recovering") return;
       if (currentState === "warning") {
-        triggerBite();
+        handleNormalWarningPress();
         return;
       }
 
@@ -1525,7 +1538,7 @@ function KnopikGame({
         }
       }, 120);
     },
-    [getSound, hatEquipped, hatLevel, triggerBite],
+    [getSound, handleNormalWarningPress, hatEquipped, hatLevel, triggerBite],
   );
 
   const finishHold = useCallback(
@@ -2999,7 +3012,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
     dogState === "angry"
       ? "СЕРДИТСЯ"
       : dogState === "warning"
-        ? "НА ГРАНИ"
+        ? "ПАУЗА"
         : dogState === "tired" || dogState === "recovering"
           ? "ОТДЫХАЕТ"
           : isHappy
@@ -3256,7 +3269,9 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
             aria-label={
               dogDisabled
                 ? "Кнопик отдыхает"
-                : "Тапнуть или удерживать Кнопика для ультра-тапа"
+                : dogState === "warning"
+                  ? "Пауза. Дай Кнопику отдохнуть"
+                  : "Тапнуть или удерживать Кнопика для ультра-тапа"
             }
             disabled={dogDisabled}
             onPointerDown={handlePointerDown}
@@ -3452,6 +3467,11 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
                     </span>
                   )}
                 </span>
+              </span>
+            )}
+            {dogState === "warning" && !riskMode && (
+              <span className="tap-rest-prompt" aria-hidden="true">
+                <strong>ПАУЗА</strong><small>Дай отдохнуть</small>
               </span>
             )}
             {ultraActive && (

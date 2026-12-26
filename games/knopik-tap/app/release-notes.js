@@ -8,10 +8,20 @@
  * @typedef {{ version: string, date: string, title: string, changes: readonly string[] }} GameRelease
  */
 
-export const GAME_VERSION = "1.0.14";
+export const GAME_VERSION = "1.0.15";
 
 /** @type {readonly GameRelease[]} */
 export const RELEASES = [
+  {
+    version: "1.0.15",
+    date: "2026-12-26",
+    title: "Более спокойная игра",
+    changes: [
+      "Кнопик дольше терпит обычные тапы, особенно неторопливые серии.",
+      "При усталости он предупреждает до укуса; одно случайное нажатие после сигнала прощается.",
+      "Подсказка «ПАУЗА» напоминает остановиться и дать Кнопику отдохнуть.",
+    ],
+  },
   {
     version: "1.0.14",
     date: "2026-12-21",

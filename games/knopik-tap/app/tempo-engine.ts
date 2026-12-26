@@ -10,20 +10,20 @@ export const DEFAULT_TAP_INTERVAL_MS = 700;
 export const VERY_SLOW_TAP_INTERVAL_MS = 1_200;
 export const VERY_FAST_TAP_INTERVAL_MS = 300;
 
-export const VERY_SLOW_TAP_LIMIT_MIN = 2;
-export const VERY_SLOW_TAP_LIMIT_MAX = 4;
-export const SLOW_TAP_LIMIT_MIN = 4;
-export const SLOW_TAP_LIMIT_MAX = 7;
-export const TWO_PER_SECOND_TAP_LIMIT_MIN = 15;
-export const TWO_PER_SECOND_TAP_LIMIT_MAX = 32;
-export const FAST_TAP_LIMIT_MIN = 25;
-export const FAST_TAP_LIMIT_MAX = 50;
+export const VERY_SLOW_TAP_LIMIT_MIN = 6;
+export const VERY_SLOW_TAP_LIMIT_MAX = 9;
+export const SLOW_TAP_LIMIT_MIN = 9;
+export const SLOW_TAP_LIMIT_MAX = 14;
+export const TWO_PER_SECOND_TAP_LIMIT_MIN = 19;
+export const TWO_PER_SECOND_TAP_LIMIT_MAX = 35;
+export const FAST_TAP_LIMIT_MIN = 28;
+export const FAST_TAP_LIMIT_MAX = 55;
 
 export const FATIGUE_DURATION_MIN_MS = 15_000;
 export const FATIGUE_DURATION_MAX_MS = 40_000;
 export const FATIGUE_DURATION_MS = FATIGUE_DURATION_MAX_MS;
-export const FATIGUE_TAP_LIMIT_MIN = 10;
-export const FATIGUE_TAP_LIMIT_MAX = 20;
+export const FATIGUE_TAP_LIMIT_MIN = 13;
+export const FATIGUE_TAP_LIMIT_MAX = 24;
 
 export const ULTRA_TAP_MIN_HOLD_MS = 2_000;
 export const ULTRA_TAP_OVERHEAT_MIN_MS = 2_100;
@@ -167,11 +167,11 @@ function interpolateBounds(
 }
 
 /**
- * Continuous hardcore difficulty curve:
- * - 1200ms+ between taps: 2-4 taps;
- * - 1000ms: 4-7 taps;
- * - 500ms (two taps/second): 15-32 taps;
- * - 300ms or faster: 25-50 taps.
+ * Continuous normal-tap patience curve:
+ * - 1200ms+ between taps: 6-9 taps;
+ * - 1000ms: 9-14 taps;
+ * - 500ms (two taps/second): 19-35 taps;
+ * - 300ms or faster: 28-55 taps.
  */
 function calculateNormalTapLimitBounds(
   averageIntervalMs: number,
@@ -221,8 +221,8 @@ function calculateNormalTapLimitBounds(
 }
 
 /**
- * Picks the next tension threshold from the hardcore tempo curve. A fatigue
- * ratio of 1 forces the post-ultra 10-20 range; as it decays to 0, normal
+ * Picks the next tension threshold from the tempo curve. A fatigue
+ * ratio of 1 forces the post-ultra 13-24 range; as it decays to 0, normal
  * tempo sensitivity returns.
  */
 export function calculateTapLimit(

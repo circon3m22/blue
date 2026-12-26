@@ -1586,6 +1586,28 @@ button {
   display: grid;
   place-items: center;
 }
+.tap-rest-prompt {
+  position: absolute;
+  z-index: 12;
+  left: 50%;
+  bottom: 10%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 2px;
+  min-width: max-content;
+  max-width: 90%;
+  padding: 6px 12px;
+  border-radius: 12px;
+  color: #fff;
+  background: #482b16;
+  border: 1px solid #ffc95e;
+  text-align: center;
+  pointer-events: none;
+  line-height: 1.15;
+}
+.tap-rest-prompt strong { font-size: 13px; font-weight: 850; }
+.tap-rest-prompt small { font-size: 10px; font-weight: 650; color: #ffe8ac; }
+
 .dog-orbit > .dog-button { grid-area: 1 / 1; }
 .dog-orbit > .fatigue-countdown-ring { grid-area: 1 / 1; }
 .dog-orbit.has-vita-shield .fatigue-countdown-ring { inset: -7%; width: 114%; height: 114%; }
