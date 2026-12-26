@@ -70,58 +70,40 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   const band=new T.Group();root.add(band)
   const sign=new T.Mesh(new T.OctahedronGeometry(.2),new T.MeshBasicMaterial({color:0xffdc58}))
   root.add(sign)
-  // Follow the same dry waypoints as the objective. Share the curve with the atlas.
-  const path=new T.CatmullRomCurve3(),bend=new T.Vector3(),sample=new T.Vector3()
-  path.arcLengthDivisions=48
+  // One polyline for the atlas, the walking guide and the direction arrow.
+  const navigation={},pinNavigation={}
+  const nav=world?.nav
   const routeMesh=new T.InstancedMesh(cube,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),200)
-  routeMesh.name='Тропа в Ракушки';routeMesh.count=0;routeMesh.frustumCulled=false;root.add(routeMesh)
+  routeMesh.name='Путь к цели';routeMesh.count=0;routeMesh.frustumCulled=false;root.add(routeMesh)
   const violet=new T.Color(0x8123ed),orchid=new T.Color(0xd34cff),glow=new T.Color(0xffdbff),ink=new T.Color()
   const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
-  let started=0,task=null
+  let started=0,task=null,waypoints=[],length=0
   function trace(p,goal){
-    const end=goal.pos,points=path.points
-    points.length=0;points.push(p)
-    const dx=end.x-p.x,dz=end.z-p.z
-    if(world&&chapter()===3&&!idle()){
-      const hub=at('marsh'),west=at('west'),east=at('east'),south=at('sluice')
-      const side=p.x<hub.x?west:east
-      if(p.z<hub.z+14&&Math.abs(p.x-hub.x)<29&&Math.abs(p.z-hub.z)<15){
-        const edge=goal.site==='west'?west:goal.site==='east'?east:side
-        const joint=vec(edge.x,hub.z)
-        if(dist(p,joint)>1.4&&Math.abs(p.z-hub.z)<3)points.push(joint)
-        if(goal.site==='sluice')points.push(vec(edge.x,south.z))
-      }
-    }
-    if(goal.stop>goal.near){
-      for(let j=goal.near+1;j<goal.stop;j++){
-        const q=route[j]
-        if((q.x-p.x)*dx+(q.z-p.z)*dz>0&&dist(p,q)>1.4)points.push(q)
-      }
-    }
-    // A soft bow to a single nearby target, with no overshoot at its feet.
-    if(points.length===1){
-      const offset=Math.min(.085,1.3/Math.max(1,dist(p,end)))
-      points.push(bend.lerpVectors(p,end,.5))
-      bend.x+=dz*offset;bend.z-=dx*offset
-    }
-    points.push(end);path.needsUpdate=true
+    const pinned=world?.destination
+    if(pinned)goal={kind:'waypoint',pos:vec(...pinned)}
+    if(!goal||goal.kind==='start'){waypoints=[];length=0;return null}
+    waypoints=nav?nav.follow(pinned?pinNavigation:navigation,p,goal.pos):[p,goal.pos]
+    length=0
+    for(let i=1;i<waypoints.length;i++)length+=dist(waypoints[i-1],waypoints[i])
+    return goal
   }
-  function guide(p,time,range){
+  function guide(p,time,goal){
     routeMesh.count=0
-    if(!current||reachable||range<1.3){task=null;return}
-    if(task!==current.kind){task=current.kind;started=time}
+    if(!goal||reachable&&!world?.destination||length<1.3){task=null;return}
+    if(task!==goal.kind){task=goal.kind;started=time}
     const phase=(time-started)%6.8
     const alpha=ease(phase/.92)*ease((4.8-phase)/1.32)
     routeMesh.material.opacity=.91*alpha
     if(!alpha)return
-    trace(p,current)
-    const length=path.getLength(),span=Math.min(42,length-.37)
+    const span=Math.min(42,length-.37)
     const cell=.205,head=(phase*.42%1.35)-.16
-    let prevX,prevZ,n=0
-    // Align tiles to a world grid so walking doesn't make the pixels shimmer.
+    let prevX,prevZ,n=0,j=1,base=0
     for(let d=.8;d<span&&n<200;d+=cell*.7){
-      path.getPointAt(d/length,sample)
-      const x=Math.round(sample.x/cell)*cell,z=Math.round(sample.z/cell)*cell
+      while(j<waypoints.length-1&&base+dist(waypoints[j-1],waypoints[j])<d){
+        base+=dist(waypoints[j-1],waypoints[j]);j++
+      }
+      const a=waypoints[j-1],b=waypoints[j],u=(d-base)/(dist(a,b)||1)
+      const x=Math.round((a.x+(b.x-a.x)*u)/cell)*cell,z=Math.round((a.z+(b.z-a.z)*u)/cell)*cell
       if(x===prevX&&z===prevZ)continue
       prevX=x;prevZ=z
       const f=d/Math.min(span,14),shine=ease(1-Math.abs(head-d/span)*7)
@@ -151,6 +133,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       g.root.visible=!idle()&&!!g.hp&&(state.club||j===0)
     })
     if(ward.length)return
+    world?.addCottages?.(homes.houses)
     for(const [j,h] of homes.houses.entries()){
       const pos=vec(...h.point(-.49,-.41));pos.y=h.y+.65
       const m=new T.Group();m.position.copy(pos);root.add(m)
@@ -189,25 +172,24 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   }
   // Find a dry corridor over the actual island. Penalise steep rises and swims.
   function plan(){
-    const N=110,step=5,originX=980,originZ=2110
-    const point=i=>vec(originX+i%N*step,originZ+Math.floor(i/N)*step)
-    const cell=p=>Math.round((p.x-originX)/step)+N*Math.round((p.z-originZ)/step)
-    const start=cell(tower.pos),goal=cell(vec(...port(0,-14))),from=new Map(),cost=new Map([[start,0]]),front=new Set([start])
-    const nodes=Array.from({length:N*N},(_,i)=>point(i))
-    while(front.size){
-      let id,best=Infinity
-      for(const i of front){const value=cost.get(i)+dist(nodes[i],nodes[goal]);if(value<best){id=i;best=value}}
-      if(id===goal)break
-      front.delete(id)
-      for(const d of [1,-1,N,-N,N-1,N+1,1-N,-1-N]){
-        const j=id+d,b=nodes[j],a=nodes[id]
-        if(!b||dist(a,b)>8)continue
-        const rise=Math.abs(b.y-a.y),price=cost.get(id)+dist(a,b)+rise*2+(rise>3?70:0)+(b.y<.51?150:0)
-        if(price<(cost.get(j)??Infinity)){cost.set(j,price);from.set(j,id);front.add(j)}
+    if(nav){
+      const road=nav.find(tower.pos,vec(...port(0,20)))
+      // Space ambushes by distance travelled, independent of the number of turns.
+      let next=0
+      for(let j=1;j<road.length;j++){
+        const a=road[j-1],b=road[j],d=dist(a,b)
+        while(next<d){
+          const u=next/d
+          route.push(vec(a.x+(b.x-a.x)*u,a.z+(b.z-a.z)*u))
+          next+=5
+        }
+        next-=d
       }
+      route.push(vec(...port(0,20)))
+    }else{
+      const end=vec(...port(0,20))
+      for(let i=0;i<=100;i++)route.push(tower.pos.clone().lerp(end,i/100))
     }
-    for(let i=goal;i!=null;i=from.get(i))route.unshift(nodes[i])
-    for(let k=-10;k<=20;k+=5){const p=vec(...port(0,k));p.y=Math.max(p.y,1.48);route.push(p)}
     const ship=boat=new T.Group();root.add(ship)
     ship.position.copy(vec(...port(-4.95,20)));ship.rotation.y=Math.atan(.5)
     ship.position.y=0
@@ -271,24 +253,27 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       for(const g of guards){
         g.ring.visible=false
         if(!g.hp||!inland)continue
-        const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
+        const d=dist(g.p,p),blocked=nav?.hit(g.p,p,.1)
+        const aim=nav?.steer(g,p)??p,dir=aim.clone().sub(g.p);dir.y=0;dir.normalize()
         g.root.rotation.y=Math.atan2(dir.x,dir.z);g.timer-=dt;g.hit-=dt
         let hit=0
         if(g.wind){
           g.ring.visible=true;g.ring.position.copy(g.p);g.ring.position.y+=.12
           g.ring.material.color.setHex(g.timer<.22?0xffdc57:0xff442d)
           hit=1.2*Math.sin(Math.max(0,g.timer)*4.3)
-          if(g.timer<=0){if(d<1.8&&!peace&&command("hurt"))say("Кувырок спасает от замаха!",1.25);g.wind=false;g.timer=1.14}
-        }else if(d<1.58&&g.timer<=0){g.wind=true;g.timer=.68;KordaScore.combat()}
-        else if(d>1.17&&d<26){
-          g.p.addScaledVector(dir,dt*(g.hit>0?-3:2.13))
-          for(const other of alive)if(other!==g&&dist(other.p,g.p)<1.07)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2)
+          if(g.timer<=0){if(!blocked&&d<1.8&&!peace&&command("hurt"))say("Кувырок спасает от замаха!",1.25);g.wind=false;g.timer=1.14}
+        }else if(!blocked&&d<1.58&&g.timer<=0){g.wind=true;g.timer=.68;KordaScore.combat()}
+        else if((blocked||d>1.17)&&d<26){
+          const stride=dt*(g.hit>0?-3:2.13)
+          if(nav)nav.move(g,dir,stride,alive,dt,1.07)
+          else g.p.addScaledVector(dir,stride)
           g.p.y=floor(g.p.x,g.p.z)
         }
         g.pose(clock*9,d>1.4?1:0,hit,false)
       }
       return alive.map(g=>target(g.p,"Засада · "+alive.length,"guard"))
     }
+    if(nav)return [target(spot,wave===3?"Пристань Ракушек":"Тропа в Ракушки",wave===3&&dist(p,spot)<2.6?"finish":"walk")]
     let near=0
     for(let j=1;j<=index;j++)if(dist(route[j],p)<dist(route[near],p))near=j
     const stop=Math.min(index,near+(dist(p,route[near])>12?0:3))
@@ -302,11 +287,6 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   if(state.stage==null)state.stage=state.done?-1:mask||state.club||state.dead||state.opened||!world?0:-1
   const at=name=>vec(...world.sites[name])
   let bird,timer=0,phase='',pool=[]
-  const flags=new T.Group()
-  root.add(flags)
-  part(flags,iron,0,0,0,.065,1.04,.065)
-  part(flags,0xffac2c,.31,.26,0,.61,.43,.075)
-  part(flags,cream,.28,.26,.042,.17,.17,.016).rotation.z=.785
   const go=(name,text,kind='task')=>({...target(at(name),text,kind),site:name})
   function step(n,text){
     state.stage=n;state.turn=0;state.fallen=0;timer=0
@@ -429,7 +409,9 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       g.ring.visible=g.ray.visible=false
       if(!g.hp)continue
       const [,speed,range,wind,rest,,title]=specs[g.role]
-      const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
+      const blocked=!g.air&&nav?.hit(g.p,p,.1)
+      const aim=g.air?p:nav?.steer(g,p)??p
+      const d=dist(g.p,p),dir=aim.clone().sub(g.p);dir.y=0;dir.normalize()
       const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
       if(dist(p,center)>25){g.wind=false;continue}
       g.timer-=dt;g.hit-=dt
@@ -447,7 +429,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(g.air)g.p.lerpVectors(g.from,g.aim,1-t*t).y+=.74
         swing=1.48*Math.sin((1-t)*Math.PI)
         if(g.timer<=0){
-          if(dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
+          if(!blocked&&dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
           if(shot)audio.play('choppy',g.p,.6)
           g.wind=false;g.timer=rest;g.landed=g.air
         }
@@ -456,12 +438,13 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(g.landed&&g.timer>.52)g.p.y=ground+.79
         else{
           g.landed=false
-          if(d<range&&g.timer<=0){
+          if(!blocked&&d<range&&g.timer<=0){
             g.wind=true;g.timer=wind;g.aim=p.clone();g.aim.y=floor(p.x,p.z);g.from=g.p.clone();if(g.air)g.aim.addScaledVector(dir,-.62)
             KordaScore.combat()
-          }else if(d>(shot?5:1.04)){
-            g.p.addScaledVector(dir,dt*(g.hit>0?-2:speed))
-            for(const other of live)if(other!==g&&dist(g.p,other.p)<.95)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2)
+          }else if(blocked||d>(shot?5:1.04)){
+            const stride=dt*(g.hit>0?-2:speed)
+            if(!g.air&&nav)nav.move(g,dir,stride,live,dt,.95)
+            else g.p.addScaledVector(dir,stride)
           }
           g.p.y+=((floor(g.p.x,g.p.z)+(g.air?3.5+.34*Math.sin(clock*6):0))-g.p.y)*Math.min(1,dt*10)
         }
@@ -476,9 +459,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(n>5)return []
     if(idle()){
       const q=go(starts[n],'Начать 0'+n+' · '+titles[n],'start')
-      flags.position.copy(q.pos);flags.position.y+=2.2+.08*Math.sin(clock*4)
-      flags.rotation.y=clock*.65
-      return n===1||dist(p,q.pos)<8?[q]:[]
+      return dist(p,q.pos)<2.6&&Math.abs(p.y-q.pos.y)<3?[q]:[]
     }
     if(!inland)band.visible=false
     if(!inland&&n===5&&s>0)return [go('boat','Вернуться к катеру','walk')]
@@ -589,7 +570,6 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     const living=team.filter(g=>g.hp)
     if(drop){drop.m.position.copy(drop.pos);drop.m.position.y+=.62+.1*Math.sin(time*5);drop.m.rotation.set(.3,time*2,.55)}
-    flags.visible=!!world&&idle()
     if(world){
       world.beacon.visible=chapter()>5||chapter()===5&&state.stage>=4
       world.beacon.rotation.z=clock*.75
@@ -620,43 +600,41 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     reachable=!!current&&["chest","box","club","finish","start","task","ferry"].includes(current.kind)&&range<2.6&&Math.abs(p.y-current.pos.y)<3
     panel.hidden=!current&&time>=until&&!state.med
     action.hidden=!reachable;arrow.hidden=!current||reachable
-    sign.visible=!!current&&range<40&&!reachable
+    const goal=trace(p,current)
+    sign.visible=!!current&&current.kind!=="start"&&range<40&&!reachable
     if(current){
       if(reachable)action.textContent="E · "+(current.kind==="finish"?"Отдать лекарства":current.name)
-      const dx=current.pos.x-p.x,dz=current.pos.z-p.z
+      const next=world?.destination?current.pos:waypoints[1]??current.pos
+      const dx=next.x-p.x,dz=next.z-p.z
       arrow.style.transform="rotate("+(Math.atan2(dx,-dz)-heading)+"rad)"
       sign.position.copy(current.pos);sign.position.y+=2.38+.16*Math.sin(time*4);sign.rotation.y=time*2
     }
-    guide(p,time,range)
-    label.textContent=time<until?message:current?(current.bit&&current.bit!==8?'Лекарства '+(3-quest.length)+'/3':current.name)+' · '+Math.ceil(range)+' м':chapter()>5?'Корда · Путь свободен':('На карте · 0'+chapter()+' '+titles[chapter()])
+    guide(p,time,goal)
+    label.textContent=time<until?message:current?(current.bit&&current.bit!==8?'Лекарства '+(3-quest.length)+'/3':current.name)+' · '+Math.ceil(!world?.destination&&length?length:range)+' м':chapter()>5?'Корда · Путь свободен':('На карте · 0'+chapter()+' '+titles[chapter()])
   }
   function chart(ctx,sx,sy,rx,ry){
     const xy=p=>[sx(rx(p.x)),sy(ry(p.z))]
-    if(world&&idle()){
-      const n=chapter(),[x,y]=xy(at(starts[n]))
-      ctx.save();ctx.translate(x,y)
-      ctx.fillStyle='#212442';ctx.fillRect(-2,-36,4,36);ctx.fillRect(-2,-37,37,24)
-      ctx.fillStyle='#ffcb53';ctx.fillRect(1,-34,31,18)
-      ctx.font="bold 15px monospace";ctx.textAlign="center";ctx.textBaseline="middle"
-      ctx.fillStyle='#352033';ctx.fillText('0'+n,16,-24)
-      const title=titles[n],w=ctx.measureText(title).width
-      ctx.fillStyle='#212442';ctx.fillRect(-w/2-6,-60,w+12,23)
-      ctx.fillStyle='#ffe2a8';ctx.fillText(title,0,-48)
-      ctx.restore();return
-    }
-    if(!current)return
-    const [x,y]=xy(current.pos)
+    const goal=player&&trace(player,current)
+    if(!goal)return
+    const [x,y]=xy(goal.pos)
     ctx.save()
-    if(!reachable&&dist(player,current.pos)>=1.3){
-      trace(player,current)
+    if((!reachable||world?.destination)&&length>1.3){
       const [x0,y0]=xy(player),wash=ctx.createLinearGradient(x0,y0,x,y)
       wash.addColorStop(0,"#8123ed");wash.addColorStop(.63,"#d34cff");wash.addColorStop(1,"#ffdbff")
       ctx.beginPath();ctx.moveTo(x0,y0)
-      for(let i=1;i<=36;i++)ctx.lineTo(...xy(path.getPoint(i/36,sample)))
+      for(let i=1;i<waypoints.length;i++)ctx.lineTo(...xy(waypoints[i]))
       ctx.lineJoin="round"
       for(const [w,c] of [[6,"#552077"],[3,wash]]){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke()}
     }
+    if(world?.destination){ctx.restore();return}
     ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
   }
-  return {update,chart,setup,struck,models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get guards(){return guards},get waiting(){return chapter()===1&&idle()},get duel(){return !state.club},get current(){return current}}
+  return {update,chart,setup,struck,
+    get invitation(){
+      if(!world||!idle())return null
+      const n=chapter()
+      return {pos:at(starts[n]),name:'0'+n+' · '+titles[n]}
+    },
+    get nextTurn(){return waypoints[1]},get remaining(){return length},
+    models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get guards(){return guards},get waiting(){return chapter()===1&&idle()},get duel(){return !state.club},get current(){return current}}
 }

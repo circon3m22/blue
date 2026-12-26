@@ -118,10 +118,11 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
   const devices={}
   for(const [name,[x,z]] of Object.entries(sites)){
     const mirror=['dawn','noon','dusk'].includes(name),winch=['west','east','sluice','left','right','wheel'].includes(name)
+    if(!mirror&&!winch&&name!=="fire")continue
     const y=deck(x,z)??cove.walk(x,z)??terrain(x,z)
     const side=name==='west'?-.89:name==='east'?.89:name==='left'?-.94:name==='right'?.94:0
     const rear=name==='wheel'?-2.25:name==='sluice'?-.92:winch?0:-.84
-    model(x+side,y,z+rear,name,({box,rod,pole,cone})=>{
+    model(x+side,y,z+rear,name,({box,rod,pole})=>{
       pole(oak,0,.57,0,.106,1.3,.106)
       for(let j=0;j<3;j++)pole(j===1?brass:tar,0,.09+j*.12,0,.36-j*.062,.12,.36-j*.062)
       if(name==='fire'){
@@ -132,12 +133,6 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
         box(0x8cdfbb,.22,.98,.34,.44,.13,.024)
         for(const x of [.1,.34])pole(brass,x,.77,.35,.075,.09,.075,Math.PI/2)
         rod(tar,[-.48,1.1,0],[-.65,2.4,0],.024)
-      }else if(!winch&&!mirror){
-        box(oak,0,1.04,0,1.05,.64,.12)
-        for(const s of [-1,1])box(rope,0,1.04+s*.31,0,1.12,.069,.17)
-        box(gold,0,1.04,-.07,.32,.32,.04,0,0,.785)
-        box(gold,0,1.04,.07,.32,.32,.04,0,0,.785)
-        cone(tar,0,1.52,0,.78,.34,.45)
       }
     })
     if(mirror||winch)devices[name]=model(x+side,y+1.26,z+rear,name+" · привод",({box,rod,pole})=>{

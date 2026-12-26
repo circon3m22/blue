@@ -521,8 +521,9 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./cheremsha.js"></script>
 <script src="./print-light.js"></script>
 <script src="./landing.js?v=voyage3"></script>
-<script src="./voyage.js?v=reef1"></script>
-<script src="./rescue.js?v=reef1"></script>
+<script src="./voyage.js?v=sign2"></script>
+<script src="./routes.js?v=sign2"></script>
+<script src="./rescue.js?v=sign2"></script>
 <script src="./score.js?v=shore5"></script>
 <script id="goatBootMonitor">
 (()=>{
@@ -5720,7 +5721,7 @@ function kl(x,z){
       p.x=Math.max(xOrigin+3,Math.min(xOrigin+(Se-1)*Ue-3,p.x));
       p.z=Math.max(zOrigin+3,Math.min(zOrigin+(Hs-1)*Ue-3,p.z));
     }
-    return {X,Z0,deck,houses,nearby,room,solid,contact,hit,walk,trace,route,sculpt,island,district,floor,limit};
+    return {X,Z0,deck,trail,houses,nearby,room,solid,contact,hit,walk,trace,route,sculpt,island,district,floor,limit};
   })();
   // Bake painted primitives into one mesh per independently culled part.
   const CoveArt=(()=>{
@@ -8556,7 +8557,7 @@ function kl(x,z){
         if(min(a,c)>0){if(a<c)p.x+=dx<0?-a:a;else p.z+=dz<0?-c:c}
       }
     }
-    return {shape,populate,create,contact,title,wave,room,trees,rooms,sites,search:(...a)=>search(...a)};
+    return {shape,trail,populate,create,contact,title,wave,room,trees,rooms,sites,search:(...a)=>search(...a)};
   })();
   // Sky visibility, direct sun and projected foliage at the survey resolution.
   // Bake once, including distant trees outside the live shadow map.
@@ -9334,8 +9335,8 @@ landPos=position;coastNormal=normal;`,
       }
       guide.hidden=!destination||photo;
       if(guide.hidden)return;
-      const dx=destination[0]-p.x,dz=destination[1]-p.z,range=Math.round(Math.hypot(dx,dz));
-      if(range<=5){destination=null;guide.hidden=true;save();toast("На месте!");return}
+      const next=rescue.nextTurn,dx=(next?.x??destination[0])-p.x,dz=(next?.z??destination[1])-p.z,range=Math.round(rescue.remaining||Math.hypot(dx,dz));
+      if(range<=2){destination=null;guide.hidden=true;save();toast("На месте!");return}
       if(range!==previousRange)readout.textContent=range+" м";
       previousRange=range;
       needle.style.transform="rotate("+(Math.atan2(dx,-dz)-angle)+"rad)";
@@ -9511,7 +9512,7 @@ landPos=position;coastNormal=normal;`,
       const canvas=panel.querySelector("canvas"),ctx=canvas.getContext("2d"),W=360,H=416,X=613,Y=1618;
       const rx=x=>(x-X)/3,ry=z=>(z-Y)/3;
       chart??=aerialChart(X,Y,W,H);
-      const housePins=[];
+      const housePins=[];let pin;
       const points=[["Дикий пляж",1080,he(1080)-14.5],["Ракушки",...Fl(0,-29)],["Тихая Заводь",Cove.X,Cove.Z0],...ZV.slice(3),["Сердце леса",1126,2223],["Западный мыс",1000,he(1000)-15],["Восточный мыс",1270,he(1270)-15]];points[7][0]="Замок сахуров";
       const openAt=(x,z)=>{
         if(clear)return true;
@@ -9572,7 +9573,24 @@ landPos=position;coastNormal=normal;`,
           }
         }
         if(!clear)ctx.drawImage(cloud,w/2-cx*scale,h/2-cy*scale,W*scale,H*scale);
-        if(destination){
+        rescue?.chart(ctx,sx,sy,rx,ry);
+        const mission=rescue?.invitation
+        pin=null
+        if(mission){
+          const {x,z}=mission.pos,u=sx(rx(x)),v=sy(ry(z))
+          const t=v+(v>=pinY?16:-16)
+          pin={u,t,x,z,name:mission.name}
+          boxes.push([u,t,15,16])
+          for(const [color,r] of [['#19233c',14],['#fff1ac',11],['#ffa833',9]]){
+            ctx.fillStyle=color
+            for(let j=-r;j<=r;j+=2){
+              const d=r-Math.abs(j)
+              ctx.fillRect(u-d-1,t+j,2*d+2,2)
+            }
+          }
+          ctx.fillStyle='#212442';ctx.fillRect(u-2,t-6,4,8);ctx.fillRect(u-2,t+4,4,3)
+        }
+        if(destination&&(!pin||destination[0]!==pin.x||destination[1]!==pin.z)){
           const x=sx(rx(destination[0])),y=sy(ry(destination[1]));
           boxes.push([x+7,y-12,13,16]);
           ctx.fillStyle="#223451";ctx.fillRect(x-2,y-26,5,27);ctx.fillRect(x-1,y-25,19,15);
@@ -9604,7 +9622,6 @@ landPos=position;coastNormal=normal;`,
         };
         labels.filter(l=>major.has(l[3])).forEach(placeName);
         labels.filter(l=>!major.has(l[3])).forEach(placeName);
-        rescue?.chart(ctx,sx,sy,rx,ry);
         const x=sx(rx(where.x)),y=sy(ry(where.z));
         for(const [color,r] of [["#18243f",10],["#fff6b8",7],["#ff4f38",5]]){
           ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.fill();
@@ -9640,7 +9657,7 @@ landPos=position;coastNormal=normal;`,
         constrain();redraw();
       }
       function status(){
-        help.textContent=destination?"До метки · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":"Фиолетовая линия ведёт к цели";
+        help.textContent=destination?"До метки · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":rescue?.invitation?"Нажми на ! для маршрута":"Фиолетовая линия ведёт к цели";
       }
       status();
       canvas.onwheel=e=>{e.preventDefault();e.stopPropagation();zoomAt(e.clientX,e.clientY,Math.exp(-Math.max(-450,Math.min(450,e.deltaY))*.002))};
@@ -9664,6 +9681,12 @@ landPos=position;coastNormal=normal;`,
       canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{
         if(!fingers.delete(e.pointerId))return;
         if(tap&&e.type==="pointerup"){
+          if(pin&&Math.hypot(pin.u-e.x,pin.t-e.y)<19){
+            destination=destination?.[0]===pin.x&&destination[1]===pin.z?null:[pin.x,pin.z]
+            tap=null;save();redraw();status()
+            if(destination)help.textContent=pin.name+" · "+Math.ceil(rescue.remaining)+" м"
+            return
+          }
           const u=cx+(e.x-canvas.width/2)/scale,v=cy+(e.y-canvas.height/2)/scale;
           if(u>=0&&v>=0&&u<W&&v<H){
             if(destination&&Math.hypot(u-rx(destination[0]),v-ry(destination[1]))*scale<28){
@@ -9712,7 +9735,7 @@ landPos=position;coastNormal=normal;`,
         }
       },true);
     }
-    return {bind,trace,orient,breeze,acquire,dress,select,icon,choose,bombs,get bomb(){return type}};
+    return {get destination(){return destination},bind,trace,orient,breeze,acquire,dress,select,icon,choose,bombs,get bomb(){return type}};
   })();
 
   // Area effects live in their combat scene. The projectile carries its own fuse type.
@@ -20823,7 +20846,7 @@ void main(){
         nt = Mt.length(),
         St = 1,
         Dt = Mt.x * Mt.x + Mt.z * Mt.z;
-      St=Cove.hit(_,J);
+      St=voyage?.nav?.hit(_,J,0)&&!Harbour.room?0:Cove.hit(_,J);
       for (let vt of u) {
         let [It, _t, zt, Yt] = vt,
           Zt = g.get(vt);
@@ -23521,7 +23544,7 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       return { update, hide };
     }
-    return { ground, creek, surface, inland, upstream, landscape, foliage, bridge, floorAt, water, terrain, groves, outcrops, reserved, uniforms, shared };
+    return { ground, trail, creek, surface, inland, upstream, landscape, foliage, bridge, floorAt, water, terrain, groves, outcrops, reserved, uniforms, shared };
   })();
 
   Vi.stage("webgl");
@@ -23822,7 +23845,7 @@ diffuseColor.a*=wetlandAlpha;`,
 
     let landing=null;
     timber=globalThis.createTimber(be,c,Ge,g);
-    const questFloor=(x,z)=>voyage?.deck(x,z)??Cove.walk(x,z)??(x>1300&&z>2100&&z<2400?Harbour.floor(x,z):null)??Ge(x,z);
+    const questFloor=(x,z)=>voyage?.deck(x,z)??Cove.walk(x,z)??Ridge.deck(x,z)??(p0(x,z)?SouthCoast.floorAt(x,z,Ge(x,z)):null)??(x>1300&&z>2100&&z<2400?Harbour.floor(x,z):null)??Ge(x,z);
     voyage=buildVoyage(c,CoveArt,Cove,Fl,he,questFloor);
     voyage.checkpoint=()=>{if(T)C.checkpointHere()};
     voyage.travel=target=>{
@@ -24584,6 +24607,45 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     // Prepare the shared walking rig and encounter pool before the first frame.
     F().prepare();
+    const nav=islandRoutes({
+      width:Se,height:Hs,x0:xOrigin,z0:zOrigin,step:Ue,heights:cn,
+      point:(x,z)=>new Z(x,questFloor(x,z),z),
+      surface(x,z,k,road){
+        const board=voyage.deck(x,z)??Cove.walk(x,z)??Ridge.deck(x,z)
+        if(board!=null)return {cost:4,y:board}
+        if(x>1280&&x<1550&&z>2090&&z<2400){
+          const [a,b]=Nf(x,z)
+          if(J2(a,b))return {cost:4,y:Tg(b)}
+        }
+        const bed=cn[k],fen=fenGrid.owner[k]&&fenGrid.blend[k]>.46
+        if(fen)return {cost:bed<.28?50:islandSurvey.surface[4*k]>118?5:13}
+        if(bed<.12)return {cost:bed< -1?88:35}
+        if(x>1125&&x<1158&&z>2420){
+          const {dx,d}=SouthCoast.creek(x,z)
+          if(d>0&&d<105&&Math.abs(dx)<3.7)return {cost:32}
+        }
+        if(road||Ridge.roads.get(k)?.d<1.6||Wilds.trail(x,z)<1.9)return {cost:4}
+        if(p0(x,z)&&SouthCoast.trail(x,z)<1.6)return {cost:5}
+        return {cost:9}
+      }
+    })
+    voyage.nav=nav
+    for(const [width,...knots] of Harbour.roads)nav.road(knots.map(p=>Fl(...p)),width)
+    for(const h of Harbour.homes)nav.house(...Fl(h.x,h.z),h.r,h.l,h.a+G2,h.door)
+    for(const h of Wilds.rooms)nav.house(h.x,h.z,h.w/2,h.d/2)
+    for(const h of Cove.houses)nav.house(h.x,h.z,3.54,3,h.dir===1?0:Math.PI)
+    nav.road(Cove.trail,3.6)
+    for(const t of Wilds.trees)nav.tree(t.x,t.z)
+    for(const t of forest.fixed)if(t.k<8)nav.tree(t.x,t.z)
+    for(const t of groves.trees)nav.tree(t.x,t.z)
+    voyage.addCottages=houses=>{
+      for(const h of houses){
+        const [x,z]=h.point(0,1)
+        nav.house(h.x,h.z,2*eo,1.64*eo,Math.atan2(x-h.x,z-h.z))
+      }
+    }
+    for(const t of V.trees)nav.tree(t.x,t.z)
+    Object.defineProperty(voyage,'destination',{get:()=>Journey.destination})
     Object.assign(islandSurvey,{groves,wet:V,beach:v});
     if (
       (Journey.bind(),location.hash === "#sunset" && (E=1, Yt(true,false,null)),
