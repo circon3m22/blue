@@ -3,7 +3,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   const key='go2.rescue.1',root=new T.Group(),panel=document.getElementById('rescue')
   const label=panel.querySelector('span'),notice=panel.querySelector('.panel'),action=panel.querySelector('button')
   const replay=document.getElementById('rescueReplay')
-  let mask=0,current=null,reachable=false,until=0,message='',clock=0,flareAt=-10
+  let mask=0,current=null,reachable=false,until=0,message='',clock=0
   try{mask=Number(localStorage.getItem(key))&15}catch{}
   if(mask!==15)mask&=7
   scene.add(root)
@@ -17,22 +17,9 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   }
   const cream=0xffefb4,red=0xe73529,iron=0x263249
   function objective(x,depth,bit){
-    const group=new T.Group(),z=shore(x)-depth,station=bit===8
+    const group=new T.Group(),z=shore(x)-depth
     group.position.set(x,floor(x,z),z);root.add(group)
-    if(station){
-      for(let j=0;j<10;j++)part(group,j%2?red:cream,0,.26+j*.5,0,.14,.53,.14)
-      for(const s of [-1,1]){
-        part(group,iron,s*.41,1.08,0,.07,2.4,.07).rotation.z=s*.36
-        part(group,iron,0,1.08,s*.41,.07,2.4,.07).rotation.x=-s*.36
-      }
-      for(const y of [3.8,4.35,4.9])part(group,iron,0,y,0,1.27,.065,.09)
-      part(group,iron,0,.96,0,1.23,.84,.72)
-      for(const s of [-1,1]){
-        part(group,0x33cead,-.17,1.08,s*.37,.61,.27,.03)
-        part(group,red,.35,1.08,s*.38,.17,.17,.05)
-        for(let i=0;i<5;i++)part(group,cream,i*.19-.38,.77,s*.37,.08,.08,.05)
-      }
-    }else{
+    {
       group.rotation.y=bit*.37
       part(group,0xff882b,0,.38,0,.98,.74,.87)
       for(const s of [-1,1]){
@@ -46,16 +33,14 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       part(group,red,0,.79,0,.34,.031,.1)
       part(group,red,0,.79,0,.1,.031,.34)
     }
-    return {bit,group,station,pos:group.position}
+    return {bit,group,pos:group.position}
   }
-  const points=[objective(1084,7,1),objective(1063,5,2),objective(1103,8,4),objective(1080,25,8)]
-  const tower=points[3],sparks=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xffb93c}),64)
+  const points=[objective(1084,7,1),objective(1063,5,2),objective(1103,8,4)]
   const particle=new T.Object3D()
-  sparks.frustumCulled=false;root.add(sparks)
   const stateKey='go2.delivery.2'
   let book={}
   try{book=JSON.parse(localStorage.getItem(stateKey))||{}}catch{}
-  const state=Object.assign({dead:mask===15?31:0,club:mask===15,opened:0,med:0,wave:0,done:false},book)
+  const state=Object.assign({dead:mask===15?31:0,club:mask===15,opened:0,med:0,ambush:!!(mask||book.dead||book.club),done:false},book)
   const save=()=>{
     try{localStorage.setItem(key,String(mask));localStorage.setItem(stateKey,JSON.stringify(state))}catch{}
     replay.hidden=!state.done
@@ -63,7 +48,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   replay.hidden=!state.done
   replay.onclick=()=>{if(!confirm('Стереть прогресс всех сюжетных миссий?'))return;try{localStorage.removeItem(key);localStorage.removeItem(stateKey);localStorage.removeItem('go2.keep.1')}catch{}history.replaceState(null,"","#arrival");location.reload()}
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),vec=(x,z)=>new T.Vector3(x,floor(x,z),z)
-  let team=[],guards=[],make,player,route=[],quest=[],drop,boat,peace=false,previous=0,ward=[]
+  let team=[],guards=[],make,player,route=[],quest=[],drop,captain,peace=false,previous=0,ward=[]
   const target=(pos,name,kind)=>({pos,name,kind})
   const band=new T.Group();root.add(band)
   // Mission routes are painted exclusively on the atlas.
@@ -111,7 +96,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     team.forEach((g,j)=>{
       g.id01=j;g.hp=state.dead>>j&1?0:j===0?1:3
       if(!j&&!state.club&&!g.hp&&!drop)g.hp=1
-      g.root.visible=!idle()&&!!g.hp&&(state.club||j===0)
+      g.root.visible=!idle()&&state.ambush&&!!g.hp&&(state.club||j===0)
     })
     if(ward.length)return
     for(const [j,h] of homes.houses.entries()){
@@ -161,7 +146,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const N=110,step=5,originX=980,originZ=2110
     const point=i=>vec(originX+i%N*step,originZ+Math.floor(i/N)*step)
     const cell=p=>Math.round((p.x-originX)/step)+N*Math.round((p.z-originZ)/step)
-    const start=cell(tower.pos),goal=cell(vec(...port(0,-14))),from=new Map(),cost=new Map([[start,0]]),front=new Set([start])
+    const start=cell(points[0].pos),goal=cell(vec(...port(0,-14))),from=new Map(),cost=new Map([[start,0]]),front=new Set([start])
     const nodes=Array.from({length:N*N},(_,i)=>point(i))
     while(front.size){
       let id,best=Infinity
@@ -177,109 +162,25 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     for(let i=goal;i!=null;i=from.get(i))route.unshift(nodes[i])
     for(let k=-10;k<=20;k+=5){const p=vec(...port(0,k));p.y=Math.max(p.y,1.48);route.push(p)}
-    const ship=boat=new T.Group();root.add(ship)
-    ship.position.copy(vec(...port(-4.95,20)));ship.rotation.y=Math.atan(.5)
-    ship.position.y=0
-    for(let k=-6;k<=6;k++){
-      const r=4.5-Math.max(0,k-2)*.74
-      part(ship,0x11657a,0,.62,k,r,1.95,1.04)
-      part(ship,0xd95139,0,1.38,k,r+.08,.28,1.04)
-      part(ship,0xb37347,0,1.69,k,r+.12,.18,1.04)
-    }
-    part(ship,cream,0,2.77,-3.3,3.8,2,4.6);part(ship,red,0,3.84,-3.3,4,.21,4.9)
-    for(let s of [-1,1])for(let i=0;i<4;i++)part(ship,iron,1.92*s,3,-4.9+i,.09,.75,.76)
-    part(ship,iron,0,5,-3,.16,4,.16);part(ship,red,.7,6.6,-3,1.4,.7,.1)
-    // Port-side rail opens towards the landing. The two lifebuoys frame the gap.
-    for(const s of [-1,1]){
-      for(let j=-5;j<=2;j++){
-        if(s===1&&j===0)continue
-        part(ship,cream,s*2.15,2.13,j,.045,.72,.045)
-        if(j<2&&!(s===1&&j===-1))for(let y of [2.16,2.47])part(ship,cream,s*2.15,y,j+.5,.04,.04,1.02)
-      }
-      for(let j=0;j<12;j++){
-        const a=j*Math.PI/6
-        part(ship,j%3?red:cream,2.24,2.12,s*1.65+.29*Math.sin(a),.106,.108,.16).rotation.x=a
-      }
-      for(let j=0;j<6;j++)part(ship,iron,s*2.275,.95,j-4.5,.07,.29,.31)
-      part(ship,iron,.91*s,4.38,-4.52,.62,1.23,.71)
-      part(ship,red,.91*s,4.82,-4.52,.69,.22,.78)
-      part(ship,0xffcf55,s*1.58,3.98,-1.23,.18,.21,.18)
-    }
-    for(let i=0;i<3;i++)part(ship,0x214158,(i-1)*1.12,3,-.974,.94,.76,.072)
-    for(let i=0;i<3;i++){
-      const x=-1.38+i*.9
-      part(ship,0xb86a36,x,2.17,2.6,.83,.76,.75)
-      part(ship,cream,x,2.17,2.215,.46,.42,.04)
-      part(ship,red,x,2.17,2.18,.34,.098,.042)
-      part(ship,red,x,2.17,2.18,.098,.34,.042)
-    }
-    const captain=friend();ship.add(captain);captain.position.set(1.51,1.82,.15);captain.rotation.y=1.6
+    captain=friend()
+    const [x,z]=port(-1.22,20)
+    captain.position.set(x,route.at(-1).y,z)
+    captain.rotation.y=2.65
+    scene.add(captain)
   }
-  function clearPatrol(){
-    for(const g of guards){g.ring.geometry.dispose();g.ring.material.dispose()}
-    guards=[];band.clear()
-  }
-  function road(p,dt,inland){
+  function road(p){
     if(!route.length)plan()
-    const wave=state.wave,index=wave===3?route.length-1:Math.floor(route.length*[.36,.58,.79][wave])
-    const spot=route[index]
-    if(peace&&wave<3){
-      if(guards.length)clearPatrol()
-      return [target(route.at(-1),'Доставить лекарства',dist(p,route.at(-1))<2.6?'finish':'walk')]
-    }
-    if(wave<3&&!guards.length&&dist(p,spot)<19&&inland&&make){
-      band.visible=true
-      say(["Засада на тропе!","Сахуры перекрыли перевал!","Последний дозор · Берегись вожака!"][wave])
-      for(let j=0;j<wave+2;j++){
-        const g=make(),boss=wave===2&&!j
-        g.p=g.root.position;g.p.copy(route[index+j]);g.hp=boss?7:3;g.id01=10+j;g.timer=0;g.hit=0
-        g.root.scale.setScalar(boss?1.27:1)
-        if(boss)part(g.root,red,0,1.45,0,.86,.14,.86)
-        const ring=new T.Mesh(new T.RingGeometry(1.53,1.61,32),new T.MeshBasicMaterial({color:0xff442d}))
-        ring.rotation.x=-Math.PI/2;g.ring=ring;band.add(g.root,ring);guards.push(g)
-      }
-    }
-    if(guards.length){
-      band.visible=inland
-      let alive=guards.filter(g=>g.hp)
-      if(!alive.length){
-        clearPatrol();state.wave++;world?.checkpoint?.();save();say(["Первый дозор снят. Ищи брод.","Остался капитан у порта.","Встречай Черемшу на пирсе."][state.wave-1],3);return []
-      }
-      for(const g of guards){
-        g.ring.visible=false
-        if(!g.hp||!inland)continue
-        if(g.gearStun){g.wind=false;g.timer=.68;g.ring.visible=false;continue}
-        const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
-        g.root.rotation.y=Math.atan2(dir.x,dir.z);g.timer-=dt;g.hit-=dt
-        let hit=0
-        if(g.wind){
-          g.ring.visible=true;g.ring.position.copy(g.p);g.ring.position.y+=.12
-          g.ring.material.color.setHex(g.timer<.22?0xffdc57:0xff442d)
-          hit=1.2*Math.sin(Math.max(0,g.timer)*4.3)
-          if(g.timer<=0){if(d<1.8&&!peace&&command("hurt"))say("Кувырок спасает от замаха!",1.25);g.wind=false;g.timer=1.14}
-        }else if(d<1.58&&g.timer<=0){g.wind=true;g.timer=.68;KordaScore.combat()}
-        else if(d>1.17&&d<26){
-          g.p.addScaledVector(dir,dt*(g.hit>0?-3:2.13))
-          for(const other of alive)if(other!==g&&dist(other.p,g.p)<1.07)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2)
-          g.p.y=floor(g.p.x,g.p.z)
-        }
-        g.pose(clock*9,d>1.4?1:0,hit,false)
-      }
-      // A wide detour is a valid escape with the cargo.
-      if(dist(p,spot)>22&&dist(p,route.at(-1))+10<dist(spot,route.at(-1))){
-        clearPatrol();state.wave++;save()
-        say("Дозор потерял след. Груз цел.",3);return []
-      }
-      return [target(alive[0].p,"Отбейся или обойди дозор","walk")]
-    }
+    if(dist(p,route.at(-1))<2.6)return [target(route.at(-1),'Поговорить с Черемшой','finish')]
     let near=0
-    for(let j=1;j<=index;j++)if(dist(route[j],p)<dist(route[near],p))near=j
-    if(wave<3&&dist(p,spot)>19&&dist(p,route.at(-1))+16<dist(spot,route.at(-1))){state.wave++;save();return []}
-    const stop=Math.min(index,near+(dist(p,route[near])>12?0:3))
-    return [{near,stop,...target(route[stop],wave===3?"Пристань Ракушек":"Тропа в Ракушки",stop===index&&wave===3&&dist(p,spot)<2.6?"finish":"walk")}]
+    for(let j=1;j<route.length;j++)if(dist(route[j],p)<dist(route[near],p))near=j
+    const stop=Math.min(route.length-1,near+(dist(p,route[near])>12?0:3))
+    return [{near,stop,...target(route[stop],'К Черемше на пирс Ракушек','walk')}]
+  }
+  function ashore(){
+    if(chapter()===1&&idle())step(0,'Осмотрись на берегу. Найди три ящика с лекарствами.')
   }
   // -1 is an invitation. Only an explicit interaction advances into a chapter.
-  const titles=['','Аптечки на отливе','Голос в эфире','Затопленная Заводь','Солнечный телеграф','Последний промер']
+  const titles=['','После шторма','Голос в эфире','Затопленная Заводь','Солнечный телеграф','Последний промер']
   const starts=['','beach','port','marsh','sands','boat']
   const chapter=()=>state.done?(state.next||2):1
   const idle=()=>chapter()<=5&&state.stage===-1
@@ -320,7 +221,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       if(n===3){state.valves=0;state.gates={}}
       if(n===5)state.finds=0
       step(0,[
-        '',peace?"Черемша · Найди три аптечки на берегу и дай сигнал у мачты.":"Черемша · Одолей дозорного и подбери дубинку. Найди три аптечки на берегу. Остальных можно обойти.",
+        '',"Черемша · Найди на берегу три ящика с лекарствами. Я на пирсе в Ракушках.",
         "Черемша · В ящике был обрывок шифра. Отнеси его Рыжику в Лесной Стан.",
         "Фонарщик · Дома заливает! Открой оба затвора в любом порядке. Насос на южном мосту.",
         "Рыжик · Направь свет от зеркала к зеркалу и обратно к линзе. Компас и направления есть на карте.",
@@ -556,18 +457,20 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(kind==='start'||kind==='task'){
       interact(current);current=null;reachable=false;action.hidden=true;return
     }
-    if(kind==="club"){state.club=true;icon?.(2);drop.m.visible=false;drop=null;say("Дубинка твоя! Очисти берег.",2)}
+    if(kind==="club"){state.club=true;icon?.(2);world?.rush?.(team,player);drop.m.visible=false;drop=null;say("Дубинка твоя! Очисти берег.",2)}
     if(kind==="chest"){state.med++;state.opened|=1<<current.j;for(let j=0;j<3;j++)coin();say("+3 дублона · +1 шприц",2)}
     if(bit){
       mask|=bit
-      if(bit===8){if(peace){state.club=true;icon?.(2)}flareAt=clock;say("Черемша · Вижу ракету! Я пришвартовалась в Ракушках. Путь к пирсу отмечен на карте.",8)}
-      else{
-        const count=(mask&1)+((mask>>1)&1)+((mask>>2)&1)
-        say(count===3?"Груз собран! Подай сигнал у мачты.":"Аптечки · "+count+"/3. Остальные отмечены на карте.",3)
-      }
+      const count=(mask&1)+((mask>>1)&1)+((mask>>2)&1)
+      if(count===3){mask=15;state.club=true;state.dead=31;if(drop){drop.m.visible=false;drop=null}for(const g of team){g.hp=0;g.root.visible=false}}
+      say(count===3?"Все лекарства целы! Иди на пирс Ракушек.":"Ящики с лекарствами · "+count+"/3",4)
     }
-    if(kind==="finish"){state.done=true;state.stage=-1;state.next=2;say("Миссия 01 завершена! Черемша · Ты успел! Лекарства доставлены.",9)}
-    const cue=bit===8?"signal":({club:"clubpick",box:"medicine",chest:"chest",finish:"delivery"})[kind]
+    if(kind==="finish"){
+      state.done=true;state.stage=-1;state.next=2
+      world?.epilogue?.(captain,()=>{captain.visible=false;say("Лекарства доставлены. Встреться с Черемшой у порта.",6)})
+      if(!world?.epilogue)captain.visible=false
+    }
+    const cue=({club:"clubpick",box:"medicine",chest:"chest",finish:"delivery"})[kind]
     if(cue)audio.play(cue,pos,.55)
     save();action.hidden=true;reachable=false;current=null
   }
@@ -584,7 +487,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   const warning=new T.MeshBasicMaterial({color:0xff4b26,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})
   let nextRaid=48+Math.random()*56
   function raids(p,dt,indoor){
-    raidGroup.visible=!peace&&!indoor
+    raidGroup.visible=state.done&&!peace&&!indoor
     if(!raidGroup.visible){
       for(const g of flock){g.hp=0;g.root.visible=g.ring.visible=false}
       return
@@ -646,8 +549,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(!active){reachable=false;return}
     const dt=Math.max(0,Math.min(.08,time-previous));previous=clock=time
     raids(p,dt,indoor)
-    if(boat){boat.position.y=.069*Math.sin(time*1.56);boat.rotation.z=.021*Math.sin(time*1.32)}
-    const age=time-flareAt
+    if(captain?.visible)captain.rotation.z=.021*Math.sin(time*1.7)
     const flash=(time-impact)/.31
     burst.visible=flash>=0&&flash<1
     if(burst.visible){
@@ -660,22 +562,9 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       }
       burst.instanceMatrix.needsUpdate=true
     }
-    sparks.visible=age<5
-    if(sparks.visible){
-      for(let i=0;i<sparks.count;i++){
-        const t=Math.max(0,age-i*.009),r=Math.max(0,t-1.6),a=i*2.4
-        particle.rotation.set(0,0,0);particle.position.copy(tower.pos)
-        particle.position.x+=r*Math.cos(a)*2.1
-        particle.position.z+=r*Math.sin(a)*2.1
-        particle.position.y+=5+Math.min(t,1.6)*8-r*r*1.35
-        particle.scale.setScalar(.115*(1-age/5))
-        particle.updateMatrix();sparks.setMatrixAt(i,particle.matrix)
-      }
-      sparks.instanceMatrix.needsUpdate=true
-    }
     aid.hidden=!state.med;aid.textContent='✚ '+state.med
     for(const obj of points){
-      obj.group.visible=obj.station||!(mask&obj.bit)
+      obj.group.visible=!(mask&obj.bit)
     }
     const living=team.filter(g=>g.hp)
     if(drop){drop.m.position.copy(drop.pos);drop.m.position.y+=.15;drop.m.rotation.set(.12,.42,Math.PI/2)}
@@ -699,10 +588,21 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     if(world&&(state.done||idle()))quest=campaign(p,dt,inland)
     else if(state.done)quest=[]
-    else if(mask===15)quest=road(p,dt,inland)
-    else if(drop)quest=[drop]
-    else if(!peace&&!state.club&&living.length)quest=[target(living[0].p||living[0].root.position,'Обезвредь дозорного','walk')]
-    else quest=points.filter(o=>o.station?mask===7:!(mask&o.bit)).map(o=>({...o,name:o.station?"Передать сигнал":"Забрать ящик",kind:"box"}))
+    else if(mask===15||mask===7)quest=road(p)
+    else if(drop&&!peace)quest=[drop]
+    else {
+      const remaining=points.filter(o=>!(mask&o.bit))
+      if(!peace&&!state.ambush&&living.length&&remaining.some(o=>dist(p,o.pos)<3.15)){
+        state.ambush=true
+        world?.rush?.(team,p)
+        say('Сахур у пальм! Ударь его и подбери дубинку.',4)
+        save()
+      }
+      if(!peace&&state.ambush&&living.length){
+        quest=living.filter(g=>state.club||!g.id01).map(g=>target(g.p||g.root.position,
+          state.club?'Осталось сахуров · '+living.length:'Отбейся от сахура','walk'))
+      }else quest=remaining.map(o=>({...o,name:'Забрать лекарства',kind:'box'}))
+    }
     if(quest.length>1)quest.sort((a,b)=>dist(p,a.pos)-dist(p,b.pos))
     const keepCrate=waypoint?.kind==='box'&&quest.find(q=>q.bit===waypoint.bit)
     waypoint=keepCrate||quest[0]||null
@@ -715,7 +615,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const range=current?dist(p,current.pos):Infinity
     reachable=!!current&&["chest","box","club","finish","start","task","ferry"].includes(current.kind)&&range<2.6&&Math.abs(p.y-current.pos.y)<3
     action.hidden=!reachable
-    if(reachable)action.textContent="E · "+(current.kind==="finish"?"Отдать лекарства":current.name)
+    if(reachable)action.textContent="E · "+(current.name)
     if(!idle()&&world&&((chapter()===2&&state.stage===3)||(chapter()===3&&state.stage===3))&&time>=until&&waypoint){
       say(waypoint.name,.15)
     }
@@ -790,5 +690,5 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(!world||chapter()>5)return ''
     return '0'+chapter()+' · '+(idle()?titles[chapter()]:waypoint?.name||titles[chapter()])
   }
-  return {signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>5},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&idle()},get duel(){return !state.club},get current(){return current}}
+  return {ashore,get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>5},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
 }

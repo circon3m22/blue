@@ -189,10 +189,10 @@ test('radio saves complete packets, stepping out loses partial progress',()=>{
  assert.equal(radio.read().packets,1)
 })
 
-test('medicine can be collected in any order and delivered without mandatory ambushes',()=>{
+test('three medicine crates in any order lead straight to the pier without a signal flare',()=>{
  const {tick,game,p,action,read}=setup(false)
  tick('beach');action()
- for(const [x,depth] of [[1103,8],[1084,7],[1063,5],[1080,25]]){
+ for(const [x,depth] of [[1103,8],[1084,7],[1063,5]]){
    p.set(x,1,shore()-depth)
    tick()
    assert.equal(game.current.kind,'box')
@@ -203,4 +203,41 @@ test('medicine can be collected in any order and delivered without mandatory amb
  assert.equal(game.current.kind,'finish')
  action()
  assert.equal(read().next,2)
+})
+
+test('arrival, first ambush, club, reinforcements, delivery and pier film',()=>{
+ const {tick,game,p,action,read,world}=setup(false)
+ const team=Array.from({length:5},()=>({root:new T.Group(),p:new T.Vector3(1084,1,2553)}))
+ const waves=[]
+ world.rush=foes=>waves.push(foes.filter(g=>g.hp&&(game.club||!g.id01)).length)
+ let film
+ world.epilogue=(friend,after)=>{film={friend,after}}
+ game.setup(team,null,{houses:[]},null)
+ game.ashore();tick('beach')
+ assert.equal(game.waiting,true)
+ assert.equal(game.current.kind,'box')
+ p.copy(team[0].p);tick()
+ assert.deepEqual(waves,[1])
+ assert.equal(game.current.kind,'walk')
+ const kill=g=>{g.hp=0;game.struck(g);tick()}
+ kill(team[0])
+ assert.equal(game.current.kind,'club')
+ action();tick()
+ assert.deepEqual(waves,[1,4])
+ for(const g of team.slice(1)){
+   assert.equal(game.current.kind,'walk')
+   kill(g)
+ }
+ for(let i=0;i<3;i++){
+   assert.equal(game.current.kind,'box')
+   p.copy(game.current.pos);tick();action();tick()
+ }
+ p.set(1423,1,2282);tick()
+ assert.equal(game.current.kind,'finish')
+ action()
+ assert.equal(read().next,2)
+ assert.equal(film.friend.visible,true)
+ film.after()
+ assert.equal(film.friend.visible,false)
+ tick('port');assert.equal(game.current.kind,'start')
 })
