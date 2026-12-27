@@ -542,7 +542,8 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./voyage.js?v=trestle3"></script>
 <script src="./rescue.js?v=journal3"></script>
 <script src="./gear.js?v=1"></script>
-<script src="./score.js?v=eye1"></script>
+<script src="./score.js?v=amber1"></script>
+<script src="./matter.js?v=1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
  <canvas id="reel" aria-hidden="true"></canvas>
  <div id="opening" hidden aria-label="BLUE PRESENTS · вступительный ролик">
@@ -18384,7 +18385,18 @@ landPos=position;coastNormal=normal;`,
         n.close().catch(() => {});
       }
     }
-    return { unlock: F, tick: O, play: L, setMuted: z, setVisible: W, dispose: et, getContext: () => n };
+    function resonance(){
+      if(a||!o||r||n?.state!=="running")return;
+      for(const [i,hz] of [587,880,1174].entries()){
+        const tone=n.createOscillator(),gain=n.createGain(),start=n.currentTime+i*.095;
+        tone.frequency.value=hz;
+        gain.gain.setValueAtTime(0,start);
+        gain.gain.linearRampToValueAtTime(.072,start+.014);
+        gain.gain.exponentialRampToValueAtTime(.0001,start+1.6);
+        tone.connect(gain).connect(s);tone.start(start);tone.stop(start+1.65)
+      }
+    }
+    return { resonance, unlock: F, tick: O, play: L, setMuted: z, setVisible: W, dispose: et, getContext: () => n };
   }
   var { PI: Zl, sin: ws, cos: ni, tan: R0, abs: TM, max: Ci, min: B0, hypot: CM, sqrt: _5, exp: IM } = Math,
     bs = (i, t, e) => Ci(t, B0(e, i)),
@@ -25567,7 +25579,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (m.highlands = W && T===Cove.island && Gt.z<2105 && Gt.y>2),
         m.harbour && ((m.shoreSlope = -0.5), (m.shoreZ = 2262.6666666666665 - (Gt.x - 1423.3333333333333) * 0.5), (m.across = (Gt.z - m.shoreZ) / Math.sqrt(1.25))),
         (m.inside = W && !w.photo && !T && v.indoors),
-        KordaScore.enter(eyrie?.inside?(eyrie.fighting?"siege":"vault"):keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
+        KordaScore.enter(eyrie?.inside?(eyrie.fighting?"talons":"echoes"):keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
           m.swamp?(T.id==="mangrove"?"mangrove":"marsh"):Amber.mask(Gt.x,Gt.z)>.27?"dunes":
           m.highlands?"winter":!T?"island":Wilds.title(Gt.x,Gt.z)==="Ветреные луга"?"meadow":Gt.y<3?"coast":"canopy"),
         g.tick(ht, m),
@@ -25693,6 +25705,35 @@ diffuseColor.a*=wetlandAlpha;`,
     new MutationObserver(castleHUD).observe(document.body,{attributes:true,attributeFilter:["data-keep"]});castleHUD();
     const seeds=makeBreeze(be,c,d0,skyCycle,topFrame),snowfall=alpineAir.flurry(c,topFrame);
     const beachLife=SouthCoast.landscape(c),reefView=reefGarden(c),trail=pawTrail(c);
+    let shoreTrees;
+    const probe=new Z();
+    const matter=createMatter(be,c,{
+      floor:Cove.floor,reduced:q,chime:g.resonance,
+      blocked(x,y,z){
+        if(!shoreTrees){
+          const palms=[];
+          v.distant((x,y,z,height,k)=>{if(k)palms.push({x,y,z,height,collar:.65})});
+          shoreTrees=pC(palms);
+        }
+        const ground=Cove.floor(x,z);
+        if(y<Math.max(ground.bed,ground.waterY??0)+.55)return true;
+        const hits=t=>{
+          const h=t.height??t.h??6,level=y-(t.y??ground.bed);
+          if(level>h+.7||level<-.5||timber.removed(t.x,t.z))return false;
+          const radius=Math.max((t.collar??.55)+.51,level>h*.42?Math.min(3.6,h*.41):1);
+          return (x-t.x)**2+(z-t.z)**2<radius*radius
+        };
+        if(shoreTrees(x,z,4,hits)||Wilds.search(x,z,4,hits)||forest.block(x,z,4,hits)||
+          groves.block(x,z,4,hits)||Amber.block(x,z,4,hits))return true;
+        let wet=false;
+        V?.nearbyTrees(x,z,4,t=>{if(hits(t))wet=true});
+        if(wet)return true;
+        probe.set(x,y,z);
+        if(Wilds.room(probe)||Cove.room(x,z))return true;
+        Wilds.contact(probe);Cove.contact(probe);voyage.contact(probe);v.portContact(probe);
+        return x!==probe.x||z!==probe.z
+      }
+    });
     function _t(ht){
       topFrame.update(ht);
       rescue.update(k().p,w.turn,dt,!keep.active&&!landing&&!w.photo&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
@@ -25804,6 +25845,7 @@ diffuseColor.a*=wetlandAlpha;`,
       C.checkpoint(mt.x,mt.z);w.reset(C.p);
     }
     function Yt(ht, Gt = false, te = ht && !Gt && !p0(mt.x,mt.z) ? Cove.district(mt.x, mt.z) : null) {
+      if(!ht)matter.reset();
       if(!ht&&keep?.active){snapshot("auto");keep.tick(k().p,0,false)}
       const fromFlight=arguments.length===1 && ht;
       if(fromFlight&&flightAim>=0){
@@ -26427,6 +26469,8 @@ diffuseColor.a*=wetlandAlpha;`,
         } else (v.update(xi.position, dt, te, !0, w.turn, xi.rotation.x, Ce, ze, hn, Q, w), z || v.stepBattle(te, dt, xi, Dd));
         if(!keep.frozen)Bombs.tick(null,te);
         crossBorder();
+        matter.update(k().p,te,!landing&&!keep.active&&!w.photo&&!KordaTitle.active&&
+          (T?!Cove.room(C.p.x,C.p.z)&&!Wilds.room(C.p):v.story&&!v.indoors&&!Harbour.room));
         if(dt-savedAt>12){snapshot("auto");savedAt=dt}
         ((Q = !1), (jt = !1));
         let Cr = k();

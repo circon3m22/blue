@@ -76,7 +76,7 @@ const KordaScore = (() => {
   function enter(name) {
     if (name === region) return
     region = name
-    if (name === 'island'||name==='vault'||name==='dawn') {
+    if (name === 'island'||name==='vault'||name==='dawn'||name==='echoes'||name==='talons') {
       clearTimeout(combatTimer)
       fighting = false
     }
@@ -84,7 +84,7 @@ const KordaScore = (() => {
   }
   function combat() {
     // Let the original South Beach theme play through the first fight.
-    if (region === 'island') return
+    if (region === 'island'||region==='echoes'||region==='talons') return
     clearTimeout(combatTimer)
     if (!fighting) { fighting = true; update() }
     combatTimer = setTimeout(() => { fighting = false; update() }, 11000)
