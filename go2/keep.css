@@ -31,3 +31,12 @@ body[data-keep] #citadel:has(section:not([hidden]))~*{pointer-events:none}
 #citadel .keepGrid small{font-size:.77em;opacity:.85}
 #citadel .keepGrid button:focus-visible{outline:2px solid #fff3cc;outline-offset:1px}
 @media(max-height:500px){#citadel .keepGrid{margin:6px auto}#citadel .keepGrid :is(span,button){min-height:31px}}
+
+/* Castle status owns the ammo control; it must not sit underneath the room label. */
+body[data-keep] #southBeachHud #citadel #ammo{display:flex;width:auto;height:auto;min-width:78px;min-height:32px;margin:4px 0 0;padding:4px 8px;align-items:center;justify-content:center;align-self:flex-start;border:2px solid #392e4e;font-size:14px;touch-action:manipulation;white-space:nowrap;clip-path:none}
+body[data-keep] #southBeachHud #citadel #ammo:disabled{display:none}
+body[data-keep] #southBeachHud #citadel #ammo.loading{color:#ffd47d}
+body[data-keep] #citadel:has(section:not([hidden])) section{touch-action:pan-y;overscroll-behavior:contain}
+#citadel section *{touch-action:pan-y}
+@media (max-width:600px) and (orientation:portrait){#citadel #keepAct{bottom:calc(var(--bottom) + 190px)}}
+@media (pointer:coarse) and (orientation:landscape) and (max-width:760px){#citadel #keepAct{left:calc(var(--left) + var(--pad-size) + 12px);right:calc(var(--right) + var(--touch-button) + var(--trigger) + var(--control-gap) + 12px);transform:none;width:max-content;max-width:calc(100vw - var(--left) - var(--right) - var(--pad-size) - var(--touch-button) - var(--trigger) - var(--control-gap) - 24px);margin-inline:auto;bottom:var(--bottom)}}

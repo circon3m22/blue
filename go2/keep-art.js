@@ -295,8 +295,8 @@ function keepArt(T,art){
     b1:['cistern',-5.56,-3.42], c4:['quench',5.56,-3.42], c5:['drums',-4.4,-6.52],
     l0:['charts',5.56,-3.42], l1:['booksteps',-7.88,-3.42], l4:['ink',5.56,-2.8],
     l5:['dining',-6.14,-4.04], l6:['kitchen',4.4,-6.52], l8:['choir',-6.14,-3.42],
-    g1:['mews',5.56,-3.42], g4:['surgery',5.56,-3.42], g5:['bench',-6.14,-3.42],
-    g9:['banners',-6.14,-3.42], r5:['canopy',6.14,8.38], r9:['citrus',5.56,-3.42]
+    g1:['mews',5.56,-3.42], g4:['surgery',5.56,-3.42], g5:['bench',-4.4,-7.05],
+    g9:['banners',-6.14,-3.42], r5:['canopy',6.14,11.4], r9:['citrus',5.56,-3.42]
   }
   function sideWork(A,R,spec,old,solid,doors){
     const [kind,x,z]=spec,sz={dining:[2.78,3.56],choir:[2.32,2.95],canopy:[2.25,4.52],quench:[1.42,2.45]},
@@ -305,6 +305,7 @@ function keepArt(T,art){
     // this floor plan changes, never cover a door, objective or enemy spawn.
     const avoid=[...old,[2.6,-2.36,1.4,1.4],[-4,2,1.1,1.1],[0,6,1.6,1.6],[0,-4,1.5,1.5],
       [-3,-3,1.55,2],[3,-3,1.55,2],[-4,4,1.55,1.55],[4,4,1.55,1.55]]
+    if(R.id==='r5')for(const s of [-1,1])for(const t of [-1,1])avoid.push([s*7,t*6.4,1.68,1.68])
     if(Math.abs(x)+w/2+.5>R.w/2||Math.abs(z)+d/2+.5>R.d/2||
        doors.some(q=>!q.stairs&&(q.dx?Math.abs(z-q.z)<d/2+1.79:Math.abs(x-q.x)<w/2+1.79))||
        avoid.some(([X,Z,ww,dd])=>Math.abs(X-x)<(ww+w)*.5+.7&&Math.abs(Z-z)<(dd+d)*.5+.7))return
@@ -444,6 +445,28 @@ function keepArt(T,art){
         for(const y of [.16,.5,2.91,3.28])pole(y===.5||y===2.91?gold:ink,x,y,z,.61,.21,.61)
         bud(fire,x,3.72,z,.25,.49,.25)
       }
+      // A low, rooted bed rather than a floating cluster that swallows Knopik.
+      function floweringBed(x,z,w,d){
+        const edge=.14
+        solid(x,z,w,d)
+        box(stone[0],x,.18,z,w,.36,d)
+        box(0x5d493d,x,.385,z,w-edge*2,.05,d-edge*2)
+        for(const sign of [-1,1]){
+          box(stone[2],x+sign*(w-edge)*.5,.4,z,edge,.24,d)
+          box(stone[2],x,.4,z+sign*(d-edge)*.5,w-edge*2,.24,edge)
+        }
+        const sc=Math.min(w/2.58,d/2.54)
+        for(let i=0;i<15;i++){
+          const a=i*2.39,X=x+.62*sc*sin(a),Z=z+.62*sc*cos(a),h=.44+sc*(.29+.17*sin(i*3.1))
+          rod(0x654b39,[x,.42,z],[X,h+.15*sc,Z],.035*sc)
+          bud(i%3?0x41865c:0x659746,X,h+.22*sc,Z,.48*sc,.37*sc,.48*sc)
+        }
+        for(let i=0;i<23;i++){
+          const a=i*2.39,X=x+.79*sc*sin(a),Z=z+.73*sc*cos(a),h=.92+sc*.19*(1+sin(i*1.7))
+          rod(leaf,[x,.42,z],[X,h-.1*sc,Z],.021*sc)
+          bud(i%3?0xffbc53:red,X,h,Z,.1*sc,.11*sc,.1*sc)
+        }
+      }
       for(const s of [-1,1]){
         for(const j of [-1,1]){
           const x=s*(W-1.57),z=j*(D-2.61)
@@ -461,7 +484,7 @@ function keepArt(T,art){
             continue
           }
           if(roof){
-            if(R.style==='yard'){block(iron,x,z,1.8,1.6,.64);bud(leaf,x,1.16,z,1.08,1.23,.86)}
+            if(R.style==='yard')floweringBed(x,z,1.8,1.6)
             else column(x,z)
             continue
           }
@@ -552,8 +575,39 @@ function keepArt(T,art){
         for(let s of [-1,1])for(let t of [-1,1]){
           const x=s*(id==='c1'?2.9:3.74),z=t*4.38
           column(x,z)
-          rod(gold,[x,2.89,z],[s*6.92,4,z],.098)
-          if(kind==='glass')windowAt(api,s*5.42,1.79,z,.99,0x679fec)
+          if(kind==='glass'){
+            // Freestanding stone-framed stained glass is a real screen with a
+            // pedestal and adjoining pillar; its walkable footprint matches
+            // the entire base, instead of letting the dog enter the glass.
+            const px=s*5.42,far=s*6.52
+            solid(s*5.08,z,3.08,.94)
+            box(iron,px,.19,z,2.07,.38,.84)
+            box(stone[2],px,.41,z,1.92,.17,.73)
+            for(const q of [-1,1]){
+              const edgeX=px+q*.76
+              box(stone[1],edgeX,.88,z,.16,.82,.42)
+              box(gold,edgeX,1.31,z,.21,.12,.49)
+            }
+            // The high window remains on the north wall. Here a low
+            // stained-glass partition preserves the motif without concealing
+            // the player when viewing or fighting from behind the screen.
+            box(ink,px,.85,z,1.49,.72,.24)
+            box(0x397ba0,px,.85,z+.135,1.33,.58,.07)
+            box(0x69b7ce,px,.85,z-.135,1.33,.58,.07)
+            for(const face of [-1,1]){
+              const zz=z+face*.184
+              box(gold,px,.85,zz,.049,.65,.035)
+              box(gold,px,.85,zz,1.36,.055,.035)
+              for(let i=-1;i<=1;i++)box(i===0?cream:0x9be2e4,px+i*.39,.85,zz+face*.023,.25,.25,.04,0,0,.785)
+              box(cream,px,1.21,zz,1.49,.11,.14)
+            }
+            rod(gold,[x,1.29,z],[far,1.29,z],.065)
+            box(gold,px,1.29,z,1.94,.09,.19)
+          }else{
+            // The enlarged bay moves its masonry support outward. Both ends
+            // of the decorative diagonal meet solid pillars/masonry.
+            rod(gold,[x,2.89,z],[s*(W-.19),1.52,z],.098)
+          }
         }
         for(let z of [-3,0,3])spoked(0,.088,z,1.16)
       }else if(kind==='books'||kind==='office'||kind==='stars'){
@@ -590,8 +644,15 @@ function keepArt(T,art){
         }
         for(let side of [-1,1]){
           if(kind==='pipes'){
-            rod(0x9d6943,[side*3,.27,-8],[side*3,2.2,-8],.34)
-            rod(0x9d6943,[side*3,2.2,-8],[side*6.5,2.2,-8],.34)
+            const q=-D+1.07,edge=side*(W-.25)
+            const a=side*3.1
+            rod(0x9d6943,[a,.27,q],[a,1.09,q],.34)
+            rod(0x9d6943,[a,1.09,q],[edge,1.09,q],.34)
+            pole(iron,a,.25,q,.43,.18,.43)
+            box(iron,edge,1.09,q,.25,.88,.88)
+            // Surface foot and pipe stay at the perimeter and connect all
+            // the way into masonry in every width of room.
+            solid((a+edge)/2,q,Math.abs(a-edge)+.68,.7)
           }
           for(let i=0;i<15;i++){
             const x=side*(1.9+rand()*2.9),z=5*(rand()-.5)
@@ -621,17 +682,24 @@ function keepArt(T,art){
       }else if(kind==='yard'){
         fixture(-3.41,-3.6,id==='c5'?'banner':'well')
         fixture(3.61,4,id==='c6'?'stack':'banner')
-        for(let s of [-1,1])for(let j of [-1,1]){
-          const x=s*5.4,z=j*6.41
-          for(let i=0;i<15;i++)bud(i%3?0x41865c:0x659746,x+.8*sin(i),1.24+rand(),z+.77*cos(i),.51,.49,.5)
-          for(let i=0;i<23;i++)bud(i%3?0xffbc53:red,x+1.03*sin(i),1.56+rand(),z+1.13*cos(i),.108,.14,.12)
+        // Authored clearances for the larger courtyards. Their corner beds
+        // supply the fourth flower cluster on the narrow parade ground,
+        // keeping room for its drums. No bush sits on a path or a doorway.
+        const garden={
+          c5:[[-5,6.95],[5,-6.45],[5,6.95]],
+          c6:[[-5.5,-6.95],[-5.5,6.95],[5.5,-6.45],[5.5,6.95]],
+          r9:[[-4.5,-6.95],[-7,4.95],[4.5,-6.7],[7,5.45]]
         }
+        for(const [x,z] of garden[id]||[])floweringBed(x,z,2.58,2.54)
         if(id==='r9')spoked(0,.059,0,2.1)
       }else if(kind==='roof'){
         fixture(-3.96,-3.26,f===4?'bell':'banner')
-        for(let s of [-1,1])for(let j=-4;j<=4;j++){
-          if(!j)continue
-          box(stone[2],s*6.91,1.19,j*2,.68,1.12,1.05)
+        for(const s of [-1,1])for(let z=-D+2;z<D-1.6;z+=2.2){
+          if(doors.some(q=>!q.stairs&&q.dx===s&&Math.abs(q.z-z)<2.06))continue
+          // Crenellations sit ON the parapet of the widened room. The old
+          // fixed x=6.91 abandoned rows of teeth in the middle of corridors.
+          box(stone[2],s*W,1.16,z,.42,.67,1.06)
+          box(iron,s*W,1.51,z,.53,.12,1.17)
         }
         if(id==='g6')for(let i=-13;i<=13;i++)box(i%2?wood:oak,0,.05,.64*i,4.4,.08,.6)
       }else if(kind==='beds'){
@@ -815,7 +883,11 @@ function keepArt(T,art){
         box(red,0,2.84,-15,3.9,5,.9);box(red,0,1.21,-14,4,1,2.46)
         for(const s of [-1,1]){
           box(gold,2*s,2,-14,.42,3,2.43);cone(gold,s*2,4.5,-15,.52,3,.52)
-          banner(api,s*6,3,-17,red,1.6)
+          // Hang royal standards from the actual rear wall after enlargement.
+          // Keep the playable audience platform a freestanding dais.
+          const cut=northMark()
+          banner(api,s*6,2.84,-D+.38,red,1.05)
+          northEnd(cut)
         }
         for(let j=-3;j<=3;j++)cone(gold,j*.63,5.48,-15,.34,1.82-.24*Math.abs(j),.34)
       }
@@ -828,10 +900,12 @@ function keepArt(T,art){
           }
           solid(0,-sign*4.94,2.95,.28)
           if(sign<0)box(ink,0,-2.73,5.07,3.51,5.38,.17)
-          for(let i=0;i<15;i++){
-            const z=sign*(3.5-i*.55)
-            box(stone[2],0,sign*i*.354-.09,z,2.73,.4,.58)
-            for(const s of [-1,1])pole(gold,1.27*s,sign*i*.354+.33,z,.056,.81,.056)
+          for(let i=0;i<=15;i++){
+            // Keep the rendered tread surface and the walkable rise in
+            // lockstep: the next storey is 5.5m above/below this one.
+            const z=sign*(3.5-i*.55),top=sign*Math.min(5.5,i*.55*.6875)
+            box(stone[2],0,top-.2,z,2.73,.4,.58)
+            for(const s of [-1,1])pole(gold,1.27*s,top+.405,z,.056,.81,.056)
           }
         }else{
           const {x,z,dx,dz}=door

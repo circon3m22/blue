@@ -93,7 +93,7 @@ function createKeep(T,scene,art,api){
     }
     popup.insertBefore(grid,popup.querySelector('button'))
   }
-  $('#keepAid').onclick=()=>{if(!dialog&&save.potions&&api.heal()){save.potions--;persist();tone(722)}}
+  $('#keepAid').onclick=()=>{if(canAct()&&!dialog&&save.potions&&api.heal()){save.potions--;persist();tone(722)}}
   const canAct=()=>active&&!api.paused()
   btn.onclick=()=>{if(canAct()&&!dialog){const action=pending;pending=null;btn.hidden=true;action?.()}}
   addEventListener('keydown',e=>{
@@ -108,15 +108,15 @@ function createKeep(T,scene,art,api){
     e.preventDefault();e.stopImmediatePropagation()
   },true)
   const cache=new Map()
-  function model(key,draw){
+  function model(key,draw,parent=stage){
     if(!cache.has(key))cache.set(key,art(draw,key))
-    const m=cache.get(key).clone();m.castShadow=true;stage.add(m);return m
+    const m=cache.get(key).clone();m.castShadow=!!parent;parent?.add(m);return m
   }
   function solid(x,z,w,d){
     const block={x:origin.x+x,z:origin.z+z,w:w/2,d:d/2}
     blocks.push(block);return block
   }
-  function collide(p,r=.32){
+  function collide(p,r=.32,allowDoor=p===hero){
     if(!R)return
     if(R===ground){
       const x=p.x-X,z=p.z-Z
@@ -126,27 +126,96 @@ function createKeep(T,scene,art,api){
       }
       return
     }
-    const x=p.x-origin.x,z=p.z-origin.z,w=R.w/2-r-.25,d=R.d/2-r-.25
+    const ox=origin.x,oz=origin.z,x=p.x-ox,z=p.z-oz,w=R.w/2-r-.25,d=R.d/2-r-.25
     let west=-w,east=w,north=-d,south=d
+    const openings=[]
     // Only the player can put a foot through a real, unlocked shared opening.
-    // Guards, pickups and contact damage still belong to one room.
-    if(p===hero)for(const gate of doors){
+    // Guards, pickups and restored checkpoints belong to a single room.
+    if(allowDoor)for(const gate of doors){
       if(gate.stairs||gate.to==='out'||locked(gate)||!clear(R.id)&&!save.seen[gate.to])continue
       const side=gate.dx?z-gate.z:x-gate.x
-      if(abs(side)>.96)continue
+      // Include a nearby jamb in the projection search for one full movement
+      // substep, without enlarging the actual clear aperture (.96 below).
+      if(abs(side)>1.24)continue
+      openings.push(gate)
       if(gate.dx>0)east=R.w/2+.92
       else if(gate.dx<0)west=-R.w/2-.92
       else if(gate.dz>0)south=R.d/2+.92
       else if(gate.dz<0)north=-R.d/2-.92
     }
-    p.x=origin.x+max(west,min(east,x));p.z=origin.z+max(north,min(south,z))
-    for(const b of blocks){
-      const x=p.x-b.x,z=p.z-b.z,dx=b.w+r-abs(x),dz=b.d+r-abs(z)
-      if(dx>0&&dz>0){
-        if(dx<dz)p.x+=Math.sign(x||1)*dx
-        else p.z+=Math.sign(z||1)*dz
+    // Project once into the legal rectangle/doorway. The fast path covers
+    // normal walking. If a box overlaps it, solve the union of obstacles,
+    // rather than pushing through each box (which also pushed through walls).
+    const wantX=ox+max(west,min(east,x)),wantZ=oz+max(north,min(south,z))
+    const eps=1e-7
+    function free(px,pz){
+      const tx=px-ox,tz=pz-oz
+      if(tx<west-eps||tx>east+eps||tz<north-eps||tz>south+eps)return false
+      if((abs(tx)>w+eps||abs(tz)>d+eps)&&!openings.some(g=>
+        g.dx?tx*g.dx>=w-eps&&abs(tz-g.z)<=.96+eps:
+          tz*g.dz>=d-eps&&abs(tx-g.x)<=.96+eps))return false
+      return !blocks.some(b=>abs(px-b.x)<b.w+r-eps&&abs(pz-b.z)<b.d+r-eps)
+    }
+    if(free(wantX,wantZ)){p.x=wantX;p.z=wantZ;return}
+    // An axis-aligned polygon's closest point is at a face or at a
+    // pair of intersecting faces. Enumerate those coordinates, nearest first.
+    // A previous legal walking position is always within the current substep,
+    // so this cannot toss the player across a room at an obstacle corner.
+    const xs=[wantX,ox-w,ox+w,ox+west,ox+east],zs=[wantZ,oz-d,oz+d,oz+north,oz+south]
+    for(const g of openings){
+      if(g.dx)zs.push(oz+g.z-.96,oz+g.z+.96)
+      else xs.push(ox+g.x-.96,ox+g.x+.96)
+    }
+    for(const b of blocks){xs.push(b.x-b.w-r,b.x+b.w+r);zs.push(b.z-b.d-r,b.z+b.d+r)}
+    xs.sort((a,b)=>abs(a-wantX)-abs(b-wantX));zs.sort((a,b)=>abs(a-wantZ)-abs(b-wantZ))
+    let best=Infinity,bx=wantX,bz=wantZ
+    for(const px of xs){
+      const dx2=(px-wantX)**2
+      if(dx2>=best)break
+      if(px<ox+west-eps||px>ox+east+eps)continue
+      for(const pz of zs){
+        const dist=dx2+(pz-wantZ)**2
+        if(dist>=best)break
+        if(free(px,pz)){best=dist;bx=px;bz=pz;break}
       }
     }
+    p.x=bx;p.z=bz
+  }
+  // Exact segment interception for weapons. A sampled boolean ray could miss
+  // thin furniture between frames, stop at the very first point of a shot,
+  // or travel out of the active cell into the passive neighbour scenery.
+  // The target's own collider is ignored *only* for aim, melee and explosion
+  // probes; projectile rays use the existing barrel hit-sphere instead of
+  // the wider walking collider, avoiding false hits on its empty corners.
+  function trace(a,b,target,projectile=false){
+    if(!inside())return 1
+    const dx=b.x-a.x,dz=b.z-a.z,span=Math.hypot(dx,dz)
+    if(span<1e-7)return 1
+    const w=R.w/2-.02,d=R.d/2-.02,x=a.x-origin.x,z=a.z-origin.z
+    if(abs(x)>w+.06||abs(z)>d+.06)return 0
+    let hit=1
+    if(dx>0&&x+dx>w)hit=min(hit,(w-x)/dx)
+    if(dx<0&&x+dx< -w)hit=min(hit,(-w-x)/dx)
+    if(dz>0&&z+dz>d)hit=min(hit,(d-z)/dz)
+    if(dz<0&&z+dz< -d)hit=min(hit,(-d-z)/dz)
+    const ignore=target?.block
+    for(const obj of blocks){
+      if(obj===ignore||projectile&&broken.some(o=>o.hp&&o.block===obj))continue
+      let enter=0,exit=hit
+      const px=a.x-obj.x,pz=a.z-obj.z
+      if(abs(dx)<1e-7){if(abs(px)>=obj.w)continue}
+      else{
+        const l=(-obj.w-px)/dx,r=(obj.w-px)/dx
+        enter=max(enter,min(l,r));exit=min(exit,max(l,r))
+      }
+      if(abs(dz)<1e-7){if(abs(pz)>=obj.d)continue}
+      else{
+        const l=(-obj.d-pz)/dz,r=(obj.d-pz)/dz
+        enter=max(enter,min(l,r));exit=min(exit,max(l,r))
+      }
+      if(enter<exit&&exit>1e-7)hit=enter
+    }
+    return hit<1?max(0,hit-.012/span):1
   }
   function blocked(a,b){
     const n=ceilDist(a,b)
@@ -165,11 +234,10 @@ function createKeep(T,scene,art,api){
     const stairs=R.doors.find(d=>d.stairs)
     const sx=min(1,R.w/14),sz=min(1,R.d/18)
     if(!stairs||abs(x-origin.x)>1.24*sx||abs(z-origin.z)>4.78*sz)return origin.y
-    return origin.y+stairs.stairs*max(0,min(5,(3.5-(z-origin.z)/sz*stairs.stairs)*.625))
+    return origin.y+stairs.stairs*max(0,min(5.5,(3.5-(z-origin.z)/sz*stairs.stairs)*.6875))
   }
-  function item(id,x,z,kind,title,fn){
-    const p=pos(x,z)
-    const group=model('prop:'+kind,({box,rod,pole,bud,cone})=>{
+  function itemModel(kind,parent=stage){
+    return model('prop:'+kind,({box,rod,pole,bud,cone})=>{
       const gold=0xffbf50,oak=0x8e452a,dark=0x312741
       if(kind==='torch'){
         pole(oak,0,1.28,0,.134,2.56,.134)
@@ -191,7 +259,10 @@ function createKeep(T,scene,art,api){
         if(kind==='note')for(let s of [-1,1])box(0xffecb2,s*.32,1.26,0,.66,.085,.89,0,0,.22*s)
         else{rod(oak,[0,1,0],[.35,1.65,0],.09);bud(gold,.35,1.67,0,.23,.23,.23)}
       }
-    })
+    },parent)
+  }
+  function item(id,x,z,kind,title,fn){
+    const p=pos(x,z),group=itemModel(kind)
     group.position.copy(p)
     const obj={id,p,kind,title,group,fn}
     props.push(obj)
@@ -290,7 +361,8 @@ function createKeep(T,scene,art,api){
     }
     const health=stats[role][1]
     Object.assign(g,{tag,hp:health,max:health,hit:0,timer:1+targets.length*.53,swing:0,wind:0,busy:true,alert:false,turn:0,home:pos(x,z),big})
-    g.p.copy(g.home);collide(g.p)
+    // A guard spawned inside furniture would repeatedly patrol back into it.
+    g.p.copy(g.home);collide(g.p,.45,false);g.p.y=floor(g.p.x,g.p.z)??base;g.home.copy(g.p)
     g.root.visible=true;stage.add(g.root);targets.push(g)
     return g
   }
@@ -319,24 +391,21 @@ function createKeep(T,scene,art,api){
     if(dialog||!g.hp||api.peace())return 0
     if(g.role==='g'&&!g.wind&&g.timer<.7&&distance(g.p,hero)>1.4){tone(790);say('Щит! Бей во время замаха',1.2);return 0}
     const power=n+(save.flags.c4?1:0)
-    return g.role==='K'?min(power,g.hp-(phase===1?48:phase===2?24:0)):power
+    return g.role==='K'?max(0,min(power,g.hp-(phase===1?48:phase===2?24:0))):power
   }
   function struck(g){
     if(!g.keep)return
     if(!g.hp){
       g.root.visible=false;save.dead[g.tag]=true;if(g.role!=='K')persist()
       if(g.role==='K')victory()
-    }else if(g.role==='K'&&g.hp<=72-phase*24&&phase<3){
-      phase++;shake=.38;tone(53,true)
-      if(phase===2){say('II · Гвардия прилива',4);spawn('e',20,-6,-5);spawn('g',21,6,-5)}
-      else{
-        say('III · Разлом короны',4);fall()
-        for(let i=0;i<12;i++){
-          const x=(i%2?1:-1)*(7+i%4),z=-9+i*1.72
-          const rock=model('rubble',({bud})=>bud(0x674556,0,.42,0,.93,.84,.71))
-          rock.position.copy(pos(x,z));solid(x,z,1.54,1.25)
-        }
+    }else if(g.role==='K'){
+      save.bossHP=g.hp
+      if(g.hp<=72-phase*24&&phase<3){
+        phase++;shake=.38;tone(53,true)
+        if(phase===2){say('II · Гвардия прилива',4);summonGuards()}
+        else{say('III · Разлом короны',4);brokenHall(false)}
       }
+      persist()
     }
   }
   function attack(g){
@@ -405,10 +474,11 @@ function createKeep(T,scene,art,api){
     for(const d of doors){
       if(!d.mesh)continue
       const p=d.mesh.position
-      const near=p.x-hero.x>-.68&&p.z-hero.z>-.66&&distance(p,hero)<3.05
       const unbarred=!locked(d)&&(clear(R.id)||save.seen[d.to]||d.to==='out')
-      const opening=unbarred&&distance(p,hero)<2.05
-      const scale=opening?.046:near?.26:1
+      // Locked or combat-gated doors must never pretend to open. An
+      // already raised gate has no door leaf to animate again.
+      const opening=unbarred&&!save.opened[pair(d)]&&distance(p,hero)<2.65
+      const scale=opening?.046:1
       d.mesh.scale.y+=(scale-d.mesh.scale.y)*(1-Math.exp(-dt*17))
     }
     for(const [i,l] of lights.entries()){
@@ -484,7 +554,9 @@ function createKeep(T,scene,art,api){
       }
     }
     for(let j=warnings.length-1;j>=0;j--){
-      const w=warnings[j];w.t-=dt
+      const w=warnings[j]
+      if(w.source?.gearStun){discard(w);warnings.splice(j,1);continue}
+      w.t-=dt
       if(w.shot){
         const t=max(0,min(1,1-w.t/w.delay*1.6))
         w.shot.position.lerpVectors(w.start,w.mesh.position,t)
@@ -512,18 +584,29 @@ function createKeep(T,scene,art,api){
         for(const y of [.23,.7,4.1,4.66])pole(0xf1ac3e,0,y,0,.84,.27,.84)
         bud(0x4abde0,0,5.25,0,.58,.72,.58)
       })
-      shaft.position.copy(pos(x,z));pillars.push(shaft);solid(x,z,1.3,1.3)
+      shaft.position.copy(pos(x,z));pillars.push(shaft);shaft.userData.keepBlock=solid(x,z,1.3,1.3)
     }
-    if(save.end)fall()
+    if(save.end)brokenHall(true)
   }
-  function fall(){
+  function fall(settled=!!save.end){
     for(const shaft of pillars){
       shaft.visible=false
+      blocks=blocks.filter(b=>b!==shaft.userData.keepBlock)
       for(let i=0;i<8;i++){
         const m=model('shard',({bud})=>bud(0x837283,0,0,0,.42,.49,.35))
         m.position.copy(shaft.position);m.position.x+=1.24*sin(i*5);m.position.z+=.69*cos(i*4)
-        m.position.y+=.21+(save.end?0:i*.7);shards.push(m)
+        m.position.y+=.21+(settled?0:i*.7);shards.push(m)
       }
+    }
+  }
+  function summonGuards(){spawn('e',20,-6,-5);spawn('g',21,6,-5)}
+  function brokenHall(settled){
+    if(shards.length)return
+    fall(settled)
+    for(let i=0;i<12;i++){
+      const x=(i%2?1:-1)*(7+i%4),z=-9+i*1.72
+      const rock=model('rubble',({bud})=>bud(0x674556,0,.42,0,.93,.84,.71))
+      rock.position.copy(pos(x,z));solid(x,z,1.54,1.25)
     }
   }
   const beam=new T.Mesh(new T.ConeGeometry(1,1,16),new T.MeshBasicMaterial({transparent:true,opacity:.066,color:0xffdf8b,depthWrite:false,blending:T.AdditiveBlending}))
@@ -541,26 +624,89 @@ function createKeep(T,scene,art,api){
       ray.scale.set(1.38,7,1.52);ray.rotation.x=-.83;stage.add(ray)
     }
   }
+  function doorAppearance(q,d){
+    const hidden=d.secret&&locked(d),open=save.opened[[q.id,d.to].sort().join('-')]
+    const blocked=locked(d)||!clear(q.id)&&!save.seen[d.to]&&d.to!=='out'
+    const roof=['roof','yard'].includes(q.style)
+    const height=roof||d.dz>0?.73:d.dx?1.54:4.7
+    return hidden?'wall:'+height+':'+(q.level>=2?'gold':'iron'):open?'arch':blocked?'lock':'door'
+  }
+  function doorOffset(q,d){return doorAppearance(q,d).startsWith('wall:')?.68:0}
+  function doorModel(q,d,parent=stage){
+    const key=doorAppearance(q,d)
+    return model(key,({box,bud})=>{
+      if(key.startsWith('wall:')){
+        // A secret plug is ordinary adjoining masonry, not a three-metre
+        // wooden door displaced into the room. Match the authored wall cap.
+        const [,height,trim]=key.split(':'),stones=[0x756579,0x867687,0x958794,0x70677b,0x82788d],H=Number(height)
+        for(let j=0;j<2;j++)for(let i=0,k=0;k<H;i++,k+=.8)box(stones[(i*3+j)%stones.length],j-.5,k+.38,0,.988,.76,.42)
+        box(trim==='gold'?0xf5b548:0x485064,0,H+.13,0,2,.17,.58)
+        return
+      }
+      if(key!=='arch'){
+        for(let j=-3;j<=3;j++)box(j%2?0x693736:0x864531,j*.34,1.04,0,.32,2.1,.2)
+        for(const y of [.36,1.67])box(0x332b40,0,y,0,2.4,.15,.25)
+        box(key==='lock'?0xff8447:0x83ffcc,0,1.05,0,.46,.51,.36)
+      }
+      for(const s of [-1,1])bud(0x85e2dc,s*1.04,.18,0,.085,.19,.085)
+    },parent)
+  }
   function doorsNow(){
     for(const d of doors){
       if(d.stairs)continue
-      if(d.mesh)d.mesh.removeFromParent()
-      const hidden=d.secret&&locked(d),open=save.opened[pair(d)]
-      const key=hidden?'wall':open?'arch':locked(d)?'lock':'door'
-      d.mesh=model(key,({box,bud})=>{
-        if(hidden){
-          for(let i=0;i<4;i++)for(let j=-1;j<=1;j++)box(0x756579,j,i*.8+.39,0,.98,.78,.42)
-          return
-        }
-        if(!open){
-          for(let j=-3;j<=3;j++)box(j%2?0x693736:0x864531,j*.34,1.04,0,.32,2.1,.2)
-          for(const y of [.36,1.67])box(0x332b40,0,y,0,2.4,.15,.25)
-          box(key==='lock'?0xff8447:0x83ffcc,0,1.05,0,.46,.51,.36)
-        }
-        for(const s of [-1,1])bud(0x85e2dc,s*1.04,.18,0,.085,.19,.085)
-      })
-      d.mesh.position.copy(pos(d.x,d.z));d.mesh.rotation.y=d.dx?PI/2:0
+      d.mesh?.removeFromParent()
+      d.mesh=doorModel(R,d)
+      const offset=doorOffset(R,d)
+      d.mesh.position.copy(pos(d.x+d.dx*offset,d.z+d.dz*offset));d.mesh.rotation.y=d.dx?PI/2:0
     }
+    for(const m of scenery.children){
+      const rec=shells.get(m.name.slice(11))
+      if(rec&&rec.room!==R)previewFixtures(rec,false)
+    }
+  }
+  function fixtureLocations(q){
+    const id=q.id,kind=q.prop
+    const list=[]
+    if(!save.used[id]&&(rewards[kind]||kind.startsWith('p')))list.push({id,kind,x:2.6,z:-2.36})
+    const barrel=id+'-cask'
+    if(id!=='r5'&&q.style!=='roof'&&!save.used[barrel])list.push({id:barrel,kind:'barrel',x:id==='l5'?-4.65:-4,z:id==='l5'?1.35:2})
+    return list
+  }
+  // Each dim room gets exactly ONE optional visual mesh for its real
+  // uncollected items and its door leaves facing away from the active room.
+  // Never register those decorations as interactables, collision, or AI.
+  function previewFixtures(rec,active){
+    if(active){if(rec.preview)rec.preview.visible=false;return}
+    const q=rec.room,items=fixtureLocations(q),ds=exits(q).filter(d=>!d.stairs&&d.to!==R.id)
+    const signature=JSON.stringify([items,ds.map(d=>[d.to,doorAppearance(q,d)])])
+    if(rec.preview&&rec.previewSignature===signature){
+      rec.preview.visible=true;rec.preview.material.color.copy(rec.previewColor).multiplyScalar(rec.light);return
+    }
+    rec.previewSignature=signature
+    if(rec.preview){rec.preview.removeFromParent();rec.preview.geometry.dispose();rec.preview.material.dispose();rec.preview=null}
+    const pieces=[]
+    const sx=rec.mesh.scale.x,sz=rec.mesh.scale.z
+    for(const o of items){
+      const m=itemModel(o.kind,null);m.position.set(o.x/sx,0,o.z/sz);pieces.push(m)
+    }
+    for(const d of ds){
+      const m=doorModel(q,d,null),offset=doorOffset(q,d);m.position.set((d.x+d.dx*offset)/sx,0,(d.z+d.dz*offset)/sz);m.rotation.y=d.dx?PI/2:0;pieces.push(m)
+    }
+    if(!pieces.length)return
+    const parts=pieces.map(m=>{m.updateMatrix();return m.geometry.clone().applyMatrix4(m.matrix)})
+    const geometry=new T.BufferGeometry()
+    for(const [name,attr] of Object.entries(parts[0].attributes)){
+      const arr=new attr.array.constructor(parts.reduce((n,g)=>n+g.getAttribute(name).array.length,0))
+      let at=0
+      for(const g of parts){const a=g.getAttribute(name).array;arr.set(a,at);at+=a.length}
+      geometry.setAttribute(name,new T.BufferAttribute(arr,attr.itemSize,attr.normalized))
+    }
+    for(const g of parts)g.dispose()
+    const source=pieces[0].material,mat=source.clone()
+    mat.onBeforeCompile=source.onBeforeCompile;mat.customProgramCacheKey=source.customProgramCacheKey
+    rec.previewColor=mat.color.clone();mat.color.multiplyScalar(rec.light)
+    const mesh=new T.Mesh(geometry,mat);mesh.name='CastlePreviewFixtures:'+q.id
+    mesh.castShadow=false;mesh.receiveShadow=true;rec.mesh.add(mesh);rec.preview=mesh
   }
   // Static geometry is the same in a preview as in the actual room. Its local
   // collision data only becomes live in enter(); previews never run room logic.
@@ -659,6 +805,7 @@ function createKeep(T,scene,art,api){
     // Adjacent rooms share a partition line; give the active face precedence.
     m.material.polygonOffset=!active
     m.material.polygonOffsetFactor=1;m.material.polygonOffsetUnits=2
+    previewFixtures(rec,active)
   }
   function flushWarm(){
     warmTicket=null
@@ -684,7 +831,8 @@ function createKeep(T,scene,art,api){
     for(const [id,rec] of shells){
       if(!visibleRooms.has(id))rec.mesh.removeFromParent()
       if(!q||rooms[id].level!==q.level){
-        rec.wall?.geometry.dispose();rec.mesh.geometry.dispose();rec.mesh.material.dispose();shells.delete(id)
+        rec.preview?.geometry.dispose();rec.preview?.material.dispose();rec.wall?.geometry.dispose()
+        rec.mesh.geometry.dispose();rec.mesh.material.dispose();shells.delete(id)
       }
     }
     if(!q)return
@@ -711,6 +859,7 @@ function createKeep(T,scene,art,api){
       rec.light+=blend*(rec.goal-rec.light)
       if(abs(rec.light-rec.goal)<.003)rec.light=rec.goal
       m.material.color.copy(rec.original).multiplyScalar(rec.light)
+      if(rec.preview)rec.preview.material.color.copy(rec.previewColor).multiplyScalar(rec.light)
     }
   }
   function reset(keepInput=false){
@@ -723,7 +872,7 @@ function createKeep(T,scene,art,api){
     close()
   }
   function victory(){
-    phase=0;save.end=true;save.flags['r5!']=true
+    phase=0;save.end=true;save.bossHP=0;save.flags['r5!']=true
     const king=targets.find(g=>g.role==='K')
     trophy=model('fallen crown',({pole,cone,bud})=>{
       pole(0xe4a044,0,.24,0,.77,.41,.77)
@@ -754,32 +903,69 @@ function createKeep(T,scene,art,api){
     }
     if(R.prop==='ambush'&&save.flags[R.id+'+']){spawn('a',12,-4,4);spawn('s',13,4,4)}
     if(R.id==='r5'&&!save.end){
-      phase=1;focus=targets[0]
+      const king=targets.find(g=>g.role==='K')
+      if(!king)return
+      if(Number.isFinite(save.bossHP)&&save.bossHP>0)king.hp=min(king.max,save.bossHP)
+      phase=king.hp<=24?3:king.hp<=48?2:1
+      if(phase===3)brokenHall(true)
+      if(phase>=2)summonGuards()
+      if(save.bossIntro||king.hp<king.max)return
+      focus=king
       story([['Тронный зал','Под сводом качается расплавленный колокол. Каждый удар отзывается рокотом прибоя.'],
         ['Король Сахур','Скажи мне, маленький капитан, сколько кораблей забрало море, пока вы искали меня?'],
         ['Кнопик','Я видел твои приказы. Ты гасил маяки и гнал суда на скалы.'],
         ['Король Сахур','Я хотел отдать морю всё, что у меня было. Взамен одного мальчика.'],
         ['Кнопик','Ты отдавал чужое. Сегодня мы разорвём сделку.'],
-        ['Черемша · по рации','Когда круг пожелтеет, уходи перекатом! Медник, бей в колокол!']],()=>{focus=null})
+        ['Черемша · по рации','Когда круг пожелтеет, уходи перекатом! Медник, бей в колокол!']],()=>{focus=null;save.bossIntro=true;persist()})
     }
   }
   function supply(){
-    const id=R.id,kind=R.prop
-    if(!save.used[id]&&(rewards[kind]||kind.startsWith('p'))){
-      const o=item(id,2.6,-2.36,kind,rewards[kind]||'Настроить',()=>collect(o))
-      o.block=solid(2.6,-2.36,1,.75)
+    const id=R.id,kind=R.prop,fixtures=fixtureLocations(R)
+    const found=fixtures.find(o=>o.id===id)
+    if(found){
+      const o=item(id,found.x,found.z,kind,rewards[kind]||'Настроить',()=>collect(o))
+      // Match the visible chest/pedestal/captive footprint.
+      const [w,d]=['chest','key','food','relic'].includes(kind)?[1.46,1.02]:kind==='free'?[1.44,1.28]:[1.25,1.25]
+      o.block=solid(found.x,found.z,w,d)
     }
-    if(id==='r5'||R.style==='roof')return
-    const barrel=id+'-cask'
-    if(save.used[barrel])return
-    const o=item(barrel,-4,2,'barrel','Разбить бочку',smash)
+    const barrel=id+'-cask',cask=fixtures.find(o=>o.id===barrel)
+    if(!cask)return
+    const {x,z}=cask
+    const o=item(barrel,x,z,'barrel','Разбить бочку',smash)
     function smash(){
       if(!o.hp)return false
       o.hp=0;remove(o);tone(116,true)
       if(R.army&&Number(R.id.slice(1))%3===0){save.potions++;say('Зелье · +1')}else{api.coin();say('Дублон · +1')}
       persist();return true
     }
-    Object.assign(o,{wild:true,hp:1,radius:.58,damage:smash,block:solid(-4,2,.75,.75)});broken.push(o)
+    Object.assign(o,{wild:true,hp:1,radius:.58,damage:smash,block:solid(x,z,.98,.98)});broken.push(o)
+  }
+  function safeCheckpoint(want){
+    // Unlike the actual crossing point, a checkpoint must be well inside
+    // the hall, clear of furniture AND out of reach of every exit trigger.
+    const valid=p=>{
+      const q=p.clone();collide(q,.32,false)
+      return distance(q,p)<.005&&abs(p.x-origin.x)<R.w/2-1.15&&abs(p.z-origin.z)<R.d/2-1.15&&
+        !doors.some(d=>d.stairs&&distance(p,pos(d.x,d.z))<1.3)
+    }
+    const test=want.clone()
+    // Search locally first to preserve the player's chosen approach.
+    for(let i=0;i<200;i++){
+      const radius=.24*Math.sqrt(i),angle=i*2.39996323
+      test.set(want.x+sin(angle)*radius,origin.y,want.z+cos(angle)*radius)
+      if(valid(test)){test.y=floor(test.x,test.z);return test}
+    }
+    // A dense authored hall may block the entrance. Find a deterministic
+    // nearest free interior tile rather than saving a wall or an actor.
+    let best=null,dd=Infinity
+    for(let x=-R.w/2+1.25;x<=R.w/2-1.25;x+=.5)for(let z=-R.d/2+1.25;z<=R.d/2-1.25;z+=.5){
+      test.x=origin.x+x;test.z=origin.z+z
+      const d=distance(want,test)
+      if(d<dd&&valid(test)){dd=d;best=test.clone()}
+    }
+    if(!best){best=want.clone();collide(best,.32,false)}
+    best.y=floor(best.x,best.z)
+    return best
   }
   function savedPoint(id,p){
     if(!p||![p.x,p.y,p.z].every(Number.isFinite))return null
@@ -802,15 +988,23 @@ function createKeep(T,scene,art,api){
       showFloor(R,walking)
       // Dynamic blockers are owned by this visit, never by a preview.
       blocks=shells.get(R.id).colliders.slice()
-      doorsNow();atmosphere();if(id==='r5')hall();supply()
+      doorsNow();atmosphere();if(id==='r5'){
+        hall()
+        if(!save.end&&Number.isFinite(save.bossHP)&&save.bossHP>0&&save.bossHP<=24)brokenHall(true)
+      }
+      supply()
       const d=doors.find(d=>d.to===from)
-      entry=walking?hero.clone():restore||(!d?pos(0,6):d.stairs?pos(0,-d.z):pos(d.x-d.dx*2.35,d.z-d.dz*2.35))
+      const actual=walking?hero.clone():restore||(!d?pos(0,6):d.stairs?pos(0,-d.z):pos(d.x-d.dx*2.35,d.z-d.dz*2.35))
+      const checkpoint=restore&&save.last===id&&Array.isArray(save.entry)?savedPoint(id,new T.Vector3().fromArray(save.entry)):null
+      const wanted=walking&&d?pos(d.x-d.dx*.95,d.z-d.dz*.95):checkpoint||actual
+      entry=safeCheckpoint(wanted)
       if(walking){
         // Share the actual floor plane, velocity, yaw, held stick and camera.
-        // Clear shots/checkpoint only; never call travel() at an ordinary door.
-        api.crossRoom?.()
+        // Only the separately stored respawn point is moved.
+        api.crossRoom?.(entry)
       }else{
-        collide(entry);entry.y=floor(entry.x,entry.z);api.travel(entry,true)
+        collide(actual,.32,false);actual.y=floor(actual.x,actual.z);api.travel(actual,true)
+        api.checkpoint?.(entry)
       }
       save.layout=3;save.seen[id]=true;save.last=id;save.entry=entry.toArray()
       march()
@@ -891,7 +1085,7 @@ function createKeep(T,scene,art,api){
       if(key&&d.secret)continue
       const p=pos(d.x,d.z)
       const forward=(hero.x-p.x)*d.dx+(hero.z-p.z)*d.dz
-      const inDoor=d.stairs?distance(hero,p)<.85:
+      const inDoor=d.stairs?abs(hero.x-p.x)<.99&&abs(hero.z-p.z)<.30:
         abs((hero.x-p.x)*d.dz+(hero.z-p.z)*d.dx)<.98&&
         forward>-.36
       if(!inDoor||dialog)continue
@@ -1017,7 +1211,7 @@ function createKeep(T,scene,art,api){
     const sealedChest=props.find(o=>o.group.visible&&!save.used[o.id]&&['chest','food','key','relic'].includes(o.kind)&&!clear(R.id))
     return {target,hints,route,enemies,items,sealedChest}
   }
-  return {stage,tick,signal,prepare:()=>enter('out'),idle,floor,blocked,collide,damage,struck,map,
+  return {stage,tick,signal,prepare:()=>enter('out'),idle,floor,blocked,trace,collide,damage,struck,map:()=>{if(!dialog)map()},
     restore(id,data,p){
       save=Object.assign(blank(),data||{});persist()
       hero=p
@@ -1025,8 +1219,10 @@ function createKeep(T,scene,art,api){
     },
     revive(){
       save.attempts++;persist()
+      api.clearCombat?.()
       warnings.forEach(discard);warnings.length=0
-      for(const g of targets)if(g.hp){g.p.copy(g.home);collide(g.p);g.timer=2;g.wind=0;g.alert=false}
+      shake=0;if(!dialog)focus=null
+      for(const g of targets)if(g.hp){g.p.copy(g.home);collide(g.p,.45,false);g.p.y=floor(g.p.x,g.p.z)??base;g.timer=2;g.wind=0;g.alert=false}
       say('Контрольная точка · '+R.name)
     },
     get targets(){return targets.concat(broken)},get inside(){return !!inside()},get active(){return active},

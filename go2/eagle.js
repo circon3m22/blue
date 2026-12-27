@@ -228,7 +228,8 @@ const EagleSight=(()=>{
         float phase=fract(dot(item.xz,vec2(.127,.237)));
         float t=keepLightClock<0.?.48:fract(keepLightClock*.285+phase);
         float plane=dot(p,vec3(.88,.306,.30));
-        float streak=1.-smoothstep(.045,.18,abs(plane-mix(-1.30,1.35,min(1.,t/.54))));
+        float streak=keepLightClock<0.?.28:
+          1.-smoothstep(.045,.18,abs(plane-mix(-1.30,1.35,min(1.,t/.54))));
         // A brief champagne reflection crosses the wood/metal/paper. The
         // resting surface remains natural; reduced motion uses a still glint.
         c+=vec3(.21,.156,.085)*streak*(1.-.60*lum)*(ready?1.:0.)*(1.-eagle);
