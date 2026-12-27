@@ -523,10 +523,14 @@ body.landing #southBeachHud{visibility:hidden}
 </style><link rel="stylesheet" href="./eagle.css?v=keep-halls-4"><script src="./eagle.js?v=keep-halls-4"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
+<script src="./inland-ecology.js?v=glades1"></script>
 <script src="./print-light.js?v=film4"></script>
 <script src="./ordnance.js?v=2"></script>
 <script src="./lightscape.js?v=sheet1"></script>
+<script src="./wetland-art.js?v=stands1"></script>
 <script src="./alpine.js?v=horizon3"></script>
+<script src="./coastal-strand.js?v=tidal1"></script>
+<script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./waves.js?v=surf1"></script>
 <script src="./landing.js?v=surf1"></script>
 <link rel="stylesheet" href="./keep.css?v=keep-halls-4">
@@ -5417,9 +5421,26 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
       return u>=-4-pad&&u<=b.length+4+pad&&Math.abs((z-b.z)*b.dx-(x-b.x)*b.dz)<b.width*.5+1+pad
     })
   }
+  // Signed landforms sampled at survey-grid spacing; the same baked surface
+  // is used by terrain triangles, foot contact, vegetation and clipped water.
+  // Tidal creeks braid around raised levees. In the raised bog the same
+  // low/high facies instead describe pools separated by broad peat strings.
+  function fenFacies(x,z,peat){
+    const u=x-mapX(510),v=z-mapZ(1660);
+    const bend=4.8*Go(v*.055)+3.3*Go(u*.077+v*.039)+2.7*dy(v*.115-u*.032);
+    const tide=u*.119+v*.049+.115*bend;
+    const main=Math.abs(Go(tide)),fork=Math.abs(Go(tide+.89*Go(v*.064+u*.026)));
+    const cut=1-ic(.075,.43,Math.min(main,fork+.042));
+    const bar=ic(.19,.51,main)*(1-ic(.51,.89,main))*(.44+.56*ic(-.8,.72,Go(v*.093-u*.038)));
+    const creek=.08+.72*bar-1.08*cut;
+    const cell=Ed(1031,u*.075,v*.067);
+    const pleat=.65*Go(.168*v-.069*u+1.54*Go(.091*u+.052*v))+.35*(2*cell-1);
+    const islet=ic(-.04,.60,pleat),pool=1-ic(-.58,-.06,pleat);
+    return a0(.5+.5*gy(creek,.88*islet-.88*pool+.12*(2*cell-1),peat));
+  }
   function buildFen(data){
     const alloc=()=>new Float32Array(Se*Hs);
-    const owner=new Uint8Array(Se*Hs), blend=alloc(), channel=alloc(), road=alloc();
+    const owner=new Uint8Array(Se*Hs), habitat=new Uint8Array(Se*Hs).fill(128), blend=alloc(), channel=alloc(), road=alloc();
     for(let j=290;j<649;j++)for(let i=15;i<400;i++){
       const k=i+j*Se,x=i*4-200,z=j*4-200;
       const tidal=je((910-x)/285)*je((z-965)/380)*je((2390-z)/305)*je((data.jn[k]+9)/24);
@@ -5430,6 +5451,7 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
       blend[k]=je((weight-.034)/.53);
       channel[k]=Math.max(je((data.pu[k]-.025)/.77),data.creek[k]/255);
       road[k]=je(data.Di[k]*1.3);
+      habitat[k]=Math.round(255*fenFacies(mapX(x),mapZ(z),ic(.39,1.08,moss/(tidal+.001))));
     }
     // Feather the fringe on the same grid used by walking, shade and soil.
     // Keep the deep channels and the dry side of the coastline in place.
@@ -5452,7 +5474,7 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
       fringe[i]=Math.min(fringe[i],fringe[j]+Ue,fringe[i-dir]+Ue,
         Math.min(fringe[j-1],fringe[j+1])+1.4142*Ue)
     }
-    fenGrid={owner,blend,channel,road,fringe};
+    fenGrid={owner,blend,channel,road,fringe,habitat};
   }
   function fenSample(field,x,z){
     const a=(x-xOrigin)/Ue,b=(z-zOrigin)/Ue,k=Math.floor(a)+Math.floor(b)*Se;
@@ -5479,7 +5501,7 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
   function c0(i, t, e) {
     let s=fenSample(fenGrid.blend,t,e),n=1-s,r=i===Vr[1],
       river=fenSample(fenGrid.channel,t,e),road=fenSample(fenGrid.road,t,e),
-      o=Math.min(DT(i,t,e),4.3*(1-road)+.2+river*5),
+      authoredTrail=DT(i,t,e),o=Math.min(authoredTrail,4.3*(1-road)+.2+river*5),
       a=(1-ic(.78,2.38,o))*(1-ic(.09,.49,river)),
       c=Vy(i.channel,t,e),
       l = Go(t * 0.14 + e * 0.091) * 0.31 + Go(t * 0.24 - e * 0.105) * 0.16 + Go(t * 0.385 + e * 0.17) * 0.055,
@@ -5490,10 +5512,22 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
         : Of(0.9 * Ll(t, e, mapX(443), mapZ(1335), 20/3, 15/3), 0.76 * Ll(t, e, mapX(395), mapZ(1274), 15/3, 20/3), 0.77 * Ll(t, e, mapX(474), mapZ(1324), 23/3, 22/3)),
       A = Math.max(1-ic(1.1,5.6,c+l*1.65),f,river),
       d = i.waterY + (r?.064:.115) + l*.72 + h*.42 + u*(r?.81:.61) - A*1.53 + .077*Go(t*.85+e*.39)*dy(e*.91);
+    const habitat=fenSample(fenGrid.habitat,t,e)/255;
+    // Keep a dry apron along trails, bridge abutments and the exact spawn
+    // sites, and never raise the bottoms of authored navigation channels.
+    let clearance=ic(4.2,7.2,Math.hypot(t-i.entry[0],e-i.entry[1]));
+    if(nearCrossing(t,e,7))for(const b of crossings){
+      const x=t-b.x,z=e-b.z,along=x*b.dx+z*b.dz,across=Math.abs(x*b.dz-z*b.dx);
+      const dx=Math.max(0,-5.5-along,along-b.length-5.5),dz=Math.max(0,across-b.width*.5-2.5);
+      clearance=Math.min(clearance,ic(0,3.8,Math.hypot(dx,dz)));
+    }
+    const natural=clearance*ic(2.5,5.4,authoredTrail)*(1-ic(.14,.57,road))
+      *(1-ic(.26,.73,A))*ic(.15,.83,s);
+    d+=natural*(habitat-.5)*(r?1.54:1.43);
     // Keep the footpaths above pools, but let mapped rivers cut across them.
     d=gy(d,i.waterY+.44+.064*Go(t*.14+e*.08),a*.98);
     const p=a0(.51+.28*h+.27*A-.14*l);
-    return { id: i.id, zone: i, blend: s, edge: n, local: d, waterY: i.waterY, pathDistance: o, trail: a, sediment: p, hummock: u };
+    return { id: i.id, zone: i, blend: s, edge: n, local: d, waterY: i.waterY, pathDistance: o, trail: a, sediment: p, hummock: u, habitat };
   }
 
   function Fg(i, t) {
@@ -6831,7 +6865,11 @@ function kl(x,z){
           const cut=(1-join)**2*4.3-3.8*gully+6*fold+1.45*scar;
           const detail=je((y-19)/49);
           const peak=(high+.23*second)*(.12+.88*je((verge[k]-1.7)/13.5));
-          cn[k]+=safe*mask*(peak+detail*(cut+ledge+.16*peak*(.5-gully))+(1-detail)*2.12*fold);
+          // Keep the carved road bed, nest, bridge, camp and river clearances.
+          // The same relief field is consumed by the mesh and the walk surface.
+          const away=verge[k]>6.5&&!camps.some(([a,b])=>abs(a-x)<11&&abs(b-z)<11);
+          const geo=away?RidgeNature.relief(x,z,y,fold,scar,verge[k]):0;
+          cn[k]+=safe*mask*(peak+detail*(cut+ledge+.16*peak*(.5-gully))+(1-detail)*2.12*fold+geo);
           if(peak>4.5&&safe>.83)duneWeights[k]=max(duneWeights[k],Math.round(147*je((peak-4.5)/7)));
         }
       }
@@ -6862,7 +6900,12 @@ function kl(x,z){
           const path=roads.get(k),trail=path?je((1.94-path.d)/1.26):0;
           const shade=(.53+.47*light)*(.93+.12*n),bank=je((3-edge)/3);
           const grass=[63+v*44+heath*46,115+v*40+heath*4,71+v*9-heath*9];
-          const rock=[102+strata+18*v,103+strata+12*v,119+strata];
+          // Bedrock provinces continue from landscape scale to the nearby blocks.
+          const granite=RidgeNature.granite(x,z),seam=je((sin(y*.76+x*.22-z*.13+v*1.6)-.48)*2);
+          const bedding=strata*(.64+.36*(1-granite))-seam*(1-granite)*13;
+          const rock=[92+36*granite+bedding+14*v,103+17*granite+bedding+11*v,119-13*granite+bedding];
+          const heathPatch=heath*(1-stone)*(.5+.5*sin(x*.047+z*.029+3*v))*min(1,s+.21);
+          grass[0]+=heathPatch*9;grass[1]-=heathPatch*6;grass[2]+=heathPatch*5;
           const ice=[211,227,234],grit=[173,131,84],wet=[48,93,105];
           for(let l=0;l<3;l++){
             let c=gy(gy(grass[l],rock[l],stone),ice[l],snow);
@@ -7213,8 +7256,9 @@ function kl(x,z){
   }
   function mountainModel(k,lod){
     const labels=["Сизая ель","Сосна","Золотая лиственница","Берёза","Клён","Стланик","Сухостой","Иней","Сланец","Гранит","Снежный карниз","Осыпь","Горечавка","Эдельвейс","Вереск"];
-    const rand=tm(4297+k*551),{sin,cos,PI}=Math,tau=2*PI;
+    const {sin,cos}=Math;
     return CoveArt(({tri,box,bud,pole,rod,cone})=>{
+      if(RidgeNature.model(k,lod,{tri}))return;
       if(k<6||k===7){
         woodland({tri,bud,rod},[5,4,6,2,7,4,1,5][k],[9.4,8.5,8,6.6,5.7,2.95,6.7,6.2][k],lod,4297+k*551);
         return;
@@ -7226,44 +7270,6 @@ function kl(x,z){
           const a=i*2.39,y=3.12+i*.32,r=1.61-i*.114;
           rod(bark,[0,y-.8,0],[r*sin(a),y,r*cos(a)],.071);
           rod(0x90725e,[.61*r*sin(a),y-.3,.61*r*cos(a)],[r*sin(a+.24),y+.51,r*cos(a+.24)],.046);
-        }
-      }else if(k<=11){
-        const pale=k===10;
-        function crag(x,z,w,h,d){
-          const levels=lod?5:8,N=lod?9:13;
-          const ring=Array.from({length:N},(_,j)=>{
-            const a=tau*j/N,q=.77+.44*rand();
-            return [q*w*sin(a),h*(rand()-.5)*.46,q*d*cos(a)];
-          });
-          let prev;
-          for(let l=0;l<levels;l++){
-            const u=l/(levels-1),s=1.18-.88*u*u;
-            const now=ring.map(([a,b,c])=>[x+a*s*(.9+.22*rand())+w*.36*u,h*(-1.33+u*2.15)+b+.085*rand(),z+c*s*(.87+.28*rand())-d*u*.29]);
-            for(let j=0;j<N;j++){
-              const v=(j+1)%N,shade=[0x51485b,0x746976,0x887879,0x675e70][(j+l)%4];
-              if(prev){
-                tri(shade,prev[j],prev[v],now[j]);
-                tri(pale&&l===levels-1?0x9bacbf:shade,prev[v],now[v],now[j]);
-              }
-              if(l===levels-1)tri(pale?0xe2f3ff:k===9?0x929261:0x998e88,now[j],now[v],[x+.23*w,h*.96,z-.21*d]);
-            }
-            prev=now;
-          }
-        }
-        if(k===11){for(let j=0;j<6;j++)crag(rand()*1.8-1,rand()*1.7-.85,.08+rand()*.18,.06+rand()*.16,.16);return}
-        crag(0,0,1,k===9?.81:1.17,.86);
-        if(!lod||k===8){crag(-.67,.43,.55,.67,.68);crag(.83,.03,.44,1,.48)}
-      }else{
-        for(let j=0;j<12;j++){
-          const a=j*2.4,x=.29*sin(a),z=.29*cos(a),h=.23+rand()*.27;
-          const top=[x*1.6,h,z*1.6];
-          tri(j%2?0x66913e:0x477840,[0,0,0],[x,.16,z],top);
-          tri(j%2?0x9ea93b:0x548658,[0,0,0],top,[x+.12,.057,z-.085]);
-          if(j%3)continue;
-          const hue=[0x4768ef,0xfff5cc,0xdf4c91][k-12];
-          rod(0x498054,[x,-.15,z],[x,h,z],.016);
-          for(let a=0;a<6;a++)tri(hue,[x,h,z],[x+.13*sin(a),h+.094,z+.13*cos(a)],[x+.11*sin(a+.84),h+.088,z+.11*cos(a+.84)]);
-          bud(0xffc745,x,h+.048,z,.048,.045,.045);
         }
       }
     },labels[k]);
@@ -7284,7 +7290,16 @@ function kl(x,z){
       }
       const y=Mn(x,z),cx=Math.floor(x/24),cz=Math.floor(z/24),id=cx+cz*128;
       if(!cells.has(id))cells.set(id,{x:cx*24+12,z:cz*24+12,rows:[]});
-      const p={x,y,z,k,s,rot,height:s*sizes[k],collar:s*(k<8?.2:.98)};
+      let pitch=0,roll=0;
+      if(k>=11){
+        // Ground-cover sits on the slope, not on horizontal cards floating out
+        // of a cliff. Sample once at placement; no height lookups during draw.
+        const gx=(Mn(x+.75,z)-Mn(x-.75,z))/1.5,gz=(Mn(x,z+.75)-Mn(x,z-.75))/1.5;
+        if(k===11)rot=Math.atan2(gx,gz)+rot*.13; // sorted downhill talus
+        const localX=gx*cos(rot)-gz*sin(rot),localZ=gx*sin(rot)+gz*cos(rot);
+        pitch=-Math.atan(localZ);roll=Math.atan2(localX,Math.sqrt(1+localZ*localZ));
+      }
+      const p={x,y,z,k,s,rot,pitch,roll,height:s*sizes[k],collar:s*(k<8?.2:.98)};
       cells.get(id).rows.push(p);
       if(k<11){
         fixed.push(p);
@@ -7312,7 +7327,7 @@ function kl(x,z){
       let k;
       if(steep>1.17||band>94||patch<.23){
         if(steep>1.16||pick>.16)continue;
-        k=frozen?10:steep>.8?8:9;
+        k=frozen?10:RidgeNature.granite(x,z)+.39*patch>.70?9:8;
         put(x,z,k,s*(.37+je((steep-.56)/.89)*.43),rnd()*6.28);
       }else if(pick<patch*1.18*Ridge.zone(x,z,y)){
         const n=Ed(15,x*.023,z*.019)+.22*rnd();
@@ -7325,7 +7340,10 @@ function kl(x,z){
       const x=781+rnd()*697,z=1779+rnd()*328,y=Mn(x,z);
       if(!allowed(x,z,y,-.6))continue;
       const rock=y>94||abs(Mn(x+.7,z)-y)>.58||rnd()<.32;
-      const type=rock?11:12+Math.floor(Ed(661,x*.064,z*.064)*2.99);
+      const patch=Ed(661,x*.057,z*.051);
+      // Gentians occupy sheltered lee pockets, edelweiss the upper benches;
+      // heather grows in larger drifts at the dry edge of the tree belt.
+      const type=rock?11:y+patch*27>96?13:patch+.19*RidgeNature.granite(x,z)>.61?14:12;
       const count=rock?2:4;
       for(let a=0;a<count;a++)put(x+1.14*sin(j+a*1.8),z+1.07*cos(j+a*1.8),type,.51+rnd()*.91,rnd()*6.28);
     }
@@ -7367,7 +7385,7 @@ function kl(x,z){
         }
         const m=q.mesh;m.visible=true;m.count=0;
         for(const p of list){
-          obj.position.set(p.x,p.y,p.z);obj.scale.setScalar(p.s);obj.rotation.y=p.rot;obj.updateMatrix();
+          obj.position.set(p.x,p.y,p.z);obj.scale.setScalar(p.s);obj.rotation.set(p.pitch,p.rot,p.roll,"YXZ");obj.updateMatrix();
           if(p.k<8&&p.k!==5&&timber.observe(m,obj.matrix,p.collar))continue;
           if(p.k===5||p.k>=12)Brush.bend(obj.matrix,p.s*(p.k===5?1.25:.38),p.k===5?1:.2);
           m.setMatrixAt(m.count++,obj.matrix);
@@ -7794,6 +7812,15 @@ function kl(x,z){
         bool crown=length(p)<.30+.038*sin(7.*a)+.022*cos(13.*a);
         if(type>1.5)crown=abs(p.x)<(.4+p.y)*(.38+.16*fract(p.y*8.+p.x*.54))&&p.y<.37;
         if(type>2.5)crown=length(vec2(p.x,(p.y+.13)*1.32))<.32+.165*cos(a*7.);
+        if(type>3.5){
+          // A lightning snag is bark and forks, not a dark conifer crown.
+          float width=clamp(fwidth(p.x)*.53,.022,.13);
+          float spine=.031*sin(p.y*8.);
+          stem=abs(p.x-spine)<width*(1.28+.5*p.y)&&p.y>-.36;
+          bool forkL=p.y<.10&&p.y>-.19&&abs(p.x-(p.y-.10)*.75)<width;
+          bool forkR=p.y<-.01&&p.y>-.28&&abs(p.x+(p.y+.015)*.6)<width;
+          crown=forkL||forkR||(stem&&p.y<.15);
+        }
         if(!crown&&!stem)discard;
         float tufts=sin(9.*p.x+sin(11.*p.y))+sin(a*5.+19.*length(p));
         gl_FragColor=vec4(crown?leaf*(1.-p.y*.88-p.x*.41+.094*tufts):vec3(.087,.043,.028),1.);
@@ -8334,6 +8361,7 @@ function kl(x,z){
     // Distance from the zero contour in world metres. Keep estuaries, villages
     // and the authored resort separate from the exposed coastline.
     const strand=new Float32Array(Se*Hs),surf=[];
+    let intertidal;
     function shoreline(){
       const src=cn.slice(),L=cn.length;
       strand.fill(150);
@@ -8427,6 +8455,10 @@ function kl(x,z){
         const detail=rocky*je((h+.2)/3)*je((n-15)/7);
         const bed=h+.23*x-.12*z+2.9*fold;
         h+=detail*(.29*sin(.89*bed+3*vein)+.12*sin(2.84*bed)+vein*1.31-1.29*cut**3);
+        // Rippled bedding through exposed rock, kept off authored paths and
+        // their approaches. This is the walker's actual bed, not a decal.
+        if(n>48&&abs(d)<27&&rocky>.38&&trail(x,z)>4.4&&(Ridge.roads.get(k)?.d??9)>4.8&&!nearCrossing(x,z,3))
+          h=TidalStrand.bed(x,z,h,d,rocky,fold);
         cn[k]=gy(y,h,strength);
         if(cn[k]>-.5&&cn[k]<78)duneWeights[k]=max(duneWeights[k],floor(255*strength));
       }
@@ -8503,7 +8535,14 @@ function kl(x,z){
         abs(x-mapX(1700))<4.7&&abs(z-mapZ(2800)+3)<9||
         abs(x-mapX(2258))<4.5&&abs(z-mapZ(2721)-4)<7
       ))return;
-      const p={x,y,z,k,s,a,h:(k===16?.57:heights[k])*s,collar:(k<5?.31:k===9?.47:.79)*s};
+      const sourceKind=k;
+      if((k<4||k===5||k===6||k===10)&&y>3.6&&y<59&&z>2110&&!sc(x,z)&&!p0(x,z))
+        k=InlandEcology.plant(k,InlandEcology.soil(x,z,y),meadow(x,z),y,a);
+      // The tree anchor, physical collar and height are those of the original
+      // placement. Preserve timber/save IDs and walkable gaps between trees.
+      const h=(k>=22?InlandEcology.height[k-22]:k===16?.57:heights[sourceKind])*s;
+      const p={x,y,z,k,s,a,h,stemY:k<5?h/heights[k]:s,
+        distantHerb:sourceKind===5||sourceKind===10,collar:(sourceKind<5?.31:sourceKind===9?.47:.79)*s};
       rows.push(p);
       const id=floor(x/22)+128*floor(z/22);
       if(!tiles.has(id))tiles.set(id,[]);
@@ -8568,6 +8607,20 @@ function kl(x,z){
         }
       }
       search=pC(rocks);
+      intertidal=TidalStrand.plan({
+        data:cn,w:Se,h:Hs,step:Ue,X:xOrigin,Z:zOrigin,height:Mn,wetland:sc,resort:p0,
+        centre:[mapX(1300),mapZ(1580)],
+        forbid(x,z,r){
+          if(trail(x,z)<2.05+r||nearCrossing(x,z,r+1.5)||Cove.route(x,z)&&Cove.trace(x,z).d<3.2+r||
+            (Ridge.roads.get(Ridge.index({x,z}))?.d??16)<3.1+r||Ridge.nearSpan(x,z)||
+            abs(x-Cove.X)<32+r&&abs(z-Cove.Z0)<34+r||distance(x,z,jaw)<29+r||
+            distance(x,z,light)<16+r||sc(x,z)&&fenSample(fenGrid.road,x,z)>.06||
+            SouthCoast.reserved(x,z,r)||p0(x,z)&&abs(x-1080)<5.4+r)return true;
+          const [u,v]=Nf(x,z);
+          // Quays, boat landings and the broad entrance channel stay free.
+          return abs(u)<88+r&&v>-115-r&&v<21+r;
+        }
+      });
       for(let j=1;j<Hs-1;j++)for(let i=1;i<Se-1;i++){
         const k=i+j*Se,x=xOrigin+i*Ue,z=zOrigin+j*Ue,y=cn[k];
         if(sc(x,z)||p0(x,z)||y<.01)continue;
@@ -8587,6 +8640,8 @@ function kl(x,z){
         if(color){
           const f=keep<31?je((31-keep)/5):campDist<21?je((21-campDist)/4):crag>.06?crag:meadow(x,z)<1?je((1-meadow(x,z))/.24):y<3?je((3-y)/1.8):green;
           for(let b=0;b<3;b++)pixels[4*k+b]=gy(pixels[4*k+b],min(255,color[b]*shade),f);
+          if(z>2110&&y>3.6&&y<59&&keep>=31&&campDist>=21&&crag<=.06&&trail(x,z)>2.7&&Amber.mask(x,z)<.04)
+            InlandEcology.grade(pixels,4*k,InlandEcology.soil(x,z,y),meadow(x,z)<1,f*je((y-3.6)/3));
         }
       }
       for(const p of trees){
@@ -8602,6 +8657,8 @@ function kl(x,z){
       return CoveArt(({bud,rod,tri,cone,pole})=>{
         if(k<5){
           woodland({tri,bud,rod},k,heights[k],lod,501*k+79);
+        }else if(k>=22){
+          InlandEcology.model(k,tri);
         }else if(k===16){
           for(let j=0;j<20;j++){
             const a=j*2.39,h=.18+.49*rnd(),r=.11+.41*rnd(),w=.021+.033*rnd();
@@ -8621,9 +8678,7 @@ function kl(x,z){
             tri(palette[j],point(i,j),point(i+1,j+1),point(i+1,j));
           }
         }else if(k===9){
-          rod(0x684636,[-1.21,.16,0],[1.21,.21,0],.37);
-          rod(0xcc995e,[1.17,.21,0],[1.24,.21,0],.28);
-          for(let j=0;j<5;j++)bud(0x668237,j*.46-.91,.46,.06,.36,.15,.25);
+          InlandEcology.model(k,tri);
         }else{
           for(let j=0;j<15;j++){
             const a=j*2.4,r=.21+rnd()*.62,h=(.21+rnd()*.71)*heights[k];
@@ -8645,7 +8700,7 @@ function kl(x,z){
             }
           }
         }
-      },k===16?"Береговой злак":["Дуб","Пихта","Берёза","Рябина","Прибрежная сосна","Шиповник","Папоротник","Базальт","Известняк","Валежник","Луговые цветы"][k]);
+      },k>=22?InlandEcology.names[k-22]:k===16?"Береговой злак":["Дуб","Пихта","Берёза","Рябина","Прибрежная сосна","Шиповник","Папоротник","Базальт","Известняк","Валежник","Луговые цветы"][k]);
     }
     // Small plants at walking height. Each 8 m patch has its own seed, including
     // colour families, so petals and clumps return to the same places after a turn.
@@ -8781,9 +8836,10 @@ function kl(x,z){
     function create(scene,horizon){
       causeway(scene);
       const floorDraw=woodlandFloor(scene);
+      const strandDraw=TidalStrand.display(be,scene,CoveArt,intertidal,(f,s)=>topFrame.sees(f,s,skyCycle.key));
       horizon.append(add=>{
         Amber.silhouettes(add);
-        for(const p of rows)if(p.k<5||p.k===5||p.k===10)add(p.x,p.y,p.z,p.h,p.k===1?2:p.k<5?1:0,p.k<5?210:57,colors[p.k]);
+        for(const p of rows)if(p.k<5||p.distantHerb)add(p.x,p.y,p.z,p.h,p.k===1?2:p.k<5?1:0,p.k<5?210:57,p.k>=22?[0x52734c,0x697d71,0x999562,0xacac83][p.k-22]:colors[p.k]);
       });
       const obj=new Ve(),fr=new En(),vp=new $t(),sphere=new rn();
       refreshTown=settlements(scene);refreshSea=ocean(scene);
@@ -8792,6 +8848,7 @@ function kl(x,z){
         for(const pool of pools)if(pool){pool.list.length=0;pool.m.visible=false}
         cam.updateMatrixWorld();fr.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
         floorDraw(p,fr);
+        strandDraw(p,fr);
         if(p.y>342)return;
         const cx=floor(p.x/22),cz=floor(p.z/22),radius=topFrame.ultra?18:forestScale.value>1?14:12
         for(let i=cx-radius;i<=cx+radius;i++)for(let j=cz-radius;j<=cz+radius;j++){
@@ -8828,9 +8885,9 @@ function kl(x,z){
           }
           const m=pool.m;m.count=0;m.visible=true;
           for(const row of list){
-            obj.rotation.y=row.a;obj.position.set(row.x,row.y,row.z);obj.scale.setScalar(row.s);obj.updateMatrix();
+            obj.rotation.y=row.a;obj.position.set(row.x,row.y,row.z);obj.scale.set(row.s,row.stemY,row.s);obj.updateMatrix();
             if(row.k<5&&timber.observe(m,obj.matrix,row.collar))continue;
-            if(row.k===5||row.k===6||row.k===10||row.k===16)Brush.bend(obj.matrix,.67*row.s,row.k===5?.92:.31);
+            if(row.k===5||row.k===6||row.k===10||row.k===16||row.k>=22)Brush.bend(obj.matrix,.67*row.s,row.k===5?.92:.31);
             m.setMatrixAt(m.count++,obj.matrix);
           }
           m.instanceMatrix.needsUpdate=true;
@@ -9396,13 +9453,14 @@ function kl(x,z){
         const dx=p.x-t.x,dz=p.z-t.z,d=hypot(dx,dz),r=t.collar+.24;
         if(d<r&&p.y<t.y+t.h-.27){p.x+=d?dx*(r-d)/d:r;p.z+=d?dz*(r-d)/d:0}
       });
+      intertidal.contact(p);
       for(const b of walls){
         if(p.y>b.top||abs(p.x-b.x)>b.w+.32||abs(p.z-b.z)>b.d+.32)continue;
         const dx=p.x-b.x,dz=p.z-b.z,a=b.w+.28-abs(dx),c=b.d+.28-abs(dz);
         if(min(a,c)>0){if(a<c)p.x+=dx<0?-a:a;else p.z+=dz<0?-c:c}
       }
     }
-    return {shape,populate,create,contact,title,wave,room,trees,rooms,sites,ways,trail,gradePath,board,planks,search:(...a)=>search(...a)};
+    return {shape,populate,create,contact,title,wave,room,trees,rooms,sites,ways,trail,gradePath,board,planks,search:(...a)=>search(...a),intertidalStats:()=>intertidal.stats};
   })();
   // Sky visibility, direct sun and projected foliage at the survey resolution.
   // Bake once, including distant trees outside the live shadow map.
@@ -9475,7 +9533,7 @@ function kl(x,z){
      y=gy(y,sample.local,sample.blend);
      surface[4*k]=255*sample.trail;
      surface[4*k+1]=swamp===Vr[1]?255:0;
-     surface[4*k+2]=255*sample.hummock;
+     surface[4*k+2]=255*gy(sample.hummock,sample.habitat,.84);
    }
    y=Y2(x,z,y);
    if(z>2410)y=SouthCoast.inland(x,z,z2(x,z,y));
@@ -9511,10 +9569,13 @@ function kl(x,z){
    if(!id)continue;
    const at=4*idx,blend=fenGrid.blend[idx];
    const soil=Fg({waterY:Vr[id-1].waterY,trail:surface[at]/255,blend,sediment:.5},cn[idx]);
-   const palette=soil.waterDepth>.015?[33,91,112]:soil.onTrail?[204,161,96]:
-     soil.mudKind==='deep'?[110,57,45]:soil.mudKind==='silt'?[162,123,83]:
-     id===2?[133,155,53]:[54,126,69];
-   for(let c=0;c<3;c++)pixels[at+c]=gy(pixels[at+c],palette[c],blend);
+   const raised=fenGrid.habitat[idx]/255;
+   const wet=soil.waterDepth>.015,deepMud=soil.mudKind==='deep',silt=soil.mudKind==='silt',peat=id===2;
+   const palette=soil.onTrail?[191,154,103]:wet?(peat?[42,61,65]:[49,87,91]):
+     deepMud?[95,65,57]:silt?[137,110,85]:peat?[93,117,77]:[68,112,87];
+   const upper=soil.onTrail?palette:wet?(peat?[85,93,76]:[102,122,105]):
+     deepMud?[126,88,64]:silt?[168,144,107]:peat?[158,154,100]:[119,142,87];
+   for(let c=0;c<3;c++)pixels[at+c]=gy(pixels[at+c],gy(palette[c],upper[c],raised),blend);
    pixels[at+3]=255*(1-blend);
  }
  const lightMap=reliefLight(pixels,surface,forest);
@@ -9583,14 +9644,29 @@ landPos=position;coastNormal=normal;`,
     float turf=smoothstep(.224,.266,height);
     float mud=smoothstep(.036,.073,height)*(1.-turf);
     if(fen>.01){
-      float patchwork=grain(bank*.21)+.36*tufts+.2*soil.b;
-      vec3 moss=mix(vec3(.026,.151,.068),vec3(.205,.365,.058),smoothstep(-.54,.72,patchwork+.49*soil.g));
-      vec3 clay=mix(vec3(.09,.032,.029),vec3(.229,.069,.032),.58+.52*tufts);
-      float shine=smoothstep(.32,.44,grain(vec2(bank.x*3.,bank.y*7.)+tufts));
-      clay+=shine*vec3(.141,.092,.084);
-      vec3 margin=mix(vec3(.12,.078,.048),vec3(.49,.262,.111),smoothstep(-.02,.054,height));
-      vec3 ground=mix(mix(margin,clay,mud),moss,turf);
-      ground=mix(ground,vec3(.62,.346,.138),path);
+      // Salt-weathered levees and sphagnum rafts read differently from both
+      // walking height and the atlas. Broad colour follows the baked relief;
+      // fine grains and leaf fragments fade before they can crawl on pixels.
+      float raised=smoothstep(.24,.79,soil.b+.18*tufts);
+      float patchwork=grain(bank*.14)+.34*tufts;
+      float salt=smoothstep(-.18,.37,patchwork+.22*raised);
+      vec3 levee=mix(vec3(.043,.112,.076),vec3(.183,.238,.116),salt);
+      vec3 heath=mix(vec3(.080,.123,.078),vec3(.288,.253,.118),raised*.62+salt*.38);
+      vec3 moss=mix(levee,heath,soil.g);
+      vec3 clay=mix(vec3(.082,.055,.049),vec3(.246,.161,.095),.28+.5*raised+.21*patchwork);
+      vec2 slant=vec2(dot(bank,vec2(.78,.62)),dot(bank,vec2(-.62,.78)));
+      float printScale=1.-smoothstep(.064,.30,px);
+      float comb=.5+.5*sin(slant.y*9.4+3.1*grain(slant*.19)+tufts+1.3*sin(slant.x*.34));
+      float scribe=smoothstep(.81,.98,comb)*printScale;
+      float inundated=(1.-smoothstep(.016,.195,height))*(1.-path);
+      vec3 margin=mix(vec3(.071,.083,.074),vec3(.278,.225,.151),smoothstep(-.27,.1,height+.06*patchwork));
+      margin*=1.+scribe*(.13+.22*raised);
+      float lip=1.-smoothstep(.033,.20,abs(height-.081+.067*patchwork));
+      float exposed=smoothstep(.107,.347,height+(.073*patchwork+.077*(raised-.5)));
+      vec3 ground=mix(mix(margin,clay,mud),moss,exposed);
+      ground*=1.-.24*lip*(1.-path);
+      ground+=vec3(.040,.052,.045)*inundated*scribe;
+      ground=mix(ground,vec3(.50,.308,.135),path);
       ground*=1.+textureGain+.19*tufts;
       diffuseColor.rgb=mix(diffuseColor.rgb,ground,fen);
     }
@@ -21157,7 +21233,9 @@ void main(){
       cap(tip,.14*k,.08*k,kind==='ghost-caps'?0x77ffd4:0xff9a43);
     }
     const root=[0,-.08,0], willow=kind==='veil-willow', snag=kind==='lightning-snag';
-    if(willow||snag||kind==='tidal-arch'){
+    if(WetlandArt.build(kind,lod,{tri,cane,blade,cap,polar})){
+      // Registered wetland forms share these geometry buffers and materials.
+    }else if(willow||snag||kind==='tidal-arch'){
       const bark=willow?0x534450:snag?0x715351:0x693932;
       const trunk=willow?[[0,0,0],[.26,1.2,.08],[-.35,2.4,.12],[.1,3.8,.34],[.54,5.3,.12]]:
         snag?[[0,0,0],[-.12,1,0],[.4,2.3,.2],[.08,3.6,.6],[.51,5.1,.95]]:
@@ -21246,7 +21324,7 @@ void main(){
     MV = (i) => Q0(0, G0(1, i)),
     oC = (i) => ((i = MV(i)), i * i * (3 - 2 * i)),
     aC = (i) => () => (i = (Math.imul(i, 1664525) + 1013904223) >>> 0) / 4294967296,
-    ou = [hV,dV,mV,gV,yV,...["tidal-arch","veil-willow","lightning-snag"].map(id=>({spec:{id}}))],
+    ou = [hV,dV,mV,gV,yV,...["tidal-arch","veil-willow","lightning-snag",...WetlandArt.trees].map(id=>({spec:{id}}))],
     cC = [3.87, 3.21, 4.14, 2.52, 2.59,2.95,3.2,1.66],
     lC = [0.75, 0.65, 0.79, 0.6, 0.83,.77,.56,.45],
     uC = [6.63, 3.85, 5.62, 6.52, 8.5,6.1,6.8,5.6],
@@ -21337,6 +21415,7 @@ void main(){
             y: y.bed - 0.04,
             z: x,
             kind: U,
+            form: WetlandArt.tree(U,m,V,x,q,y),
             scale: L,
             rotation: q,
             radius: k,
@@ -21373,6 +21452,7 @@ void main(){
               y: y === "water-lily" ? q.waterY + 0.018 : q.bed - 0.005,
               z: x,
               kind: y,
+              art: WetlandArt.cover(y,m,V,x,b,q),
               rotation: b,
               scale: I,
               zone: p.id,
@@ -21577,8 +21657,14 @@ void main(){
       D = Array.from({ length: ou.length }, () => []),
       V = !1,
       x = new Set(),
-      E = ou.map((st, K) => o.trees.filter((P) => P.kind === K).length),
+      E = new Uint32Array(ou.length),
+      coverCapacity = new Map(),
       b = { near: 0, middle: 0, far: 0, plants: 0, berries: 0, waiting: 0 };
+    for(const row of o.trees)E[row.form]++;
+    for(const row of o.plants){
+      const kind=row.art??row.kind;
+      coverCapacity.set(kind,(coverCapacity.get(kind)||0)+1);
+    }
     function B(st) {
       let K = st.tone ?? 1;
       d.setRGB(K, K, K);
@@ -21638,7 +21724,7 @@ void main(){
     function U(st) {
       if (T.has(st)) return T.get(st);
       let K = sC.includes(st)?O0(be,st):bogGeometry(st),
-        [P] = y([[K, S]], o.plants.filter((tt) => tt.kind === st).length, "Swamp plant " + st);
+        [P] = y([[K, S]], coverCapacity.get(st)??0, "Swamp plant " + st);
       if(st==="ghost-caps"){
         P.material=S.clone();
         P.material.emissive.setHex(0x0b4431);
@@ -21676,17 +21762,17 @@ void main(){
       P && (P.berry.visible = K);
     }
     function z(st, K, P, tt) {
-      let Y = D[st.kind][K];
+      let Y = D[st.form][K];
       if (!Y) {
-        let ot = p[st.kind][0].model.clone(!0),
-          At = p[st.kind][0].model.animations[0],
+        let ot = p[st.form][0].model.clone(!0),
+          At = p[st.form][0].model.animations[0],
           Tt = At ? new Al(ot) : null;
         (Tt && Tt.clipAction(At).play(),
           ot.traverse((Ct) => {
             (Ct.layers.set(s), Ct.isMesh && ((Ct.castShadow = !0), (Ct.receiveShadow = !0)));
           }),
           c.add(ot),
-          (Y = D[st.kind][K] = { model: ot, mixer: Tt, clip: At }));
+          (Y = D[st.form][K] = { model: ot, mixer: Tt, clip: At }));
       }
       let { model: it, mixer: rt, clip: at } = Y;
       ((it.visible = !0),
@@ -21756,10 +21842,10 @@ void main(){
           jt = pt ? Vd(er(Bt, Vt.x, Vt.z)) : Nt,
           qt = pt ? true : jt < (st.ultra?72:Kt === 0 ? 32 : 26),
           Lt = pt || (tt||st.ultra) && qt ? 0 : Nt < (st.ultra?195:Kt <= 1 ? 91 : 76) ? 1 : 2;
-        if(pt)I(Bt.kind,0);
-        else (N ? I(Bt.kind, 2) : R(Bt.kind, 2),
-          Nt < (st.ultra?195:81) && R(Bt.kind, 1),
-          (st.ultra?jt<72:tt&&jt<42) && R(Bt.kind, 0));
+        if(pt)I(Bt.form,0);
+        else (N ? I(Bt.form, 2) : R(Bt.form, 2),
+          Nt < (st.ultra?195:81) && R(Bt.form, 1),
+          (st.ultra?jt<72:tt&&jt<42) && R(Bt.form, 0));
         Et.d = jt;
         Et.tier = Lt;
         Q.push(Et);
@@ -21767,14 +21853,14 @@ void main(){
       (N && Q.length && x.add(Y), Q.sort((Et, Bt) => Et.d - Bt.d));
       let xt = 0;
       for (let { a: Et, d: Bt, tier: Ot } of Q) {
-        if(timber.wetland(Et,p[Et.kind][0]?.model??p[Et.kind][Ot]?.pools?.[0]))continue;
+        if(timber.wetland(Et,p[Et.form][0]?.model??p[Et.form][Ot]?.pools?.[0]))continue;
         let Ut = Ot;
-        if (Ut === 0 && p[Et.kind][0] && (pt||b.near < (st.ultra?44:Ct ? 4 : 6))) {
-          (z(Et, dt[Et.kind]++, P, at), b.near++, (et[Et.id] = 0));
+        if (Ut === 0 && p[Et.form][0] && (pt||b.near < (st.ultra?44:Ct ? 4 : 6))) {
+          (z(Et, dt[Et.form]++, P, at), b.near++, (et[Et.id] = 0));
           continue;
         }
-        (Ut === 0 && (Ut = 1), Ut === 1 && (!p[Et.kind][1] || xt >= (st.ultra?225:Ct ? 19 : 31)) && (Ut = 2));
-        let Nt = p[Et.kind][Ut]?.pools;
+        (Ut === 0 && (Ut = 1), Ut === 1 && (!p[Et.form][1] || xt >= (st.ultra?225:Ct ? 19 : 31)) && (Ut = 2));
+        let Nt = p[Et.form][Ut]?.pools;
         if (Nt) {
           for (let Kt of Nt) (q(Kt, Kt.count++, Et), (Kt.visible = !0));
           (Ut === 1 ? (xt++, b.middle++) : b.far++, (et[Et.id] = Ut));
@@ -21783,7 +21869,7 @@ void main(){
       let bt = pt?topFrame.radius+5:st.ultra?79:tt ? 25 : 24;
       for(const Et of localPlants(Vt.x,Vt.z,bt)){
         if ((!st.ultra&&!pt&&Et.kind==="mire-grass"&&er(Et,Vt.x,Vt.z)>18**2) || (danger && er(Et,danger.x,danger.z)<.88) || !H(Et) || er(Et,Vt.x,Vt.z) > bt**2 || (!pt && Math.abs(At.y - Et.y) > bt * 0.83) || !W(Et, st, 1.1)&&!Brush.near(Et.x,Et.z)) continue;
-        let Bt = U(Et.kind);
+        let Bt = U(Et.art??Et.kind);
         (q(Bt, Bt.count++, Et,true), (Bt.visible = !0), b.plants++);
       }
       if (tt) {
@@ -21811,9 +21897,9 @@ void main(){
   var yC = new Ht(),
     nv = {
       mangrove:{fog:0x42777c,sky:0x50777b,hemi:0x99d5df,ground:0x886363,sun:0xffc688,
-       ambient:1.58,key:1.98,density:.030,shallow:0x38afa9,deep:0x104862,glint:0xc2ffe5,reflection:0x112f39},
+       ambient:1.58,key:1.98,density:.030,shallow:0x679e8e,deep:0x244d57,glint:0xc6e6d3,reflection:0x1d3437},
       marsh:{fog:0x66587c,sky:0x715d85,hemi:0xa8bef7,ground:0x82556a,sun:0xffb873,
-       ambient:1.49,key:1.79,density:.034,shallow:0x579eae,deep:0x202e58,glint:0xbceaf4,reflection:0x281e37},
+       ambient:1.49,key:1.79,density:.034,shallow:0x8e967c,deep:0x353c44,glint:0xd3dccb,reflection:0x322c34},
     },
     bV = (i) => [i.x - i.rx, i.z - i.rz, i.x + i.rx, i.z + i.rz],
     iv = Gf;
@@ -21834,11 +21920,12 @@ void main(){
       f[V]=sc(x,z)?i.waterY-Mn(x,z)-n:-1;
     }
     let p = [],
-      g = [],
+      g = [], facies=[],
       m = [],
       v = new Map();
     function M(V, x, E) {
       let b = g.length;
+      facies.push(Math.round(fenSample(fenGrid.habitat,V,x)));
       return (p.push(V, i.waterY, x), g.push(so(2.4, ro(0, E))), b);
     }
     function S(V) {
@@ -21895,6 +21982,7 @@ void main(){
     return (
       D.setAttribute("position", new Wt(p, 3)),
       D.setAttribute("swampDepth", new Wt(g, 1)),
+      D.setAttribute("wetlandFacies",new de(new Uint8Array(facies),1,true)),
       D.setIndex(m),
       D.computeBoundingBox(),
       D.computeBoundingSphere(),
@@ -21925,12 +22013,12 @@ void main(){
     return n;
   }
   var wC = `
- attribute float swampDepth;
+ attribute float swampDepth,wetlandFacies;
  varying vec3 swampP;
- varying float swampD;
+ varying float swampD,swampLandform;
  #include <fog_pars_vertex>
  void main(){
-  swampP=(modelMatrix*vec4(position,1.)).xyz;swampD=swampDepth;
+  swampP=(modelMatrix*vec4(position,1.)).xyz;swampD=swampDepth;swampLandform=wetlandFacies;
   vec4 mvPosition=viewMatrix*vec4(swampP,1.);
   gl_Position=projectionMatrix*mvPosition;
   #include <fog_vertex>
@@ -21938,12 +22026,12 @@ void main(){
 `,
     bC = `
  ${skyCycle.uniforms}${rainWater}
- uniform float swampClock,swampWakesLive,swampMirrorReady;
+ uniform float swampClock,swampWakesLive,swampMirrorReady,peatBasin;
  uniform vec4 swampBounds,swampWakes[8];
  uniform vec3 swampShallow,swampDeep,swampGlint,swampReflection;
  uniform sampler2D swampMirror;
  varying vec3 swampP;
- varying float swampD;
+ varying float swampD,swampLandform;
  #include <fog_pars_fragment>
  void main(){
   vec2 p=swampP.xz;
@@ -21961,6 +22049,12 @@ void main(){
   float ink=smoothstep(.38,.84,crease)*(.24+.76*grazing);
   float silt=smoothstep(.04,1.05,swampD);
   vec3 c=mix(swampShallow,swampDeep,silt);
+  float bar=smoothstep(.26,.82,swampLandform);
+  float shoal=(1.-smoothstep(.10,.74,swampD))*(1.-.44*grazing);
+  vec3 deposit=mix(vec3(.244,.209,.132),vec3(.195,.126,.069),peatBasin);
+  c=mix(c,deposit,shoal*(.16+.42*bar));
+  float seep=smoothstep(.11,.77,swampD)*(1.-bar);
+  c*=mix(vec3(1.),mix(vec3(.86,.95,.94),vec3(.94,.80,.68),peatBasin),seep*.68);
   float caustic=sin(p.x*4.+fold*2.+swampClock*.6)*sin(p.y*6.+flow*1.6);
   float rims=(1.-smoothstep(.02,.17,swampD))*(.5+.5*caustic);
   vec2 seed=floor(p*4.+.16*vec2(flow,fold));
@@ -21968,8 +22062,8 @@ void main(){
   bits+=dot(bits,bits.yzx+33.33);
   float pick=fract((bits.x+bits.y)*bits.z);
   vec2 leaf=fract(p*4.+.16*vec2(flow,fold))-.5;
-  float flotsam=step(.73,pick)*(1.-smoothstep(.032,.15,length(leaf*vec2(1.,1.62))));
-  c+=fine*(.08*rims+.035*caustic*crease+vec3(.12,.19,.04)*flotsam*(1.-silt));
+  float flotsam=step(mix(.96,.72,bar*shoal),pick)*(1.-smoothstep(.032,.17,length(leaf*vec2(1.,1.62))));
+  c+=fine*(.054*rims+.027*caustic*crease+mix(vec3(.115,.13,.048),vec3(.163,.111,.055),peatBasin)*flotsam*(1.-silt));
   c=mix(c,swampGlint, (.07+.12*grazing)*ink*fine);
   if(swampMirrorReady>.5){
    vec2 drift=-eye.xz*(2.1+grazing*5.3)+vec2(flow,fold)*(.32+.26*grazing);
@@ -21999,7 +22093,7 @@ void main(){
   c+=vec3(1.,.82,.54)*skyLight*fine*.64;
   float lip=1.-smoothstep(.015,.083,abs(swampD-.064-.021*flow));
   float streak=smoothstep(.875,.99,cos(p.y*14.+4.*flow+fold*4.+swampClock*1.4+sin(p.x*1.3)))*smoothstep(.18,.86,crease)*smoothstep(-.2,.6,sin(p.x*4.+fold*2.));
-  c=mix(c,swampGlint,fine*(lip*.62+streak*.32));
+  c=mix(c,swampGlint,fine*(lip*(.16+.19*bar)+streak*.24));
   gl_FragColor=vec4(lagoonLight(c),wet*(.84+.10*silt+.05*grazing));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -22020,6 +22114,7 @@ void main(){
             ee.fog,
             {
               swampClock: { value: 0 },
+              peatBasin: { value: +(i.id==="marsh") },
               swampWakesLive: { value: 0 },
               swampMirrorReady: { value: 0 },
               swampMirror: { value: null },
@@ -25335,8 +25430,11 @@ diffuseColor.a*=wetlandAlpha;`,
       if(!farReady){
         I();
         distancePlants.append(add=>{
-          for(const p of V.trees)add(p.x,p.y,p.z,p.height,1,164,0x245d42);
-          for(const p of V.plants)add(p.x,p.y,p.z,p.scale||.64,0,24,0x56843a);
+          for(const p of V.trees)add(p.x,p.y,p.z,p.height,WetlandArt.horizonShapes[p.form],164,WetlandArt.horizons[p.form]);
+          for(const p of V.plants){
+            const form=p.art??p.kind;
+            add(p.x,p.y,p.z,(p.scale||.64)*(WetlandArt.coverHeight[form]??.7),0,24,WetlandArt.covers[form]??0x56843a);
+          }
           v.distant(add);
         });
         farReady=true;
