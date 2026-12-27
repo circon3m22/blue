@@ -514,7 +514,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
         <svg viewBox="0 0 200 16" preserveAspectRatio="none">
           <path fill="currentColor" d="M0 8Q25 -6 50 8T100 8T150 8T200 8V16H0Z"/>
         </svg>
-        <svg class="buddy" viewBox="-81 -76 162 122" aria-hidden="true"><use href="#frog-face"/><use class="gaze" href="#frog-eyes"/></svg>
       </span></div>
     <div class="d-info">
       <span class="chip" id="dGenre" style="--k:0"></span>
@@ -581,7 +580,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
         <strong id="setting-wallpaper">Фоны игр</strong><i class="settings-toggle" aria-hidden="true"></i>
       </button>
       <button class="settings-switch" type="button" role="switch" data-k="glow" aria-checked="true" aria-labelledby="setting-glow">
-        <strong id="setting-glow">Лягушки BLUE</strong><i class="settings-toggle" aria-hidden="true"></i>
+        <strong id="setting-glow">Заставка с лягушками</strong><i class="settings-toggle" aria-hidden="true"></i>
       </button>
     </section>
     <section class="settings-group" aria-labelledby="settings-audio">
@@ -641,6 +640,17 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   </div>
 </aside>
 
+
+<div id="blue-intro" hidden aria-hidden="true">
+  <div class="jumpers">
+    <svg viewBox="-120 -80 240 180" style="--slot:-2;color:#ff379a"><use href="#frog-leap"/><use href="#frog-eyes"/></svg>
+    <svg viewBox="-120 -80 240 180" style="--slot:-1;color:#00c889"><use href="#frog-sit"/><use href="#frog-eyes"/></svg>
+    <svg viewBox="-120 -80 240 180" style="--slot:0;color:#168aff"><use href="#frog-sit"/><use href="#frog-eyes"/></svg>
+    <svg viewBox="-120 -80 240 180" style="--slot:1;color:#915bff"><use href="#frog-sit"/><use href="#frog-eyes"/></svg>
+    <svg viewBox="-120 -80 240 180" style="--slot:2;color:#ff9600"><use href="#frog-leap"/><use href="#frog-eyes"/></svg>
+  </div>
+  <span>BLUE</span>
+</div>
 
 <dialog id="blue-welcome" closedby="none" aria-labelledby="welcome-title">
   <div class="welcome-shell" data-phase="loading">
@@ -752,7 +762,6 @@ function retryMissingCoverArt(){
 stage.innerHTML=G.map((g,k)=>{
   const image=g.art?`<img class="cover-art" alt="" decoding="async">`:'';
   return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}">
-    <svg class="buddy" viewBox="-81 -76 162 122" aria-hidden="true"><use href="#frog-face"/><use class="gaze" href="#frog-eyes"/></svg>
     <span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
 }).join('');
 dots.innerHTML=G.map(g=>`<button aria-label="${g.n}"></button>`).join('');
@@ -1373,6 +1382,10 @@ q('#shelfAction').onclick=e=>openDetail({transferFocus:e.detail===0});
 dots.onclick=e=>{const k=[...dots.children].indexOf(e.target);if(k>-1)go(k)};
 addEventListener('keydown',e=>{
   if(root.classList.contains('blue-gated'))return;
+  if(!intro.hidden){
+    dismissIntro();
+    if(e.key==='Enter'||e.key===' '||e.key==='Escape'){e.preventDefault();return}
+  }
   const dr=root.classList.contains('drawer-open'),de=root.classList.contains('detail-open');
   if(e.key==='Escape'){back();return}
   if(dr&&['ArrowUp','ArrowDown'].includes(e.key)&&e.target.type!=='range'){
@@ -1452,6 +1465,12 @@ function poll(){
         else if(dir&&!rep)moveWelcome(dir);
       }
       held[0]=b(0);held[1]=b(1);rep=dir?now+380:0;
+      requestAnimationFrame(poll);
+      return;
+    }
+    if(!intro.hidden){
+      if((b(0)&&!held[0])||(b(1)&&!held[1])||dir)dismissIntro();
+      held[0]=b(0);held[1]=b(1);
       requestAnimationFrame(poll);
       return;
     }
@@ -1566,7 +1585,22 @@ function markWelcome(id){welcomeSeen.add(id);try{localStorage.setItem(welcomeKey
 function moveWelcomeFields(intoGate){
   welcomeFields.forEach((node,index)=>{if(intoGate)welcomeAuth.append(node);else welcomeOrigins[index].after(node)});
 }
+const intro=q('#blue-intro');
+let greetedUser=null;
+function dismissIntro(){intro.hidden=true}
+intro.onclick=dismissIntro;
+intro.onanimationend=intro.onanimationcancel=event=>{
+  if(event.target===intro)dismissIntro();
+};
+function greetPlayer(){
+  if(!user||greetedUser===user.id)return;
+  greetedUser=user.id;
+  const gameReturn=returnedGame||requestedGame>=0||document.referrer.startsWith(new URL('games/',location.href).href);
+  if(!calm&&S.glow&&!gameReturn)intro.hidden=false;
+}
 function openWelcomeGate(){
+  dismissIntro();
+  if(!user)greetedUser=null;
   root.classList.add('blue-gated');
   if(!welcomeDialog.open)welcomeDialog.showModal();
 }
@@ -1575,6 +1609,7 @@ function hideWelcomeGate(){
   moveWelcomeFields(false);
   if(welcomeDialog.open)welcomeDialog.close();
   root.classList.remove('blue-gated');
+  greetPlayer();
   if(root.classList.contains('drawer-open'))closeDrawer();
   const restoreFocus=()=>{
     if(root.classList.contains('blue-gated')||root.classList.contains('drawer-open'))return;
