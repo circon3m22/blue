@@ -68,3 +68,64 @@ test('Reduced motion removes lightning even at peak storm intensity',()=>{
     assert.equal(sky.rain.z===0,reduced)
   }
 })
+
+test('overhead view covers all corners across rotation, zoom and aspect ratios',()=>{
+  const view=runInNewContext(source+'\nislandView')(T)
+  const ray=new T.Raycaster()
+  for(const aspect of [390/844,16/9,844/390,21/9,32/9]){
+    for(const zoom of [1,2]){
+      const w=12.5*aspect
+      const camera=new T.OrthographicCamera(-w,w,12.5,-12.5,.1,180)
+      camera.zoom=zoom
+      camera.updateProjectionMatrix()
+      camera.position.set(13,25,17)
+      camera.lookAt(0,0,0)
+      camera.updateMatrixWorld()
+      view.update(camera)
+      for(const x of [-1,1])for(const y of [-1,1])for(const h of [-10,0,10]){
+        ray.setFromCamera({x,y},camera)
+        const corner=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-h),new T.Vector3())
+        assert.ok(Math.hypot(corner.x,corner.z)<=view.radius)
+      }
+    }
+  }
+  view.update(new T.PerspectiveCamera())
+  assert.equal(view.active,false)
+  assert.equal(view.radius,0)
+})
+
+test('retain offscreen trees casting shadows into the overhead frame',()=>{
+  const view=runInNewContext(source+'\nislandView')(T)
+  const camera=new T.OrthographicCamera(-24,24,12,-12,.1,150)
+  camera.position.set(0,32,32)
+  camera.lookAt(0,0,0)
+  view.update(camera)
+  const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  const tree=new T.Sphere(new T.Vector3(29,4,0),4)
+  assert.equal(frustum.intersectsSphere(tree),false)
+  assert.equal(view.sees(frustum,tree,new T.Vector3(1,1,0)),true)
+  assert.equal(view.sees(frustum,tree,new T.Vector3(-1,1,0)),false)
+})
+
+test('rain and motes scale with visible area and turn off indoors',()=>{
+  const view=runInNewContext(source+'\nislandView')(T)
+  const scene=new T.Scene(),p=new T.Vector3(1000,1,2200)
+  const update=runInNewContext(source+'\nmakeBreeze')(T,scene,{value:0},{shared:{},region:new T.Vector4(),rain:new T.Vector4(1,0,0,0)},view)
+  function counts(width){
+    const camera=new T.OrthographicCamera(-width,width,12,-12,.1,150)
+    camera.position.set(0,32,32)
+    camera.lookAt(0,0,0)
+    view.update(camera)
+    update(p,true)
+    return scene.children.map(mesh=>{
+      assert.ok(mesh.visible)
+      assert.ok(mesh.geometry.drawRange.count<=mesh.geometry.attributes.position.count)
+      return mesh.geometry.drawRange.count
+    })
+  }
+  const portrait=counts(6),wide=counts(28)
+  assert.equal(wide.length,2)
+  assert.ok(wide.every((count,i)=>count>portrait[i]))
+  update(p,false)
+  assert.ok(scene.children.every(mesh=>!mesh.visible))
+})

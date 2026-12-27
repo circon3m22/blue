@@ -1,3 +1,49 @@
+// Shared world-space footprint of the playable overhead camera.
+function islandView(T){
+ const ray=new T.Vector3(),sweep=new T.Vector3()
+ return {
+   active:false,radius:0,area:0,
+   update(camera){
+     this.camera=camera
+     this.active=!!camera?.isOrthographicCamera
+     this.radius=this.area=0
+     if(!this.active)return
+     const m=camera.projectionMatrix.elements
+     const halfWidth=1/m[0],halfHeight=1/m[5]
+     const down=Math.max(.35,-camera.getWorldDirection(ray).y)
+     // Include slopes, crowns and camera tracking lag at the far edge.
+     this.radius=Math.ceil(Math.hypot(halfWidth,(halfHeight+10*Math.hypot(ray.x,ray.z))/down)+3)
+     this.area=4*halfWidth*halfHeight/down
+   },
+   // Test a sphere swept along the direction of the cast shadow. Objects
+   // just outside the image can still shade a visible receiver at sunset.
+   sees(fr,sphere,key){
+     if(fr.intersectsSphere(sphere))return true
+     if(!this.active)return false
+     sweep.copy(key).multiplyScalar(-(2*sphere.radius+2)/Math.max(.3,key.y))
+     for(const plane of fr.planes)
+       if(plane.distanceToPoint(sphere.center)+Math.max(0,plane.normal.dot(sweep)) < -sphere.radius)return false
+     return true
+   }
+ }
+}
+
+// Wrap a horizontal sheet at the particle's actual elevation, beyond the
+// four projected edges. The camera moves through a stationary world field.
+const overheadParticle=`
+ vec3 wrapSheet(vec3 seed,vec2 drift,float y){
+   vec3 right=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x);
+   vec3 back=vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z);
+   vec3 middle=cameraPosition+back*((y-cameraPosition.y)/back.y);
+   vec2 across=right.xz,along=vec2(-across.y,across.x);
+   mat2 axes=mat2(across,along);
+   vec2 span=vec2(2./projectionMatrix[0][0],2./(projectionMatrix[1][1]*back.y))+vec2(2.);
+   vec2 offset=fract(seed.xz*.1379)*span+drift*axes-middle.xz*axes;
+   vec2 world=middle.xz+axes*(mod(offset,span)-.5*span);
+   return vec3(world.x,y,world.y);
+ }
+`
+
 // Event lights never change Three's light count. The same three slots feed the
 // same shader on the beach, inland and at the summit, including when muted.
 function islandLight(T,clock){
@@ -55,7 +101,7 @@ function islandLight(T,clock){
 
 // Both the pollen and the night insects drift in world space. No per-frame
 // buffer uploads and no change to the physical foliage or the combat layers.
-function makeBreeze(T,scene,clock,sky){
+function makeBreeze(T,scene,clock,sky,view){
  const center={value:new T.Vector3()},data={...sky.shared,center,t:clock}
  let seed=21771
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -69,7 +115,7 @@ function makeBreeze(T,scene,clock,sky){
    geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
    geo.setAttribute('tail',new T.Float32BufferAttribute(end,1))
    const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:data,
-    vertexShader:sky.uniforms+tradeWind+`
+    vertexShader:sky.uniforms+tradeWind+overheadParticle+`
      attribute float tail;uniform vec3 center;uniform float t;varying vec4 tint;
     `+vertexShader,
     fragmentShader:'varying vec4 tint;'+fragmentShader})
@@ -77,7 +123,7 @@ function makeBreeze(T,scene,clock,sky){
    mesh.name=name;mesh.frustumCulled=mesh.visible=false;mesh.renderOrder=5;scene.add(mesh)
    return mesh
  }
- const motes=field(148,false,`
+ const motes=field(720,false,`
  void main(){
    float flutter=.5+.5*sin(position.z+1.7*t);
    float dark=dayPhase.z,leaf=step(.73,fract(position.x))*(1.-dark);
@@ -85,8 +131,9 @@ function makeBreeze(T,scene,clock,sky){
    vec2 q=mod(position.xz-center.xz+offset+12.,24.)-12.;
    float y=mod(position.y-t*.78*leaf,4.7)+.21*flutter;
    vec3 p=center+vec3(q.x,y,q.y);
+   if(isOrthographic)p=wrapSheet(position,offset,center.y+y);
    p.x+=.39*leaf*windField(p.xz,t);
-   float f=(1.-smoothstep(6.,12.,length(q)))*smoothstep(.0,.44,y)*(1.-smoothstep(3.9,4.72,y));
+   float f=(isOrthographic?1.:1.-smoothstep(6.,12.,length(q)))*smoothstep(.0,.44,y)*(1.-smoothstep(3.9,4.72,y));
    float pulse=.14+.86*pow(flutter,3.);
    vec3 color=mix(mix(vec3(1.,.79,.325),vec3(.633,.28,.05),leaf),vec3(1.37,1.98,.39),dark);
    tint=vec4(color,f*(.2+.49*pulse+.24*leaf+.21*dark)*(1.-.85*weather.x));
@@ -99,18 +146,26 @@ function makeBreeze(T,scene,clock,sky){
    float a=mix(1.-smoothstep(.14,.46,length(q)),exp(-15.*dot(q,q)),halo);
    gl_FragColor=vec4(tint.rgb,a*tint.a);
  }`,'Светлячки, листва и пыльца')
- const rain=field(1320,true,`
+ const rain=field(5900,true,`
  void main(){
    float speed=10.4+3.1*fract(position.z);
    vec3 velocity=vec3(2.+1.35*weather.w,-speed,.91);
    vec3 q=mod(position-center+velocity*t+vec3(12.,4.,12.),vec3(24.,17.,24.))-vec3(12.,4.,12.);
    float fade=(1.-smoothstep(8.,12.,length(q.xz)))*smoothstep(-2.,.18,q.y);
+   vec3 drop=center+q;
+   if(isOrthographic){
+     drop=wrapSheet(position,velocity.xz*t,drop.y);
+     fade=smoothstep(-2.,.18,q.y)*(1.-smoothstep(11.,13.,q.y));
+   }
    float a=fade*weather.x*(.46-.31*tail);
    tint=vec4(.64,.796,.91,a);
-   gl_Position=projectionMatrix*viewMatrix*vec4(center+q+velocity*tail*.026,1.);
+   gl_Position=projectionMatrix*viewMatrix*vec4(drop+velocity*tail*.026,1.);
  }`,'void main(){gl_FragColor=tint;}','Ливень')
  return (p,open)=>{
    if(p)center.value.copy(p)
+   const area=view.area
+   motes.geometry.setDrawRange(0,view.active?Math.min(720,Math.ceil(area*.23+36)):148)
+   rain.geometry.setDrawRange(0,2*(view.active?Math.min(5900,Math.ceil(area*1.94+180)):1320))
    motes.visible=!!(p&&open&&p.y<65&&p.z>1910&&p.z<2520&&p.y>-.6&&sky.region.z<.4)
    rain.visible=!!(p&&open&&sky.rain.x>.01&&p.y<146)
  }

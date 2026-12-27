@@ -79,20 +79,22 @@ function mountainAir(T,clock){
     trail.needsUpdate=true
   }
   const powder={snowMarks:{value:trail},snowCenter:{value:patch}}
-  function flurry(scene){
-    const pos=new Float32Array(1500*3)
+  function flurry(scene,view){
+    const pos=new Float32Array(5900*3)
     for(let i=0;i<pos.length;i++)pos[i]=data[i]*.167
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.BufferAttribute(pos,3))
     const center={value:new T.Vector3()}
-    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock,center},vertexShader:`
+    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock,center},vertexShader:overheadParticle+`
       uniform float clock;uniform vec3 center;varying float alpha;
       void main(){
         float t=clock*(.73+.315*sin(position.z));
         vec3 delta=position+vec3(1.37*t+.46*sin(t*2.+position.x),-1.6*t,.37*t+.33*cos(t));
         vec3 q=mod(delta-center+vec3(13.,6.,13.),vec3(26.,15.,26.))-vec3(13.,6.,13.);
-        alpha=(1.-smoothstep(6.,13.,length(q.xz)))*smoothstep(0.,2.,9.-q.y)*smoothstep(71.,98.,center.y);
-        gl_Position=projectionMatrix*viewMatrix*vec4(center+q,1.);
+        alpha=(isOrthographic?1.:1.-smoothstep(6.,13.,length(q.xz)))*smoothstep(0.,2.,9.-q.y)*smoothstep(71.,98.,center.y);
+        vec3 flake=center+q;
+        if(isOrthographic)flake=wrapSheet(position,delta.xz-position.xz,flake.y);
+        gl_Position=projectionMatrix*viewMatrix*vec4(flake,1.);
         gl_PointSize=clamp((1.87+sin(position.x))*12./max(8.,gl_Position.w),1.,4.);
       }`,fragmentShader:`varying float alpha;
       void main(){gl_FragColor=vec4(.91,.966,1.,alpha*.9);}`})
@@ -100,7 +102,10 @@ function mountainAir(T,clock){
     flakes.name="Снег на перевале";flakes.frustumCulled=false;flakes.visible=false;scene.add(flakes)
     return p=>{
       flakes.visible=!!(p&&p.z<2100&&p.y>71&&p.y<179)
-      if(flakes.visible)center.value.copy(p)
+      if(flakes.visible){
+        center.value.copy(p)
+        geo.setDrawRange(0,view.active?Math.min(5900,Math.ceil(view.area*1.53+140)):1500)
+      }
     }
   }
   return {shader,uniforms,powder,press,flurry}

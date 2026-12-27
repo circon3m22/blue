@@ -529,8 +529,8 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./print-light.js?v=film4"></script>
-<script src="./lightscape.js?v=film4"></script>
-<script src="./alpine.js?v=film4"></script>
+<script src="./lightscape.js?v=frame1"></script>
+<script src="./alpine.js?v=frame1"></script>
 <script src="./landing.js?v=voyage3"></script>
 <link rel="stylesheet" href="./keep.css?v=1">
 <script src="./keep-plan.js?v=1"></script>
@@ -5821,7 +5821,7 @@ function kl(x,z){
     Mn = by,
     d0 = { value: 0 },
     Wf = qy({ bed: Mn });
-  const skyCycle=islandSky(be,d0);
+  const skyCycle=islandSky(be,d0),topFrame=islandView(be);
   function NT(i) {
     let t = [],
       e = rs + 1;
@@ -6481,9 +6481,9 @@ function kl(x,z){
       cam.updateMatrixWorld();frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
       search(p.x,p.z,132,o=>{
         const d=Math.hypot(o.x-p.x,o.z-p.z,o.y-p.y);
-        if(d>(o.k===4?30:o.k===3?65:132))return;
+        if(!topFrame.active&&d>(o.k===4?30:o.k===3?65:132))return;
         sphere.center.set(o.x,o.y+2*o.s,o.z);sphere.radius=5.1*o.s;
-        if(!frustum.intersectsSphere(sphere)&&!Brush.near(o.x,o.z))return;
+        if(!topFrame.sees(frustum,sphere,skyCycle.key)&&!Brush.near(o.x,o.z))return;
         let pool=pools[o.k];
         if(!pool){
           const m=make(o.k);
@@ -6813,7 +6813,7 @@ function kl(x,z){
         treeMask=1.;
         #ifdef USE_INSTANCING
           vec3 center=instanceMatrix[3].xyz;
-          if(detailTier>=0.){
+          if(detailTier>=0.&&!isOrthographic){
             float d=distance(center,forestEye)/forestScale;
             float mid=smoothstep(27.,35.,d),farTier=smoothstep(86.,108.,d);
             if(detailTier<.5)treeMask=1.-mid;
@@ -7124,10 +7124,10 @@ function kl(x,z){
         if(abs(cell.x-eye.x)>range+20||abs(cell.z-eye.z)>range+20)continue;
         for(const p of cell.rows){
           const {x,y,z,k,s,height}=p,d2=(x-eye.x)**2+(z-eye.z)**2+(y-eye.y)**2;
-          if(d2>(k>=11?32*32:k>=8?218*218:range*range))continue;
+          if(!topFrame.active&&d2>(k>=11?32*32:k>=8?218*218:range*range))continue;
           sphere.center.set(x,y+height*.4,z);sphere.radius=height*.64+2*s;
-          if(!frustum.intersectsSphere(sphere)&&!Brush.near(x,z))continue;
-          const d=Math.sqrt(d2)/forestScale.value
+          if(!topFrame.sees(frustum,sphere,skyCycle.key)&&!Brush.near(x,z))continue;
+          const d=topFrame.active?0:Math.sqrt(d2)/forestScale.value
           const first=k>=11||d<35?0:d<108||k>=8?1:2
           const last=k>=8?first:d<27?0:d<86?1:2
           for(let lod=first;lod<=last;lod++){
@@ -7569,6 +7569,7 @@ function kl(x,z){
       const points=new Ca(geo,mat);points.name="Дальний лес";scene.add(points);sets.push(points);
     }
     function draw(cam,eye,walking,height){
+      for(const set of sets)set.visible=!topFrame.active;
       uniforms.px.value=height*.5*cam.projectionMatrix.elements[5];
       uniforms.anchor.value.copy(eye);uniforms.local.value=walking?1:0;
     }
@@ -7911,9 +7912,9 @@ function kl(x,z){
         cam.updateMatrixWorld();fr.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
         search(p.x,p.z,184,r=>{
           const {x,z,y,k,s,angle}=r;
-          if(hypot(x-p.x,z-p.z)>[184,139,47,37,110,56][k])return;
+          if(!topFrame.active&&hypot(x-p.x,z-p.z)>[184,139,47,37,110,56][k])return;
           ball.center.set(x,y+s,z);ball.radius=4*s;
-          if(fr.intersectsSphere(ball)||Brush.near(x,z))draw(k,x,y,z,s,angle,0,r.cover);
+          if(topFrame.sees(fr,ball,skyCycle.key)||Brush.near(x,z))draw(k,x,y,z,s,angle,0,r.cover);
         });
         for(const r of life){
           let {x,z,k,phase}=r;
@@ -8449,8 +8450,8 @@ function kl(x,z){
             }
           }
         },["Подлесок","Лесная ромашка","Колокольчики","Орляк","Мох и грибы","Листовой опад","Ракушки"][kind]);
-        const mesh=new Le(art.geometry,kind<=3?sway:art.material,kind?kind>=3?160:560:1408);
-        mesh.frustumCulled=false;mesh.name=art.name;mesh.receiveShadow=true;
+        const mesh=new Le(art.geometry,kind<=3?sway:art.material,kind?kind>=3?448:900:2304);
+        mesh.frustumCulled=false;mesh.name=art.name;mesh.receiveShadow=true;mesh.castShadow=kind<=3;
         mesh.count=0;mesh.instanceMatrix.setUsage(Je);scene.add(mesh);return mesh;
       }
       function patch(i,j){
@@ -8487,20 +8488,20 @@ function kl(x,z){
         for(const m of batches)if(m){m.visible=false;m.count=0}
         if(p.y>72||p.z<1950||p.z>2735||p.x<710||p.x>1580){patches.clear();return}
         used.clear();
-        const cx=floor(p.x/8),cz=floor(p.z/8);
-        for(let i=cx-3;i<=cx+3;i++)for(let j=cz-3;j<=cz+3;j++){
+        const cx=floor(p.x/8),cz=floor(p.z/8),span=Math.max(3,Math.ceil(topFrame.radius/8));
+        for(let i=cx-span;i<=cx+span;i++)for(let j=cz-span;j<=cz+span;j++){
           ball.center.set(i*8+4,p.y,j*8+4);ball.radius=13;
-          if(!fr.intersectsSphere(ball)||ball.center.distanceToSquared(p)>28*28)continue;
+          if(!topFrame.sees(fr,ball,skyCycle.key)||!topFrame.active&&ball.center.distanceToSquared(p)>28*28)continue;
           const id=i*541+j;used.add(id);
           if(!patches.has(id))patches.set(id,patch(i,j));
           for(const {x,y,z,kind,a,s} of patches.get(id)){
             ball.center.set(x,y+.22,z);ball.radius=.97*s;
             const d=ball.center.distanceToSquared(p);
-            if(d>25*25||!fr.intersectsSphere(ball)&&!Brush.near(x,z))continue;
+            if(!topFrame.active&&d>25*25||!topFrame.sees(fr,ball,skyCycle.key)&&!Brush.near(x,z))continue;
             const m=batches[kind]??=plant(kind);
             if(m.count===m.instanceMatrix.count)continue;
             instance.position.set(x,y,z);instance.rotation.y=a;
-            instance.scale.setScalar(s*je((25-Math.sqrt(d))/6));instance.updateMatrix();
+            instance.scale.setScalar(topFrame.active?s:s*je((25-Math.sqrt(d))/6));instance.updateMatrix();
             if(kind<=3&&Brush.near(x,z))Brush.bend(instance.matrix,.37*s,.12);
             m.setMatrixAt(m.count++,instance.matrix);
           }
@@ -8529,13 +8530,13 @@ function kl(x,z){
           const cell=tiles.get(i+128*j);if(!cell)continue;
           sphere.center.set(i*22+11,(cell.bottom+cell.top)*.5,j*22+11)
           sphere.radius=21+(cell.top-cell.bottom)*.5
-          if(!fr.intersectsSphere(sphere)&&abs(cx-i)+abs(cz-j)>2)continue
+          if(!topFrame.sees(fr,sphere,skyCycle.key)&&abs(cx-i)+abs(cz-j)>2)continue
           for(const row of cell){
             const {x,y,z,k,s,h}=row,d=(x-p.x)**2+(z-p.z)**2+(y-p.y)**2;
-            if(d>(k<5?(210*forestScale.value)**2:k===7||k===8?241**2:57**2))continue;
+            if(!topFrame.active&&d>(k<5?(210*forestScale.value)**2:k===7||k===8?241**2:57**2))continue;
             sphere.center.set(x,y+.51*h,z);sphere.radius=.62*h+1.6*s;
-            if(!fr.intersectsSphere(sphere)&&!Brush.near(x,z))continue;
-            const dist=Math.sqrt(d)/forestScale.value
+            if(!topFrame.sees(fr,sphere,skyCycle.key)&&!Brush.near(x,z))continue;
+            const dist=topFrame.active?0:Math.sqrt(d)/forestScale.value
             const first=k>=5||dist<35?0:dist<108?1:2
             const last=k>=5?0:dist<27?0:dist<86?1:2
             for(let lod=first;lod<=last;lod++){
@@ -8598,7 +8599,7 @@ function kl(x,z){
           attribute vec3 motion,life;
           varying vec4 tint;
           void main(){
-            float d=distance(position,cameraPosition);
+            float d=isOrthographic?0.:distance(position,cameraPosition);
             if(d>185.||life.x>.5&&d>37.){gl_Position=vec4(3.,3.,3.,1.);gl_PointSize=1.;return;}
             vec3 p=position;
             float size;
@@ -9652,12 +9653,12 @@ landPos=position;coastNormal=normal;`,
         for (let { geo: g, top: m, shade: v, southern: M } of u) {
           if (!m) continue;
           let S = g.boundingBox.distanceToPoint(d);
-          v && (v.visible = S < 80);
+          v && (v.visible = S < Math.max(80,topFrame.radius+46));
           const bb=g.boundingBox;
           const gorge=bb.min.x<1173 && bb.max.x>1115 && bb.min.z<2100 && bb.max.z>1945;
           const crown=bb.max.y>78&&bb.min.z<2110;
           const port=bb.min.x<1530&&bb.max.x>1290&&bb.min.z<2330&&bb.max.z>2120;
-          let w = l[port&&S<165||gorge&&S<485||crown&&S<255?0:Math.min(crown&&S<510?1:2,fy(S,M?p:0))];
+          let w = l[topFrame.active&&S<topFrame.radius+46||port&&S<165||gorge&&S<485||crown&&S<255?0:Math.min(crown&&S<510?1:2,fy(S,M?p:0))];
           if(g.sandDetail&&S<(bb.min.z<1930?156:98))w=g.sandDetail;
           g.index !== w && g.setIndex(w);
         }
@@ -12053,8 +12054,8 @@ landPos=position;coastNormal=normal;`,
       for (let { m: F, detail: R, high, low, shrubs } of V) {
         let U = F.boundingSphere,
           L = x.distanceTo(U.center) - U.radius;
-        if (low) F.geometry = L < (shrubs?14:32) ? high : low;
-        F.visible = R === 2 ? L < 48 : !R || L < 85;
+        if (low) F.geometry = topFrame.active || L < (shrubs?14:32) ? high : low;
+        F.visible = topFrame.active ? L < topFrame.radius+70 : R === 2 ? L < 48 : !R || L < 85;
         if(shrubs&&(L<18||F.userData.bent)){
           let moving=false;
           for(let index=0;index<shrubs.length;index++){
@@ -12069,7 +12070,7 @@ landPos=position;coastNormal=normal;`,
           if(moving||F.userData.bent)F.instanceMatrix.needsUpdate=true;
           F.userData.bent=moving;
         }
-        F.castShadow = L < 36;
+        F.castShadow = L < (topFrame.active?topFrame.radius+70:36);
       }
     }
     function b(q, y = !0) {
@@ -12117,7 +12118,13 @@ landPos=position;coastNormal=normal;`,
       a = (r.right - r.left) / o.x;
     return (c) => {
       e.copy(skyCycle.key);
-      t.copy(e).multiplyScalar(44);
+      const extent=Math.max(21,topFrame.radius+5);
+      if(r.right!==extent){
+        Object.assign(r,{left:-extent,right:extent,bottom:-extent,top:extent,far:2*extent+91});
+        r.updateProjectionMatrix();
+        a=2*extent/o.x;
+      }
+      t.copy(e).multiplyScalar(extent+43);
       n.set(e.z,0,-e.x).normalize();s.crossVectors(e,n);
       let l = i.target.position.copy(c);
       for (let u of [n, s]) {
@@ -12550,7 +12557,7 @@ landPos=position;coastNormal=normal;`,
       float depth=wp.y-bed;
       if(depth<0.001||cut<.002) discard;
       vec3 V=waterView(wp),swellN=normalize(slope);
-      float nearField=1.-smoothstep(32.,67.,distance(cameraPosition,wp));
+      float nearField=isOrthographic?1.:1.-smoothstep(32.,67.,distance(cameraPosition,wp));
       vec4 ripples=facets(q+.18*swellN.xz,time);
       vec2 fine=ripples.rg;
       float churn=.0;
@@ -14972,6 +14979,10 @@ landPos=position;coastNormal=normal;`,
         return !0;
       if (!f) return !1;
       let w = M - g + 1.6;
+      if(topFrame.active){
+        const sun=skyCycle.key,scale=w/Math.max(.3,sun.y),dx=-sun.x*scale,dz=-sun.z*scale;
+        return r(p+Math.min(0,dx),g-1.6,m+Math.min(0,dz),v+Math.max(0,dx),M,S+Math.max(0,dz));
+      }
       return r(p - 0.8, g - 1.6, m - w * y5 - 0.8, v + w * q5 + 0.8, M, S + 0.8);
     }
     return { prepare: s, batch: o, model: a };
@@ -15820,7 +15831,7 @@ landPos=position;coastNormal=normal;`,
         }
         let It = ft.boundingSphere,
           _t = X.distanceTo(It.center) - It.radius,
-          zt = !vt && _t < 28;
+          zt = topFrame.active ? _t < topFrame.radius+70 : !vt && _t < 28;
         if ((vt && J && _t >= ad) || !Ut.batch(St, zt, Dt)) continue;
         let Yt = nt.groups[Number(zt)];
         for (let Zt = 0; Zt < Mt.length; Zt++) {
@@ -15913,7 +15924,7 @@ landPos=position;coastNormal=normal;`,
       ((F.value = J), R.value.copy(ct), Y.update(X, _, J, ct), m.update(_, J, ct, nt?.v, nt?.rolling, nt?.active));
       let St = m.lastImpulse;
       (y.impact.value.set(St.x, St.z, Number.isFinite(St.time) ? St.time : -1e6, St.power),
-        ut(X, yt ? Mt : null, { externalCrowns: nt?.externalCrowns, flightCamera: nt?.flightCamera }));
+        ut(X, topFrame.active?topFrame.camera:yt ? Mt : null, { externalCrowns: nt?.externalCrowns, flightCamera: nt?.flightCamera }));
       for (let { x: vt, z: It, meshes: _t, door: zt } of L) {
         let Yt = E0(X.x - vt, X.z - It, X.y) < 134;
         for (let Zt of _t) Zt.visible = Yt;
@@ -16079,7 +16090,7 @@ landPos=position;coastNormal=normal;`,
       ((et.count = H), (et.instanceMatrix.needsUpdate = !0));
     }
     (i.add(t.target),
-      t.shadow.mapSize.setScalar(e.economy?1024:matchMedia("(pointer:coarse)").matches?1536:3072),t.shadow.radius=1.86,
+      t.shadow.mapSize.setScalar(Math.min(e.capabilities.maxTextureSize,e.economy?1536:matchMedia("(pointer:coarse)").matches?2048:3072)),t.shadow.radius=1.86,
       (t.shadow.bias = -18e-5),
       (t.shadow.normalBias = 0.026),
       Object.assign(t.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 108 }),
@@ -17237,7 +17248,7 @@ landPos=position;coastNormal=normal;`,
           a.lerp(c.set(W.x,v+1.04,W.z),1-IM(-et*(keep.focus?3.5:12)))
         }else a.set(W.x,v+1.04,W.z);
         let P = (sV + 0.342 * M)*(1-indoor)+1.11*indoor;
-        return (s.position.copy(a).addScaledVector(c.set(ws(fd) * ni(P), ws(P), ni(fd) * ni(P)), 32), s.lookAt(a), s.updateMatrixWorld(), s);
+        return (s.position.copy(a).addScaledVector(c.set(ws(fd) * ni(P), ws(P), ni(fd) * ni(P)), 32), s.lookAt(a), s.updateMatrixWorld(), topFrame.update(s), s);
       }
       let st = Ci(-0.08, p) + M * Ci(0, 0.52 - p);
       a.set(W.x, v + B0(1.47, 0.85 + A * 0.1), W.z);
@@ -20487,7 +20498,7 @@ void main(){
           Tt = At ? new Al(ot) : null;
         (Tt && Tt.clipAction(At).play(),
           ot.traverse((Ct) => {
-            (Ct.layers.set(s), Ct.isMesh && ((Ct.castShadow = !1), (Ct.receiveShadow = !0)));
+            (Ct.layers.set(s), Ct.isMesh && ((Ct.castShadow = !0), (Ct.receiveShadow = !0)));
           }),
           c.add(ot),
           (Y = D[st.kind][K] = { model: ot, mixer: Tt, clip: At }));
@@ -20503,14 +20514,14 @@ void main(){
       return (
         h.center.set(st.x, st.y + (st.height ?? 0.45) * 0.49, st.z),
         (h.radius = au(st.radius ?? st.scale * 0.76, (st.height ?? 0.8) * 0.55) + P),
-        l.intersectsSphere(h)
+        topFrame.sees(l,h,skyCycle.key)
       );
     }
     let et = new Int8Array(o.trees.length);
     et.fill(2);
     let Q = [],
       j = o.trees.map((st) => ({ a: st, d: 0, tier: 2 })),
-      dt = new Uint8Array(ou.length);
+      dt = new Uint16Array(ou.length);
     function mt() {
       c.visible = !1;
       for (let st of g) m.delete(st);
@@ -20546,33 +20557,34 @@ void main(){
         Ct = rt < 550,
         H = () => true,
         N = Tt && !x.has(Y),
-        pt = tt && st.isOrthographicCamera,
-        Vt = pt ? (ot?.isVector3 ? ot : st.getWorldDirection(f).multiplyScalar(32).add(At)) : At;
+        pt = st.isOrthographicCamera,
+        Vt = pt ? (tt && ot?.isVector3 ? ot : st.getWorldDirection(f).multiplyScalar(32).add(At)) : At;
       for (let Et of j) {
         let Bt = Et.a;
         if (!H(Bt)) continue;
         let Ot = er(Bt, At.x, At.z),
           Ut = At.y - Bt.y,
           Nt = Vd(Ot + Ut * Ut);
-        if (Nt > (tt?108:164) || !W(Bt, st, 1.1)) continue;
+        if (!pt&&Nt > (tt?108:164) || !W(Bt, st, 1.1)) continue;
         // Never clip trees along the player or enemy sightline.
         let Kt = et[Bt.id],
           jt = pt ? Vd(er(Bt, Vt.x, Vt.z)) : Nt,
-          qt = pt ? jt < (Kt === 0 ? 16 : 13) : jt < (Kt === 0 ? 32 : 26),
-          Lt = tt && qt ? 0 : Nt < (Kt <= 1 ? 91 : 76) ? 1 : 2;
-        (N ? I(Bt.kind, 2) : R(Bt.kind, 2),
+          qt = pt ? true : jt < (Kt === 0 ? 32 : 26),
+          Lt = pt || tt && qt ? 0 : Nt < (Kt <= 1 ? 91 : 76) ? 1 : 2;
+        if(pt)I(Bt.kind,0);
+        else (N ? I(Bt.kind, 2) : R(Bt.kind, 2),
           Nt < 81 && R(Bt.kind, 1),
-          tt && jt < (pt ? 23 : 42) && R(Bt.kind, 0),
-          (Et.d = jt),
-          (Et.tier = Lt),
-          Q.push(Et));
+          tt && jt < 42 && R(Bt.kind, 0));
+        Et.d = jt;
+        Et.tier = Lt;
+        Q.push(Et);
       }
       (N && Q.length && x.add(Y), Q.sort((Et, Bt) => Et.d - Bt.d));
       let xt = 0;
       for (let { a: Et, d: Bt, tier: Ot } of Q) {
         if(timber.wetland(Et,p[Et.kind][0]?.model??p[Et.kind][Ot]?.pools?.[0]))continue;
         let Ut = Ot;
-        if (Ut === 0 && p[Et.kind][0] && b.near < (Ct ? 4 : 6)) {
+        if (Ut === 0 && p[Et.kind][0] && (pt||b.near < (Ct ? 4 : 6))) {
           (z(Et, dt[Et.kind]++, P, at), b.near++, (et[Et.id] = 0));
           continue;
         }
@@ -20583,16 +20595,16 @@ void main(){
           (Ut === 1 ? (xt++, b.middle++) : b.far++, (et[Et.id] = Ut));
         }
       }
-      let bt = tt ? 25 : 24;
+      let bt = pt?topFrame.radius+5:tt ? 25 : 24;
       for(const Et of localPlants(Vt.x,Vt.z,bt)){
-        if ((Et.kind==="mire-grass"&&er(Et,Vt.x,Vt.z)>18**2) || (danger && er(Et,danger.x,danger.z)<.88) || !H(Et) || er(Et,Vt.x,Vt.z) > (pt?19:bt)**2 || (!pt && Math.abs(At.y - Et.y) > bt * 0.83) || !W(Et, st, 1.1)&&!Brush.near(Et.x,Et.z)) continue;
+        if ((!pt&&Et.kind==="mire-grass"&&er(Et,Vt.x,Vt.z)>18**2) || (danger && er(Et,danger.x,danger.z)<.88) || !H(Et) || er(Et,Vt.x,Vt.z) > bt**2 || (!pt && Math.abs(At.y - Et.y) > bt * 0.83) || !W(Et, st, 1.1)&&!Brush.near(Et.x,Et.z)) continue;
         let Bt = U(Et.kind);
         (q(Bt, Bt.count++, Et,true), (Bt.visible = !0), b.plants++);
       }
       if (tt) {
         L();
         for (let [Et, Bt] of C)
-          ((Bt.bundle.visible = H(Bt.row) && er(Bt.row,Vt.x,Vt.z) < 39 ** 2 && W(Bt.row, st, 1)),
+          ((Bt.bundle.visible = H(Bt.row) && er(Bt.row,Vt.x,Vt.z) < Math.max(39,bt) ** 2 && W(Bt.row, st, 1)),
             (Bt.berry.visible = !k.has(Et)),
             Bt.bundle.visible && Bt.berry.visible && b.berries++);
       } else for (let Et of C.values()) Et.bundle.visible = !1;
@@ -23974,7 +23986,7 @@ diffuseColor.a*=wetlandAlpha;`,
       };
       function batch(k) {
         let geo = k>5 ? hibiscus(k===6) : k === 5 ? new yn(1, 1) : k === 4 ? M0([0x544849, 0x896957, 0xb1957b, 0xd3be98], 621, 0.94, 0.62, 0.75) : foliage(k);
-        let mesh = new Le(geo, k === 5 ? sprites() : mat, k === 5 ? 160 : k>5 ? 256 : 1750);
+        let mesh = new Le(geo, k === 5 ? sprites() : mat, k === 5 ? 160 : k>5 ? 512 : 3200);
         mesh.name = "South • " + ["sedge", "banana", "ginger", "lily", "pebbles", "morpho", "coral hibiscus","yellow hibiscus"][k];
         mesh.count = 0;
         mesh.layers.set(qs);
@@ -24019,13 +24031,13 @@ diffuseColor.a*=wetlandAlpha;`,
           let t = (p.y - Ge(p.x, p.z)) / max(0.25, -forward.y);
           p = p.clone().addScaledVector(forward, t);
         }
-        let range = matchMedia("(pointer:coarse)").matches ? 29 : 44;
+        let range = Math.max(topFrame.radius+10,matchMedia("(pointer:coarse)").matches ? 29 : 44);
         let seen = new Set();
         for (let a = floor((p.x - range) / 16); a <= floor((p.x + range) / 16); a++)
           for (let b = floor((p.z - range) / 16); b <= floor((p.z + range) / 16); b++) {
             bounds.min.set(a * 16 - 3, -2, b * 16 - 3);
             bounds.max.set(a * 16 + 19, 40, b * 16 + 19);
-            if (!view.intersectsBox(bounds) || bounds.distanceToPoint(p) > range) continue;
+            if (!topFrame.active&&!view.intersectsBox(bounds) || bounds.distanceToPoint(p) > range) continue;
             let key = a * 4096 + b;
             seen.add(key);
             if (!cache.has(key)) cache.set(key, tile(a, b));
@@ -24033,12 +24045,12 @@ diffuseColor.a*=wetlandAlpha;`,
               sphere.center.set(x, y + 0.45 * size, z);
               sphere.radius = kind === 5 ? 1.12 : size * 1.85;
               let dist = sphere.center.distanceTo(p);
-              if (dist > range || !view.intersectsSphere(sphere)&&!Brush.near(x,z)) continue;
+              if (dist > range || !topFrame.sees(view,sphere,skyCycle.key)&&!Brush.near(x,z)) continue;
               let mesh = batches[kind] || batch(kind);
               if (mesh.count >= mesh.instanceMatrix.count) continue;
               obj.position.set(x, y, z);
               obj.rotation.y = angle;
-              obj.scale.setScalar(size * je((range - dist) / 7));
+              obj.scale.setScalar(topFrame.active?size:size * je((range - dist) / 7));
               obj.updateMatrix();
               if(kind<4||kind>=6)Brush.bend(obj.matrix,size*(kind===1?.93:.55),kind===1?.93:.42);
               mesh.setMatrixAt(mesh.count++, obj.matrix);
@@ -24378,9 +24390,10 @@ diffuseColor.a*=wetlandAlpha;`,
       enabled:()=>!Ot,coin:()=>Journey.acquire("Дублон"),fixed:()=>w.fixed,
       travel:(target,top)=>{C.attack("clearRoom");w.fixedMode(top);voyage.travel(target);nt()}
     });
-    const seeds=makeBreeze(be,c,d0,skyCycle),snowfall=alpineAir.flurry(c);
+    const seeds=makeBreeze(be,c,d0,skyCycle,topFrame),snowfall=alpineAir.flurry(c,topFrame);
     const beachLife=SouthCoast.landscape(c),reefView=reefGarden(c),trail=pawTrail(c);
     function _t(ht){
+      topFrame.update(ht);
       rescue.update(k().p,w.turn,dt,!keep.active&&!landing&&!w.photo&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
       if(!landing&&!keep.inside){Journey.trace(T?C.p:v.p);Journey.orient(T?C.p:v.p,w.turn,w.photo)}
       footLight.value.copy(T?C.p:v.p);
@@ -25064,6 +25077,7 @@ diffuseColor.a*=wetlandAlpha;`,
         w.sprint(hn&&Math.hypot(Ce,ze)>.12&&!w.photo);
         w.photo && w.movePhoto(Ce, ze, (pe("KeyE") || pe("Space")) - pe("KeyQ"), te, hn);
         keep.tick(k().p,te,!!T&&!w.photo);
+        topFrame.update(w.camera);
         let xi = w.camera,
           Dd = { fire: Kt || jt, fly: w.photo, cursor: qt.combat.cursor, touch: qt.combat.touch };
         if (T) {
@@ -25126,6 +25140,7 @@ diffuseColor.a*=wetlandAlpha;`,
         let hn = Vt[Ct] * (pe("ShiftLeft") || pe("ShiftRight") ? 4 : 1);
         ({ yaw: ot, pitch: At } = P.step(mt, te, { yaw: ot, pitch: At, x: Ce, y: si, z: ze, speed: hn, ground: Ge, ceiling: xc }));
       }
+      topFrame.update(l);
       l.rotation.set(At, -ot, 0, "YXZ");
       let Zn = uy(mt.x, mt.y, mt.z, N);
       skyCycle.update(mt,fenSample(fenGrid.blend,mt.x,mt.z)||0,Amber.mask(mt.x,mt.z),false);
