@@ -146,7 +146,7 @@ const KordaTitle=(()=>{
     highlight(first)
     if(focus)first.focus({preventScroll:true})
   }
-  by('titleOptions').onclick=()=>options('preferences')
+  by('titleOptions').onclick=()=>{sync();Campaign.settings('title',()=>by('titleOptions').focus())}
   by('titleBack').onclick=by('loadBack').onclick=()=>options()
   by('titleExit').onclick=()=>location.assign('../')
   by('titleLoad').onclick=()=>{

@@ -1,0 +1,132 @@
+// Runs before either world reads its save. Only GO 2 owns these keys.
+const Campaign=(()=>{
+  const winter=location.pathname.endsWith('/winter.html')
+  const progress=['go2.rescue.1','go2.delivery.2','go2.journal.1','go2.keep.1','go2.started','go2.save.auto']
+  const checkpoint='go2.winter.1',version='go2.campaign.1'
+  const get=k=>{try{return localStorage.getItem(k)}catch{return null}}
+  function reset(all){
+    try{
+      for(const key of [...progress,checkpoint])localStorage.removeItem(key)
+      if(all)localStorage.removeItem('go2.save.manual')
+      localStorage.setItem(version,'winter')
+    }catch{}
+  }
+  if(!get(version))reset(true)
+  const winterStages=[
+    ['intro:approach','Начало пути'],['intro:reveal','Конец тропы'],['intro:drift','Сугробы'],['intro:gorge','Ущелье'],
+    ['intro:avalanche','Лавина'],['intro:whiteout','Метель'],['intro:shelter','Подход к хижине'],['intro:arrival','Вход в хижину'],
+    ['chapter:journal','Рация'],['chapter:wind','Антенна'],['chapter:record','Вызов Черемши'],['chapter:sleep','Вечер в хижине'],
+    ['chapter:sleeping','Ночёвка'],['chapter:waking','Рассвет'],['chapter:clean','Чистка лыж'],['chapter:equip','Надеть лыжи'],
+    ['chapter:approach','К вершине'],['chapter:descent','Спуск'],['chapter:river','Берег реки'],['chapter:crossing','Тонкий лёд'],
+    ['chapter:crossed','К остановке'],['voyage','Северный порт и шторм']
+  ]
+  const islandStages=[['arrival','Пробуждение на пляже'],['beach','01  После шторма'],['mission2','02  Голос в эфире'],
+    ['mission3','03  Затопленная Заводь'],['mission4','04  Солнечный телеграф'],['mission5','05  Последний промер'],
+    ['castle','Замок'],['nests','Гнёзда скебобов']]
+  const valid=(list,id)=>list.some(([key])=>key===id)
+  const hash=location.hash.slice(1)
+  if(new URLSearchParams(location.search).has('chapterStart')&&valid(winter?winterStages:islandStages,hash)){
+    // Reset on the destination page, after the old pagehide autosave.
+    reset(false)
+    history.replaceState(null,'',location.pathname+'#'+hash)
+    if(!winter&&hash!=='arrival'&&hash!=='beach'){
+      const next=Number(hash.slice(7))||6
+      try{
+        localStorage.setItem('go2.rescue.1','15')
+        localStorage.setItem('go2.delivery.2',JSON.stringify({done:true,club:true,dead:31,next,stage:-1}))
+      }catch{}
+    }
+  }
+  if(winter&&!hash&&get(version)==='winter'&&valid(winterStages,get(checkpoint))){
+    history.replaceState(null,'','#'+get(checkpoint))
+  }
+  if(!winter&&!hash){
+    if(get(version)==='island'){
+      let slot
+      try{slot=JSON.parse(get('go2.save.auto'))}catch{}
+      const target=slot?.p?.length===3&&slot.p.every(Number.isFinite)&&slot.state?.length===3?'load-auto':get('go2.delivery.2')?'beach':'arrival'
+      history.replaceState(null,'','#'+target)
+    }else{
+      const stage=get(checkpoint)
+      location.replace('./winter.html'+(valid(winterStages,stage)?'#'+stage:''))
+    }
+  }
+  if(!winter){
+    document.documentElement.classList.add('boarding')
+    if(hash==='arrival')document.documentElement.classList.add('landfall')
+  }
+  function ready(){
+    document.documentElement.classList.remove('boarding')
+    try{localStorage.setItem(version,'island')}catch{}
+  }
+  function settings(mode,back){
+    const by=id=>document.getElementById(id)
+    const panel=document.createElement('dialog')
+    panel.id='goSettings'
+    panel.setAttribute('aria-labelledby','goHeading')
+    panel.innerHTML=`<div class="sheet"><div class="mast"><b>GO 2</b><h2 id="goHeading">НАСТРОЙКИ</h2><button class="leave">Назад</button></div>
+      <div class="groups"></div><form><h3>ЭТАП ИГРЫ</h3><div class="journey"><select aria-label="Глава"></select><select aria-label="Этап"></select><button class="launch">Перейти ▸</button></div>
+      <small>Переход заменит текущий прогресс. Ручное сохранение останется.</small></form></div>`
+    document.body.append(panel)
+    const close=()=>{panel.close();panel.remove();back()}
+    panel.querySelector('.leave').onclick=close
+    panel.oncancel=e=>{e.preventDefault();close()}
+    const groups=panel.querySelector('.groups')
+    function group(name,ids){
+      const section=document.createElement('section')
+      section.innerHTML='<h3>'+name+'</h3>'
+      for(const id of ids){
+        const source=by(id)
+        if(!source||source.hidden)continue
+        const proxy=document.createElement('button')
+        const label=()=>proxy.textContent=['audio','southAudio'].includes(id)
+          ?'Звук · '+(source.getAttribute('aria-pressed')==='true'?'выкл':'вкл')
+          :source.textContent.trim()||source.getAttribute('aria-label')
+        label()
+        proxy.onclick=()=>{
+          if(['southCam','southExit','titleFly','peace'].includes(id)){
+            panel.close();panel.remove();source.click()
+          }else{source.click();label()}
+        }
+        section.append(proxy)
+      }
+      groups.append(section)
+    }
+    if(mode==='winter')group('ЗВУК И ЭКРАН',['audio','music','fx'])
+    else if(mode==='title')group('ЗВУК И ЭКРАН',['titleMusic','titleGraphics','titleFly'])
+    else{
+      group('ЗВУК И ЭКРАН',['southAudio','music','southGraphics','southCam'])
+      group('МИР',['daySetting','rainSetting','southPeace','southExit'])
+    }
+    const [region,stage]=panel.querySelectorAll('select')
+    region.add(new Option('Зимний пролог','winter'))
+    region.add(new Option('Остров Корда','island'))
+    region.value=winter?'winter':'island'
+    region.onchange=()=>{
+      const list=region.value==='winter'?winterStages:islandStages
+      stage.replaceChildren(...list.map(([id,text])=>new Option(text,id)))
+      let current=winter?get(checkpoint):location.hash.slice(1)
+      if(region.value==='island'&&!winter){
+        try{
+          const state=JSON.parse(get('go2.delivery.2'))
+          if(state&&!state.done)current='beach'
+          if(state?.next<=5)current='mission'+state.next
+        }catch{}
+      }
+      if(valid(list,current))stage.value=current
+    }
+    region.onchange()
+    panel.querySelector('form').onsubmit=e=>{
+      e.preventDefault()
+      if(!confirm('Перейти на этап «'+stage.selectedOptions[0].text+'» и заменить текущий прогресс?'))return
+      location.replace((region.value==='winter'?'./winter.html':'./')+'?chapterStart=1#'+stage.value)
+    }
+    panel.showModal()
+  }
+  window.addEventListener('keydown',e=>{
+    if(!document.getElementById('goSettings'))return
+    e.stopImmediatePropagation()
+    if(e.key==='Escape'){e.preventDefault();document.querySelector('#goSettings .leave').click()}
+  },true)
+  return {settings,ready}
+})()

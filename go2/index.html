@@ -1,4 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="./campaign.css?v=1"><script src="./campaign.js?v=1"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -575,7 +576,7 @@ body.landing #southBeachHud{visibility:hidden}
   <div id="launching" role="status" hidden>Загружаем остров<span>…</span></div>
  </div>
 </main>
-<script src="./shore.js?v=reel2"></script><script src="./title.js?v=reel1"></script>
+<script src="./shore.js?v=reel2"></script><script src="./title.js?v=campaign1"></script>
 <script id="goatBootMonitor">
 (()=>{
  const byId=id=>document.getElementById(id)
@@ -644,7 +645,7 @@ body.landing #southBeachHud{visibility:hidden}
   get contextLost(){return lost},
   frame(calls,contextLost){
    if(!needsFrame()||!(calls>0)||contextLost)return
-   ready=true;cancelWait();panel.dataset.state='ready';panel.hidden=true;KordaTitle.ready()
+   ready=true;cancelWait();panel.dataset.state='ready';panel.hidden=true;KordaTitle.ready();Campaign.ready()
   }
  }
  watch()
@@ -18261,7 +18262,7 @@ landPos=position;coastNormal=normal;`,
         (i.restart(), at(!1));
       }),
       (e("southExit").onclick = () => i.exit()),
-      (e("pauseSettings").onclick=()=>preferences(true)),
+      (e("pauseSettings").onclick=()=>Campaign.settings("game",()=>preferences(false))),
       (e("pauseBack").onclick=()=>preferences(false)),
 
       (e("pauseHome").onclick=()=>KordaTitle.show(true)),
@@ -18276,7 +18277,7 @@ landPos=position;coastNormal=normal;`,
         V && x && i.graphics?.();
       }),
       (v.onclick = () => {
-        V && !x && !E && i.mute && et(i.mute());
+        V && !E && i.mute && et(i.mute());
       }),
       (o.onkeydown = (H) => {
         if (H.code === "Escape" && !e("pauseOptions").hidden){H.stopPropagation();preferences(false);return}
@@ -25900,7 +25901,7 @@ diffuseColor.a*=wetlandAlpha;`,
       yt()
       C.attack("showWeapon",false)
       landing=pierEnding(be,c,friend,k().dog,g,()=>{
-        landing=null;after();yt();w.reset(k().p);nt()
+        landing=null;after();yt();w.reset(k().p);nt();snapshot("auto")
       })
     }
     const castleAPI={
@@ -26810,7 +26811,7 @@ diffuseColor.a*=wetlandAlpha;`,
       launchMode?.p ? restoreSave(launchMode) : location.hash === "#beach" && Yt(!0, !1, null),
       location.hash === "#arrival" && (Yt(true,false,null),R(),
         landing=southLanding(be,c,v,he,Mn,g,()=>{
-          landing=null;rescue.ashore();yt();w.reset(v.p,false,!w.fixed);v.refreshView(w,dt);nt()
+          landing=null;rescue.ashore();yt();w.reset(v.p,false,!w.fixed);v.refreshView(w,dt);nt();snapshot("auto")
         })),
       location.hash === "#shells" && Yt(!0, !0, null),
       location.hash==="#camp" && visitWild(3),
@@ -26841,6 +26842,13 @@ diffuseColor.a*=wetlandAlpha;`,
         (Te("#tags").hidden = !0),
         Te("#names").classList.add("on"),
         xe(1));
+    }
+    const mission=location.hash.match(/^#mission([2-5])$/)?.[1]
+    if(mission){
+      const site=({2:"port",3:"marsh",4:"sands",5:"boat"})[mission]
+      const [x,z]=voyage.sites[site]
+      Yt(true,false,Cove.district(x,z))
+      C.checkpoint(x,z);w.reset(C.p);C.refresh(w,dt);nt()
     }
     if(!W&&launchMode!=="fly")Yt(true,false,null)
     if(launchMode)R()

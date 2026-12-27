@@ -1,0 +1,52 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const {runInNewContext}=require('node:vm')
+const script=require('node:fs').readFileSync(__dirname+'/../campaign.js','utf8')
+
+function boot(data,hash='',search='',pathname='/blue/go2/'){
+  const classes=new Set()
+  const location={hash,search,pathname,replace:url=>location.url=url}
+  const localStorage={getItem:k=>data[k]??null,setItem:(k,v)=>data[k]=v,removeItem:k=>delete data[k]}
+  const history={replaceState:(state,title,url)=>location.url=url}
+  const document={documentElement:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}}}
+  const api=runInNewContext(script+';Campaign',{location,localStorage,history,URLSearchParams,document,window:{addEventListener(){}}})
+  return {api,classes,location}
+}
+test('first opening clears only GO 2 progress once, then follows the winter checkpoint',()=>{
+  const keys=['go2.save.auto','go2.save.manual','go2.delivery.2','go2.journal.1','go2.keep.1','go2.rescue.1','go2.started']
+  const data=Object.fromEntries(keys.map(key=>[key,'old']))
+  Object.assign(data,{'goat-snow-checkpoint':'old','go2.music':'off','go2-south-graphics':'3'})
+  assert.equal(boot(data).location.url,'./winter.html')
+  for(const key of keys)assert.equal(data[key],undefined)
+  data['go2.winter.1']='chapter:wind'
+  data['go2.save.manual']='fresh'
+  assert.equal(boot(data).location.url,'./winter.html#chapter:wind')
+  assert.equal(data['go2.save.manual'],'fresh')
+  assert.equal(data['goat-snow-checkpoint'],'old')
+  assert.equal(data['go2.music'],'off')
+  assert.equal(data['go2-south-graphics'],'3')
+})
+test('the first island frame ends loading and subsequent visits restore the autosave',()=>{
+  const data={}
+  const {classes,api}=boot(data,'#arrival')
+  assert.ok(classes.has('boarding'))
+  api.ready()
+  assert.ok(!classes.has('boarding'))
+  assert.equal(boot(data).location.url,'#arrival')
+  data['go2.save.auto']=JSON.stringify({p:[1,2,3],state:[null,null,null]})
+  assert.equal(boot(data).location.url,'#load-auto')
+})
+test('selecting a mission removes the previous autosave but a reload preserves progress',()=>{
+  for(let n=2;n<=5;n++){
+    const data={'go2.campaign.1':'island','go2.save.manual':'keep','go2.save.auto':'old'}
+    const hash='#mission'+n
+    const {location}=boot(data,hash,'?chapterStart=1')
+    assert.equal(location.url,'/blue/go2/'+hash)
+    assert.equal(data['go2.save.manual'],'keep')
+    assert.equal(data['go2.save.auto'],undefined)
+    assert.equal(JSON.parse(data['go2.delivery.2']).next,n)
+    data['go2.delivery.2']='advanced'
+    boot(data,hash)
+    assert.equal(data['go2.delivery.2'],'advanced')
+  }
+})
