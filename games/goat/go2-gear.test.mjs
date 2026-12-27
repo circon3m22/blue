@@ -34,11 +34,14 @@ test('flash interrupts only visible nearby enemies, does no damage and expires',
     ()=>assert.fail('flash dealt damage'),(_,target)=>target!==hidden)
   flash()
   assert.ok(near.gearStun&&!far.gearStun&&!hidden.gearStun)
-  Bombs.tick(null,2)
-  flash()
-  Bombs.tick(null,2)
+  Bombs.tick(null,9.5)
+  assert.notEqual(near.root.rotation.y,0)
   assert.ok(near.gearStun)
-  Bombs.tick(null,2)
+  flash()
+  Bombs.tick(null,9.75)
+  assert.ok(near.gearStun)
+  Bombs.tick(null,.25)
+  assert.equal(near.root.rotation.y,0)
   assert.equal(near.gearStun,false)
   assert.equal(scene.children.length,0)
 })
@@ -69,4 +72,23 @@ test('room reset removes the charge without firing it',()=>{
   Bombs.tick(scene,0,true)
   assert.ok(!Bombs.armed)
   assert.equal(scene.children.length,0)
+})
+
+test('flash cancels dives, crab rushes, weapon windups and aiming indicators',()=>{
+  const {scene,Bombs}=setup()
+  const actor=state=>({p:new T.Vector3(),root:new T.Group(),hp:3,state})
+  const bird={...actor('dive'),air:true,target:new T.Vector3(2,0,2)}
+  const crab={...actor('rush'),crab:true}
+  const guard={...actor('attack'),wind:1,ray:new T.Group(),aim:new T.Group()}
+  const targets=[bird,crab,guard]
+  Bombs.ignite(scene,new T.Vector3(),3,false,()=>{},()=>targets,()=>{},()=>true)
+  assert.equal(guard.wind,0)
+  assert.ok(!guard.ray.visible&&!guard.aim.visible)
+  assert.equal(bird.state,'rise')
+  assert.equal(bird.target,null)
+  assert.equal(crab.state,'idle')
+  Bombs.tick(scene,9.999)
+  assert.ok(targets.every(g=>g.gearStun))
+  Bombs.tick(scene,.001)
+  assert.ok(targets.every(g=>!g.gearStun))
 })

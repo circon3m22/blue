@@ -532,7 +532,9 @@ body.landing #southBeachHud{visibility:hidden}
 <link rel="stylesheet" href="./keep.css?v=keep-halls-4">
 <script src="./keep-plan.js?v=keep-halls-4"></script>
 <script src="./keep-art.js?v=keep-halls-4"></script>
-<script src="./keep.js?v=keep-halls-4"></script>
+<link rel="stylesheet" href="./eyrie.css?v=1">
+<script src="./eyrie.js?v=1"></script>
+<script src="./keep.js?v=eyrie1"></script>
 <script src="./voyage.js?v=film4"></script>
 <script src="./rescue.js?v=gear1"></script>
 <script src="./gear.js?v=1"></script>
@@ -4812,7 +4814,7 @@ function I2(register,equip,enabled,busy){
     wheel.innerHTML='<div class="orbit"><canvas width="129" height="129"></canvas>'+slots+
       '<div class="hub" aria-live="polite"><small>'+(bomb?'ГРАНАТЫ':'ОРУЖИЕ')+'</small><span></span><em></em></div></div>'
     wheel.firstChild.style.cssText='left:'+x+'px;top:'+y+'px;--diameter:'+size+'px'
-    const info=bomb?['Взрыв','Огонь · 4,7 с','Дым · 7 с','Оглушение',Bombs.armed?'Подорвать':'Два нажатия']:Ni.map(w=>w.range?'Урон '+w.damage:w.capacity+' патр.')
+    const info=bomb?['Взрыв','Огонь · 4,7 с','Дым · 7 с','Слепота · 10 с',Bombs.armed?'Подорвать':'Два нажатия']:Ni.map(w=>w.range?'Урон '+w.damage:w.capacity+' патр.')
     session={bomb,names,info,equipped,x,y,size,hover:-1,id:event?.pointerId,start:event,
       nodes:wheel.querySelectorAll('.slot'),title:wheel.querySelector('span'),note:wheel.querySelector('em'),canvas:wheel.querySelector('canvas')}
     GearKit.sound('open');paint(session)
@@ -6484,7 +6486,7 @@ function kl(x,z){
         root.visible=g.hp>0&&d<64;
         if(!root.visible||peace)ray.visible=false;
         if(!root.visible||photo)continue;
-        if(g.gearStun){g.phase="walk";g.timer=.76;ray.visible=flash.visible=false;continue}
+        if(g.gearStun){g.phase="walk";g.timer=.76;ray.visible=flash.visible=aim.visible=false;continue}
         g.time+=dt;g.timer-=dt;
         const eye=g.p,mark=new Z(p.x,p.y+.79,p.z);
         const sight=!peace&&!Bombs.cover(eye,mark)&&d<11.75&&Cove.hit(eye,mark)===1&&p.y>-.36;
@@ -6615,6 +6617,7 @@ function kl(x,z){
   const Ridge=(()=>{
     const {abs,sin,cos,hypot,min,max,floor}=Math;
     const nests=[[467,568],[398,629],[547,550]].map(([x,z])=>[mapX(x),mapZ(z)]);
+    const camps=[[735,811],[1126,810],[1205,684]].map(([x,z])=>[mapX(x),mapZ(z)]);
     const flow=[
       [716,1282,56.2,0],[736,1279,55.3,4.6],[760,1276,54,5.1],[804,1265,51.9,3.8],
       [832,1256,50.7,4.4],[852,1251,50.1,3.45],[856,1251,35.6,3.6],[872,1247,35.4,6.8],
@@ -6627,7 +6630,12 @@ function kl(x,z){
       if(z<flow[0].z||z>flow.at(-1).z)return null;
       let j=1;while(z>flow[j].z)j++;
       const a=flow[j-1],b=flow[j],t=(z-a.z)/(b.z-a.z);
-      return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,w:a.w+(b.w-a.w)*t,fall:a.y-b.y>10};
+      // The bank, swimming surface and rendered sheet follow the same bends.
+      const prev=flow[j-2]||a,next=flow[j+1]||b,fall=a.y-b.y>10
+      const u=(b.x-prev.x)/(b.z-prev.z),v=(next.x-a.x)/(next.z-a.z)
+      const x=a.x+(b.x-a.x)*je(t)+(b.z-a.z)*t*(1-t)*(u*(1-t)-v*t)
+      const w=a.w+(b.w-a.w)*je(t)+.29*sin(z*1.36)*sin(t*Math.PI)**2
+      return {x,y:a.y+(b.y-a.y)*(fall?t*t:t),w,fall};
     }
     function water(x,z){
       if(x<1084||x>1175)return 0;
@@ -6638,6 +6646,9 @@ function kl(x,z){
       [[1480,1232,38],[1440,1122,41],[1360,1064,24],[1336,1028,14],[1361,993,25],[1333,973,32],[1306,939,34],[1275,897],[1284,866],[1308,882,49],[1327,930,63],[1354,907,73],[1392,933,84],[1410,888,96],[1376,833,101],[1397,796],[1444,816,124],[1433,763],[1450,716]],
       [[1336,1028,14],[1326,1068,7.3],[1250,1068,7.3],[1208,1032,23],[1220,988,36],[1180,970,49],[1104,962],[1050,924],[1114,893],[1152,844,82],[1126,810,94],[1080,853,105],[1048,827],[1106,781]],
       [[1050,924],[965,885],[893,908,72],[815,850,46],[735,811],[638,802],[560,770],[503,706],[429,682],[417,651],[464,632,90],[482,602,95],[482,578],[529,582],[558,554]],
+      [[417,651],[399,645],[398,629]],[[482,578],[467,576],[467,568]],[[558,554],[547,550]],
+      [[815,850,46],[872,811],[915,786],[965,802],[1007,829],[1080,853,105]],
+      [[1180,970,49],[1204,942],[1217,912],[1224,873],[1206,835],[1152,844,82]],
       // The north traverse links both peaks, a ravine crossing and the light.
       [[1106,781],[1077,738,114],[1119,694,101],[1163,715,92],[1205,684,85],
         [1174,645,79],[1218,598,75],[1176,559,64],[1198,512,54],[1198,428,54],
@@ -6715,7 +6726,7 @@ function kl(x,z){
               const u=abs(x-a-axis);
               h+=(c+.14-h)*je((12-d)/7);
               if(v>0&&v<35&&u<18){
-                const edge=max(u-6.44,v-19.07);
+                const edge=max(u-4.9,v-7.75);
                 const rough=Ed(175,x*.27,z*.25);
                 const cliff=je((v-1.6+1.91*rough)/6);
                 const rim=je((18-u)/6)*je((35-v)/9)*je(v/3);
@@ -6887,6 +6898,13 @@ function kl(x,z){
         if(sc(x,z)||abs(x-bridge.x)<10.3&&abs(z-bridge.z)<5.4)continue
         cn[k]=gy(cn[k],q.y,je((4.92-q.d)/2.75))
       }
+      for(const [x,z] of camps){
+        const level=Mn(x,z),center=index({x,z})
+        for(let v=-7;v<=7;v++)for(let u=-7;u<=7;u++){
+          const k=center+v*Se+u
+          cn[k]=gy(cn[k],level,je((9-hypot(u,v)*Ue)/4))
+        }
+      }
       const b=spans[1]
       for(let j=40;j<231;j++)for(let i=190;i<426;i++){
         const k=i+j*Se,x=xOrigin+i*Ue,z=zOrigin+j*Ue
@@ -6898,7 +6916,7 @@ function kl(x,z){
         if(dist<18)cn[k]=gy(cn[k],26,je((18-dist)/5))
       }
     }
-    return {trails,bridge,spans,nearSpan,rail,roadBed,finishPasses,deck,nests,flow,drops,water,channel,roads,index,zone,powder,carve,massif,paint,title};
+    return {trails,camps,bridge,spans,nearSpan,rail,roadBed,finishPasses,deck,nests,flow,drops,water,channel,roads,index,zone,powder,carve,massif,paint,title};
   })();
   // Distinct silhouettes share one instanced draw per species and detail level.
   // A single outline at all ranges. At distance keep the forks and outer
@@ -7195,7 +7213,7 @@ function kl(x,z){
       if(Ridge.zone(x,z,y)<.11||sc(x,z)||Wilds.trail(x,z)<2+r||r>0&&Ridge.nearSpan(x,z)||hypot(x-mapX(1198),z-mapZ(115))<23)return false;
       const river=Ridge.channel(z);
       if(river&&abs(x-river.x)<river.w+1.4+r)return false;
-      if((Ridge.roads.get(Ridge.index({x,z}))?.d??8)<1.9+r)return false;
+      if((Ridge.roads.get(Ridge.index({x,z}))?.d??8)<1.9+r||Ridge.camps.some(([a,b])=>hypot(a-x,b-z)<6+r))return false;
       return !Ridge.nests.some(([a,b])=>hypot(a-x,b-z)<6+r||abs(x-a)<10+r&&z<b&&z>b-23-r);
     }
     for(let i=773;i<1498;i+=3.8)for(let j=1756;j<2125;j+=3.8){
@@ -7282,16 +7300,15 @@ function kl(x,z){
       const a=flow[i-1],b=flow[i],steep=a.y-b.y>10;
       const n=steep?28:Math.ceil((b.z-a.z)*2);
       for(let j=i===1?0:1;j<=n;j++){
-        const t=j/n,z=a.z+(b.z-a.z)*t,x=a.x+(b.x-a.x)*t;
-        const y=a.y+(b.y-a.y)*(steep?t*t:t);
-        const width=a.w+(b.w-a.w)*t,foam=steep?je((t-.895)/.104):Math.max(...drops.map(p=>je(1-Math.abs(z-p.z-1.6)/2.65)));
+        const t=j/n,z=a.z+(b.z-a.z)*t,{x,y,w:width}=channel(z);
+        const foam=steep?je((t-.895)/.104):Math.max(...drops.map(p=>je(1-Math.abs(z-p.z-1.6)/2.65)));
         if(prev)len+=Math.hypot(z-prev.z,y-prev.y,x-prev.x);
         prev={x,y,z};
-        for(let l=-6;l<=6;l++){
-          const u=l/6,k=pos.length/3,lip=steep?Math.sin(t*Math.PI):0;
-          pos.push(x+u*(width+.63),y+.046,z+lip*(.36+.08*Math.sin(u*19)));
+        for(let l=-14;l<=14;l++){
+          const u=l/14,k=pos.length/3,lip=steep?Math.sin(t*Math.PI):0;
+          pos.push(x+u*(width+.63),y+.046,z+lip*(.57+.26*Math.sin(u*19)+.13*Math.cos(u*32)));
           uv.push(u,len);surf.push(lip,foam);
-          if(k>=13&&l>-6)index.push(k-14,k-1,k,k-14,k,k-13);
+          if(k>=29&&l>-14)index.push(k-30,k-1,k,k-30,k,k-29);
         }
       }
     }
@@ -7301,7 +7318,14 @@ function kl(x,z){
     const mat=new en({side:De,uniforms:{clock:d0,...skyCycle.shared,walker:footLight},
       vertexShader:`attribute vec2 froth; varying vec3 waterP;
         varying vec4 river;
-        void main(){waterP=position;river=vec4(uv,froth);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        uniform float clock;
+        void main(){
+          waterP=position;river=vec4(uv,froth);
+          float boil=sin(uv.y*3.1-clock*5.2+uv.x*9.)+.52*sin(uv.y*4.8-clock*7.7-uv.x*6.);
+          waterP.y+=boil*(.038+.095*froth.y)*(1.-froth.x);
+          waterP.z+=froth.x*(.082*boil+.12*sin(uv.x*43.+clock*2.7));
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(waterP,1.);
+        }`,
       fragmentShader:`uniform float clock;
         ${skyCycle.uniforms}${rainWater}varying vec3 waterP;uniform vec3 walker;
         varying vec4 river;
@@ -7310,7 +7334,9 @@ function kl(x,z){
           float t=clock,face=smoothstep(.02,.6,river.z),speed=1.84+face*4.3;
           float lane=river.x*19.+.18*sin(river.y*1.23+t)+.56*sin(river.x*14.+t*.73);
           float drift=river.y-speed*t;
-          float w=hash(floor(vec2(lane,drift*1.6)));
+          vec2 foamUV=vec2(lane,drift*1.6);
+          vec2 cell=floor(foamUV),sub=fract(foamUV);sub=sub*sub*(3.-2.*sub);
+          float w=mix(mix(hash(cell),hash(cell+vec2(1.,0.)),sub.x),mix(hash(cell+vec2(0.,1.)),hash(cell+1.),sub.x),sub.y);
           float rip=sin((river.y-1.42*t)*4.37+1.16*sin(lane*.31+t)+1.5*sin(lane+drift));
           rip=.68*rip+.32*cos(.46*lane+sin(4.7*drift+3.*river.x)+2.35*drift);
           float side=smoothstep(.67,1.,abs(river.x));
@@ -7329,7 +7355,14 @@ function kl(x,z){
           vec3 refl=reflect(normalize(waterP-cameraPosition),N);
           float wake=distance(waterP,walker);
           float pulse=fract(.98*t);
-          col=mix(col,waterSky(refl),.121*(1.-face));
+          float ribbons=sin(lane*3.4+sin(lane+drift)*.7+sin(6.*lane+t*3.))*.5+.5;
+          float foamTrail=smoothstep(.57,.94,ribbons*.55+w*.58)*(.23+.53*face+.31*river.w);
+          float shelf=smoothstep(.26,.94,abs(river.x));
+          float glint=pow(.5+.5*sin(2.4*lane+sin(5.*drift)+2.*cos(lane*.61)),9.);
+          col=mix(col,vec3(.007,.16,.245),.34*(1.-shelf)*(1.-face));
+          col+=vec3(.13,.25,.18)*glint*shelf;
+          col=mix(col,waterSky(refl),.14*(1.-face));
+          col=mix(col,vec3(.84,.98,1.),foamTrail);
           col+=vec3(.44,.67,.59)*exp(-43.*pow(abs(wake-.23-1.6*pulse),2.))*(1.-pulse);
           col+=vec3(.77,.91,.85)*pow(max(0.,dot(refl,sunAxis)),68.);
           gl_FragColor=vec4(lagoonLight(col),1.);
@@ -7360,7 +7393,59 @@ function kl(x,z){
         tri(0xffc448,[x+.19,y+2.05,z],[x+.82,y+1.79,z+.08],[x+.15,y+1.67,z]);
       }
     },"Каменные туры"));
+    // Follow the actual grade: exposed steps, stone edging and belay ropes.
+    for(const path of Ridge.trails)scene.add(CoveArt(({rod,bud})=>{
+      for(let j=1;j<path.length;j++){
+        const [u,v]=path[j-1],x=mapX(u),z=mapZ(v)
+        const dx=mapX(path[j][0])-x,dz=mapZ(path[j][1])-z,L=Math.hypot(dx,dz)
+        const high=Math.abs(Mn(x+dx,z+dz)-Mn(x,z))>L*.32
+        let post=null
+        for(let k=0;k<L;k+=high?1.32:2.44){
+          const X=x+dx*k/L,Z=z+dz*k/L
+          if(Ridge.nearSpan(X,Z)||Ridge.water(X,Z)){post=null;continue}
+          const side=.93+rng()*.49
+          const a=X-dz/L*side,b=Z+dx/L*side,h=Mn(a,b)
+          bud(rng()>.55?0x716374:0x8e7c75,a,h,b,.23,.14,.29,.12,j)
+          if(high){
+            const c=X+.94*dz/L,d=Z-.94*dx/L
+            rod(0x997d68,[a,h+.04,b],[c,Mn(c,d)+.04,d],.068)
+            if(k%2.64<1.2){
+              const tip=[a,h+1.07,b]
+              rod(0x5e3a32,[a,h-.22,b],tip,.079)
+              if(post)rod(0xd0a76b,post,tip,.036)
+              post=tip
+            }
+          }
+        }
+      }
+    },"Тропа перевала"));
 
+    // Low, wind-driven spray over the plunge pools. One draw call per fall.
+    const haze=new be.InstancedBufferGeometry().copy(new be.PlaneGeometry(2,2))
+    haze.instanceCount=38
+    haze.setAttribute("seed",new be.InstancedBufferAttribute(new Float32Array(Array.from({length:152},rng)),4))
+    const mist=new en({uniforms:{clock:d0,...skyCycle.shared},transparent:true,depthWrite:false,
+      vertexShader:`
+        uniform float clock;attribute vec4 seed;
+        varying vec2 offset;varying float strength;
+        void main(){
+          float t=fract(seed.x+clock*(.26+.26*seed.y));
+          vec3 point=vec3((seed.z-.5)*8.+t*t*1.9,t*(1.9+seed.w*2.9),seed.y*1.86+t*2.41);
+          vec4 v=modelViewMatrix*vec4(point,1.);
+          offset=position.xy;v.xy+=offset*(.43+t*1.47);
+          strength=sin(3.14159*t)*.26;gl_Position=projectionMatrix*v;
+        }`,
+      fragmentShader:`
+        varying vec2 offset;varying float strength;uniform vec4 dayPhase;
+        void main(){
+          float a=strength*(1.-smoothstep(.0,.96,dot(offset,offset)));
+          gl_FragColor=vec4(mix(vec3(.79,.94,.98),vec3(.19,.28,.49),dayPhase.z),a);
+          #include <colorspace_fragment>
+        }`})
+    for(const p of drops){
+      const plume=new re(haze,mist)
+      plume.position.set(p.x,channel(p.z+2).y,p.z+1.6);plume.frustumCulled=false;root.add(plume)
+    }
     const spray=new Le(new zn(1),new Re({color:0xd9ffff,transparent:true,opacity:.81}),320);
     spray.frustumCulled=false;root.add(spray);
     root.add(CoveArt(({box,pole,rod,bud})=>{
@@ -7455,12 +7540,7 @@ function kl(x,z){
   }
   function rookery(scene){
     const {sin,cos,hypot,PI}=Math,tau=2*PI,rnd=tm(37219);
-    const colony=new ge(),adults=[],perches=[];
-    const shape=(g,c,x,y,z,w,h,d)=>{const a=new re(g,new ke({color:c}));a.position.set(x,y,z);a.scale.set(w,h,d);return a};
-    const ball=new Bn(1,8,6),facet=new zn(1),cyl=new qn(1,1,1,8);
-    const add=(g,p,...args)=>{const a=shape(g,...args);p.add(a);return a};
-    const make=U2({group:Mr,ball:(...v)=>add(ball,...v),blob:(...v)=>add(facet,...v),
-      tube:(p,c,x,y,z,r,s,h)=>add(cyl,p,c,x,y,z,r,h,s)}).skebob;
+    const colony=new ge(),perches=[];
     scene.add(colony);
     const twig=[0x4c2832,0x85482d,0xbd7539,0xc9924e,0x66302a];
     for(const [idx,[x,z,y]] of Ridge.nests.entries()){
@@ -7531,14 +7611,15 @@ function kl(x,z){
         };
         const absStone=Math.abs;
         function peak(i,j){
-          const u=i/13-1,t=j/23,X=u*(11.2+1.2*sin(7*t)),Z=-1.24-21*t+.91*sin(9*u+idx);
+          const u=i/13-1,t=j/23,X=u*(10.3+1.2*sin(7*t)+2*t)+1.2*t*cos(9*t+idx),Z=-1.24-14*t+.91*sin(9*u+idx)-2.4*t*sin(7*u+idx);
           const base=Mn(x+X,z-5+Z)-y-.14;
           const ridge=11+idx+4*sin(4*u+idx)+3*cos(6*t+u)+4*Ed(65,X*.29,Z*.26);
-          return [X,Math.max(8.15,ridge,base+1.34)-Math.max(0,Math.abs(u)-.73)*26-9*Math.max(0,t-.65)*4,Z];
+          const blend=je((1-Math.abs(u))/.34)*je((1-t)/.52);
+          return [X,base-1.6+blend*(Math.max(7.86,ridge,base+.95)-base+1.6),Z];
         }
         sheet(n,16,(i,j)=>{
           const [X,H,Z]=lip(i),v=j/16;
-          return [X+.43*sin(v*9),H+v*(.8+1.12*sin(i*.78+j*.55)),-17*v+Z*(1-v)];
+          return [X+.43*sin(v*9),H+v*(.8+1.12*sin(i*.78+j*.55)),-6*v+Z*(1-v)];
         },()=>shade);
         sheet(n,10,(i,j)=>{
           const v=j/10,a=lip(i),b=peak(i,0),r=sin(PI*v);
@@ -7559,72 +7640,37 @@ function kl(x,z){
       den.add(CoveArt(({box,bud,pole,rod,cone,tri})=>{
         for(let j=0;j<23;j++){
           const a=j*2.39;
-          bud(stone[j%4],6.9*sin(a),1.6,-14.5+.91*cos(j),1.64,4.6+rnd()*2,1.4);
+          bud(stone[j%4],5.3*sin(a),1.6,-6.5+.91*cos(j),1.64,4.6+rnd()*2,1.4);
           for(let s of [-1,1]){
-            const t=j*.68;
+            const t=j*.31;
             bud(stone[j%4],s*(6.96+.42*cos(a)),1.44,-t,1+rnd(),2.85+rnd()*2,1.34,.14,j,.17);
           }
         }
-        // Rooms hewn into the side walls, with inset shutters and warm hearths.
-        for(let side of [-1,1]){
-          const X=side*4.25,Z=-7.6+side*(idx-1)*1.46;
-          for(let j=0;j<14;j++){
-            const a=j*2.4;
-            bud(stone[j%4],X+.73*side+1.63*sin(a),1.2+rnd(),Z+.76*cos(a),1.12,2.62+rnd(),1.08,.12,a,.32);
-          }
-          for(let j=-4;j<=4;j++)box(j%2?0x733931:0x99553c,X+j*.32,1.44,Z+1.85,.318,3.54-.09*j*j,.22);
-          for(let j of [-1,1])rod(0x452736,[X+1.43*j,0,Z+2],[X+1.32*j,2.56,Z+2],.145);
-          rod(0x522934,[X-1.54,2.56,Z+2],[X+1.54,2.56,Z+2],.148);
-          box(0x271e30,X,.94,Z+2.01,1.07,2,.19);
-          box(0xac6537,X,.89,Z+2.12,.84,1.78,.086);
-          bud(gold,X+.29,.9,Z+2.21,.079,.079,.079);
-          for(let j of [-1,1]){
-            box(0x342439,X+.94*j,1.59,Z+2.05,.64,.76,.14);
-            box(0xffc15d,X+.94*j,1.59,Z+2.14,.47,.59,.09);
-            box(0x4c2631,X+.94*j,1.59,Z+2.2,.062,.61,.06);
-          }
-          for(let j=0;j<3;j++){
-            const t=-1-5*j;
-            pole(0x3f2938,side*5.02,1.21,t,.108,2.54,.108);
-            bud(0xff8a30,side*5.02,2.71,t,.28,.46,.26);
-            cone(0xffeb81,side*5.02,3.05,t,.19,.59,.2);
-          }
-          for(let j=0;j<4;j++)box(0xa66537,side*3.1,.42,-1.34-j*.77,.73,.84,.71);
+        // Talus fans and frost-fractured overhangs key into the adjoining ridge.
+        for(const sign of [-1,1])for(let i=0;i<34;i++){
+          const t=i*.21,r=.52+rnd()*.8,xx=sign*(4.68+rnd()*1.5)
+          bud(stone[i%4],xx,.02,-t,r,.47+rnd(),.64,.15,i,.4)
+          if(i%3===0)cone(0x80e1e9,xx-sign*.5,.31,-t,.19,.68+rnd(),.2,0,0,sign*.31)
+          if(i%4===0)cone(0x9186a1,xx,3.8,-t,.42,1.1+rnd()*2,.46,PI)
         }
-        for(let j=0;j<25;j++)box(j%2?0x955734:0x825146,0,.069,-j*.54,3.57,.113,.518);
-        for(let j=0;j<28;j++){
-          const side=j%2?1:-1,t=-.54*j;
-          const h=.14+.74*rnd();
-          const X=side*(5.34+.31*cos(j));
-          cone(j%3?0x64a6ac:0x8eddd5,X,h*.5,t,.21,h,.23,.27,j,.23);
-          bud(0x50516a,X-.25*side,.08,t,.22,.21,.31);
+        for(let i=0;i<28;i++){
+          const X=i*.38-5.2
+          bud(0x171527,X,2,-5.45-.84*cos(X),1.2,3.6,.89)
+          bud(stone[i%4],X,.08,-3.96+.92*sin(X),.8,.22,.46)
         }
-        for(let j=0;j<9;j++)bud(0x62412d,1.52*sin(j*.7),.23,-12+1.52*cos(j*.7),.72,.42,.49,0,j*.7);
-        for(let j=0;j<4;j++)bud(0xfde5a8,.76*sin(j*2.39),.54,-12+.71*cos(j*2.39),.34,.53,.36);
-      },"Жилища скебобов"));
+        for(let side of [-1,1])for(let i=0;i<49;i++){
+          const dz=rnd()*16,dx=side*(7+rnd()*6)
+          const base=Mn(x+dx,z-5-dz)-y
+          bud(stone[i%4],dx,base-.35,-dz,1.32+rnd(),1.1+rnd()*1.9,1.44,.2,i,.31)
+        }
+      },"Базальтовое устье"));
       perches.push({roof,x,z,y});
-      for(let j=0;j<6;j++){
-        const sk=make();colony.add(sk.root);sk.root.scale.setScalar(j===0?.81:j===5?1.26:.96);
-        adults.push({sk,x,y,z,j,idx});
-      }
     }
     return (p,time,overhead)=>{
       const [x,z,y]=Ridge.nests[0];
       colony.visible=hypot(x-p.x,z-p.z,y-p.y)<640;
       if(!colony.visible)return;
       for(const h of perches)h.roof.visible=!(overhead&&Math.abs(p.x-h.x)<8.6&&p.z<h.z-3.1&&p.z>h.z-21&&p.y<h.y+6);
-      for(const {sk,x,y,z,j,idx} of adults){
-        const t=time*.52+j*2.4+idx;
-        const flying=j===5;
-        let X=x,Z=z,H=y+1.03;
-        if(flying){X+=13*sin(t);Z+=14*cos(t);H+=11+2*sin(2*t);sk.root.rotation.y=t+PI/2}
-        else{
-          if(j){X+=j<3?(j===1?-1:1)*1.61:.95*sin(t);Z-=j<3?7.2+.65*cos(t):14.1+1.75*cos(t);H=y+.83+.13*Math.abs(sin(4*t))}
-          sk.root.rotation.y=.77*sin(t)+j*.17;
-        }
-        sk.root.visible=hypot(p.x-X,p.z-Z,p.y-H)<112;
-        if(sk.root.visible){sk.root.position.set(X,H,Z);sk.pose(time*9+j,!flying)}
-      }
     };
   }
   // One camera-facing silhouette per real placement. Keep even the last pixel
@@ -9926,7 +9972,7 @@ landPos=position;coastNormal=normal;`,
     Jf = 2569015,
     Ws = (i, t) => Ge(...Fl(i, t));
   // The travelling kit is shared by the coast and inland avatars.
-  let rescue,timber,keep,makeGuard;
+  let rescue,timber,keep,makeGuard,makeBird,eyrie;
   // Metre grid, north up. Bake once from the same elevation, paint and placements as the game.
   let islandSurvey
   function aerialChart(X,Y,W,H){
@@ -10406,6 +10452,11 @@ landPos=position;coastNormal=normal;`,
         labels.filter(l=>major.has(l[3])).forEach(placeName);
         labels.filter(l=>!major.has(l[3])).forEach(placeName);
         rescue?.chart(ctx,sx,sy,rx,ry);
+        if(eyrie?.destination){
+          const q=eyrie.destination,x=sx(rx(q.x)),y=sy(ry(q.z))
+          ctx.save();ctx.translate(x,y);ctx.fillStyle="#221d34";ctx.fillRect(-10,-20,20,20)
+          ctx.fillStyle="#ffcc58";ctx.font="bold 18px monospace";ctx.textAlign="center";ctx.fillText("!",0,-4);ctx.restore()
+        }
         if(keep&&(rescue.finale||keep.data.started)&&!keep.data.end){
           const x=sx(rx(mapX(2050))),y=sy(ry(mapZ(871)))
           ctx.save();ctx.translate(x,y)
@@ -10522,7 +10573,7 @@ landPos=position;coastNormal=normal;`,
     // Flight, arming and detonation are separate. A charge never follows the
     // player through room changes and cannot fire from a cancelled long press.
     let charge=null,cloud,starArt;
-    const stunned=new Map(),bursts=[];
+    const stunned=new Map(),bursts=[],flashDuration=10;
     function hud(){
       const button=document.getElementById("toss");
       const armed=!!charge&&Journey.bomb===4;
@@ -10555,26 +10606,38 @@ landPos=position;coastNormal=normal;`,
       cloud??=ordnanceFX(be,skyCycle);
       bursts.push({scene,fx:cloud(scene,point,true,1.05),age:0});
       for(const enemy of targets()){
-        if(!enemy.hp||enemy.rabbit||enemy.wild||enemy.worm||!enemy.root)continue;
+        if(!enemy.hp||enemy.rabbit||enemy.wild||!enemy.root)continue;
         const distance=point.distanceTo(enemy.p);
         if(distance>6||!visible(point,enemy))continue;
-        const time=3.6-.28*distance;
         let effect=stunned.get(enemy);
         if(!effect){
-          starArt??=CoveArt(({box})=>{
-            for(let i=0;i<3;i++){
-              const x=.39*Math.cos(i*2.094),z=.39*Math.sin(i*2.094);
-              box(0xffc635,x,0,z,.21,.062,.07);box(0xfff9aa,x,0,z,.062,.24,.079);
-            }
-          },"Оглушение");
-          effect={scene,stars:starArt.clone(),time:0};
+          if(!starArt){
+            starArt=CoveArt(({box})=>{
+              for(let i=0;i<3;i++){
+                const x=.43*Math.cos(i*2.094),z=.43*Math.sin(i*2.094);
+                box(0xffc635,x,0,z,.27,.078,.084);box(0xfff9aa,x,0,z,.078,.3,.087);
+                box(0xffd253,x,0,z,.08,.08,.24);
+              }
+            },"Оглушение");
+            starArt.material=new be.MeshBasicMaterial({vertexColors:true});
+          }
+          effect={scene,stars:starArt.clone(),time:0,yaw:enemy.root.rotation.y,
+            tilt:enemy.root.rotation.z,lean:enemy.root.rotation.x,seed:enemy.p.x*.71+enemy.p.z*.43};
           scene.add(effect.stars);stunned.set(enemy,effect);
         }
-        effect.time=Math.max(time,effect.time);
+        effect.time=flashDuration;
         enemy.gearStun=true;
         if(enemy.ring)enemy.ring.visible=false;
         if(enemy.raid)enemy.age=0;
-        if(enemy.state==="attack")enemy.state="idle";
+        if(enemy.air&&(enemy.state==="dive"||enemy.state==="warn")){
+          // Return to orbit after recovery. Never resume a dive at the old target.
+          enemy.state="rise";enemy.start=enemy.p.clone();enemy.target=null;enemy.timer=1.6;
+        }else if(enemy.state==="attack"||enemy.crab){
+          enemy.state="idle";enemy.timer=.68;
+        }
+        if(enemy.ray)enemy.ray.visible=false;
+        if(enemy.aim?.isObject3D)enemy.aim.visible=false;
+        if("wind" in enemy)enemy.wind=0;
       }
     }
     function effects(scene,dt,clear){
@@ -10582,11 +10645,29 @@ landPos=position;coastNormal=normal;`,
       for(const [enemy,effect] of stunned){
         if(scene&&effect.scene!==scene)continue;
         if(clear||!enemy.hp||(effect.time-=dt)<=0){
-          enemy.gearStun=false;effect.stars.removeFromParent();stunned.delete(enemy);
+          enemy.gearStun=false;
+          enemy.root.rotation.set(effect.lean,effect.yaw,effect.tilt);
+          effect.stars.removeFromParent();stunned.delete(enemy);
         }else{
+          // Unsteady steps in place: the collider stays on its side of
+          // walls and ledges. Look around independently of the player.
+          const age=flashDuration-effect.time,s=effect.seed;
+          const weight=Math.min(1,age*9,effect.time*2.7)
+          const sway=Math.sin(age*5.7+s)
+          const stagger=Math.sin(age*2.13+s*3)+.29*sway
+          const turn=2.1*Math.sin(age*1.82+s)+.78*Math.sin(age*3.46+s*.6)
+          enemy.root.rotation.y=effect.yaw+weight*turn
+          enemy.root.rotation.z=effect.tilt+weight*(.25*stagger+.09*Math.sin(age*10))
+          enemy.root.rotation.x=effect.lean+weight*(.15+.16*sway)
+          if(typeof enemy.pose==="function"){
+            if(enemy.air)enemy.pose(age*7+s,true)
+            else enemy.pose(age*5+stagger,.66*weight,0,false)
+          }
           effect.stars.position.copy(enemy.p);
-          effect.stars.position.y+=enemy.air?.7:enemy.crab?.54:2.06;
+          effect.stars.position.y+=enemy.king?3.47:enemy.worm?1:enemy.air?.7:enemy.crab?.54:enemy.rook&&enemy.type==="blue"?1.76:2.06;
           effect.stars.rotation.y+=dt*4.8;
+          effect.stars.position.y+=.13*sway;
+          effect.stars.scale.setScalar(enemy.king?1.54:1);
           effect.stars.visible=enemy.root.visible;
         }
       }
@@ -17584,6 +17665,7 @@ landPos=position;coastNormal=normal;`,
         et !== w && ((w = et), E()),
         (h = !1),
         (v = W.y),
+        eyrie?.inside&&a.set(W.x,W.y+1.04,W.z),
         (d = et ? Math.atan(0.5) : cove ? 0 : (n?.(W) ?? Zl)),
         (chase=0),
         (p = cove ? .18 : et?.17:.22),
@@ -17642,7 +17724,7 @@ landPos=position;coastNormal=normal;`,
       TM(s.zoom - mt) > 1e-4 && ((s.zoom = mt), s.updateProjectionMatrix());
       let lt = u ? Ci(w||keep?.inside ? dt : Ridge.deck(W.x,W.z)??Cove.walk(W.x,W.z)??t(W.x, W.z), -0.64) : dt + (W.y - dt) * 0.38;
       if (((v += (lt - v) * (1 - IM(-et * 12))), u)) {
-        if(keep?.inside&&et>0&&a.distanceTo(W)<38){
+        if(keep?.inside&&et>0&&a.distanceTo(W)<(eyrie?.inside?5:38)){
           a.lerp(c.set(W.x,v+1.04,W.z),1-IM(-et*(keep.focus?3.5:12)))
         }else a.set(W.x,v+1.04,W.z);
         const P = sV;
@@ -21726,7 +21808,7 @@ void main(){
       if (!_.hp || (z && !_.rabbit)) return;
       if(_.keep){J=keep.damage(_,J);if(!J)return}
       ((_.hp = ir(0, _.hp - J)), (_.hit = 0.16));
-      if(_.keep)keep.struck(_);else rescue.struck(_);if(!_.hp&&!_.rabbit)Journey.acquire(_.air?"Перо":"Дублон");
+      if(_.rook)eyrie.struck(_);else if(_.keep)keep.struck(_);else rescue.struck(_);if(!_.hp&&!_.rabbit)Journey.acquire(_.air?"Перо":"Дублон");
       let yt = ft || kt(_);
       (ct && f.blood(yt, ct, !_.hp),
         _.rabbit || pt(yt, _.hp > 0 ? 4 : 13, _.air ? [1775923, 15108151] : [12346156, 16764552], 4),
@@ -21898,7 +21980,7 @@ void main(){
         for (let zt of Bt()) {
           let Yt = kt(zt).sub(ft),
             Zt = Yt.dot(yt),
-            Xt = zt.wild||zt.worm ? (zt.radius ?? 0.65) : zt.air ? 0.57 : zt.rabbit ? 0.31 : zt.crab ? 0.42 : 0.55,
+            Xt = zt.wild||zt.worm||zt.rook ? (zt.radius ?? 0.65) : zt.air ? 0.57 : zt.rabbit ? 0.31 : zt.crab ? 0.42 : 0.55,
             oe = Xt * Xt - Yt.lengthSq() + Zt * Zt;
           if (oe <= 0 || (Zt < 0 && Yt.lengthSq() > Xt * Xt)) continue;
           let le = ir(0, Zt - Math.sqrt(oe));
@@ -23036,7 +23118,8 @@ diffuseColor.a*=wetlandAlpha;`,
       M = new Ro(d, g, p);
     M.arcLengthDivisions = 24;
     const wormInk=new Ht(0x410d11);
-    let S = { p, radius: 0.63, applyDamage: Q },
+    // Keep a single target identity while the head is above the mud.
+    let S = {worm:true,root:l,p,radius:.63,centerOffset:0,damage:Q,applyDamage:Q,get hp(){return a.visible?x:0}},
       w = [S],
       T = "idle",
       C = 0,
@@ -23158,6 +23241,11 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       if (P) return;
       let it = _V(0.1, pu(0, st || 0)); f.emissive.lerp(wormInk,1-Math.exp(-it*11));
+      if(S.gearStun&&x>0&&et().length){
+        // A blinded worm cannot finish the grab it prepared before the flash.
+        E=true;return;
+      }
+      if(E&&T==="rise")W();
       !Y ||
         !Number.isFinite(Y.x) ||
         !Number.isFinite(Y.z) ||
@@ -23425,8 +23513,8 @@ diffuseColor.a*=wetlandAlpha;`,
         targets: () => {
           q.length = 0;
           if(keep?.active){q.push(...keep.targets);return q}
-          q.push(...rescue.guards,...rescue.raiders);gt.life.targets(q,w);Amber.targets(q,w);
-          for (let ct of gt.worm.hitTargets()) q.push({ worm: !0, hp:gt.worm.health, p: ct.p, radius: ct.radius, centerOffset: 0, damage: ct.applyDamage });
+          q.push(...eyrie.targets,...rescue.guards,...rescue.raiders);gt.life.targets(q,w);Amber.targets(q,w);
+          q.push(...gt.worm.hitTargets());
           for(const guard of gt.watch.guards)if(guard.hp&&guard.root.visible)q.push(guard);
           return q;
         },
@@ -23506,17 +23594,11 @@ diffuseColor.a*=wetlandAlpha;`,
         if(d<r&&w.y<p.y+p.height){w.x+=(d?dx/d:1)*(r-d);w.z+=(d?dz/d:0)*(r-d)}
       });
       if(w.z<2100){
-        for(const [x,z] of Ridge.nests){
+        for(const [x,z,y] of Ridge.nests){
           const dx=w.x-x,dz=w.z-z,r=Math.hypot(dx,dz);
-          if(dz< -4&&dz> -20&&Math.abs(dx)<6.65&&w.y<Mn(x,z)+6){
-            w.x=Math.max(x-5.34,Math.min(w.x,x+5.34));
-            w.z=Math.max(w.z,z-16.86);
-            for(const s of [-1,1]){
-              const a=dx-s*4.25,b=dz+12.6-s*(Ridge.nests.findIndex(p=>p[0]===x)-1)*1.46,l=Math.hypot(a,b);
-              if(l<2.63){w.x+=a*(2.63/Math.max(.001,l)-1);w.z+=b*(2.63/Math.max(.001,l)-1)}
-            }
+          if(dz< -4&&dz> -20&&Math.abs(dx)<6.8&&w.y<y+6){
+            w.x=x+Math.max(-4.3,Math.min(4.3,dx));w.z=Math.max(z-7.5,w.z)
           }
-          if(r<3.51){w.x=x+3.51*(r?dx/r:1);w.z=z+3.51*(r?dz/r:0)}
         }
         const lx=w.x-mapX(1198),lz=w.z-mapZ(115),lr=Math.hypot(lx,lz);
         if(lr<4.64){w.x+=lr?lx*(4.64/lr-1):4.64;w.z+=lr?lz*(4.64/lr-1):0}
@@ -23684,7 +23766,7 @@ diffuseColor.a*=wetlandAlpha;`,
       },
       prepare(){
         if(!c.size)bt(Cove.island)
-        const pair=U2({group:dt,box:it,ball:at,blob:rt,tube:ot,rod:At});makeGuard=pair.sahur;rescue.models(pair)
+        const pair=U2({group:dt,box:it,ball:at,blob:rt,tube:ot,rod:At});makeGuard=pair.sahur;makeBird=pair.skebob;rescue.models(pair)
       },
       checkpointHere(point=w){if(u)u.spawn=[point.x,point.z]},
       checkpoint(x,z){
@@ -23749,7 +23831,7 @@ diffuseColor.a*=wetlandAlpha;`,
       },
       get feedback() {
         const shelter=Wilds.room(w);if(shelter)return shelter.name;
-        if(Ridge.nests.some(([x,z,y])=>Math.abs(w.x-x)<7&&w.z<z-4&&w.z>z-21&&w.y<y+6))return "Жилые пещеры";
+        if(Ridge.nests.some(([x,z,y])=>Math.abs(w.x-x)<7&&w.z<z-4&&w.z>z-21&&w.y<y+6))return "Пещеры скебобов";
         if(sand.wet>.14&&!I)return "Зыбучий песок! Прыгай";
         if(Amber.mask(w.x,w.z)>.32)return "Барханы";
         if(Ridge.deck(w.x,w.z)!=null)return "Переправа";
@@ -24731,7 +24813,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (m.highlands = W && T===Cove.island && Gt.z<2105 && Gt.y>2),
         m.harbour && ((m.shoreSlope = -0.5), (m.shoreZ = 2262.6666666666665 - (Gt.x - 1423.3333333333333) * 0.5), (m.across = (Gt.z - m.shoreZ) / Math.sqrt(1.25))),
         (m.inside = W && !w.photo && !T && v.indoors),
-        KordaScore.enter(keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
+        KordaScore.enter(eyrie?.inside?(eyrie.fighting?"siege":"vault"):keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
           m.swamp?(T.id==="mangrove"?"mangrove":"marsh"):Amber.mask(Gt.x,Gt.z)>.27?"dunes":
           m.highlands?"winter":!T?"island":Wilds.title(Gt.x,Gt.z)==="Ветреные луга"?"meadow":Gt.y<3?"coast":"canopy"),
         g.tick(ht, m),
@@ -24831,7 +24913,7 @@ diffuseColor.a*=wetlandAlpha;`,
     };
     rescue=createRescue(be,c,he,questFloor,g,()=>!landing&&W&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen,Fl,
       ()=>globalThis.createCheremsha(be),O,()=>Journey.acquire("Дублон"),slot=>qt.combat.selectorKey(slot),voyage);
-    keep=createKeep(be,c,CoveArt,{
+    const castleAPI={
       x:mapX(2050),z:mapZ(790),enemy:()=>makeGuard(),
       paused:()=>qt.paused||KordaTitle.active||qt.combat.wheelOpen,
       stop:()=>C?.cancel(),heal:()=>C.attack("recover"),hurt:()=>C.attack("hurt"),
@@ -24840,6 +24922,12 @@ diffuseColor.a*=wetlandAlpha;`,
       checkpoint:target=>C?.checkpointHere(target),clearCombat:()=>C?.attack("clearRoom"),
       crossRoom:target=>{C.attack("clearRoom");C.checkpointHere(target)},
       travel:(target,top)=>{C.attack("clearRoom");w.fixedMode(top);voyage.travel(target);nt()}
+    };
+    const castle=keep=createKeep(be,c,CoveArt,castleAPI);
+    eyrie=createEyrie(be,c,CoveArt,castle,{...castleAPI,ridge:Ridge,floor:Mn,
+      guard:()=>makeGuard(),bird:()=>makeBird(),cover:Bombs.cover,play:(...args)=>g.play(...args),music:()=>KordaScore.combat(),
+      change:inside=>{keep=inside?eyrie:castle;document.body.classList.toggle("inEyrie",inside)},
+      forceTop:()=>w.fixedMode(true)
     });
     // Keep the existing reload control in the actual castle header, not behind it.
     // Move the same element so its listeners, accessibility label and ammo state survive.
@@ -24860,7 +24948,11 @@ diffuseColor.a*=wetlandAlpha;`,
         const walker=k().p
         const destination=rescue.finale&&!keep.data.end?new Z(mapX(2050),53,mapZ(871)):null
         const cue=keep.active?keep.signal():rescue.signal(walker,Journey.pin,destination)
-        if(T&&!keep.active&&EagleSight.active)C.sightEnemies(cue.enemies)
+        if(!keep.active&&eyrie.destination&&!Journey.pin)cue.target=eyrie.destination
+        if(T&&!keep.active&&EagleSight.active){
+          C.sightEnemies(cue.enemies)
+          for(const g of eyrie.targets)cue.enemies.push(g.p)
+        }
         EagleSight.draw(ht,walker,cue)
       }
       footLight.value.copy(T?C.p:v.p);
@@ -24884,6 +24976,7 @@ diffuseColor.a*=wetlandAlpha;`,
         c.fog=null;c.background=new Ht(red?0x321427:0x151527)
         h.color.setHex(red?0xff5843:level==="b"?0x99deff:0xffddaa);h.intensity=red?3.8:2.25
         u.color.setHex(level==="b"?0x889bdd:0xffede1);u.intensity=level==="b"?1.26:1.75
+        if(eyrie.inside){c.background.setHex(0x050511);h.intensity=.54;u.intensity=.47}
         const cameraPos=ht.position.clone()
         if(keep.shake&&!q()){ht.position.x+=keep.shake*Math.sin(dt*80)*.59;ht.updateMatrixWorld()}
         try{
@@ -25476,11 +25569,13 @@ diffuseColor.a*=wetlandAlpha;`,
       else if(save.port)v.p.copy(state.p)
       else v.arrive(state)
       if(save.kit)qt.combat.selectorKey(save.kit.slot);
-      keep.restore(save.keepRoom,save.keepData,k().p);
+      const burrow=/^burrow[012]$/.test(save.keepRoom)
+      castle.restore(burrow?null:save.keepRoom,save.keepData,k().p);
+      if(burrow)eyrie.enter(Number(save.keepRoom.at(-1)),true);
       w.reset(k().p);It();nt()
     }
     function crossBorder(){
-      if(w.photo)return;
+      if(w.photo||eyrie.inside)return;
       const pos=k().p;
       const shore=p0(pos.x,pos.z)||(Math.abs(pos.x-1142)<20&&Math.abs(he(pos.x)-pos.z-100)<15);
       // Hand the pier spawn to the same island combat controller as a walk-in.
@@ -25544,7 +25639,8 @@ diffuseColor.a*=wetlandAlpha;`,
         let hn = et || pe("ShiftLeft") || pe("ShiftRight");
         w.sprint(hn&&Math.hypot(Ce,ze)>.12&&!w.photo);
         w.photo && w.movePhoto(Ce, ze, (pe("KeyE") || pe("Space")) - pe("KeyQ"), te, hn);
-        keep.tick(k().p,te,!!T&&!w.photo);
+        if(!eyrie.inside)castle.tick(k().p,te,!!T&&!w.photo);
+        eyrie.tick(k().p,te,!!T&&!w.photo);
         topFrame.update(w.camera);
         let xi = w.camera,
           Dd = { fire: Kt || jt, fly: w.photo, cursor: qt.combat.cursor, touch: qt.combat.touch };
@@ -25572,7 +25668,8 @@ diffuseColor.a*=wetlandAlpha;`,
           Ir.toggleAttribute("data-hazard",!!C.threat||C.sinking||C.mud==="deep");
           (Ir.textContent !== qu && (Ir.textContent = qu), (Ir.hidden = !qu));
         } else (v.update(xi.position, dt, te, !0, w.turn, xi.rotation.x, Ce, ze, hn, Q, w), z || v.stepBattle(te, dt, xi, Dd));
-        Bombs.tick(null,te);crossBorder();
+        if(!keep.frozen)Bombs.tick(null,te);
+        crossBorder();
         if(dt-savedAt>12){snapshot("auto");savedAt=dt}
         ((Q = !1), (jt = !1));
         let Cr = k();

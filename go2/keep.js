@@ -389,7 +389,7 @@ function createKeep(T,scene,art,api){
   function discard(w){w.shot?.removeFromParent();w.mesh.removeFromParent();w.mesh.material.dispose()}
   function damage(g,n){
     if(dialog||!g.hp||api.peace())return 0
-    if(g.role==='g'&&!g.wind&&g.timer<.7&&distance(g.p,hero)>1.4){tone(790);say('Щит! Бей во время замаха',1.2);return 0}
+    if(g.role==='g'&&!g.gearStun&&!g.wind&&g.timer<.7&&distance(g.p,hero)>1.4){tone(790);say('Щит! Бей во время замаха',1.2);return 0}
     const power=n+(save.flags.c4?1:0)
     return g.role==='K'?max(0,min(power,g.hp-(phase===1?48:phase===2?24:0))):power
   }
@@ -512,10 +512,10 @@ function createKeep(T,scene,art,api){
       return
     }
     for(const g of alive)g.root.visible=true
-    const alarm=phase>0||alive.some(g=>distance(g.p,hero)<(g.big?20:9)||g.hit>0)
+    const alarm=phase>0||alive.some(g=>!g.gearStun&&(distance(g.p,hero)<(g.big?20:9)||g.hit>0))
     if(alarm||alive.some(g=>g.alert))tension=clock+4
     for(const [i,g] of alive.entries()){
-      if(g.gearStun){g.wind=0;g.timer=.55;continue}
+      if(g.gearStun){g.alert=false;g.wind=0;g.timer=.55;continue}
       const [,,speed,range]=stats[g.role],role=g.role
       const d=distance(g.p,hero),ranged=range>6
       g.timer-=dt;g.hit-=dt;g.wind=max(0,g.wind-dt);g.alert||=alarm
@@ -891,8 +891,8 @@ function createKeep(T,scene,art,api){
       focus={p:pos(-1,26)}
       story([
       ['Ракушки · рассвет','Черемша встречает первые лодки. Лоцман выводит караван из Пасти. Из открытых амбаров в Лесной Стан везут хлеб.'],
-      ['Черемша','Я оставила у причала два места. Одно для тебя, другое для того, кого мы найдём в следующем плавании.'],
-      ['KNOPIK GO 2  ·  Финал','Шторм стих. Крепость открыта для исследования. Найдено реликвий '+Object.keys(save.loot).length+' из 5.']],
+      ['Черемша','Слышишь? За перевалом зовут птенцы. Белый Клюв держит их под горой. Пока они в клетках, стая будет нападать.'],
+      ['Последняя миссия · Свободная стая',save.eyrie?.saved===7?'Птенцы спасены. Ступай на север пещер. Печать вожака снята.':'Найди гнёзда в западных горах. Освободи трёх птенцов и доберись до трона Белого Клюва.']],
       ()=>{focus=null})
     })
   }
@@ -1046,7 +1046,7 @@ function createKeep(T,scene,art,api){
   ]
   function hint(){
     const f=save.flags
-    if(save.end)return 'Море свободно · исследуй тайники'
+    if(save.end)return save.eyrie?.done?'Пещеры свободны · исследуй тайники':'Финал · найди гнёзда в западных горах'
     if(R===ground)return !save.started?wishes[0]:!clear('out')?'Одолей дозор у ворот':!f.watch?'Обойди правую башню. Найди огонь дозора':!f.cart?'Осмотри телегу справа от ворот':'Войди в водосток слева от ворот'
     if(phase)return ['','I · Отступай после удара','II · Берегись рун на полу','III · Уходи из колец'][phase]
     if(R.army&&!clear(R.id))return 'Осталось врагов · '+targets.filter(g=>g.hp).length
@@ -1211,7 +1211,7 @@ function createKeep(T,scene,art,api){
     const sealedChest=props.find(o=>o.group.visible&&!save.used[o.id]&&['chest','food','key','relic'].includes(o.kind)&&!clear(R.id))
     return {target,hints,route,enemies,items,sealedChest}
   }
-  return {stage,tick,signal,prepare:()=>enter('out'),idle,floor,blocked,trace,collide,damage,struck,map:()=>{if(!dialog)map()},
+  return {stage,tick,signal,persist,prepare:()=>enter('out'),idle,floor,blocked,trace,collide,damage,struck,map:()=>{if(!dialog)map()},
     restore(id,data,p){
       save=Object.assign(blank(),data||{});persist()
       hero=p

@@ -1,0 +1,566 @@
+// Floor cells, collision, peregrine paths and the hand-drawn chart share a grid.
+function eyriePlan(){
+  const rooms=[
+    [0,32,5,'Порог'],[-32,24,5,'Западная арка'],[32,24,5,'Восточная арка'],
+    [-18,17,5,'Медовый зал'],[19,13,5,'Лазурное озеро'],[0,-11,6,'Хрустальный хор'],
+    [0,9,5,'Колодец эха'],[-32,-4,4,'Костяной ход'],[32,-8,5,'Зал корней'],
+    [-21,-27,5,'Спящий ледник'],[22,-28,5,'Осыпь'],[0,-35,9,'Трон Белого Клюва']
+  ]
+  const paths=[
+    [0,32,0,24,-8,24,-8,17,-18,17], [0,27,10,27,10,20,19,20,19,13],
+    [-32,24,-24,24,-24,17,-18,17],[32,24,32,16,25,16,25,13,19,13],
+    [-32,24,-34,11,-29,11,-29,4,-32,4,-32,-4],
+    [-18,17,-18,6,-10,6,-10,10,0,9,6,9,6,4,19,4,19,13],
+    [-32,-4,-23,-4,-23,0,-18,0,-18,-12,-11,-12,-11,-6,0,-6,0,-11],
+    [0,9,0,0,-5,0,-5,-6],[32,16,34,4,28,4,28,-2,32,-2,32,-8],
+    [32,-8,24,-8,24,-14,16,-14,16,-5,7,-5,7,-11,0,-11],
+    [-32,-4,-34,-16,-26,-16,-26,-27,-21,-27,-13,-27,-13,-20,0,-20],
+    [32,-8,34,-23,28,-23,28,-28,22,-28,17,-28,17,-21,8,-21,8,-16,0,-16],
+    [0,-11,0,-35],[-18,6,-24,6], [10,20,10,14],[7,-5,11,-5,11,-11],
+    [-32,-16,-32,-28],[-21,-27,-21,-36,-15,-36],[22,-28,22,-37,31,-37]
+  ]
+  const n=97,grid=new Uint8Array(n*n),key=(x,z)=>Math.round(x)+48+n*(Math.round(z)+48)
+  function carve(x,z,r){
+    for(let i=Math.floor(x-r);i<=x+r;i++)for(let j=Math.floor(z-r);j<=z+r;j++)
+      if(Math.hypot(i-x,j-z)<r+.26*Math.sin(i*3+j*.9))grid[key(i,j)]=1
+  }
+  for(const [x,z,r] of rooms)carve(x,z,r)
+  for(const path of paths)for(let i=2;i<path.length;i+=2){
+    const x=path[i-2],z=path[i-1],dx=path[i]-x,dz=path[i+1]-z
+    for(let j=0;j<=32;j++)carve(x+dx*j/32,z+dz*j/32,2.1+.36*Math.sin(i+j*.17))
+  }
+  function field(start,locked){
+    const next=new Int32Array(n*n),queue=[start]
+    next[start]=start
+    for(let i=0;i<queue.length;i++)for(const d of [1,-1,n,-n]){
+      const k=queue[i]+d
+      if(!grid[k]||next[k]||locked&&Math.floor(k/n)===24&&Math.abs(k%n-48)<6)continue
+      next[k]=queue[i];queue.push(k)
+    }
+    return next
+  }
+  return {rooms,grid,n,key,field}
+}
+
+function createEyrie(T,scene,art,castle,api){
+  const {min,max,sin,cos,hypot,abs,PI}=Math
+  const {rooms,grid,n,key,field}=eyriePlan()
+  const origin=new T.Vector3(864,119,1870)
+  const pos=(x,z,h=0)=>new T.Vector3(origin.x+x,origin.y+h,origin.z+z)
+  const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
+  const cell=p=>key(p.x-origin.x,p.z-origin.z)
+  const stage=new T.Group(),outside=new T.Group()
+  stage.visible=outside.visible=false;scene.add(stage,outside)
+  const vec=new T.Vector3(),torch={value:new T.Vector3()},lightTime={value:0}
+  const ui=document.createElement('div')
+  ui.id='eyrie';ui.hidden=true
+  ui.innerHTML='<section><b></b><small></small><progress hidden></progress></section><button hidden></button><canvas width="388" height="388" hidden></canvas>'
+  document.getElementById('southBeachHud').append(ui)
+  const button=ui.querySelector('button'),chart=ui.querySelector('canvas'),bar=ui.querySelector('progress')
+  const label=ui.querySelector('b'),task=ui.querySelector('small')
+  let seed=213,clock=0,inside=false,hero,built=false,entered=0,oldTop=true,pending,notice='',until=0
+  let barrier,boss,raidDelay=0,rally=0,activeFight=0,checkpoint=0
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const state=()=>castle.data.eyrie??={saved:0,dead:{},done:false}
+  const locked=()=>!castle.data.end||state().saved!==7
+  const under=[],above=[],flock=[],chicks=[],cages=[],fires=[]
+  const door=i=>{const [x,z,y]=api.ridge.nests[i];return new T.Vector3(x,y+.14,z-4.6)}
+  function say(s,duration=3){notice=s;until=clock+duration}
+  function free(x,z){
+    return abs(x)<47&&abs(z)<47&&grid[key(x,z)]&&!(locked()&&abs(x)<5&&abs(z+24)<.65)
+  }
+  function trace(a,b){
+    const steps=Math.ceil(dist(a,b)*4)
+    for(let i=1;i<=steps;i++){
+      const t=i/steps
+      if(!free(a.x-origin.x+(b.x-a.x)*t,a.z-origin.z+(b.z-a.z)*t))return (i-1)/steps
+    }
+    return 1
+  }
+  function collide(p){
+    let x=p.x-origin.x,z=p.z-origin.z
+    if(locked()&&abs(x)<5&&z< -23.18)z=-23.18
+    for(let i=Math.round(x)-1;i<=Math.round(x)+1;i++)for(let j=Math.round(z)-1;j<=Math.round(z)+1;j++){
+      if(free(i,j))continue
+      const dx=x-i,dz=z-j
+      if(abs(dx)<.85&&abs(dz)<.85){
+        if(abs(dx)>abs(dz))x=i+Math.sign(dx||1)*.85
+        else z=j+Math.sign(dz||1)*.85
+      }
+    }
+    p.x=x+origin.x;p.z=z+origin.z
+  }
+  function stonework(){
+    const floor=[0x443f59,0x514967,0x4c4a66,0x45475e,0x54526a]
+    const rock=[0x292a46,0x363551,0x3e4261,0x514363,0x25253e]
+    const cavern=art(({bud,tri,rod,cone})=>{
+      const pick=a=>a[Math.floor(random()*a.length)]
+      for(let k=0;k<grid.length;k++){
+        if(!grid[k])continue
+        const x=k%n-48,z=Math.floor(k/n)-48
+        const a=[x-.5,0,z-.5],b=[x+.5,0,z-.5],c=[x+.5,0,z+.5],d=[x-.5,0,z+.5]
+        tri(pick(floor),a,c,b);tri(pick(floor),a,d,c)
+        if(random()<.18)bud(0x756783,x,.015,z,.14,.044,.21,.08,x)
+        for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+          if(grid[k+dx+n*dz])continue
+          const X=x+dx*.84,Z=z+dz*.84,h=.71+random()*.72
+          bud(pick(rock),X,.24,Z,.85,h,.87,.19,x,.18)
+          bud(pick(rock),X,.31+h*.58,Z,.72,h*.52,.66,.23,z,.12)
+          for(let j=0;j<3;j++)bud(pick(floor),X-.43*dx+random()*.66-.33,.067,Z-.43*dz+random()*.66-.33,.19,.19,.29,0,j)
+          if(random()<.1){
+            const color=x< -8?0xff9846:z< -24?0xdf82fa:0x48e8fe
+            for(let j=-1;j<2;j++)cone(color,X-.3*dx+j*.22,1.13,Z-.33*dz,.21,1.75+random(),.24,-dz*.42,0,j*.36+dx*.42)
+          }
+          if(random()<.13)for(let j=0;j<3;j++)rod(0x82546a,[X,1.31,Z],[x+.25*j,.03,z+.19*j],.04)
+        }
+      }
+      for(const [i,[x,z,r]] of rooms.entries()){
+        // The three colonies leave different traces by the water and in the scree.
+        for(let j=0;j<12;j++){
+          const a=j*2.4,d=r*(.61+random()*.29),X=x+d*sin(a),Z=z+d*cos(a)
+          if(i===3||i===7||i===8){
+            for(let k=0;k<4;k++){
+              const b=k*1.6
+              rod(i===8?0x478891:0xaf7347,[X,.05,Z],[X+.61*sin(b),.1,Z+.42*cos(b)],.041)
+            }
+            if(j%2)bud(0xffb05b,X,.14,Z,.17,.22,.17)
+          }else if(i===4||i===6||i===9){
+            for(let k=0;k<3;k++){
+              rod(0x58959e,[X,.06,Z],[X+.09*k,.32+k*.08,Z],.034)
+              bud(0x63ffe1,X+.09*k,.32+k*.08,Z,.14,.08,.14)
+            }
+          }
+        }
+        for(let j=0;j<25;j++){
+          const a=j*2.4
+          bud(i===11?0x9d5690:i===4?0x33b4c7:0x8e7181,x+sin(a)*r*.77,.015,z+cos(a)*r*.77,.12,.038,.27,0,a)
+        }
+        if(i===4||i===9||i===6)for(let j=0;j<5;j++)
+          bud(j%2?0x197695:0x175476,x-1+sin(j)*1.2,.012,z+cos(j),1.31,.025,1.17)
+        if(i===11)for(let j=0;j<13;j++)
+          cone(0x985fae,x+sin(j*.32-1.92)*6,1,z-6.1*cos(j*.32-1.92),.59,2+random()*3,.63,0,0,.26*sin(j))
+      }
+    },'Ледяное сердце · подземные залы')
+    cavern.position.copy(origin)
+    const mat=cavern.material=cavern.material.clone()
+    mat.onBeforeCompile=s=>{
+      s.uniforms.torch= torch;s.uniforms.clock=lightTime
+      s.vertexShader='varying vec3 grotto;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n grotto=(modelMatrix*vec4(position,1.)).xyz;')
+      s.fragmentShader='varying vec3 grotto;uniform vec3 torch;uniform float clock;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        float r=distance(grotto.xz,torch.xz);
+        float beam=1.-smoothstep(2.2,9.1+.2*sin(clock*3.),r);
+        float gem=smoothstep(.35,.8,max(diffuseColor.g,diffuseColor.r));
+        float vein=.5+.5*sin(grotto.z*1.7+grotto.x*.63+clock);
+        outgoingLight=diffuseColor.rgb*(vec3(.11,.14,.28)+beam*vec3(1.33,1.22,1.18)+gem*(1.1+vein))
+          +outgoingLight*(.16+beam*.48)+vec3(.009,.025,.052)*vein;
+        vec2 local=grotto.xz-vec2(864.,1870.);
+        float amber=1.-smoothstep(.0,7.,length(local-vec2(-18.,17.)));
+        float azure=1.-smoothstep(.0,7.,length(local-vec2(19.,13.)));
+        float throne=1.-smoothstep(3.,10.,length(local-vec2(0.,-35.)));
+        float pool=.5+.5*sin(local.y*8.+sin(local.x*4.+clock*1.8)+clock);
+        outgoingLight+=amber*vec3(.16,.049,.004)*(.92+.08*vein)+azure*vec3(.0,.08,.123)*(.6+.4*pool)
+          +throne*vec3(.087,.009,.054)*(.56+.44*vein);
+        #include <opaque_fragment>`)
+    }
+    stage.add(cavern)
+    const lamp=new T.PointLight(0xffcc89,13,10,1.55)
+    stage.add(lamp);torch.value=lamp.position
+    barrier=art(({cone,box})=>{
+      for(let i=-5;i<=5;i++)cone(i%2?0xbe5985:0x955ab0,i*.53,.99,0,.38,2.6+cos(i),.42,0,0,.09*i)
+      box(0xe4b468,0,.85,0,5,.095,.15)
+    },'Печать вожака')
+    barrier.position.copy(pos(0,-24));stage.add(barrier)
+    for(let i=0;i<3;i++){
+      const [x,z]=rooms[3+i]
+      const cage=art(({rod,pole})=>{
+        for(let j=0;j<12;j++){
+          const a=j*PI/6,b=a+PI/6
+          rod(0xeb9952,[sin(a),0,cos(a)],[sin(a)*.93,1.68,cos(a)*.93],.058)
+          rod(0x643743,[sin(a)*.93,1.68,cos(a)*.93],[sin(b)*.93,1.68,cos(b)*.93],.12)
+        }
+        pole(0xc89359,0,.04,0,1.05,.14,1.05)
+      },'Плетёная клетка')
+      cage.position.copy(pos(x,z));stage.add(cage);cages.push(cage)
+      baby(stage,pos(x,z,.56),i)
+      const [u,v]=rooms[i]
+      const stairs=art(({box,rod})=>{
+        for(let j=0;j<6;j++)box(0xb49887,0,j*.12,j*.38,3,.18,.43)
+        for(let side of [-1,1])rod(0xf4c55a,[side*1.42,0,0],[side*1.42,1.54,2],.08)
+      },'Выход')
+      stairs.position.copy(pos(u,v));stage.add(stairs)
+    }
+  }
+  function baby(parent,at,id){
+    const body=art(({bud,cone})=>{
+      bud(0xa1d8f8,0,0,0,.4,.42,.4)
+      bud(0xffebad,0,-.08,.21,.33,.31,.29)
+      for(const sign of [-1,1]){
+        bud(0x303051,.16*sign,.14,.319,.071,.089,.073)
+        bud(0xffffff,.16*sign,.17,.383,.024,.024,.024)
+      }
+      cone(0xff9641,0,.03,.48,.127,.29,.118,PI/2)
+      cone(0x6bb2ef,.03,.43,0,.097,.34,.094,0,0,.4)
+    },'Птенец')
+    body.position.copy(at);parent.add(body)
+    chicks.push({body,at,id,parent})
+  }
+  function blue(king){
+    const root=new T.Group()
+    const head=art(({bud,cone,rod})=>{
+      bud(king?0x374186:0x2188d3,0,0,0,.55,.57,.53)
+      bud(0x6edeff,0,-.073,.17,.49,.5,.46)
+      bud(0xffedc1,0,-.21,.331,.38,.31,.34)
+      cone(king?0xb7d2ef:0xff7c28,0,.027,.75,.22,.69,.19,PI/2)
+      cone(king?0xfff9ea:0xffcc56,0,.084,.74,.19,.68,.18,PI/2)
+      for(const s of [-1,1]){
+        bud(0xfaf2d3,s*.219,.18,.437,.14,.15,.123)
+        bud(0x151932,s*.206,.16,.51,.092,.102,.067)
+        rod(0x252044,[s*.064,.24,.546],[s*.38,.376,.39],.057)
+        for(let i=0;i<3;i++)cone(king?0xff7350:0x3f97ed,s*(.22+i*.056),.43-i*.06,-.13,.14,.63,.123,-.66,0,-s*.44)
+      }
+      if(king)for(let i=-2;i<=2;i++)cone(0xffc33d,i*.14,.63,0,.134,.66-.11*abs(i),.124,0,0,-.2*i)
+    },king?'Белый Клюв':'Синий клювач')
+    root.add(head)
+    const feet=[-1,1].map(s=>{
+      const foot=art(({bud})=>bud(0xff922e,0,0,0,.144,.123,.278),'Лапки')
+      root.add(foot);foot.position.x=s*.216;return foot
+    })
+    return {root,pose(t,walk,bite){
+      head.position.set(0,.69+.054*sin(t*2),bite*.36)
+      head.rotation.x=bite*.48-.14*walk
+      feet.forEach((f,i)=>f.position.set(f.position.x,.12+max(0,sin(t+i*PI))*.18*walk,.06+.21*walk*cos(t+i*PI)))
+    }}
+  }
+  const ringGeo=new T.RingGeometry(.91,1,32),ringMat=new T.MeshBasicMaterial({color:0xff5836,side:T.DoubleSide})
+  function unit(parent,home,type,id){
+    const king=type==='king',air=type==='wing'
+    const g=air?api.bird():type==='guard'?api.guard():blue(king)
+    g.root.position.copy(home);if(king)g.root.scale.setScalar(1.95)
+    g.root.visible=false
+    const ring=new T.Mesh(ringGeo,ringMat)
+    ring.rotation.x=-PI/2;ring.visible=false
+    parent.add(g.root,ring)
+    Object.assign(g,{rook:true,king,tag:id,home,p:g.root.position,air,type,ring,wind:0,hit:0,timer:.4+random(),
+      hp:king?24:type==='guard'?4:air?2:3,aim:home.clone(),radius:king?1.13:.56})
+    const units=parent===stage?under:above
+    units.push(g)
+    return g
+  }
+  let shards,shatter=0
+  function avalanche(dt){
+    shatter=max(0,shatter-dt)
+    const fall=boss.wind&&boss.volley&&!boss.gearStun
+    shards.visible=!!fall||shatter>0
+    if(fall){
+      shards.position.copy(boss.aim)
+      shards.position.y+=6*(boss.wind/1.15)**.55
+      shards.scale.setScalar(1)
+    }else if(shatter){
+      shards.scale.set(1+.55*(1-shatter/.55),shatter/.55,1+.55*(1-shatter/.55))
+    }
+  }
+  function underground(){
+    if(!built){
+      built=true;stonework()
+      shards=art(({cone})=>{
+        for(let i=0;i<13;i++){
+          const r=.42*Math.sqrt(i),a=i*2.4
+          cone(i%2?0x9fe5ff:0xc2b0ff,r*sin(a),.84,r*cos(a),.31,2.1-.64*r,.32,PI,0,.33*cos(a))
+        }
+      },'Ледопад')
+      stage.add(shards)
+      for(const [i,[x,z]] of rooms.entries())if(i>=3&&i!==11){
+        unit(stage,pos(x-2,z+1),'blue','hall'+i)
+        if(i<=6)unit(stage,pos(x+2,z-1),'blue','guard'+i)
+      }
+      boss=unit(stage,pos(0,-36),'king','boss')
+      for(const x of [-4,4])unit(stage,pos(x,-36),'blue','court'+x)
+    }
+    shatter=0;shards.visible=false
+    for(const g of under){
+      g.hp=state().dead[g.tag]?0:g.king?24:3;g.p.copy(g.home)
+      g.wind=0;g.fury=false;g.volley=false;g.timer=.8;g.ring.visible=g.root.visible=false
+    }
+    for(const [i,c] of cages.entries())c.visible=!(state().saved&1<<i)
+    barrier.visible=locked()
+  }
+  function camp(x,z){
+    const p=new T.Vector3(x,api.floor(x,z),z)
+    const artMesh=art(({rod,box,tri,bud,cone})=>{
+      for(const s of [-1,1]){
+        const X=s*3.1,Z=-1.8
+        for(const a of [-1,1]){
+          const A=[X,2.38,Z-1.6],B=[X,2.38,Z+1.6],C=[X+a*1.65,0,Z+1.6],D=[X+a*1.65,0,Z-1.6]
+          tri(0xb4412c,A,B,C);tri(0xea7140,A,C,D);tri(0x823326,A,D,[X,0,Z-1.6])
+          tri(0x613231,B,C,[X,0,Z+1.52]);rod(0x4c2630,B,C,.068)
+          rod(0xd0a466,[X,.9,Z+1.6],[X+a*2.15,0,Z+2.28],.022)
+        }
+        rod(0x492936,[X,2.38,Z-1.8],[X,2.38,Z+1.8],.088)
+        box(0xa96937,2.85*s,.39,1.76,.86,.78,.85)
+        for(const l of [-1,1])box(0x553532,2.85*s+.28*l,.39,1.76,.079,.81,.88)
+      }
+      for(let j=0;j<12;j++)bud(0x605365,.83*sin(j*.524),.14,.83*cos(j*.524),.29,.21,.24)
+      for(let i=0;i<4;i++)rod(0x683728,[.74*sin(i),.23,.74*cos(i)],[-.74*sin(i),.24,-.74*cos(i)],.108)
+      rod(0x402537,[-1.28,0,.54],[-1.28,3.8,.54],.06)
+      tri(0xffc04e,[-1.28,3.71,.54],[-1.28,2.66,.54],[.28,3.39,.54])
+    },'Стоянка сахуров')
+    artMesh.position.copy(p);outside.add(artMesh)
+    const fire=art(({cone})=>{for(let j=0;j<7;j++)cone(j%2?0xff5d23:0xffd24b,.29*sin(j),.48,.29*cos(j),.24,.92+.21*sin(j),.25,0,0,.26*sin(j))},'Костёр')
+    fire.position.copy(p);outside.add(fire);fires.push(fire)
+    for(const s of [-1,1])unit(outside,p.clone().add(new T.Vector3(1.56*s,0,2.5)),'guard')
+  }
+  function prepare(){
+    for(const [i,[x,z,y]] of api.ridge.nests.entries()){
+      for(let j=-1;j<=1;j++)baby(outside,new T.Vector3(x+j*.76,y+1.1,z+.61+.18*cos(j*3)),i)
+      for(const s of [-1,1]){
+        unit(outside,new T.Vector3(x+s*2.4,y+2,z-1.7),'wing')
+        unit(outside,new T.Vector3(x+s*1.9,y,z-4.1),'blue')
+      }
+    }
+    for(const [x,z] of api.ridge.camps)camp(x,z)
+    for(let i=0;i<6;i++)flock.push(unit(outside,new T.Vector3(),'wing'))
+  }
+  function raid(){
+    for(const [i,g] of flock.entries()){
+      const a=i*2.4,r=7+i*.82
+      g.home.set(hero.x+r*sin(a),hero.y+4,hero.z+r*cos(a))
+      g.p.copy(g.home);g.hp=2;g.timer=i*.38+.25;g.wind=0
+    }
+    rally=15;raidDelay=39;api.music()
+    say('Налёт на перевале · уклоняйся от пикирования!')
+  }
+  let route,fromCell,gate
+  function navigate(){
+    const k=cell(hero)
+    if(fromCell!==k||gate!==locked()){
+      gate=locked();fromCell=k;route=field(k,gate)
+    }
+  }
+  function combat(g,dt){
+    const {p,home,air,king,ring}=g
+    const d=dist(hero,p),roaming=flock.includes(g)
+    const released=!inside&&state().done&&g.type!=='guard'
+    const live=g.hp&&!released&&!api.peace()&&d<38&&(!roaming||rally>0)&&(!king||!locked())
+    g.root.visible=!!live
+    ring.visible=false
+    if(!live||g.gearStun){
+      g.wind=0
+      if(g.gearStun)g.timer=.55
+      return
+    }
+    const obscured=api.cover?.(p,hero)
+    if(obscured)g.wind=0
+    const alert=!obscured&&(roaming||dist(home,hero)<(king?13:air?14:inside?10:12))
+    const sight=!inside||trace(p,hero)===1
+    let goal=obscured?p:alert?hero:home
+    if(inside&&alert&&!sight){
+      const k=route[cell(p)]
+      goal=k?pos(k%n-48,Math.floor(k/n)-48):home
+    }
+    const l=dist(goal,p),dir=vec.copy(goal).sub(p);dir.y=0;dir.normalize()
+    if(l>.12)g.root.rotation.y=Math.atan2(dir.x,dir.z)
+    g.timer-=dt;g.hit=max(0,g.hit-dt)
+    // During the second phase alternate a close sweep with a marked icefall.
+    // The marker is fixed when the attack begins, so a roll always evades it.
+    const range=king?(g.volley?2.36:3.7):air?1.45:1.55
+    const wait=air?.91:king?(g.volley?1.15:.97):.56
+    if(alert&&sight&&d<(g.volley?10:air?6.2:range)&&g.timer<=0&&!g.wind){
+      g.wind=wait;g.aim.copy(air||g.volley?hero:p)
+      if(!inside)g.aim.y=api.floor(g.aim.x,g.aim.z)
+      if(clock>activeFight)api.music()
+      activeFight=clock+4
+    }
+    let bite=0,walk=0
+    if(g.wind){
+      g.wind=max(0,g.wind-dt)
+      const u=1-g.wind/wait
+      ring.visible=true;ring.position.copy(g.aim);ring.position.y+=.105;ring.scale.setScalar(range*(.83+.17*u))
+      bite=u**3
+      if(air)p.lerp(g.aim,min(1,dt*14*bite))
+      if(!g.wind){
+        if(dist(hero,g.aim)<range+.1&&abs(hero.y-g.aim.y)<1.76&&!api.dodge()&&(!inside||trace(g.aim,hero)===1))api.hurt()
+        if(g.volley){shards.position.copy(g.aim);shatter=.55}
+        if(g.fury)g.volley=!g.volley
+        g.timer=air?2.16:g.fury?.53:1.24
+        api.play(king?'boom':'choppy',p,.43,king?.86:1.24)
+      }
+    }else if(l>(alert&&sight?(air?2:.98):.22)){
+      walk=1
+      p.addScaledVector(dir,dt*(air?4.7:king?2.12:2.29)*(g.hit>0?.23:1))
+      for(const o of (inside?under:above))if(o!==g&&o.root.visible&&dist(o.p,p)<.96){
+        const len=max(.01,dist(o.p,p));p.x+=(p.x-o.p.x)*dt/len;p.z+=(p.z-o.p.z)*dt/len
+      }
+      if(inside)collide(p)
+    }
+    const height=inside?origin.y:api.floor(p.x,p.z)
+    if(!air)p.y=height
+    else if(!g.wind)p.y+=((height+2.25+.46*sin(clock*3+home.x))-p.y)*min(1,dt*4)
+    if(air)g.pose(clock*16,false)
+    else if(g.type==='guard')g.pose(clock*9,walk,bite*1.4,false)
+    else g.pose(clock*11,walk,bite)
+  }
+  function enter(i,restore=false){
+    oldTop=api.fixed();entered=i;checkpoint=i
+    inside=stage.visible=true;outside.visible=false
+    underground();chart.hidden=true
+    api.change(true)
+    if(!restore)api.travel(pos(...rooms[i].slice(0,2)),true)
+    else api.forceTop()
+    if(!state().done)api.music()
+    if(!restore)say(state().done?'Стая свободна':state().saved===7?'Северный ход ведёт к вожаку':'Найди три клетки · открой карту')
+    else until=0
+  }
+  function exit(i){
+    const target=door(i);target.z+=1.3;target.y=api.floor(target.x,target.z)
+    close();api.travel(target,oldTop);raidDelay=15
+  }
+  function close(){
+    inside=stage.visible=false;chart.hidden=ui.hidden=true
+    pending=null;api.change(false)
+  }
+  function freeChick(i){
+    state().saved|=1<<i;castle.persist();checkpoint=i+3;cages[i].visible=false
+    api.checkpoint(pos(...rooms[checkpoint].slice(0,2)))
+    api.heal();api.coin();api.play('chest',hero,.68,1.12)
+    barrier.visible=locked()
+    say('Птенец спасён · здоровье восстановлено')
+  }
+  function struck(g){
+    if(g.king&&g.hp>0&&g.hp<=12&&!g.fury){
+      g.fury=true;g.timer=.2;g.wind=0
+      say('Ярость вожака · следи за кольцами!',2.5)
+      api.play('signal',g.p,.71,.64)
+    }
+    if(g.hp)return
+    g.ring.visible=false
+    if(g.tag)state().dead[g.tag]=true
+    if(g.king){
+      state().done=true;activeFight=0
+      api.play('signal',hero,.85,1);api.coin();api.heal()
+      say('Белый Клюв повержен · стая свободна!',6)
+      for(const guard of under)if(guard.tag.startsWith('court')){
+        guard.root.visible=guard.ring.visible=false
+        guard.hp=0;state().dead[guard.tag]=true
+      }
+    }
+    if(g.tag)castle.persist()
+  }
+  function offer(text,fn){
+    button.textContent=text;button.hidden=false;pending=fn
+  }
+  function action(){
+    if(!pending||api.paused()||!chart.hidden)return
+    const fn=pending;pending=null;button.hidden=true;fn()
+  }
+  button.onclick=action
+  chart.onclick=()=>chart.hidden=true
+  function map(){
+    if(!inside)return
+    chart.hidden=!chart.hidden
+    if(chart.hidden)return
+    const ctx=chart.getContext('2d')
+    ctx.fillStyle='#100e24';ctx.fillRect(0,0,388,388)
+    ctx.fillStyle='#635d87'
+    for(let i=0;i<grid.length;i++)if(grid[i])ctx.fillRect(i%n*4,Math.floor(i/n)*4,4,4)
+    ctx.textAlign='center';ctx.font='bold 14px sans-serif'
+    const mark=(x,z,title,col)=>{
+      ctx.fillStyle='#100e24';ctx.fillRect(185+x*4,185+z*4,18,18)
+      ctx.fillStyle=col;ctx.fillText(title,194+x*4,199+z*4)
+    }
+    for(const [i,[x,z]] of rooms.entries())if(i<6||i===11)
+      mark(x,z,i<3?'↑':i===11?'♛':state().saved&1<<(i-3)?'✓':'✦',i<3?'#aaf4ff':i===11?'#ff785f':'#ffd051')
+    mark(hero.x-origin.x,hero.z-origin.z,'●','#6bffb5')
+    ctx.fillStyle='#fff0c7';ctx.fillText('↑ Выход   ✦ Птенец   ♛ Белый Клюв',194,373)
+    api.stop()
+  }
+  addEventListener('keydown',e=>{
+    if(e.repeat||ui.hidden||api.paused())return
+    if(inside&&(e.code==='KeyM'||!chart.hidden&&e.code==='Escape')){
+      e.preventDefault();e.stopImmediatePropagation();map()
+    }else if(e.code==='KeyE'&&pending){
+      e.preventDefault();e.stopImmediatePropagation();action()
+    }
+  },true)
+  function tick(p,dt,walking){
+    hero=p
+    if(!walking){if(inside)close();outside.visible=false;ui.hidden=true;return}
+    if(api.paused())return
+    if(!chart.hidden)return
+    pending=null;button.hidden=true;bar.hidden=true
+    clock+=dt;lightTime.value=clock
+    const s=state()
+    if(inside){
+      ui.hidden=false;torch.value.copy(p);torch.value.y+=2.25
+      navigate()
+      for(const g of under)combat(g,dt)
+      avalanche(dt)
+      let nearest=Infinity,room=0
+      for(const [i,[x,z]] of rooms.entries()){
+        const d=hypot(hero.x-origin.x-x,hero.z-origin.z-z)
+        if(d<nearest){nearest=d;room=i}
+      }
+      const count=[1,2,4].filter(bit=>bit&s.saved).length
+      label.textContent=nearest<7?rooms[room][3]:'Ходы под горой'
+      if(room<3&&nearest<3)offer('Выйти на склон',()=>exit(room))
+      if(room>=3&&room<6&&nearest<2.6&&cages[room-3].visible){
+        if(api.peace()||!under.some(g=>g.hp&&dist(g.p,p)<4))offer('Открыть клетку',()=>freeChick(room-3))
+        else say('Отгони стражей от клетки',.35)
+      }
+      if(!locked()&&nearest<12&&room===11){
+        bar.hidden=s.done||api.peace();bar.max=24;bar.value=boss.hp
+        if(s.done||api.peace())offer('Вернуться к гнёздам',()=>exit(entered))
+      }
+      if(!bar.hidden){
+        task.textContent=boss.gearStun?'Вожак оглушён':boss.volley?'Ледопад · уходи из круга':'Уклоняйся от удара'
+      }else if(s.done&&room===11){
+        label.textContent='KNOPIK GO 2 · Свободная стая'
+        task.textContent=clock<until?notice:'Птенцы вернулись в гнёзда. Реликвии замка · '+Object.keys(castle.data.loot||{}).length+' / 5'
+      }else if(clock<until)task.textContent=notice
+      else if(s.done)task.textContent='Финал · пещеры свободны'
+      else if(count<3)task.textContent='Освободи птенцов · '+count+' / 3'
+      else if(!castle.data.end)task.textContent='Печать снимет победа в замке'
+      else task.textContent=api.peace()?'Для боя включи врагов':'Сразись с Белым Клювом на севере'
+    }else{
+      const mountain=p.z<2085&&p.y>23&&!castle.active&&(!api.ridge.zone||api.ridge.zone(p.x,p.z,p.y)>0)
+      outside.visible=mountain
+      ui.hidden=true
+      raidDelay=max(0,raidDelay-dt);rally=max(0,rally-dt)
+      if(!mountain){rally=0;return}
+      if(!above.length)prepare()
+      for(const fire of fires)fire.scale.y=.94+.15*sin(clock*11)+.13*cos(clock*7)
+      if(p.y>48&&!api.peace()&&!s.done&&!raidDelay)raid()
+      for(const g of above)combat(g,dt)
+      for(let i=0;i<3;i++){
+        const d=dist(door(i),p)
+        if(d>15||abs(p.y-door(i).y)>5)continue
+        ui.hidden=false;label.textContent='Гнёзда скебобов'
+        const guarded=!s.done&&!api.peace()&&above.some(g=>g.hp&&dist(g.home,door(i))<7&&!flock.includes(g))
+        if(d<3.65&&!guarded)offer('Войти в пещеры',()=>enter(i))
+        task.textContent=guarded?'Одолей охрану у входа':'Вход под скальным сводом'
+      }
+      if(ui.hidden&&clock<until){ui.hidden=false;label.textContent='Два Клыка';task.textContent=notice}
+    }
+    for(const {body,at,id,parent} of chicks)if(parent.visible){
+      body.visible=parent===outside||cages[id].visible
+      body.position.y=at.y+.078*Math.abs(sin(clock*4+at.x))
+      body.rotation.y=sin(clock+at.x)*.84
+    }
+  }
+  function signal(){
+    const next=cages.find(c=>c.visible)
+    const target=next?.position??(locked()||state().done?pos(...rooms[entered].slice(0,2)):boss.p)
+    const routePoints=[]
+    let k=cell(target)
+    while(route?.[k]&&route[k]!==k&&routePoints.length<190){
+      routePoints.push(pos(k%n-48,Math.floor(k/n)-48));k=route[k]
+    }
+    return {target,hints:[],route:routePoints.reverse(),enemies:under.filter(g=>g.hp&&g.root.visible).map(g=>g.p)}
+  }
+  return {stage,tick,trace,collide,signal,map,struck,enter,exit,close,
+    floor:()=>origin.y,revive(){api.travel(pos(...rooms[checkpoint].slice(0,2)),true);say('Ты вернулся к безопасному залу')},
+    get targets(){return (inside?under:outside.visible?above:[]).filter(g=>g.root.visible&&g.hp)},
+    get inside(){return inside},get active(){return inside},get frozen(){return !chart.hidden},
+    get fighting(){return activeFight>clock},get data(){return castle.data},
+    get roomId(){return 'burrow'+entered},get name(){return 'Пещеры скебобов'},
+    get destination(){return castle.data.end&&!state().done?door(0):null}}
+}
