@@ -75,7 +75,7 @@
 .crew{grid-area:1/2/3/3;width:100%;overflow:visible}
 [data-phase=tour] .crew{display:none}
 .pal{animation:bob 5s var(--delay) ease-in-out infinite}
-.gaze{transform-box:fill-box;transform-origin:center;animation:blink 4.7s infinite}
+.gaze{transform-box:fill-box;transform-origin:center;animation:blink 4.7s var(--delay,0s) infinite}
 .welcome-shell:has(#password:focus) .gaze{animation:none;transform:scaleY(.13)}
 @keyframes blink{0%,43%,48%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
 @keyframes bob{
@@ -106,18 +106,13 @@
 .card{background-color:#171717}
 .tile::before{inset:-7px;border-radius:calc(var(--radius) + 7px);border-color:#fff}
 .buddy{
-  position:absolute;left:62%;top:-21%;width:35%;height:34%;border-radius:60% 60% 28% 28%;
-  background:#915bff;transform:translateY(85%) scale(.6,1.3);opacity:0;
+  position:absolute;left:57%;top:-25%;width:40%;height:auto;
+  color:#915bff;transform:translateY(85%) scale(.6,1.3);opacity:0;
   transition:transform .3s var(--ease),opacity .16s;pointer-events:none
 }
-.buddy::before,.buddy::after{
-  content:"";position:absolute;top:21%;left:29%;width:10%;height:25%;background:white;border-radius:100px;
-  animation:blink 4.7s infinite
-}
-.buddy::after{left:53%}
-.tile:nth-child(3n+1) .buddy{background:#ff379a;border-radius:44% 34%}
-.tile:nth-child(3n+2) .buddy{background:#00c889}
-.tile:nth-child(4n+2) .buddy{background:#ff9600;border-radius:30%}
+.tile:nth-child(3n+1) .buddy{color:#ff379a}
+.tile:nth-child(3n+2) .buddy{color:#00c889}
+.tile:nth-child(4n+2) .buddy{color:#ff9600}
 .tile.on .buddy{
   opacity:1;transform:rotate(13deg);
   transition:transform .62s .19s cubic-bezier(.23,1.62,.35,1),opacity .2s .18s
@@ -173,12 +168,11 @@ kbd{border:0;color:#ccc}
   color:#5423bf;background:#5423bfda;translate:0 calc(100% - var(--loaded));transition:translate .5s var(--ease)
 }
 .detail:has(.play[data-installing]) .tide{display:block}
-.tide svg{position:absolute;bottom:calc(100% - 1px);width:200%;height:13%;animation:flow 3.2s linear infinite}
+.tide > svg:not(.buddy){position:absolute;bottom:calc(100% - 1px);width:200%;height:13%;animation:flow 3.2s linear infinite}
 .tide .buddy{
-  top:-17%;left:33%;opacity:1;transform:none;border-radius:49% 49% 40% 40%;
+  top:-23%;left:30%;opacity:1;transform:none;
   animation:float 3.2s ease-in-out infinite
 }
-.tide .buddy::before,.tide .buddy::after{top:29%;height:34%}
 @keyframes flow{to{translate:-50%}}
 @keyframes float{
   0%,100%{transform:translate(-28%,8%) rotate(-12deg)}
@@ -222,9 +216,9 @@ kbd{border:0;color:#ccc}
 .one-copy small,.one-copy span{color:var(--violet)}
 .one-total progress::-webkit-progress-value{background:var(--violet)}
 .one-total progress::-moz-progress-bar{background:var(--violet)}
-.calm .buddy,.calm .buddy::before,.calm .buddy::after,.calm .tide svg{animation:none!important}
+.calm .buddy,.calm .gaze,.calm .tide svg{animation:none!important}
 @media(prefers-reduced-motion:reduce){
-  .buddy,.buddy::before,.buddy::after,.tide svg{animation:none!important}
+  .buddy,.gaze,.tide svg{animation:none!important}
 }
 
 #aura-close{background:var(--surf)}

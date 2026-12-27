@@ -434,6 +434,39 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <link href="console.css" rel="stylesheet">
 </head>
 <body>
+<!-- Shared BLUE mascot parts, drawn around the centre of the face. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="frog-face">
+      <path fill="currentColor" d="M-78 -3Q-78 -21 -65 -34C-72 -76 -25 -88 -13 -50Q0 -53 13 -50C25 -88 72 -76 65 -34Q78 -21 78 -3C78 54 -78 54 -78 -3Z"/>
+      <path d="M-14 -7Q0 6 14 -7" fill="none" stroke="#120e21" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <path id="frog-eyes" d="M-37 -49v17M37 -49v17" stroke="white" stroke-width="13" stroke-linecap="round"/>
+    <g id="frog-leg" fill="currentColor">
+      <path d="M-68 5C-109 4 -106 49 -82 51L-86 55Q-91 62 -80 62H-48C-36 60 -34 44 -39 31Z"/>
+    </g>
+    <g id="frog-sit" fill="currentColor">
+      <use href="#frog-leg"/>
+      <use href="#frog-leg" transform="scale(-1 1)"/>
+      <path d="M-58 5C-61 70 61 70 58 5Z"/>
+      <path d="M-40 29Q-35 41 -36 52M40 29Q35 41 36 52" stroke="#000" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <path d="M-32 31L-34 51Q-49 61 -39 65Q-36 66 -32 63Q-27 71 -21 64Q-10 69 -13 59L-17 33M32 31L34 51Q49 61 39 65Q36 66 32 63Q27 71 21 64Q10 69 13 59L17 33"/>
+      <use href="#frog-face"/>
+    </g>
+    <g id="frog-kick" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-26 21Q-83 22 -64 50L-42 76" stroke-width="21"/>
+      <path d="M-54 84L-42 76L-41 91M-42 76L-29 85" stroke-width="9"/>
+      <path d="M-61 8Q-92 9 -99 -18" stroke-width="16"/>
+      <path d="M-114 -20L-99 -18L-104 -33M-99 -18L-91 -30" stroke-width="8"/>
+    </g>
+    <g id="frog-leap">
+      <use href="#frog-kick"/>
+      <use href="#frog-kick" transform="scale(-1 1)"/>
+      <ellipse fill="currentColor" cy="18" rx="45" ry="38"/>
+      <use href="#frog-face"/>
+    </g>
+  </defs>
+</svg>
 <div class="bg" id="bg" aria-hidden="true">
   <div class="game-wallpaper" id="game-wallpaper"></div>
   <div class="game-wallpaper" id="next-wallpaper"></div>
@@ -481,7 +514,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
         <svg viewBox="0 0 200 16" preserveAspectRatio="none">
           <path fill="currentColor" d="M0 8Q25 -6 50 8T100 8T150 8T200 8V16H0Z"/>
         </svg>
-        <span class="buddy"></span>
+        <svg class="buddy" viewBox="-81 -76 162 122" aria-hidden="true"><use href="#frog-face"/><use class="gaze" href="#frog-eyes"/></svg>
       </span></div>
     <div class="d-info">
       <span class="chip" id="dGenre" style="--k:0"></span>
@@ -548,7 +581,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
         <strong id="setting-wallpaper">Фоны игр</strong><i class="settings-toggle" aria-hidden="true"></i>
       </button>
       <button class="settings-switch" type="button" role="switch" data-k="glow" aria-checked="true" aria-labelledby="setting-glow">
-        <strong id="setting-glow">Персонажи BLUE</strong><i class="settings-toggle" aria-hidden="true"></i>
+        <strong id="setting-glow">Лягушки BLUE</strong><i class="settings-toggle" aria-hidden="true"></i>
       </button>
     </section>
     <section class="settings-group" aria-labelledby="settings-audio">
@@ -616,39 +649,34 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <button id="welcome-skip" type="button" hidden>Пропустить</button>
     </div>
     <svg class="crew" viewBox="0 0 600 610" aria-hidden="true">
-      <defs>
-        <g id="eyes" stroke="white" stroke-width="16" stroke-linecap="round">
-          <path d="M-19 -13v26M19 -13v26"/>
-        </g>
-      </defs>
-      <g transform="translate(165 113) rotate(-23)">
+      <g transform="translate(116 89) rotate(-21) scale(0.89)" color="#ff379a">
         <g class="pal" style="--delay:-1s">
-          <path fill="#ff379a" d="M-69 -52Q-67 -105 -22 -80L88 -14Q122 9 81 36L-16 88Q-69 114 -70 60Z"/>
-          <g transform="translate(-10 -7)"><use class="gaze" href="#eyes"/></g>
+          <use href="#frog-leap"/>
+          <use class="gaze" href="#frog-eyes"/>
         </g>
       </g>
-      <g transform="translate(426 175) rotate(15)">
+      <g transform="translate(412 156) rotate(15) scale(1.61)" color="#168aff">
         <g class="pal" style="--delay:-2s">
-          <path fill="#168aff" d="M0 -120C70 -213 185 -115 126 -33C235 0 176 142 86 103C77 211 -86 191 -77 96C-185 146 -217 4 -124 -33C-188 -114 -61 -210 0 -120"/>
-          <g transform="translate(-27 -5) scale(1.48)"><use class="gaze" href="#eyes"/></g>
+          <use href="#frog-sit"/>
+          <use class="gaze" href="#frog-eyes"/>
         </g>
       </g>
-      <g transform="translate(195 310) rotate(18)">
+      <g transform="translate(143 306) rotate(14) scale(1.23)" color="#915bff">
         <g class="pal" style="--delay:-3s">
-          <circle r="118" fill="#915bff"/>
-          <g transform="translate(-32 -18) scale(1.15)"><use class="gaze" href="#eyes"/></g>
+          <use href="#frog-sit"/>
+          <use class="gaze" href="#frog-eyes"/>
         </g>
       </g>
-      <g transform="translate(433 454) rotate(-14)">
-        <g class="pal" style="--delay:-.5s">
-          <rect x="-143" y="-123" width="286" height="246" rx="73" fill="#ff9600"/>
-          <g transform="translate(-59 -36) scale(1.35)"><use class="gaze" href="#eyes"/></g>
+      <g transform="translate(430 420) rotate(-14) scale(1.39)" color="#ff9600">
+        <g class="pal" style="--delay:-0.5s">
+          <use href="#frog-leap"/>
+          <use class="gaze" href="#frog-eyes"/>
         </g>
       </g>
-      <g transform="translate(104 494) rotate(10)">
+      <g transform="translate(126 516) rotate(-10) scale(1.09)" color="#00c889">
         <g class="pal" style="--delay:-2.7s">
-          <path fill="#00c889" d="M0 -70C72 -151 144 -26 76 7C147 77 19 137 -6 73C-60 144 -152 41 -78 -10C-147 -76 -32 -143 0 -70"/>
-          <g transform="translate(-12 5) scale(.93)"><use class="gaze" href="#eyes"/></g>
+          <use href="#frog-sit"/>
+          <use class="gaze" href="#frog-eyes"/>
         </g>
       </g>
     </svg>
@@ -724,7 +752,7 @@ function retryMissingCoverArt(){
 stage.innerHTML=G.map((g,k)=>{
   const image=g.art?`<img class="cover-art" alt="" decoding="async">`:'';
   return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}">
-    <span class="buddy" aria-hidden="true"></span>
+    <svg class="buddy" viewBox="-81 -76 162 122" aria-hidden="true"><use href="#frog-face"/><use class="gaze" href="#frog-eyes"/></svg>
     <span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
 }).join('');
 dots.innerHTML=G.map(g=>`<button aria-label="${g.n}"></button>`).join('');
