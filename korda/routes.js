@@ -4,7 +4,9 @@ function islandRoutes({width:w,height:h,x0,z0,step,heights,surface,point}){
   const {abs,round,min,max,hypot,ceil}=Math
   const X=i=>x0+i%w*step,Z=i=>z0+Math.floor(i/w)*step
   const index=(x,z)=>round((x-x0)/step)+round((z-z0)/step)*w
-  const buildings=[]
+  const buildings=[],nearBuilding=new Uint8Array(count)
+  const clearance=.46
+  const inGrid=k=>k>=w&&k<count-w&&k%w>0&&k%w<w-1
   // Intersect a swept disc with the two local axes of each rotated footprint.
   function hit(a,b,pad=.46){
     const dx=b.x-a.x,dz=b.z-a.z
@@ -34,10 +36,11 @@ function islandRoutes({width:w,height:h,x0,z0,step,heights,surface,point}){
     const c=Math.cos(a),s=Math.sin(a),extent=hypot(r,l)
     const entrance=point(x+door*c+(l+1.24)*s,z-door*s+(l+1.24)*c)
     buildings.push({x,z,r,l,c,s,extent,entrance})
-    const n=ceil((extent+1)/step),center=index(x,z)
+    const n=ceil((extent+step*3)/step),center=index(x,z)
     for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){
       const k=center+i+w*j,dx=X(k)-x,dz=Z(k)-z
-      if(abs(dx*c-dz*s)<r+.78&&abs(dx*s+dz*c)<l+.78)weight[k]=255
+      if(inGrid(k)&&abs(dx*c-dz*s)<r+.78&&abs(dx*s+dz*c)<l+.78)weight[k]=255
+      if(inGrid(k)&&abs(dx*c-dz*s)<r+step*2&&abs(dx*s+dz*c)<l+step*2)nearBuilding[k]=1
     }
   }
   function road(knots,breadth){
@@ -48,20 +51,35 @@ function islandRoutes({width:w,height:h,x0,z0,step,heights,surface,point}){
         const a=x+(u-x)*j/n,b=z+(v-z)*j/n,id=index(a,b)
         for(let l=-margin;l<=margin;l++)for(let m=-margin;m<=margin;m++){
           const k=id+m+w*l
-          if(weight[k]!==255&&(X(k)-a)**2+(Z(k)-b)**2<=radius**2)weight[k]=1
+          if(inGrid(k)&&weight[k]!==255&&(X(k)-a)**2+(Z(k)-b)**2<=radius**2)weight[k]=1
         }
       }
     }
   }
   function tree(x,z){
     const k=index(x,z)
-    if(!weight[k])weight[k]=2
+    if(inGrid(k)&&!weight[k])weight[k]=2
   }
   function cost(k){
     if(weight[k]>2)return weight[k]
     const cell=surface(X(k),Z(k),k,weight[k]===1)
     if(cell.y!=null)levels[k]=cell.y
-    return weight[k]=cell.cost+(weight[k]===2?18:0)
+    return weight[k]=min(254,cell.cost+(weight[k]===2?18:0))
+  }
+  // Sample the real surface, including narrow boardwalks between grid cells.
+  function localCost(p){
+    const k=index(p.x,p.z)
+    if(!inGrid(k))return 255
+    return surface(p.x,p.z,k,weight[k]===1||weight[k]===4).cost
+  }
+  function clearWalk(a,b,pad=clearance){
+    if(hit(a,b,pad))return false
+    const n=max(1,ceil(hypot(a.x-b.x,a.z-b.z)/(step*.45)))
+    for(let i=1;i<=n;i++){
+      const p={x:a.x+(b.x-a.x)*i/n,z:a.z+(b.z-a.z)*i/n}
+      if(localCost(p)>=32)return false
+    }
+    return true
   }
   function snap(p){
     const cx=min(w-2,max(1,round((p.x-x0)/step))),cz=min(h-2,max(1,round((p.z-z0)/step)))
@@ -84,7 +102,7 @@ function islandRoutes({width:w,height:h,x0,z0,step,heights,surface,point}){
     const inside=hit(a,a,0),target=hit(b,b,0)
     if(inside&&inside===target)return [a,b]
     const start=inside?.entrance??a,end=target?.entrance??b
-    if(hypot(a.x-b.x,a.z-b.z)<5&&!hit(a,b,.2))return [a,b]
+    if(hypot(a.x-b.x,a.z-b.z)<5&&clearWalk(a,b,.24))return [a,b]
     const src=snap(start),goal=snap(end)
     if(src<0||goal<0)return []
     for(const k of visited)score[k]=0
@@ -120,10 +138,13 @@ function islandRoutes({width:w,height:h,x0,z0,step,heights,surface,point}){
       if(score[k]!==g)continue
       for(let d=0;d<8;d++){
         const j=k+dirs[d]
-        if(j<w||j>=count-w||j%w===0||j%w===w-1||weight[j]===255)continue
+        if(!inGrid(j)||weight[j]===255)continue
         if(d>=4&&(weight[k+dirs[d%2]]===255||weight[k+(d<6?-w:w)]===255))continue
+        if((nearBuilding[k]||nearBuilding[j])&&hit({x:X(k),z:Z(k)},{x:X(j),z:Z(j)},clearance))continue
         const effort=cost(j),run=d<4?1:1.4142,rise=abs(levels[k]-levels[j])
-        const price=g+effort*run+rise*3+max(0,rise-step*run*.75)*44
+        // Do not cut a diagonal across the wet corner of a bridge or bank.
+        const wetCorner=d>=4&&(cost(k+dirs[d%2])>=32||cost(k+(d<6?-w:w))>=32)
+        const price=g+effort*(effort>=32?5:1)*run+rise*3+max(0,rise-step*run*.75)*44+(wetCorner?350:0)
         if(!score[j]||price+.001<score[j])add(j,k,price)
       }
     }
@@ -155,10 +176,10 @@ function islandRoutes({width:w,height:h,x0,z0,step,heights,surface,point}){
         const x=u.x+t*dx,z=u.z+t*dz,d=hypot(x-a.x,z-a.z)
         if(d<=best){idx=i;best=d;join={x,z}}
       }
-      if(join&&!hit(a,join,.18)){
+      if(join&&clearWalk(a,join,.24)){
         const suffix=route.slice(idx)
-        if(suffix.length>1&&hypot(join.x-suffix[0].x,join.z-suffix[0].z)<.38&&!hit(a,suffix[1],.28))suffix.shift()
-        if(best>.75&&hit(a,suffix[0],.28))suffix.unshift(point(join.x,join.z))
+        if(suffix.length>1&&hypot(join.x-suffix[0].x,join.z-suffix[0].z)<.38&&clearWalk(a,suffix[1],clearance))suffix.shift()
+        if(!clearWalk(a,suffix[0],clearance))suffix.unshift(point(join.x,join.z))
         return [a,...suffix]
       }
     }
@@ -167,22 +188,42 @@ function islandRoutes({width:w,height:h,x0,z0,step,heights,surface,point}){
     return cache.route
   }
   function steer(guard,player){
-    const p=guard.p
-    if(!hit(p,player,.57))return player
-    const route=follow(guard.navigation??={},p,player)
+    const p=guard.p,target=hit(player,player,clearance)?.entrance??player
+    if(clearWalk(p,target,clearance))return target
+    const route=follow(guard.navigation??={},p,target)
     for(let i=1;i<route.length;i++){
       const next=route[i]
-      if(hypot(next.x-p.x,next.z-p.z)>.31)return next
+      if(hypot(next.x-p.x,next.z-p.z)>.18&&clearWalk(p,next,clearance))return next
     }
     return p
   }
+  // The actual spawn may be interpolated between nodes or offset from an
+  // objective. Keep ground guards outside masonry and off deep water.
+  function spawn(p,others=[],spacing=.95){
+    const valid=q=>!hit(q,q,clearance)&&localCost(q)<32&&others.every(g=>!g.hp||hypot(g.p.x-q.x,g.p.z-q.z)>=spacing)
+    if(valid(p))return p
+    for(let radius=.5;radius<=16;radius+=.5){
+      const n=max(8,ceil(radius*12))
+      for(let i=0;i<n;i++){
+        const a=i*2*Math.PI/n,q=point(p.x+radius*Math.cos(a),p.z+radius*Math.sin(a))
+        if(valid(q))return q
+      }
+    }
+    return null
+  }
   function move(g,dir,amount,others,dt,spacing){
-    const p=g.p,q=p.clone().addScaledVector(dir,amount)
+    const p=g.p
+    if(hit(p,p,clearance)){
+      const safe=spawn(p,others.filter(other=>other!==g),spacing)
+      if(safe){p.copy(safe);g.navigation=null}
+      return
+    }
+    const q=p.clone().addScaledVector(dir,amount)
     for(const other of others)if(other!==g&&hypot(other.p.x-p.x,other.p.z-p.z)<spacing)
       q.addScaledVector(p.clone().sub(other.p).normalize(),dt*2)
-    if(!hit(p,q)){p.x=q.x;p.z=q.z;return}
-    if(!hit(p,{x:q.x,z:p.z}))p.x=q.x
-    if(!hit(p,{x:p.x,z:q.z}))p.z=q.z
+    if(clearWalk(p,q,clearance)){p.x=q.x;p.z=q.z;return}
+    if(clearWalk(p,{x:q.x,z:p.z},clearance))p.x=q.x
+    if(clearWalk(p,{x:p.x,z:q.z},clearance))p.z=q.z
   }
-  return {hit,house,road,tree,find,follow,steer,move}
+  return {hit,house,road,tree,find,follow,steer,move,spawn}
 }

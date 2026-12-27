@@ -72,7 +72,15 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   root.add(sign)
   // One polyline for the atlas, the walking guide and the direction arrow.
   const navigation={},pinNavigation={}
-  const nav=world?.nav
+  // The island grid is built after this mission controller. Resolve it at
+  // runtime rather than capturing undefined before voyage.nav is attached.
+  let nav=world?.nav,cottages=null,registeredCottages=false
+  function syncNav(){
+    nav=world?.nav
+    if(nav&&cottages&&!registeredCottages&&world.addCottages){
+      world.addCottages(cottages);registeredCottages=true
+    }
+  }
   const routeMesh=new T.InstancedMesh(cube,new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}),200)
   routeMesh.name='Путь к цели';routeMesh.count=0;routeMesh.frustumCulled=false;root.add(routeMesh)
   const violet=new T.Color(0x8123ed),orchid=new T.Color(0xd34cff),glow=new T.Color(0xffdbff),ink=new T.Color()
@@ -104,7 +112,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       }
       const a=waypoints[j-1],b=waypoints[j],u=(d-base)/(dist(a,b)||1)
       const x=Math.round((a.x+(b.x-a.x)*u)/cell)*cell,z=Math.round((a.z+(b.z-a.z)*u)/cell)*cell
-      if(x===prevX&&z===prevZ)continue
+      if(x===prevX&&z===prevZ||nav?.hit({x,z},{x,z},.1))continue
       prevX=x;prevZ=z
       const f=d/Math.min(span,14),shine=ease(1-Math.abs(head-d/span)*7)
       const size=.194+.033*shine
@@ -125,6 +133,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   }
   aid.onclick=treat
   function setup(enemies,factory,homes,flyer){
+    cottages=homes.houses;syncNav()
     bird=flyer
     team=enemies;make=factory
     team.forEach((g,j)=>{
@@ -133,7 +142,6 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       g.root.visible=!idle()&&!!g.hp&&(state.club||j===0)
     })
     if(ward.length)return
-    world?.addCottages?.(homes.houses)
     for(const [j,h] of homes.houses.entries()){
       const pos=vec(...h.point(-.49,-.41));pos.y=h.y+.65
       const m=new T.Group();m.position.copy(pos);root.add(m)
@@ -236,7 +244,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       say(["Засада на тропе!","Сахуры перекрыли перевал!","Последний дозор · Берегись вожака!"][wave])
       for(let j=0;j<wave+2;j++){
         const g=make(),boss=wave===2&&!j
-        g.p=g.root.position;g.p.copy(route[index+j]);g.hp=boss?7:3;g.id01=10+j;g.timer=0;g.hit=0
+        g.p=g.root.position;const intended=route[Math.min(route.length-1,index+j)]
+        const spawn=nav?nav.spawn(intended,guards,1.1):intended
+        if(!spawn)continue
+        g.p.copy(spawn);g.hp=boss?7:3;g.id01=10+j;g.timer=0;g.hit=0
         g.root.scale.setScalar(boss?1.27:1)
         if(boss)part(g.root,red,0,1.45,0,.86,.14,.86)
         const ring=new T.Mesh(new T.RingGeometry(1.53,1.61,32),new T.MeshBasicMaterial({color:0xff442d}))
@@ -399,6 +410,12 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         g.p.copy(center)
         const line=name==='east'||name==='west'
         g.p.x+=line?0:(i%2?-1:1)*(2+i*.52);g.p.z+=line?i-1:name==='wheel'?0:1.55*i-1.6
+        if(!g.air&&nav){
+          const spawn=nav.spawn(g.p,guards,.95)
+          if(!spawn){g.root.visible=false;pool.push(g);return}
+          g.p.copy(spawn)
+        }
+        g.navigation=null
         g.p.y=floor(g.p.x,g.p.z)+(g.air?6:0)
         g.root.visible=true;guards.push(g)
       })
@@ -530,6 +547,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(e.code==="KeyH")treat()
   })
   function update(p,heading,time,active,inland,indoor,quiet){
+    syncNav()
     root.visible=active;panel.hidden=!active;player=p;peace=quiet
     if(!active){reachable=false;return}
     const dt=Math.max(0,Math.min(.08,time-previous));previous=clock=time
@@ -604,7 +622,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     sign.visible=!!current&&current.kind!=="start"&&range<40&&!reachable
     if(current){
       if(reachable)action.textContent="E · "+(current.kind==="finish"?"Отдать лекарства":current.name)
-      const next=world?.destination?current.pos:waypoints[1]??current.pos
+      const next=waypoints[1]??goal?.pos??current.pos
       const dx=next.x-p.x,dz=next.z-p.z
       arrow.style.transform="rotate("+(Math.atan2(dx,-dz)-heading)+"rad)"
       sign.position.copy(current.pos);sign.position.y+=2.38+.16*Math.sin(time*4);sign.rotation.y=time*2
@@ -613,6 +631,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     label.textContent=time<until?message:current?(current.bit&&current.bit!==8?'Лекарства '+(3-quest.length)+'/3':current.name)+' · '+Math.ceil(!world?.destination&&length?length:range)+' м':chapter()>5?'Корда · Путь свободен':('На карте · 0'+chapter()+' '+titles[chapter()])
   }
   function chart(ctx,sx,sy,rx,ry){
+    syncNav()
     const xy=p=>[sx(rx(p.x)),sy(ry(p.z))]
     const goal=player&&trace(player,current)
     if(!goal)return
