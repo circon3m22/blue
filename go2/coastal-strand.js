@@ -225,7 +225,7 @@ const TidalStrand=(()=>{
       inst.name='Литораль · '+names[k];inst.frustumCulled=false;inst.receiveShadow=true;inst.castShadow=k<=2;
       inst.count=0;inst.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(inst);return objs[k]=inst
     }
-    return (p,fr)=>{
+    return (p,fr,hidden=null)=>{
       for(const m of objs)if(m){m.count=0;m.visible=false}
       if(p.y>280)return;
       const ix=floor(p.x/32),iz=floor(p.z/32);
@@ -234,6 +234,7 @@ const TidalStrand=(()=>{
         ball.center.set((ix+a+.5)*32,3,(iz+b+.5)*32);ball.radius=29;
         if(!visible(fr,ball))continue;
         for(const row of cell){
+          if(hidden?.(row.x,row.y,row.z,2.1*row.sy,Math.max(row.sx,row.sz)))continue;
           const k=row.k,reach=k<3?min(208,79+67*row.sx):k===4?68:k===6?57:47;
           if((row.x-p.x)**2+(row.z-p.z)**2+(row.y-p.y)**2>reach*reach)continue;
           const m=use(k);if(m.count===m.instanceMatrix.count)continue;

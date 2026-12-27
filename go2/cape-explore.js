@@ -36,7 +36,10 @@ globalThis.CapeExplore=(()=>{
     if(approaches.some(a=>a.fade(x,z)>0&&nearPath(x,z,a)?.d<2.8+pad))return true;
     return zones().some(c=>c.reserved?.(x,z,pad));
   }
-  function title(x,z){for(const c of zones()){const label=c.title?.(x,z);if(label)return label}return ''}
+  function title(x,z,actor=null){
+    const y=actor?.capeLayer==="lower"?actor.y:Number.MAX_VALUE;
+    for(const c of zones()){const label=c.title?.(x,z,y);if(label)return label}return ''
+  }
   function floorAt(x,z,base,actor){
     for(const c of zones()){
       const y=c.floor?.(x,z,base,actor);
@@ -45,7 +48,148 @@ globalThis.CapeExplore=(()=>{
     return base;
   }
   function contact(p){for(const c of zones())c.contact?.(p)}
-  function inside(p){return !!p&&zones().some(c=>c.inside?.(p.x,p.z,p.y))}
+  const cavity=(x,z)=>west()?.cavity?.(x,z)??null;
+  const underground=p=>{
+    const q=p?.capeLayer==="lower"?cavity(p.x,p.z):null;
+    return !!(q?.covered||q?.portal);
+  };
+  function inside(p){
+    if(!p)return false;
+    if(p.capeLayer==="upper")return false;
+    if(p.capeLayer==="lower")return !!cavity(p.x,p.z)?.covered;
+    return zones().some(c=>c.inside?.(p.x,p.z,p.y));
+  }
+  function setLayer(p,ground,requested,restore=false){
+    if(!p)return "upper";
+    const c=west(),q=cavity(p.x,p.z),base=ground(p.x,p.z);
+    // Unknown layer is an old save; its original foot height decides which
+    // side of the restored terrain the player occupied. A new teleport is
+    // always explicitly upper unless it is at the genuine cave threshold.
+    const open=!!(q?.covered||q?.portal);
+    let layer=requested==="lower"&&open?"lower":requested==="upper"?"upper":
+      c?.layer?.(p,base,null)??"upper";
+    if(layer==="lower"&&!open)layer="upper";
+    p.capeLayer=layer;
+    if(restore&&c?.bounds){
+      const [x0,x1,z0,z1]=c.bounds;
+      if(p.x>=x0&&p.x<=x1&&p.z>=z0&&p.z<=z1){
+        if(layer==="lower"&&Number.isFinite(q?.floor)){
+          const cap=q.covered&&Number.isFinite(q.ceiling)?q.ceiling-1.42:q.floor+1.2;
+          p.y=clamp(p.y,q.floor,max(q.floor,cap));
+        }else if(Number.isFinite(base)&&base>.5&&p.y<base-.55){
+          // A legacy save on an old cut wall that is now solid rock goes on
+          // its genuine surface, never into a sealed nonwalkable cell.
+          p.y=base;
+        }
+      }
+    }
+    return layer;
+  }
+  function walk(p,before,ground){
+    const c=west();if(!c?.cavity||!c.layer)return;
+    const base=ground(p.x,p.z),a=cavity(before.x,before.z),b=cavity(p.x,p.z);
+    const prior=p.capeLayer==="lower"?"lower":"upper";
+    let next=c.layer(p,base,prior);
+    // A ground-level entrance, not a projection onto the cave footprint,
+    // changes the layer. The roof remains walkable over all covered rooms.
+    if(prior==="upper"&&next==="lower"&&!b?.portal)next="upper";
+    if(prior==="lower"&&next!=="lower"&&a?.covered&&!a?.portal){
+      p.x=before.x;p.z=before.z;next="lower";
+    }
+    p.capeLayer=next==="lower"?"lower":"upper";
+  }
+  function jumpLimit(p){
+    if(!underground(p))return Infinity;
+    const q=cavity(p.x,p.z),ceiling=q?.ceiling??west()?.tunnelCeiling?.(p.x,p.z);
+    return q?.covered&&Number.isFinite(q.floor)&&Number.isFinite(ceiling)?max(0,ceiling-q.floor-1.42):Infinity;
+  }
+  function orbitCamera(p,target,eye,ground=null){
+    if(!underground(p))return false;
+    const ox=target.x,oy=target.y,oz=target.z,dx=eye.x-ox,dy=eye.y-oy,dz=eye.z-oz;
+    function trace(xd,yd,zd){
+      const length=hypot(xd,yd,zd),steps=max(1,ceil(length/.14));let reach=0,previous=cavity(p.x,p.z);
+      for(let i=1;i<=steps;i++){
+        const f=i/steps,x=ox+xd*f,y=oy+yd*f,z=oz+zd*f,q=cavity(x,z);
+        if(q?.covered||q?.portal){
+          if(q.q>-.12||!Number.isFinite(q.floor)||y<q.floor+.22||
+            q.covered&&Number.isFinite(q.ceiling)&&y>q.ceiling-.22)break;
+        }else{
+          // A camera may look outward through an actual open mouth, but a
+          // ray from the buried chamber cannot pass through a side wall.
+          if(previous?.covered||!ground||y<ground(x,z)+.36)break;
+        }
+        previous=q;reach=f;
+      }
+      return {x:xd,y:yd,z:zd,reach,length,score:reach*length};
+    }
+    let best=trace(dx,dy,dz);
+    // At a bend or a low entrance, an obstructed ray should move a short
+    // way along the corridor rather than into the character or solid wall.
+    // Keep the requested direction whenever a usable radius is available.
+    if(best.score<1.7){
+      for(const a of [.38,-.38,.76,-.76,1.3,-1.3,1.9,-1.9,Math.PI]){
+        const c=Math.cos(a),s=Math.sin(a),q=trace(dx*c-dz*s,Math.min(.6,dy),dx*s+dz*c);
+        q.score-=Math.abs(a)*.14;
+        if(q.score>best.score)best=q;
+        if(best.score>2.5)break;
+      }
+    }
+    const f=max(.025,best.reach-.018);
+    eye.set(ox+best.x*f,oy+best.y*f,oz+best.z*f);
+    return true;
+  }
+  function exteriorOrbit(p,target,eye,ground){
+    const b=west()?.bounds;
+    if(!b||p.x<b[0]-10||p.x>b[1]+10||p.z<b[2]-10||p.z>b[3]+10)return;
+    // At the two cliff mouths the ordinary exterior height-ray can have a
+    // coarse gap. Validate the entire view segment against the actual upper
+    // terrain and the portal's open lower profile before committing to it.
+    target.y=max(target.y,floorAt(p.x,p.z,ground(p.x,p.z),p)+1.12);
+    const ox=target.x,oy=target.y,oz=target.z,dx=eye.x-ox,dy=eye.y-oy,dz=eye.z-oz;
+    function trace(xd,yd,zd){
+      const length=hypot(xd,yd,zd),n=max(1,ceil(length/.13));let reach=0;
+      for(let i=1;i<=n;i++){
+        const f=i/n,x=ox+xd*f,z=oz+zd*f,y=oy+yd*f,q=cavity(x,z);
+        const base=q?.portal&&q.q<-.14?q.floor:ground(x,z);
+        if(y<base+.35)break;
+        reach=f;
+      }
+      return {x:xd,y:yd,z:zd,reach,score:reach*length};
+    }
+    let best=trace(dx,dy,dz);
+    if(best.reach>.995)return;
+    for(const lift of [1.4,2.8,4.0]){
+      const q=trace(dx,dy+lift,dz);q.score-=lift*.28;
+      if(q.score>best.score)best=q;
+      if(q.reach>.995)break;
+    }
+    const f=max(.04,best.reach-.015);eye.set(ox+best.x*f,oy+best.y*f,oz+best.z*f);
+  }
+  function cutContext(p,cam){
+    if(!cam?.isOrthographicCamera||!inside(p))return null;
+    const m=cam.matrixWorld?.elements,dy=m?.[9]??(cam.position.y-p.y);
+    if(!Number.isFinite(dy)||abs(dy)<.1)return null;
+    return {x:p.x,y:p.y,z:p.z,sx:(m?.[8]??(cam.position.x-p.x))/dy,
+      sz:(m?.[10]??(cam.position.z-p.z))/dy};
+  }
+  function hideUpper(cut,x,y,z,h=0,r=.6){
+    if(!cut||abs(x-cut.x)>32+h||abs(z-cut.z)>32+h||y+h<cut.y+.65)return false;
+    const root=cavity(x,z);
+    if(root?.covered&&y>=root.ceiling-.22)return true;
+    // At the original tilted overhead angle, a tall crown rooted outside a
+    // cut tile can still cast a silhouette directly across the lower tunnel.
+    // Trace its projected footprint to the active floor, not merely its root.
+    for(const f of [.15,.57,.91]){
+      const dy=y+h*f-cut.y;
+      if(dy<.65)continue;
+      const a=x-dy*cut.sx,b=z-dy*cut.sz;
+      if(hypot(a-cut.x,b-cut.z)<2.7+r)return true;
+      if(cavity(a,b)?.covered)return true;
+      if(r>.5&&(cavity(a+r,b)?.covered||cavity(a-r,b)?.covered||
+        cavity(a,b+r)?.covered||cavity(a,b-r)?.covered))return true;
+    }
+    return false;
+  }
   function scan(b,w,h,x0,z0,step,fn){
     const [xa,xb,za,zb]=b;
     for(let j=max(1,floor((za-z0)/step));j<=min(h-2,ceil((zb-z0)/step));j++)
@@ -96,7 +240,9 @@ globalThis.CapeExplore=(()=>{
     if(!p||![p.x,p.y,p.z].every(Number.isFinite))return null;
     for(const l of landmarks()){
       if(claimed(l.id)||hypot(p.x-l.x,p.z-l.z)>(l.radius??1.55))continue;
-      const y=ground(l.x,l.z);
+      const q=String(l.id).startsWith("west-")?cavity(l.x,l.z):null;
+      if(q?.covered&&!underground(p))continue;
+      const y=(q?.covered||q?.portal)&&Number.isFinite(q.floor)?q.floor:ground(l.x,l.z);
       if(Number.isFinite(y)&&abs(p.y-y)<(l.heightTolerance??1.25))return l;
     }
     return null;
@@ -108,5 +254,5 @@ globalThis.CapeExplore=(()=>{
     claims.add(l.id);loot[l.loot]=(Number(loot[l.loot])||0)+l.count;
     return true;
   }
-  return {entry,landmarks,reserved,title,floorAt,contact,inside,sculpt,paint,route,build,nearbyReward,grant,westApproach,eastApproach};
+  return {entry,landmarks,reserved,title,floorAt,contact,cavity,underground,inside,setLayer,walk,jumpLimit,orbitCamera,exteriorOrbit,cutContext,hideUpper,sculpt,paint,route,build,nearbyReward,grant,westApproach,eastApproach};
 })();

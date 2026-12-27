@@ -20,11 +20,11 @@ window.capeQA={
  place(x,z){if(W)Yt(false);Yt(true,false,Cove.district(x,z));C.checkpoint(x,z);w.fixedMode(true);w.reset(C.p);C.refresh(w,dt);nt()},
  getModule(which){return which==='west'?(globalThis.CapeWest??CapeWest):(globalThis.CapeEast??CapeEast)},
  plan(which){const M=this.getModule(which);return {entry:M.entry,route:M.route??M.path,fullRoute:M.fullRoute,pools:M.pools,routes:M.routes,landmarks:M.landmarks,caves:M.caves||null,approach:CapeExplore.westApproach,colliders:M.debug?.()}},
- state(){const p=k().p,q=Cove.floor(p.x,p.z);return {p:p.toArray(),terrain:Mn(p.x,p.z),floor:q.floor,water:q.waterDepth,
+ state(){const p=k().p,q=Cove.floor(p.x,p.z,p);return {p:p.toArray(),terrain:Mn(p.x,p.z),floor:q.floor,water:q.waterDepth,
     title:Wilds.title(p.x,p.z),region:T?.id||'beach',angle:w.turn,ortho:w.camera.isOrthographicCamera,
     frame:t.info.render.frame,programs:t.info.programs?.length||0,graphics:j,webgl2:t.getContext() instanceof WebGL2RenderingContext,
     toast:document.getElementById('catchNote').textContent,loot:JSON.parse(localStorage.getItem('go2.journal.1')||'{}'),gpu:window.capeDraws}},
- samples(points){return points.map(([x,z])=>{const f=Cove.floor(x,z),p=new Z(x,f.floor,z),p0=p.clone();Wilds.contact(p);Cove.contact(p);Ridge.rail(p);
+ samples(points){return points.map(([x,z])=>{const cave=CapeWest.cavity?.(x,z),p=new Z(x,Mn(x,z),z);if((cave?.covered||cave?.portal)&&cave.q<=.7)p.capeLayer='lower';const f=Cove.floor(x,z,p);p.y=f.floor;Wilds.contact(p);Cove.contact(p);Ridge.rail(p);
     return {x,z,ground:Mn(x,z),floor:f.floor,bed:f.bed,water:f.waterDepth,push:Math.hypot(p.x-x,p.z-z),after:p.toArray()}})},
  fullChart(){return aerialChart(613,1618,360,416).toDataURL('image/png')},
  atlasSpecs(){return {castle:Wilds.sites[1],gate:keepExteriorPlan().entrance,lighthouse:[mapX(1198),mapZ(115)],mill:Wilds.millSite,nests:Ridge.nests,wrecks:voyage.wrecks}},

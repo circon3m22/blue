@@ -6,6 +6,7 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const sandbox={};
 for(const name of ['cape-west.js','cape-east.js','cape-explore.js'])vm.runInNewContext(read(name),sandbox);
 const E=sandbox.CapeExplore;
+const W=vm.runInNewContext('CapeWest',sandbox);
 test('both authored capes expose real accessible pins and unique journal rewards',()=>{
   const w=E.entry('west'),e=E.entry('east'),labels=E.landmarks();
   assert.ok(w[0]<1000&&e[0]>1255&&w[1]>2600&&e[1]>2550);
@@ -21,9 +22,12 @@ test('both authored capes expose real accessible pins and unique journal rewards
 test('automatic nearby discovery respects walking height, never duplicates loot, and survives native journal serialization',()=>{
   const claims=new Set(),loot={Дублон:7};
   for(const l of E.landmarks()){
-    const p={x:l.x,y:3,z:l.z};
+    const q=E.cavity(l.x,l.z),lower=!!q?.covered;
+    const y=(q?.covered||q?.portal)?q.floor:3;
+    const p={x:l.x,y,z:l.z,capeLayer:lower?'lower':'upper'};
     assert.equal(E.nearbyReward({...p,x:l.x+4},id=>claims.has(id),()=>3),null);
-    assert.equal(E.nearbyReward({...p,y:8},id=>claims.has(id),()=>3),null);
+    assert.equal(E.nearbyReward({...p,y:y+4},id=>claims.has(id),()=>3),null);
+    if(lower)assert.equal(E.nearbyReward({...p,capeLayer:'upper'},id=>claims.has(id),()=>3),null);
     const prize=E.nearbyReward(p,id=>claims.has(id),()=>3);
     assert.equal(prize.id,l.id);
     const before=loot[l.loot]??0;
@@ -35,6 +39,67 @@ test('automatic nearby discovery respects walking height, never duplicates loot,
   const snapshot=JSON.parse(JSON.stringify({loot,capes:[...claims]}));
   for(const l of E.landmarks())assert.equal(E.grant(l,new Set(snapshot.capes),snapshot.loot),false);
   assert.deepEqual(snapshot.loot,loot);
+});
+test('real overlapping roof and lower floor: explicit layer, legacy saves and jump/orbit camera never swap floors',()=>{
+  const ground=(x,z)=>{
+    const s=W.section(x,z);
+    if(!s)return 12;
+    return s.y+(s.a.along>=3.18&&s.a.along<=6.82?4.7:0);
+  };
+  W.setTerrain(ground);
+  try{
+    const loc=W.landmarks.find(l=>l.id==='west-grotto'),q=E.cavity(loc.x,loc.z),top=ground(loc.x,loc.z);
+    assert.ok(q.covered&&top-q.floor>3);
+    const old={x:loc.x,y:q.floor,z:loc.z};
+    assert.equal(E.setLayer(old,ground,undefined,true),'lower');
+    assert.equal(E.floorAt(old.x,old.z,top,old),q.floor);
+    assert.equal(E.floorAt(old.x,old.z,top),top,'actorless floor must be real surface');
+    const roof={x:old.x,y:top,z:old.z};
+    assert.equal(E.setLayer(roof,ground,undefined,true),'upper');
+    assert.equal(E.floorAt(roof.x,roof.z,top,roof),top);
+    assert.equal(E.inside(roof),false);
+    assert.equal(E.inside(old),true);
+    const matrixWorld={elements:Array(16).fill(0)};matrixWorld.elements[8]=.41;matrixWorld.elements[9]=.72;matrixWorld.elements[10]=.56;
+    const cam={isOrthographicCamera:true,matrixWorld};
+    const cut=E.cutContext(old,cam);
+    assert.ok(cut);
+    assert.equal(E.cutContext(roof,cam),null,'roof walk must retain all ordinary foliage');
+    assert.equal(E.cutContext(old,{...cam,isOrthographicCamera:false}),null,'interior orbit keeps solid terrain');
+    assert.equal(E.hideUpper(cut,old.x,top,old.z,7,2),true);
+    // Crown rooted to the southeast of the cave, but projected across
+    // Knopik by the real tilted overhead ray, must be absent in cutaway.
+    const dy=(top+5)-old.y;
+    assert.equal(E.hideUpper(cut,old.x+dy*cut.sx,top,old.z+dy*cut.sz,9,2.4),true);
+    assert.equal(E.hideUpper(cut,old.x+90,top,old.z+90,7,2),false);
+    // A restore carrying an explicit layer must not rely on y heuristics.
+    const buried={...old,y:q.floor+.9};
+    assert.equal(E.setLayer(buried,ground,'upper',true),'upper');
+    assert.equal(buried.y,top);
+    assert.ok(E.jumpLimit(old)>0&&E.jumpLimit(old)<q.ceiling-q.floor);
+    const target={x:old.x,y:q.floor+1.1,z:old.z};
+    const eye={x:target.x+8,y:target.y+6,z:target.z+3,set(x,y,z){Object.assign(this,{x,y,z})}};
+    assert.equal(E.orbitCamera(old,target,eye),true);
+    const clip=E.cavity(eye.x,eye.z);
+    assert.ok(clip&&eye.y<=clip.ceiling-.12,'orbit camera escaped roof');
+    // Walk the authored corridor in both directions. Its projection crosses
+    // the intact upper cape but only the two actual mouths change layers.
+    const a=W.path[0],p={x:a[0],y:ground(a[0],a[1]),z:a[1]};
+    E.setLayer(p,ground,'upper');
+    const changes=[p.capeLayer];
+    for(let n=1;n<W.path.length;n++){
+      const a=W.path[n-1],b=W.path[n],k=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.12);
+      for(let j=1;j<=k;j++){
+        const before={...p},t=j/k;
+        p.x=a[0]+(b[0]-a[0])*t;p.z=a[1]+(b[1]-a[1])*t;
+        E.walk(p,before,ground);
+        const y=E.floorAt(p.x,p.z,ground(p.x,p.z),p);
+        assert.ok(Math.abs(y-before.y)<.8,'vertical floor snap');
+        p.y=y;
+        if(p.capeLayer!==changes.at(-1))changes.push(p.capeLayer);
+      }
+    }
+    assert.deepEqual(changes,['upper','lower','upper']);
+  }finally{W.setTerrain(null)}
 });
 test('height/soil mutators affect only authored cape bounds and preserve protected beach, bridge and path cells',()=>{
   const w=769,h=897,step=4/3,x0=653+1/3,z0=1642+2/3,n=w*h;
@@ -75,4 +140,10 @@ test('production hooks share the real shoreline, both walker contact paths, and 
   assert.match(html,/if\(W&&!w\.photo&&!qt\.paused\)Journey\.capeVisit/);
   assert.match(html,/capes:\[\.\.\.capeStamps\]/);
   assert.match(html,/capeDraw\(viewer,ht,te,W&&!w\.photo,Journey\.capeClaimed\)/);
+  assert.match(html,/const f=Cove\.floor\(x,z,actor\)/);
+  assert.match(html,/CapeExplore\.walk\(w,before,Mn\);Ot\(J\)/);
+  assert.match(html,/Ct\(u\.zone, w\.x, w\.z,w\)/);
+  assert.match(html,/CapeExplore\.setLayer\(w,Mn,state\.capeLayer,true\)/);
+  assert.match(html,/keepData:keep\.data,capeLayer/);
+  assert.match(html,/lowerCape=\s*CapeExplore\.underground\(W\)/);
 });

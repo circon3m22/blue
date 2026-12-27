@@ -530,9 +530,10 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./wetland-art.js?v=stands1"></script>
 <script src="./alpine.js?v=horizon3"></script>
 <script src="./coastal-strand.js?v=tidal1"></script>
-<script src="./cape-west.js?v=caves1"></script>
+<script src="./cape-west.js?v=undercut2"></script>
 <script src="./cape-east.js?v=tides1"></script>
-<script src="./cape-explore.js?v=discovery1"></script>
+<script src="./cape-explore.js?v=discovery2"></script>
+<script src="./cape-terrain.js?v=undercut2"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./waves.js?v=surf1"></script>
 <script src="./landing.js?v=surf1"></script>
@@ -6188,12 +6189,12 @@ function kl(x,z){
     }
     const island={id:"island",label:"Корда",entry:[1020,2477],path:[[1020,2477],[1015,2475]],waterY:0};
     const district=(x,z)=>sc(x,z)||island;
-    function floor(x,z){
+    function floor(x,z,actor=null){
       const wood=voyage?.deck(x,z)??Ridge.deck(x,z)??walk(x,z)??Wilds.board(x,z);
       if(wood!==null)return {id:"board",bed:wood,ground:wood,floor:wood,waterY:.24,waterDepth:0,blend:0,onTrail:false};
       const bog=Wf(x,z);
       if(bog)return bog;
-      const bed=CapeExplore.floorAt(x,z,Mn(x,z)),waterY=Ridge.water(x,z)||(bed<2.22?Wilds.wave(x,z,d0.value):0);
+      const bed=CapeExplore.floorAt(x,z,Mn(x,z),actor),waterY=Ridge.water(x,z)||(bed<2.22?Wilds.wave(x,z,d0.value):0);
       return {id:"island",bed,ground:bed,floor:bed,waterY,waterDepth:Math.max(0,waterY-bed),blend:0};
     }
     function limit(p){
@@ -8819,7 +8820,7 @@ function kl(x,z){
         }
         return items;
       }
-      return (p,fr)=>{
+      return (p,fr,cut=null)=>{
         for(const m of batches)if(m){m.visible=false;m.count=0}
         if(p.y>72||p.z<1950||p.z>2735||p.x<710||p.x>1580){patches.clear();return}
         used.clear();
@@ -8830,6 +8831,7 @@ function kl(x,z){
           const id=i*541+j;used.add(id);
           if(!patches.has(id))patches.set(id,patch(i,j));
           for(const {x,y,z,kind,a,s} of patches.get(id)){
+            if(CapeExplore.hideUpper(cut,x,y,z,.7*s,.55*s))continue;
             ball.center.set(x,y+.22,z);ball.radius=.97*s;
             const d=ball.center.distanceToSquared(p);
             if(!topFrame.active&&d>25*25||!topFrame.sees(fr,ball,skyCycle.key)&&!Brush.near(x,z))continue;
@@ -8859,8 +8861,9 @@ function kl(x,z){
         refreshTown(p,cam,time,walking);refreshSea(cam,time,walking?p:null);
         for(const pool of pools)if(pool){pool.list.length=0;pool.m.visible=false}
         cam.updateMatrixWorld();fr.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
-        floorDraw(p,fr);
-        strandDraw(p,fr);
+        const cut=walking?CapeExplore.cutContext(p,cam):null;
+        floorDraw(p,fr,cut);
+        strandDraw(p,fr,cut?(...args)=>CapeExplore.hideUpper(cut,...args):null);
         if(p.y>342)return;
         const cx=floor(p.x/22),cz=floor(p.z/22),radius=topFrame.ultra?18:forestScale.value>1?14:12
         for(let i=cx-radius;i<=cx+radius;i++)for(let j=cz-radius;j<=cz+radius;j++){
@@ -8870,6 +8873,7 @@ function kl(x,z){
           if(!topFrame.sees(fr,sphere,skyCycle.key)&&abs(cx-i)+abs(cz-j)>2)continue
           for(const row of cell){
             const {x,y,z,k,s,h}=row,d=(x-p.x)**2+(z-p.z)**2+(y-p.y)**2;
+            if(CapeExplore.hideUpper(cut,x,y,z,h,k<5?Math.max(1.1,h*.36):s))continue;
             if(!topFrame.active&&d>(k<5?(210*forestScale.value)**2:k===7||k===8?(topFrame.ultra?355:241)**2:(topFrame.ultra?114:57)**2))continue;
             sphere.center.set(x,y+.51*h,z);sphere.radius=.62*h+1.6*s;
             if(!topFrame.sees(fr,sphere,skyCycle.key)&&!Brush.near(x,z))continue;
@@ -9449,8 +9453,8 @@ function kl(x,z){
         }
       };
     }
-    function title(x,z){
-      const cape=CapeExplore.title(x,z);if(cape)return cape;
+    function title(x,z,actor=null){
+      const cape=CapeExplore.title(x,z,actor);if(cape)return cape;
       if(distance(x,z,fort)<42)return "Замок сахуров";
       if(distance(x,z,camp)<24)return "Лесной стан";
       if(meadow(x,z)<.97)return "Ветреные луга";
@@ -9554,6 +9558,8 @@ function kl(x,z){
    cn[k]=Cove.sculpt(x,z,y);
  }
  Ridge.carve();Amber.sculpt(surface);Wilds.shape();Ridge.massif();Ridge.finishPasses();Wilds.gradePath();Harbour.level();
+ // The cave roof/void follows the final native exterior, not an estimated dome.
+ CapeWest.setTerrain(Mn);
  const pixels=data.biomes();
  Ridge.paint(pixels,surface);Wilds.populate(pixels,surface);
  const forest=plantRidge(i,pixels);
@@ -9945,7 +9951,7 @@ landPos=position;coastNormal=normal;`,
       c = new ge();
     i.add(a, c);
     let l = [1, 2, 4, 8].map(NT),
-      u = [];
+      u = [],nativeMouth=[];
     for (let d = 0; d < Hs - 1; d += rs)
       for (let p = 0; p < Se - 1; p += rs) {
         let g = new se(),
@@ -9962,6 +9968,18 @@ landPos=position;coastNormal=normal;`,
             (m.push(E, q, b), (M = pn(M, q)), v.push((V + 0.5) / Se, (x + 0.5) / Hs));
           }
         g.sandDetail=refineSand(p,d,m,v);
+        // Keep the native survey surface and index winding. Near the western
+        // mouths, use precise full-density index masks instead of a separate
+        // rock dome above the cape. Other tiles retain their original LODs.
+        if(typeof CapeWest.cavity==="function"&&CapeTerrain.intersects(CapeWest.bounds,
+          xOrigin+p*Ue,zOrigin+d*Ue,xOrigin+(p+rs)*Ue,zOrigin+(d+rs)*Ue)){
+          const mask=CapeTerrain.split(m,l[0].array,CapeWest.cavity,v);
+          if(mask.portalTriangles||mask.roofTriangles){
+            g.caveOutside=new bo(mask.outside,1);g.caveInside=new bo(mask.inside,1);
+            g.caveStats=[mask.portalTriangles,mask.roofTriangles];
+            for(const value of mask.rim)nativeMouth.push(value);
+          }
+        }
         (g.setAttribute("position", new Wt(m, 3)),
           g.setAttribute("uv", new Wt(v, 2)),
           g.setIndex(l[3]),
@@ -9997,14 +10015,71 @@ landPos=position;coastNormal=normal;`,
                 normal.set(Mn(x-.63,z)-Mn(x+.63,z),1.26,Mn(x,z-.63)-Mn(x,z+.63)).normalize().toArray(C,idx);
             }
           }
+          if(g.caveOutside){
+            const normal=new Z(),B=CapeWest.bounds;
+            for(let idx=0;idx<m.length;idx+=3){
+              const x=m[idx],z=m[idx+2];
+              if(x<B[0]-4||x>B[1]+4||z<B[2]-4||z>B[3]+4)continue;
+              normal.set(Mn(x-.63,z)-Mn(x+.63,z),1.26,Mn(x,z-.63)-Mn(x,z+.63)).normalize().toArray(C,idx);
+            }
+          }
           g.setAttribute("normal", new de(C, 3));
           let D = new re(g, new Ua({ color:0x322649, opacity:.545, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
           ((D.receiveShadow = !0), (D.visible = !1), c.add(D), (u.at(-1).shade = D));
         }
       }
+    // A lower, separate walk surface is genuinely inside the same native
+    // terrain relief. Its UVs sample the same island pigment/detail maps.
+    // The natural upper tile remains visible from outside and on the atlas.
+    let caveBed=null,caveLip=null;
+    if(nativeMouth.length){
+      const geo=new se(),uv=[];
+      for(let i=0;i<nativeMouth.length;i+=3)uv.push(((nativeMouth[i]-xOrigin)/Ue+.5)/Se,((nativeMouth[i+2]-zOrigin)/Ue+.5)/Hs);
+      geo.setAttribute("position",new Wt(nativeMouth,3));geo.setAttribute("uv",new Wt(uv,2));
+      geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();
+      const rimMaterial=n.clone();
+      rimMaterial.side=De;rimMaterial.onBeforeCompile=n.onBeforeCompile;
+      rimMaterial.customProgramCacheKey=()=>"go2-native-mouth-edges2";
+      caveLip=new re(geo,rimMaterial);caveLip.name="Западный мыс · естественный срез входа";
+      caveLip.receiveShadow=true;c.add(caveLip);
+    }
+    if(typeof CapeWest.cavity==="function"){
+      const lower=CapeTerrain.floorMesh(CapeWest.bounds,CapeWest.cavity,Mn);
+      if(lower.index.length){
+        const geo=new se(),uv=[];
+        for(let i=0;i<lower.pos.length;i+=3)uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);
+        geo.setAttribute("position",new Wt(lower.pos,3));geo.setAttribute("uv",new Wt(uv,2));
+        geo.setIndex(lower.index);geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();
+        const material=n.clone();
+        material.customProgramCacheKey=()=>"go2-cave-native-bed1";
+        material.onBeforeCompile=d=>{
+          n.onBeforeCompile(d);
+          d.fragmentShader=d.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+            // Local stone absorbs the outdoor baked daylight. Grain remains
+            // the actual island's print shader, and the two real crystal
+            // chambers add confined, restrained reflected turquoise light.
+            float sleet=grain(landPos.xz*.78)+.32*grain(landPos.xz*4.6);
+            float bedLine=sin(landPos.x*.83-landPos.z*.46+2.6*grain(landPos.xz*.31));
+            float bedding=smoothstep(-.33,.44,sleet+.18*bedLine);
+            vec3 mineral=mix(vec3(.055,.067,.078),vec3(.132,.156,.17),bedding);
+            float coolA=exp(-dot(landPos.xz-vec2(940.,2668.),landPos.xz-vec2(940.,2668.))*.047);
+            float coolB=exp(-dot(landPos.xz-vec2(936.,2680.),landPos.xz-vec2(936.,2680.))*.075);
+            float entrance=max(exp(-dot(landPos.xz-vec2(947.5,2680.),landPos.xz-vec2(947.5,2680.))*.036),
+              exp(-dot(landPos.xz-vec2(923.,2675.),landPos.xz-vec2(923.,2675.))*.055));
+            vec3 cool=vec3(.035,.105,.127)*(coolA+coolB*.8);
+            vec3 rock=mix(diffuseColor.rgb*.52,mineral*.78+diffuseColor.rgb*.22,.78)+cool;
+            diffuseColor.rgb=mix(rock,diffuseColor.rgb*.78+vec3(.035,.027,.014),entrance*.8);
+          `);
+        };
+        caveBed=new re(geo,material);caveBed.name="Западный мыс · нижний пласт родного рельефа";
+        caveBed.receiveShadow=true;c.add(caveBed);
+      }
+    }
     let h = new re(new yn(3e4, 3e4), new Re({ color: 867163 }));
     ((h.rotation.x = -Math.PI / 2), (h.position.y = -8), i.add(h));
-    function f(d, p = 0) {
+    function f(d, p = 0, cutCave = false) {
+      if(caveBed)caveBed.visible=Math.hypot(d.x-944,d.z-2675)<560&&d.y<7000;
+      if(caveLip)caveLip.visible=Math.hypot(d.x-944,d.z-2675)<390&&d.y<7000;
       if (((a.visible = d.y > 7000), (c.visible = !a.visible), !a.visible))
         for (let { geo: g, top: m, shade: v, southern: M } of u) {
           if (!m) continue;
@@ -10016,6 +10091,7 @@ landPos=position;coastNormal=normal;`,
           const port=bb.min.x<1530&&bb.max.x>1290&&bb.min.z<2330&&bb.max.z>2120;
           let w = l[topFrame.ultra&&S<680||topFrame.active&&S<topFrame.radius+46||port&&S<165||gorge&&S<485||crown&&S<255?0:Math.min(crown&&S<510?1:2,fy(S,M?p:0))];
           if(g.sandDetail&&S<(bb.min.z<1930?156:98))w=g.sandDetail;
+          if(g.caveOutside&&(cutCave||S<390))w=cutCave?g.caveInside:g.caveOutside;
           g.index !== w && g.setIndex(w);
         }
     }
@@ -11588,7 +11664,7 @@ landPos=position;coastNormal=normal;`,
   // Evaluate the surface normal in metres on every physics substep. Keep lateral
   // steering, but remove uphill drive and apply a downslope component above 43°.
   function skid(pos,velocity,dt,land=true){
-    if(!land||pos.y<1.2||Harbour.safe(pos))return false;
+    if(!land||pos.y<1.2||Harbour.safe(pos)||CapeExplore.underground(pos))return false;
     const x=pos.x,z=pos.z;
     if(Ridge.deck(x,z)!=null||Cove.walk(x,z)!=null||ledgeY(x,z)>Mn(x,z)+.2)return false;
     const dx=(Mn(x+.39,z)-Mn(x-.39,z))/.78,dz=(Mn(x,z+.39)-Mn(x,z-.39))/.78;
@@ -18573,7 +18649,8 @@ landPos=position;coastNormal=normal;`,
       Journey.breeze(d0.value,chase);
       let mt = 1/(1.09+.27*chase)*(keep?.phase&&!keep.focus ? .85 : 1);
       TM(s.zoom - mt) > 1e-4 && ((s.zoom = mt), s.updateProjectionMatrix());
-      let lt = u ? Ci(w||keep?.inside ? dt : Ridge.deck(W.x,W.z)??Cove.walk(W.x,W.z)??t(W.x, W.z), -0.64) : dt + (W.y - dt) * 0.38;
+      const lowerCape=CapeExplore.underground(W);
+      let lt = u ? Ci(w||keep?.inside||lowerCape ? dt : Ridge.deck(W.x,W.z)??Cove.walk(W.x,W.z)??t(W.x, W.z), -0.64) : dt + (W.y - dt) * 0.38;
       if (((v += (lt - v) * (1 - IM(-et * 12))), u)) {
         if(keep?.inside&&et>0&&a.distanceTo(W)<(eyrie?.inside?5:38)){
           a.lerp(c.set(W.x,v+1.04,W.z),1-IM(-et*(keep.focus?3.5:12)))
@@ -18594,15 +18671,16 @@ landPos=position;coastNormal=normal;`,
           a.y + at * R0(st) < i(P, tt) + it &&
           (K = B0(K, Ci(2.05, (at - _5(Y * Y - ot * ot) - 0.18) / Ci(0.04, ni(st)))));
       }
-      return (
-        r.position.copy(a).addScaledVector(c.set(ws(d) * ni(st), ws(st), ni(d) * ni(st)), K),
-        (r.position.y = Ci(r.position.y, 0.24, i(r.position.x, r.position.z) + 0.25)),
-        (a.y += K * R0(Ci(-0.08, p) - p)),
-        clearRockSight(W,a,r.position),
-        r.lookAt(a),
-        r.updateMatrixWorld(),
-        r
-      );
+      r.position.copy(a).addScaledVector(c.set(ws(d) * ni(st), ws(st), ni(d) * ni(st)), K);
+      if(lowerCape){
+        CapeExplore.orbitCamera(W,a,r.position,t);
+      }else{
+        r.position.y=Ci(r.position.y,0.24,i(r.position.x,r.position.z)+0.25);
+        a.y+=K*R0(Ci(-0.08,p)-p);
+        clearRockSight(W,a,r.position);
+        CapeExplore.exteriorOrbit(W,a,r.position,t);
+      }
+      r.lookAt(a);r.updateMatrixWorld();return r;
     }
     return {
       resize: b,
@@ -24237,12 +24315,12 @@ diffuseColor.a*=wetlandAlpha;`,
       groves.block(w.x,w.z,16,p=>{cameraTrees.push([p.x,p.z,p.collar+.5,p.height])});
       return cameraTrees;
     }
-    function Ct(zone,x,z){
+    function Ct(zone,x,z,actor=null){
       if(keep?.inside){
         const y=keep.floor(x,z)
         return {id:"board",ground:y,bed:y,floor:y,waterDepth:0,waterY:0,blend:0,onTrail:false}
       }
-      const f=Cove.floor(x,z);
+      const f=Cove.floor(x,z,actor);
       if(x>1250&&x<1600&&z>2090&&z<2440){
         const deck=Harbour.floor(x,z);
         if(deck!=null)return {id:"board",ground:deck,bed:deck,floor:deck,waterY:0,waterDepth:0};
@@ -24308,8 +24386,10 @@ diffuseColor.a*=wetlandAlpha;`,
     function xt() {
       if (!u) return;
       let qt = u.zone,
-        [Lt, G] = u.spawn||qt.entry,
-        ut = Ct(qt, Lt, G);
+        [Lt, G, savedY, savedLayer] = u.spawn||qt.entry;
+      const hint=Number.isFinite(savedY)?{x:Lt,y:savedY,z:G}:null;
+      if(hint)CapeExplore.setLayer(hint,Mn,savedLayer,true);
+      const ut=Ct(qt,Lt,G,hint);
       (w.set(Lt, ut?.bed ?? 0.8, G), contact.reset(),sand.reset(),Cove.limit(w),
         (A.rotation.y = Sd),
         (y = I = F = R = U = L = k = 0),
@@ -24321,6 +24401,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (D.position.y = -0.79),
         u.worm.update(0, { active: !1 }),
         E.reset());
+      CapeExplore.setLayer(w,Mn,hint?.capeLayer??"upper",true);
     }
     function bt(qt) {
       let Lt = dt(i),
@@ -24346,7 +24427,7 @@ diffuseColor.a*=wetlandAlpha;`,
       let X = new Set(M[0].children),
         _ = {
           visible: !1,
-          surface: (ct, ft) => Ct(qt, ct, ft)?.waterY ?? -1e3,
+          surface: (ct, ft) => Ct(qt, ct, ft,CapeExplore.underground(w)?w:null)?.waterY ?? -1e3,
           wake: (ct, ft) => n.wake(ct, j, ft),
           blast: (ct, ft) => n.blast(ct, ft),
           reset: () => n.reset?.(qt.id),
@@ -24363,7 +24444,7 @@ diffuseColor.a*=wetlandAlpha;`,
         blob: rt,
         tube: ot,
         rod: At,
-        height: (ct, ft) => Ct(qt, ct, ft)?.bed ?? -1e3,
+        height: (ct, ft) => Ct(qt, ct, ft,CapeExplore.underground(w)?w:null)?.bed ?? -1e3,
         sea: _,
         reefs: [],
         furniture: nI,
@@ -24513,7 +24594,7 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     function Nt(qt, Lt, G, ut, gt, X, _) {
       let J = u.zone,
-        ct = uu(Ct(J, w.x, w.z), z, b),
+        ct = uu(Ct(J, w.x, w.z,w), z, b),
         ft = ut * sa(G) - gt * Tn(G),
         yt = gt * sa(G) + ut * Tn(G);
       const powder=w.z<2100&&w.y>72&&ct.id==="island"?Ridge.powder(w.x,w.z,w.y,0):0;
@@ -24562,17 +24643,22 @@ diffuseColor.a*=wetlandAlpha;`,
       let slipping=false;
       for(let step=0;step<nt;step++){
         slipping=skid(w,T,qt/nt,ct.id==="island"&&!z);
-        w.x+=T.x*qt/nt;w.z+=T.z*qt/nt;Ot(J);
+        const before={x:w.x,y:w.y,z:w.z};
+        w.x+=T.x*qt/nt;w.z+=T.z*qt/nt;
+        CapeExplore.walk(w,before,Mn);Ot(J);
       }
-      let St = uu(Ct(J, w.x, w.z), z, B),
+      let St = uu(Ct(J, w.x, w.z,w), z, B),
         Dt = I,
         vt = W;
+      const caveJump=CapeExplore.jumpLimit(w);
       (_ && !slipping && !I && !z && !Mt && (F = Math.max(3.65,6.9*St.jumpScale-3.1*R-1.08*suction-2.9*sand.depth)),
         (F -= qt * 18),
         (I = mc(0, I + qt * F)),
+        (I>caveJump&&(I=caveJump,F=Mv(0,F))),
         (R=contact.step(qt,Lt,w,St,T.length(),Dt&&!I?-F:0,I>0,Mt)),
         I || (F = 0),
         (w.y += (mc(St.floor, St.waterY - 0.82) + I - w.y) * (1 - vv(-qt * (St.swimming ? 14 : 38)))),
+        (Number.isFinite(caveJump)&&(w.y=Mv(w.y,St.floor+caveJump))),
         (W = St.wet && St.waterY - w.y > (vt ? 0.01 : 0.045)),
         (z = W && St.swimming && I < 0.2),
         z && (U = k = 0),
@@ -24621,7 +24707,7 @@ diffuseColor.a*=wetlandAlpha;`,
       );
     }
     function jt(qt, Lt, G = 0) {
-      let ut = u ? Ct(u.zone, w.x, w.z) : null,
+      let ut = u ? Ct(u.zone, w.x, w.z,w) : null,
         gt = qt.frame(keep?.focus||w, G, null, u&&!keep?.inside ? Tt(u.zone) : [], ut?.bed ?? w.y);
       return ((gt.occlusionFloor = W ? (ut?.waterY ?? 0) + 0.034 : -1e3), gt);
     }
@@ -24629,16 +24715,16 @@ diffuseColor.a*=wetlandAlpha;`,
       p: w,
       dog: A,
       get arena(){return u?.arena},
-      depart(){return {p:w.clone(),yaw:A.rotation.y,velocity:T.clone(),jump:I,lift:F,kit:u.battle.saveKit()}},
+      depart(){return {p:w.clone(),yaw:A.rotation.y,velocity:T.clone(),jump:I,lift:F,kit:u.battle.saveKit(),capeLayer:w.capeLayer}},
       arrive(state){
-        w.copy(state.p);A.rotation.y=state.yaw;T.copy(state.velocity);I=state.jump;F=state.lift;
+        w.copy(state.p);CapeExplore.setLayer(w,Mn,state.capeLayer,true);A.rotation.y=state.yaw;T.copy(state.velocity);I=state.jump;F=state.lift;
         if(state.kit)u.battle.loadKit(state.kit);
       },
       prepare(){
         if(!c.size)bt(Cove.island)
         const pair=U2({group:dt,box:it,ball:at,blob:rt,tube:ot,rod:At});makeGuard=pair.sahur;makeBird=pair.skebob;rescue.models(pair)
       },
-      checkpointHere(point=w){if(u)u.spawn=[point.x,point.z]},
+      checkpointHere(point=w){if(u)u.spawn=[point.x,point.z,point.y,point.capeLayer]},
       checkpoint(x,z){
         u.spawn=[x,z];xt();u.zone=Cove.district(x,z);
       },
@@ -25652,7 +25738,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (m.inside = W && !w.photo && (CapeExplore.inside(Gt)||!T&&v.indoors)),
         KordaScore.enter(eyrie?.inside?(eyrie.fighting?"talons":"echoes"):keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
           m.swamp?(T.id==="mangrove"?"mangrove":"marsh"):Amber.mask(Gt.x,Gt.z)>.27?"dunes":
-          m.highlands?"winter":!T?"island":Wilds.title(Gt.x,Gt.z)==="Ветреные луга"?"meadow":Gt.y<3?"coast":"canopy"),
+          m.highlands?"winter":!T?"island":Wilds.title(Gt.x,Gt.z,Gt)==="Ветреные луга"?"meadow":Gt.y<3?"coast":"canopy"),
         g.tick(ht, m),
         b.tick(ht, W && T && T!==Cove.island ? { kind: T.id, listener: m, anchors: C.audioAnchors, level: w.photo ? 0.79 : 1 } : null));
     }
@@ -25868,7 +25954,8 @@ diffuseColor.a*=wetlandAlpha;`,
       v.followLight(focus);
       L(ht,!!T,dt);
       S(true,ht.isOrthographicCamera,w.photo,false,coastDusk(ht.position));
-      f(ht.position,T||z?0:1);
+      const cutCave=!!(W&&!w.photo&&CapeExplore.inside(k().p)&&ht.isOrthographicCamera);
+      f(ht.position,T||z?0:1,cutCave);
       if ((!T && !z)||T===Cove.island) beachLife.update(ht, !T&&v.indoors);
       else beachLife.hide();
       if(!landing)trail(T?C.p:v.p,dt,T?C:v);
@@ -26431,16 +26518,16 @@ diffuseColor.a*=wetlandAlpha;`,
     let savedAt=-1
     function snapshot(slot){
       if(!W||landing||w.photo||!Vi||Vi.needsFrame||KordaTitle.active)return false
-      const {p,yaw,kit}=k().depart()
+      const {p,yaw,kit,capeLayer}=k().depart()
       if(!p.toArray().every(Number.isFinite)||kit?.hp<=0)return false
-      const place=z?"Ракушки":T?Wilds.title(p.x,p.z)||Ridge.title(p.x,p.z)||T.label:"Южный пляж"
-      return KordaTitle.save(slot,{p:p.toArray(),yaw,kit,place:keep.name||place,port:z,inland:!!T,keepRoom:keep.roomId,keepData:keep.data})
+      const place=z?"Ракушки":T?Wilds.title(p.x,p.z,k().p)||Ridge.title(p.x,p.z)||T.label:"Южный пляж"
+      return KordaTitle.save(slot,{p:p.toArray(),yaw,kit,place:keep.name||place,port:z,inland:!!T,keepRoom:keep.roomId,keepData:keep.data,capeLayer})
     }
     addEventListener("pagehide",()=>snapshot("auto"))
     function restoreSave(save){
       const [x,y,z]=save.p
       Yt(true,save.port,save.inland?Cove.district(x,z):null)
-      const state={p:new Z(x,y,z),yaw:save.yaw,kit:save.kit,velocity:new Z(),jump:0,lift:0}
+      const state={p:new Z(x,y,z),yaw:save.yaw,kit:save.kit,velocity:new Z(),jump:0,lift:0,capeLayer:save.capeLayer}
       if(T){C.arrive(state);C.checkpointHere()}
       else if(save.port)v.p.copy(state.p)
       else v.arrive(state)
@@ -26483,7 +26570,7 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       if(T)document.body.toggleAttribute("data-inland",!sc(pos.x,pos.z));
       if(T){
-        const title=Te("#southRegionTitle"),text=Cove.nearby(pos.x,pos.z)?"Тихая Заводь":Wilds.title(pos.x,pos.z)||Ridge.title(pos.x,pos.z)||T.label;
+        const title=Te("#southRegionTitle"),text=Cove.nearby(pos.x,pos.z)?"Тихая Заводь":Wilds.title(pos.x,pos.z,pos)||Ridge.title(pos.x,pos.z)||T.label;
         if(title.textContent!==text)title.textContent=text;
         if(T===Cove.island&&pos.z<2125&&pos.y>1){
           const height=Math.round(pos.y)+" м";
