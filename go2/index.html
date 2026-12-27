@@ -522,7 +522,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./print-light.js?v=film4"></script>
-<script src="./lightscape.js?v=frame1"></script>
+<script src="./lightscape.js?v=squall1"></script>
 <script src="./alpine.js?v=frame1"></script>
 <script src="./waves.js?v=surf1"></script>
 <script src="./landing.js?v=surf1"></script>
@@ -6909,7 +6909,7 @@ function kl(x,z){
             else treeMask=-farTier;
           }
           float phase=dot(center.xz,vec2(.127,.096));
-          float gust=(windField(center.xz,leafClock)*1.7+.24*sin(phase*3.47+leafClock*2.08+position.z))*(1.+weather.x*.92);
+          float gust=(windField(center.xz,leafClock)*1.7+.24*sin(phase*3.47+leafClock*2.08+position.z))*(1.+weather.x*.92)+squall.z*2.8;
           float fraction=clamp(position.y*.119,0.,1.);
           transformed.x+=.014*max(0.,position.y)*gust*fraction;
           transformed.z+=.029*fraction*gust;
@@ -8811,6 +8811,7 @@ function kl(x,z){
           tint*=.88+.34*sea.y*(1.-smoothstep(80.,290.,rangeToEye))+.19*ripple.x;
           float lace=1.-smoothstep(.01,.19,d.b+.046*ripple.x);
           tint+=vec3(.18,.29,.26)*lace*exp(-.51*path);
+          tint=mix(tint,vec3(.31,.49,.54),squall.y*smoothstep(.35,.91,sea.y)*smoothstep(.21,.56,d.r));
           vec3 sky=waterSky(R);
           vec3 key=sunAxis;
           vec2 floorUV=uv+min(path,5.)*refract(-V,N,.75).xz;
@@ -12874,7 +12875,7 @@ landPos=position;coastNormal=normal;`,
       breaker*=1.-smoothstep(1.15,3.8,depth);
       float roll=smoothstep(.08,.38,wave+.25*dot(swellN.xz,front));
       float remnant=roll*(1.-smoothstep(.4,2.,depth))*smoothstep(.22,.62,foam.a+.23*lace);
-      float froth=churn+sheet*.49+breaker*.57+.32*remnant;
+      float froth=churn+sheet*.49+breaker*.57+.32*remnant+squall.y*roll*.62;
       flecks+=.11*cells+.068*lace;
       if(hasImpact>.0) for(int i=0;i<4;i++){
         vec4 hit=impacts[i];float age=time-hit.z;
@@ -17221,6 +17222,7 @@ landPos=position;coastNormal=normal;`,
     }
     function R(Q, j, dt, mt, lt) {
       let st = S[Q];
+      if(Q==="wind")j+=.39*skyCycle.squall.z*c;
       st && (fc(st.gain.gain, j, lt, E[0]), fc(st.pan?.pan, hd(dt, -0.8, 0.8), lt, E[1]), fc(st.filter.frequency, mt, lt, E[2]));
     }
     function U(Q, j) {
@@ -17667,6 +17669,14 @@ landPos=position;coastNormal=normal;`,
  col=relight(col,worldPos);
  if(!character&&sampleDepth<.999998)col=canopyLight(col,worldPos,z0);
  if(!character)col=cloudPass(col,worldPos);
+ if(!character && squall.x+squall.y>.01 && sampleDepth<.999998){
+   vec2 drift=worldPos.xz-vec2(1.,.39)*squall.w;
+   float band=sin(dot(drift,vec2(.38,.09))+.91*sin(drift.y*.59)+.2*worldPos.y);
+   float billow=.52+.26*band+.22*sin(dot(drift,vec2(.67,-.82))+band);
+   float veil=ortho?.19:smoothstep(2.,39.,z0)*.63;
+   vec3 fogInk=mix(vec3(.21,.31,.39),vec3(.84,.46,.17),squall.x)*(1.-.79*dayPhase.z);
+   col=mix(col,fogInk,(veil+.26*billow)*(.58*squall.y+squall.x));
+ }
  vec2 stride=vec2(2.,0.)*(raw?2.:1.);
  float ao=cavity(stride,z0)+cavity(stride.yx,z0)+cavity(vec2(stride.x,stride.x),z0)+cavity(vec2(stride.x,-stride.x),z0);
 
@@ -17761,6 +17771,7 @@ landPos=position;coastNormal=normal;`,
    vec3 airTint=mix(vec3(.65,.742,.844),vec3(1.,.597,.492),dusk);
    airTint=mix(airTint,mix(vec3(.81,.825,.91),vec3(1.,.708,.482),dusk),farAir);
    airTint=mix(airTint,vec3(.53,.603,.725),weather.w);
+   airTint=mix(airTint,vec3(.91,.61,.32),squall.x);
    airTint=mix(airTint,vec3(.153,.192,.392),dayPhase.z);
    paper=mix(paper,airTint,haze*groundView*.81);
  }
@@ -17972,7 +17983,7 @@ void main(){
  float d=distance(n,sun);
  float halo=exp(-d*5.);
  c+=mix(vec3(.63,.316,.121),vec3(.127,.219,.46),night)*halo*(1.-weather.w);
- vec3 q=n*vec3(4.,15.,4.)+vec3(skyTime*.011,0.,0.);
+ vec3 q=n*vec3(4.,15.,4.)+vec3(skyTime*.011-squall.w*.011,0.,-squall.w*.004);
  float under=roll(q+vec3(0.,-.31,0.));
  float shape=roll(q)*.63+roll(q*2.35+7.)*.245+roll(q*5.2)*.125;
  float curl=roll(q*vec3(2.,2.8,2.)-vec3(skyTime*.021,4.4,0.));
@@ -17996,6 +18007,7 @@ void main(){
  diskInk=mix(diskInk,vec3(.83,.907,1.)*(.92+.08*curl),night);
  c=mix(c,diskInk,disc*(1.-.82*weather.w));
  c=mix(c,vapor,cloud);
+ c=mix(c,mix(vec3(.71,.34,.11),vec3(.33,.145,.07),h)*(.7+.43*shape)*(1.-.84*night),squall.x*.9);
  if(weather.z>.015){
    float x=atan(n.x,n.z)+.49+.014*sin(h*28.)+.008*sin(h*158.)+.003*sin(h*307.);
    float stroke=exp(-481.*abs(x))+.42*exp(-547.*abs(x-.29*max(.0,.28-h)));
@@ -18010,7 +18022,7 @@ void main(){
     return (r,o,a,c=false,amount=0)=>{
       n.visible=true;dusk.value=amount;
       skyCycle.paint(i,t,e);
-      i.fog.density=hy(o,a,c)*(c?.73:1)*(1+.4*skyCycle.region.y+.53*skyCycle.rain.w);
+      i.fog.density=hy(o,a,c)*(c?.73:1)*(1+.4*skyCycle.region.y+.53*skyCycle.rain.w+1.83*skyCycle.squall.x+.7*skyCycle.squall.y);
     }
   }
   var { abs: FM, atan2: UM, ceil: z5, cos: PM, exp: oV, hypot: F0, max: dd, min: kM, sin: LM } = Math,
@@ -24653,10 +24665,11 @@ diffuseColor.a*=wetlandAlpha;`,
         EagleSight.draw(ht,walker,cue)
       }
       footLight.value.copy(T?C.p:v.p);
-      if(!keep.inside)snowfall(w.photo?ht.position:footLight.value);
+
       const focus=w.photo?ht.position:k().p;
       const outside=!keep.inside&&(w.photo||!(T?Cove.room(focus.x,focus.z)||Wilds.room(focus):v.indoors||Harbour.room));
       skyCycle.update(focus,fenSample(fenGrid.blend,focus.x,focus.z)||0,Amber.mask(focus.x,focus.z),!outside);
+      snowfall(outside&&skyCycle.squall.x<.1?focus:null);
       seeds(focus,outside&&!landing);
       Brush.frame(w.photo||keep.inside?null:T?C.p:v.p,dt);
       ht.layers.enable(qs);
@@ -25446,7 +25459,7 @@ diffuseColor.a*=wetlandAlpha;`,
         Vi.needsFrame ||
         ii !== qc
       ) {
-        snowfall(mt);seeds(mt,true);footLight.value.y=-9999;Brush.frame(null,dt);
+        snowfall(skyCycle.squall.x<.1?mt:null);seeds(mt,true);footLight.value.y=-9999;Brush.frame(null,dt);
         (f(mt, Zn.southern),
           beachLife.update(l, false),
           L(l, !1, dt, te));

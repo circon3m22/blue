@@ -149,25 +149,38 @@ function makeBreeze(T,scene,clock,sky,view){
  const rain=field(5900,true,`
  void main(){
    float speed=10.4+3.1*fract(position.z);
-   vec3 velocity=vec3(2.+1.35*weather.w,-speed,.91);
-   vec3 q=mod(position-center+velocity*t+vec3(12.,4.,12.),vec3(24.,17.,24.))-vec3(12.,4.,12.);
+   float dust=squall.x;
+   float speedScale=1.+.38*squall.y;
+   vec3 velocity=vec3(2.+1.35*weather.w,-speed*speedScale,.91);
+   float lift=sin(t*2.9+position.y);
+   vec3 drift=velocity*t+vec3(1.,0.,.39)*squall.w;
+   velocity+=vec3(1.,0.,.39)*squall.z*13.;
+   if(dust>.01){
+     drift.y=0.;
+     velocity.y=lift*1.45;
+   }
+   vec3 q=mod(position-center+drift+vec3(12.,4.,12.),vec3(24.,17.,24.))-vec3(12.,4.,12.);
+   if(dust>.01)q.y=fract(position.z)*fract(position.z)*5.2+.49*lift+.15;
    float fade=(1.-smoothstep(8.,12.,length(q.xz)))*smoothstep(-2.,.18,q.y);
    vec3 drop=center+q;
    if(isOrthographic){
-     drop=wrapSheet(position,velocity.xz*t,drop.y);
+     drop=wrapSheet(position,drift.xz,drop.y);
      fade=smoothstep(-2.,.18,q.y)*(1.-smoothstep(11.,13.,q.y));
    }
-   float a=fade*weather.x*(.46-.31*tail);
-   tint=vec4(.64,.796,.91,a);
-   gl_Position=projectionMatrix*viewMatrix*vec4(drop+velocity*tail*.026,1.);
+   float a=fade*min(1.13,weather.x)*(.46-.31*tail);
+   tint=vec4(.64,.796,.91,a*(1.+squall.y*.32));
+   if(dust>.01)tint=vec4(mix(vec3(.86,.47,.21),vec3(1.,.88,.59),fract(position.x))*(1.-dayPhase.z*.54),
+     fade*dust*(.62-.49*tail)*(1.-smoothstep(1.,5.,q.y)));
+   gl_Position=projectionMatrix*viewMatrix*vec4(drop+velocity*tail*mix(.026,.015,dust),1.);
  }`,'void main(){gl_FragColor=tint;}','Ливень')
  return (p,open)=>{
    if(p)center.value.copy(p)
    const area=view.area
    motes.geometry.setDrawRange(0,view.active?Math.min(720,Math.ceil(area*.23+36)):148)
-   rain.geometry.setDrawRange(0,2*(view.active?Math.min(5900,Math.ceil(area*1.94+180)):1320))
-   motes.visible=!!(p&&open&&p.y<65&&p.z>1910&&p.z<2520&&p.y>-.6&&sky.region.z<.4)
-   rain.visible=!!(p&&open&&sky.rain.x>.01&&p.y<146)
+   const force=sky.squall?.z||0
+   rain.geometry.setDrawRange(0,2*Math.min(5900,Math.ceil((view.active?area*1.94+180:1320)*(1+force*1.75))))
+   motes.visible=!!(p&&open&&force<.1&&p.y<65&&p.z>1910&&p.z<2520&&p.y>-.6&&sky.region.z<.4)
+   rain.visible=!!(p&&open&&(sky.rain.x>.01||sky.squall?.x>.01)&&p.y<146)
  }
 }
 // All materials share these uniform objects. A change of hour, rain intensity or
@@ -175,17 +188,18 @@ function makeBreeze(T,scene,clock,sky,view){
 function islandSky(T,clock){
  const solar=new T.Vector4(),rain=new T.Vector4(),region=new T.Vector4()
  const sun=new T.Vector3(),key=new T.Vector3(),tone=new T.Color()
- const shared={sunAxis:{value:sun},dayPhase:{value:solar},weather:{value:rain},biome:{value:region}}
+ const squall=new T.Vector4()
+ const shared={squall:{value:squall},sunAxis:{value:sun},dayPhase:{value:solar},weather:{value:rain},biome:{value:region}}
  const uniforms=`
  uniform vec3 sunAxis;
- uniform vec4 dayPhase,weather,biome;
+ uniform vec4 dayPhase,weather,biome,squall;
  // DayPhase = daylight, horizon glow, moonlight, dawn. Weather = drops,
  // retained surface water, lightning and cloud cover.
  `
  const {sin,cos,PI,min,max,exp,abs}=Math
  const smooth=(a,b,x)=>{const t=max(0,min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- const times=['Цикл','Рассвет','День','Закат','Ночь'],skies=['Авто','Ясно','Дождь','Гроза']
+ const times=['Цикл','Рассвет','День','Закат','Ночь'],skies=['Авто','Ясно','Дождь','Гроза','Ураган','Песчаная буря']
  const setting=[0,0]
  let dt=0,previous=0
  function control(i,names,id){
@@ -215,14 +229,22 @@ function islandSky(T,clock){
    const wood=exp(-(((p.x-1118)/128)**2+((p.z-2240)/101)**2))
    region.set(wood*(1-wet),wet,desert,peak)
    const front=.5+.5*cos((time-175)*2*PI/341+.007*(p.x-1080)-.003*(p.z-2480))
-   const raininess=[smooth(.87,.981,front)*(1-.92*desert),0,.72,1][setting[1]]
-   const thunder=setting[1]===3||(!setting[1]&&front>.967&&desert<.56)
+   // Two independent fronts. Integrate drift so particles do not teleport
+   // when a gust arrives or the player crosses a biome boundary.
+   const mode=setting[1],auto=mode===0
+   const cyclone=.5+.5*cos((time-440)*2*PI/863)
+   const sand=indoors?0:mode===5?1:auto?smooth(.48,.92,desert)*smooth(.81,.985,front):0
+   const hurricane=indoors?0:mode===4?1:auto?smooth(.951,.999,cyclone)*smooth(.83,.986,front)*(1-sand):0
+   const gust=(.72+.18*sin(time*1.52)+.1*sin(time*3.13))*(sand+hurricane)*(reduced.matches?.42:1)
+   squall.set(sand,hurricane,gust,squall.w+dt*gust*13)
+   const raininess=auto?max(hurricane,smooth(.87,.981,front)*(1-.92*desert)*(1-sand)):mode===2?.72:mode===3||mode===4?1:0
+   const thunder=mode===3||hurricane>.7||(auto&&front>.967&&desert<.56)
    const snow=smooth(69,92,p.y)*(1-smooth(2050,2120,p.z))
-   const strength=raininess*(1-snow)
-   const cover=setting[1]?raininess:smooth(.68,.982,front)*(.89-.64*desert)
-   const beat=(time+4.4)%16.7
+   const strength=raininess*(1-snow)*(1+.74*hurricane)
+   const cover=max(.78*sand,hurricane,auto?.34*peak:0,auto?smooth(.68,.982,front)*(.89-.64*desert):raininess)
+   const beat=(time+4.4)%(hurricane>.7?9.8:16.7)
    const lightning=thunder&&!indoors&&!reduced.matches?exp(-6*beat)+.52*exp(-16*abs(beat-.35)):0
-   rain.set(indoors?0:strength,max(strength,rain.y*exp(-dt/32))*(indoors?0:1),lightning,cover)
+   rain.set(indoors?0:strength,max(min(1,strength),rain.y*exp(-dt*(1/32+sand*.45)))*(indoors?0:1),lightning,cover)
    // Keep the solar and shadow directions close at low sun without letting
    // the shadow camera graze the ground. Rotate towards moonlight at twilight.
    sun.set(.89*cos(angle)-.27*alt,max(.065,alt),.48+.44*abs(cos(angle)))
@@ -247,9 +269,11 @@ function islandSky(T,clock){
    const fog=scene.fog.color.setHex(0xb9dbef)
    hue(fog,0x74bebb,region.y*.76);hue(fog,0xdbe0ff,region.w)
    hue(fog,0xffdea6,region.z*.79);hue(fog,0xffb592,glow*.89)
-   hue(fog,0x997ec0,dawn*.42);hue(fog,0x8292ae,storm*.8);hue(fog,0x253469,night*.92)
+   hue(sky,0xf2bc87,squall.x*.86);hue(solarColor,0xffad59,squall.x)
+   hue(sky,0x687d97,squall.y*.8)
+   hue(fog,0x997ec0,dawn*.42);hue(fog,0x8292ae,storm*.8);hue(fog,0xd59457,squall.x);hue(fog,0x58768b,squall.y);hue(fog,0x253469,night*.92)
  }
- return {shared,uniforms,sun,key,solar,region,rain,paint,update}
+ return {shared,uniforms,sun,key,solar,region,rain,squall,paint,update}
 }
 
 // A projected patch of wind. The same phase reaches blades, shrubs and crowns.
@@ -343,7 +367,7 @@ function grassWind(material,sky,clock){
    shader.vertexShader=sky.uniforms+tradeWind+'uniform float leafClock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      vec3 center=instanceMatrix[3].xyz;
-     float gust=windField(center.xz,leafClock)*(1.+weather.w);
+     float gust=windField(center.xz,leafClock)*(1.+weather.w)+squall.z*1.8;
      float flex=max(0.,position.y);
      transformed.xz+=vec2(.348,.14)*flex*flex*gust;
      vColor.rgb*=mix(vec3(.69,.78,.76),vec3(1.13,1.04,.89),smoothstep(.02,.26,flex))*(1.-.14*weather.y);
