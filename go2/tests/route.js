@@ -29,6 +29,8 @@
  function clear(){
    const room=k.R
    checkPaths(room);visited.add(room.id)
+   const cue=k.signal()
+   if(cue)assert([...cue.hints,...cue.route].every(p=>p.toArray().every(Number.isFinite)),'invalid trail')
    talk();run(9)
    let cnt=0
    C.attack('equip',2)
@@ -68,13 +70,45 @@
      talk();assert(k.data.used[o.id],o.id+' not used')
    }
  }
- move(0,27);click();clear()
+ // Advance only sight time, keeping combat paused during the recharge test.
+ const eye=document.querySelector('#eagle button')
+ const now=performance.now.bind(performance)
+ let ms=now()
+ function advanceEye(seconds){
+   for(let j=0;j<seconds*10;j++){
+     ms+=100
+     EagleSight.draw(qa.w.camera,C.p,k.signal())
+   }
+ }
+ try{
+   performance.now=()=>ms
+   advanceEye(1)
+   assert(!EagleSight.active,'sight starts enabled')
+   eye.click();advanceEye(14)
+   assert(EagleSight.active,'short charge')
+   advanceEye(2);eye.click()
+   assert(!EagleSight.active,'overdraw')
+   advanceEye(20);eye.click()
+   assert(!EagleSight.active,'early recharge')
+   advanceEye(5);eye.click()
+   assert(EagleSight.active,'cannot restart')
+ }finally{delete performance.now}
+ const patrol=k.targets.filter(g=>g.keep)
+ assert(patrol.length===3&&patrol.every(g=>g.root.visible),'missing sentries')
+ const hp=--patrol[0].hp
+ move(0,27)
+ const away=C.p.clone();away.z+=80
+ k.tick(away,.06,true)
+ assert(patrol.every(g=>g.root.visible&&g.root.parent),'despawn on retreat')
+ k.tick(C.p,.06,true)
+ assert(k.targets.includes(patrol[0])&&patrol[0].hp===hp,'reset on retreat')
+ click();clear()
  move(-15,25);click();assert(k.roomId==='b8','drain');clear()
  let routes='b9 b10 b11 b10 b9 b5 b1 b0 b1 b2 b6 b5 b4 b5 b6 b7 b3 c3 c2 c1 c0 c4 c5 c6 c7 c11 c10 c9 c8 l8 l9 l5 l6 l7 l11 l10 l9 l5 l1 l0 l4 l0 l1 l2 l3 g3 g7 g11 g10 g6 g2 g1 g0 g4 g5 g9 g8 r8 r4 r0 r4 r8 r9 r10 r11 r7 r3 r7 r11 r10 r9 r5'
  for(const id of routes.split(' ')){
    const d=k.doors.find(d=>d.to===id)
    assert(d,'no door to '+id)
-   move(d.x-d.dx*.9,d.z-d.dz*.9);click()
+   move(d.x,d.z);run(8)
    assert(k.roomId===id,'expected '+id)
    if(id==='l9'&&!visited.has(id)){const data=JSON.parse(JSON.stringify(k.data));k.restore('l9',data,C.p);run();k.map();assert(document.querySelectorAll('.keepGrid span').length>=2,'map');document.querySelectorAll('#citadel section button')[2].click()}
    if(visited.has(id))assert(!k.targets.some(g=>g.hp&&g.keep),'respawn')

@@ -526,6 +526,7 @@ body.landing #southBeachHud{visibility:hidden}
 <button id="goatBootReload" type="button" hidden>Перезагрузить карту</button>
 <noscript><p>Для запуска карты нужен JavaScript.</p></noscript>
 </aside>
+<link rel="stylesheet" href="./eagle.css?v=1"><script src="./eagle.js?v=1"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./print-light.js?v=film4"></script>
@@ -533,12 +534,12 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./alpine.js?v=frame1"></script>
 <script src="./landing.js?v=voyage3"></script>
 <link rel="stylesheet" href="./keep.css?v=1">
-<script src="./keep-plan.js?v=1"></script>
-<script src="./keep-art.js?v=1"></script>
-<script src="./keep.js?v=1"></script>
+<script src="./keep-plan.js?v=eye1"></script>
+<script src="./keep-art.js?v=eye1"></script>
+<script src="./keep.js?v=eye1"></script>
 <script src="./voyage.js?v=film4"></script>
-<script src="./rescue.js?v=crown1"></script>
-<script src="./score.js?v=shore5"></script>
+<script src="./rescue.js?v=eye1"></script>
+<script src="./score.js?v=eye1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
  <canvas id="sunset" aria-hidden="true"></canvas>
  <button id="menuSound" aria-label="Музыка"><svg viewBox="0 0 16 16"><path d="M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1Z"/><path class="loud" d="M10 5h1v1h1v4h-1v1h-1V9h1V7h-1zM12 3h1v1h1v2h1v4h-1v2h-1v1h-1v-2h1V5h-1z"/><path class="quiet" d="M10 6h1v1h2V6h1v2h-1v1h1v2h-1v-1h-2v1h-1V9h1V8h-1z"/></svg></button>
@@ -10362,7 +10363,7 @@ landPos=position;coastNormal=normal;`,
         }
       },true);
     }
-    return {bind,trace,orient,breeze,acquire,dress,select,icon,choose,bombs,get bomb(){return type}};
+    return {bind,trace,orient,breeze,get pin(){return destination},acquire,dress,select,icon,choose,bombs,get bomb(){return type}};
   })();
 
   // Area effects live in their combat scene. The projectile carries its own fuse type.
@@ -17377,7 +17378,7 @@ landPos=position;coastNormal=normal;`,
           ...alpineAir.uniforms,...daylight.uniforms,...skyCycle.shared,
           canopyAtlas:{value:islandSurvey.lightMap},cinematic:{value:false},oversample:{value:false},
           islandGrid:{value:new ve(xOrigin-Ue*.5,zOrigin-Ue*.5,1/(Se*Ue),1/(Hs*Ue))},
-          lightUV:{value:new Z()},inkStrength:{value:.7},
+          eagle:{value:0},lightUV:{value:new Z},inkStrength:{value:.7},
           clipNear: { value: 0.06 },
           clipFar: { value: 160 },
           groundView:{value:0},dusk: {value:0},alpine: { value: !1 },
@@ -17420,6 +17421,7 @@ landPos=position;coastNormal=normal;`,
    float range=max(abs(p),abs(q));
    return smoothstep(.025,.28,p+q)*(1.-smoothstep(.3,1.3,range));
  }
+ ${EagleSight.shader}
  ${globalThis.kordaPrint}
  ${daylight.shader}
  ${skyCycle.uniforms}
@@ -17428,11 +17430,12 @@ landPos=position;coastNormal=normal;`,
  uniform highp sampler3D inks;
  float z(vec2 d){float zEye=linearDepth(texture2D(depth,v+px*d).r);return ortho?zEye:zEye/clipNear;}
  void main(){
- v=(floor((screen+offset)/px)+.5)*px;
+ vec2 scan=sightUV(screen);
+ v=(floor((scan+offset)/px)+.5)*px;
  if(outline()){gl_FragColor=vec4(1.,.945,.717,1.);return;}
  // Read the original two samples per axis on the character only. This
  // keeps one-pixel irises and fur markings clear without a second colour pass.
- vec2 fine=(floor((screen+offset)*2./px)+.5)*px*.5;
+ vec2 fine=(floor((scan+offset)*2./px)+.5)*px*.5;
  float hd=texture2D(heroDepth,fine).r;
  bool character=!raw&&!cinematic&&hd<1.&&linearDepth(hd)<=linearDepth(texture2D(depth,fine).r)+.027;
  if(character&&waterline> -900.){
@@ -17455,6 +17458,7 @@ landPos=position;coastNormal=normal;`,
  if(raw){
    gl_FragColor=vec4(film(bounce(col,z0,ao,false)),1.);
    #include <colorspace_fragment>
+   gl_FragColor.rgb=sightInk(gl_FragColor.rgb);
    return;
  }
  if(cinematic&&z0<85.){
@@ -17545,7 +17549,7 @@ landPos=position;coastNormal=normal;`,
    airTint=mix(airTint,vec3(.153,.192,.392),dayPhase.z);
    paper=mix(paper,airTint,haze*groundView*.81);
  }
- gl_FragColor=vec4(paper,1.);
+ gl_FragColor=vec4(sightInk(paper),1.);
  }`,
       });
     a.add(new re(new yn(2, 2), l));
@@ -17623,6 +17627,7 @@ landPos=position;coastNormal=normal;`,
       }
       const filmMode=T===3;
       l.uniforms.cinematic.value=filmMode;
+      l.uniforms.eagle.value=EagleSight.value;
       l.uniforms.inkStrength.value=filmMode?.15:T===2?.94:.61;
       const hdr=filmMode&&i.extensions.has("EXT_color_buffer_float")&&!i.economy;
       const fmt=hdr?be.HalfFloatType:be.UnsignedByteType;
@@ -24304,7 +24309,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (m.highlands = W && T===Cove.island && Gt.z<2105 && Gt.y>2),
         m.harbour && ((m.shoreSlope = -0.5), (m.shoreZ = 2262.6666666666665 - (Gt.x - 1423.3333333333333) * 0.5), (m.across = (Gt.z - m.shoreZ) / Math.sqrt(1.25))),
         (m.inside = W && !w.photo && !T && v.indoors),
-        KordaScore.enter(keep?.active&&keep.data.end?"dawn":keep?.inside?(keep.phase===3?"fracture":keep.phase?"battle":keep.roomId[0]==="l"?"dawn":"winter"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
+        KordaScore.enter(keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
           m.swamp?(T.id==="mangrove"?"mangrove":"marsh"):Amber.mask(Gt.x,Gt.z)>.27?"dunes":
           m.highlands?"winter":!T?"island":Wilds.title(Gt.x,Gt.z)==="Ветреные луга"?"meadow":Gt.y<3?"coast":"canopy"),
         g.tick(ht, m),
@@ -24396,6 +24401,12 @@ diffuseColor.a*=wetlandAlpha;`,
       topFrame.update(ht);
       rescue.update(k().p,w.turn,dt,!keep.active&&!landing&&!w.photo&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
       if(!landing&&!keep.inside){Journey.trace(T?C.p:v.p);Journey.orient(T?C.p:v.p,w.turn,w.photo)}
+      if(landing||w.photo||keep.frozen)EagleSight.hide()
+      else{
+        const walker=k().p
+        const destination=rescue.finale&&!keep.data.end?new Z(mapX(2050),53,mapZ(871)):null
+        EagleSight.draw(ht,walker,keep.active?keep.signal():rescue.signal(walker,Journey.pin,destination))
+      }
       footLight.value.copy(T?C.p:v.p);
       if(!keep.inside)snowfall(w.photo?ht.position:footLight.value);
       const focus=w.photo?ht.position:k().p;
@@ -25122,6 +25133,7 @@ diffuseColor.a*=wetlandAlpha;`,
           ps());
         return;
       }
+      EagleSight.hide();keep.idle(te);
       let si = (pe("KeyE") || Number(G)) - (pe("KeyQ") || Number(ut)),
         xc = li(9e3, 3400 / l.aspect);
       if (((Ce || si || ze) && Xt(), Tt)) {
@@ -25205,7 +25217,7 @@ diffuseColor.a*=wetlandAlpha;`,
       ps();
     }
     // Prepare the shared walking rig and encounter pool before the first frame.
-    F().prepare();
+    F().prepare();keep.prepare();
     Object.assign(islandSurvey,{groves,wet:V,beach:v});
     if (
       (Journey.bind(),location.hash === "#sunset" && (E=1, Yt(true,false,null)),

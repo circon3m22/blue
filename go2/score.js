@@ -25,7 +25,7 @@ const KordaScore = (() => {
   }
   async function update() {
     if (!context) return
-    const name = fighting ? 'battle' : region
+    const name = region==='siege'||region==='vault'&&fighting?'siege':fighting?'battle':region
     output.gain.setTargetAtTime(enabled ? (name === 'island' ? .43 : .33) : 0, context.currentTime, .08)
     if (!enabled || name === current?.name) { pending = null; return }
     if (pending === name) return
@@ -76,7 +76,7 @@ const KordaScore = (() => {
   function enter(name) {
     if (name === region) return
     region = name
-    if (name === 'island') {
+    if (name === 'island'||name==='vault'||name==='dawn') {
       clearTimeout(combatTimer)
       fighting = false
     }

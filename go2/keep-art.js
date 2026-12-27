@@ -97,15 +97,20 @@ function keepArt(T,art){
     },'Корона прилива')
   }
   function room(R,solid,doors){
-    const W=R.w/2,D=R.d/2,f=R.level+1,c=themes[f],roof=['roof','yard'].includes(R.style)
+    const cloth={l0:0x303065,l1:0x304881,l2:0x87293e,l4:0x276057,l5:0xaa5535,l9:0x584779,
+      g2:0x842d49,g5:0x512968,g10:0x285069,r4:0x83214f,r7:0x582652,c0:0x3c5965,c7:0x975036}
+    const W=R.w/2,D=R.d/2,f=R.level+1,c=cloth[R.id]||themes[f],roof=['roof','yard'].includes(R.style)
     let seed=R.id.charCodeAt(0)*123+Number(R.id.slice(1))*69
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
     return art(api=>{
       const {box,pole,bud,cone,rod}=api
       const block=(color,x,z,w,d,h)=>{solid(x,z,w,d);box(color,x,h/2,z,w,h,d)}
+      const paving=[ [0x364355,0x425569,0x465269,0x41445b],tile,
+        [0x786052,0x856850,0x876b56,0x795b4b],[0x60627b,0x616480,0x696886,0x595970],
+        [0x946978,0x996c72,0x926173,0x875c71] ][f]
       for(let i=-W;i<W;i++)for(let j=-D;j<D;j++){
         if(R.doors.some(d=>d.stairs<0)&&Math.abs(i+.5)<1.9&&j>=-4&&j<5)continue
-        box(tile[Math.floor(rand()*4)],i+.5,-.116,j+.5,.98,.226,.98)
+        box(paving[Math.floor(rand()*4)],i+.5,-.116,j+.5,.98,.226,.98)
       }
       for(const side of [-1,1])for(const axis of [0,1]){
         const end=axis?W:D,span=axis?D:W
@@ -123,9 +128,25 @@ function keepArt(T,art){
         for(const s of [-1,1])banner(api,s*(W-1),2.84,-D+.36,c,.75)
       }
       if(!roof&&f>0&&R.style!=='stairs'){
-        box(c,0,.018,0,f===4?4.8:3.26,.03,R.d-1)
-        for(const s of [-1,1])box(gold,s*(f===4?2.16:1.47),.043,0,.075,.025,R.d-1)
-        for(let j=-D+2;j<D;j+=3)for(const d of [1,.77])box(d===1?gold:c,0,.068-d*.013,j,d,.014,d,0,.785)
+        const service=['oven','store','forge'].includes(R.style)||R.id==='l4'
+        const cross=['table','beds','office','glass'].includes(R.style)&&R.id!=='r4'
+        if(service){
+          for(let side of [-1,1])for(let i=1;i<D-1;i++)
+            box(i%3?wood:oak,side*1.41,.016,side*(i-.52),2.6,.035,.94)
+          for(let j=0;j<20;j++){
+            const x=1.84+rand()*1.92,z=2.1+rand()*4
+            box(R.id==='l4'?cream:iron,(j%2?1:-1)*x,.05,z,.46,.017,.32,0,j)
+            if(R.id==='l4')for(let k=-1;k<=1;k++)box(oak,(j%2?1:-1)*x+k*.059*sin(j),.067,z+k*.059*cos(j),.29,.014,.017,0,j)
+          }
+        }else if(cross){
+          box(c,0,.026,0,R.w-1,.042,4.2)
+          for(let side of [-1,1])box(gold,0,.059,side*1.87,R.w-1,.02,.1)
+          for(let x=-W+2;x<W-1;x+=2)spoked(x,.088,0,.71)
+        }else{
+          box(c,0,.018,0,f===4?4.8:3.26,.03,R.d-1)
+          for(const s of [-1,1])box(gold,s*(f===4?2.16:1.47),.043,0,.075,.025,R.d-1)
+          for(let j=-D+2;j<D;j+=3)for(const d of [1,.77])box(d===1?gold:c,0,.068-d*.013,j,d,.014,d,0,.785)
+        }
       }
       function column(x,z){
         solid(x,z,1,1)
@@ -137,6 +158,15 @@ function keepArt(T,art){
         for(const j of [-1,1]){
           const x=s*(W-1.57),z=j*(D-2.61)
           if(R.style==='throne'){column(x,z);continue}
+          if(R.id==='l4'&&j===1){
+            block(wood,x,z,1.66,3,.94)
+            for(let k=0;k<6;k++){
+              const v=z-1.11+k*.46
+              pole(cream,x,1.11,v,.14,1.38,.14,0,0,1.57)
+              box(k%2?red:oak,x,1.24,v,.13,.057,.23)
+            }
+            continue
+          }
           if(roof){
             if(R.style==='yard'){block(iron,x,z,1.8,1.6,.64);bud(leaf,x,1.16,z,1.08,1.23,.86)}
             else column(x,z)
@@ -241,11 +271,20 @@ function keepArt(T,art){
           rod(gold,[-4,.9,4],[-3.13,2.84,4.8],.27)
         }else{
           fixture(3.41,3.54,'desk')
-          for(let side of [-1,1]){
-            const x=side*5.72
-            for(let z of [-5.64,5.64]){
-              for(let j=1;j<=4;j++)box(wood,x,j*.56,z,1.84,.068,3.84)
-              for(let j=0;j<5;j++)rod(gold,[x-.64,.27+j*.37,z+2],[x+.64,.27+j*.37,z+2],.039)
+          if(id==='l1')for(const side of [-1,1]){
+            const x=side*5.62
+            for(const z of [-5.64,5.64]){
+              block(oak,x,z,1.32,3.54,1.91)
+              for(let j=0;j<3;j++){
+                for(let k=0;k<13;k++){
+                  const h=.29+rand()*.21
+                  box([red,leaf,slate,gold,cream][Math.floor(rand()*5)],x+.71,.14+h/2+j*.59,z-1.51+k*.25,.27,h,.21)
+                }
+                box(wood,x,j*.59+.08,z,1.82,.094,3.66)
+              }
+              box(wood,x,1.95,z,1.81,.16,3.72)
+              candle(x,2.04,z+.83)
+              for(let i=0;i<4;i++)box(i%2?c:oak,x,2.08+i*.124,z-.75,.66,.117,.89,0,i*.16)
             }
           }
         }
@@ -336,6 +375,120 @@ function keepArt(T,art){
       }
       if(kind==='stairs'){
         for(let s of [-1,1]){fixture(s*4,-3.4,'banner');spoked(s*3.5,.1,3.7,1.06)}
+      }
+      // Work bays tell the story of each floor. Keep the centre line and
+      // transverse gallery clear for fights, ladders and the supply pedestal.
+      function bottles(x,y,z,n){
+        for(let i=0;i<n;i++){
+          const a=x+(i-(n-1)/2)*.34,h=.23+rand()*.28
+          const tint=[0x449a89,0x437fb0,0x903d57,0xd3873e][(index+i)%4]
+          pole(tint,a,y+h/2,z,.135,h,.135)
+          pole(tint,a,y+h+.09,z,.056,.2,.056)
+          pole(cream,a,y+h+.18,z,.071,.053,.071)
+          box(cream,a,y+.14,z+.13,.14,.12,.028)
+        }
+      }
+      function cask(x,z,h){
+        solid(x,z,1.15,1.15)
+        pole(wood,x,h/2,z,.55,h,.55)
+        for(let y of [.08,.32,.88])pole(iron,x,h*y,z,.58,.09,.58)
+        pole(oak,x,h,z,.48,.053,.48)
+        pole(cream,x+.26,h+.05,z,.063,.06,.063)
+      }
+      function ship(x,y,z,s){
+        for(let i=-2;i<=2;i++)
+          box(i%2?oak:wood,x+i*.38*s,y+(.23+.07*i*i)*s,z,.41*s,.38*s,(.61-.04*i*i)*s)
+        pole(gold,x,y+1.24*s,z,.045*s,2.38*s,.045*s)
+        for(let side of [-1,1])api.tri(side<0?cream:red,[x,y+2.32*s,z],[x+.92*s*side,y+.94*s,z],[x,y+.87*s,z])
+        box(red,x+.24*s,y+2.39*s,z,.55*s,.24*s,.05*s)
+      }
+      function gears(x,y,z,r){
+        for(let i=0;i<12;i++){
+          const a=i*PI/6
+          box(i%2?wood:gold,x+r*sin(a),y+r*cos(a),z,r*.6,r*.34,.16,0,0,-a)
+          if(!(i%3))rod(iron,[x,y,z],[x+r*sin(a),y+r*cos(a),z],.073)
+        }
+        bud(gold,x,y,z,.22,.22,.19)
+      }
+      if(f===0){
+        const x=-W+2.3,z=-D+.59
+        if(kind==='pipes'||id==='b3'){
+          for(let j=0;j<3;j++){
+            const a=x+j*1.36
+            pole(0x995038,a,2,z,.185,4,.185)
+            for(let h of [.4,1.3,2.72,3.8])pole(iron,a,h,z,.23,.16,.23)
+            gears(a,1.9,z+.23,.49)
+          }
+        }else if(kind==='cell'||id==='b8'){
+          for(let j=0;j<28;j++)box(j%3?wood:cream,x+rand()*1.8,.042,4+rand()*1.6,.089,.056,.73,0,rand()*3)
+          for(let i=0;i<(id==='b8'?3:7);i++)box(cream,x+i*.16,1.58,z,.056,.48,.06,0,0,i===4?-1.28:.19)
+          pole(iron,x+1,.18,4.6,.37,.31,.37);pole(ink,x+1,.34,4.6,.28,.03,.28)
+        }else if(id==='b10'){
+          for(let s of [-1,1])box(iron,3.44+s*.58,.07,4,.14,.12,7)
+          for(let j=0;j<10;j++)box(oak,3.44,.04,1+j*.68,1.86,.064,.24)
+          block(iron,3.44,5,1.7,2.18,.92)
+          for(let i=0;i<18;i++)bud(i%5?ink:gold,2.8+rand()*1.26,.94+rand()*.3,4.26+rand()*1.52,.23,.25,.23)
+        }
+      }
+      if(kind==='store'||id==='c6'||id==='g7'){
+        for(let i=0;i<(W>7?4:2);i++)cask(-W+2.95+1.21*(i%2),-D+2.1+1.33*(i>>1),1.2+rand()*.62)
+        if(id==='c2')for(let i=0;i<12;i++)bud(ink,4+i%4*.53,.29,-5.7+(i>>2)*.58,.27,.28,.27)
+      }
+      if(kind==='arms'||id==='c1'||id==='c0'||id==='r11'){
+        const x=-W+3.26,z=-D+1.08
+        block(oak,x,z,3.1,.69,.38)
+        for(let i=-3;i<=3;i++){
+          const a=x+i*.41,h=2.1+(i%2)*.38
+          pole(oak,a,h/2,z,.059,h,.059);cone(cream,a,h+.22,z,.147,.62,.147)
+          box(gold,a,h-.12,z,.36,.065,.09)
+          if(id==='c10'||id==='g9')for(let j of [1,.75,.32])box(j===1?gold:j<.5?cream:c,a,1.15,z+.39-j*.2,.51*j,.51*j,.065,0,0,.785)
+        }
+      }
+      if(kind==='books'||kind==='office'||id==='l0'){
+        const x=W-3.52,z=-D+1.36
+        block(oak,x,z,2.49,1.54,.87)
+        if(id==='l0'||id==='l1'){
+          pole(gold,x,1.47,z,.087,1.18,.087)
+          gears(x,2.13,z,1.07);bud(0x3886a6,x,2.13,z,.88,.88,.88)
+          for(let j=0;j<15;j++)bud(j%3?leaf:gold,x+.81*sin(j),2.13+.23*cos(j*2.7),z+.81*cos(j),.13,.14,.16)
+          rod(gold,[x-.97,1,z],[x+.97,3.32,z],.05)
+        }else if(id==='l4'){
+          for(let s of [-1,1])box(wood,x+s,.99+1,z,.23,2.2,.23)
+          box(oak,x,2.86,z,2.53,.29,.45);pole(iron,x,2.38,z,.18,1.72,.18)
+          box(iron,x,1.57,z,1.66,.25,1.11);rod(gold,[x-.85,2.3,z],[x+.85,2.3,z],.066)
+        }else bottles(x,.88,z,6)
+        for(let i=0;i<6;i++)box(i%2?cream:0xe6b574,x+.3*sin(i),.89+i*.018,z+.29,.91,.016,.58,0,.51*cos(i))
+        candle(x-1,.88,z+.41)
+      }
+      if(kind==='table'||kind==='oven'||id==='g4'||id==='r4'||id==='g2'){
+        const x=-3.3,z=D-1.62
+        block(oak,x,z,2.64,1.3,.82)
+        box(wood,x,.86,z,2.86,.12,1.52)
+        if(id==='r4')ship(x,.92,z,.89)
+        else{
+          for(let i=0;i<2;i++)bottles(x,.92,z-.33+i*.63,i?4:7)
+          if(id==='g4')for(let i=0;i<2;i++)box(cream,x,1.85,D-.53,i?1.09:.29,i?.29:1.09,.12)
+        }
+      }
+      if(id==='r9'||id==='g2'||id==='l11'||id==='r5'){
+        for(const s of [-1,1]){
+          const x=s*(W-3.36),z=D-1.57
+          solid(x,z,1.04,1.04);pole(oak,x,.52,z,.58,1,.58);pole(gold,x,1,z,.64,.14,.64)
+          for(let i=0;i<13;i++){
+            const a=x+.79*sin(i),b=z+.68*cos(i),h=1.5+rand()*1.3
+            rod(leaf,[x,1,z],[a,h,b],.054)
+            bud(i%3?leaf:0x79ac54,a,h-.16,b,.38,.27,.36)
+            bud(i%2?red:cream,a,h+.12,b,.19,.24,.21)
+          }
+        }
+      }
+      if(kind==='roof'&&id!=='g6'){
+        const x=3.8,z=4.5
+        solid(x,z,1.63,1.35)
+        for(let i=0;i<3;i++)rod(oak,[x+.83*sin(i*2.09),0,z+.75*cos(i*2.09)],[x,1.66,z],.087)
+        rod(gold,[x,1.25,z+.95],[x,2.31,z-1.1],.21)
+        rod(iron,[x,1.79,z-.1],[x,2.35,z-1.2],.32)
+        bud(0x65b6c8,x,2.38,z-1.22,.25,.25,.18)
       }
       // Portrait medallions, hanging lights, and local damage in the masonry.
       if(f>0&&!roof){

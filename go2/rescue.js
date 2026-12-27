@@ -66,7 +66,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   let team=[],guards=[],make,player,route=[],quest=[],drop,boat,peace=false,previous=0,ward=[]
   const target=(pos,name,kind)=>({pos,name,kind})
   const band=new T.Group();root.add(band)
-  // Only the atlas draws mission routes and targets.
+  // The atlas and eagle sight share the same route through mission checkpoints.
   const path=new T.CatmullRomCurve3(),bend=new T.Vector3(),sample=new T.Vector3()
   path.arcLengthDivisions=48
   function trace(p,goal){
@@ -670,5 +670,23 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
   }
-  return {update,chart,setup,struck,get finale(){return chapter()>5},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&idle()},get duel(){return !state.club},get current(){return current}}
+  function signal(p,pin,castle){
+    const goal=pin?target(vec(pin[0],pin[1]),'Метка','pin'):current||
+      (world&&idle()?go(starts[chapter()],titles[chapter()]):castle&&target(castle,'Замок','keep'))
+    const out={target:goal?.pos,hints:[],route:[]}
+    if(!EagleSight.active)return out
+    for(const o of quest)if(o.pos&&dist(o.pos,p)<32)out.hints.push(o.pos)
+    for(const o of ward)if(o.h.inside&&!(state.opened&1<<o.j))out.hints.push(o.pos)
+    if(goal&&dist(p,goal.pos)>.25){
+      trace(p,goal)
+      const span=Math.min(1,48/Math.max(1,path.getLength()))
+      for(let i=0;i<=52;i++){
+        const w=path.getPointAt(span*i/52)
+        w.y=Math.max(.08,floor(w.x,w.z),w.y-.25)
+        out.route.push(w)
+      }
+    }
+    return out
+  }
+  return {signal,update,chart,setup,struck,get finale(){return chapter()>5},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&idle()},get duel(){return !state.club},get current(){return current}}
 }

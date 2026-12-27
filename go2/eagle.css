@@ -1,0 +1,19 @@
+#eagle{position:fixed;inset:0;pointer-events:none;z-index:3;font:15px/1.26 Tiny,monospace}
+#eagle[hidden],#eagle [hidden],body:has(#folio[open],#menu:not([hidden]),#southMenu:not([hidden]),#citadel section:not([hidden]),#wheel.open) #eagle,body.at-title #eagle{display:none!important}
+#eagle canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#eagle button{pointer-events:auto;position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:48px;height:46px;cursor:pointer;touch-action:manipulation;display:grid;place-items:center;background:#272038;color:#fff4d4;box-shadow:inset 0 3px #594065,inset 0 -3px #100f21;border:3px solid #130f26;border-radius:4px;padding:3px 4px 7px}
+#eagle button svg{width:30px}
+#eagle i{position:absolute;bottom:3px;left:4px;right:4px;height:4px;background:linear-gradient(to right,#c38aff var(--charge),#141028 var(--charge))}
+#eagle.watch button{color:white;background:#783baf;box-shadow:0 0 12px #c389ff,inset 0 3px #b669f7}
+#eagle.empty button{color:#9991a9}
+#eagle span{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 106px);right:12px;width:min(233px,65vw);color:#f3dcff;background:#21182cee;border-right:3px solid #d59aff;text-align:right;padding:8px 11px}
+body[data-keep] #citadel aside{right:calc(max(12px,env(safe-area-inset-right)) + 54px)}
+body[data-keep] #citadel header{max-width:min(330px,100vw - 149px)}
+body[data-keep] #eagle{z-index:4}
+body[data-keep] #citadel #keepShade{pointer-events:none}
+body:has(#eagle:not([hidden])) #pilot{display:none!important}
+@media(min-width:1000px){#eagle button{right:var(--gap,20px)}}
+body:has(#eagle:not([hidden])) #southBeachHud #rescue #useMed{right:calc(max(12px,env(safe-area-inset-right)) + 56px);top:calc(max(12px,env(safe-area-inset-top)) + 54px)}
+body:has(#eagle:not([hidden])) #rescue{max-width:min(360px,100vw - 90px)}
+body:has(#eagle:not([hidden])) #rescue:has(#useMed:not([hidden])){max-width:min(360px,100vw - 158px)}
+body.filmFrame #eagle{display:none!important}

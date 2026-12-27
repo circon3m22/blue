@@ -1,10 +1,21 @@
 // Floor plates share a 56 × 54 m footprint. Rows run from north to south.
 function keepPlan(){
   const rooms={},edges=[]
+  // Shared partition lines keep opposite door jambs coincident. The outer
+  // stairwells meet on both storeys even when internal bays change width.
+  const plates={
+    b:[[12,20,10,14],[18,16,20]],
+    c:[[14,10,18,14],[18,20,16]],
+    l:[[14,20,10,12],[16,22,16]],
+    g:[[14,12,18,12],[16,20,18]],
+    r:[[14,14,14,14],[18,18,18]]
+  }
   function floor(code,level,rows){
+    const [cols,bands]=plates[code]
+    const center=(sizes,n,edge)=>sizes.slice(0,n).reduce((a,b)=>a+b,-edge)+sizes[n]/2
     rows.forEach(([name,style,army='',prop='',text=''],i)=>{
       const id=code+i
-      rooms[id]={id,level,name,style,army,prop,text,x:i%4*14-21,z:Math.floor(i/4)*18-18,w:14,d:18,doors:[]}
+      rooms[id]={id,level,name,style,army,prop,text,x:center(cols,i%4,28),z:center(bands,i>>2,27),w:cols[i%4],d:bands[i>>2],doors:[]}
     })
   }
   floor('b',-1,[

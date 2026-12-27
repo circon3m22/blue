@@ -14,7 +14,7 @@ function createKeep(T,scene,art,api){
   const $=s=>ui.querySelector(s),label=$('b'),task=$('small'),boss=$('progress'),btn=$('#keepAct'),popup=$('section'),shade=$('#keepShade')
   const chapters=['У стены','Те, кто слышит море','Под чужим знаменем','Письма из глубины','Последняя присяга','Сердце шторма']
   const ground={name:'Южный барбакан',id:'out',level:0,army:'msg',doors:[],x:0,z:0,w:64,d:64}
-  let R=null,origin=new T.Vector3(),hero,targets=[],props=[],blocks=[],doors=[],pending,dialog,clock=0,until=0,tip='',phase=0,beat=0,trap=0,shake=0,transition=0,wasFixed=false,active=false
+  let R=null,origin=new T.Vector3(),hero,targets=[],props=[],blocks=[],doors=[],pending,dialog,clock=0,until=0,tip='',phase=0,trap=0,shake=0,transition=0,wasFixed=false,active=false
   const inside=()=>R&&R!==ground
   const distance=(p,q)=>hypot(p.x-q.x,p.z-q.z)
   const pos=(x,z)=>new T.Vector3(origin.x+x,origin.y,origin.z+z)
@@ -138,8 +138,9 @@ function createKeep(T,scene,art,api){
   function floor(x,z){
     if(!inside())return null
     const stairs=R.doors.find(d=>d.stairs)
-    if(!stairs||abs(x-origin.x)>1.24||abs(z-origin.z)>4.78)return origin.y
-    return origin.y+stairs.stairs*max(0,min(5,(3.5-(z-origin.z)*stairs.stairs)*.625))
+    const sx=min(1,R.w/14),sz=min(1,R.d/18)
+    if(!stairs||abs(x-origin.x)>1.24*sx||abs(z-origin.z)>4.78*sz)return origin.y
+    return origin.y+stairs.stairs*max(0,min(5,(3.5-(z-origin.z)/sz*stairs.stairs)*.625))
   }
   function item(id,x,z,kind,title,fn){
     const p=pos(x,z)
@@ -375,18 +376,22 @@ function createKeep(T,scene,art,api){
   }
   const lamp=stageLight()
   let lights=[]
-  function reveal(){
+  function reveal(dt){
     for(const d of doors){
       if(!d.mesh)continue
       const p=d.mesh.position
       const near=p.x-hero.x>-.68&&p.z-hero.z>-.66&&distance(p,hero)<3.05
-      d.mesh.scale.y=near?.21:1
+      const unbarred=!locked(d)&&(clear(R.id)||save.seen[d.to]||d.to==='out')
+      const opening=unbarred&&distance(p,hero)<2.05
+      const scale=opening?.046:near?.26:1
+      d.mesh.scale.y+=(scale-d.mesh.scale.y)*(1-Math.exp(-dt*17))
     }
     for(const [i,l] of lights.entries()){
       const s=3.41+.34*sin(clock*7+i)+.17*sin(clock*13)
       l.scale.set(s,s,1)
     }
   }
+  let tension=0
   function combat(dt){
     const alive=targets.filter(g=>g.hp)
     const chief=alive.find(g=>g.big)
@@ -413,6 +418,7 @@ function createKeep(T,scene,art,api){
     }
     for(const g of alive)g.root.visible=true
     const alarm=phase>0||alive.some(g=>distance(g.p,hero)<(g.big?20:9)||g.hit>0)
+    if(alarm||alive.some(g=>g.alert))tension=clock+4
     for(const [i,g] of alive.entries()){
       const [,,speed,range]=stats[g.role],role=g.role
       const d=distance(g.p,hero),ranged=range>6
@@ -432,7 +438,9 @@ function createKeep(T,scene,art,api){
         g.p.addScaledVector(dir,dt*(g.hit>0?-1.5:!g.alert?1:sight&&ranged&&d<3?-speed:speed))
         for(const other of alive)if(g!==other&&distance(g.p,other.p)<1.17)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2.7)
         collide(g.p,.45)
-        if(R===ground){g.p.z=max(Z+24.7,min(Z+31,g.p.z));g.p.x=max(X-26,min(X+26,g.p.x))}
+        if(R===ground){
+          g.p.z=max(Z+24.7,min(Z+31,g.p.z));g.p.x=max(X-23,min(X+23,g.p.x))
+        }
         g.p.y=floor(g.p.x,g.p.z)??base
       }
       g.pose(clock*(role==='a'?16:6+speed),move?1:0,g.wind?1.5*sin(PI*g.wind/stats[role][4]):0,false)
@@ -463,7 +471,7 @@ function createKeep(T,scene,art,api){
       }
     }
   }
-  let shell,broken=[],entry,focus=null,beatIndex=0,friend,trophy,shards=[],pillars=[]
+  let shell,broken=[],entry,focus=null,friend,trophy,shards=[],pillars=[]
   const locked=d=>d.lock&&d.lock.split(' ').find(k=>!save.flags[k])
   const pair=d=>[R.id,d.to].sort().join('-')
   const dustGeo=new T.BufferGeometry(),dots=[]
@@ -528,6 +536,26 @@ function createKeep(T,scene,art,api){
       d.mesh.position.copy(pos(d.x,d.z));d.mesh.rotation.y=d.dx?PI/2:0
     }
   }
+  // Only a silhouette is built for the adjacent cell. It has no scene,
+  // collision bodies, actors or pickups to accidentally reveal.
+  function shadows(){
+    const plate=model('shadow:'+R.id,({box})=>{
+      for(const q of Object.values(rooms)){
+        if(q===R||q.level!==R.level)continue
+        const x=q.x-R.x,z=q.z-R.z
+        const dx=abs(x)-(R.w+q.w)/2,dz=abs(z)-(R.d+q.d)/2
+        if(!((dx===0&&dz<0)||(dz===0&&dx<0)))continue
+        box(0x161628,x,-.32,z,q.w-.15,.37,q.d-.15)
+        for(const side of [-1,1]){
+          box(0x3c354e,x,-.02,z+side*(q.d/2-.16),q.w-.25,.38,.28)
+          box(0x3c354e,x+side*(q.w/2-.16),-.02,z,.28,.38,q.d-.25)
+          box(0x232039,x,-.11,z+side*(q.d/2-.7),q.w-1,.06,.12)
+          box(0x232039,x+side*(q.w/2-.7),-.11,z,.12,.06,q.d-1)
+        }
+      }
+    })
+    plate.position.copy(origin);plate.castShadow=false
+  }
   function reset(){
     api.stop();shell?.geometry.dispose();shell=null;stage.clear()
     for(const g of pool){g.busy=false;g.root.visible=false}
@@ -563,7 +591,7 @@ function createKeep(T,scene,art,api){
   }
   function march(){
     for(const [i,role] of [...R.army].entries()){
-      if(R===ground)spawn(role,i,(i-1)*7,26)
+      if(R===ground)spawn(role,i,[-8,-3.6,6][i],25.3)
       else spawn(role,i,R.style==='stairs'?-3:i===0?0:i%2?-3:3,role==='K'?-8:R.style==='stairs'?-.42:-4+i*.62)
     }
     if(R.prop==='ambush'&&save.flags[R.id+'+']){spawn('a',12,-4,4);spawn('s',13,4,4)}
@@ -604,18 +632,24 @@ function createKeep(T,scene,art,api){
     if(inside()){
       if(!previous)wasFixed=api.fixed()
       if(!save.seen[id]&&(!rooms[from]||rooms[from].level!==R.level))say('Глава '+(R.level+3)+' · '+chapters[R.level+2],4)
-      doors=R.doors.map(d=>({...d}))
-      if(id==='b8')doors.push({x:0,z:8.32,dx:0,dz:1,to:'out'})
-      shell=design.room(R,solid,doors);shell.position.copy(origin);shell.receiveShadow=shell.castShadow=true;stage.add(shell)
+      doors=R.doors.map(d=>({...d,z:d.stairs?d.z*min(1,R.d/18):d.z}))
+      if(id==='b8')doors.push({x:0,z:R.d/2-.68,dx:0,dz:1,to:'out'})
+      shadows()
+      const sx=Math.min(1,R.w/14),sz=Math.min(1,R.d/18)
+      const template={...R,w:R.w/sx,d:R.d/sz}
+      const scaled=doors.map(d=>({...d,x:d.x/sx,z:d.z/sz}))
+      shell=design.room(template,(x,z,w,d)=>solid(x*sx,z*sz,w*sx,d*sz),scaled)
+      shell.scale.set(sx,1,sz)
+      shell.position.copy(origin);shell.receiveShadow=shell.castShadow=true;stage.add(shell)
       doorsNow();atmosphere();if(id==='r5')hall();supply()
       const d=doors.find(d=>d.to===from)
       entry=restore||(!d?pos(0,6):d.stairs?pos(0,-d.z):pos(d.x-d.dx*2.35,d.z-d.dz*2.35))
       collide(entry);entry.y=floor(entry.x,entry.z)
-      api.travel(entry,true);save.seen[id]=true;save.last=id;save.entry=entry.toArray()
+      api.travel(entry,true);save.layout=2;save.seen[id]=true;save.last=id;save.entry=entry.toArray()
       march()
     }else{
       if(from)api.travel(pos(from==='r5'?0:-15,26.5),from==='r5'||wasFixed)
-      if(save.started)march()
+      march()
       if(save.end){
         friend??=globalThis.createCheremsha(T)
         friend.position.copy(pos(-2.44,25.9));friend.rotation.y=.96;stage.add(friend)
@@ -675,10 +709,10 @@ function createKeep(T,scene,art,api){
       if(!save.started)offer(pos(0,25),'Начать главу',()=>{
         save.started=true;persist()
         story([['Черемша','Каждый удар колокола поднимает морское дно. Вспомни риф под «Ласточкой». Наших лоцмана и медника держат здесь.'],
-          ['Кнопик','Уберу дозор. Цепь у телеги тянется прямо в стену. Может, за ней есть ход?']],march)
+          ['Кнопик','Уберу дозор. Цепь у телеги тянется прямо в стену. Может, за ней есть ход?']])
       },5.2)
       if(save.flags.cart)offer(pos(-15,24.4),'В водосток',()=>enter('b8','out'),3)
-      if(save.last)offer(pos(0,25),save.end?'Вернуться в замок':'К контрольной точке',()=>enter(save.last,'out',new T.Vector3().fromArray(save.entry)),4)
+      if(save.last)offer(pos(0,25),save.end?'Вернуться в замок':'К контрольной точке',()=>enter(save.last,'out',save.layout===2?new T.Vector3().fromArray(save.entry):null),4)
     }
     for(const o of props)if(!save.used[o.id]&&(R!==ground||save.started)){
       offer(o.p,o.title,()=>o.kind==='barrel'||clear(R.id)?o.fn():say('Сначала обезвредь стражу'))
@@ -686,24 +720,55 @@ function createKeep(T,scene,art,api){
     for(const d of doors){
       const key=locked(d)
       if(key&&d.secret)continue
-      const title=key?'Заперто':d.stairs?d.stairs>0?'Подняться':'Спуститься':d.to==='out'?'Наружу':save.seen[d.to]?rooms[d.to].name:'Открыть дверь'
-      offer(pos(d.x,d.z),title,()=>{
-        if(key){say('Нужно · '+rooms[key.replace('!','')].name);return}
-        if(!clear(R.id)&&!save.seen[d.to]&&d.to!=='out'){say('Сначала одолей стражу');return}
-        save.opened[pair(d)]=true;enter(d.to,R.id)
-      },d.stairs?1.18:2.08)
+      const p=pos(d.x,d.z)
+      const inDoor=d.stairs?distance(hero,p)<.85:
+        abs((hero.x-p.x)*d.dz+(hero.z-p.z)*d.dx)<.98&&
+        (hero.x-p.x)*d.dx+(hero.z-p.z)*d.dz>-.36
+      if(!inDoor||dialog)continue
+      if(key){say('Нужно · '+rooms[key.replace('!','')].name,.85);continue}
+      if(!clear(R.id)&&!save.seen[d.to]&&d.to!=='out'){say('Сначала одолей стражу',.85);continue}
+      save.opened[pair(d)]=true
+      enter(d.to,R.id)
+      return
     }
     btn.hidden=!pending||!!dialog||transition>0
+  }
+  function idle(dt){
+    if(R!==ground||active)return
+    clock+=dt
+    for(const [i,g] of targets.entries()){
+      if(!g.hp)continue
+      g.root.visible=!api.peace()
+      const a=clock*.56+i*2.08,home=g.home.clone()
+      home.x+=sin(a)*2.12;home.z+=cos(a)*.69
+      const v=home.sub(g.p);v.y=0
+      if(v.length()>.015){
+        g.root.rotation.y=Math.atan2(v.x,v.z)
+        g.p.add(v.clampLength(0,dt*1.95))
+      }
+      g.pose(clock*7,.7,0,false)
+    }
   }
   function tick(p,dt,walking){
     hero=p
     const near=walking&&(inside()||abs(p.x-X)<35&&abs(p.z-Z)<34)
     if(!near){
-      if(active){reset();R=null;active=false;ui.hidden=true;exterior.visible=true;document.body.removeAttribute('data-keep');document.body.removeAttribute('data-chamber')}
+      if(active){
+        if(inside())enter('out')
+        active=false;tension=0;ui.hidden=true;exterior.visible=true;pending=null;transition=0
+        warnings.forEach(discard);warnings.length=0;close()
+        for(const g of targets){g.alert=false;g.wind=0;g.timer=1}
+        document.body.removeAttribute('data-keep');document.body.removeAttribute('data-chamber')
+      }
+      idle(dt)
       return
     }
-    if(!active){ui.hidden=false;active=true;document.body.setAttribute('data-keep','')}
-    if(!R){enter('out');if(abs(p.x-X)<28&&abs(p.z-Z)<24)api.travel(pos(0,27),api.fixed());collide(hero)}
+    if(!active){
+      ui.hidden=false;active=true;document.body.setAttribute('data-keep','')
+      if(!R)enter('out')
+      if(!inside()&&abs(p.x-X)<28&&abs(p.z-Z)<24)api.travel(pos(0,27),api.fixed())
+      collide(hero)
+    }
     clock+=dt
     if(trophy)trophy.rotation.y+=dt*.42
     for(const m of shards)if(m.position.y>origin.y+.21){
@@ -715,24 +780,74 @@ function createKeep(T,scene,art,api){
     const n=R===ground?0:R.level+2
     label.textContent=(save.end?'✦ ':n+1+' · ')+(R===ground?chapters[0]:R.name)
     if(!dialog&&transition===0){
-      if(R!==ground||save.started)combat(dt)
+      combat(dt)
       if(inside()){
-        reveal();dust.position.y=origin.y+.32*sin(clock);dust.rotation.y=.048*sin(.41*clock)
-        if(clock>beat){
-          beat=clock+(phase?.61-phase*.092:2.5-n*.26)
-          tone((phase?[82,123,98,165,82,196]:[220,165,110,147])[beatIndex++%(phase?6:4)],!!phase)
-        }
+        reveal(dt);dust.position.y=origin.y+.32*sin(clock);dust.rotation.y=.048*sin(.41*clock)
+
       }
       interact()
     }
     task.textContent=clock<until?tip:hint()
     $('#keepAid').textContent='✚ '+save.potions
   }
-  return {stage,tick,floor,blocked,collide,damage,struck,map,
+  // Search the unlocked graph, never highlighting inhabitants beyond a door.
+  function signal(){
+    if(!R||dialog)return null
+    const f=save.flags
+    const hints=props.filter(o=>!save.used[o.id]&&o.kind!=='barrel').map(o=>o.p)
+    const guard=targets.filter(g=>g.hp).sort((a,b)=>distance(hero,a.p)-distance(hero,b.p))[0]
+    let target=guard?.p,route=[]
+    if(R===ground){
+      if(!save.started)target=pos(0,25)
+      else if(!target&&!save.end)target=!f.watch?pos(30.54,10):!f.cart?pos(13.5,26.4):pos(-15,24.4)
+      if(target){
+        const x=hero.x-X,z=hero.z-Z
+        route=[hero]
+        const s=x<0?-1:1
+        if(z< -27)route.push(pos(31*s,-30))
+        if(z<24||target.z<Z+24){
+          if(z<24)route.push(pos(s*31,27))
+          if(target.z<Z+24)route.push(pos(31,27))
+        }
+        route.push(target)
+      }
+    }else{
+      const gates=doors.filter(d=>!locked(d))
+      if(!target)target=hints[0]
+      if(!target&&!save.end){
+        const goals=['b1','b4','b6','b3!','c2','c0!','c5!','c7!','c9','c8!','l1','l0','l4','l2','l3!','g0','g7','g5!','g9','g8!','r0','r3','r5!']
+        const want=goals.find(k=>!f[k])?.replace('!','')
+        const seen=new Set([R.id]),queue=gates.map(d=>[d,d])
+        for(let i=0;i<queue.length;i++){
+          const [door,first]=queue[i],next=rooms[door.to]
+          if(!next||seen.has(next.id))continue
+          if(next.id===want){target=pos(first.x,first.z);break}
+          seen.add(next.id)
+          for(const d of next.doors)if(!locked(d))queue.push([d,first])
+        }
+      }
+      for(const d of gates)if(d.secret||d.stairs)hints.push(pos(d.x,d.z))
+      if(target&&EagleSight.active){
+        // Reuse the same obstacle field the sentries use for chasing.
+        const cursor={p:target.clone()},dir=new T.Vector3()
+        route.push(target)
+        for(let i=0;i<56&&distance(hero,cursor.p)>1.3&&blocked(cursor.p,hero);i++){
+          detour(cursor,dir)
+          if(!dir.lengthSq())break
+          cursor.p.addScaledVector(dir,.72)
+          if(route.length>2&&distance(cursor.p,route.at(-2))<.32)break
+          route.push(cursor.p.clone())
+        }
+        route.push(hero);route.reverse()
+      }
+    }
+    return {target,hints,route}
+  }
+  return {stage,tick,signal,prepare:()=>enter('out'),idle,floor,blocked,collide,damage,struck,map,
     restore(id,data,p){
       save=Object.assign(blank(),data||{});persist()
       hero=p
-      if(rooms[id])enter(id,null,p.clone())
+      if(rooms[id])enter(id,null,save.layout===2?p.clone():null);else enter('out')
     },
     revive(){
       save.attempts++;persist()
@@ -741,7 +856,7 @@ function createKeep(T,scene,art,api){
       say('Контрольная точка · '+R.name)
     },
     get targets(){return targets.concat(broken)},get inside(){return !!inside()},get active(){return active},
-    get roomId(){return R?.id},get name(){return R?.name},get data(){return save},
-    get phase(){return phase},get frozen(){return dialog||transition>0},
+    get roomId(){return active?R?.id:null},get name(){return active?R?.name:null},get data(){return save},
+    get fighting(){return phase>0||clock<tension},get phase(){return phase},get frozen(){return dialog||transition>0},
     get focus(){return focus?.p},get shake(){return shake}}
 }
