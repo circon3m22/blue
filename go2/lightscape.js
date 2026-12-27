@@ -51,12 +51,12 @@ function islandLight(T,clock){
  const uniforms={islandClock:clock,lamps:{value:pulses.map(p=>p.point)},lightCount:{value:0}}
  function flash(kind,p){
    if(!p||!Number.isFinite(p.x+p.y+p.z))return
-   const warm=kind==='fire',blast=kind==='boom'
+   const warm=kind==='fire',blast=kind==='boom',white=kind==='flash'
    const slot=pulses.reduce((a,b)=>a.until<=b.until?a:b)
-   const seconds=warm?4.7:blast?.54:.135
+   const seconds=white?.32:warm?4.7:blast?.54:.135
    slot.start=clock.value;slot.until=slot.start+seconds;slot.kind=kind
    slot.point.set(p.x,p.y+(warm?.62:blast?.92:.28),p.z,0)
-   slot.power=warm?.83:blast?2.45:.61
+   slot.power=white?-4:warm?.83:blast?2.45:.61
  }
  function update(){
    let live=0
@@ -65,7 +65,7 @@ function islandLight(T,clock){
      const f=Math.max(0,1-dt/(p.until-p.start||1))
      const flutter=.81+.11*Math.cos(23*dt)+.08*Math.sin(13*dt)
      p.point.w=p.kind==='fire'?p.power*flutter*Math.min(1,f*4):p.power*f*f
-     if(p.point.w>.001)live++
+     if(Math.abs(p.point.w)>.001)live++
    }
    uniforms.lightCount.value=live
  }
@@ -76,10 +76,10 @@ function islandLight(T,clock){
    if(lightCount<.5)return col;
    for(int i=0;i<3;i++){
      vec3 toBulb=world-lamps[i].xyz;
-     float energy=lamps[i].w;
+     float energy=abs(lamps[i].w);
      float r2=dot(toBulb,toBulb);
      float attenuation=energy*(1.-smoothstep(3.,16.+energy*18.,r2))/(1.+.39*r2);
-     col+=vec3(1.,.361,.065)*attenuation*(.36+col*.85);
+     col+=(lamps[i].w<0.?vec3(.77,.91,1.):vec3(1.,.361,.065))*attenuation*(.36+col*.85);
    }
    return col;
  }

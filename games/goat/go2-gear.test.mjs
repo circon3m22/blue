@@ -12,7 +12,7 @@ function setup(){
   const code=html.slice(html.indexOf('  const Bombs=(()=>'),html.indexOf('  // Plan, tile mask'))
   const Journey={bomb:4,bombs:['','','','','C4']}
   const Bombs=runInNewContext(code+'\nBombs',{Journey,document:{getElementById:()=>button},
-    GearKit:kit,be:T,Ve:T.Object3D,Ht:T.Color,CoveArt:()=>new T.Mesh()})
+    ordnanceFX:runInNewContext(source("ordnance.js")+"\nordnanceFX"),skyCycle:{shared:{}},daylight:{flash(){}},GearKit:kit,be:T,Ve:T.Object3D,Ht:T.Color,CoveArt:()=>new T.Mesh()})
   return {scene,button,Bombs,Journey}
 }
 
