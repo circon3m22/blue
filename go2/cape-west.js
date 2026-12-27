@@ -1,6 +1,6 @@
 // West Cape • subterranean tide passage within the actual island relief.
 // Upper terrain, lower walk surface, portal mask and internal geological skin
-// are independent layers. No exterior rock-shell or freestanding cave roof.
+// are independent layers.
 const CapeWest=(()=>{
   const {min,max,abs,hypot,sin,cos,floor,ceil,PI}=Math,tau=2*PI;
   const clamp=x=>min(1,max(0,x)),ease=x=>(x=clamp(x))*x*(3-2*x),lerp=(a,b,t)=>a+(b-a)*t;
@@ -8,12 +8,12 @@ const CapeWest=(()=>{
   // World X,Z, lower walk level and clear half-width. Same atlas/discovery
   // coordinates as the original optional cape exploration route.
   const path=[
-    [962.5,2667.7,9.3,2.25],[958,2672,8.2,2.35],[952,2677,6.65,2.75],
-    [947.5,2680,4.7,3.8],[941,2681.5,3.8,4.45],[935,2680,3.4,5.25],
-    [929,2677,2.7,4.05],[923,2675,2.1,3.45],[917,2673,1.9,2.75]
+    [962.5,2667.7,9.3,2.25],[958,2672,8.2,2.35],[952,2677,6.65,2.1],
+    [947.5,2680,4.7,2.55],[941,2681.5,3.8,3.97],[935,2680,3.4,5.25],
+    [929,2677,2.7,3.74],[923,2675,2.1,2.41],[917,2673,1.9,2.75]
   ];
   const grotto=[[935,2680,3.4,4.55],[937.2,2675.2,3.45,3.4],[940,2669.5,3.7,4.6],[940,2666.9,3.72,4.7]];
-  const routes=[path,grotto],landmarks=[
+  const routes=[path.slice(0,2)],landmarks=[
     {id:'west-grotto',x:940,z:2667.8,label:'Светящийся грот',loot:'Янтарь',count:2,radius:1.55},
     {id:'west-tide',x:918.7,z:2671.8,label:'Приливный карман',loot:'Дублон',count:3,radius:1.55}
   ];
@@ -21,7 +21,8 @@ const CapeWest=(()=>{
     [935.9,2666.8,1.13],[943.6,2667.4,1.21],[942.9,2671,1.03],[936.4,2670.9,.83],
     [933.3,2674.8,.72],[937.5,2683.85,.88],[928.5,2679.75,.57],[942.5,2678.3,.58]
   ];
-  const seeps=[[942.1,2683.9,1.4,.75],[934.3,2676.2,1.05,.81],[939,2665.3,.72,.46]];
+  const seeps=[[940.5,2683.05,1.45,.69],[934.3,2676.2,1.37,.82],[939,2665.3,1.32,.68],
+    [942.2,2668.55,.72,1.4],[932.7,2680.75,.9,1.25],[937.7,2672.42,.51,1.18]];
   const insideBox=(x,z,r=0)=>x>=bounds[0]-r&&x<=bounds[1]+r&&z>=bounds[2]-r&&z<=bounds[3]+r;
   let upperHeight=null;
   function setTerrain(height){upperHeight=typeof height==='function'?height:null}
@@ -62,7 +63,8 @@ const CapeWest=(()=>{
     const mouth=qa<=qb&&a.q<1.3&&a.along>=eastStart-.1&&a.along<=westEnd+.1&&
       (a.along<eastRim||a.along>westRim);
     const buried=!mouth&&(qa<=qb?a.along>=eastRim&&a.along<=westRim:b.q<1.3);
-    const y=profile(s,x,z),desired=y+2.58+.18*ease((s.w-3.1)/2);
+    const y=profile(s,x,z),vault=1-ease(s.d/s.w),
+      desired=y+2.43+vault*(1.12+1.85*ease((s.w-2.9)/1.7))+.13*cos(.92*x+.71*z)+.08*sin(x*2.35-z);
     // When the real upper sampler is available, all roof/side vertices are
     // capped underneath the existing heightfield (never on top of it).
     const surveyed=upperHeight?upperHeight(x,z):Infinity,cover=surveyed-y;
@@ -112,7 +114,7 @@ const CapeWest=(()=>{
     if(cover&&q<=1.05)return y;
     if(a.along>eastRim&&a.along<westRim)return y;
     if(a.q>5.3)return y;
-    const d=ease((5.3-a.q)/3.3),end= a.along<eastRim?ease((eastRim-a.along)/.28):ease((a.along-westRim)/.31);
+    const d=ease((3.75-a.q)/3.32),end= a.along<eastRim?ease((eastRim-a.along)/.28):ease((a.along-westRim)/.31);
     // At the last cells the native cliff rises to its real top. The portal
     // cuts the face; the lower floor mesh continues exactly from the ramp.
     return lerp(y,a.y+.04*sin(x*1.17+z*.87),d*end);
@@ -127,6 +129,9 @@ const CapeWest=(()=>{
     if(o?.portal&&o.q<1.4+pad)return true;
     if(s.a.along<=eastRim||s.a.along>=westRim)return s.a.q<1.9+pad;
     return false;
+  }
+  function cutaway(x,z){
+    const s=section(x,z);return !!s&&signed(s).q<6.45;
   }
   function title(x,z,y){
     const s=section(x,z);if(!s||s.q>1.3)return '';
@@ -145,7 +150,7 @@ const CapeWest=(()=>{
       if(o?.covered&&o.q<=1.3||a.along>eastRim&&a.along<westRim||a.q>2.4)continue;
       const k=i+j*w,y=cn[k],core=ease((1.7-a.q)/2.3);if(y<.3)continue;
       const t=.52+.28*sin(.63*x-.81*z)+.14*sin(1.86*x+2.3*z),rgb=[157+31*t,132+26*t,95+21*t];
-      for(let b=0;b<3;b++)pixels[4*k+b]=lerp(pixels[4*k+b],rgb[b],core*.79);
+      for(let b=0;b<3;b++)pixels[4*k+b]=lerp(pixels[4*k+b],rgb[b],core*.52);
       surface[4*k+3]=max(surface[4*k+3],floor(205*ease((1.9-a.d)/1.45)));
     }
   }
@@ -242,7 +247,10 @@ const CapeWest=(()=>{
         const loA=upper?lower(A):A.y-.025,hiA=upper?A.top:lower(A),
           loB=upper?lower(B):B.y-.025,hiB=upper?B.top:lower(B);
         if(hiA-loA<.03||hiB-loB<.03)continue;
-        const row=(v,lo,hi,t)=>[v.x,lerp(lo,hi,t),v.z];
+        const row=(v,lo,hi,t)=>{
+          const y=lerp(lo,hi,t),f=.18*sin(v.x*1.4+v.z*.61+y*2.7);
+          return [v.x+f,y,v.z+.18*cos(v.x+.77*v.z-y*2.5)];
+        };
         for(let i=0;i<3;i++){
           const t=i/3,u=(i+1)/3,
             c=i===1&&abs(sin(x*.56-z*.71+hiA*.82))>.7?color(vein,x,z,1):color(i===0&&!upper?dark:rock,x,z,i+Number(upper)*3);
@@ -253,38 +261,45 @@ const CapeWest=(()=>{
     const low=art(A=>walls(A,false),'Грот · нижние подземные слои');
     const high=art(A=>walls(A,true),'Грот · подземный боковой пласт');
     low.castShadow=high.castShadow=true;low.receiveShadow=high.receiveShadow=true;root.add(low,high);
-    const mouths=art(({tri})=>{
-      // Short, curved, irregular *inner* rims cut into each existing cliff.
-      // No stone crosses above Mn; this merely fills the actual rift between
-      // the horizontal natural roof and the lower, rounded opening.
-      for(const [index,t,dir] of [[3,.23,1],[6,.77,-1]]){
+    // The eroded shelves intersect the perimeter of each real cut. Keep the
+    // middle open at foot level and drape only the exposed seaward edges.
+    const mouths=art(api=>{
+      const {ledge,vine,tuft}=CapeWilds;
+      for(const [index,t,dir] of [[3,.18,1],[6,.82,-1]]){
         const A=path[index],B=path[index+1],dx=B[0]-A[0],dz=B[1]-A[1],l=hypot(dx,dz),
-          ax=dx/l,az=dz/l,nx=-az,nz=ax,X=lerp(A[0],B[0],t),Z=lerp(A[1],B[1],t),
-          W=lerp(A[3],B[3],t),N=16;
-        function row(j,depth){
-          const v=j*2/N-1,curve=sin(j*3.1+index)*.13,side=v*(W+.48),
-            x=X+nx*side+ax*dir*(depth+.10*sin(j*2.7)),z=Z+nz*side+az*dir*(depth+.10*sin(j*2.7)),
-            s=cavity(x,z),y=s?.floor??ground(x,z),top=height(x,z)-.035,
-            arch=.28+2.18*Math.sqrt(max(0,1-(v*.99)**2))+curve;
-          return {x,z,top,base:min(top,max(y+.10,y+arch))};
-        }
-        for(let j=0;j<N;j++){
-          const a=row(j,0),b=row(j+1,0),d=row(j,.53),e=row(j+1,.53),
-            val=(p,t)=>[p.x,lerp(p.base,p.top,t),p.z];
-          if([a,b,d,e].some(p=>!Number.isFinite(p.top+p.base)))continue;
-          // Several sloping beds rather than a straight timber-like lintel.
-          for(let k=0;k<3;k++){
-            const t=k/3,u=(k+1)/3,c=color(k===1?vein:rock,a.x,b.z,j+k);
-            if(a.top-a.base>.055&&b.top-b.base>.055)quad(tri,c,val(a,t),val(b,t),val(a,u),val(b,u));
-            if(d.top-d.base>.055&&e.top-e.base>.055)quad(tri,color(dark,d.x,e.z,k),val(d,u),val(e,u),val(d,t),val(e,t));
+          ax=dx*dir/l,az=dz*dir/l,X=lerp(A[0],B[0],t),Z=lerp(A[1],B[1],t),
+          Y=lerp(A[2],B[2],t),angle=Math.atan2(az,ax);
+        const point=(u,d)=>[X-az*u+ax*d,Z+ax*u+az*d];
+        const beds=[
+          [-5,.3,2.4,3.8,-1.9,8.2],[-3.8,-1.7,2.3,1.96,-1,5.4],
+          [4.5,-.4,3.1,2.5,-1.7,7.3],[6.8,-2.8,2.4,3,-1,4.7],
+          [-2.7,.3,2.2,1.54,1.78,4.4],[2.5,.1,2.5,1.42,2.1,3.8],
+          [.22,.25,2.16,3.33,3.02,2.46],[-1.45,.75,2.58,3.63,4.69,2.36],
+          [2.91,1,1.9,3.08,4.78,2.31]
+        ];
+        for(const [u,d,r,w,b,h] of beds){
+          const [x,z]=point(u,d);
+          ledge(api,x,Y+b,z,r,w,h,angle+.19*sin(u),floor(x*23),true);
+          if(b<0)CapeWilds.register(x,z,r*.96,w*.98,angle,Y+b+h);
+          const top=Y+b+h;
+          for(let i=0;i<9;i++){
+            const du=(rng()-.5)*w*1.35;
+            const [a,c]=point(u+du,d-r*.63);
+            tuft(api,a,top-.24,c,.6+.65*rng(),i+floor(x),i%4===0);
+            const [m,n]=point(u+du,d-r*.89);
+            vine(api,m,top-.29,n,(abs(u+du)<1.36?.82:2.2)*(.6+rng()),i*479);
           }
-          // Thickness of the underside is the exposed rock grain; cap it
-          // against the upper height to keep the surface wholly native.
-          if(a.top-a.base>.035&&b.top-b.base>.035&&d.top-d.base>.035&&e.top-e.base>.035)
-            quad(tri,color(dark,a.x,b.z,j),val(a,0),val(d,0),val(b,0),val(e,0));
         }
       }
-    },'Грот · округлые скальные устья внутри мыса');
+      // A dogleg and two outriders conceal the slit from the bay trail.
+      for(const [x,z,r,s,h,a] of [[953,2673,3.1,2.26,4.42,-.57],[953,2681.8,3.5,2.42,4.96,-.3],
+        [957,2679,3.1,1.45,3.2,-.63],[949.5,2675,2.74,1.45,3.26,-.69],[962,2674.1,2,1.25,2.1,.05]]){
+        const y=height(x,z);
+        ledge(api,x,y-2,z,r,s,h+2,a,floor(x*11),true);
+        CapeWilds.register(x,z,r,s,a,y+h);
+        for(let i=0;i<6;i++)tuft(api,x+.52*r*cos(i),y+h-.14,z+.38*s*sin(i),.87,i,i%2);
+      }
+    },'Грот · сланец над входами');
     mouths.castShadow=mouths.receiveShadow=true;root.add(mouths);
     const roof=art(({tri})=>{
       for(const row of triangles){
@@ -297,20 +312,68 @@ const CapeWest=(()=>{
         if(v.some((p,i)=>p[1]<(cavity(p[0],p[2])?.floor??ground(p[0],p[2]))+.55))continue;
         tri(color(dark,x,z,2),v[2],v[1],v[0]);
       }
-      // A few restrained stalactites attached to the actual underside.
+      // Fissure-fed deposits taper in irregular groups on the high vault.
+      for(let j=0;j<90;j++){
+        const a=j*2.4,x=(j%2?939.9:935)+3.6*cos(a)*rng(),z=(j%2?2668:2680)+3.8*sin(a)*rng();
+        const o=cavity(x,z);
+        if(!o?.covered||o.q>-.42)continue;
+        const h=min(o.ceiling-o.floor-2.06,.27+rng()*.95);
+        if(h>.2)shard(tri,x,o.ceiling+.21,z,-h-.21,.06+h*.16,.07,a,vein,6);
+      }
       for(const [x,z,r,h] of [[944,2681.8,.18,.62],[939,2679.8,.26,.88],[933.9,2681.4,.21,.76],
         [937.5,2675.8,.17,.56],[939.1,2668.6,.24,.87],[942,2668.5,.19,.68]]){
         const s=cavity(x,z),Y=s?.ceiling;
         if(!s?.covered||!Number.isFinite(Y)||Y-s.floor<h+1.8)continue;
-        shard(tri,x,Y-.05,z,-h,r,.08,rng()*tau,dark,5);
+        shard(tri,x,Y+.13,z,-h,r,.08,rng()*tau,dark,5);
       }
     },'Грот · настоящий нижний свод под рельефом');
     roof.castShadow=roof.receiveShadow=true;root.add(roof);
+    CapeWilds.weather(T,low,high,mouths,roof);
+    CapeWilds.cameraRock(T,mouths);
     // Neither upper wall nor ceiling is ever above Mn. During gameplay
     // cutaway they still cast actual shadows so the lower chamber remains dark.
-    const hide=[roof].map(m=>{const mat=m.material,black=mat.clone();black.colorWrite=false;black.depthWrite=false;black.transparent=false;return {m,mat,black}});
+    // Orthographic section through the rock mass. Out beyond the chamber
+    // walls the cut runs back up into the original hillside. Render only
+    // while below the roof. Never change the survey or the walk surface.
+    const cutBed=art(({tri})=>{
+      const sample=(x,z)=>{
+        const s=section(x,z),d=signed(s).q,y=profile(s,x,z);
+        const outside=s.a.along<eastStart+.05||s.a.along>westEnd-.05;
+        const ramp=outside?ease((s.a.d-1.42)/1.32):1;
+        const rock=ease((d-.05)/.67)*ramp,outer=ease((d-3.6)/3.3);
+        const h=height(x,z),f=.116*cos(x*2+z)+.12*sin(z*1.78-x);
+        const surface=lerp(y,y+.88+f,rock);
+        const ledge=lerp(surface,h-.06,outer);
+        const lip=abs(s.a.along-3.1)<.45||abs(s.a.along-6.9)<.45;
+        return {p:[x,lip&&d>0?min(ledge,h):ledge,z],d,ramp};
+      };
+      let prev;
+      for(let j=0;j<=116;j++){
+        const row=[];
+        for(let i=0;i<=193;i++){
+          const x=906+i*.36,z=2653+j*.36,q=sample(x,z);
+          row.push(q);if(!i||!j)continue;
+          const d=q.d;
+          if(d>10.2&&row[i-1].d>10.2&&prev[i].d>10.2&&prev[i-1].d>10.2)continue;
+          const ink=q.ramp<.58?[0x937956,0x937652,0x967a58]:d<-.37?[0x3e5b61,0x40565e,0x455b64,0x426067]:
+            d<.52?[0x39404a,0x333e4b]:d<1.6?[0x524c51,0x514b4c]:d<5?[0x292a37,0x272938]:[0x39343e,0x42404c];
+          const shade=ink[floor(rng()*ink.length)];
+          quad(tri,shade,prev[i-1].p,prev[i].p,row[i-1].p,row[i].p);
+        }
+        prev=row;
+      }
+    },'Грот · сечение породы');
+    CapeWilds.weather(T,cutBed);cutBed.visible=false;root.add(cutBed);
+    const hide=[roof,high,mouths].map(m=>{const mat=m.material,black=mat.clone();black.colorWrite=false;black.depthWrite=false;black.transparent=false;return {m,mat,black}});
     const decoration=art(({tri,bud,rod,box})=>{
-      for(let i=0;i<85;i++){
+      // Recesses with staggered mineral shelves along the cave wall.
+      for(const [a,b] of contour){
+        const x=a[0],z=a[1],s=cavity(x,z);
+        if(!s?.buried||rng()>.44)continue;
+        const angle=Math.atan2(b[1]-z,b[0]-x),r=.54+rng()*.74;
+        CapeWilds.ledge({tri},x,s.floor-.28,z,r,.57,.53+rng()*1.23,angle,floor(x*413),true);
+      }
+      for(let i=0;i<120;i++){
         const j=3+floor(rng()*4),a=path[j],b=path[j+1],t=rng(),dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz);
         const offset=(i%2?1:-1)*lerp(a[3],b[3],t)*(.69+.19*rng()),x=lerp(a[0],b[0],t)-offset*dz/l,z=lerp(a[1],b[1],t)+offset*dx/l,o=cavity(x,z);
         if(!o?.covered||o.q>-.3||o.ceiling-o.floor<1.3)continue;
@@ -320,13 +383,13 @@ const CapeWest=(()=>{
       for(const [x,z,r,s] of seeps){
         const n=17,pt=(a,k)=>{
           const X=x+cos(a)*r*k*(.94+.08*sin(a*5)),Z=z+sin(a)*s*k*(.95+.09*cos(a*3));
-          return [X,ground(X,Z)+.029,Z]
+          return [X,ground(X,Z)+.056,Z]
         };
         for(let i=0;i<n;i++){
           const a=i*tau/n,b=(i+1)*tau/n;
-          quad(tri,i%3?0x324a50:0x3f5558,pt(a,.19),pt(a,.76),pt(b,.19),pt(b,.76));
+          quad(tri,i%3?0x1b6772:0x34877e,pt(a,.19),pt(a,.76),pt(b,.19),pt(b,.76));
           quad(tri,i%2?0x42565a:0x394b4f,pt(a,.76),pt(a,1),pt(b,.76),pt(b,1));
-          tri(0x2a4348,pt(a,0),pt(a,.19),pt(b,.19));
+          tri(0x16465b,pt(a,0),pt(a,.19),pt(b,.19));
         }
       }
       // Tidal shelf drift and shells are embedded in the EXISTING terrain,
@@ -359,10 +422,38 @@ const CapeWest=(()=>{
     },'Грот · тихое минеральное свечение');
     core.material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
     root.add(core);
-    const lights=[];
-    for(const [x,z,c,power] of [[940,2668,0x77bbbd,5.9],[936,2680,0x7aaeb5,4.1]]){
-      const l=new T.PointLight(c,power,7.8,1.3);l.position.set(x,ground(x,z)+1.4,z);l.visible=false;root.add(l);lights.push({l,power,x,z})
-    }
+    // One small batch of emissive mineral specks. No scene-wide change
+    // to the number of lights (and thus no shader swap on entry).
+    const drops=art(({tri})=>{
+      for(let j=0;j<138;j++){
+        const [u,v]=crystalAnchors[j%crystalAnchors.length],x=u+2*rng()-1,z=v+2*rng()-1;
+        const s=cavity(x,z);if(!s?.covered||s.q>-.22)continue;
+        const y=s.floor+.19+rng()*1.75,r=.009+rng()*.024;
+        tri(j%4?0x68e4d7:0xffe6a1,[x-r,y,z],[x+r,y,z],[x,y+2*r,z+r]);
+      }
+    },'Грот · блики капель');
+    drops.material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+    root.add(drops);
+    crystal.material=crystal.material.clone();
+    crystal.material.emissive.setHex(0x186c70);
+    // Bake indirect light onto the uneven floor, so the turquoise bloom
+    // tracks the mineral pockets in both camera modes.
+    const halo=art(({tri})=>{
+      for(const [x,z,h] of [...crystalAnchors,[940,2667.8,1.3],[935,2680,.83]]){
+        const o=cavity(x,z);if(!o?.covered)continue;
+        const pt=(i,r)=>{
+          const a=tau*i/16,X=x+r*cos(a),Z=z+r*sin(a),q=cavity(X,Z);
+          return [X,(q?.floor??o.floor)+.068,Z];
+        };
+        for(let j=0;j<7;j++){
+          const r=h*2.08/7,c=[0x287f78,0x236b6c,0x1d5963,0x174556,0x12313e,0x0b2330,0x07121a][j];
+          for(let i=0;i<16;i++)quad(tri,c,pt(i,j*r),pt(i+1,j*r),pt(i,(j+1)*r),pt(i+1,(j+1)*r));
+        }
+      }
+    },'Грот · отражённый свет минералов');
+    halo.material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,
+      blending:T.AdditiveBlending,opacity:.58,depthWrite:false});
+    root.add(halo);
     const cache=[];
     for(const marker of landmarks){
       const shell=marker.id==='west-grotto',x=marker.x,z=marker.z,y=shell?ground(x,z):height(x,z);
@@ -386,13 +477,15 @@ const CapeWest=(()=>{
       if(!p||!cam){root.visible=false;return}
       root.visible=hypot(p.x-944,p.z-2675)<310||hypot(cam.position.x-944,cam.position.z-2675)<340;
       if(!root.visible)return;
-      const o=cavity(p.x,p.z),entered=walking&&(p.capeLayer==='lower'?!!o?.covered:p.capeLayer==='upper'?false:inside(p.x,p.z,p.y)),
-        cut=entered&&cam.isOrthographicCamera;
+      const cut=walking&&cam.isOrthographicCamera&&CapeExplore.underground(p);
+      cutBed.visible=cut;
       for(const N of hide)N.m.material=cut?N.black:N.mat;
-      for(const L of lights){L.l.visible=entered&&hypot(p.x-L.x,p.z-L.z)<16;L.l.intensity=L.power*(.97+.026*sin(t*.71+L.x))}
+      halo.material.opacity=.62+.13*sin(t*1.6);
+      drops.position.y=.12*sin(t*1.24);
+      crystal.material.emissiveIntensity=.9+.21*sin(t*1.6);
       for(const item of cache)item.m.visible=!(typeof claimed==='function'?claimed(item.id):claimed?.has?.(item.id));
     };
   }
-  return {bounds,entry,path,grotto,routes,landmarks,section,cavity,setTerrain,sculpt,floor:floorAt,tunnelFloor,tunnelCeiling,entrance,portal,layer,reserved,paint,build,contact,inside,title};
+  return {bounds,entry,path,cutaway,grotto,routes,landmarks,section,cavity,setTerrain,sculpt,floor:floorAt,tunnelFloor,tunnelCeiling,entrance,portal,layer,reserved,paint,build,contact,inside,title};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=CapeWest;

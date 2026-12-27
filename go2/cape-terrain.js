@@ -10,7 +10,7 @@ globalThis.CapeTerrain=(()=>{
   function intersects(bounds,x0,z0,x1,z1){
     return !!bounds&&x1>=bounds[0]-2&&x0<=bounds[1]+2&&z1>=bounds[2]-2&&z0<=bounds[3]+2
   }
-  function split(pos,indices,cavity,uv){
+  function split(pos,indices,cavity,uv,cutaway){
     const outside=[],inside=[],midpoints=new Map(),edges=new Map(),rim=[];
     let portalTriangles=0,roofTriangles=0;
     const samples=new Array(pos.length/3);
@@ -56,7 +56,7 @@ globalThis.CapeTerrain=(()=>{
       if(portal(center)||lip){portalTriangles++;record(ids,center,true);return}
       outside.push(...ids);
       if(covered(center))roofTriangles++;
-      else inside.push(...ids)
+      else if(!cutaway?.(cx,cz))inside.push(...ids)
       if(center||q.some(Boolean))record(ids,center,false);
     }
     for(let i=0;i<indices.length;i+=3)face([indices[i],indices[i+1],indices[i+2]],2);

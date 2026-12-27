@@ -530,10 +530,11 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./wetland-art.js?v=stands1"></script>
 <script src="./alpine.js?v=horizon3"></script>
 <script src="./coastal-strand.js?v=tidal1"></script>
-<script src="./cape-west.js?v=undercut2"></script>
-<script src="./cape-east.js?v=tides1"></script>
-<script src="./cape-explore.js?v=discovery2"></script>
-<script src="./cape-terrain.js?v=undercut2"></script>
+<script src="./cape-wilds.js?v=reef3"></script>
+<script src="./cape-west.js?v=reef3"></script>
+<script src="./cape-east.js?v=reef3"></script>
+<script src="./cape-explore.js?v=reef3"></script>
+<script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
 <script src="./waves.js?v=surf1"></script>
@@ -9995,8 +9996,8 @@ landPos=position;coastNormal=normal;`,
         // rock dome above the cape. Other tiles retain their original LODs.
         if(typeof CapeWest.cavity==="function"&&CapeTerrain.intersects(CapeWest.bounds,
           xOrigin+p*Ue,zOrigin+d*Ue,xOrigin+(p+rs)*Ue,zOrigin+(d+rs)*Ue)){
-          const mask=CapeTerrain.split(m,l[0].array,CapeWest.cavity,v);
-          if(mask.portalTriangles||mask.roofTriangles){
+          const mask=CapeTerrain.split(m,l[0].array,CapeWest.cavity,v,CapeWest.cutaway);
+          if(mask.portalTriangles||mask.roofTriangles||mask.inside.length<mask.outside.length){
             g.caveOutside=new bo(mask.outside,1);g.caveInside=new bo(mask.inside,1);
             g.caveStats=[mask.portalTriangles,mask.roofTriangles];
             for(const value of mask.rim)nativeMouth.push(value);
@@ -10100,8 +10101,8 @@ landPos=position;coastNormal=normal;`,
     let h = new re(new yn(3e4, 3e4), new Re({ color: 867163 }));
     ((h.rotation.x = -Math.PI / 2), (h.position.y = -8), i.add(h));
     function f(d, p = 0, cutCave = false) {
-      if(caveBed)caveBed.visible=Math.hypot(d.x-944,d.z-2675)<560&&d.y<7000;
-      if(caveLip)caveLip.visible=Math.hypot(d.x-944,d.z-2675)<390&&d.y<7000;
+      if(caveBed)caveBed.visible=!cutCave&&Math.hypot(d.x-944,d.z-2675)<560&&d.y<7000;
+      if(caveLip)caveLip.visible=!cutCave&&Math.hypot(d.x-944,d.z-2675)<390&&d.y<7000;
       if (((a.visible = d.y > 7000), (c.visible = !a.visible), !a.visible))
         for (let { geo: g, top: m, shade: v, southern: M } of u) {
           if (!m) continue;
@@ -10712,7 +10713,7 @@ landPos=position;coastNormal=normal;`,
         ["Северный маяк",...beacon,"lighthouse",true,[beacon[0],beacon[1]+8.5]],
         ["Пасть · кораблекрушение",...ZV[9].slice(1),"wreck",true,voyage.sites.landing],
         ZV[10],ZV[11],ZV[12],ZV[13],["Сердце леса",1126,2223],
-        ["Западный мыс · пещеры",...CapeExplore.entry("west"),"cave",false],
+        ["Западный мыс",...CapeExplore.entry("west"),"cave",false],
         ["Восточный мыс · арка ветров",...CapeExplore.entry("east"),"arch",false],
         [Cedar.name,Cedar.X,Cedar.Z,"village",true,[Cedar.X+28,Cedar.Z+5]],
         ["Старая мельница",...Wilds.millSite,"mill",false,[Wilds.millSite[0],Wilds.millSite[1]+8]],
@@ -18726,6 +18727,7 @@ landPos=position;coastNormal=normal;`,
         clearRockSight(W,a,r.position);
         CapeExplore.exteriorOrbit(W,a,r.position,t);
       }
+      CapeWilds.orbit(W,a,r.position);
       r.lookAt(a);r.updateMatrixWorld();return r;
     }
     return {
@@ -26021,7 +26023,7 @@ diffuseColor.a*=wetlandAlpha;`,
       v.followLight(focus);
       L(ht,!!T,dt);
       S(true,ht.isOrthographicCamera,w.photo,false,coastDusk(ht.position));
-      const cutCave=!!(W&&!w.photo&&CapeExplore.inside(k().p)&&ht.isOrthographicCamera);
+      const cutCave=!!(W&&!w.photo&&CapeExplore.underground(k().p)&&ht.isOrthographicCamera);
       f(ht.position,T||z?0:1,cutCave);
       if ((!T && !z)||T===Cove.island) beachLife.update(ht, !T&&v.indoors);
       else beachLife.hide();

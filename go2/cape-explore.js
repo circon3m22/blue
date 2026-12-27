@@ -31,6 +31,7 @@ globalThis.CapeExplore=(()=>{
   }
   function landmarks(){return zones().flatMap(c=>c.landmarks??[])}
   function reserved(x,z,pad=0){
+    if(CapeWilds.reserved(x,z,pad))return true;
     // Leave the native resort itself unchanged; the side trail joins its
     // western edge, then winds across the original headland's contours.
     if(approaches.some(a=>a.fade(x,z)>0&&nearPath(x,z,a)?.d<2.8+pad))return true;
@@ -47,7 +48,7 @@ globalThis.CapeExplore=(()=>{
     }
     return base;
   }
-  function contact(p){for(const c of zones())c.contact?.(p)}
+  function contact(p){CapeWilds.contact(p);for(const c of zones())c.contact?.(p)}
   const cavity=(x,z)=>west()?.cavity?.(x,z)??null;
   const underground=p=>{
     const q=p?.capeLayer==="lower"?cavity(p.x,p.z):null;
@@ -199,6 +200,9 @@ globalThis.CapeExplore=(()=>{
       }
   }
   function sculpt(cn,dunes,w,h,x0,z0,step,protect=()=>false){
+    for(const b of CapeWilds.fields)scan(b,w,h,x0,z0,step,(k,x,z)=>{
+      if(!protect(x,z,k))cn[k]=CapeWilds.grade(x,z,cn[k]);
+    });
     // Connect the cave to the playable bay without relocating the bay, its
     // furniture, stream, landing or bridge. Author the gentle trail first.
     for(const a of approaches)scan(a.b,w,h,x0,z0,step,(k,x,z)=>{
@@ -219,6 +223,7 @@ globalThis.CapeExplore=(()=>{
     }
   }
   function paint(pixels,surface,cn,x0,z0,step,w,h){
+    for(const b of CapeWilds.fields)scan(b,w,h,x0,z0,step,(k,x,z)=>CapeWilds.paint(pixels,cn,k,x,z,w,step));
     for(const path of approaches)scan(path.b,w,h,x0,z0,step,(k,x,z)=>{
       if(cn[k]<.5)return;
       const p=nearPath(x,z,path);
@@ -233,7 +238,8 @@ globalThis.CapeExplore=(()=>{
   }
   const route=()=>[westApproach,eastApproach,...zones().flatMap(c=>c.routes??(c.route?[c.route]:c.path?[c.path,...(c.grotto?[c.grotto]:[])]:[]))].map(points=>points.map(([x,z])=>[x,z]));
   function build(T,scene,art,ground){
-    const updates=zones().map(c=>c.build?.(T,scene,art,ground)).filter(u=>typeof u==="function");
+    CapeWilds.reset();
+    const updates=[...zones(),CapeWilds].map(c=>c.build?.(T,scene,art,ground)).filter(u=>typeof u==="function");
     return (p,cam,t,walking,claimed)=>{for(const update of updates)update(p,cam,t,walking,claimed)};
   }
   function nearbyReward(p,claimed,ground){

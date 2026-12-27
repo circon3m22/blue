@@ -12,8 +12,8 @@ globalThis.CapeEast=(()=>{
   // Height is intentionally monotone on the uphill stretch and never jumps
   // on the downhill terraces. Intermediate survey cells use the same path.
   const route=[
-    [1270,2578,3.8],[1280,2598,7.2],[1286,2616,12.0],[1292,2630,15.5],
-    [1302,2639,17.0],[1311,2637,17.1],[1318,2627,16.0],[1323,2621,13.8],
+    [1270,2578,3.8],[1280,2598,7.2],[1286,2616,12.0],[1292,2630,13.3],
+    [1302,2639,12.9],[1311,2637,12.9],[1318,2627,14.2],[1323,2621,13.8],
     [1332,2620,11.0],[1340,2628,7.4],[1348,2637,4.0],[1355,2643,1.9],
     [1360,2645,1.15]
   ];
@@ -21,7 +21,7 @@ globalThis.CapeEast=(()=>{
     {id:'east-arch',x:1322,z:2622,label:'Арка ветров',loot:'Дублон',count:1,radius:1.55},
     {id:'east-tide',x:1355,z:2643,label:'Сад приливов',loot:'Янтарь',count:2,radius:1.55}
   ];
-  const arch={x:1306.1,z:2638.1,y:17.1,u:2/hypot(2,9),v:9/hypot(2,9)};
+  const arch={x:1306.1,z:2638.1,y:12.9,u:2/hypot(2,9),v:9/hypot(2,9)};
   const pools=[
     [1360.2,2638.2,4.8,3.6,-.46],
     [1364.1,2629.1,3.6,4.4,-.54],
@@ -75,9 +75,9 @@ globalThis.CapeEast=(()=>{
     if(r.segment===1&&r.t<.15)road*=mix(.45,1,ease(r.t/.15));
     y=mix(y,r.y+.045*sin(x*.35+z*.51),road);
     // Stone window stands on actual high ground, with concealed footings.
-    const d=hypot(x-arch.x,z-arch.z);
-    const platform=1-ease((d-5.0)/4.0);
-    y=mix(y,arch.y+.07*sin((x-arch.x)*.3),platform*.88);
+    const d=hypot((x-arch.x)*.69,z-arch.z);
+    const platform=1-ease((d-4.8)/6.7);
+    y=mix(y,arch.y+.07*sin((x-arch.x)*.3),platform*.97);
     // A broad dry overlook on the way down; the claim is walkable.
     const overlook=1-ease((hypot(x-1322,z-2622)-2.5)/3.3);
     return mix(y,14.4,overlook*.68);
@@ -111,64 +111,74 @@ globalThis.CapeEast=(()=>{
       if(p>.01&&y>.52)surface[at+3]=max(surface[at+3],Math.round(198*p));
     }
   }
-  const rocks=[
-    0x7d7772,0xa59985,0xb6a892,0x92877a,0x6a7074,0x8e8477,0xbcb19c
-  ];
-  const dark=[0x4c555b,0x65706b,0x717668,0x7a7764];
-  const moss=[0x66764a,0x586952,0x8c9258,0x708052];
   const salt=[0xadb2a1,0xc0c1a8,0x989d94,0x748783];
   const colliders=[];
-  function column(api,x,z,yBase,scale,high,seed,wet=false,lean=[0,0]){
-    const {tri}=api;
-    const rings=[];
-    for(let j=0;j<4;j++){
-      const y=yBase+high*[0,.38,.76,1][j];
-      const r=scale*[.97,1,.77,.44][j];
-      rings[j]=[];
-      for(let i=0;i<7;i++){
-        const a=i*tau/7+.13*sin(seed+j),sp=r*(.84+.27*noise(i,j,seed));
-        rings[j].push([x+lean[0]*j/3+sp*cos(a),y+scale*.12*(noise(i,seed,j)-.5),z+lean[1]*j/3+sp*.84*sin(a)]);
-      }
-    }
-    for(let j=0;j<3;j++)for(let i=0;i<7;i++){
-      const a=rings[j][i],b=rings[j][(i+1)%7],c=rings[j+1][i],d=rings[j+1][(i+1)%7];
-      const pal=wet&&j===0?dark:j===2&&noise(i,j,seed)>.75?moss:rocks;
-      const ink=pal[Math.floor(noise(i,j,seed+7)*pal.length)];
-      tri(ink,a,b,c);tri(ink,c,b,d);
-    }
-    const center=[x+lean[0],yBase+high+.04,z+lean[1]];
-    for(let i=0;i<7;i++)tri((wet?salt:rocks)[i%(wet?salt:rocks).length],rings[3][i],rings[3][(i+1)%7],center);
+  function column(api,x,z,y,r,h,seed,wet){
+    CapeWilds.ledge(api,x,y,z,r,.79*r,h,-.51+sin(seed)*.43,seed,wet);
   }
-  function windowMesh(api,ground,part){
-    const {tri}=api,center=[arch.x,arch.z],lat=[arch.u,arch.v],dir=[arch.v,-arch.u];
-    const toWorld=(u,y,v)=>[center[0]+lat[0]*u+dir[0]*v,y,center[1]+lat[1]*u+dir[1]*v];
-    const arcY=arch.y+1.75,n=17,rings=[];
-    // Irregular facets, two deep faces and an intentionally open central
-    // span. No roof or floor collision is added inside the arch opening.
-    for(let i=0;i<=n;i++){
-      const a=i*PI/n,side=cos(a),lift=sin(a),rough=.22*sin(i*3.2)+.13*cos(i*1.77);
-      const outer=5.28+.24*sin(i*1.3)+rough,inner=3.48+.15*cos(i*1.6);
-      const yu=arcY+(5.08+.22*sin(i*1.2))*lift+.09*rough;
-      const yl=arcY+(3.27+.21*cos(i*1.4))*lift-.10*rough;
-      const front=-1.52+.20*sin(i*2.7),back=1.27+.18*cos(i*1.2);
-      rings.push([toWorld(outer*side,yu,front),toWorld(outer*side,yu,back),
-        toWorld(inner*side,yl,front+.16),toWorld(inner*side,yl,back-.08)]);
-    }
-    if(part==="span")for(let i=0;i<n;i++){
-      const a=rings[i],b=rings[i+1];
-      for(const [u,v,pal] of [[0,2,rocks],[1,3,rocks],[0,1,i%4===1||i%4===2?moss:rocks],[2,3,dark]]){
-        const shade=pal[Math.floor(noise(i,u,88)*pal.length)];
-        tri(shade,a[u],b[u],a[v]);tri(shade,a[v],b[u],b[v]);
+  // Survey across the ridge: station, underside, crest, half-depth and
+  // offset down the fault. The tunnel flares out on the seaward face.
+  const stations=[
+    [-19,9,18,1.8,1.5],[-16,9,22.3,3.8,.72],[-13.8,9,23.2,4.2,.9],
+    [-12.4,8,26.8,4.8,.42],[-10,8,28.2,4.6,-.4],[-8,8,27.5,4.8,-.52],
+    [-6.4,9,27.8,4.1,-.28],[-5.8,14.4,26.5,3.7,-.44],[-5.6,17.4,26.3,3.3,-.24],
+    [-4.3,19.5,25.9,3.5,.1],[-3,20,25.2,3,.17],[-2,21.5,25.4,2.9,.35],
+    [.3,21.8,25.8,3.2,.4],[2.5,21.4,24.7,3.3,.32],[3.6,20.6,24.4,3.48,.06],
+    [5.2,19.6,25.1,3.8,-.12],[6.1,17.2,25,4,-.23],[6.7,14,24.9,4.3,-.12],
+    [7.6,8,24.1,4.6,-.36],[9.8,7,23.8,4,.27],[11.3,6,21.5,4.2,.95],
+    [13.7,6,20.4,3.4,1.08],[15,5,17.7,3,1.34],[18.2,4,14,1.4,2.04]
+  ];
+  const world=(u,y,v)=>[arch.x+arch.u*u+arch.v*v,y,arch.z+arch.v*u-arch.u*v];
+  function windowMesh(api,span){
+    const {tri}=api,{band,tuft,vine,ledge,register}=CapeWilds;
+    const rings=[];
+    for(const [i,[u,lo,hi,r,d]] of stations.entries()){
+      // Correlated bedding along the span with chisel-like vertical breaks.
+      const ring=[],add=(t,m,k)=>{
+        const y=mix(lo,hi,t),f=sin(1.3*u+.2*y),q=cos(.8*u-.35*y);
+        ring.push(world(u+.16*f+.15*m,y+.27*q+.14*f,d+r*m+.31*q+.12*sin(2.4*u+k)));
+      };
+      for(const s of [-1,1]){
+        const rows=[[0,.56],[.1,.85],[.29,.99],[.42,.97],[.46,.91],[.48,1.04],[.7,1],[.78,.91],[.815,.96],[.91,.85],[1,.58]];
+        if(s===1)rows.reverse();
+        rows.forEach(([t,m],k)=>add(t,m*s,k));
+      }
+      rings.push(ring);
+      if(!span&&(i<=7||i>=17)){
+        const [x,,z]=world(u,0,d);
+        register(x,z,r*.95,1.68,-Math.atan2(arch.u,arch.v),hi);
       }
     }
-    if(part==="feet")for(const side of [-1,1]){
-      const x=arch.x+side*arch.u*4.44,z=arch.z+side*arch.v*4.44,y=ground(x,z);
-      column(api,x,z,y-.47,1.60,arcY-y+1.04,side+20,false,[0.05*side,-.17*side]);
-      colliders.push({x,z,r:1.52,top:arcY+.36});
-      // Slope talus at the base instead of conspicuous circular columns.
-      for(let i=0;i<4;i++){
-        const angle=i*1.8+side*.4,s=.36+.23*noise(i,side,19),px=x+1.55*cos(angle),pz=z+1.55*sin(angle);
-        column(api,px,pz,ground(px,pz)-.13,s,.66+s,i+55);
+    const ink=[0x544646,0x907260,0xb08d72,0xc19973,0x705349,0xa68165,0xd1ae85,0x92745f,0xb09272,0xd6bd91,0x99a354];
+    for(let i=0;i<rings.length-1;i++){
+      if((i>=7&&i<17)!==span)continue;
+      const a=rings[i],b=rings[i+1];
+      for(let k=0;k<a.length;k++){
+        const j=(k+1)%a.length,l=min(k,20-k);
+        const c=(l<0?0x493d40:ink[l])-(i%4===0?0x110e0a:i%3===0?0x090807:0);
+        band(tri,c,a[k],b[k],a[j],b[j]);
+      }
+      const [u,lo,hi,r,d]=stations[i];
+      for(let j=0;j<5;j++){
+        const [x,y,z]=world(u+.38*sin(j*4),hi-.24,d+cos(j*5)*r*.38);
+        tuft(api,x,y,z,.64+.49*noise(j,i,12),i+j,i%4===0);
+      }
+      // Undercut ledges carry pockets of hanging vegetation.
+      if(i%4===1)for(const s of [-1,1]){
+        const [x,y,z]=a[s<0?7:14];
+        ledge(api,x,y-.5,z,.86,1.38,.83,-.24,i+481);
+        for(let l=0;l<7;l++)vine(api,x+s*.68,y+.16,z+.19*l-.6,1+1.6*noise(i,l),i*40+l);
+      }
+    }
+    if(!span){
+      for(const i of [0,rings.length-1]){
+        const row=rings[i];
+        for(let j=2;j<row.length;j++)tri(0x9b816c,row[0],row[j-1],row[j]);
+      }
+      for(const [u,v,r,h] of [[-11,-4,3.5,10],[-8,-4,2.5,7],[-13,4,3,8],[-9,4,2.5,6],[9,4,2.7,5],[12,-3,3.2,6],[8.7,-4,2.3,4],[15,3,3,5]]){
+        const [x,,z]=world(u,0,v),y=arch.y-1;
+        ledge(api,x,y,z,r,r*.79,h+.98,-.25,313+u*10+v);
+        register(x,z,r*.91,r*.76,-.25,y+h);
       }
     }
   }
@@ -179,22 +189,10 @@ globalThis.CapeEast=(()=>{
       const m=art(fn,name);m.name=name;m.castShadow=shadow;m.receiveShadow=true;
       m.layers.enable(1);m.layers.enable(2);root.add(m);return m;
     }
-    const span=make('Арка ветров — каменный свод',api=>windowMesh(api,ground,"span"));
-    make('Арка ветров — каменное окно',api=>windowMesh(api,ground,"feet"));
-    make('Восточный мыс — осыпи и пласты камня',api=>{
-      for(let i=0;i<53;i++){
-        const t=i*.217,x=1287+noise(i,2,91)*42,z=2614+noise(i,3,19)*41;
-        if(reserved(x,z,.85)||trail(x,z).d>17||ground(x,z)<4)continue;
-        const s=.45+1.01*noise(i,5,21),h=.44+1.44*noise(i,8,7),y=ground(x,z);
-        column(api,x,z,y-.18,s,h,i+51,false,[.33*sin(t),.27*cos(t)]);
-        if(s>.84&&h>.8)colliders.push({x,z,r:s*.60,top:y+h*.80});
-        // Small detached wedges, not piles of identical rounded cubes.
-        for(let j=0;j<2;j++){
-          const a=t+j*2.6,px=x+cos(a)*(s+.4),pz=z+sin(a)*(s+.4);
-          if(!reserved(px,pz,.08))column(api,px,pz,ground(px,pz)-.08,.24+.26*noise(i,j,4),.18+.28*noise(i,j,3),i*3+j);
-        }
-      }
-    });
+    const span=make('Арка ветров — камень свода',api=>windowMesh(api,true));
+    const crags=make('Арка ветров — камень отрогов',api=>windowMesh(api,false));
+    CapeWilds.weather(T,span,crags);
+    CapeWilds.cameraRock(T,span,crags);
     make('Сад приливов — выветренные берега и соляные корки',api=>{
       for(const [j,[x,z,r,s]] of pools.entries())for(let i=0;i<20;i++){
         const a=i*tau/20+.15*noise(i,j,82),u=x+(r+.51)*cos(a),v=z+(s+.44)*sin(a);
@@ -240,15 +238,6 @@ globalThis.CapeEast=(()=>{
       const v=p||cam?.position;
       root.visible=!!v&&hypot(v.x-1318,v.z-2625)<240;
       if(!root.visible)return;
-      // The original fixed camera can project a tall object over Knopik;
-      // like the cabin roofs, remove only its overhead part while crossing.
-      // Both physical pillars remain visible and collidable.
-      span.visible=true;
-      if(walking&&p&&cam?.position&&cam.isOrthographicCamera&&p.y<arch.y+2.5&&hypot(p.x-arch.x,p.z-arch.z)<9){
-        const c=cam.position,t=(arch.y+4.4-p.y-1)/max(.001,c.y-p.y-1);
-        const x=mix(p.x,c.x,t)-arch.x,z=mix(p.z,c.z,t)-arch.z;
-        if(t>=0&&t<1&&abs(x*arch.u+z*arch.v)<4.4&&abs(x*arch.v-z*arch.u)<1.75)span.visible=false;
-      }
       if(typeof claimed==='function')for(const q of treasure)q.reward.visible=!claimed(q.id);
     };
   }
