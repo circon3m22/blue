@@ -136,7 +136,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
       }
     })
     ship.rotation.order='YXZ';ship.rotation.y=yaw;ship.rotation.x=heel
-    wrecks.push({x:J+x,z:K+z,yaw})
+    wrecks.push({x:J+x,z:K+z,yaw,side})
   }
   model(J,0,K,'Пасть · базальтовая гряда',({bud,rod,box})=>{
     for(let i=0;i<36;i++){
@@ -269,5 +269,5 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     rod(tar,[-.71,2,0],[-.71,3.54,0],.06)
     bud(gold,-.71,3.55,0,.13,.18,.13)
   })
-  return {sites,deck,contact,devices,cutter}
+  return {sites,deck,contact,devices,cutter,routes,wrecks}
 }

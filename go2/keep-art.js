@@ -1,3 +1,8 @@
+// Shared exterior footprint: local metres relative to the actual keep origin.
+function keepExteriorPlan(){
+  return {roof:[0,-6,56,40],towers:[[-24,-23,4.6,27],[-24,21,4.6,18],[-13,-11,3.48,30],[-6,21,3.08,14],
+    [24,-23,4.6,27],[24,21,4.6,18],[13,-11,3.48,30],[6,21,3.08,14]],entrance:[0,31]};
+}
 function keepArt(T,art){
   const {sin,cos,PI}=Math,tau=PI*2,ink=0x272235,iron=0x485064,gold=0xf5b548,red=0xaa2e43,fire=0xffdb77,
     slate=0x3e4563,oak=0x743f32,wood=0xb46a3b,cream=0xffdda1,leaf=0x438760
@@ -63,13 +68,12 @@ function keepArt(T,art){
           box(iron,i*4.4+2.2,y+2.5,13.22,.55,5.32,.74)
         }
       }
-      for(let i=0;i<13;i++)box(i%2?slate:0x4d5275,0,22+i*.68,-6,56-i*.7,.78,40-i*2.88)
+      const plan=keepExteriorPlan(),[roofX,roofZ,roofW,roofD]=plan.roof;
+      for(let i=0;i<13;i++)box(i%2?slate:0x4d5275,roofX,22+i*.68,roofZ,roofW-i*.7,.78,roofD-i*2.88)
       for(const s of [-1,1]){
         box(iron,s*27,6,-1,2.6,16,52)
         for(let i=-12;i<=12;i++)box(stone[(i+15)%5],s*27,15,i*2,2,2.2,1.1)
-        for(const z of [-23,21])tower(24*s,z,4.6,z<0?27:18)
-        tower(s*13,-11,3.48,30)
-        tower(s*6,21,3.08,14)
+        for(const row of plan.towers)if(Math.sign(row[0])===s)tower(...row)
         box(ink,s*15,4,22,18,12,2)
         for(let i=0;i<12;i++){
           for(let j=0;j<9;j++)box(stone[(i+j*3)%5],s*(6.8+2*j+(i%2)*.8),i*.91+.45,23,1.95,.87,.61)

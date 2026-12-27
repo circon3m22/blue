@@ -40,7 +40,7 @@ test('production planting preserves obstacle footprint, tree heights, route excl
   const queue=[],rocks=[],trees=[],tiles=new Map();
   let block=false,wet=false;
   const heights=[10,14,9,8,7.3,1.26,.94,2,1.65,1.22,.72];
-  const ctx={InlandEcology:E,nearCrossing:()=>block,distance:()=>1000,trail:()=>8,rocks,trees,rows:queue,
+  const ctx={InlandEcology:E,CapeExplore:{reserved:()=>false},nearCrossing:()=>block,distance:()=>1000,trail:()=>8,rocks,trees,rows:queue,
     tiles,heights,Mn:()=>20,Ridge:{nearSpan:()=>false,roads:new Map(),index:()=>3},fort:[0,0],light:[0,0],jaw:[0,0],
     mapX:x=>x,mapZ:z=>z,sc:()=>wet,p0:()=>false,meadow:()=>2,...Object.fromEntries(['floor','abs','max','min','hypot'].map(k=>[k,Math[k]]))};
   const add=vm.runInNewContext(text.slice(a,b)+';add',ctx);
