@@ -420,6 +420,7 @@ function createKeep(T,scene,art,api){
     const alarm=phase>0||alive.some(g=>distance(g.p,hero)<(g.big?20:9)||g.hit>0)
     if(alarm||alive.some(g=>g.alert))tension=clock+4
     for(const [i,g] of alive.entries()){
+      if(g.gearStun){g.wind=0;g.timer=.55;continue}
       const [,,speed,range]=stats[g.role],role=g.role
       const d=distance(g.p,hero),ranged=range>6
       g.timer-=dt;g.hit-=dt;g.wind=max(0,g.wind-dt);g.alert||=alarm

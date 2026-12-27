@@ -236,6 +236,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       for(const g of guards){
         g.ring.visible=false
         if(!g.hp||!inland)continue
+        if(g.gearStun){g.wind=false;g.timer=.68;g.ring.visible=false;continue}
         const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
         g.root.rotation.y=Math.atan2(dir.x,dir.z);g.timer-=dt;g.hit-=dt
         let hit=0
@@ -388,6 +389,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     for(const g of guards){
       g.ring.visible=g.ray.visible=false
       if(!g.hp)continue
+      if(g.gearStun){g.wind=false;g.timer=.55;continue}
       const [,speed,range,wind,rest,,title]=specs[g.role]
       const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
       const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
@@ -541,7 +543,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       say('Налёт скебобов! Уклоняйся от пикирования.',2.6)
     }
     for(const g of flock){
-      if(!g.hp)continue
+      if(!g.hp||g.gearStun)continue
       const t=g.age+=dt,a=g.phase+t*.85
       if(dist(p,g.p)>32||t>7.5){g.hp=0;g.root.visible=g.ring.visible=false;continue}
       g.hit=Math.max(0,g.hit-dt);g.root.scale.setScalar(1+g.hit)
