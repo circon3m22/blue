@@ -532,7 +532,8 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./print-light.js?v=film4"></script>
 <script src="./lightscape.js?v=frame1"></script>
 <script src="./alpine.js?v=frame1"></script>
-<script src="./landing.js?v=voyage3"></script>
+<script src="./waves.js?v=surf1"></script>
+<script src="./landing.js?v=surf1"></script>
 <link rel="stylesheet" href="./keep.css?v=1">
 <script src="./keep-plan.js?v=eye1"></script>
 <script src="./keep-art.js?v=eye1"></script>
@@ -4827,17 +4828,7 @@ function z2(x,z,height){
  return SouthCoast.terrain(x,z,height+(N2(d)+swell-height)*edge);
 }
   function $A(i, t, e, n = N2(dn(i, t))) {
-    const x=i,s=dn(i,t),tide=e,bed=n,{sin,cos,sqrt}=Math;
-      const shoal=1.-je((-bed-.15)/3.65);
-  const heading=x-1090.;
-  const phase=.2465*(s-2.+sqrt((s-2.)*(s-2.)+13.))+2.19*tide+.24*sin(.255*heading+.31*tide)+.27*sin(.128*heading-.43*tide)+.56*shoal;
-  const group=.82+.135*cos(.39*tide-.071*heading)+.105*cos(.57*tide+.058*heading);
-  const front=sin(phase-.28*shoal*cos(phase));
-  const crest=front+(.16+.13*shoal)*(2.*front*front-1.);
-  const crossSea=.113*sin(.235*heading+.72*s+2.71*tide)+.046*sin(.81*heading+1.23*s+3.72*tide);
-  const deep=group*(.376+.146*shoal)*crest+crossSea*(1.-.49*shoal);
-  const swash=group*(.035+.333*sin(phase+.24*cos(phase)))+.024*cos(.89*heading+tide);
-  return deep+(swash-deep)*je((bed+.73)/.84);
+    return IslandWaves.beach(i,dn(i,t),e,n,skyCycle.rain.x);
   }
   function O2(i, t, e, n, s) {
     let r = $A(i.x, i.z, e, n),
@@ -4858,17 +4849,9 @@ function z2(x,z,height){
    float u=beachSlope(p.x);
    return (p.y-beachLine(p.x))*inversesqrt(1.+u*u);
  }
+ ${IslandWaves.coastShader}
  float beachWave(float x,float s,float t,float bed){
-  float shoal=1.-smoothstep(.15,3.8,-bed);
-  float heading=x-1090.;
-  float phase=.2465*(s-2.+sqrt((s-2.)*(s-2.)+13.))+2.19*t+.24*sin(.255*heading+.31*t)+.27*sin(.128*heading-.43*t)+.56*shoal;
-  float group=.82+.135*cos(.39*t-.071*heading)+.105*cos(.57*t+.058*heading);
-  float front=sin(phase-.28*shoal*cos(phase));
-  float crest=front+(.16+.13*shoal)*(2.*front*front-1.);
-  float crossSea=.113*sin(.235*heading+.72*s+2.71*t)+.046*sin(.81*heading+1.23*s+3.72*t);
-  float deep=group*(.376+.146*shoal)*crest+crossSea*(1.-.49*shoal);
-  float swash=group*(.035+.333*sin(phase+.24*cos(phase)))+.024*cos(.89*heading+t);
-  return deep+(swash-deep)*smoothstep(-.73,.11,bed);
+   return beach(x,s,t,bed,weather.x);
  }
  float beachExtent(float x){return smoothstep(997.,1015.,x)*(1.-smoothstep(1255.,1274.,x));}
 `;
@@ -8571,14 +8554,10 @@ function kl(x,z){
       };
     }
     function wave(x,z,t){
-      const a=.43*x+.32*z+2.18*t+.29*sin(.12*z-t*.26);
       const u=(x-xOrigin)/Ue,v=(z-zOrigin)/Ue,k=floor(u)+Se*floor(v);
-      const b=gy(gy(strand[k],strand[k+1],u%1),gy(strand[k+Se],strand[k+Se+1],u%1),v%1);
-      const crest=cos(1.67*t+.12*x+.083*z+1.4*sin(.091*x-.074*z)+b*.867);
-      const u0=x-jaw[0],v0=z-jaw[1],storm=je((77-hypot(u0,v0))/43)
-      const theta=.215*u0+.512*v0+2.28*t+.26*sin(.47*u0-.61*t)
-      const swell=storm*(.69*sin(theta-.38*cos(theta))-.15*cos(2*theta)+.25*sin(.66*u0-.21*v0-2.67*t))
-      return swell+(Number.isFinite(b)?je((13-b)/11)*(.34*crest+.19*crest**4):0)+.235*sin(a)+.045*cos(2*a)+.106*sin(.74*z-.2*x+2.79*t)+.042*sin(1.13*x-.51*z-3.63*t);
+      const sample=grid=>gy(gy(grid[k],grid[k+1],u%1),gy(grid[k+Se],grid[k+Se+1],u%1),v%1);
+      const b=sample(strand),bed=sample(cn);
+      return IslandWaves.ocean(x,z,t,Number.isFinite(b)?b:80,Number.isFinite(bed)?bed:-8,skyCycle.rain.x);
     }
     function driftSprites(scene){
       const rnd=tm(7289),pos=[],vel=[],seed=[];
@@ -8664,24 +8643,23 @@ function kl(x,z){
       }
       const mat=new en({side:De,transparent:true,depthWrite:false,uniforms:{...skyCycle.shared,clock:d0,detail:{value:Ul()},swimmer},
         vertexShader:`
+        uniform vec4 weather;
+        ${IslandWaves.oceanShader}
         attribute vec3 level;
-        varying vec2 breaker;
+        varying vec2 breaker,seaSlope;
         uniform float clock;
         varying vec3 sea;
         varying vec2 floorMask;
         void main(){
           float x=position.x,z=position.z,t=clock;
-          float a=.43*x+.32*z+2.18*t+.29*sin(.12*z-t*.26);
-          float h=.235*sin(a)+.045*cos(2.*a)+.106*sin(.74*z-.2*x+2.79*t)+.042*sin(1.13*x-.51*z-3.63*t);
           float b=level.z;
-          float shift=1.67*t+.12*x+.083*z+1.4*sin(.091*x-.074*z)+b*.867;
-          float crest=cos(shift);
-          h+=(1.-smoothstep(2.,13.,b))*(.34*crest+.19*pow(abs(crest),4.));
-          vec2 off=position.xz-vec2(1476.66667,2602.66667);
-          float storm=1.-smoothstep(34.,77.,length(off));
-          float theta=.215*off.x+.512*off.y+2.28*t+.26*sin(.47*off.x-.61*t);
-          h+=storm*(.69*sin(theta-.38*cos(theta))-.15*cos(2.*theta)+.25*sin(.66*off.x-.21*off.y-2.67*t));
-          breaker=vec2(b,crest);
+          float h=ocean(x,z,t,b,level.x,weather.x);
+          breaker=vec2(b,h*2.35);
+          seaSlope=vec2(0.);
+          if(isOrthographic||distance(position,cameraPosition)<370.){
+            seaSlope=(vec2(ocean(x+.08,z,t,b,level.x,weather.x),
+                           ocean(x,z+.08,t,b,level.x,weather.x))-h)*12.5;
+          }
           // Transition to normal detail before simplifying the deep-water grid.
           h*=1.-smoothstep(102.,208.,distance(position,cameraPosition))*smoothstep(4.,10.,b);
           sea=vec3(x,h,z);
@@ -8694,7 +8672,7 @@ function kl(x,z){
         fragmentShader:`
         varying vec2 floorMask;
         varying vec3 sea;
-        varying vec2 breaker;
+        varying vec2 breaker,seaSlope;
         ${skyCycle.uniforms}${rainWater}
         uniform vec3 swimmer;
         uniform sampler2D detail;
@@ -8708,12 +8686,13 @@ function kl(x,z){
           vec4 d=texture2D(detail,uv*.076+vec2(.036,-.018)*t);
           vec4 g=texture2D(detail,mat2(.128,.17,-.17,.128)*uv-vec2(.036,.024)*t);
           vec2 ripple=d.rg+g.rg-1.+.64*dropWave(uv,t);
-          float a=.43*uv.x+.32*uv.y+2.18*t+.29*sin(.12*uv.y-t*.26);
-          vec2 slope=(.235*cos(a)-.09*sin(2.*a))*vec2(.43,.32)+.106*cos(.74*uv.y-.2*uv.x+2.79*t)*vec2(-.2,.74);
           vec2 offset=uv-vec2(1476.66667,2602.66667);
           float storm=1.-smoothstep(34.,77.,length(offset));
-          float theta=.215*offset.x+.512*offset.y+2.28*t+.26*sin(.47*offset.x-.61*t);
-          slope+=storm*((.69*cos(theta-.38*cos(theta))*(1.+.38*sin(theta))+.30*sin(2.*theta))*vec2(.215+.1222*cos(.47*offset.x-.61*t),.512)+.25*cos(.66*offset.x-.21*offset.y-2.67*t)*vec2(.66,-.21));
+          // Reconstruct the slope from the actual displaced triangles, including
+          // shallow-water breaking and the crossed swell around the wreck.
+          vec3 face=cross(dFdx(sea),dFdy(sea));
+          vec2 plane=-face.xz*sign(face.y)/max(abs(face.y),.00000001);
+          vec2 slope=mix(seaSlope,plane,.09+.48*(1.-smoothstep(1.,13.,breaker.x)));
           float rangeToEye=distance(cameraPosition,sea);
           slope*=1.-.94*smoothstep(74.,355.,rangeToEye);
           ripple*=1.-.88*smoothstep(95.,485.,rangeToEye);
@@ -12508,6 +12487,7 @@ landPos=position;coastNormal=normal;`,
         depthWrite: !1,
         side: De,
         vertexShader: `
+    uniform vec4 weather;
     uniform float time,hasImpact;
     uniform vec4 impacts[4];
     uniform mat4 textureMatrix;
@@ -12527,10 +12507,10 @@ landPos=position;coastNormal=normal;`,
         vec4 hit=impacts[i];float age=time-hit.z;
         if(age>=.0&&age<1.6){
           vec2 delta=p.xz-hit.xy;
-          float r=length(delta),u=r-age*4.4;
-          float amp=hit.w*(1.-age/1.6)*exp(-2.6*u*u);
+          float r=length(delta);
+          float amp=hit.w*impulse(r,age);
           p.y+=amp;
-          slope.xz+=.055*5.2*u*amp*delta/max(.05,r);
+          slope.xz+=(amp-hit.w*impulse(r+.055,age))*delta/max(.055,r);
         }
       }
       wp=p;
@@ -12645,7 +12625,8 @@ landPos=position;coastNormal=normal;`,
       float edge=depth+.19*(foam.a-.5)+.086*fine.x;
       float lip=1.-smoothstep(.018,.056+.09*spray.a,edge);
       float sheet=1.-smoothstep(.01,.43+.21*thickness,edge);
-      float breaker=smoothstep(.17,.57,wave+.18*dot(-swellN.xz,front)+.15*(foam.a-.5));
+      float steepness=wave/max(.26,depth-wave);
+      float breaker=smoothstep(.23,.59,steepness+.27*dot(-swellN.xz,front)+.15*(foam.a-.5));
       breaker*=1.-smoothstep(1.15,3.8,depth);
       float roll=smoothstep(.08,.38,wave+.25*dot(swellN.xz,front));
       float remnant=roll*(1.-smoothstep(.4,2.,depth))*smoothstep(.22,.62,foam.a+.23*lace);
@@ -12828,8 +12809,7 @@ landPos=position;coastNormal=normal;`,
         for (let U of r) {
           let L = I - U.z;
           if (L >= 0 && L < 1.6) {
-            let k = Py(q - U.x, y - U.y) - 4.4 * L;
-            R += U.w * (1 - L / 1.6) * Math.exp(-2.6 * k * k);
+            R += U.w * IslandWaves.impulse(Py(q-U.x,y-U.y),L);
           }
         }
         return R;
@@ -23183,9 +23163,16 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       let nt = mc(1, Math.ceil(qt / 0.02));
       if(W&&ct.id==="island"&&w.z>2100&&!I){
-        const force=Wilds.wave(w.x,w.z,Lt)*qt*(z?2.16:1.04);
+        const height=Wilds.wave(w.x,w.z,Lt);
+        const force=height*qt*(z?2.16:1.04);
         const surge=je((72-Math.hypot(w.x-4430/3,w.z-7808/3))/40);
-        w.x-=force*(1+.5*surge);w.z-=(.78+1.58*surge)*force;
+        // Follow the energy flux (-dh/dt * grad h) instead of pushing
+        // every swimmer northwest, including on the opposite coast.
+        const rise=(Wilds.wave(w.x,w.z,Lt+.04)-height)*25;
+        const gx=Wilds.wave(w.x+.16,w.z,Lt)-Wilds.wave(w.x-.16,w.z,Lt);
+        const gz=Wilds.wave(w.x,w.z+.16,Lt)-Wilds.wave(w.x,w.z-.16,Lt);
+        const drift=-force*(1+.76*surge)*Math.tanh(2.4*rise)/Math.hypot(.026,gx,gz);
+        w.x+=gx*drift;w.z+=gz*drift;
       }
       if(W&&w.z<2100&&Ridge.water(w.x,w.z)>0&&Ridge.deck(w.x,w.z)==null){
         const r=Ridge.channel(w.z);
@@ -23723,11 +23710,12 @@ diffuseColor.a*=wetlandAlpha;`,
       geo.setAttribute("uv", new Wt(uv, 2));
       geo.setIndex(indices);
       let mat = new en({
-        uniforms: { ...uniforms, flowTime: d0 },
+        uniforms: { ...uniforms, weather:skyCycle.shared.weather, flowTime: d0 },
         side: De,
         transparent: true,
         depthWrite: false,
-        vertexShader: `${Lf}
+        vertexShader: `uniform vec4 weather;
+     ${Lf}
      varying vec2 q; uniform float flowTime;
      void main(){
        q=uv; vec3 p=position;

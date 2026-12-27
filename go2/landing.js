@@ -46,6 +46,7 @@ function southLanding(T,scene,player,shore,ground,audio,finish){
   overlay.innerHTML='<button>Пропустить</button><span>ДИКИЙ ПЛЯЖ</span><p></p>'
   document.body.append(overlay)
   const line=overlay.querySelector('p'),title=overlay.querySelector('span')
+  const heave=IslandWaves.spring(),pitch=IslandWaves.spring(),roll=IslandWaves.spring()
   let age=0,skip=false,lastWake=-1,landed=false
   const ease=(a,b,t)=>{const u=min(1,max(0,(t-a)/(b-a)));return u*u*(3-2*u)}
   const view={photo:true,frame:()=>cam}
@@ -65,10 +66,12 @@ function southLanding(T,scene,player,shore,ground,audio,finish){
     const jump=ease(6.88,8.08,age),walk=ease(8.08,10.48,age)
     const sea=(dx,dz)=>player.seaLevel(x+dx,z+dz,time)
     const calm=1-.88*ease(.62,1,u)
-    const level=max(ground(x,z)+.035,sea(0,0)*calm+.033)
+    const bow=sea(0,-1.34),stern=sea(0,1.34),port=sea(-.73,0),starboard=sea(.73,0)
+    const water=.4*sea(0,0)+.15*(bow+stern+port+starboard)
+    const level=max(ground(x,z)+.035,heave(water,delta,16)*calm+.033)
     boat.position.set(x,level,z)
-    boat.rotation.x=calm*Math.atan2(sea(0,-1.34)-sea(0,1.34),2.68)
-    boat.rotation.z=calm*Math.atan2(sea(.73,0)-sea(-.73,0),1.46)
+    boat.rotation.x=calm*pitch(Math.atan2(bow-stern,2.68),delta,12)
+    boat.rotation.z=calm*roll(Math.atan2(starboard-port,1.46),delta,10)
     if(age-lastWake>.19&&u<1){
       player.boatWake(boat.position,time,1.12-.66*u);lastWake=age
     }
