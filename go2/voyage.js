@@ -1,5 +1,5 @@
 // Fixed world coordinates shared by the atlas, the meshes and the walking surface.
-function buildVoyage(scene,art,cove,port,shore,terrain){
+function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   const X=cove.X,Z=cove.Z0,J=4430/3,K=7808/3
   const routes=[],rails=[]
   const oak=0x613c35,tar=0x343043,rope=0xe6b578,gold=0xffbc47,brass=0xc07832
@@ -10,19 +10,21 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
     return mesh
   }
   // The deck collider uses the same profile as each individual plank.
-  function span(x,z,horizontal,length,width,profile,name,open=[]){
-    const axis=(u,v)=>horizontal?[x+u,z+v]:[x+v,z+u]
-    routes.push({x,z,horizontal,length,width,profile})
+  function span(x,z,horizontal,length,width,profile,name,open=[],heading=null){
+    const dx=heading?.dx??Number(horizontal),dz=heading?.dz??Number(!horizontal)
+    const yaw=-Math.atan2(dz,dx)
+    const axis=(u,v)=>[x+dx*u-dz*v,z+dz*u+dx*v]
+    routes.push({x,z,dx,dz,length,width,profile})
     model(x,0,z,name,({box,rod,pole,bud})=>{
       function plank(c,u,y,v,w,h,d){
         const [a,b]=axis(u,v)
-        box(c,a-x,y,b-z,horizontal?w:d,h,horizontal?d:w)
+        box(c,a-x,y,b-z,w,h,d,0,yaw)
       }
       const point=(u,y,v)=>{const [a,b]=axis(u,v);return [a-x,y,b-z]}
       const n=Math.ceil(length/.37),step=length/n
       for(let j=0;j<n;j++){
         const u=(j+.5)*step,h=profile(u)
-        plank(colors[j*7%5],u,h-.088,0,step-.012,.176,width+.065*Math.sin(j*89))
+        plank(colors[(j*7+Math.floor(j/5))%5],u,h-.088,0,step-.023,.176,width+.065*Math.sin(j*89))
         if(j%2===0)for(const s of [-1,1])plank(tar,u,h+.003,s*(width*.5-.27),.049,.012,.05)
       }
       for(const s of [-1,1]){
@@ -32,7 +34,13 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
           if(j)rod(oak,point(prev,profile(prev)-.23,v),point(u,h-.23,v),.13)
           if(open.some(t=>Math.abs(t-u)<1.55))continue
           const [a,b]=axis(u,v)
-          pole(oak,a-x,h-1.42,b-z,.125,4.94,.125)
+          const depth=heading?Math.max(1.48,h-terrain(a,b)+.6):3.89
+          pole(oak,a-x,h+(1.05-depth)*.5,b-z,.144,depth+1.05,.144)
+          if(heading){
+            if(s>0)plank(tar,u,h-.32,0,.24,.21,width+.38)
+            pole(brass,a-x,h+.3,b-z,.16,.084,.16)
+            if(j&&j%2)rod(oak,point(prev,profile(prev)-.3,v),point(u,h-1.33,v),.078)
+          }
           for(const d of [.71,.81,1])pole(d===1?tar:rope,a-x,h+d,b-z,.145,.075,.145)
           if(j%3===0){
             pole(tar,a-x,h+1.23,b-z,.091,.54,.091)
@@ -40,7 +48,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
             pole(tar,a-x,h+1.6,b-z,.224,.088,.224)
           }
           if(!j||open.some(t=>t>=prev-1.54&&t<=u+1.54))continue
-          rails.push({a,b,h,horizontal,len:length/m})
+          rails.push({a,b,h,dx,dz,len:length/m})
           for(let k=0;k<3;k++){
             const cord=q=>point(prev+(u-prev)*q,profile(prev+(u-prev)*q)+.84-.18*Math.sin(q*Math.PI),v)
             rod(rope,cord(k/3),cord((k+1)/3),.038)
@@ -61,6 +69,13 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
   }
   const bank=1.64-.9/7+.61*Math.sin(Math.PI*2/3)-.16
   span(X-24,Z+20,true,48,2.9,u=>bank+.34*Math.sin(Math.PI*u/48),"Мост фонарщиков",[0,48])
+  for(const b of crossings){
+    const {x,z,length,width,h0,h1,name}=b
+    span(x,z,true,length,width,u=>{
+      const t=u/length
+      return h0+(h1-h0)*t+1.04*Math.sin(t*Math.PI)
+    },name,[],b)
+  }
   // Two pieces of a listing survey schooner. The gap between them is walkable.
   const wrecks=[]
   for(const side of [-1,1]){
@@ -136,9 +151,9 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
     }
   })
   function deck(x,z){
-    if(Math.abs(x-X)>28)return null
+    if(x<X-32||x>X+145)return null
     for(const r of routes){
-      const u=r.horizontal?x-r.x:z-r.z,v=r.horizontal?z-r.z:x-r.x
+      const u=(x-r.x)*r.dx+(z-r.z)*r.dz,v=(z-r.z)*r.dx-(x-r.x)*r.dz
       if(u>=0&&u<=r.length&&Math.abs(v)<r.width/2)return r.profile(u)
     }
     return null
@@ -153,10 +168,11 @@ function buildVoyage(scene,art,cove,port,shore,terrain){
       p.x+=a*c+b*s;p.z+=-a*s+b*c
     }
     if(deck(p.x,p.z)==null)return
-    for(const {a,b,h,horizontal,len} of rails){
-      const u=horizontal?p.x-a:p.z-b,v=horizontal?p.z-b:p.x-a
+    for(const {a,b,h,dx,dz,len} of rails){
+      const u=(p.x-a)*dx+(p.z-b)*dz,v=(p.z-b)*dx-(p.x-a)*dz
       if(u>0||u< -len||Math.abs(v)>.26||p.y>h+.94)continue
-      p[horizontal?'z':'x']+=(v<0?-.26:.26)-v
+      const correction=(v<0?-.26:.26)-v
+      p.x-=correction*dz;p.z+=correction*dx
     }
   }
   const sites={

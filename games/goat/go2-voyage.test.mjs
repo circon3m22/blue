@@ -10,7 +10,7 @@ function load(file,fn){
  const element=()=>({style:{},animate(){},setAttribute(){},hidden:false,classList:{add(){},remove(){}},
    querySelector:id=>elements[id]??=element(),replaceChildren(){},append(){},remove(){}})
  const document={body:element(),createElement:element,getElementById:id=>elements[id]??=element()}
- const browser={document,KordaScore:{combat(){}},innerWidth:390,innerHeight:844,
+ const browser={document,EagleSight:{active:true},KordaScore:{combat(){}},innerWidth:390,innerHeight:844,
    addEventListener:(name,f)=>events[name]=f,removeEventListener:name=>delete events[name],
    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
    history:{replaceState(a,b,url){browser.url=url}},setTimeout:f=>f()}
@@ -19,12 +19,12 @@ function load(file,fn){
 }
 const key='go2.delivery.2'
 const port=(x,z)=>[1423+x,2262+z],shore=()=>2560
-function setup(done){
+function setup(done,crossings=[]){
  const {create,elements,storage}=load('rescue.js','createRescue')
  const world=load('voyage.js','buildVoyage').create(new T.Scene(),draw=>{
    draw(Object.fromEntries(['box','rod','pole','bud','cone','tri'].map(k=>[k,()=>{}])))
    return new T.Group()
- },{X:843,Z0:2369,walk:()=>null},port,shore,()=>1)
+ },{X:843,Z0:2369,walk:()=>null},port,shore,()=>1,crossings)
  if(done){
    storage.set('go2.rescue.1','15')
    storage.set(key,JSON.stringify(done===true?{done:true,club:true}:done))
@@ -44,7 +44,7 @@ function setup(done){
    assert.equal(elements.button.hidden,false,game.current?.name)
    elements.button.onclick()
  }
- return {game,tick,action,world,read:()=>JSON.parse(storage.get(key))}
+ return {game,tick,action,world,p,read:()=>JSON.parse(storage.get(key))}
 }
 test('A fresh beach waits for explicit acceptance',()=>{
  const {tick,game,action,read}=setup(false)
@@ -91,16 +91,23 @@ test('Delivery unlocks four manual chapter starts, enemy waves and a round trip'
  fight('west');action()
  fight('east');action()
  tick('sluice');action()
+ for(let j=0;j<76;j++)tick()
+ assert.equal(read().next,4)
  start(4,'sands')
  for(const [j,name] of ['dawn','noon','dusk'].entries()){
    fight(name)
-   for(let k=0;k<=j;k++){tick();action()}
+   for(let k=0;k<8&&read().stage===j;k++){tick();action()}
+   assert.equal(read().stage,j+1)
  }
  tick('sands');action()
  start(5,'boat');tick();action()
  for(const site of ['journal','core','sounder']){
    tick(site);assert.equal(game.current.site,site);action()
  }
+ tick('landing');action()
+ tick('journal');action()
+ assert.equal(read().stage,5)
+ tick('sounder');action()
  tick('landing');action();tick()
  assert.equal(read().next,6)
  assert.equal(game.current.kind,'ferry')
@@ -128,4 +135,72 @@ test('Raids can be repelled without updating the mission save',()=>{
  for(const bird of game.raiders){bird.hp=0;game.struck(bird)}
  assert.equal(game.raiders.length,0)
  assert.deepEqual(read(),before)
+})
+
+test('diagonal planks, footing and contact share a local frame',()=>{
+ const b={x:901,z:2100,dx:.6,dz:.8,length:30,width:3,h0:1,h1:2,name:'Ford'}
+ const {world}=setup(true,[b])
+ for(let i=1;i<300;i++){
+   const u=i/10,x=b.x+.6*u,z=b.z+.8*u
+   assert.ok(Math.abs(world.deck(x,z)-(1+u/30+1.04*Math.sin(u*Math.PI/30)))<1e-6)
+   assert.equal(world.deck(x-1.6,z+1.2),null)
+ }
+ const p={x:b.x+9-.8*1.35,z:b.z+12+.6*1.35,y:2.54}
+ world.contact(p)
+ assert.ok((p.z-b.z)*.6-(p.x-b.x)*.8<1.15)
+})
+test('atlas goals do not leak through eagle sight or replace a manual pin',()=>{
+ const {tick,game,p,action}=setup(true)
+ tick('port');action();tick()
+ assert.equal(game.current.site,'camp')
+ const auto=game.signal(p,null)
+ assert.ok(!auto.target&&!auto.route.length&&!auto.hints.length)
+ assert.equal(game.signal(p,[1400,2250]).target.x,1400)
+})
+test('east gate first, then resume on the other bank',()=>{
+ const save={done:true,club:true,next:3,stage:0}
+ const east=setup(save)
+ east.tick('east')
+ for(const g of east.game.guards){g.hp=0;east.game.struck(g)}
+ east.tick();east.action()
+ assert.equal(east.read().valves,2)
+ const next=setup(east.read())
+ next.tick('west')
+ assert.equal(next.game.guards.length,2)
+ assert.equal(next.game.current.site,'west')
+})
+test('legacy journal progress and nonlinear investigation survive a reload',()=>{
+ const a=setup({done:true,club:true,next:5,stage:2})
+ a.tick('sounder');a.action()
+ assert.equal(a.read().finds,5)
+ const b=setup(a.read())
+ b.tick('journal')
+ assert.equal(b.game.current.site,'core')
+ b.tick('core');b.action()
+ assert.equal(b.read().stage,4)
+})
+test('radio saves complete packets, stepping out loses partial progress',()=>{
+ const radio=setup({done:true,club:true,next:2,stage:3,fallen:3})
+ radio.tick('fire')
+ for(let j=0;j<70;j++)radio.tick()
+ assert.equal(radio.read().packets,1)
+ radio.tick('camp');radio.tick('fire')
+ for(let j=0;j<25;j++)radio.tick()
+ assert.equal(radio.read().packets,1)
+})
+
+test('medicine can be collected in any order and delivered without mandatory ambushes',()=>{
+ const {tick,game,p,action,read}=setup(false)
+ tick('beach');action()
+ for(const [x,depth] of [[1103,8],[1084,7],[1063,5],[1080,25]]){
+   p.set(x,1,shore()-depth)
+   tick()
+   assert.equal(game.current.kind,'box')
+   action()
+ }
+ p.set(1423,1,2282)
+ for(let i=0;i<5;i++)tick()
+ assert.equal(game.current.kind,'finish')
+ action()
+ assert.equal(read().next,2)
 })

@@ -526,7 +526,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./print-light.js?v=film4"></script>
 <script src="./ordnance.js?v=2"></script>
 <script src="./lightscape.js?v=sheet1"></script>
-<script src="./alpine.js?v=sheet1"></script>
+<script src="./alpine.js?v=horizon3"></script>
 <script src="./waves.js?v=surf1"></script>
 <script src="./landing.js?v=surf1"></script>
 <link rel="stylesheet" href="./keep.css?v=keep-halls-4">
@@ -535,8 +535,8 @@ body.landing #southBeachHud{visibility:hidden}
 <link rel="stylesheet" href="./eyrie.css?v=1">
 <script src="./eyrie.js?v=1"></script>
 <script src="./keep.js?v=eyrie1"></script>
-<script src="./voyage.js?v=film4"></script>
-<script src="./rescue.js?v=gear1"></script>
+<script src="./voyage.js?v=trestle3"></script>
+<script src="./rescue.js?v=journal3"></script>
 <script src="./gear.js?v=1"></script>
 <script src="./score.js?v=eye1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
@@ -5401,6 +5401,22 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
   function Gf(zone,x,z){
     return sc(x,z)===zone ? 1-fenGrid.blend[fenIndex(x,z)] : 2;
   }
+  // Survey coordinates of dry abutments. The old northern crossing
+  // ended in the channel, so align it with the spur on the opposite bank.
+  const crossings=[
+    [487,1956,628,1914,3.54,1.05,.78,"Мост над манграми"],
+    [730,1088,754,1182,3.16,2.38,1.04,"Мост у развилки"]
+  ].map(([x,z,a,b,width,h0,h1,name])=>{
+    const length=Math.hypot(a-x,b-z)/3
+    return {x:mapX(x),z:mapZ(z),dx:(a-x)/(length*3),dz:(b-z)/(length*3),length,width,h0,h1,name}
+  })
+  function nearCrossing(x,z,pad=0){
+    if(x>990||x<860)return false
+    return crossings.some(b=>{
+      const u=(x-b.x)*b.dx+(z-b.z)*b.dz
+      return u>=-4-pad&&u<=b.length+4+pad&&Math.abs((z-b.z)*b.dx-(x-b.x)*b.dz)<b.width*.5+1+pad
+    })
+  }
   function buildFen(data){
     const alloc=()=>new Float32Array(Se*Hs);
     const owner=new Uint8Array(Se*Hs), blend=alloc(), channel=alloc(), road=alloc();
@@ -5427,7 +5443,16 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
       for(let k=290*Se;k<649*Se;k++)if(owner[k])
         blend[k]=gy(blend[k],soft[k],.84*(1-je((blend[k]-.64)/.36)))
     }
-    fenGrid={owner,blend,channel,road};
+    // Distance from wetland, including the dry side. An inland pool
+    // should not trigger the ocean cliff pass on its first dry cell.
+    const fringe=alloc()
+    for(let i=0;i<owner.length;i++)fringe[i]=owner[i]?0:48
+    for(const dir of [1,-1])for(let n=Se+1;n<owner.length-Se-1;n++){
+      const i=dir===1?n:owner.length-1-n,j=i-dir*Se
+      fringe[i]=Math.min(fringe[i],fringe[j]+Ue,fringe[i-dir]+Ue,
+        Math.min(fringe[j-1],fringe[j+1])+1.4142*Ue)
+    }
+    fenGrid={owner,blend,channel,road,fringe};
   }
   function fenSample(field,x,z){
     const a=(x-xOrigin)/Ue,b=(z-zOrigin)/Ue,k=Math.floor(a)+Math.floor(b)*Se;
@@ -5654,7 +5679,8 @@ function survey(){
     [724, 1830],
     [830, 1590],
     [800, 1390],
-    [720, 1155],
+    [754, 1182],
+    [730, 1088],
     [882, 934],
     [805, 806],
     [972, 641],
@@ -5664,10 +5690,10 @@ function survey(){
   );
   ri(Di, 10, [966, 2270], [1380, 2130], [1670, 2120], [1840, 1840], [1740, 1610], [1840, 1360], [1690, 1110], [1810, 970], [2050, 790]);
   ri(Di, 10, [1840, 1840], [2050, 1570], [2240, 1540]);
-  ri(Di, 10, [724, 1830], [560, 1935], [359, 1970]);
+  ri(Di, 10, [724, 1830], [628, 1914], [487, 1956], [359, 1970]);
   ri(Di, 8, [830, 1590], [1070, 1780], [1280, 1660], [1550, 1610], [1740, 1610]);
   ri(Di, 8, [805, 806], [569, 630], [461, 689]);
-  ri(Di, 8, [720, 1155], [1080, 1320], [1392, 1240], [1690, 1110]);
+  ri(Di, 8, [754, 1182], [1080, 1320], [1392, 1240], [1690, 1110]);
   ri(Di, 8, [1810, 970], [1670, 768], [1660, 550], [1380, 412], [1140, 305]);
   var $M = [
       [1198, 115, 100, 78],
@@ -6636,7 +6662,7 @@ function kl(x,z){
       [[1050,924],[965,885],[893,908,72],[815,850,46],[735,811],[638,802],[560,770],[503,706],[429,682],[417,651],[464,632,90],[482,602,95],[482,578],[529,582],[558,554]],
       [[417,651],[399,645],[398,629]],[[482,578],[467,576],[467,568]],[[558,554],[547,550]],
       [[815,850,46],[872,811],[915,786],[965,802],[1007,829],[1080,853,105]],
-      [[1180,970,49],[1204,942],[1217,912],[1224,873],[1206,835],[1152,844,82]],
+      [[1180,970,49],[1204,942],[1200,912],[1206,877],[1191,831],[1152,844,82]],
       // The north traverse links both peaks, a ravine crossing and the light.
       [[1106,781],[1077,738,114],[1119,694,101],[1163,715,92],[1205,684,85],
         [1174,645,79],[1218,598,75],[1176,559,64],[1198,512,54],[1198,428,54],
@@ -6693,8 +6719,7 @@ function kl(x,z){
             h+=mask*f*((ribs*ribs-.44)*1.58+(Ed(137,x*.26,z*.26)-.5)*.49+(spur-.5)*1.15);
             // Worn ledges, with unevenly spaced lips above the treeline.
             h+=mask*je((h-31)/32)*(.35+spur)*sin(h*.93+.36*x-.26*z);
-            const path=roads.get(k);
-            if(path)h+=(path.y-h)*mask*.988*je((4.98-path.d)/3.48);
+            // The tread is fitted to the final eroded slope below.
             // A broken west shoulder and two offset summits share one folded spine.
             const mx=x-nests[0][0],mz=z-nests[0][1],rad=hypot(mx,mz+8);
             if(rad<83){
@@ -6706,7 +6731,7 @@ function kl(x,z){
               const ridge=je((36-abs(spine+6*shear))/33);
               const slabs=sin(.71*h+.29*mx-.19*mz+shear);
               const height=21*ridge+18*horn+ridge*(7*ribs+9*shear+1.6*slabs);
-              h+=shoulder*(height+3.4*shear-2.2)*je((path?.d??10)/4);
+              h+=shoulder*(height+3.4*shear-2.2);
             }
             for(const [a,b,c] of nests){
               const d=hypot(a-x,b-z),v=b-z;
@@ -6779,7 +6804,7 @@ function kl(x,z){
           }
           const mask=je((y-10)/29)*je((2100-z)/38)*je((z-1749)/38)*je((x-751)/53)*je((1510-x)/60);
           if(!mask)continue;
-          let safe=je(((roads.get(k)?.d??6)-2.15)/2.85);
+          let safe=.44+.56*je(verge[k]/13);
           safe*=je((hypot(x-mapX(1198),z-mapZ(115))-36)/21);
           safe*=je((max(abs(x-mapX(2050)),abs(z-mapZ(790)))-40)/23);
           if(river)safe*=je((abs(x-river.x)-river.w-7)/9);
@@ -6880,17 +6905,90 @@ function kl(x,z){
       }
     }
     function finishPasses(){
-      // Re-cut after erosion so the triangles sampled by the walker are the path.
+      // Fit a shallow tread to the native hillside. Average the hillside
+      // along the trail first, then feather the cut into both shoulders.
+      // Only fixed structures require an absolute landing elevation.
+      const grade=[]
       for(const [k,q] of roads){
         const x=xOrigin+(k%Se)*Ue,z=zOrigin+floor(k/Se)*Ue
-        if(sc(x,z)||abs(x-bridge.x)<10.3&&abs(z-bridge.z)<5.4)continue
-        cn[k]=gy(cn[k],q.y,je((4.92-q.d)/2.75))
+        const river=channel(z)
+        if(sc(x,z)||river&&abs(x-river.x)<river.w+2)continue
+        const north=spans[1]
+        const anchor=hypot(x-north.x,max(0,abs(z-north.z)-north.half))
+        const ford=hypot(z-bridge.z,abs(x-bridge.x)-spans[0].half)
+        const lock=max(je((10-anchor)/7),je((8-ford)/5))
+        const platform=anchor<ford?north.y:bridge.y
+        let y=cn[k],sum=0,total=0
+        for(let v=-3;v<=3;v++)for(let u=-3;u<=3;u++){
+          const m=k+u+v*Se,dist=roads.get(m)?.d??6
+          const w=je((2.3-dist)/2)/(1+.25*(u*u+v*v))
+          sum+=w*cn[m];total+=w
+        }
+        const target=total?sum/total:y
+        const fit=target+max(-1.6,min(.44,(q.y-target)*.17))
+        const verge=je((4.95-q.d)/3.81)
+        grade.push({k,lock,platform,verge,y:gy(y,fit,verge)})
       }
+      // Smooth along the full switchback, not in isolated segments.
+      // Cells shared by two paths get one elevation. Diffuse the resulting
+      // displacement into the hillside rather than filling up a thin ridge.
+      const heights=cn.slice(),band=new Uint8Array(cn.length)
+      for(const p of grade){
+        heights[p.k]=gy(p.y,p.platform,p.lock)
+        band[p.k]=p.verge>.56?2:1
+      }
+      const offsets=[-1,1,-Se,Se,-Se-1,-Se+1,Se-1,Se+1],forward=[1,Se,Se+1,Se-1]
+      for(let pass=0;pass<72;pass++){
+        for(const p of grade){
+          if(band[p.k]<2)continue
+          let total=0,n=0
+          for(const d of offsets){
+            if(band[p.k+d]===2){total+=heights[p.k+d];n++}
+          }
+          if(n)p.y=gy(total/n,p.platform,p.lock)
+        }
+        for(const p of grade)if(band[p.k]===2)heights[p.k]=p.y
+      }
+      // Share excess grade between adjacent tread cells. A diagonal move
+      // is longer than an axial move. Keep landings and cave doors fixed.
+      const tread=grade.filter(p=>band[p.k]===2)
+      const movable=new Float32Array(cn.length)
+      for(const p of tread){
+        const x=xOrigin+p.k%Se*Ue,z=zOrigin+floor(p.k/Se)*Ue
+        movable[p.k]=nests.some(([a,b])=>hypot(a-x,b-z)<9)?0:1-p.lock
+      }
+      for(let pass=0;pass<72;pass++){
+        for(const {k} of tread)for(const d of forward){
+          const m=k+d
+          if(band[m]!==2)continue
+          const rise=heights[k]-heights[m],excess=abs(rise)-Ue*(d>1&&d!==Se?1.19:.84)
+          if(excess<=0)continue
+          const shift=Math.sign(rise)*excess*.5
+          heights[k]-=shift*movable[k];heights[m]+=shift*movable[m]
+        }
+      }
+      const delta=new Float32Array(cn.length),apron=[]
+      for(const p of grade)if(band[p.k]===2)delta[p.k]=heights[p.k]-cn[p.k]
+      for(let j=60;j<373;j++){
+        const z=zOrigin+j*Ue,r=channel(z)
+        for(let i=90;i<520;i++){
+          const k=i+j*Se,x=xOrigin+i*Ue
+          if(band[k]===2||cn[k]<1||sc(x,z)||r&&abs(x-r.x)<r.w+1)continue
+          if(nests.some(([a,b])=>hypot(x-a,z-b)<11))continue
+          apron.push(k)
+        }
+      }
+      for(let pass=0;pass<42;pass++)for(let n=0;n<apron.length;n++){
+        const k=apron[pass%2?n:apron.length-1-n]
+        delta[k]=.247*(delta[k+1]+delta[k-1]+delta[k+Se]+delta[k-Se])
+      }
+      for(const k of apron)cn[k]+=delta[k]
+      for(const p of grade)if(band[p.k]===2)cn[p.k]=heights[p.k]
       for(const [x,z] of camps){
         const level=Mn(x,z),center=index({x,z})
         for(let v=-7;v<=7;v++)for(let u=-7;u<=7;u++){
           const k=center+v*Se+u
-          cn[k]=gy(cn[k],level,je((9-hypot(u,v)*Ue)/4))
+          cn[k]=gy(cn[k],level,je((8-hypot(u,v)*Ue)/6.7))
         }
       }
       const b=spans[1]
@@ -8191,6 +8289,31 @@ function kl(x,z){
       scene.add(timber)
     }
     function gradePath(){
+      // Diffuse residual ledges over a broad dry apron. Leave pools, the
+      // village and the river floor intact. This runs before tree placement.
+      const band=[]
+      for(let j=314;j<650;j++)for(let i=138;i<408;i++){
+        const k=i+j*Se,x=xOrigin+i*Ue,z=zOrigin+j*Ue
+        if(cn[k]<.36||Cove.nearby(x,z)||z>2410||fenGrid.fringe[k]>30)continue
+        const rim=je((30-fenGrid.fringe[k])/19)*je((cn[k]-.36)/1.4)*je((z-2062)/24)*je((2410-z)/20)
+        if(rim>.002)band.push({k,rim})
+      }
+      for(let pass=0;pass<23;pass++){
+        for(const b of band){
+          const k=b.k
+          b.y=(cn[k-1]+cn[k+1]+cn[k-Se]+cn[k+Se])*.25
+        }
+        for(const b of band)cn[b.k]=gy(cn[b.k],max(.33,b.y),.82*b.rim)
+      }
+      for(const b of crossings)for(const side of [0,1]){
+        const center=Ridge.index({x:b.x+side*b.length*b.dx,z:b.z+side*b.length*b.dz})
+        for(let j=-9;j<=9;j++)for(let i=-9;i<=9;i++){
+          const k=center+i+j*Se,x=xOrigin+k%Se*Ue-b.x,z=zOrigin+floor(k/Se)*Ue-b.z
+          const u=x*b.dx+z*b.dz,w=abs(x*b.dz-z*b.dx),end=side?b.length-u:u
+          const fade=je((6.2-w)/4)*je((end+9)/7)*je((4-end)/3)
+          cn[k]=gy(cn[k],(side?b.h1:b.h0)-.04,fade)
+        }
+      }
       for(let j=1;j<Hs;j++)for(let i=1;i<Se;i++){
         const k=i+j*Se,d=pathGrid[k]
         if(d>5.35)continue
@@ -8200,7 +8323,7 @@ function kl(x,z){
         let y=cn[k]
         if(x<1031)y=min(y,1.02)
         if(x>1026||x<890)y=max(y,1.02)
-        if(x>1031)y=1.02+15.2*je((x-1031)/29)
+        if(x>1031)y=gy(1.02,cn[k],je((x-1031)/25))
         cn[k]=gy(cn[k],y,mask)
       }
     }
@@ -8249,7 +8372,7 @@ function kl(x,z){
         const d=strand[k]*(y>0?1:-1),north=je((2030-z)/175);
         if((d< -18||d>42)&&n>80||p0(x,z)||sc(x,z)||Cove.nearby(x,z)||Amber.mask(x,z)>.01)continue;
         const protect=je((distance(x,z,fort)-39)/13)*je((distance(x,z,jaw)-9)/14);
-        const strength=max(je((42-d)/21)*je((18+d)/10),je((80-n)/26))*protect;
+        const strength=max(je((42-d)/21)*je((18+d)/10),je((80-n)/26))*protect*je(fenGrid.fringe[k]/34);
         if(!strength)continue;
         const fold=Ed(134,x*.044,z*.049)-.5,vein=Ed(346,x*.17,z*.184)-.5;
         const fault=sin(.52*x+.22*z+fold*4+vein),cut=1-abs(fault);
@@ -8370,7 +8493,7 @@ function kl(x,z){
       shoreline();
     }
     function add(x,z,k,s,a,y=Mn(x,z)){
-      if(distance(x,z,jaw)<31||k<5&&Ridge.nearSpan(x,z)||trail(x,z)<(k<5?2.85:1.55)||(Ridge.roads.get(Ridge.index({x,z}))?.d??8)<2.64)return;
+      if(nearCrossing(x,z,1)||distance(x,z,jaw)<31||k<5&&Ridge.nearSpan(x,z)||trail(x,z)<(k<5?2.85:1.55)||(Ridge.roads.get(Ridge.index({x,z}))?.d??8)<2.64)return;
       // Keep just the sight lines from the lookouts clear of tall silhouettes.
       if(k<5&&abs(x-fort[0])<27&&z>fort[1]+24&&z<fort[1]+43)return;
       if(k<5&&(distance(x,z,light)<24||z<1970&&hypot(Mn(x+2,z)-Mn(x-2,z),Mn(x,z+2)-Mn(x,z-2))>3.1))return;
@@ -9584,7 +9707,7 @@ landPos=position;coastNormal=normal;`,
       diffuseColor.rgb=mix(mix(diffuseColor.rgb,ochre,aeolian),scrub*(1.+tufts*.23),fringe*.44);
       sandWeight=max(sandWeight,aeolian*(1.-hay));
     }
-    if(fen<.03&&landPos.y<69.&&sandWeight<.11){
+    if(fen<.84&&landPos.y<69.&&sandWeight<.11){
       vec3 nf=normalize(coastNormal+vec3(0.,.0001,0.));
       float incline=1.-mix(flatness,max(0.,nf.y),.52);
       float cliffMix=smoothstep(.105,.38,incline+.061*tufts)*(1.-smoothstep(39.,69.,landPos.y));
@@ -9605,9 +9728,9 @@ landPos=position;coastNormal=normal;`,
         shale*=vec3(.68,.76,.93)+sun*vec3(.85,.68,.49);
         float moss=smoothstep(.34,.71,nf.y+.36*tufts+.23*grain(faceUV*.3))*smoothstep(2.,6.,landPos.y);
         shale=mix(shale,vec3(.129,.203,.065)*(.91+.42*striation+.34*sun),moss*.71);
-        diffuseColor.rgb=mix(diffuseColor.rgb,shale,cliffMix);
+        diffuseColor.rgb=mix(diffuseColor.rgb,shale,cliffMix*(1.-smoothstep(.0,.84,fen)));
       }
-      diffuseColor.rgb*=1.-splash*(.095+cliffMix*.28);
+      diffuseColor.rgb*=1.-splash*(.095+cliffMix*.28)*(1.-smoothstep(.0,.84,fen));
     }
     vec3 wornEarth=mix(vec3(.33,.171,.071),vec3(.63,.39,.163),.57+.32*tufts+.24*grain(bank*.37));
     diffuseColor.rgb=mix(diffuseColor.rgb,wornEarth*(1.+textureGain),roadInk);
@@ -10041,6 +10164,7 @@ landPos=position;coastNormal=normal;`,
     }
     for(const path of Wilds.ways)line(path,1.42,"#ffe4a1bf")
     pier(Wilds.planks,2.76)
+    for(const b of crossings)pier([[b.x,b.z],[b.x+b.dx*b.length,b.z+b.dz*b.length]],b.width)
     for(const path of Ridge.trails)line(path.map(([x,z])=>[mapX(x),mapZ(z)]),1.25,"#ffe4a1ac")
     line(Ridge.flow.map(p=>[p.x,p.z]),2.6,"#68cfd2")
     for(const b of Ridge.spans)pier([-b.half,b.half].map(u=>b.north?[b.x,b.z+u]:[b.x+u,b.z]),2*b.width)
@@ -10491,7 +10615,7 @@ landPos=position;coastNormal=normal;`,
         constrain();redraw();
       }
       function status(){
-        help.textContent=destination?"До метки · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":"Фиолетовая линия ведёт к цели";
+        help.textContent=destination?"До метки · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":rescue?.objectiveText()||"Нажми на карту, чтобы поставить метку";
       }
       status();
       canvas.onwheel=e=>{e.preventDefault();e.stopPropagation();zoomAt(e.clientX,e.clientY,Math.exp(-Math.max(-450,Math.min(450,e.deltaY))*.002))};
@@ -18669,7 +18793,7 @@ landPos=position;coastNormal=normal;`,
     }
     function v(w, T, C, D) {
       if(C.ultra)T=3;
-      daylight.update();alpineAir.uniforms.mountainEye.value.copy(C.position);
+      daylight.update();
       const light=l.uniforms.lightUV.value;
       if(C.isOrthographicCamera||!T)light.set(0,0,0);
       else{
@@ -24570,44 +24694,6 @@ diffuseColor.a*=wetlandAlpha;`,
       tower.geometry.setDrawRange(0,flowers[Math.round((flowers.length-1)*je((148-away)/73))]);
     };
   }
-  function Hv(scene) {const i=new ge(); i.position.set(mapX(0),0,mapZ(0));i.scale.setScalar(1/3);scene.add(i);
-    let t = new Map(),
-      e = new Ve();
-    function n(h, f, A, d, p, g, m, v, M = 0) {
-      (t.has(h) || t.set(h, []),
-        e.position.set(A, d, p),
-        e.scale.set(g, m, v),
-        (e.rotation.y = M),
-        e.updateMatrix(),
-        t.get(h).push([e.matrix.clone(), new Ht(f)]));
-    }
-    let s = (...h) => n("box", ...h),
-      r = 16773071,
-      o = 14175538,
-      a = 9194544,
-      c = 3747636;
-    function l(h, f, A = o, d = (3*Ge(mapX(h),mapZ(f)))) {
-      (s(a, h, d - 1, f, 13, 5, 10),
-        s(r, h, d + 4.4, f, 12, 6, 9),
-        n("roof", A, h, d + 9.1, f, 10, 4, 8, Math.PI / 4),
-        s(c, h, d + 3.3, f + 4.6, 2, 3.8, 0.3));
-      for (let p of [-1, 1]) s(2642535, h + 3.7 * p, d + 4.7, f + 4.6, 2, 2, 0.3);
-    }
-    for (let [h, f, A, d, p] of [
-      [545, 1940, 130, 1.9, 9],
-      [735, 1141, 150, -0.42, 22],
-    ])
-      s(a, h, p, f, 10, 2, A, d);
-    let u = new ke({ flatShading: !0 });
-    for (let [h, f] of t) {
-      let A = h === "box" ? new on() : new qn(h === "roof" ? 0 : 1, 1, 1, h === "roof" ? 4 : 12),
-        d = new Le(A, u, f.length);
-      (f.forEach(([p, g], m) => {
-        (d.setMatrixAt(m, p), d.setColorAt(m, g));
-      }),
-        i.add(d));
-    }
-  }
   function Yv(Renderer, original) {
     // Allocate the WebGL framebuffer at minimum size before building the map.
     const errors = new Set();
@@ -25201,7 +25287,7 @@ diffuseColor.a*=wetlandAlpha;`,
       for(const p of groves.rows)if(p.k<3||p.k===4)add(p.x,p.y,p.z,[6,6,3,0,.8][p.k]*p.s,p.k===0?3:p.k===4?0:1,p.k===4?30:132,0x387843);
     });
     let farReady=false;
-    Hv(c);const beacon=northLight(c);
+    const beacon=northLight(c);
     let p={externalCrowns:false,camera:l},
       g = EM(),
       m = { x: 0, y: 0, z: 0, yaw: 0, shoreZ: 0, shoreSlope: 0, across: 0, inside: !1 },
@@ -25227,7 +25313,7 @@ diffuseColor.a*=wetlandAlpha;`,
     function I() {
       if (!V) {
         ((V = $M({ scene: c, regions: Vr, sampleSwamp: Wf, renderLayer: B,
-          blocked:(x,z,r)=>Wilds.trail(x,z)<2.1+r||Math.abs(x-Cove.X)<30+r && Math.abs(z-Cove.Z0)<32+r || Cove.route(x,z)&&Cove.trace(x,z).d<2.1+r })),
+          blocked:(x,z,r)=>nearCrossing(x,z,r)||Wilds.trail(x,z)<2.1+r||Math.abs(x-Cove.X)<30+r && Math.abs(z-Cove.Z0)<32+r || Cove.route(x,z)&&Cove.trace(x,z).d<2.1+r })),
           (D = sv({ scene: c, hemi: u, sun: h, zones: Vr, sampleSwamp: Wf, renderLayer: B })));
         for (let ht of Vr) D.setReflectionAnchors(ht.id, V.anchors(ht.id));
       }
@@ -25309,7 +25395,7 @@ diffuseColor.a*=wetlandAlpha;`,
       At = 0,
       Tt = null,
       Ct = 1,
-      H = !0,
+      H = !1,
       N = !0,
       pt = null,
       Vt = [6, 22, 70],
@@ -25473,7 +25559,7 @@ diffuseColor.a*=wetlandAlpha;`,
     let landing=null;
     timber=globalThis.createTimber(be,c,Ge,g);
     const questFloor=(x,z)=>voyage?.deck(x,z)??Cove.walk(x,z)??(x>1300&&z>2100&&z<2400?Harbour.floor(x,z):null)??Ge(x,z);
-    voyage=buildVoyage(c,CoveArt,Cove,Fl,he,questFloor);
+    voyage=buildVoyage(c,CoveArt,Cove,Fl,he,questFloor,crossings);
     voyage.swell=Wilds.wave;
     voyage.checkpoint=()=>{if(T)C.checkpointHere()};
     voyage.travel=target=>{
@@ -25516,9 +25602,10 @@ diffuseColor.a*=wetlandAlpha;`,
       if(landing||w.photo||keep.frozen)EagleSight.hide()
       else{
         const walker=k().p
-        const destination=rescue.finale&&!keep.data.end?new Z(mapX(2050),53,mapZ(871)):null
-        const cue=keep.active?keep.signal():rescue.signal(walker,Journey.pin,destination)
-        if(!keep.active&&eyrie.destination&&!Journey.pin)cue.target=eyrie.destination
+        const cue=keep.active?keep.signal():rescue.signal(walker,Journey.pin)
+        if(keep.active&&cue){
+          cue.target=null;cue.route=[];cue.hints=[]
+        }
         if(T&&!keep.active&&EagleSight.active){
           C.sightEnemies(cue.enemies)
           for(const g of eyrie.targets)cue.enemies.push(g.p)
@@ -25785,7 +25872,9 @@ diffuseColor.a*=wetlandAlpha;`,
       let Ce = (ht === 6 ? 370 : 155)/3;
       oe(Gt, li(Ge(Gt, te) + Ce, Ge(Gt, te + 245/3) + 65/3), te + 245/3, 0, -Math.atan2(Ce, 245/3));
     }
-    (ZV.forEach(([ht, Gt, te], Ce) => {
+    Te("#tags").hidden=!H
+    Te("#names").classList.toggle("on",!H)
+    ;(ZV.forEach(([ht, Gt, te], Ce) => {
       let ze = document.createElement("button");
       ((ze.textContent = ht),
         (ze.onclick = () => ue(Ce)),
@@ -26330,13 +26419,10 @@ diffuseColor.a*=wetlandAlpha;`,
           beachLife.update(l, false),
           L(l, !1, dt, te));
         let hn = o();
-        if(flightMode){
-          const result=(e??=DM(t))(c,flightMode,l);
-          if(result==="failed"){Vi.failAfterFrame(n||"WebGL shader link failed.");return}
-          if(result!=="lost"&&result!=="pending"){a(hn);r(result==="degraded");ii=qc}
-        }else{
-          t.render(c,l);a(hn);r(false);ii=qc;
-        }
+        // Clear mode also needs depth for the mountain cloud layer.
+        const result=(e??=DM(t))(c,flightMode,l)
+        if(result==="failed"){Vi.failAfterFrame(n||"WebGL shader link failed.");return}
+        if(result!=="lost"&&result!=="pending"){a(hn);r(result==="degraded");ii=qc}
       }
       ps();
     }

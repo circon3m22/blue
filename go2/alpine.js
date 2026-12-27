@@ -9,10 +9,9 @@ function mountainAir(T,clock){
   volume.minFilter=volume.magFilter=T.LinearFilter
   volume.wrapS=volume.wrapT=volume.wrapR=T.RepeatWrapping
   volume.needsUpdate=true
-  const uniforms={cloudTex:{value:volume},mountainEye:{value:new T.Vector3()}}
+  const uniforms={cloudTex:{value:volume}}
   const shader=`
   uniform highp sampler3D cloudTex;
-  uniform vec3 mountainEye;
   float vapour(vec3 p){
     vec3 advect=vec3(islandClock*.7,0.,islandClock*.29);
     vec3 q=(p-advect)*vec3(.033,.073,.036)/48.;
@@ -23,22 +22,28 @@ function mountainAir(T,clock){
     return smoothstep(.34,.66,billow)*base*(1.-smoothstep(98.,157.,range));
   }
   vec3 cloudPass(vec3 c,vec3 world){
-    if(mountainEye.z>2240.||mountainEye.y>345.)return c;
+
     vec4 n=inverseView*vec4(v*2.-1.,-1.,1.);
     vec3 start=n.xyz/n.w;
     vec3 ray=world-start;
     float reach=length(ray);
     if(reach<7.)return c;
     ray/=reach;
-    float dy=abs(ray.y)<.0001?.0001:ray.y;
-    vec2 cuts=(vec2(31.,135.)-start.y)/dy;
-    float entry=max(ortho?2.:4.,min(cuts.x,cuts.y));
-    float end=min(min(reach-2.,340.),max(cuts.x,cuts.y));
+    // Clip to the actual mountain belt before sampling. The camera may
+    // be kilometres away; only the interval inside the volume costs steps.
+    vec3 inv=mix(vec3(-1.),vec3(1.),step(vec3(0.),ray))/max(abs(ray),vec3(.000001));
+    vec3 a=(vec3(810.,31.,1803.)-start)*inv;
+    vec3 b=(vec3(1382.,135.,2079.)-start)*inv;
+    vec3 lo=min(a,b),hi=max(a,b);
+    float entry=max(ortho?2.:4.,max(lo.x,max(lo.y,lo.z)));
+    float end=min(reach-2.,min(hi.x,min(hi.y,hi.z)));
     if(end<=entry)return c;
-    float ds=(end-entry)*.0833333;
+    int steps=int(clamp(ceil((end-entry)/10.),10.,28.));
+    float ds=(end-entry)/float(steps);
     float through=1.;
     vec3 fog=vec3(0.);
-    for(int i=0;i<12;i++){
+    for(int i=0;i<28;i++){
+      if(i>=steps)break;
       float d=entry+ds*(float(i)+.5);
       vec3 p=start+ray*d;
       float rho=vapour(p);
