@@ -518,7 +518,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=1"><script src="./eagle.js?v=nav2"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=keep-halls-3"><script src="./eagle.js?v=keep-halls-3"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./print-light.js?v=film4"></script>
@@ -526,10 +526,10 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./alpine.js?v=frame1"></script>
 <script src="./waves.js?v=surf1"></script>
 <script src="./landing.js?v=surf1"></script>
-<link rel="stylesheet" href="./keep.css?v=1">
-<script src="./keep-plan.js?v=eye1"></script>
-<script src="./keep-art.js?v=eye1"></script>
-<script src="./keep.js?v=gear1"></script>
+<link rel="stylesheet" href="./keep.css?v=keep-halls-3">
+<script src="./keep-plan.js?v=keep-halls-3"></script>
+<script src="./keep-art.js?v=keep-halls-3"></script>
+<script src="./keep.js?v=keep-halls-3"></script>
 <script src="./voyage.js?v=film4"></script>
 <script src="./rescue.js?v=gear1"></script>
 <script src="./gear.js?v=1"></script>
@@ -17590,7 +17590,7 @@ landPos=position;coastNormal=normal;`,
           ...alpineAir.uniforms,...daylight.uniforms,...skyCycle.shared,
           canopyAtlas:{value:islandSurvey.lightMap},cinematic:{value:false},oversample:{value:false},
           islandGrid:{value:new ve(xOrigin-Ue*.5,zOrigin-Ue*.5,1/(Se*Ue),1/(Hs*Ue))},
-          eagle:{value:0},lightUV:{value:new Z},inkStrength:{value:.7},
+          ...EagleSight.keepUniforms,eagle:{value:0},lightUV:{value:new Z},inkStrength:{value:.7},
           clipNear: { value: 0.06 },
           clipFar: { value: 160 },
           groundView:{value:0},dusk: {value:0},alpine: { value: !1 },
@@ -17634,6 +17634,7 @@ landPos=position;coastNormal=normal;`,
    return smoothstep(.025,.28,p+q)*(1.-smoothstep(.3,1.3,range));
  }
  ${EagleSight.shader}
+ ${EagleSight.keepShader}
  ${globalThis.kordaPrint}
  ${daylight.shader}
  ${skyCycle.uniforms}
@@ -17670,7 +17671,7 @@ landPos=position;coastNormal=normal;`,
  if(raw){
    gl_FragColor=vec4(film(bounce(col,z0,ao,false)),1.);
    #include <colorspace_fragment>
-   gl_FragColor.rgb=sightInk(gl_FragColor.rgb);
+   gl_FragColor.rgb=keepSurfaceInk(sightInk(gl_FragColor.rgb),worldPos,character);
    return;
  }
  if(cinematic&&z0<85.){
@@ -17761,7 +17762,7 @@ landPos=position;coastNormal=normal;`,
    airTint=mix(airTint,vec3(.153,.192,.392),dayPhase.z);
    paper=mix(paper,airTint,haze*groundView*.81);
  }
- gl_FragColor=vec4(sightInk(paper),1.);
+ gl_FragColor=vec4(keepSurfaceInk(sightInk(paper),worldPos,character),1.);
  }`,
       });
     a.add(new re(new yn(2, 2), l));
@@ -24624,6 +24625,7 @@ diffuseColor.a*=wetlandAlpha;`,
       stop:()=>C?.cancel(),heal:()=>C.attack("recover"),hurt:()=>C.attack("hurt"),
       peace:()=>qt.peaceful,dodge:()=>C.rolling||C.airborne,sound:()=>g.getContext(),
       enabled:()=>!Ot,coin:()=>Journey.acquire("Дублон"),fixed:()=>w.fixed,
+      crossRoom:()=>{C.attack("clearRoom");C.checkpointHere()},
       travel:(target,top)=>{C.attack("clearRoom");w.fixedMode(top);voyage.travel(target);nt()}
     });
     const seeds=makeBreeze(be,c,d0,skyCycle,topFrame),snowfall=alpineAir.flurry(c,topFrame);
@@ -24665,7 +24667,7 @@ diffuseColor.a*=wetlandAlpha;`,
         try{
           const start=o(),result=(e??=DM(t))(c,j,ht)
           if(result==="failed"){r(false);Vi.failAfterFrame(n||"WebGL shader link failed.")}
-          else if(result!=="lost"&&result!=="pending"){a(start);r(result==="degraded")}
+          else if(result!=="lost"&&result!=="pending"){EagleSight.setDirectMode(result==="degraded");a(start);r(result==="degraded")}
         }finally{
           for(const obj of hidden)obj.visible=true
           ht.position.copy(cameraPos);c.background=bg;c.fog=oldFog
@@ -24691,7 +24693,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (r(!1), Vi.failAfterFrame(n || "WebGL shader link failed."));
         return;
       }
-      te === "lost" || te === "pending" || (a(Gt), r(te === "degraded"));
+      te === "lost" || te === "pending" || (EagleSight.setDirectMode(te === "degraded"), a(Gt), r(te === "degraded"));
     }
     function zt(ht = !1) {
       Harbour.clear();Bombs.tick(null,0,true);

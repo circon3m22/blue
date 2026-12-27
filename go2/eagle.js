@@ -30,7 +30,54 @@ const EagleSight=(()=>{
     if(e.code!=='KeyV'||e.repeat||root.hidden||e.ctrlKey||e.altKey||e.metaKey||pause())return
     e.preventDefault();e.stopImmediatePropagation();toggle()
   },true)
-  function hide(){root.hidden=true;last=0;amount=0}
+  // The keep has at most four live props in its courtyard and two in a room.
+  // Use the depth/colour pass we already have: real surface glints do not need
+  // overlay sprites, glow planes, new render targets or per-frame materials.
+  const surfaceKinds={chest:1,key:1,food:1,relic:1,barrel:2,note:3,free:4,friend:4,torch:5}
+  const keepSurfaces=new Float32Array(4*4)
+  const keepUniforms={keepSurfaces:{value:keepSurfaces},keepSurfaceCount:{value:0},keepLightClock:{value:0}}
+  let directMode=false
+  const directProps=new Map()
+  function restoreDirect(mesh,rec){mesh.material=rec.base;rec.mat.dispose();directProps.delete(mesh)}
+  function setDirectMode(value){
+    if(directMode===value)return
+    directMode=value
+    if(!value)for(const [mesh,rec] of directProps)restoreDirect(mesh,rec)
+  }
+  // In driver-recovery mode the depth/print pass is unavailable. Shade only
+  // the live mesh instances: no replacement geometries or always-on-top HUD.
+  function syncDirect(items,sealed){
+    if(!directMode)return
+    for(const [mesh,rec] of directProps)if(rec.o!==sealed&&!items?.includes(rec.o))restoreDirect(mesh,rec)
+    function shade(o,ready){
+      const mesh=o.group
+      if(!mesh.material?.emissive)return
+      let rec=directProps.get(mesh)
+      if(!rec){
+        const base=mesh.material,mat=base.clone();mesh.material=mat
+        rec={base,mat,o};directProps.set(mesh,rec)
+      }
+      const purple=(surfaceKinds[o.kind]||6)<=2?amount:0
+      const phase=((at*.285+o.p.x*.127+o.p.z*.237)%1+1)%1
+      const pearl=ready?(reduce?.045:Math.max(0,1-Math.abs(phase-.39)*7)*.078)*(1-amount):0
+      rec.mat.color.setRGB(1-purple*.48,1-purple*.79,1)
+      rec.mat.emissive.setRGB(pearl+.19*purple,pearl*.66+.036*purple,pearl*.32+.35*purple)
+    }
+    if(items)for(const o of items)shade(o,true)
+    if(sealed)shade(sealed,false)
+  }
+  function syncSurfaces(items,sealedChest){
+    syncDirect(items,sealedChest)
+    const count=items?.length||0,n=Math.min(4,count+(sealedChest?1:0))
+    keepUniforms.keepSurfaceCount.value=n
+    keepUniforms.keepLightClock.value=reduce?-1:at
+    for(let i=0;i<n;i++){
+      const sealed=i===count,o=sealed?sealedChest:items[i],j=i*4
+      keepSurfaces[j]=o.p.x;keepSurfaces[j+1]=o.p.y;keepSurfaces[j+2]=o.p.z
+      keepSurfaces[j+3]=sealed?-1:(surfaceKinds[o.kind]||6)
+    }
+  }
+  function hide(){root.hidden=true;last=0;amount=0;syncSurfaces(null)}
   function screen(p,dy=0){
     point.copy(p);point.y+=dy
     point.applyMatrix4(cam.matrixWorldInverse)
@@ -124,6 +171,7 @@ const EagleSight=(()=>{
       w=canvas.width=innerWidth;h=canvas.height=innerHeight
     }
     ctx.clearRect(0,0,w,h)
+    syncSurfaces(signal?.items,signal?.sealedChest)
     if(!signal)return
     const {target,route,hints}=signal
     if(amount>.02){
@@ -151,5 +199,50 @@ const EagleSight=(()=>{
       float vignette=1.-.44*smoothstep(.04,.53,dot(screen-.5,screen-.5));
       return mix(col,vec3(max(.018,(y-.38)*1.12+.405)*vignette),eagle);
     }`
-  return {draw,hide,shader,get value(){return amount},get active(){return on&&!root.hidden}}
+  // Only the island postprocess includes this function. Pass the *visible*
+  // surface reconstructed from its depth sample, not the HUD projection: a
+  // hero or wall in front of a chest must never acquire its highlight.
+  const keepShader=`
+    uniform int keepSurfaceCount;
+    uniform vec4 keepSurfaces[4];
+    uniform float keepLightClock;
+    vec3 keepSurfaceInk(vec3 c,vec3 worldPos,bool actor){
+      if(keepSurfaceCount==0||actor)return c;
+      for(int i=0;i<4;i++){
+        if(i>=keepSurfaceCount)break;
+        vec4 item=keepSurfaces[i];
+        vec3 p=worldPos-item.xyz;
+        if(p.y<.038||p.y>3.32||abs(p.x)>.79||abs(p.z)>.68)continue;
+        bool ready=item.w>0.;
+        if(!ready&&eagle<.001)continue;
+        float k=abs(item.w);
+        // Tight local silhouettes of the underlying authored models:
+        // chest/larder, cask, open book, prisoner, beacon, control.
+        if(k==1.&&(p.y>.88||abs(p.x)>.73||abs(p.z)>.53))continue;
+        if(k==2.&&(p.y>1.085||dot(p.xz,p.xz)>.248))continue;
+        if(k==3.&&(p.y>1.39||abs(p.x)>.69||abs(p.z)>.57))continue;
+        if(k==4.&&(p.y>2.025||abs(p.x)>.72||abs(p.z)>.65))continue;
+        if(k==5.&&length(p.xz)>(p.y<2.34?.158:.49))continue;
+        if(k==6.&&(p.y>1.93||abs(p.x)>.59||abs(p.z)>.58))continue;
+        float lum=dot(c,vec3(.213,.715,.072));
+        float phase=fract(dot(item.xz,vec2(.127,.237)));
+        float t=keepLightClock<0.?.48:fract(keepLightClock*.285+phase);
+        float plane=dot(p,vec3(.88,.306,.30));
+        float streak=1.-smoothstep(.045,.18,abs(plane-mix(-1.30,1.35,min(1.,t/.54))));
+        // A brief champagne reflection crosses the wood/metal/paper. The
+        // resting surface remains natural; reduced motion uses a still glint.
+        c+=vec3(.21,.156,.085)*streak*(1.-.60*lum)*(ready?1.:0.)*(1.-eagle);
+        if(k<=2.&&eagle>.001){
+          float trim=k==1.?1.-smoothstep(.055,.105,abs(abs(p.x)-.49)):
+            1.-smoothstep(.04,.087,min(abs(p.y-.15),abs(p.y-.89)));
+          float top=smoothstep(k==1.?.70:.96,k==1.?.82:1.04,p.y);
+          vec3 violet=vec3(.21,.062,.36)+lum*vec3(.75,.49,.77)
+            +top*vec3(.064,.037,.074)+trim*vec3(.245,.147,.260);
+          c=mix(c,min(violet,vec3(1.)),eagle*.93);
+        }
+        break;
+      }
+      return c;
+    }`
+  return {draw,hide,shader,keepShader,keepUniforms,setDirectMode,get value(){return amount},get active(){return on&&!root.hidden}}
 })()

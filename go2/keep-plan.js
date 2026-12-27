@@ -1,21 +1,41 @@
-// Floor plates share a 56 × 54 m footprint. Rows run from north to south.
+// Interior floor plates share a 72 × 68 m footprint; the island exterior is unchanged. Rows run from north to south.
 function keepPlan(){
   const rooms={},edges=[]
   // Shared partition lines keep opposite door jambs coincident. The outer
   // stairwells meet on both storeys even when internal bays change width.
   const plates={
-    b:[[12,20,10,14],[18,16,20]],
-    c:[[14,10,18,14],[18,20,16]],
-    l:[[14,20,10,12],[16,22,16]],
-    g:[[14,12,18,12],[16,20,18]],
+    b:[[16,24,14,18],[22,20,26]],
+    c:[[18,14,22,18],[22,26,20]],
+    l:[[18,24,14,16],[20,28,20]],
+    g:[[18,16,22,16],[20,26,22]],
+    r:[[18,18,18,18],[22,24,22]]
+  }
+  // Old saves contain island coordinates, not offsets in a room. Keep the
+  // original plate definition to restore the same place in the same room.
+  const platesV2={
+    b:[[12,20,10,14],[18,16,20]],c:[[14,10,18,14],[18,20,16]],
+    l:[[14,20,10,12],[16,22,16]],g:[[14,12,18,12],[16,20,18]],
     r:[[14,14,14,14],[18,18,18]]
   }
+  const sum=a=>a.reduce((x,y)=>x+y,0)
+  function bounds(plan,id){
+    const [cols,bands]=plan[id[0]],i=Number(id.slice(1)),merged=id==='r5'
+    const col=i%4,row=merged?0:i>>2,span=merged?2:1
+    const w=sum(cols.slice(col,col+span)),d=sum(bands.slice(row,row+span))
+    return {x:sum(cols.slice(0,col))+w/2-sum(cols)/2,
+      z:sum(bands.slice(0,row))+d/2-sum(bands)/2,w,d}
+  }
+  function remapV2(id,x,z){
+    const next=rooms[id]
+    if(!next||!Number.isFinite(x)||!Number.isFinite(z))return null
+    const old=bounds(platesV2,id)
+    return {x:next.x+(x-old.x)*next.w/old.w,z:next.z+(z-old.z)*next.d/old.d}
+  }
   function floor(code,level,rows){
-    const [cols,bands]=plates[code]
-    const center=(sizes,n,edge)=>sizes.slice(0,n).reduce((a,b)=>a+b,-edge)+sizes[n]/2
     rows.forEach(([name,style,army='',prop='',text=''],i)=>{
+      if(!name)return // The throne hall spans the four middle-northern roof cells.
       const id=code+i
-      rooms[id]={id,level,name,style,army,prop,text,x:center(cols,i%4,28),z:center(bands,i>>2,27),w:cols[i%4],d:bands[i>>2],doors:[]}
+      rooms[id]={id,level,name,style,army,prop,text,...bounds(plates,id),doors:[]}
     })
   }
   floor('b',-1,[
@@ -84,8 +104,6 @@ function keepPlan(){
     ['Зеркальный коридор','glass','ew','trap'],
     ['Личная стража','arms','ee','ambush']
   ])
-  for(const n of [1,2,6])delete rooms['r'+n]
-  Object.assign(rooms.r5,{x:0,z:-9,w:28,d:36})
   function link(a,b,lock='',secret=false){
     const u=rooms[a],v=rooms[b]
     function side(p,q){
@@ -115,5 +133,5 @@ function keepPlan(){
   link('g8','r8','g8!')
   paths('r',[0,4,8,9,10,11,7,3])
   link('r9','r5','r0 r3')
-  return {rooms,edges}
+  return {rooms,edges,remapV2}
 }

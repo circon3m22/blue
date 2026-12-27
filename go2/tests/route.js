@@ -31,6 +31,13 @@
    checkPaths(room);visited.add(room.id)
    const cue=k.signal()
    if(cue)assert([...cue.hints,...cue.route].every(p=>p.toArray().every(Number.isFinite)),'invalid trail')
+   const chest=o=>['chest','key','food','relic'].includes(o.kind)
+   const visible=k.items.filter(o=>o.group.visible&&!k.data.used[o.id])
+   if(!k.data.flags[room.id+'!']){
+     const sealed=visible.find(chest)
+     if(sealed)assert(cue.sealedChest===sealed&&!cue.items.includes(sealed),'locked chest lost its sight surface')
+   }
+   for(const barrel of visible.filter(o=>o.kind==='barrel'))assert(cue.items.includes(barrel),'no surface for barrel')
    talk();run(9)
    let cnt=0
    C.attack('equip',2)
@@ -59,6 +66,7 @@
    talk()
    for(const o of k.items){
      if(k.data.used[o.id])continue
+     assert(k.signal().items.includes(o),'unmarked usable '+o.kind)
      move(o.p.x-k.origin.x,o.p.z-k.origin.z+1);click()
      if(o.kind==='lever'&&['g0','g7','r0','r3'].includes(k.roomId)){
        const seq={g0:[0,0],g7:[1],r0:[0,1,1,0],r3:[1,0,1,0,0]}
@@ -67,7 +75,7 @@
      if(o.kind.startsWith('p')){
        for(const n of o.kind.slice(1))document.querySelectorAll('#citadel section button')[+n-1].click()
      }
-     talk();assert(k.data.used[o.id],o.id+' not used')
+     talk();assert(k.data.used[o.id],o.id+' not used');assert(!k.signal()?.items.includes(o)&&k.signal()?.sealedChest!==o,'used prop highlighted')
    }
  }
  // Advance only sight time, keeping combat paused during the recharge test.
@@ -108,9 +116,9 @@
  for(const id of routes.split(' ')){
    const d=k.doors.find(d=>d.to===id)
    assert(d,'no door to '+id)
-   move(d.x,d.z);run(8)
+   move(d.x+d.dx*.76,d.z+d.dz*.76);run(8)
    assert(k.roomId===id,'expected '+id)
-   if(id==='l9'&&!visited.has(id)){const data=JSON.parse(JSON.stringify(k.data));k.restore('l9',data,C.p);run();k.map();assert(document.querySelectorAll('.keepGrid span').length>=2,'map');document.querySelectorAll('#citadel section button')[2].click()}
+   if(id==='l9'&&!visited.has(id)){const data=JSON.parse(JSON.stringify(k.data));k.restore('l9',data,C.p);run();k.map();assert(document.querySelector('.keepGrid').children.length>=2,'map');[...document.querySelectorAll('#citadel section button')].find(e=>e.textContent==='Вернуться').click()}
    if(visited.has(id))assert(!k.targets.some(g=>g.hp&&g.keep),'respawn')
    clear()
  }

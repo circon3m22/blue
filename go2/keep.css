@@ -13,7 +13,6 @@
 #citadel section button{margin:2px}
 #citadel #keepAct,#citadel section button:last-child{background:#ffcf77;color:#27162c}
 #citadel #keepAct{position:absolute;bottom:calc(var(--bottom) + 45px);left:50%;transform:translateX(-50%);max-width:44vw}
-#citadel #keepShade{position:absolute;inset:0;background:#100e1e;opacity:0;pointer-events:none}
 #citadel .keepGrid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:3px;margin:12px auto;font:clamp(11px,3vw,15px)/1.16 Tiny,monospace}
 #citadel .keepGrid span{padding:7px 2px;background:#574254;display:grid;place-items:center;overflow-wrap:anywhere;min-width:0}
 #citadel .keepGrid span.here{background:#e8bc69;color:#23162e}
@@ -24,3 +23,11 @@ body[data-keep] #southBeachHud #southPeace{display:block!important}
 body[data-keep] #citadel:has(section:not([hidden]))~*{pointer-events:none}
 #citadel .keepGrid .noted{cursor:pointer;color:#ffe9ac}
 #citadel .keepGrid .noted.here{color:#22182a}
+/* The atlas distinguishes a visited room from a mere view through its door. */
+#citadel .keepGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;line-height:1.15}
+#citadel .keepGrid :is(span,button){box-sizing:border-box;min-width:0;min-height:44px;margin:0;padding:5px 3px;border:1px solid #73606e;border-radius:1px;background:#503f50;color:#fff4df;font:inherit;letter-spacing:inherit;text-transform:none;text-shadow:none;box-shadow:none;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;overflow-wrap:anywhere;white-space:normal}
+#citadel .keepGrid .here{background:#efc575;border-color:#ffe8b7;color:#24172a}
+#citadel .keepGrid .adjacent{border:1px dashed #7e7184;background:#30293a;color:#c7bfca}
+#citadel .keepGrid small{font-size:.77em;opacity:.85}
+#citadel .keepGrid button:focus-visible{outline:2px solid #fff3cc;outline-offset:1px}
+@media(max-height:500px){#citadel .keepGrid{margin:6px auto}#citadel .keepGrid :is(span,button){min-height:31px}}

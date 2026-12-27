@@ -36,13 +36,21 @@ with sync_playwright() as pw:
     result = page.evaluate((root / 'tests' / 'route.js').read_text())
     print(result, flush=True)
     assert result['revives'] >= 1 and len(result['loot']) == 5
-    assert page.evaluate("()=>{qa.keep.enter('l1','l0');return qa.snapshot('manual')}")
-    page.goto(url + '#load-manual', wait_until='domcontentloaded')
-    page.reload(wait_until='domcontentloaded')
+    from doorway import check_walks
+    check_walks(page,mobile)
+    # Save and load using the actual buttons, including full page boot.
+    page.evaluate("()=>qa.keep.enter('l1','l0')")
+    page.locator('#southPause').click()
+    page.locator('#saveSlot').click()
+    assert page.locator('#saveSlot').inner_text()=='Игра сохранена'
+    page.goto(url, wait_until='domcontentloaded')
+    page.locator('#titleLoad').click()
+    page.locator('#manual').click()
     page.wait_for_function('window.qa?.keep?.roomId==="l1"')
     assert page.evaluate('qa.keep.data.end && !qa.keep.targets.some(g=>g.hp)')
     page.locator('#journal').click()
     page.wait_for_selector('.keepGrid .here')
     assert not errors, errors
+    print('PASS: gate-to-drain approach, five floors, manual save through title UI, journal and completed campaign.',flush=True)
     browser.close()
 server.shutdown()
