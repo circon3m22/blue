@@ -63,6 +63,21 @@ const EagleSight=(()=>{
     ctx.strokeStyle='#7612d2';ctx.lineWidth=5;ctx.stroke()
     ctx.strokeStyle='#f8caff';ctx.lineWidth=2;ctx.stroke();ctx.restore()
   }
+  function enemy(p){
+    const c=screen(p,.84)
+    if(!c||c[0]<-50||c[0]>w+50||c[1]<-50||c[1]>h+50)return
+    const base=screen(p),head=screen(p,1.7)
+    if(!base||!head)return
+    const size=Math.max(11,Math.min(50,Math.hypot(head[0]-base[0],head[1]-base[1])*.86))
+    ctx.save();ctx.translate(...c)
+    const light=ctx.createRadialGradient(0,0,0,0,0,size*1.35)
+    light.addColorStop(0,'#c644ffaf');light.addColorStop(.58,'#8e1ae874');light.addColorStop(1,'#8500ff00')
+    ctx.fillStyle=light;ctx.fillRect(-2*size,-2*size,4*size,4*size)
+    ctx.translate(0,-size-4)
+    ctx.beginPath();ctx.moveTo(-7,-5);ctx.lineTo(0,0);ctx.lineTo(7,-5)
+    ctx.lineWidth=6;ctx.strokeStyle='#490d78';ctx.stroke()
+    ctx.lineWidth=3;ctx.strokeStyle='#ec9fff';ctx.stroke();ctx.restore()
+  }
   function path(points){
     if(!points?.length)return
     ctx.beginPath()
@@ -113,6 +128,7 @@ const EagleSight=(()=>{
     const {target,route,hints}=signal
     if(amount>.02){
       ctx.globalAlpha=amount
+      if(signal.enemies)for(const p of signal.enemies)enemy(p)
       path(route)
       if(target)marker(target)
       if(hints)for(const p of hints)if(p!==target)marker(p)

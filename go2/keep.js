@@ -795,10 +795,10 @@ function createKeep(T,scene,art,api){
     if(!R||dialog)return null
     const f=save.flags
     const hints=props.filter(o=>!save.used[o.id]&&o.kind!=='barrel').map(o=>o.p)
-    const guard=targets.filter(g=>g.hp).sort((a,b)=>distance(hero,a.p)-distance(hero,b.p))[0]
-    let target=guard?.p,route=[]
+    const enemies=EagleSight.active?targets.filter(g=>g.hp&&g.root.visible).map(g=>g.p):[]
+    let target=null,route=[]
     if(R===ground){
-      if(!save.started)target=pos(0,25)
+      if(!save.started||!clear('out'))target=pos(0,25)
       else if(!target&&!save.end)target=!f.watch?pos(30.54,10):!f.cart?pos(13.5,26.4):pos(-15,24.4)
       if(target){
         const x=hero.x-X,z=hero.z-Z
@@ -841,7 +841,7 @@ function createKeep(T,scene,art,api){
         route.push(hero);route.reverse()
       }
     }
-    return {target,hints,route}
+    return {target,hints,route,enemies}
   }
   return {stage,tick,signal,prepare:()=>enter('out'),idle,floor,blocked,collide,damage,struck,map,
     restore(id,data,p){

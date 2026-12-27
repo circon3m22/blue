@@ -252,7 +252,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         }
         g.pose(clock*9,d>1.4?1:0,hit,false)
       }
-      return alive.map(g=>target(g.p,"Засада · "+alive.length,"guard"))
+      // Keep following the road during an ambush.
     }
     let near=0
     for(let j=1;j<=index;j++)if(dist(route[j],p)<dist(route[near],p))near=j
@@ -408,7 +408,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         swing=1.48*Math.sin((1-t)*Math.PI)
         if(g.timer<=0){
           if(dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
-          if(shot)audio.play('choppy',g.p,.6)
+          if(shot)audio.play('pop',g.p,.74,.92)
           g.wind=false;g.timer=rest;g.landed=g.air
         }
       }else{
@@ -429,7 +429,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       if(g.air)g.pose(clock*16,g.landed)
       else g.pose(clock*9,d>1.3?1:0,swing,false)
     }
-    return live.map(g=>target(g.p,specs[g.role][6]+' · '+g.hp+' ♥','guard'))
+    return [go(name,'Бой · '+live.length,'walk')]
   }
   function campaign(p,dt,inland){
     const n=chapter(),s=state.stage
@@ -570,6 +570,9 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       g.pose(clock*16,t>=3.1&&t<5.2)
     }
   }
+  // Interaction range and navigation have different lifetimes. Opening a
+  // chest or walking past another crate must not move the mission waypoint.
+  let waypoint=null
   function update(p,heading,time,active,inland,indoor,quiet){
     root.visible=active;panel.hidden=!active;player=p;peace=quiet
     if(!active){reachable=false;return}
@@ -626,8 +629,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     else if(state.done)quest=[]
     else if(mask===15)quest=road(p,dt,inland)
     else if(drop)quest=[drop]
-    else if(!peace&&living.length)quest=living.filter(g=>state.club||!g.id01).map(g=>target(g.p,state.club?"Сахуры · "+living.length:"Ударь дозорного лапой","enemy"))
+    else if(!peace&&living.length)quest=[]
     else quest=points.filter(o=>o.station?mask===7:!(mask&o.bit)).map(o=>({...o,name:o.station?"Передать сигнал":"Забрать ящик",kind:"box"}))
+    const keepCrate=waypoint?.kind==='box'&&quest.find(q=>q.bit===waypoint.bit)
+    waypoint=keepCrate||quest[0]||null
     for(const box of ward){
       const opened=!!(state.opened&1<<box.j)
       box.lid.rotation.x=opened?-1.35:0
@@ -656,11 +661,11 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       ctx.fillStyle='#ffe2a8';ctx.fillText(title,0,-48)
       ctx.restore();return
     }
-    if(!current)return
-    const [x,y]=xy(current.pos)
+    if(!waypoint)return
+    const [x,y]=xy(waypoint.pos)
     ctx.save()
-    if(!reachable&&dist(player,current.pos)>=1.3){
-      trace(player,current)
+    if(dist(player,waypoint.pos)>=1.3){
+      trace(player,waypoint)
       const [x0,y0]=xy(player),wash=ctx.createLinearGradient(x0,y0,x,y)
       wash.addColorStop(0,"#8123ed");wash.addColorStop(.63,"#d34cff");wash.addColorStop(1,"#ffdbff")
       ctx.beginPath();ctx.moveTo(x0,y0)
@@ -671,10 +676,17 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
   }
   function signal(p,pin,castle){
-    const goal=pin?target(vec(pin[0],pin[1]),'Метка','pin'):current||
+    const goal=pin?target(vec(pin[0],pin[1]),'Метка','pin'):waypoint||
       (world&&idle()?go(starts[chapter()],titles[chapter()]):castle&&target(castle,'Замок','keep'))
-    const out={target:goal?.pos,hints:[],route:[]}
+    const out={target:goal?.pos,hints:[],route:[],enemies:[]}
     if(!EagleSight.active)return out
+    if(!peace){
+      for(const group of [team,guards,flock])for(const g of group){
+        if(!g.hp||!g.root.visible||g.root.parent?.visible===false)continue
+        const at=g.p||g.root.position
+        if(dist(at,p)<36)out.enemies.push(at)
+      }
+    }
     for(const o of quest)if(o.pos&&dist(o.pos,p)<32)out.hints.push(o.pos)
     for(const o of ward)if(o.h.inside&&!(state.opened&1<<o.j))out.hints.push(o.pos)
     if(goal&&dist(p,goal.pos)>.25){
