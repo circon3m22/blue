@@ -4,18 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue Launcher</title>
-<meta name="theme-color" content="#0a1226">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
 <link href="assets/fonts/fonts.css" rel="stylesheet">
 <link href="blue-one/style.css" rel="stylesheet">
 <style>
-@property --ac{syntax:'<color>';inherits:true;initial-value:#3a63ff}
 :root{
-  --bg:#0a1226;--text:#eaf0ff;--muted:#8f9cbd;--line:rgba(160,185,255,.14);
-  --surf:rgba(140,170,255,.08);--surf2:rgba(140,170,255,.15);--blue:#4d8dff;
-  --ease:cubic-bezier(.22,.8,.24,1);--w:min(clamp(160px,19vw,250px),34dvh);
+  --bg:#000;--text:#fff;--muted:#aaa;--line:#ffffff24;
+  --surf:#171717;--surf2:#292929;--blue:#278aff;--violet:#a37aff;
+  --ease:cubic-bezier(.2,.82,.22,1);--w:min(clamp(160px,19vw,250px),34dvh);
   --ui:Onest,system-ui,"Segoe UI",sans-serif;--disp:Unbounded,Onest,system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0}
@@ -27,18 +26,12 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 svg.f{fill:currentColor}
 
 /* Обои: показываем следующий слой только после декодирования. */
-.bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;background:
-  radial-gradient(ellipse at 75% 42%,color-mix(in srgb,var(--ac) 46%,#102342),transparent 72%),#080f20}
-.noglow .bg{background:#0a1226}
+.bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .55s var(--ease)}
+.detail-open .bg{opacity:1}
 .game-wallpaper{position:absolute;inset:0;opacity:0;transform:scale(1.075);transition:opacity .44s ease,transform 1.3s var(--ease);background:var(--wallpaper) center/cover no-repeat}
 .game-wallpaper.on{opacity:1;transform:scale(1)}
 .game-wallpaper[data-game="irbis-game"]{scale:-1 1;background-position:27% center}
-.bg::before,.bg::after{content:"";position:absolute;inset:0;z-index:1}
-.bg::before{background:radial-gradient(ellipse at 50% 77%,#050a19ba,transparent 65%),
-  linear-gradient(180deg,#050c1ce8,rgba(7,14,30,.35) 29%,transparent 50%,#060d20a6 85%,#060c1bf5)}
-.bg::after{background:#070e20;opacity:0;transition:opacity .6s}
-:root:not(.detail-open):not(.blue-gated) .bg::after{opacity:.42}
-.detail-open .bg::after,.blue-gated .bg::after{opacity:.68}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#000 1%,#0007 29%,#000a 56%,#000 98%),linear-gradient(90deg,transparent 15%,#0008 58%)}
 /* шапка и кнопки */
 .top{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:22px clamp(20px,4vw,48px)}
 .brand{display:flex;align-items:center;gap:12px;font:600 16px var(--disp);letter-spacing:-.01em}
@@ -53,7 +46,7 @@ svg.f{fill:currentColor}
 .btn.quiet{background:none}
 
 /* Библиотека */
-:root{--edge:clamp(72px,7vw,144px);--radius:calc(var(--w)*.15)}
+:root{--edge:clamp(72px,7vw,144px);--radius:calc(var(--w)*.2)}
 .top{padding-inline:var(--edge)}
 .tools{align-items:center}
 .tools .ib,.nav{border-radius:50%;background:#0d183955;border-color:#ffffff40}
@@ -64,7 +57,7 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
 .stage{position:relative;height:var(--w);touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 .tile{position:absolute;left:50%;margin-left:calc(var(--w)*-.5);top:0;width:var(--w);aspect-ratio:1;padding:0;text-align:left;border-radius:var(--radius)}
 .stage.ready .tile{transition:transform .54s var(--ease),opacity .4s}
-.tile::before{content:"";position:absolute;inset:-5px;border:2px solid #d5e0fa;border-radius:calc(var(--radius) + 5px);opacity:0;transform:scale(.9);transition:opacity .25s,transform .5s var(--ease)}
+.tile::before{content:"";position:absolute;inset:-5px;border:2px solid #ffffff;border-radius:calc(var(--radius) + 5px);opacity:0;transform:scale(.9);transition:opacity .25s,transform .5s var(--ease)}
 .tile.on::before{opacity:1;transform:none}
 .cv{position:relative;isolation:isolate;overflow:hidden;border-radius:26px;padding:20px;display:flex;align-items:flex-end;background:linear-gradient(155deg,color-mix(in srgb,var(--c),#fff 14%),color-mix(in srgb,var(--c),#000 55%));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .cover-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 16%;pointer-events:none;transition:scale .7s var(--ease)}
@@ -76,15 +69,11 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
 .full-art.art-unavailable .mono,.cont .cv.has-art.art-unavailable .mono{display:block}
 .full-art .cover-art{object-position:center}
 .d-cover.full-art{aspect-ratio:1}
-.card{--cw:var(--w);position:absolute;inset:0;border-radius:var(--radius);box-shadow:0 12px 26px #02061759;transition:transform .42s var(--ease),filter .3s}
+.card{--cw:var(--w);position:absolute;inset:0;border-radius:var(--radius);transition:transform .42s var(--ease),filter .3s}
 :root:not(.blue-gated) .card{animation:rise .65s var(--ease) backwards;animation-delay:calc(var(--i)*55ms)}
 .tile.on:hover .cover-art{scale:1.035}
 :root:not(.calm) .tile.on:hover .card{transform:perspective(560px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg))}
-:root:not(.calm):not(.noglow):not(.blue-gated) .tile.on .card::after{
-  content:"";display:block;position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(circle at var(--light-x) var(--light-y),#fff2,transparent 50%);opacity:0;transition:opacity .4s
-}
-:root:not(.calm):not(.noglow):not(.blue-gated) .tile.on:hover .card::after{opacity:1}
+
 .tile:not(.on) .card{filter:brightness(var(--brightness))}
 .tile:not(.on):hover .card{transform:translateY(-5px);filter:brightness(1.05)}
 .tile:active .card{scale:.96}
@@ -93,12 +82,10 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
 .nav:disabled{opacity:.25;pointer-events:none}
 .prev{left:clamp(12px,3vw,40px)}
 .next{right:clamp(12px,3vw,40px)}
-.info{text-align:center;color:white;text-shadow:0 2px 16px #02091ebb}
+.info{text-align:center;color:white;}
 :root:not(.blue-gated) .info{animation:up .75s .2s var(--ease) backwards}
 #genre{display:flex;justify-content:center;gap:12px;align-items:center;text-transform:uppercase;letter-spacing:.16em;font-size:clamp(11px,1vw,15px);font-weight:600}
-#genre::before,#genre::after{content:"";width:32px;height:2px;background:color-mix(in srgb,var(--ac),white 34%)}
 #nm{font:700 clamp(36px,min(4.5vw,7dvh),68px)/1.13 var(--disp);letter-spacing:-.05em;margin:10px 0 6px}
-#tag{font-size:clamp(17px,1.58vw,26px);color:#f3f6ff}
 .library-stats{margin-top:7px;min-height:1.5em;color:#e4ebff;font-size:14px;font-variant-numeric:tabular-nums}
 .dots{display:flex;align-items:center;justify-content:center;margin-top:6px}
 .dots button{width:26px;height:32px;padding:0;display:grid;place-items:center}
@@ -106,17 +93,15 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
 .dots button.on::after{width:22px;background:#fff}
 .keys{position:fixed;bottom:36px;right:var(--edge);display:flex;gap:24px;color:#d4def5;font-size:13px;animation:up 1s .9s var(--ease) backwards}
 kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--surf);border:1px solid var(--line);margin-right:8px;color:var(--text)}
-.shelf-action{min-height:44px;min-width:132px;margin:12px auto 0;padding:0 24px;border-radius:12px;background:#2f66d4;color:#fff;font-size:15px;font-weight:650;line-height:1.2}
-.shelf-action:hover{background:#285bc4}
-.shelf-action:active{background:#244fa8}
+.shelf-action{min-height:44px;min-width:132px;padding:0 24px;font-size:15px;font-weight:650;line-height:1.2}
 @media(min-width:761px) and (max-height:465px){.shelf-action{margin-top:8px}}
 /* страница игры */
 .detail{position:fixed;inset:0;z-index:5;display:flex;padding:96px clamp(20px,6vw,90px) 40px;overflow:auto;opacity:0;visibility:hidden;transition:opacity .5s var(--ease),visibility 0s .5s}
-.detail::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(55% 60% at 28% 48%,color-mix(in srgb,var(--c) 26%,transparent),transparent 72%)}
+
 .detail-open .detail{opacity:1;visibility:visible;transition-delay:0s}
 .back{position:absolute;top:92px;left:clamp(20px,4vw,48px)}
 .d-wrap{display:flex;gap:clamp(28px,5vw,72px);align-items:center;max-width:1040px;width:100%;margin:auto}
-.d-cover{--cw:clamp(200px,28vw,330px);flex:none;width:var(--cw);aspect-ratio:4/5;opacity:0;transform:translateY(26px) scale(.93);transition:transform .8s var(--ease),opacity .6s;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 50px 90px -30px color-mix(in srgb,var(--c) 70%,transparent)}
+.d-cover{--cw:clamp(200px,28vw,330px);flex:none;width:var(--cw);aspect-ratio:4/5;opacity:0;transform:translateY(26px) scale(.93);transition:transform .8s var(--ease),opacity .6s;}
 .d-info{flex:1;min-width:0;width:100%}
 .d-info>*{opacity:0;transform:translateY(18px);transition:transform .7s var(--ease),opacity .5s}
 .detail-open .d-cover{opacity:1;transform:none;transition-delay:.1s}
@@ -128,7 +113,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .meta-size b{white-space:nowrap}
 .meta small{display:block;color:var(--muted);font-size:13px}
 .meta b{font-weight:600}
-.play{position:relative;overflow:hidden;height:58px;min-width:200px;padding:0 34px;border-radius:16px;background:var(--blue);color:#fff;font-weight:600;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 16px 36px -14px rgba(77,141,255,.8);transition:transform .3s var(--ease),filter .3s}
+.play{position:relative;overflow:hidden;height:58px;min-width:200px;padding:0 34px;border-radius:16px;background:var(--blue);color:#fff;font-weight:600;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:transform .3s var(--ease),filter .3s}
 .play:hover{transform:translateY(-2px);filter:brightness(1.1)}
 .play:active{transform:scale(.97)}
 .play:disabled{opacity:.55;cursor:default;transform:none;filter:none}
@@ -166,16 +151,14 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 
 /* боковая панель: настройки и аккаунт */
 /* Only the open drawer owns taps; its fading backdrop must not block reopening. */
-.scrim{position:fixed;inset:0;z-index:21;background:rgba(4,8,20,.38);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
+.scrim{position:fixed;inset:0;z-index:21;background:#000b;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility 0s .4s}
 .drawer{
   position:fixed;z-index:22;inset:12px 12px 12px auto;width:min(400px,calc(100vw - 24px));
-  --muted:#bbc9e5;border-radius:26px;background:rgba(13,23,48,.94);
+  border-radius:28px;background:#090909;
   border:1px solid var(--line);padding:clamp(14px,5vw,24px);display:flex;flex-direction:column;gap:22px;
   transform:translateX(calc(100% + 24px));visibility:hidden;transition:transform .6s var(--ease),visibility 0s .6s
 }
-@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
-  .drawer{background:rgba(13,23,48,.68);-webkit-backdrop-filter:blur(24px) saturate(135%);backdrop-filter:blur(24px) saturate(135%)}
-}
+
 .calm .drawer,.calm .drawer *,.calm .scrim{transition-property:none}
 .drawer-open .drawer{transform:none;visibility:visible;transition-delay:0s}
 .drawer-open .scrim{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
@@ -208,8 +191,8 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 #account-auth-retry{min-height:44px;align-self:flex-start}
 .install-progress{appearance:none;position:absolute;inset:auto 18px 8px;display:block;width:calc(100% - 36px);height:3px;border:0;border-radius:4px;overflow:hidden;background:#ffffff38;pointer-events:none}
 .install-progress::-webkit-progress-bar{background:transparent}
-.install-progress::-webkit-progress-value{background:linear-gradient(90deg,#b7c3d0,#f6fbff);border-radius:4px}
-.install-progress::-moz-progress-bar{background:linear-gradient(90deg,#b7c3d0,#f6fbff);border-radius:4px}
+.install-progress::-webkit-progress-value{background:var(--violet);border-radius:4px}
+.install-progress::-moz-progress-bar{background:var(--violet);border-radius:4px}
 .install-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .install-status[data-visible]{position:static;display:block;width:auto;height:auto;clip-path:none;white-space:normal;overflow:visible;margin:0 0 10px;color:#f4d2c3;font-size:13px;line-height:1.35}
 .remove-game{flex:none}
@@ -228,7 +211,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .live-history b{font:600 12px/1.1 var(--disp)}
 .live-history time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 
-.bdg{position:absolute;z-index:2;top:7%;left:5%;max-width:90%;line-height:1.2;padding:4px 8px;border-radius:20px;background:rgba(6,12,30,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:12px;font-weight:500;color:#fff}
+.bdg{position:absolute;z-index:2;top:7%;left:5%;max-width:90%;line-height:1.2;padding:4px 8px;border-radius:20px;font-size:12px;font-weight:500;color:#fff}
 .bdg:empty{display:none}
 .bdg{overflow-wrap:anywhere}
 @media(max-width:980px){
@@ -238,7 +221,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .brand{white-space:nowrap}
   .tools .aura-balance strong{max-width:13vw;overflow:hidden;text-overflow:ellipsis}
 }
-.play:not([data-s=ok]) .i-play{display:none}
+.play:not([data-ready]) .i-play{display:none}
 .play.dl .fill{transition:none}
 .cont{position:fixed;left:var(--edge);bottom:22px;z-index:6;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:18px;text-align:left;background:var(--surf);border:1px solid var(--line);transition:background .25s,border-color .25s,transform .3s var(--ease),opacity .4s;animation:up 1s 1s var(--ease) backwards}
 .cont:hover{background:var(--surf2);border-color:rgba(170,195,255,.28)}
@@ -269,9 +252,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .tools .ib{width:36px;height:36px}
   main{padding-top:0;gap:32px}
   #nm{font-size:min(10vw,6.8dvh)}
-  #genre::before,#genre::after{width:20px}
-  #tag{font-size:16px}
-  .bg::before{background:linear-gradient(#050c1ce0,rgba(7,14,30,.55) 30%,#06102333 40%,#060d20d9 65%,#060c1bfa)}
+  .bg::after{background:linear-gradient(#000,#0005 24%,#000c 51%,#000 95%)}
   .game-wallpaper[data-game="irbis-game"]{background-position:17% center}
   .nav{display:none}
   .detail{padding-top:150px}
@@ -285,7 +266,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .top{padding-block:6px}
   main{padding-top:0;gap:22px}
   #nm{font-size:clamp(24px,7dvh,38px);margin:4px 0}
-  #tag{font-size:15px}
   .cont{bottom:8px}
   .keys{bottom:22px}
   .bdg{font-size:10px;left:4px;top:4px;padding:2px 6px}
@@ -301,7 +281,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .profile-identity{display:flex;align-items:center;gap:12px;min-width:0}
 .profile-identity b{display:block;font-size:19px;line-height:1.2;overflow-wrap:anywhere}
 .profile-mark,.profile-identity .account-avatar{width:68px;height:68px;flex:none;border-radius:22px}
-.profile-mark{display:grid;place-items:center;background:linear-gradient(135deg,#6aa9ff,#2b4dff);font-size:24px;font-weight:650;color:#fff}
+.profile-mark{display:grid;place-items:center;background:#8650fb;font-size:24px;font-weight:650;color:#fff}
 .profile-mark[hidden]{display:none}
 .account-profile{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
 .identity-side{display:grid;gap:10px;min-width:0}
@@ -364,7 +344,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .aura-balance:hover{opacity:.82}.aura-balance:active{transform:scale(.94)}.aura-balance img{width:38px;height:38px;object-fit:contain}.aura-balance strong{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
 #aura-dialog{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:transparent;color:#fff;overflow:hidden;color-scheme:dark}
 #aura-dialog::backdrop{background:transparent}
-.aura-shade{position:absolute;inset:0;background:#0b0b10;opacity:0;transition:opacity .55s cubic-bezier(.22,.61,.36,1)}
+.aura-shade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .55s cubic-bezier(.22,.61,.36,1)}
 #aura-dialog.is-open .aura-shade{opacity:1}
 .aura-world{position:absolute;inset:0;opacity:0;pointer-events:none;transform:translateY(12px) scale(.97);filter:blur(14px);transform-origin:50% 43%;transition:opacity .65s ease,filter .85s cubic-bezier(.16,1,.3,1),transform .85s cubic-bezier(.16,1,.3,1)}
 #aura-dialog.is-live .aura-world{opacity:1;pointer-events:auto;transform:none;filter:none}
@@ -383,10 +363,10 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 
 /* First-run experience: one real login form, then a short account-scoped tour. */
 .blue-gated body>header,.blue-gated body>main,.blue-gated body>.cont,.blue-gated body>.keys,.blue-gated body>.detail,.blue-gated body>.drawer,.blue-gated body>.scrim{visibility:hidden}
-#blue-welcome{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0a1226;color:#edf3ff;overflow:auto;overscroll-behavior:contain}
-#blue-welcome::backdrop{background:#0a1226}
+#blue-welcome{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000000;color:#edf3ff;overflow:auto;overscroll-behavior:contain}
+#blue-welcome::backdrop{background:#000000}
 #blue-welcome:not([open]),#blue-welcome [hidden],.auth-unavailable #welcome-loading{display:none}
-.welcome-shell{min-height:100%;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) max(clamp(20px,5vw,72px),env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(clamp(20px,5vw,72px),env(safe-area-inset-left));background:radial-gradient(ellipse 74% 66% at 50% 15%,#142646,transparent 80%),#0a1226}
+.welcome-shell{min-height:100%;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) max(clamp(20px,5vw,72px),env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(clamp(20px,5vw,72px),env(safe-area-inset-left));background:radial-gradient(ellipse 74% 66% at 50% 15%,#142646,transparent 80%),#000000}
 .welcome-header,.welcome-brand,#welcome-actions,#welcome-next,#welcome-steps{display:flex;align-items:center;gap:12px}
 .welcome-header{justify-content:space-between;min-height:44px}
 .welcome-brand{font:600 16px var(--disp);letter-spacing:-.025em}
@@ -446,26 +426,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
   .welcome-tile{width:clamp(42px,8vw,82px)}
   .welcome-tile:nth-child(2){width:clamp(52px,10vw,101px)}
 }
-/* Login and account check share a single aligned stack. The signed-in tour keeps its own layout. */
-.welcome-shell:not([data-phase=tour]){
-  display:grid;align-content:safe center;justify-items:center;row-gap:clamp(22px,3.8vh,34px);
-  padding-block:max(24px,env(safe-area-inset-top)) max(36px,env(safe-area-inset-bottom));
-  background:radial-gradient(ellipse 48rem 33rem at 50% 42%,#16294a,transparent 100%),#0a1226;
-}
-.welcome-shell:not([data-phase=tour]) .welcome-layout{display:contents}
-.welcome-shell:not([data-phase=tour]) :is(.welcome-header,.welcome-copy){width:min(100%,416px);max-width:100%;margin:0;text-align:left}
-.welcome-shell:not([data-phase=tour]) .welcome-header{min-height:0}
-.welcome-shell:not([data-phase=tour]) .welcome-brand{gap:9px}
-.welcome-shell:not([data-phase=tour]) #welcome-title{font-size:clamp(26px,7vw,42px);text-wrap:initial}
-.welcome-shell:not([data-phase=tour]) #welcome-description{max-width:34ch;margin:9px 0 0;font-size:clamp(15px,2.4vw,16px);text-wrap:pretty}
-.welcome-shell:not([data-phase=tour]) #welcome-auth{max-width:none;margin:23px 0 0}
-.welcome-shell:not([data-phase=tour]) #welcome-loading{text-align:left}
-@media(max-height:500px) and (orientation:landscape){
-  .welcome-shell:not([data-phase=tour]){row-gap:13px;padding-block:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-bottom))}
-  .welcome-shell:not([data-phase=tour]) #welcome-title{font-size:26px}
-  .welcome-shell:not([data-phase=tour]) #welcome-description{max-width:none;margin-top:5px;font-size:14px}
-  .welcome-shell:not([data-phase=tour]) #welcome-auth{margin-top:13px}
-}
 .calm #blue-welcome *{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){
   #blue-welcome *{animation:none!important;transition:none!important}
@@ -481,7 +441,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <header class="top">
   <div class="brand">
     <svg width="32" height="32" viewBox="7 11 82 82" aria-hidden="true"><path fill="#fff" d="M70.88 44.88C77.75 43 83.69 38 83.69 34.69 83.69 30 71.75 26.25 71.75 26.25L71 26.08C70.75 20 61.75 17 56.52 23.54L54.52 24 54.52 24C34.11 27.57 15.41 43 12.7 63.47 12.2936 66.5874 14.0154 69.5934 16.91 70.82L22.59 73.22 21.81 74.22C20.9382 75.347 21.145 76.9675 22.2721 77.8393 22.4806 78.0006 22.7126 78.129 22.96 78.22L22.96 78.22C27.4675 79.4055 32.1092 80.0038 36.77 80L51.77 80 46.77 76 51.77 72 39.81 72C45.0568 67.951 46.0278 60.4154 41.9788 55.1686 39.7177 52.2386 36.231 50.5158 32.53 50.5 31.4825 50.4787 30.4377 50.6135 29.43 50.9 28.6292 51.0933 27.8233 50.6008 27.63 49.8 27.4367 48.9992 27.9292 48.1933 28.73 48 30.0069 47.6863 31.3153 47.5185 32.63 47.5 40.9143 47.5 47.63 54.2157 47.63 62.5 47.6136 64.2828 47.2748 66.0479 46.63 67.71 50.076 65.0909 53.1302 61.9929 55.7 58.51L55.7 62C55.7002 62.5111 55.831 63.0136 56.08 63.46L61.08 72.46C61.6181 73.4262 62.6442 74.0181 63.75 74L77.75 74 74.75 71 77.75 68 65.52 68 61.75 61.22 61.75 52C63.5949 48.3968 66.9359 45.7914 70.88 44.88Z"/></svg>
-    Blue Launcher
+    BLUE
   </div>
   <div class="tools">
     <button class="aura-balance" id="bAura" type="button" aria-label="Баланс AURA"><img src="aura-icon.png" alt=""><strong id="aura-total">—</strong></button>
@@ -492,17 +452,18 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 
 <main id="main">
   <div class="rail">
-    <button class="ib nav prev" id="prev" aria-label="Предыдущая игра"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
     <div class="stage" id="stage"></div>
-    <button class="ib nav next" id="next" aria-label="Следующая игра"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
   <div class="info">
     <div id="cap" aria-live="polite">
       <div id="genre"></div>
       <h1 id="nm"></h1>
-      <p id="tag"></p>
     </div>
-    <button class="shelf-action" id="shelfAction" type="button" aria-labelledby="shelfLabel nm" aria-controls="detail"><span id="shelfLabel">Открыть</span></button>
+    <div class="shelf-controls">
+      <button class="ib nav prev" id="prev" aria-label="Предыдущая игра"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button class="shelf-action" id="shelfAction" type="button" aria-labelledby="shelfLabel nm" aria-controls="detail"><span id="shelfLabel">Открыть</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <button class="ib nav next" id="next" aria-label="Следующая игра"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
     <p id="library-stats" class="library-stats"></p>
     <div class="dots" id="dots"></div>
   </div>
@@ -515,7 +476,13 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <section class="detail" id="detail" aria-label="Игра" inert>
   <button class="pill back" id="back"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Библиотека</button>
   <div class="d-wrap">
-    <div class="cv d-cover"><img class="cover-art" id="dArt" alt="" hidden><span class="mono" id="dMono"></span></div>
+    <div class="cv d-cover"><img class="cover-art" id="dArt" alt="" hidden><span class="mono" id="dMono"></span>
+      <span class="tide" aria-hidden="true">
+        <svg viewBox="0 0 200 16" preserveAspectRatio="none">
+          <path fill="currentColor" d="M0 8Q25 -6 50 8T100 8T150 8T200 8V16H0Z"/>
+        </svg>
+        <span class="buddy"></span>
+      </span></div>
     <div class="d-info">
       <span class="chip" id="dGenre" style="--k:0"></span>
       <h2 id="dName" style="--k:1"></h2>
@@ -581,7 +548,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
         <strong id="setting-wallpaper">Фоны игр</strong><i class="settings-toggle" aria-hidden="true"></i>
       </button>
       <button class="settings-switch" type="button" role="switch" data-k="glow" aria-checked="true" aria-labelledby="setting-glow">
-        <strong id="setting-glow">Цветная подсветка</strong><i class="settings-toggle" aria-hidden="true"></i>
+        <strong id="setting-glow">Персонажи BLUE</strong><i class="settings-toggle" aria-hidden="true"></i>
       </button>
     </section>
     <section class="settings-group" aria-labelledby="settings-audio">
@@ -631,7 +598,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
         <div class="profile-metric"><span>Установлено</span><b id="profile-installed">—</b></div>
       </div>
       <button id="profile-one" class="pill">Достижения BLUE ONE</button><button class="profile-text-btn profile-signout" id="sign-out" type="button">Выйти из аккаунта</button></section><section aria-labelledby="profile-library-title">
-        <div class="profile-library-heading"><div><h4 id="profile-library-title">Игры</h4><small>Время игры на всех устройствах</small></div><button class="profile-text-btn" id="profile-check" type="button" title="Проверить обновления игр">Проверить</button></div>
+        <div class="profile-library-heading"><div><h4 id="profile-library-title">Игры</h4><small>На всех устройствах</small></div><button class="profile-text-btn" id="profile-check" type="button" title="Проверить обновления игр">Проверить</button></div>
         <ul class="playtime-profile" id="playtime-profile"></ul>
         <p class="profile-feedback" id="profile-check-feedback" role="status"></p>
       </section>
@@ -645,9 +612,46 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <dialog id="blue-welcome" closedby="none" aria-labelledby="welcome-title">
   <div class="welcome-shell" data-phase="loading">
     <div class="welcome-header">
-      <div class="welcome-brand" id="welcome-brand">Blue Launcher</div>
+      <div class="welcome-brand" id="welcome-brand">BLUE</div>
       <button id="welcome-skip" type="button" hidden>Пропустить</button>
     </div>
+    <svg class="crew" viewBox="0 0 600 610" aria-hidden="true">
+      <defs>
+        <g id="eyes" stroke="white" stroke-width="16" stroke-linecap="round">
+          <path d="M-19 -13v26M19 -13v26"/>
+        </g>
+      </defs>
+      <g transform="translate(165 113) rotate(-23)">
+        <g class="pal" style="--delay:-1s">
+          <path fill="#ff379a" d="M-69 -52Q-67 -105 -22 -80L88 -14Q122 9 81 36L-16 88Q-69 114 -70 60Z"/>
+          <g transform="translate(-10 -7)"><use class="gaze" href="#eyes"/></g>
+        </g>
+      </g>
+      <g transform="translate(426 175) rotate(15)">
+        <g class="pal" style="--delay:-2s">
+          <path fill="#168aff" d="M0 -120C70 -213 185 -115 126 -33C235 0 176 142 86 103C77 211 -86 191 -77 96C-185 146 -217 4 -124 -33C-188 -114 -61 -210 0 -120"/>
+          <g transform="translate(-27 -5) scale(1.48)"><use class="gaze" href="#eyes"/></g>
+        </g>
+      </g>
+      <g transform="translate(195 310) rotate(18)">
+        <g class="pal" style="--delay:-3s">
+          <circle r="118" fill="#915bff"/>
+          <g transform="translate(-32 -18) scale(1.15)"><use class="gaze" href="#eyes"/></g>
+        </g>
+      </g>
+      <g transform="translate(433 454) rotate(-14)">
+        <g class="pal" style="--delay:-.5s">
+          <rect x="-143" y="-123" width="286" height="246" rx="73" fill="#ff9600"/>
+          <g transform="translate(-59 -36) scale(1.35)"><use class="gaze" href="#eyes"/></g>
+        </g>
+      </g>
+      <g transform="translate(104 494) rotate(10)">
+        <g class="pal" style="--delay:-2.7s">
+          <path fill="#00c889" d="M0 -70C72 -151 144 -26 76 7C147 77 19 137 -6 73C-60 144 -152 41 -78 -10C-147 -76 -32 -143 0 -70"/>
+          <g transform="translate(-12 5) scale(.93)"><use class="gaze" href="#eyes"/></g>
+        </g>
+      </g>
+    </svg>
     <div class="welcome-layout">
       <div class="welcome-art" aria-hidden="true" hidden>
         <div id="welcome-visual"></div>
@@ -655,7 +659,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <div class="welcome-copy">
         <div id="welcome-text">
           <h1 id="welcome-title" tabindex="-1">Вход в BLUE</h1>
-          <p id="welcome-description">Войди в свой аккаунт, чтобы открыть библиотеку игр.</p>
+          <p id="welcome-description"></p>
         </div>
         <div id="welcome-auth"><p id="welcome-loading" role="status">Проверяем аккаунт…</p></div>
         <div id="welcome-actions" hidden>
@@ -679,12 +683,12 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="play-shader.js"></script>
 <script>
 const G=[
- {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.webp',wallpaper:'knopik-tap-wallpaper.webp',fullArt:true,c:'#239edc',g:'Кликер',t:'Тапы, ультратап и сейф',d:'Нажимай на Кнопика или удерживай кнопку, чтобы зарядить ультратап. Переводи монеты в сейф, выполняй задания и открывай предметы и мини-игры.'},
- {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.webp',wallpaper:'knopik-go-wallpaper.webp',fullArt:true,c:'#bd624e',g:'Приключение',t:'Квартира, квартал и подземелья',d:'Исследуй город и подземелья, открывай оружие и играй вдвоём онлайн. Дома можно запустить тапалку и мини-игры на компьютере Кнопика. На улице ждёт отдельный раннер.'},
- {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.webp',wallpaper:'irbis-game-wallpaper.webp',fullArt:true,c:'#efb51f',g:'Аркада на точность',t:'Пройди коридор без столкновений',d:'Проведи курсор или палец до финиша мимо стен и движущихся препятствий. В LITE уровни доступны сразу, в BASE открываются по порядку, а в HARD ошибка завершает забег.'},
- {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.webp',wallpaper:'ottisk-wallpaper.webp',fullArt:true,c:'#60636b',g:'Головоломка',t:'Побег из печатного станка',d:'Проведи живую каплю через печатный станок. Меняй её размер, управляй противовесами и роликами, освобождай других капель и доведи их до края листа.'},
- {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.webp',wallpaper:'blue-game-wallpaper.webp',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',t:'Сила-ину против такс',d:'Пройди десять арен. На первых трёх подкрадывайся с ножом, дальше используй огнестрельное оружие, укрытия и взрывные бочки.'},
- {id:'blue-one',app:true,n:'BLUE ONE',m:'ONE',art:'blue-one.webp',wallpaper:'blue-one-wallpaper.webp',fullArt:true,c:'#638bb5',g:'Программа',t:'Достижения',d:'Твои достижения во всех играх BLUE.'}
+ {id:'knopik-tap',n:'Knopik Tap',m:'KT',art:'knopik-tap.webp',wallpaper:'knopik-tap-wallpaper.webp',fullArt:true,c:'#239edc',g:'Кликер',d:'Удерживай кнопку для ультратапа. Копи монеты и открывай мини-игры.'},
+ {id:'knopik-go',n:'Knopik GO',m:'KG',art:'knopik-go.webp',wallpaper:'knopik-go-wallpaper.webp',fullArt:true,c:'#bd624e',g:'Приключение',d:'Исследуй город и подземелья в одиночку или вдвоём онлайн.'},
+ {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.webp',wallpaper:'irbis-game-wallpaper.webp',fullArt:true,c:'#efb51f',g:'Аркада на точность',d:'Доведи палец или курсор до финиша, не касаясь стен и ловушек.'},
+ {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.webp',wallpaper:'ottisk-wallpaper.webp',fullArt:true,c:'#60636b',g:'Головоломка',d:'Меняй размер капли и управляй механизмами печатного станка, чтобы выбраться наружу.'},
+ {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.webp',wallpaper:'blue-game-wallpaper.webp',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',d:'Пройди десять арен. Используй укрытия, оружие и взрывные бочки.'},
+ {id:'blue-one',app:true,n:'BLUE ONE',m:'ONE',art:'blue-one.webp',wallpaper:'blue-one-wallpaper.webp',fullArt:true,c:'#638bb5',g:'Программа',d:'Твои достижения во всех играх BLUE.'}
 ];
 const builds=window.BLUE_GAME_BUILDS??{};
 const q=s=>document.querySelector(s),root=document.documentElement;
@@ -719,19 +723,21 @@ function retryMissingCoverArt(){
 }
 stage.innerHTML=G.map((g,k)=>{
   const image=g.art?`<img class="cover-art" alt="" decoding="async">`:'';
-  return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}"><span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
+  return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}">
+    <span class="buddy" aria-hidden="true"></span>
+    <span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
 }).join('');
 dots.innerHTML=G.map(g=>`<button aria-label="${g.n}"></button>`).join('');
 const tiles=[...stage.children];
 function layout(){
-  const w=tiles[0].offsetWidth,k=.84,gap=Math.max(14,w*.09);
+  const w=tiles[0].offsetWidth,k=.78,gap=Math.max(20,w*.14);
   const step=w*k+gap,extra=w*(1-k);
   tiles.forEach((t,j)=>{
     const o=j-i,a=Math.abs(o);
     const x=o*step+Math.sign(o)*extra/2;
-    t.style.transform=`translateX(${x}px) scale(${o?k:1})`;
-    t.style.opacity=[1,.98,.92,.78][a]??.68;
-    t.style.setProperty("--brightness",[1,.92,.86][a]??.79);
+    t.style.transform=`translateX(${x}px) translateY(${a*a*2}%) rotate(${o*4}deg) scale(${o?k:1})`;
+    t.style.opacity=[1,1,.91,.72][a]??.6;
+    t.style.setProperty("--brightness",[1,.9,.82][a]??.75);
     t.style.zIndex=9-a;
     t.classList.toggle('on',!o);
     t.tabIndex=o?-1:0;
@@ -835,14 +841,12 @@ function renderProfileLibrary(){
 function show(first){
   const g=G[i];
   scheduleWallpaper(g);
-  bg.style.setProperty('--ac',g.c);
-  cap.style.setProperty('--ac',g.c);
   q('#genre').textContent=g.g;
-  q('#nm').textContent=g.n;q('#tag').textContent=g.t;renderPlaytime();
+  q('#nm').textContent=g.n;renderPlaytime();
   if(!calm&&!first){
     [...cap.children].forEach((el,index)=>{
       el.getAnimations().forEach(animation=>animation.cancel());
-      el.animate([{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],
+      el.animate([{opacity:0,transform:'translateY(14px) scale(1.09,.86)'},{opacity:1,transform:'none'}],
         {duration:420,delay:index*45,fill:'backwards',easing:'cubic-bezier(.22,.8,.24,1)'});
     });
   }
@@ -914,7 +918,9 @@ function resetPlay(){
   q('#update-progress').value=percent;
   q('#mSize').textContent=typeof build?.bytes==='number'?`${(build.bytes/1048576).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ`:'—';
   q('#mV-label').textContent=updating?'Доступная версия':'Версия';
+  q('.d-cover').style.setProperty('--loaded',percent+'%');
   play.toggleAttribute('data-installing',downloading&&!applyingUpdate);
+  play.toggleAttribute('data-ready',available);
   play.toggleAttribute('data-playing',action==='play');
   update.toggleAttribute('data-installing',applyingUpdate);
   lbl.textContent=!build?'Недоступно':!authReady?'Проверяем профиль…':!user?'Войти':!hasAccess(id)?
@@ -933,8 +939,8 @@ function hasAccess(id){return !builds[id]?.allowedUsers||builds[id].allowedUsers
 function badges(){
   tiles.forEach((tile,k)=>{
     const {id,app}=G[k];
-    tile.querySelector('.bdg').textContent=app?'Программа':!builds[id]?'Недоступно':
-      installing.has(id)?(updates.has(id)?'Обновление':'Скачивание'):updates.has(id)?'Есть обновление':installed.has(id)?'Установлено':damagedPacks.has(id)?'Нужно восстановить':partialPacks.has(id)?'Загрузка прервана':'';
+    tile.querySelector('.bdg').textContent=app?'':!builds[id]?'Недоступно':
+      installing.has(id)?(updates.has(id)?'Обновление':'Скачивание'):updates.has(id)?'Есть обновление':installed.has(id)?'✓':damagedPacks.has(id)?'Нужно восстановить':partialPacks.has(id)?'Загрузка прервана':'';
   });
 }
 function setArtwork(image,g){
@@ -1374,8 +1380,6 @@ stage.addEventListener('pointermove',e=>{
   const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
   tile.style.setProperty('--tilt-x',(0.5-y)*12+'deg');
   tile.style.setProperty('--tilt-y',(x-0.5)*12+'deg');
-  tile.style.setProperty('--light-x',x*100+'%');
-  tile.style.setProperty('--light-y',y*100+'%');
 });
 stage.addEventListener('pointerdown',e=>{
   if(!e.isPrimary||e.button!==0)return;
@@ -1523,10 +1527,10 @@ const welcomeOrigins=welcomeFields.map(node=>{const marker=document.createCommen
 const welcomeSeen=new Set();
 let welcomeOwner=null,welcomeStep=0,welcomePhase='loading';
 const welcomeSlides=[
-  {title:'Твоя библиотека',description:'Листай игры свайпом или стрелками. Нажми на обложку в центре, чтобы установить или запустить игру.',art:'library'},
-  {title:'AURA',description:'Зарабатывай ауру в играх. Нажми на цветную лягушку вверху экрана, чтобы проверить общий баланс.',art:'aura'},
-  {title:'BLUE ONE',description:'Открой BLUE ONE в конце карусели. Там можно посмотреть свои достижения и узнать, как открыть новые.',art:'one'},
-  {title:'Всё готово',description:'Выбери первую игру. Музыку, подсветку и анимации можно изменить в настройках.',art:'ready'}
+  {title:'Твоя библиотека',description:'Листай свайпом или стрелками. Нажми на обложку, чтобы открыть игру.',art:'library'},
+  {title:'AURA',description:'Зарабатывай ауру в играх. Баланс — у цветной лягушки.',art:'aura'},
+  {title:'BLUE ONE',description:'Все достижения — в конце карусели.',art:'one'},
+  {title:'Всё готово',description:'Выбери свою первую игру.',art:'ready'}
 ];
 function welcomeKey(id){return 'blue:welcome:v1:'+id}
 function hasSeenWelcome(id){try{return welcomeSeen.has(id)||localStorage.getItem(welcomeKey(id))==='1'}catch{return welcomeSeen.has(id)}}
@@ -1610,7 +1614,7 @@ function syncWelcome(){
     welcomeAuth.hidden=false;q('#welcome-actions').hidden=true;q('#welcome-steps').hidden=true;q('#welcome-skip').hidden=true;
     q('#welcome-loading').hidden=authReady;
     if(welcomeShell.dataset.art!=='login'){
-      welcomeText('Вход в BLUE','Войди в свой аккаунт, чтобы открыть библиотеку игр.');
+      welcomeText('Вход в BLUE','');
       welcomeArtwork('login');
     }
     if(firstOpen)q('#welcome-title').focus({preventScroll:true});

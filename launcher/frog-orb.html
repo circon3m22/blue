@@ -13,7 +13,7 @@ body{position:relative;height:100%;margin:0;background:radial-gradient(120% 90% 
 #orb{position:absolute;inset:0;touch-action:pan-y}
 .nogl #orb::after{content:"";position:absolute;left:50%;top:50%;width:min(46vmin,360px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb35c,#e0192f 45%,#4b0fb8 100%);box-shadow:0 0 90px #b8266d99}
 .reward-mode,.reward-mode body{background:transparent!important;padding:0;color-scheme:normal}
-.wallet-mode,.wallet-mode body{background:#0b0b10!important}
+.wallet-mode,.wallet-mode body{background:#000!important}
 .wallet-mode #orb{inset:0 0 20%}
 .wallet-mode.nogl #orb::after,.wallet-mode .nogl #orb::after{width:min(55vw,52vh,440px)}
 .nogl #orb::after{border-radius:0;background:url("aura-icon.svg") center/contain no-repeat;box-shadow:none;width:75%;aspect-ratio:1}
@@ -206,7 +206,7 @@ void main(){
 const haloOff=new THREE.Vector3((GW/2-cxT)*CW,-(GH/2-cyT)*CW,-.5);scene.add(halo);
 
 /* ---------- частицы: гравитация, орбиты, отталкивание курсором ---------- */
-const NP=iconMode?0:rewardMode?24:walletMode?100:240,P=new Float32Array(NP*3),Vl=new Float32Array(NP*3),G=3.2;
+const NP=iconMode?0:rewardMode?24:walletMode?144:240,P=new Float32Array(NP*3),Vl=new Float32Array(NP*3),G=3.2;
 const axis=new THREE.Vector3(.55,1,.45).normalize();
 const U=new THREE.Vector3().crossVectors(axis,new THREE.Vector3(0,0,1)).normalize();
 const W=new THREE.Vector3().crossVectors(axis,U);
@@ -215,20 +215,40 @@ for(let i=0;i<NP;i++){
   const r=2.2+Math.pow(Math.random(),1.4)*1.5,f=Math.random()*6.283,th=(Math.random()-.5)*r*.55;
   const pp=new THREE.Vector3().addScaledVector(U,Math.cos(f)*r).addScaledVector(W,Math.sin(f)*r).addScaledVector(axis,th);
   const tn=new THREE.Vector3().crossVectors(axis,pp).normalize().multiplyScalar(Math.sqrt(G/pp.length())*(.92+Math.random()*.16));
-  pp.toArray(P,i*3);tn.toArray(Vl,i*3);sizes[i]=1.5+Math.random()*3.5;seeds[i]=Math.random();}
+  pp.toArray(P,i*3);tn.toArray(Vl,i*3);sizes[i]=2.4+Math.pow(Math.random(),2)*6;seeds[i]=Math.random();}
 const pg=new THREE.BufferGeometry();
 pg.setAttribute('position',new THREE.BufferAttribute(P,3).setUsage(THREE.DynamicDrawUsage));
 pg.setAttribute('aSize',new THREE.BufferAttribute(sizes,1));
 pg.setAttribute('aSeed',new THREE.BufferAttribute(seeds,1));
 const pMat=new THREE.ShaderMaterial({
-  uniforms:{uTime:orbMat.uniforms.uTime,uPR:{value:PR},uCamZ:{value:6.4}},
+  uniforms:{uTime:orbMat.uniforms.uTime,uEnergy:orbMat.uniforms.uEnergy,uPR:{value:PR},uCamZ:{value:6.4}},
   transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-  vertexShader:`attribute float aSize,aSeed;uniform float uTime,uPR,uCamZ;varying float vA,vS;
-void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;
-gl_PointSize=aSize*uPR*uCamZ/-mv.z;vA=.55+.45*sin(uTime*2.+aSeed*40.);vS=aSeed;}`,
-  fragmentShader:COMMON+`uniform float uTime;varying float vA,vS;
-void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,0.,d);a*=a;
-gl_FragColor=vec4(pal(.5+.5*sin(vS*20.+uTime*.3))*1.4,a*vA);}`
+  vertexShader:`
+    attribute float aSize,aSeed;
+    uniform float uTime,uPR,uCamZ,uEnergy;
+    varying float vLight,vSeed;
+    void main(){
+      vec4 mv=modelViewMatrix*vec4(position,1.);
+      gl_Position=projectionMatrix*mv;
+      float pulse=.5+.5*sin(uTime*(1.3+aSeed)+aSeed*40.);
+      float spark=step(.84,aSeed);
+      gl_PointSize=clamp(aSize*uPR*uCamZ/max(.2,-mv.z)
+        *(1.+spark*pulse*1.6+.5*uEnergy),2.,42.);
+      vLight=.32+.54*pulse+.35*uEnergy;
+      vSeed=aSeed;
+    }`,
+  fragmentShader:COMMON+`
+    uniform float uTime;
+    varying float vLight,vSeed;
+    void main(){
+      vec2 p=abs(gl_PointCoord*2.-1.);
+      float r=length(p);
+      float core=1.-smoothstep(.06,.48,r);
+      float rays=(1.-smoothstep(.0,.05,p.x*p.y))*(1.-smoothstep(.1,1.,r));
+      float shape=mix(core,rays,step(.84,vSeed));
+      vec3 color=pal(.5+.5*sin(vSeed*20.+uTime*.3));
+      gl_FragColor=vec4(mix(color,vec3(1.),.6*core),vLight*(shape+.24*exp(-4.*r*r)));
+    }`
 });
 const points=new THREE.Points(pg,pMat);points.frustumCulled=false;scene.add(points);
 
@@ -298,7 +318,9 @@ function updateAuraBeads(dt,t){
   const spread=Math.max(0,a.spread);
   for(let i=0;i<a.count;i++){
     const o=a.orbit[i],phase=o.phase+t*o.speed;
-    const r=o.radius+spread*(.55+(.45*i/a.count));
+    // Offset the wave by orbital phase so a tap travels around the frog.
+    const ripple=.5+.5*Math.cos(phase*2.-t*2.6);
+    const r=o.radius+.075*ripple+spread*(.45+.65*ripple);
     const x=r*Math.cos(phase), y=r*Math.sin(phase)*.91;
     a.tmp.set(x*o.ca-y*o.cp*o.sa,(x*o.sa+y*o.cp*o.ca)*.72,y*o.sp)
       .applyQuaternion(a.q).add(orb.position).toArray(a.pos,i*3);
@@ -391,6 +413,11 @@ function frame(){
     const k=i*3,rx=P[k]-body.x,ry=P[k+1]-body.y,rz=P[k+2],r2=rx*rx+ry*ry+rz*rz,r=Math.sqrt(r2)+1e-4,gg=-G/(r*r2+.05);
     const nx=rx/r,ny=ry/r,nz=rz/r,vr=Vl[k]*nx+Vl[k+1]*ny+Vl[k+2]*nz;
     let ax=gg*rx-.9*vr*nx,ay=gg*ry-.9*vr*ny,az=gg*rz-.9*vr*nz;
+    // Gently recapture dust flung out of orbit by repeated taps.
+    if(r>3.7){
+      const pull=(r-3.7)*3.2;
+      ax-=nx*pull;ay-=ny*pull;az-=nz*pull;
+    }
     const ex=rx/1.7,ey=ry/1.3,ez=rz/.95,e=Math.sqrt(ex*ex+ey*ey+ez*ez);   // эллипсоид вокруг лягушки
     if(e<1){const f=(1-e)*45/(e+.2);ax+=ex/1.7*f;ay+=ey/1.3*f;az+=ez/.95*f;}
     if(act>.01){const dx=P[k]-pw.x,dy=P[k+1]-pw.y,d2=dx*dx+dy*dy;

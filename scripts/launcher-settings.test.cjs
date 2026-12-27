@@ -110,9 +110,9 @@ test('launcher CTA states and input borders meet the intended contrast; focused 
   }
   const white=[255,255,255];
   for(const selector of ['.play','.play.update-game','.play:not(:disabled):hover','.update-game:not([hidden])+.play','.update-game:not([hidden])+.play:not(:disabled):hover']){
-    assert.ok(ratio(white,rgb(value(selector,'background').slice(1)))>=4.5,selector);
+    assert.ok(ratio(rgb(value(selector,'color').slice(1)),rgb(value(selector,'background').slice(1)))>=4.5,selector);
   }
-  assert.ok(ratio(rgb(value('#welcome-auth input','border-color').slice(1)),rgb('111e35'))>=3);
+  assert.ok(ratio(rgb(value('#welcome-auth input','border-color').slice(1)),rgb('111111'))>=3);
   const [r,g,b,a]=value('.bdg','background').match(/(?:\d+\.?\d*|\.\d+)/g).map(Number);
   assert.ok(ratio(white,[r,g,b].map(c=>c*a+255*(1-a)))>=4.5);
   assert.equal(value('.tile:focus-visible','outline'),'none');
@@ -122,7 +122,7 @@ test('launcher CTA states and input borders meet the intended contrast; focused 
   assert.equal(value('.tile:focus-visible::before','opacity'),'1');
   const focusColor=rgb(value('.tile:focus-visible::before','border-color').slice(1));
   assert.ok(ratio(focusColor,rgb(frame))>=3);
-  assert.ok(ratio(focusColor,rgb('0a1226'))>=3);
+  assert.ok(ratio(focusColor,rgb('000000'))>=3);
   assert.match(css,/@media \(forced-colors:active\)\s*\{[^}]*\}\s*\.tile:focus-visible::before\s*\{border-color:Highlight\}/);
   assert.match(value('.shelf-action:focus-visible','outline'),/3px solid/);
 });
