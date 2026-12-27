@@ -85,7 +85,7 @@ function mountainAir(T,clock){
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.BufferAttribute(pos,3))
     const center={value:new T.Vector3()}
-    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock,center},vertexShader:overheadParticle+`
+    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock,center,particleSpan:{value:view.sheet}},vertexShader:overheadParticle+`
       uniform float clock;uniform vec3 center;varying float alpha;
       void main(){
         float t=clock*(.73+.315*sin(position.z));
@@ -104,7 +104,7 @@ function mountainAir(T,clock){
       flakes.visible=!!(p&&p.z<2100&&p.y>71&&p.y<179)
       if(flakes.visible){
         center.value.copy(p)
-        geo.setDrawRange(0,view.active?Math.min(5900,Math.ceil(view.area*1.53+140)):1500)
+        geo.setDrawRange(0,view.active?Math.min(5900,Math.ceil(view.sheetArea*1.53+140)):1500)
       }
     }
   }

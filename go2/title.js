@@ -1,9 +1,12 @@
 // The title screen can show, play its theme and open settings without building the island.
 const KordaTitle=(()=>{
   const by=id=>document.getElementById(id)
-  const title=by('titleScene'),game=by('gameStart'),settings=by('preferences')
-  const theme=new Audio('./audio/title.mp3')
-  theme.loop=true;theme.volume=.57
+  const title=by('titleScene'),game=by('gameStart'),opening=by('opening'),unlock=by('unlockReel')
+  // Use one media element so the gesture that starts the film also unlocks the theme on iOS.
+  const theme=new Audio()
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  let film=false,view,frame=0,last=0,stalled=0,clock=0,silent=false,revision=0
+  let page='titleActions',selected=game
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
   let mode=Number(get('go2-south-graphics')??1),start,returnToGame
@@ -16,12 +19,20 @@ const KordaTitle=(()=>{
     by('titleGraphics').textContent='Графика · '+['3D','Пиксели','Крупные пиксели','Cinematic'][mode]
   }
   function play(){
-    if(active&&!document.hidden&&enabled())theme.play().catch(sync)
+    if(active&&!film&&!document.hidden&&enabled())theme.play().catch(sync)
     else theme.pause()
     sync()
   }
   theme.onplaying=theme.onpause=sync
-  document.addEventListener('visibilitychange',play)
+  document.addEventListener('visibilitychange',()=>{
+    if(!active)return
+    if(document.hidden){theme.pause();cancelAnimationFrame(frame)}
+    else{
+      if(film){if(unlock.hidden&&!silent)playFilm()}
+      else play()
+      animate()
+    }
+  })
   by('menuSound').onclick=()=>{
     if(!theme.paused||!enabled())by('music').click()
     play()
@@ -32,7 +43,83 @@ const KordaTitle=(()=>{
     if(returnToGame)by('southGraphics').click()
     write('go2-south-graphics',mode);sync()
   }
-  let animate=()=>{}
+  // The media clock is authoritative. If the file cannot be decoded,
+  // keep the film skippable and use the visual clock alone.
+  function playFilm(){
+    const id=++revision
+    stalled=0
+    unlock.hidden=true
+    theme.play().catch(error=>{
+      if(id!==revision||!film||document.hidden)return
+      if(error.name==='NotAllowedError')unlock.hidden=false
+      else silent=true
+    })
+  }
+  function tick(now){
+    if(!active||document.hidden)return
+    const dt=last?Math.max(0,now-last):0
+    if(dt>=(film?15:32)||!last){
+      last=now
+      if(film){
+        if(!unlock.hidden)view.opening(0,true)
+        else{
+          if(!silent){
+            const time=theme.currentTime
+            stalled=time>clock?0:stalled+dt
+            clock=time
+            if(stalled>3200){silent=true;theme.pause();revision++}
+          }else clock+=dt/1000
+          if(clock>=12){finish();return}
+          view.opening(clock)
+        }
+      }else view.menu(reduce.matches?0:now/1000,now)
+    }
+    frame=requestAnimationFrame(tick)
+  }
+  function animate(){
+    cancelAnimationFrame(frame)
+    last=0
+    view??=blueReel(by('reel'))
+    view.resize(film)
+    tick(performance.now())
+  }
+  function intro(){
+    film=true;silent=!enabled();clock=stalled=0
+    title.classList.add('showReel')
+    unlock.hidden=true;opening.hidden=false
+    theme.pause();theme.loop=false;theme.volume=.79
+    theme.src='./audio/reel.mp3'
+    theme.onended=()=>{if(film)finish()}
+    if(!silent&&!document.hidden)playFilm()
+    animate()
+  }
+  function finish(){
+    if(!film)return
+    revision++;film=false
+    theme.pause();theme.onended=null
+    opening.hidden=true;title.classList.remove('showReel')
+    theme.src='./audio/title.mp3';theme.loop=true;theme.volume=.57
+    options('titleActions',false)
+    animate();play()
+  }
+  opening.onclick=e=>{
+    if(e.target.closest('#skipReel'))finish()
+    else if(!unlock.hidden)playFilm()
+  }
+  by('replay').onclick=intro
+  addEventListener('resize',()=>{if(active&&view)animate()})
+  title.addEventListener('pointermove',e=>{
+    if(!film&&!reduce.matches)view?.pointer(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)
+  })
+  function highlight(button){
+    if(!button||button.disabled||!button.closest('.titleLockup'))return
+    selected.classList.remove('selected')
+    selected=button
+    selected.classList.add('selected')
+    if(page==='titleActions')view?.select([...by(page).children].indexOf(button))
+  }
+  for(const name of ['pointerover','focusin'])title.addEventListener(name,e=>highlight(e.target.closest('button')))
+
   // BLUE pixel lettering, with the sequel lockup in sun yellow.
   const glyph={K:[17,18,20,24,20,18,17],N:[17,25,21,19,17,17,17],O:[14,17,17,17,17,17,14],P:[30,17,17,30,16,16,16],I:[31,4,4,4,4,4,31],G:[14,17,16,23,17,17,14],2:[14,17,1,6,8,16,31]}
   const pixels=(word,left,step,pitch=4)=>[...word].map((letter,i)=>glyph[letter].map((bits,y)=>
@@ -52,9 +139,12 @@ const KordaTitle=(()=>{
       if(data?.p?.length===3&&data.p.every(Number.isFinite)&&data.state?.length===keys.length)return data
     }catch{}
   }
-  function options(page='titleActions'){
+  function options(next='titleActions',focus=true){
+    page=next
     for(const id of ['preferences','titleActions','slots'])by(id).hidden=page!==id
-    by(page).querySelector('button:not(:disabled)').focus({preventScroll:true})
+    const first=by(page).querySelector('button:not(:disabled)')
+    highlight(first)
+    if(focus)first.focus({preventScroll:true})
   }
   by('titleOptions').onclick=()=>options('preferences')
   by('titleBack').onclick=by('loadBack').onclick=()=>options()
@@ -82,7 +172,11 @@ const KordaTitle=(()=>{
     by('launching').hidden=true
     document.body.classList.add('at-title')
     by('southBeachHud').inert=true
-    animate(true);play()
+    if(!resume){intro();return}
+    game.lastChild.textContent='ПРОДОЛЖИТЬ'
+    options('titleActions',false)
+    theme.src='./audio/title.mp3';theme.loop=true;theme.volume=.57
+    animate();play()
   }
   function dismiss(){
     title.hidden=true;by('southBeachHud').inert=false
@@ -91,14 +185,14 @@ const KordaTitle=(()=>{
   }
   function enter(mode){
     if(loading||!active)return
-    active=false;play();options()
+    active=false;cancelAnimationFrame(frame);play();options('titleActions',false)
     if(returnToGame){
       dismiss()
       if(mode==='fly')by('southExit').click()
       else by('southResume').click()
       return
     }
-    animate(false);loading=true;title.inert=true
+    loading=true;title.inert=true
     by('titleActions').hidden=true;by('menuSound').hidden=true
     by('launching').hidden=false
     if(mode?.p){
@@ -112,21 +206,33 @@ const KordaTitle=(()=>{
   game.onclick=()=>enter(false)
   by('titleFly').onclick=()=>enter('fly')
   title.addEventListener('pointerdown',e=>{
-    if(!e.target.closest('#menuSound,#titleMusic'))play()
+    if(!film&&!e.target.closest('#menuSound,#titleMusic,#replay'))play()
   })
   document.addEventListener('keydown',e=>{
     if(!active)return
     e.stopImmediatePropagation()
-    if(e.code==='Escape'){e.preventDefault();options()}
-    if(e.code==='Enter'&&(!title.contains(e.target)||e.target===title)){e.preventDefault();enter(false)}
-    if(e.code!=='Enter'&&e.code!=='Space')play()
+    const activate=e.code==='Space'||e.code==='Enter'
+    if(film){
+      if(activate||e.code==='Escape'){
+        e.preventDefault()
+        if(!e.repeat){
+          if(!unlock.hidden&&activate&&e.target!==by('skipReel'))playFilm()
+          else finish()
+        }
+      }
+      return
+    }
+    if(e.code==='Escape'){e.preventDefault();options();return}
+    if(e.code==='ArrowUp'||e.code==='ArrowDown'){
+      e.preventDefault()
+      const items=[...by(page).querySelectorAll('button:not(:disabled)')]
+      const i=items.indexOf(selected)+(e.code==='ArrowDown'?1:-1)
+      items[(i+items.length)%items.length].focus({preventScroll:true})
+    }
+    if(activate&&!e.target.closest('button')){e.preventDefault();if(!e.repeat)selected.click()}
+    if(!activate)play()
   },true)
-  return {mount(fn,T,player,merge){
-     let view
-     animate=on=>{
-       if(on&&!view)view=shoreScene(by('sunset'),T,player,merge)
-       view?.(on)
-     }
+  return {mount(fn){
      start=fn
      const slot=location.hash.match(/^#load-(auto|manual)$/)?.[1]
      if(slot){active=true;enter(read(slot))}

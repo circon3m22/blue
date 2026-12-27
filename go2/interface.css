@@ -4,27 +4,13 @@
  --raised:inset 0 3px #ffffff42,inset 0 -4px #071a354f,inset 0 0 0 2px #fed28755;
 }
 #titleScene [hidden],#titleScene[hidden],body.at-title #goatBoot[data-state=loading],body.at-title> :is(header,footer,#hud,#vertical,#stick,#hint,#flightPrint,#aim,#info,#tags,#southBeachHud){display:none!important}
-#titleScene{position:fixed;inset:0;z-index:90;isolation:isolate;overflow:hidden;background:#113360;color:var(--shell);font:clamp(20px,min(2.4vw,4.4vh),32px)/1 Tiny,monospace;-webkit-tap-highlight-color:transparent}
-#titleScene:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#01153950,transparent 58%),linear-gradient(0deg,#06133070,transparent 20%)}
-#titleScene svg{fill:currentColor;shape-rendering:crispEdges;display:block}
-.titleLockup{position:absolute;top:44%;left:28%;transform:translate(-50%,-50%);width:min(48vw,98dvh,820px);text-align:center;display:grid;justify-items:center;gap:clamp(14px,5.6dvh,70px)}
-#titleScene h1{width:100%;margin:0;font:inherit;filter:drop-shadow(0 5px #05173379)}
-#titleScene h1 svg{width:100%;position:relative}
-#titleActions,#preferences,#slots{display:grid;gap:clamp(6px,1.3dvh,15px);width:61%;filter:drop-shadow(0 4px #04163574)}
-#titleScene button,#southBeachHud #southMenu button,#goatBoot button{
+#southBeachHud #southMenu button,#goatBoot button{
  font:inherit;line-height:1;cursor:pointer;background:var(--lagoon);border:solid 4px var(--navy);box-shadow:var(--raised);
  color:var(--shell);border-radius:0;clip-path:var(--cutout);position:relative;padding:.4em .5em .48em;min-height:44px
 }
-#titleScene button svg{width:.92em;height:.92em;position:absolute;left:8%;top:47%;transform:translateY(-50%)}
-#titleScene button.sun,#southBeachHud #southMenu .gold,#goatBoot button{background:var(--honey);color:#18203a;box-shadow:inset 0 4px #ffef96,inset 0 -5px #d6782f,inset 0 0 0 2px #ffdd6b}
-#titleScene #gameStart{font-size:1.26em}
-#titleScene button:is(:hover,:focus-visible),#southBeachHud #southMenu button:is(:hover,:focus-visible){filter:brightness(1.2);border-color:#fff1b1;outline:none}
-#titleScene button:active,#southBeachHud #southMenu button:active{top:3px;filter:brightness(.93)}
-#titleScene #menuSound{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));width:clamp(46px,4.2vw,64px);aspect-ratio:1;padding:0}
-#titleScene #menuSound svg{width:68%;height:68%;left:16%}
-#menuSound[aria-pressed=true] .quiet,#menuSound[aria-pressed=false] .loud{display:none}
-#launching{background:#102844f5;border:4px solid var(--navy);padding:.6em 1em;clip-path:var(--cutout)}
-#launching span{animation:twinkle 1s infinite}
+#southBeachHud #southMenu .gold,#goatBoot button{background:var(--honey);color:#18203a;box-shadow:inset 0 4px #ffef96,inset 0 -5px #d6782f,inset 0 0 0 2px #ffdd6b}
+#southBeachHud #southMenu button:is(:hover,:focus-visible){filter:brightness(1.2);border-color:#fff1b1;outline:none}
+#southBeachHud #southMenu button:active{top:3px;filter:brightness(.93)}
 body #goatBoot{z-index:110;font:21px Tiny;background:var(--lagoon);border:4px solid var(--navy);border-radius:0;clip-path:var(--cutout);box-shadow:var(--raised)}
 #southBeachHud{--night:var(--navy);--board:var(--lagoon);--cream:var(--shell);--gold:var(--honey);--edge:var(--raised)}
 #southBeachHud :is(#southTouchActions,#southHeaderActions) button{box-shadow:var(--raised)}
@@ -43,32 +29,12 @@ body #goatBoot{z-index:110;font:21px Tiny;background:var(--lagoon);border:4px so
 #southBeachHud.photo #photoBack{display:block}
 #photoBack{display:none;position:absolute;top:var(--top);right:var(--right)}
 @media(max-height:560px) and (orientation:landscape){
- .titleLockup{top:49%;width:min(44vw,88dvh);gap:3dvh}
- #titleScene{font-size:clamp(16px,5dvh,23px)}
- #titleScene #gameStart{font-size:1.13em}
- #titleScene .titleLockup button{min-height:35px;padding:.34em .3em .43em;border-width:3px}
- #titleActions,#preferences,#slots{width:69%;gap:5px}
  #southBeachHud #southMenu section{width:min(560px,100%);padding:11px 15px}
  #southMenu :is(#pauseList,#pauseOptions){grid-template-columns:repeat(2,minmax(0,1fr))}
  #southMenu :is(#southResume,#pauseBack,#southSettingsHelp){grid-column:1/-1}
  #southBeachHud #southMenu button{min-height:36px;font-size:17px;padding:.33em .1em .44em}
  #southMenu h2{font-size:24px;margin:0}
 }
-@media(orientation:portrait){
- #titleScene{font-size:clamp(18px,min(6vw,3.55dvh),29px)}
- #titleScene:before{background:linear-gradient(0deg,#061732 1%,#0a285388 23%,transparent 39%),linear-gradient(#05194169,transparent 24%)}
- .titleLockup{inset:max(6dvh,env(safe-area-inset-top)) 0 max(12dvh,env(safe-area-inset-bottom));width:100%;transform:none;align-content:space-between}
- #titleScene h1{width:min(85vw,51dvh)}
- #titleActions,#preferences,#slots{width:min(76vw,370px);gap:.9dvh}
- #titleScene .titleLockup button{min-height:40px;padding:.39em .25em .48em}
- #titleScene #menuSound{right:max(9px,env(safe-area-inset-right));top:max(9px,env(safe-area-inset-top));width:41px;min-height:41px}
-}
-#sunset{position:absolute;inset:0;image-rendering:pixelated;z-index:-2}
-#titleScene #brand{width:100%;display:block}
-#titleScene small{display:block;color:#ffdc95;font-size:.68em;margin-top:.32em}
-#titleScene button:disabled{opacity:.83;cursor:default}
-#titleActions button:not(.sun) svg{color:#ffd456}
-#titleScene #preferences button,#titleScene #slots button{font-size:.87em}
 #southBeachHud #southHeaderActions button.on,#folio.atlas button,#folio .bar,#folio button:not(.on){background:#392644;color:#ffdc7f}
 #southBeachHud :is(#rescue .panel,#southKeys .panel,#swampSurfaceStatus,#pilot){background:#271c36ed;border-color:#1d132f;color:#ffedc5}
 #southBeachHud #southMenu #southSettingsHelp{font-size:15px}
@@ -77,51 +43,13 @@ body #goatBoot{z-index:110;font:21px Tiny;background:var(--lagoon);border:4px so
 #southBeachHud #southMenu #southPeace{display:block!important}
 #folio:not(.atlas){background:#2b1d38;color:#ffedc5;border-color:#22162c;outline-color:#ffc84e}
 @keyframes dots{50%{opacity:.1}}
-#launching span{animation:dots .8s alternate infinite}
-@media (orientation:portrait){
- #titleScene .titleLockup{inset:5dvh 0 11dvh}
- #titleScene h1{width:min(84vw,54dvh)}
- #titleScene #menuSound{top:max(2dvh,env(safe-area-inset-top));width:37px;min-height:37px}
- #titleActions,#preferences,#slots{width:min(72vw,348px);gap:.65dvh}
- #titleScene .titleLockup button{min-height:5.7dvh;padding:.27em 0 .36em}
-}
-@media (max-aspect-ratio:3/2) and (orientation:landscape){
- #titleScene .titleLockup{left:26%;width:48vw}
-}
-/* Identical silhouettes, fixed icon column, labels centred in the remaining space. */
-#titleScene .titleLockup{--step:clamp(3px,.56dvh,5px);--row:clamp(42px,8.5dvh,72px)}
-#titleScene :is(#titleActions,#slots,#preferences){width:min(64%,374px);gap:clamp(7px,1.6dvh,14px);filter:none}
-#titleScene .titleLockup button,#southBeachHud #southMenu button{
+#southBeachHud #southMenu button{
  background:#342240;border:3px solid #21162f;clip-path:none;box-shadow:inset 0 2px #68415c,inset 0 -3px #24172d,0 3px #21162f;
  border-radius:3px;letter-spacing:.015em;text-shadow:0 2px #21162f;
 }
-#titleScene .titleLockup button{
- width:100%;height:var(--row);min-height:0;padding:.178em 0 0;
- font-size:clamp(18px,min(2.52vw,4.2dvh),31px);display:flex;align-items:center;justify-content:center;
-}
-#titleScene #titleActions button{padding-left:6%}
-#titleScene #titleActions svg{width:1em;height:1em;left:8%;top:50%;transform:translateY(-50%)}
-#titleScene .titleLockup .sun,#southBeachHud #southMenu .gold{
+#southBeachHud #southMenu .gold{
  background:#ffd237;color:#281936;box-shadow:inset 0 3px #fff3a7,inset 0 -4px #d58026,0 3px #21162f;text-shadow:none;
 }
-#titleScene #titleActions :is(:hover,:focus-visible),#titleScene .titleLockup button:focus-visible{
- color:#281936;background:#ffdd5f;text-shadow:none;box-shadow:inset 0 3px #ffefa6,inset 0 -4px #dd9623,0 3px #21162f;filter:none;
-}
-#titleScene #titleActions :is(:hover,:focus-visible) svg{color:#281936}
-#titleScene #slots button{flex-direction:column;height:auto;min-height:var(--row);padding:.33em}
-#titleScene #preferences button{font-size:clamp(16px,min(2.1vw,3.75dvh),25px)}
-#titleScene .titleLockup button:active{top:3px;box-shadow:inset 0 2px #38123855}
-@media (orientation:portrait){
- #titleScene .titleLockup{--row:clamp(39px,6dvh,64px);inset:5dvh 0 max(6.7dvh,env(safe-area-inset-bottom))}
- #titleScene .titleLockup button,#titleScene #preferences button{font-size:clamp(18px,5.75vw,29px)}
- #titleScene :is(#titleActions,#slots,#preferences){width:min(74%,375px);gap:clamp(7px,1.17dvh,12px)}
-}
-@media (orientation:landscape) and (max-height:520px){
- #titleScene .titleLockup{--row:clamp(32px,10.5dvh,48px)}
- #titleScene :is(#titleActions,#slots,#preferences){width:max(69%,218px);gap:clamp(5px,1.86dvh,9px)}
- #titleScene .titleLockup button{font-size:clamp(16px,5.3dvh,24px)}
-}
-
 /* Clean view while recording. A paused game and dialogs always stay usable. */
 body.filmFrame:not(.at-title)>:is(header,footer,#stick,#vertical,#hud,#hint,#flightPrint,#aim,#tags,#info,#catchNote),
 body.filmFrame #southBeachHud:has(#southMenu[hidden]){visibility:hidden!important}
@@ -132,4 +60,93 @@ body:not([data-beach-graphics="3"]) #filmHelp{display:none}
  #flightPrint{width:min(360px,calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right))))}
  #flightPrint button{font-size:clamp(12px,4vw,16px);min-width:0;flex:1 1 auto;justify-content:center;padding-inline:4px}
  #flightPrint button::before{display:none}
+}
+
+/* Title and opening film. Everything here is local to the menu. */
+#titleScene{
+ --paper:#fff1cf;--key:#ffcf38;--row:clamp(34px,min(5.2vw,8.4dvh),80px);
+ position:fixed;inset:0;isolation:isolate;z-index:90;overflow:hidden;
+ background:#100e26;color:var(--paper);font:clamp(18px,min(2.6vw,4.4dvh),39px)/1 Tiny,monospace;
+ -webkit-tap-highlight-color:transparent;
+}
+#titleScene svg{fill:currentColor;shape-rendering:crispEdges;display:block}
+#titleScene button{
+ position:relative;display:flex;align-items:center;gap:.9em;padding:0;
+ background:none;color:inherit;font:inherit;line-height:1;text-align:left;border:0;border-radius:0;box-shadow:none;
+}
+#titleScene button:focus-visible{outline:2px solid #fff4bb;outline-offset:4px}
+#reel{position:absolute;inset:0;image-rendering:pixelated;width:100%;height:100%;pointer-events:none}
+#titleScene.showReel #reel{width:min(100vw,177.778dvh);height:min(56.25vw,100dvh);margin:auto}
+#titleScene.showReel :is(.titleLockup,#menuSound,#replay){display:none}
+#titleScene #opening{position:absolute;inset:0;cursor:pointer}
+#titleScene #unlockReel{
+ position:absolute;white-space:nowrap;top:69%;left:50%;transform:translateX(-50%);
+ padding:.54em .92em .6em;background:var(--key);color:#171129;
+ font-size:clamp(16px,min(4.6dvh,3.8vw),32px);clip-path:var(--cutout)
+}
+#titleScene #skipReel{
+ position:absolute;bottom:max(4dvh,env(safe-area-inset-bottom));right:max(4vw,env(safe-area-inset-right));
+ padding:.55em .75em;background:#100e2699;gap:.42em;
+ font-size:clamp(15px,min(2.65dvh,4.7vw),24px);color:#fff3dd
+}
+#skipReel span{color:var(--key)}
+#titleScene :is(#replay,#menuSound){
+ position:absolute;top:max(5.5dvh,env(safe-area-inset-top));right:max(4.7vw,env(safe-area-inset-right));
+ justify-content:center;width:clamp(38px,6dvh,58px);aspect-ratio:1
+}
+#titleScene #replay{margin-right:clamp(42px,7dvh,72px)}
+#titleScene :is(#replay,#menuSound) svg{width:53%}
+#titleScene :is(#replay,#menuSound,#skipReel):hover{color:var(--key)}
+#menuSound[aria-pressed=true] .quiet,#menuSound[aria-pressed=false] .loud{display:none}
+#titleScene .titleLockup{
+ position:absolute;top:52%;left:max(10.2vw,env(safe-area-inset-left));width:min(39.5vw,81dvh);
+ transform:translateY(-50%);display:grid;gap:clamp(12px,4.6dvh,54px);
+}
+#titleScene h1{width:100%;margin:0;font:inherit}
+#titleScene #brand{width:100%;height:auto}
+#titleScene :is(#titleActions,#preferences,#slots){
+ width:max(77%,min(100%,262px));display:grid;gap:clamp(3px,.97dvh,12px);align-content:start
+}
+#titleScene .titleLockup button{
+ height:var(--row);width:100%;padding:.08em 1em 0;letter-spacing:.025em;
+ isolation:isolate;transition:transform .14s ease,color .14s ease;
+}
+#titleScene .titleLockup button svg{width:.9em;flex:none;color:#b29cda}
+#titleScene .titleLockup button.selected{
+ color:#1e1634;transform:translateX(.32em)
+}
+#titleScene .titleLockup button.selected:before{
+ content:"";position:absolute;inset:0;z-index:-1;background:var(--key);
+ clip-path:polygon(0 0,97% 0,97% 15%,100% 15%,100% 85%,97% 85%,97% 100%,0 100%)
+}
+#titleScene .titleLockup button.selected:after{
+ content:"";position:absolute;right:9%;top:calc(50% - .21em);
+ width:.39em;height:.39em;transform:rotate(45deg);border:solid currentColor;border-width:.12em .12em 0 0
+}
+#titleScene .titleLockup .selected svg{color:currentColor}
+#titleScene .titleLockup button:active{transform:translateX(.55em)}
+#titleScene :is(#preferences,#slots){width:95%;font-size:.84em}
+#titleScene #slots button{flex-direction:column;justify-content:center;align-items:flex-start;height:calc(var(--row)*1.25);gap:.22em}
+#titleScene small{font-size:.73em;letter-spacing:0}
+#titleScene button:disabled{opacity:.52}
+#launching{color:var(--key)}
+#launching span{animation:dots .8s alternate infinite}
+#titleScene:not(.showReel) .titleLockup{animation:menuIn .32s ease-out}
+@keyframes menuIn{from{opacity:0;translate:-1.6em 0}}
+@media (orientation:portrait){
+ #titleScene{--row:clamp(35px,min(6.6dvh,13.4vw),68px);font-size:clamp(19px,min(6.4vw,3.82dvh),32px)}
+ #titleScene .titleLockup{
+   top:auto;left:50%;bottom:max(4.9dvh,env(safe-area-inset-bottom));transform:translateX(-50%);
+   width:min(80vw,43dvh);justify-items:center;gap:1.55dvh
+ }
+ #titleScene :is(#titleActions,#preferences,#slots){width:100%;min-width:225px}
+ #titleScene :is(#replay,#menuSound){top:max(1dvh,env(safe-area-inset-top))}
+ #titleScene:has(#preferences:not([hidden])) h1{display:none}
+}
+@media (orientation:landscape) and (max-height:430px){
+ #titleScene{--row:clamp(29px,9.55dvh,42px);font-size:clamp(16px,5.3dvh,23px)}
+ #titleScene .titleLockup{gap:2.5dvh}
+}
+@media (prefers-reduced-motion: reduce){
+ #titleScene .titleLockup,#titleScene .titleLockup button{animation:none!important;transition:none}
 }
