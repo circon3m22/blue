@@ -5030,20 +5030,6 @@ function z2(x,z,height){
       [64, -69, 8, 8, 2, -0.19, 3, 0],
       [58, -82, 9, 6, 1, 0.13, 4, 1],
     ],
-    K2 = [
-      [4.6, [-65, -9.6], [59, -9.6]],
-      [4.3, [0, -4], [0, -84]],
-      [3.45, [-63, -30], [56, -30]],
-      [3.35, [-63, -55], [57, -55]],
-      [3, [-63, -80], [54, -80]],
-      [2.4, [-63, -9.6], [-63, -80]],
-      [2.55, [56, -9.6], [56, -55]],
-      [2.6, [-21, -9.6], [-21, -55], [-17, -64], [-17, -80]],
-      [2.3, [13, -9.6], [13, -30], [10, -40], [10, -55]],
-      [2.4, [40, -55], [40, -80]],
-      [2.6, [56, -55], [64, -59]],
-      [3.25, [-65, -9.6], [-81, -29], [-81, -83], [-68, -104], [-37, -111]],
-    ],
     J2 = (i, t) => (e0(i) < 2.3 && t >= -7 && t <= 37) || (e0(i) < 11 && t > 32 && t < 37),
     Tg = (i) => 1.48 + Q2(0, -i) * 0.155;
   function j2() {
@@ -5053,73 +5039,70 @@ function z2(x,z,height){
     let t = i.getContext("2d");
     (t.scale(8, 8), t.translate(128, 144), (t.lineJoin = t.lineCap = "round"));
     const e=Harbour.roads;
-    for (let [size, paint] of [
-      [0.66, "#86644b"],
-      [0.47, "#e1c49b"],
-      [0, "#c7af91"],
-    ]) {
-      t.strokeStyle = paint;
-      for (let [width, first, ...nodes] of e) {
-        t.lineWidth = width + size;
-        t.beginPath();
-        t.moveTo(...first);
-        for (const a of nodes) t.lineTo(...a);
-        t.stroke();
+    // Limestone streets, brick gutters and quieter cobbled door approaches.
+    // Paint each kerb pass across the whole network before filling the field
+    // so the kerbs stop at intersections. The stairs replace the entire bed.
+    const wear=ed(70426);
+    for(const [extra,color] of [[.62,"#94775b"],[.49,"#dfcdb1"],[.23,"#b58e6b"],[.008,"#ae9b84"]]){
+      for(const [w,first,...path] of e){
+        t.beginPath();t.moveTo(...first);
+        for(const pt of path)t.lineTo(...pt);
+        t.lineWidth=w+extra;t.strokeStyle=color;t.stroke();
       }
     }
-    for (let [x, z, w, h] of [
-      [-9, -53.5, 17, 10],
-      [-8, -84, 16, 6],
-      [-5, -12, 10, 6],
-    ]) {
-      t.fillStyle = "#dbc4a5";
-      t.fillRect(x, z, w, h);
-      t.lineWidth = 0.21;
-      t.strokeStyle = "#a46949";
-      t.strokeRect(x + 0.41, z + 0.4, w - 0.82, h - 0.8);
-    }
-    for (let radius of [3.2, 3.57, 3.84]) {
-      t.beginPath();
-      t.arc(-3, -48, radius, 0, 6.284);
-      t.lineWidth = 0.16;
-      t.strokeStyle = "#468989";
-      t.stroke();
-    }
-    // Staggered limestone flags, worn edges and thin mortar seams.
-    const wear=ed(2754);
-    t.save();t.globalCompositeOperation="source-atop";
-    for(const [width,...path] of e)for(let k=1;k<path.length;k++){
-      const [x,z]=path[k-1],dx=path[k][0]-x,dz=path[k][1]-z;
+    const flags=["#d9c6a9","#d1bea2","#cfb99c","#dac3a1","#d2bda5","#dfcaad"];
+    for(const [w,...points] of e)for(let k=1;k<points.length;k++){
+      const [x,z]=points[k-1],dx=points[k][0]-x,dz=points[k][1]-z,len=Math.hypot(dx,dz);
       t.save();t.translate(x,z);t.rotate(Math.atan2(dz,dx));
-      for(let a=0;a<Math.hypot(dx,dz);){
-        const row=.37+.21*wear();
-        for(let b=-width/2;b<width/2-.02;){
-          const span=Math.min(width/2-b,.48+wear()*.74);
-          t.fillStyle=wear()<.56?"rgba(247,227,194,.36)":"rgba(139,115,89,.17)";
-          t.fillRect(a,b,row-.036,span-.04);
-          t.fillStyle="rgba(79,58,43,.23)";t.fillRect(a,b,.055,span);t.fillRect(a,b,row,.05);
-          b+=span;
+      const rows=Math.round(w/(w<2?.34:.442)),depth=w/rows;
+      for(let j=0;j<rows;j++){
+        const y=-w*.5+j*depth;
+        for(let l=0;l<len;){
+          let span=Math.min(len-l,(l===0&&j%2?.56:1)*(w<2?.47:.74)*(.78+wear()*.48));
+          t.fillStyle=flags[Math.floor(wear()*flags.length)];
+          t.fillRect(l,y,Math.max(0,span-.036),depth-.051);
+          if(wear()<.16){
+            t.fillStyle="#c5ab8e";t.fillRect(l+.042,y+.05,.084,.085);
+          }
+          l+=span;
         }
-        a+=row;
       }
       t.restore();
     }
-    t.restore();
-    // Hand-laid compass roses in the two stone squares.
-    for(const [x,z,r,arms] of [[-3,-48,3.54,16],[0,-81,2.61,8],[0,-9,1.74,8]]){
+    for(const [x,z,w,h] of Harbour.squares){
+      t.save();t.translate(x,z);t.beginPath();
+      t.roundRect(-w/2,-h/2,w,h,.86);t.clip();
+      t.fillStyle="#ba9c7d";t.fillRect(-w/2,-h/2,w,h);
+      t.save(); t.rotate(Math.PI/4);
+      for(let i=-21;i<=21;i++)for(let j=-21;j<=21;j++){
+        t.fillStyle=flags[Math.floor(wear()*flags.length)];t.fillRect(.53*i,.53*j,.49,.49);
+        if((i+j)%3===0){t.fillStyle="#aa6948";t.fillRect(.53*i-.09,.53*j-.09,.15,.15)}
+      }
+      t.restore();
+      for(const inset of [.23,.47]){
+        t.lineWidth=.117;t.strokeStyle=inset<.3?"#8e5c41":"#f4dbb8";
+        t.beginPath();t.roundRect(-w/2+inset,-h/2+inset,w-2*inset,h-2*inset,.59);t.stroke();
+      }
+      t.restore();
+    }
+    // A fan of seven ochre ribs in the paving marks the way to the council.
+    for(const [x,z,r] of [[0,-80.2,1.71],[0,-9,1.36],[-3,-48,3.54]]){
       t.save();t.translate(x,z);
-      for(const [dr,ink,width] of [[.13,"#844736",.15],[0,"#1d7071",.18],[-.18,"#fff1c7",.15]]){
-        t.beginPath();t.arc(0,0,r+dr,0,2*Math.PI);t.strokeStyle=ink;t.lineWidth=width;t.stroke();
+      for(const [d,ink] of [[.2,"#986244"],[.07,"#f1deb8"],[-.09,"#347377"]]){
+        t.beginPath();t.arc(0,0,r+d,0,Math.PI*2);t.fillStyle=ink;t.fill();
       }
-      for(let j=0;j<arms;j++){
-        for(let side of [-1,1]){
-          t.fillStyle=side>0?(j%2?"#ec9c5b":"#267c85"):(j%2?"#b76c43":"#165869");
-          t.beginPath();t.moveTo(0,j%2?-r*.66:-r*.89);t.lineTo(side*r*.117,-r*.13);t.lineTo(0,0);t.fill();
-        }
-        t.rotate(2*Math.PI/arms);
+      t.scale(r,r);t.translate(0,.52);
+      for(let i=-3;i<=3;i++){
+        t.save();t.rotate(.287*i);t.beginPath();t.moveTo(0,0);
+        const length=1.19-.034*i*i;
+        t.lineTo(-.125,-length);t.quadraticCurveTo(0,-length-.179,.125,-length);
+        t.fillStyle=i%2?"#f6deb3":"#efbe74";t.fill();t.restore();
       }
       t.restore();
     }
+    // End the road texture at the masonry joints, including the side curbs.
+    for(const {x,width,lower,upper} of Harbour.flights)
+      t.clearRect(x-width/2-.06,-upper,width+.12,upper-lower);
     if (Rd.renderer.software) Rd.renderer.quay = t.getImageData(0, 0, i.width, i.height).data;
     let n = new Qr(i);
     return ((n.colorSpace = nn), (n.anisotropy = 4), n);
@@ -10182,11 +10165,13 @@ landPos=position;coastNormal=normal;`,
     }
     return {draw,reduced}
   }
+  const firstRuin=zf.length+2;
   const Journey=(()=>{
     const $=id=>document.getElementById(id),panel=$("folio"),store="go2.journal.1";
     let data={};try{data=JSON.parse(localStorage.getItem(store))||{}}catch{}
     const worn=new Set(Array.isArray(data.wear)?data.wear:[]),loot=data.loot||{},seen=new Set(Array.isArray(data.tiles)?data.tiles:[]);
-    const stamps=new Set(Array.isArray(data.stamps)?data.stamps.filter(n=>Number.isInteger(n)&&n>=0&&n<26):[]);
+    const stamps=new Set(Array.isArray(data.stamps)?data.stamps.filter(n=>
+      Number.isInteger(n)&&n>=0&&(n<firstRuin||n===firstRuin+s0.length)):[]);
     let destination=Array.isArray(data.flag)&&data.flag.length===2&&data.flag.every(Number.isFinite)?data.flag:null;
     let lastRoom=null,heading=0,previousRange=-1;
     const guide=$("pilot"),needle=guide.firstElementChild,readout=guide.lastElementChild;
@@ -10201,7 +10186,7 @@ landPos=position;coastNormal=normal;`,
         if(room){
           const first=!stamps.has(room.i);
           if(first){stamps.add(room.i);save()}
-          toast(room.name+(first?"  ·  "+stamps.size+"/26":""));
+          toast(room.name+(first?"  ·  "+stamps.size+"/"+Harbour.openHomes.length:""));
         }
         lastRoom=room;
       }
@@ -10293,7 +10278,7 @@ landPos=position;coastNormal=normal;`,
         body.innerHTML='<canvas id="look" aria-label="Примерка"></canvas><div class="slots">'+names.map((_,i)=>cell(i,true)).join('')+'</div><div class="label">Рюкзак</div><div class="slots" id="pocket">'+names.map((_,i)=>worn.has(i)?'':cell(i,false)).join('')+Object.entries(loot).filter(([k])=>['Дублон','Перо','Янтарь'].includes(k)).map(([k,n])=>'<div class="cell">'+icon(k==="Перо"?11:k==="Янтарь"?12:10)+k+' × '+Number(n)+'</div>').join("")+'</div><div class="help">Перетащи вещь в нужную ячейку или нажми на неё. Нажми ещё раз, чтобы снять.</div>';
         fitting($("look"));
         const album=document.createElement("details");
-        album.innerHTML='<summary>Ракушки · дома '+stamps.size+'/26</summary><div class="marks">'+Harbour.homes.map(h=>'<span class="'+(stamps.has(h.i)?'found':'')+'">'+(stamps.has(h.i)?'★ '+h.name:'◇ '+(h.i+1))+'</span>').join('')+'</div>';
+        album.innerHTML='<summary>Ракушки · дома '+stamps.size+'/'+Harbour.openHomes.length+'</summary><div class="marks">'+Harbour.openHomes.map(h=>'<span class="'+(stamps.has(h.i)?'found':'')+'">'+(stamps.has(h.i)?'★ '+h.name:'◇ '+(h.i+1))+'</span>').join('')+'</div>';
         body.append(album);
         for(const b of body.querySelectorAll("[data-item]")){
           const i=+b.dataset.item;
@@ -10413,7 +10398,7 @@ landPos=position;coastNormal=normal;`,
         ctx.textAlign="center";ctx.font="18px Tiny";ctx.lineWidth=4;ctx.strokeStyle="#183151";ctx.fillStyle="#fff6c8";
         const pinX=sx(rx(where.x)),pinY=sy(ry(where.z));
         const boxes=[[pinX,pinY,11,12],[w-39,117,30,39]];
-        if(street)for(const house of Harbour.homes){
+        if(street)for(const house of Harbour.openHomes){
           const [a,b]=Fl(house.x,house.z)
           if(!openAt(a,b))continue
           const x=sx(rx(a)),y=sy(ry(b))
@@ -10789,17 +10774,41 @@ landPos=position;coastNormal=normal;`,
     const names=["Пекарня","Дом часовщика","Гончарная","Лавка специй","Дом капитана","Сыроварня","Таверна","Архив","Винный погреб","Дом портного","Картограф","Гостиница","Цветочная","Аптека","Читальня","Фруктовая","Ювелир","Художник","Кофейня","Пасека","Оружейная","Морской музей","Старая кухня","Келья","Мастерская лодочника","Ратуша"];
     const homes=[...zf,n0,i0,...s0,[0,-94,12,16,2,0,0,0]].map(([x,z,w,d,k,a],i)=>{
       const number=i<zf.length?i:i<zf.length+5?i+22-zf.length:1,door=(number%3-1)*.31*w;
-      return {x,z,r:w/2,l:d/2,a,door,i,name:names[i],multi:k===2,c:cos(a),s:sin(a),bits:[],solids:[],level:0};
+      return {x,z,r:w/2,l:d/2,a,door,i,ruin:i>=firstRuin&&i<firstRuin+s0.length,name:names[i],multi:k===2,c:cos(a),s:sin(a),bits:[],solids:[],level:0};
     });
     function local(h,x,z){return [(x-h.x)*h.c-(z-h.z)*h.s,(x-h.x)*h.s+(z-h.z)*h.c]}
     function town(h,x,z){return [h.x+x*h.c+z*h.s,h.z-x*h.s+z*h.c]}
-    const roads=K2.slice();
+    // The promenade, potters' lane, market and municipal terrace. Coordinates
+    // below are eastings / northings in metres from the foot of the pier.
+    const roads=[],squares=[[-.42,-48.65,16.98,10.05],[0,-80.23,16.22,5.63],[0,-9.41,10,6]];
+    function lane(width,...knots){roads.push([width,...knots.map(([x,n])=>[x,-n])])}
+    const streets=[
+      [[-66,10],[-52,9.7],[-34,10.1],[-22.4,9.7],[0,9.25],[14,9.6],[27,9.3],[40,9.6],[55,10.2]],
+      [[-77,31],[-63,30],[-49,29.3],[-33,30.4],[-22.4,30],[0,29.5],[14,30],[31,29.4],[45,29.9],[56,30]],
+      [[-77,55],[-63,55],[-48,54.4],[-34,55.3],[-18,55],[0,55],[18,54.8],[29,55.4],[40,55],[56,54.5],[64,59]],
+      [[-77,79],[-58,80.3],[-44,79.8],[-29,79.5],[-17,80],[0,80],[17,79.8],[30,80.3],[40,80],[50,80]]
+    ];
+    streets.forEach((s,i)=>lane([3.56,2.77,3.06,2.68][i],...s));
+    // Short, surveyed links to actual door thresholds. Do not pave the
+    // derelict quarter. Its former access lane ends at the kitchen garden.
     for(const h of homes){
-      const [x,z]=town(h,h.door,h.l),link=[-80,-55,-30,-9.6].find(a=>a>=z);
-      if(link!==undefined)roads.push([h.i===25?4.7:1.75,[x,z-.32],[x,link]]);
+      if(h.ruin||h.i===25)continue;
+      const [x,z]=town(h,h.door,h.l);
+      const points=streets[-z<25?0:-z<50?1:-z<75?2:3];
+      const i=points.findIndex(p=>p[0]>=x);
+      const [u,a]=points[i-1],[v,b]=points[i];
+      lane(1.47,[x,-z+.16],[x,a+(b-a)*(x-u)/(v-u)]);
     }
+    lane(4.05,[0,4],[0,9.25],[0,29.5],[0,48],[0,55],[0,80],[0,86]);
+    lane(2.34,[-66,10],[-65.1,21],[-63,30],[-63,55]);
+    lane(2.48,[-22.4,9.7],[-22.4,30],[-19.45,36],[-19.45,52],[-17,55],[-17,80]);
+    lane(2.18,[14,9.6],[14,30],[10.4,36],[10.4,51],[8,55]);
+    lane(2.69,[55,10.2],[56,22],[56,30],[56,54.5]);
+    lane(2.64,[40,55],[40,80]);
+    lane(2.91,[-66,10],[-72,17],[-77,31],[-77,79],[-73,91],[-66,99],[-53,106],[-37,111]);
     function paved(x,z,pad=0){
-      if(abs(x)<9+pad&&(abs(z+48.5)<5.4+pad||abs(z+81)<3.4+pad))return true;
+      for(const f of flights)if(-z>=f.lower-pad&&-z<=f.upper+pad&&abs(x-f.x)<f.width/2+.38+pad)return true;
+      for(const [cx,cz,w,d] of squares)if(abs(x-cx)<w/2+pad&&abs(z-cz)<d/2+pad)return true;
       for(const [w,...points] of roads)for(let i=1;i<points.length;i++){
         const [u,v]=points[i-1],[a,b]=points[i],dx=a-u,dz=b-v,t=max(0,min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)));
         if((x-u-t*dx)**2+(z-v-t*dz)**2<(w*.5+.32+pad)**2)return true;
@@ -10812,54 +10821,151 @@ landPos=position;coastNormal=normal;`,
         const [u,v]=local(h,x,z);if(abs(u)<h.r+pad&&abs(v)<h.l+pad)return h;
       }
     }
-    function level(){
-      for(const h of homes){
-        const [x,z]=Fl(h.x,h.z);h.base=Mn(x,z);
-        const ix=Math.round((x-xOrigin)/Ue),iz=Math.round((z-zOrigin)/Ue);
-        for(let i=ix-11;i<=ix+11;i++)for(let j=iz-11;j<=iz+11;j++){
-          const [a,b]=local(h,...Nf(xOrigin+i*Ue,zOrigin+j*Ue));
-          const edge=max(abs(a)-h.r,abs(b)-h.l),idx=i+Se*j;
-          if(edge<3.7)cn[idx]+=(h.base-cn[idx])*je((3.7-edge)/2.34);
+    // Northing is positive uphill in the street plan. Each pair of junctions
+    // has a surveyed grade. Both the paving cut and the walk surface come
+    // from these sections, independent of the order the village is rendered.
+    const flights=[];
+    function stairs(x,width,start,y0,y1,runs,going,rest,porch=false){
+      const rise=(y1-y0)/runs.reduce((sum,n)=>sum+n,0),sections=[],slabs=[];
+      let n=start,y=y0;
+      function section(count,length){
+        const end=n+length,high=y+count*rise;
+        sections.push({n,end,y,high,count});
+        const pieces=count||1;
+        for(let i=0;i<pieces;i++){
+          const a=n+length*i/pieces,b=n+length*(i+1)/pieces;
+          slabs.push({a,b,y:y+(count?i+1:0)*rise,step:!!count});
+        }
+        n=end;y=high;
+      }
+      runs.forEach((count,i)=>{if(i)section(0,rest);section(count,count*going)});
+      const lower=start-1.8,upper=porch?86:n+1.04;
+      slabs.unshift({a:lower,b:start,y:y0,step:false});
+      slabs.push({a:n,b:upper,y:y1,step:false});
+      flights.push({porch,x,width,lower,upper,rise,sections,slabs});
+    }
+    // Fit the end stones to both verges. Movement uses the same triangle
+    // diagonal as the stone mesh, so an oblique approach is also seamless.
+    function apron(f,tile,x,n){
+      const samples=tile.edge;
+      const t=max(0,min(samples.length-1,((x-f.x)/f.width+.5)*(samples.length-1)));
+      const j=min(samples.length-2,Math.floor(t)),u=t-j;
+      const v=max(0,min(1,(n-tile.a)/(tile.b-tile.a)));
+      const d=tile===f.slabs[0]?1-v:v;
+      return tile.y+(samples[j]-tile.y)*max(0,d-u)+(samples[j+1]-tile.y)*min(d,u);
+    }
+    // The fountain, the market and the four transverse lanes stay level.
+    stairs(0,4.68,15.2,2.92,4.98,[6,6],.434,1.92);
+    stairs(-22.4,2.86,20.25,2.68,4.94,[6,6],.393,1.15);
+    stairs(14,2.59,21.65,2.97,4.96,[11],.39,0);
+    stairs(0,4.86,34.65,5.16,8.22,[9,9],.35,1.52);
+    for(const [x,w] of [[-63,2.88],[-19.45,2.92],[10.4,2.72],[56,3.02]]){
+      stairs(x,w,40.5,6.12,9.40,[9,10],.375,2.6);
+    }
+    for(const [x,w] of [[-77,3.45],[-17,3.06],[0,5.18],[40,3.02]]){
+      stairs(x,w,59.15,9.40,16.70,[10,10,10,10],.335,1.4);
+    }
+    stairs(0,5.36,83.84,16.70,17.78,[6],.32,0,true);
+    function paving(x,z){
+      const n=-z;
+      for(const f of flights){
+        if(n<f.lower||n>f.upper||abs(x-f.x)>f.width/2)continue;
+        // A shared edge belongs to the uphill stone.
+        let lo=0,hi=f.slabs.length-1;
+        while(lo<hi){
+          const mid=(lo+hi)>>1;
+          if(n<f.slabs[mid].b)hi=mid;else lo=mid+1;
+        }
+        const tile=f.slabs[lo];
+        return tile.edge?apron(f,tile,x,n):tile.y;
+      }
+      return null;
+    }
+    const contour=[[6,2.21],[11,2.37],[26.8,4.98],[32.5,5.04],[40.5,6.12],
+      [51,9.4],[59,9.4],[77,16.7],[83.4,16.7],[86,17.78],[102,17.78],[109,20.2]];
+    function grade(x,n){
+      for(let j=1;j<contour.length;j++){
+        const [hi,b]=contour[j],[lo,a]=contour[j-1];
+        if(n<=hi){
+          const terrace=je((12-abs(x))/5)*je((n-33)/9)*je((53-n)/2);
+          const middle=5.16+3.06*je((n-34.65)/7.82)+1.18*je((n-42.5)/11);
+          return (a+(b-a)*max(0,(n-lo)/(hi-lo)))*(1-terrace)+terrace*middle;
         }
       }
-      const hall=homes[25],terrace=hall.base-1.23;
-      const [x,z]=Fl(0,-80),ix=Math.round((x-xOrigin)/Ue),iz=Math.round((z-zOrigin)/Ue);
-      for(let j=iz-16;j<=iz+16;j++)for(let i=ix-16;i<=ix+16;i++){
-        const [u,v]=Nf(xOrigin+i*Ue,zOrigin+j*Ue);
-        const weight=je((12-abs(u))/4)*je((-v-71)/7)*je((v+86)/2.5);
-        const index=i+j*Se;
-        cn[index]+=(terrace-cn[index])*weight;
+      return 20.2;
+    }
+    function level(){
+      // Set front door datums first so the side lanes meet their thresholds.
+      for(const h of homes){
+        const [x,z]=town(h,h.door,h.l);
+        const upperLane=h.i===13||h.i===14||h.i===15||h.i===17||h.i===23;
+        h.base=h.i===25?17.78:h.i===19?17.22:h.i===14?9.27:upperLane?9.4+(-z-57)*.122:grade(x,-z);
+      }
+      const [x,z]=Fl(0,-54),ix=Math.round((x-xOrigin)/Ue),iz=Math.round((z-zOrigin)/Ue);
+      for(let i=ix-90;i<=ix+90;i++)for(let j=iz-90;j<=iz+90;j++){
+        const [u,v]=Nf(xOrigin+i*Ue,zOrigin+j*Ue),n=-v,idx=i+j*Se;
+        const weight=je((95-abs(u))/11)*je((n-5)/4)*je((117-n)/14);
+        if(!weight)continue;
+        let y=grade(u,n),plotCeiling=Infinity;
+        // Keep a little natural relief in orchards and between plots.
+        if(!paved(u,v,1.1))y+=.19*sin(u*.51)*sin(n*.47);
+        for(const h of homes){
+          if(abs(h.x-u)>12||abs(h.z-v)>13)continue;
+          const [a,b]=local(h,u,v),edge=max(abs(a)-h.r,abs(b)-h.l);
+          // A mesh vertex can support both a bank and a neighbouring
+          // interior. Keep the whole triangle below the lowest floor.
+          if(edge<1.6)plotCeiling=min(plotCeiling,h.base+.024);
+          if(edge<3.7)y+=(h.base-y)*je((3.7-edge)/2.3);
+        }
+        // Blend the side streets back to their centreline grades where a
+        // house foundation would otherwise spill across a narrow lane.
+        if(n<36){
+          const west=max(0,min(1,(n-23)/7)),east=max(0,min(1,(n-24)/6));
+          const distance=min(abs(u+64.3-1.3*west),abs(u+22.4-1.4*east),
+            abs(u-14+west),abs(u-56),abs(u));
+          y+=(grade(u,n)-y)*je((3-distance)/1.52)*je((34-n)/4);
+        }
+        // Give the transverse streets real level landings. No part of a
+        // foundation can lift the paving around the municipal square.
+        const plaza=je((12-abs(u))/3.2);
+        y+=(16.7-y)*je((n-74)/3.3)*je((86-n)/(3-1.1*plaza));
+        y+=(9.4-y)*je((3.3-abs(n-55))/1.66);
+        y+=(5.04-y)*je((3.23-abs(n-30))/2);
+        for(const f of flights){
+          const offset=abs(u-f.x)-f.width/2;
+          if(offset>4||n<f.lower-2||n>f.upper+2)continue;
+          const first=f.sections[0],last=f.sections.at(-1);
+          let datum=n<first.n?first.y:last.high;
+          for(const s of f.sections)if(n>=s.n&&n<s.end)
+            datum=s.y+(s.high-s.y)*(n-s.n)/(s.end-s.n);
+          // Cut the land mesh below each inclined bed, including the vertices
+          // of triangles crossing its edges. The stonework fills the cut.
+          let bed=datum-.065;
+          if(f.lower<15)bed-=.16*je((n-first.n)/3)*je((f.upper-n)/.81);
+          // Allow for linear interpolation across the 1.79 m projection
+          // of a terrain triangle at each concave change in grade.
+          for(const s of f.sections)if(s.count)
+            bed-=.5*max(0,1.8-abs(n-s.n))*(s.high-s.y)/(s.end-s.n);
+          const side=je((4-offset)/2.25),ends=je((n-f.lower+2)/1.8)*je((f.upper+2-n)/1.8);
+          y+=(bed-y)*side*ends;
+        }
+        cn[idx]+=(min(y,plotCeiling)-cn[idx])*weight;
+      }
+      for(const f of flights){
+        const segments=Math.ceil(f.width/.15);
+        for(const [tile,n] of [[f.slabs[0],f.lower],[f.slabs.at(-1),f.upper]]){
+          tile.edge=Array.from({length:segments+1},(_,i)=>
+            f.porch&&n===f.upper?homes[25].base+.115:Ws(f.x+f.width*(i/segments-.5),-n)+.012);
+        }
       }
     }
     let inside=null,root,shown=null,approach=null;
-    function safe(p){const [x,z]=Nf(p.x,p.z);return abs(x)<82&&z>-110&&z<39&&(J2(x,z)||paved(x,z,.15)||lot(x,z,.7))}
-    // Build treads from the same ground samples used for movement. A small
-    // spatial index keeps other parts of the island out of the street query.
-    const steps=new Map();
-    function tread(x,z,dx,dz,width,length,y){
-      const size=Math.hypot(width,length)*.5;
-      for(let a=Math.floor((x-size)/4);a<=Math.floor((x+size)/4);a++)
-        for(let b=Math.floor((z-size)/4);b<=Math.floor((z+size)/4);b++){
-          const key=a+b*128;
-          if(!steps.has(key))steps.set(key,[]);
-          steps.get(key).push({x,z,dx,dz,width,length,y});
-        }
-    }
-    function paving(x,z){
-      const cell=steps.get(Math.floor(x/4)+128*Math.floor(z/4));
-      let height=null;
-      if(cell)for(const t of cell){
-        const u=x-t.x,v=z-t.z;
-        if(abs(u*t.dx+v*t.dz)<=t.length*.5+.011&&abs(v*t.dx-u*t.dz)<=t.width*.5)
-          height=max(height??-Infinity,t.y);
-      }
-      return height;
-    }
+    function safe(p){const [x,z]=Nf(p.x,p.z);return abs(x)<85&&z>-110&&z<39&&(J2(x,z)||paved(x,z,.15)||lot(x,z,.7))}
     function floor(x,z){
       const [a,b]=Nf(x,z);
       if(J2(a,b))return Tg(b);
       const h=lot(a,b,.17);
-      if(h)return h.base+.115+(h===inside?h.level:0);
+      if(h&&!h.ruin)return h.base+.115+(h===inside?h.level:0);
       const step=paving(a,b);if(step!==null)return step;
       if(abs(a)<2.6&&b>=-9&&b< -7)return Tg(-7)+(Mn(x,z)-Tg(-7))*je((-b-7)/2);
       return null;
@@ -10869,7 +10975,7 @@ landPos=position;coastNormal=normal;`,
       const h=lot(x,z,.44);
       if(!h){if(inside)inside.level=0;inside=null;return [x,z]}
       let [u,v]=local(h,x,z);
-      const {l,r,door}=h,entry=abs(u-door)<(h.i===25?1.12:.66);
+      const {l,r,door}=h,entry=!h.ruin&&abs(u-door)<(h.i===25?1.12:.66);
       if(h!==inside){
         if(!entry||v<l-.45||v>l+.15){
           if(entry&&v>l+.15)return [x,z];
@@ -11077,6 +11183,48 @@ landPos=position;coastNormal=normal;`,
             }
           }
           if(i===25&&!f){
+            // Painted nave of the former chapel, now the council chamber.
+            const cobalt=0x346076,ochre=0xc58b49;
+            for(let s of [-1,1]){
+              const x=4.29*s;
+              for(const z of [-2,2]){
+                for(let j=0;j<20;j++){
+                  const t=j*Math.PI/20,u=(j+1)*Math.PI/20;
+                  const vertex=(a,r)=>[x,1.655+.473*r*Math.sin(a),z+r*Math.cos(a)];
+                  const A=vertex(t,1.76),B=vertex(u,1.76),C=vertex(t,1.98),D=vertex(u,1.98);
+                  tri(j%2?0xc0a482:cream,A,B,C);tri(j%2?0xc0a482:cream,B,D,C);
+                  rod(ochre,A,B,.061);
+                }
+              }
+              for(const z of [-4,0,4]){
+                box(0xc9a982,x,.165,z,.819,.298,.819);
+                for(const y of [.39,1.68,1.834,2.77])pole(ochre,x,y,z,.347,.07,.347);
+                box(cream,x,1.8,z,.831,.153,.831);
+              }
+              for(const z of [-4.56,-2.36,2.72,5.23]){
+                const x=s*(r-.154);
+                box(oak,x,1.537,z,.096,2.133,1.272);
+                for(let col=-1;col<=1;col++)for(let row=0;row<5;row++)
+                  box([cobalt,0x538998,0xb66343,0xefaf54][(row+Math.abs(col))%4],
+                    x-.072*s,.762+row*.358,z+col*.357,.071,.328,.318);
+                box(cream,x-.135*s,.466,z,.263,.102,1.42);
+              }
+              for(let j=-4;j<=4;j++){
+                const z=5.865;
+                box(j%2?cobalt:ochre,j*.406,.012,z+s*.298,.27,.021,.27,0,.785);
+                box(cream,j*.406,.026,z+s*.298,.139,.009,.139,0,.785);
+              }
+            }
+            // Stone surround and fluted shell above the records desk.
+            box(oak,0,1.65,-l+.345,2.46,2.29,.146);
+            box(cobalt,0,1.65,-l+.429,2.154,2.063,.073);
+            for(let j=-5;j<=5;j++){
+              const t=j*.222;
+              rod(j%2?cream:gold,[.11*Math.sin(t),1.22,-l+.52],
+                [.896*Math.sin(t),1.22+.956*Math.cos(t),-l+.52],.059);
+            }
+            bud(gold,0,1.211,-l+.552,.212,.143,.062);
+
             for(let s of [-1,1]){box(accent,s*2.7,1.67,-l+.37,1.16,2.15,.064);box(gold,s*2.7,1.78,-l+.45,.59,.59,.07,0,0,.785)}
             box(oak,0,.47,-2.61,4,.94,1.21);box(wood,0,.97,-2.61,4.23,.12,1.34);
             bounds(0,-2.61,4.23,1.34);
@@ -11135,6 +11283,8 @@ landPos=position;coastNormal=normal;`,
       }
     }
     function mask(h,hide){
+      if(h.roof)h.roof.visible=!hide;
+      if(h.tracery)h.tracery.visible=!hide;
       for(const [mesh,index,matrix] of h.bits){
         mesh.setMatrixAt(index,hide?hidden:matrix);mesh.instanceMatrix.needsUpdate=true;
       }
@@ -11152,8 +11302,9 @@ landPos=position;coastNormal=normal;`,
       if(shown&&shown.multi)shown.group.children[1].visible=shown.level>1.45;
     }
     function zone(x,z){const [u,v]=Nf(x,z);return abs(u)<86&&v<12&&v>-111}
-    return {zone,homes,roads,tread,paving,local,town,paved,level,lot,contact,floor,safe,draw,
+    return {zone,homes,openHomes:homes.filter(h=>!h.ruin),roads,squares,flights,paving,local,town,paved,level,lot,contact,floor,safe,draw,
       preview(h,open){
+        if(h.ruin)return;
         if(open)approach=h;else if(approach===h)approach=null;
         if(h===shown)return;
         if(open&&!h.group)furnish(h);
@@ -11224,6 +11375,7 @@ landPos=position;coastNormal=normal;`,
         glow = q === 0 && y === 14991492 ? 2 : q === 0 && y === Jf && U === 1.07 && Math.sin(Q[12] * 19 + Q[14]) > -0.23 ? 1 : 0,
         j = [q, h, glow, Math.floor(Q[12] / (q >= 4 ? 16 : 42)), Math.floor(Q[14] / (q >= 4 ? 16 : 42))].join();
       (o.has(j) || o.set(j, { kind: q, detail: h, glow, items: [] }), o.get(j).items.push([et,y,facade]));
+      return et;
     }
     let d = (...q) => A(0, ...q),
       p = (...q) => A(1, ...q),
@@ -11232,24 +11384,42 @@ landPos=position;coastNormal=normal;`,
         (g(11228988, q, y + 0.18, I, 0.21, 0.36), g(12743504, q, y + 0.36, I, 0.25, 0.08), p(5334844, q, y + 0.51, I, 0.31, 0.2, 0.29));
         for (let F = 0; F < 4; F++) p(F % 2 ? 11022152 : 15104114, q + 0.19 * ys(F * 2), y + 0.63, I + 0.19 * mi(F * 2), 0.083, 0.076, 0.083);
       };
-    function v(q, y, I, F) {
-      let U = y / 2 + 0.38,
-        L = U * Math.tan(0.38);
-      for (let k of [-1, 1]) {
-        let O = U / ys(0.38);
-        (d(F, 0, I + L * 0.5, k * U * 0.5, q + 0.62, 0.18, O, k * 0.38), d(7555383, 0, I - 0.065, k * U, q + 0.64, 0.19, 0.16), (h = 1));
-        for (let z = 0; z < Math.ceil((q + 0.55) / 0.27); z++) {
-          let W = -q / 2 - 0.23 + z * 0.27;
-          d(n(cc), W, I + L * 0.5 + 0.115, k * U * 0.5, 0.13, 0.115, O, k * 0.38);
+    // Four intersecting roof planes. Taper each course to the hip so that
+    // caps and the outermost tiles always end at the same slanting edge.
+    function clayRoof(plot,H,municipal=false){
+      const X=plot.r+.41,Z=plot.l+.42,hip=municipal?3.62:plot.i%3===0?1.86:plot.i%3===1?.27:1.04;
+      const rise=municipal?2.54:Z*(.338+.038*(plot.i%4));
+      const colors=[0xb36242,0xa95736,0xb96845,0xbe704a,0xac5c3a,0x985032];
+      const rng=ed(2682+plot.i*35);
+      const roof=CoveArt(({tri,rod,box})=>{
+        const quad=(c,a,b,d,e)=>{tri(c,a,b,d);tri(c,d,e,a)};
+        const rows=Math.ceil(Z/.39);
+        for(let side of [-1,1]){
+          const front=(x,t,up=0)=>[x,H+rise*t+up,side*(1-t)*Z];
+          const end=(z,t,up=0)=>[side*(X-t*hip),H+rise*t+up,z];
+          for(let j=0;j<rows;j++){
+            const l=j/rows,r=(j+1)/rows;
+            for(const [at,w,step] of [[front,t=>X-hip*t,0.28],[end,t=>Z*(1-t),.34]]){
+              const edge=w(l),top=w(r),shade=colors[Math.floor(rng()*6)];
+              quad(0x874432,at(-edge,l,-.059),at(edge,l,-.059),at(edge,l),at(-edge,l));
+              quad(shade,at(-edge,l),at(edge,l),at(top,r),at(-top,r));
+              if(at===end&&hip<.5)continue;
+              for(let i=-Math.floor(edge/step);i<=Math.floor(edge/step);i++){
+                const x=i*step;
+                if(Math.abs(x)+.09>top)continue;
+                const ink=colors[Math.floor(rng()*4)];
+                for(let k of [-1,1])
+                  quad(k>0?ink:0x904932,at(x,l,.073),at(x+.089*k,l),at(x+.089*k,r),at(x,r,.036));
+              }
+            }
+          }
+          box(0x764331,0,H-.103,side*Z,X*2,.193,.144);
+          box(0xd0b28b,side*X,H-.114,0,.127,.208,Z*2);
+          for(let sign of [-1,1])rod(0xc87851,front(sign*X,0,.04),front(sign*(X-hip),1,.04),.115);
         }
-        for (let z = 1; z < y / 0.72; z++) {
-          let W = z / (y / 0.72);
-          d(9324591, 0, I + L * (1 - W) + 0.106, k * U * W, q + 0.54, 0.045, 0.045);
-        }
-        if (((h = 0), k === 1))
-          for (let z = 0; z < 12; z++) d(F === cc[0] ? Dy[0] : Ei, 0, I + (L * z) / 12, 0, q, L / 12 + 0.03, U * 2 * (1 - z / 12));
-      }
-      d(13863777, 0, I + L + 0.12, 0, q + 0.76, 0.25, 0.28);
+        rod(0xcb8255,[hip-X,H+rise+.048,0],[X-hip,H+rise+.048,0],.139);
+      },"Ракушки · черепица");
+      roof.applyMatrix4(u);roof.castShadow=true;s.add(roof);plot.roof=roof;
     }
     function M(q, y, I, F) {
       d(cs, q, y + 0.91, I, F, 0.065, 0.06);
@@ -11266,6 +11436,17 @@ landPos=position;coastNormal=normal;`,
         for (let k = 0; k < 8; k++) d(2570804, q + L * 0.86, y - 0.61 + k * 0.17, I + 0.205, 0.39, 0.038, 0.06);
         h = 0;
       }
+      h=1;
+      for(let z of [-1,1]){
+        d(0xdac6a6,q,y+z*.291,I+.158,1.076,.05,.058);
+        d(0x574b3e,q+.872*z,y-.46,I+.249,.456,.057,.044);
+        d(0x574b3e,q+.872*z,y+.49,I+.249,.456,.057,.044);
+      }
+      if(!R&&y<3&&facade.i%2===0){
+        for(let j=-2;j<=2;j++)d(0x4c4940,q+.212*j,y,I+.33,.024,1.526,.038);
+        for(let k of [-1,1])d(0x4c4940,q,y+k*.56,I+.33,1.081,.041,.046);
+      }
+      h=0;
       if (R) {
         (d(Ei, q, y - 0.92, I + 0.48, 2.38, 0.21, 1.15), (h = 1), M(q, y - 0.82, I + 1, 2.3));
         for (let L of [-1, 1]) d(cs, q + L * 1.12, y + 0.09, I + 0.5, 0.06, 0.065, 1);
@@ -11369,7 +11550,7 @@ landPos=position;coastNormal=normal;`,
     function T(q, y, I = "home") {
       facade=Harbour.homes[y>=22?y-22+zf.length:y];
       let [F, R, U, L, k, O, z, W] = q,
-        et = Ws(F, R),
+        et = facade.base,
         Q = k * 3 + 0.4,
         j = L / 2,
         dt = Dy[z],
@@ -11390,14 +11571,14 @@ landPos=position;coastNormal=normal;`,
           if(Math.abs(x-facade.door)>1)d(9405557,x,Y,j+.09,.52,.19,.066)
         }
       } else {
-        v(U, L, Q, cc[y % 5]);
+        clayRoof(facade,Q);
         let K = (y % 2 ? 1 : -1) * U * 0.29;
         (d(as, K, Q + 1.24, -0.78, 0.65, 2.18, 0.66),
           d(cc[0], K, Q + 2.35, -0.78, 0.84, 0.17, 0.82),
           y % 3 === 0 && d(Ei, 0, 3.09, 0, U + 0.26, 0.12, L + 0.19));
       }
       const st=facade.door;
-      (d(Ei, st, 0.01, j + 0.47, 1.85, 0.21, 0.88),
+      if(!lt)(d(Ei, st, 0.01, j + 0.47, 1.85, 0.21, 0.88),
         d(cs, st + 0.94, 2.44, j + 0.27, 0.25, 0.42, 0.3),
         d(15845501, st + 0.94, 2.44, j + 0.37, 0.19, 0.29, 0.2));
       for (let K = 0; K < k; K++) {
@@ -11405,12 +11586,40 @@ landPos=position;coastNormal=normal;`,
           let tt = P * U * 0.31;
           (!K && Kf(tt - st) < 1.2) || S(tt, 1.93 + 3 * K, j, mt, K === 1 && (P + y) % 2 === 0, lt);
         }
-        for (let P of [-1, 1])
-          for (let tt of [-1, 1])
-            (d(mt, P * (U * 0.5 + 0.06), 1.9 + 3 * K, tt * L * 0.24, 0.15, 1.56, 1.38),
-              d(Jf, P * (U * 0.5 + 0.15), 1.9 + 3 * K, tt * L * 0.24, 0.06, 1.37, 0.91),
-              d(as, P * (U * 0.5 + 0.15), 1.12 + 3 * K, tt * L * 0.24, 0.24, 0.14, 1.55),
-              d(mt, tt * U * 0.26, 1.86 + 3 * K, -j - 0.06, 1.34, 1.51, 0.14));
+        // Return the window surrounds around both corners. Stagger the
+        // working shutters, the iron guards and the smaller attic panes.
+        h=1;
+        const Y=1.84+3*K;
+        for(let D of [-1,1]){
+          for(let offset of [-1,1]){
+            const Z=offset*L*.235;
+            d(0xceb492,D*(U*.5+.086),Y,Z,.117,1.77,1.41);
+            d(lt?0x493b32:0x333f42,D*(U*.5+.17),Y,Z,.064,1.534,1.089);
+            if(lt){
+              for(let k of [-1,1])d(0x795b43,D*(U*.5+.269),Y,Z,.136,.16,1.65,k*.66);
+              continue;
+            }
+            d(mt,D*(U*.5+.22),Y,Z,.067,1.52,.083);
+            for(let k of [-1,1]){
+              const close=(y+K+offset+D)%4===0;
+              const a=close?.278:.846;
+              d(mt,D*(U*.5+.218),Y,Z+k*a,.098,1.56,.538);
+              for(let i=0;i<6;i++)d(0x374443,D*(U*.5+.276),Y-.562+i*.215,Z+k*a,.053,.045,.436);
+              d(0xcab794,D*(U*.5+.221),Y+.28*k,Z,.04,.049,1.085);
+            }
+            d(0xe4cfab,D*(U*.5+.211),Y-.845,Z,.394,.153,1.49);
+          }
+          const X=D*U*.245;
+          d(0xb9a68c,X,Y,-j-.091,1.513,1.753,.125);
+          d(0x333e40,X,Y,-j-.176,1.192,1.502,.127);
+          d(mt,X,Y,-j-.254,.078,1.51,.053);
+          for(let i of [-1,1]){
+            d(lt?0x745a42:mt,X+i*.869,Y,-j-.223,.533,1.578,.181);
+            d(0xcdb89a,X,Y+i*.267,-j-.264,1.174,.054,.042);
+          }
+          d(0xe5d1b6,X,Y-.859,-j-.178,1.725,.195,.402);
+        }
+        h=0;
       }
       if (!lt) {
         if (y % 3 === 2 || I === "shop")
@@ -11419,9 +11628,18 @@ landPos=position;coastNormal=normal;`,
           w("CASA DEL MAR", 0, 2.96, j + 0.43, 3.6);
           for (let K = 0; K < 8; K++)
             d(K % 2 ? as : 13126198, 0.58 * mi((K * Qo) / 4), 1.46 + 0.58 * ys((K * Qo) / 4), j + 0.37, 0.49, 0.21, 0.23, 0, 0, (-K * Qo) / 4);
-          for (let K = 0; K < 3; K++) g(oi, -3 + K * 0.68, 0.48, j + 0.82, 0.31, 0.96);
+          for (let K = 0; K < 3; K++){
+            g(oi,-3+K*.68,.48,j+.82,.31,.96);
+            c.push([...Harbour.town(facade,-3+K*.68,j+.82),.31]);
+          }
         }
-        ((h = 1), m(st - 1.11, 0, j + 0.55), y % 2 && m(st + 1.38, 0, j + 0.61), (h = 0));
+        h=1;
+        for(const offset of [-1.19,1.33]){
+          if(Math.abs(st+offset)>U*.5-.34||offset>0&&!(y%2))continue;
+          m(st+offset,0,j+.55);
+          c.push([...Harbour.town(facade,st+offset,j+.55),.235]);
+        }
+        h=0;
       }
       // Whitewash flaked back to the older render, rain pipes and hand-set tiles.
       const wear=ed(682+y*19),side=st>0?-1:1;
@@ -11451,15 +11669,37 @@ landPos=position;coastNormal=normal;`,
         d(0xe4ddbb,X0,1.66,j+.206,.323,.237,.019);
         for(let k=-2;k<=2;k++)
           d(0x44637a,X0+k*.036,1.66,j+.224,.019,.123,.021,0,0,-k*.32);
-        if(k===2&&y%3!==2){
-          for(let wing of [-1,1]){
-            const a=wing*(U*.31);
-            d(0x504839,a,4.52,j+.56,1.43,.04,.05);
-            for(let t=-4;t<5;t++)d(0x504839,a+.17*t,4.28,j+.56,.025,.5,.036);
+        // A vented chimney cap and an iron tie through the floor beam.
+        const chimney=(y%2?1:-1)*U*.29;
+        d(0x755047,chimney,Q+2.139,-.78,.679,.231,.702);
+        for(let i of [-1,1])for(let dir of [-1,1])
+          d(0xdec8a1,chimney+.276*i,Q+2.161,-.78+.273*dir,.104,.276,.112);
+        if(k===2){
+          for(let side of [-1,1]){
+            for(let dir of [-1,1])d(0x504738,side*(U*.5-.352),3.188,j+.229,.406,.049,.048,0,0,.81*dir);
+            for(let t=0;t<3;t++)d(t===1?mt:0xc9ac8a,side*(U*.5+.124),3.159+t*.063,0,.118,.053,L+.12);
           }
+        }
+        if(y%3!==2&&I!=="shop"&&I!=="sailor"){
+          // A shallow hood over the door with two carved corbels.
+          d(0xb49775,st,2.799,j+.304,1.964,.145,.673);
+          for(let i of [-1,1])d(0xc7ab83,st+.764*i,2.619,j+.298,.199,.166,.474,.49);
+          for(let i=-4;i<=4;i++)d(i%2?0xa35b3e:0xbd7655,st+i*.214,2.924,j+.349,.187,.135,.762,.19);
         }
       }
       h=0;
+      if(lt){
+        d(0x302a27,st,1.24,j,1.41,2.48,.21);
+        for(let i=0;i<7;i++){
+          const height=2.27+.18*wear();
+          d(i%2?0x836044:0x73523c,st+.194*(i-3),height*.5,j+.158,.181,height,.12);
+        }
+        for(const dir of [-1,1]){
+          d(0xa9825d,st,1.2,j+.32+dir*.054,2.23,.222,.102,0,0,dir*.662);
+          for(const k of [-1,1])p(0x403931,st+k*.74,1.2+dir*k*.576,j+.379+dir*.054,.048,.045,.019);
+        }
+        return;
+      }
       doorway(facade,[0x42675e,0x834e3a,0x536779,0x53654b,0x805038][y%5]);
     }
     (zf.forEach((q, y) => T(q, y)),
@@ -11467,88 +11707,310 @@ landPos=position;coastNormal=normal;`,
       T(i0, 23, "sailor"),
       s0.forEach((q, y) => T(q, 24 + y, "ruin")),
       facade=Harbour.homes.at(-1));
-    // Casa consistorial. Limewash over a limestone plinth, arcade and espadaña.
+    // Casa del Concejo de Santa Concha. Two open bell galleries flank
+    // a carved limestone retablo. All parts share the original doorway.
+    const iron=0x383936,lime=0xf0dfbb,stone=0xc7a480,light=0xe6c79c,umber=0x966848;
+    const gold=0xcfa45c,cedar=0x60352c,plaster=0xe4c38d,night=0x243849;
+    const pi=Math.PI;
     f(0,facade.base,-94);
-    a.push([0,-94,6,8,0,facade.base+12]);
-    const lime=0xe6d6ba,ashlar=0xc6ad8c,iron=0x383c39,shutter=0x4a6459;
-    shell(facade,7.36,lime,ashlar);
-    v(12,16,7.36,0xa95840);
-    doorway(facade,0x684433);
-    const masonry=ed(381);
-    function arch(x,y,z,r,depth){
-      for(let j=0;j<17;j++){
-        const a=Math.PI*(j+.5)/17;
-        d(j===8?0xebd2a8:j%3?ashlar:0xbda387,x+r*Math.cos(a),y+r*Math.sin(a),z,
-          j===8?.37:.25,(r+.12)*.19,depth+(j===8?.06:0),0,0,a);
+    a.push([0,-94,6,8,0,facade.base+20.4]);
+    shell(facade,7.88,lime,stone);
+    clayRoof(facade,7.88,true);
+    doorway(facade,0x704132);
+    function disc(x,y,z,r,col){
+      A(2,col,x,y,z,r,.048,r,pi/2);
+    }
+    function ring(x,y,z,r,thick,depth,col,count=26,arc=2*pi){
+      const step=arc/count;
+      for(let j=0;j<count;j++){
+        const angle=(j+.5)*step;
+        d(Array.isArray(col)?col[j%col.length]:col,x+r*Math.cos(angle),y+r*Math.sin(angle),z,
+          thick,2*(r+thick*.48)*Math.tan(step*.5),depth,0,0,angle);
       }
     }
-    for(let k of [-1,1]){
-      const x=k*3.94;
-      for(let j=0;j<8;j++){
-        for(const X of [k*1.57,k*5.73])d(j%3?ashlar:0xb49b7d,X,.195+j*.391,8.29,.395,.381,.57);
+    function capital(x,bottom,top,z,r){
+      const height=top-bottom;
+      g(light,x,(top+bottom)/2,z,r,height);
+      for(const [offset,w,H,color] of [[.08,1.56,.16,stone],[.203,1.25,.09,ivory],
+        [height-.34,1.1,.07,umber],[height-.24,1.33,.16,stone],[height-.102,1.58,.18,light]]){
+        g(color,x,bottom+offset,z,r*w,H);
       }
-      for(const X of [1.57,5.73])d(lime,k*X,3.06,8.3,.57,.17,.72);
-      S(x,1.94,8.14,shutter,false,false);
-      for(let j=-4;j<=4;j++)d(iron,x+j*.145,1.91,8.52,.033,1.68,.04);
-      for(let y of [1.23,2.4])d(iron,x,y,8.52,1.35,.04,.055);
-      d(iron,k*1.98,2.61,8.46,.057,.068,.8);
-      d(iron,k*1.98,2.31,8.8,.31,.52,.33);
-      d(14991492,k*1.98,2.29,8.8,.33,.32,.35);
-      A(3,iron,k*1.98,2.68,8.8,.32,.25,.32);
-      for(let j=0;j<6;j++){
-        const z=6.6-2.62*j;
-        d(ashlar,k*6.069,3.63,z,.18,7.26,.34);
-        if(j<5)for(let y of [2,5.46]){
-          d(0x413f37,k*6.086,y,z-1.31,.1,1.76,1.24);
-          d(shutter,k*6.18,y,z-1.31,.113,1.68,1.16);
-          for(let t=-3;t<=3;t++)d(0x374b43,k*6.25,y+t*.208,z-1.31,.07,.059,1.1);
-          d(ashlar,k*6.17,y-.94,z-1.31,.44,.17,1.53);
+      d(lime,x,top,z,r*3.1,.088,r*3.1);
+    }
+    function finial(x,y,z,size){
+      g(umber,x,y+.09*size,z,.215*size,.18*size);
+      p(light,x,y+.354*size,z,.221*size,.268*size,.221*size);
+      A(3,light,x,y+.73*size,z,.148*size,.5*size,.148*size);
+    }
+    function cruz(x,y,z,scale,col){
+      d(col,x,y+.62*scale,z,.098*scale,1.31*scale,.105*scale);
+      d(col,x,y+.856*scale,z,.832*scale,.09*scale,.113*scale);
+      for(const [dx,dy] of [[-.42,.856],[.42,.856],[0,1.28]])p(gold,x+dx*scale,y+dy*scale,z,.088*scale,.089*scale,.088*scale);
+    }
+    function lancet(x,y,z,r,h){
+      d(night,x,y+h*.5,z,r*2,h,.086);
+      disc(x,y+h,z+.024,r,night);
+      for(const side of [-1,1]){
+        d(stone,x+side*(r+.09),y+h/2,z+.02,.18,h,.19);
+        d(light,x+side*(r+.204),y+h/2,z+.08,.087,h,.135);
+        for(let i=0;i<4;i++)d([0x3f7884,0x8d4936,0xc58249,0x396270][i],x+side*.44*r,y+h*(i+.5)/4,z+.062,.76*r,.25*h-.053,.019);
+      }
+      ring(x,y+h,z+.08,r+.09,.178,.182,[stone,light,stone],13,pi);
+      ring(x,y+h,z+.08,r+.21,.081,.161,light,15,pi);
+      disc(x,y+h+r*.375,z+.07,r*.292,gold);
+      d(light,x,y-.08,z+.096,2*r+.71,.16,.41);
+    }
+    // Deep archivolts, bronze grille, paired columns and carved scallops.
+    for(let k of [-1,1]){
+      d(stone,k*1.72,1.58,8.26,.66,3.16,.41);
+      for(let j=0;j<7;j++)d(j%2?stone:light,k*1.49,.22+j*.443,8.498,.231,.434,.153);
+      d(umber,k*2.07,.27,8.46,.92,.54,.88);
+      d(light,k*2.07,.554,8.47,1.01,.102,.94);
+      for(let X of [1.874,2.284])capital(k*X,.6,3.12,8.655,.135);
+      d(light,k*2.09,3.18,8.51,.99,.152,.88);
+      d(umber,k*2.09,3.285,8.51,1.04,.082,.92);
+      d(iron,k*2.31,2.86,8.97,.057,.062,.77);
+      d(iron,k*2.31,2.487,9.253,.29,.47,.29);
+      d(14991492,k*2.31,2.507,9.253,.301,.34,.301);
+      A(3,iron,k*2.31,2.79,9.253,.257,.206,.257);
+    }
+    for(let j=-10;j<=10;j++){
+      const high=Math.sqrt(1.37**2-(j*.129)**2);
+      d(0x263936,j*.129,3.12+high*.5,8.16,.132,high,.09);
+    }
+    for(let j=0;j<=12;j++){
+      const b=j*pi/12;
+      d(gold,.64*Math.cos(b),3.14+.64*Math.sin(b),8.248,1.311,.038,.06,0,0,b);
+    }
+    for(const [r,t,z,paint] of [[1.38,.096,8.39,umber],[1.545,.24,8.34,[light,stone,light]],[1.723,.127,8.44,lime],[1.838,.099,8.42,umber]])
+      ring(0,3.115,z,r,t,.425,paint,23,pi);
+    d(light,0,4.817,8.698,.354,.574,.223);
+    disc(0,4.81,8.831,.116,gold);
+    for(let k of [-1,1]){
+      finial(2.12*k,3.28,8.56,.93);
+      d(stone,2.451*k,6.35,8.18,.275,4.32,.314);
+      capital(2.42*k,5.51,8.36,8.409,.119);
+    }
+    for(const [height,width,color] of [[5.09,5.45,umber],[5.245,5.34,light],[5.39,5.61,lime],[8.46,5.71,light],[8.607,5.92,umber],[8.72,6.04,lime]])
+      d(color,0,height,8.253,width,.138,.72);
+    w("AYUNTAMIENTO",0,5.251,8.719,2.586);
+    // Upper rose: lead came, twelve alternating panes and a gilt sun.
+    const ry=6.948;
+    d(plaster,0,8.36,7.933,5.76,1.39,.42);
+    disc(0,ry,8.17,1.232,night);
+    ring(0,ry,8.304,1.287,.157,.277,[stone,light,light],36);
+    ring(0,ry,8.37,1.15,.064,.218,umber,36);
+    for(let k=0;k<12;k++){
+      const t=k*pi/6,X=Math.cos(t),Y=Math.sin(t);
+      const col=[0x398190,0xb45639,0xd19b49,0x377083][k%4];
+      d(col,X*.71,ry+Y*.71,8.214,.47,.248,.041,0,0,t);
+      disc(X*.893,ry+Y*.893,8.25,.166,col);
+      ring(X*.893,ry+Y*.893,8.305,.183,.048,.083,light,10);
+      d(light,.58*Math.cos(t+pi/12),ry+.58*Math.sin(t+pi/12),8.312,.48,.052,.09,0,0,t+pi/12);
+    }
+    disc(0,ry,8.345,.36,gold);disc(0,ry,8.373,.256,0xffda86);
+    ring(0,ry,8.408,.37,.075,.071,light,18);
+    // Twin campanarios turn the corner onto the lanes. The gallery openings
+    // are hollow on all four sides, with the bells hung from timber yokes.
+    for(let k of [-1,1]){
+      const X=4.435*k,Z=6.782;
+      d(plaster,X,4.455,Z,3.19,8.91,3.56);
+      for(let y of [.29,.64,3.871,4.02,7.18,8.748,9.012,12.432,12.658]){
+        const cap=y<.4||y>8.84;
+        d(cap?light:stone,X,y,Z,cap?3.62:3.47,y<.4?.58:cap?.207:.128,cap?3.974:3.79);
+      }
+      for(let sx of [-1,1])for(let sz of [-1,1]){
+        const x=X+sx*1.419,z=Z+sz*1.598;
+        d(light,x,4.617,z,.41,8.106,.439);
+        for(let i=0;i<15;i++)d(i%2?0xd4b68f:0xdbc29e,x,.883+i*.516,z,
+          i%2?.414:.549,.49,i%2?.556:.445);
+        d(plaster,x,10.744,z,.644,3.228,.645);
+        capital(x+sx*.184,9.12,11.44,z+sz*.18,.157);
+        finial(x,12.774,z,.92);
+      }
+      lancet(X,1.145,8.611,.519,1.683);
+      for(let i=-1;i<2;i++)d(iron,X+i*.298,1.996,8.752,.037,1.706,.055);
+      for(const y of [1.42,2.66])d(iron,X,y,8.754,1.031,.049,.048);
+      if(k<0){
+        lancet(X,4.809,8.615,.595,1.49);
+        for(let j=0;j<7;j++)d(iron,X+(j-3)*.199,5.096,8.994,.034,.681,.04);
+        d(light,X,4.733,8.816,1.682,.169,.655);
+        d(iron,X,5.45,8.994,1.374,.064,.088);
+      }else{
+      for(const [r,z,color] of [[1.097,8.609,umber],[.983,8.677,light],[.862,8.747,night],[.768,8.793,0xffe6b1]])
+        disc(X,5.756,z,r,color);
+      ring(X,5.756,8.754,.937,.094,.069,light);
+      for(let j=0;j<12;j++){
+        const t=j*pi/6;
+        d(iron,X+.669*Math.sin(t),5.756+.669*Math.cos(t),8.828,j%3?.04:.074,j%3?.112:.184,.029,0,0,-t);
+      }
+      d(iron,X-.164,5.886,8.861,.493,.079,.053,0,0,-.696);
+      d(iron,X+.247,5.926,8.872,.674,.055,.059,0,0,.605);
+      disc(X,5.756,8.91,.068,gold);
+      }
+      for(let i=-3;i<=3;i++)d(i%2?0x386979:light,X+i*.367,7.921,8.602,.246,.246,.121,0,0,.785);
+      for(let side of [-1,1]){
+        const z=Z+side*1.612;
+        ring(X,11.275,z,1.204,.23,.55,[light,stone],17,pi);
+        ring(X,11.275,z+side*.24,1.046,.107,.196,lime,19,pi);
+      }
+      d(cedar,X,11.355,Z,2.78,.203,.288);
+      g(iron,X,11.103,Z,.084,.437);
+      g(gold,X,9.688,Z,.06,.523);p(iron,X,9.54,Z,.116,.133,.116);
+      for(let j=0;j<8;j++){
+        const z=4.391-j*1.603;
+        d(stone,k*6.112,3.978,z,.293,7.937,.224);
+        if(j%2)for(let y of [2.12,5.736]){
+          d(umber,k*6.131,y,z+.801,.209,2.262,1.169);
+          d(night,k*6.244,y,z+.801,.054,2.022,.991);
+          for(let offset of [-.22,.22])d(0x43707b,k*6.283,y,z+.801+offset,.055,1.94,.376);
+          d(light,k*6.331,y-.99,z+.801,.299,.105,1.43);
+          d(light,k*6.302,y+.242,z+.801,.074,.09,1.097);
         }
       }
-      for(let t=0;t<27;t++){
-        const x=k*(1.93+3.46*masonry());
-        d(t%3?0xd4bea1:0xd9c7aa,x,.56+masonry()*.39,8.098,.1+masonry()*.33,.064+masonry()*.14,.028);
+    }
+    // One static mesh for the curved stonework, bronze and glazed cupolas.
+    const tracery=CoveArt(({tri,rod,box})=>{
+      const quad=(paint,a,b,c,d)=>{tri(paint,a,b,c);tri(paint,a,c,d)};
+      function lathe(x,z,rows,paints,sides){
+        const point=([y,r],i)=>[x+r*Math.cos(i*2*pi/sides),y,z+r*Math.sin(i*2*pi/sides)];
+        for(let j=1;j<rows.length;j++)for(let i=0;i<sides;i++){
+          const a=rows[j-1],b=rows[j];
+          quad(paints[(i+j*2)%paints.length],point(a,i),point(b,i),point(b,i+1),point(a,i+1));
+        }
+      }
+      for(const side of [-1,1]){
+        const x=4.435*side,z=6.782;
+        for(let axis=0;axis<4;axis++){
+          const a=axis*pi*.5,r=axis%2?1.417:1.602;
+          function plane(u,y,v){return [x+Math.cos(a)*u+Math.sin(a)*v,y,z+Math.cos(a)*v-Math.sin(a)*u]}
+          for(let j=0;j<20;j++){
+            const start=pi*j/20,end=pi*(j+1)/20,R=axis%2?1.27:1.095;
+            const edge=(t,v)=>plane(R*Math.cos(t),11.275+1.069*Math.sin(t),v);
+            const top=(t,v)=>plane(R*Math.cos(t),12.448,v);
+            quad(plaster,edge(start,r+.16),edge(end,r+.16),top(end,r+.16),top(start,r+.16));
+            quad(umber,edge(start,r-.22),edge(end,r-.22),edge(end,r+.16),edge(start,r+.16));
+            if(axis%2)rod(light,edge(start,r+.18),edge(end,r+.18),.114);
+          }
+        }
+        lathe(x,z,[[9.786,.746],[9.83,.77],[9.938,.634],[10.187,.514],[10.71,.441],
+          [10.903,.365],[10.974,.18],[11.029,.11]], [0x896436,0x765633,0x947342,0x72583e],20);
+        for(let [y,r] of [[9.814,.786],[10.007,.621],[10.697,.481],[10.772,.469]])g(gold,x,y,z,r,.046);
+        // Square tiled pyramids keep the skyline below the crossing dome.
+        const tip=[x,15.025,z];
+        for(let j=0;j<4;j++){
+          const a=j*pi/2;
+          const panel=(t,q)=>[x+1.692*(1-t)*(Math.cos(a)*q+Math.sin(a)),12.766+t*2.259,z+1.692*(1-t)*(Math.cos(a)-q*Math.sin(a))];
+          for(let k=0;k<10;k++){
+            const t=k*.1,b=(k+1)*.1,count=19-2*k;
+            for(let u=0;u<count;u++){
+              const l=2*u/count-1,r=l+2/count;
+              quad([0x924329,0xc67344,0xb85e3b,0xb96340][(u+j+3*k)%4],panel(t,l),panel(t,r),panel(b,r),panel(b,l));
+            }
+            rod(0x9b5031,panel(t,-1),panel(t,1),.027);
+          }
+          rod(0xedbc83,panel(0,-1),tip,.078);
+        }
+        g(umber,x,15,z,.226,.155);
+        p(gold,x,15.211,z,.182,.197,.182);
+        cruz(x,15.364,z,.71,iron);
+      }
+      // Eight-sided drum and glazed, ribbed dome above the council chamber.
+      // Centre it behind the pediment, leaving a tiled ambulatory on all sides.
+      const centre=-1.52;
+      lathe(0,centre,[[8.36,3.54],[10.49,3.54],[10.68,3.69],[10.91,3.69],
+        [11.013,3.4],[12.644,3.4],[12.756,3.65],[13,3.65]],
+        [0xe8cda2,0xdfbb8b,0xe9c99d,0xe0bc8d],8);
+      for(let j=0;j<8;j++){
+        const a=(j+.5)*pi/4;
+        const wall=(color,x,y,z,w,h,d)=>box(color,x*Math.cos(a)+z*Math.sin(a),y,centre+z*Math.cos(a)-x*Math.sin(a),w,h,d,0,a);
+        for(let k of [-1,1]){
+          wall(light,k*1.22,11.86,3.18,.185,1.71,.19);
+          wall(stone,k*1.22,12.58,3.21,.34,.149,.22);
+          wall(umber,k*.482,11.84,3.154,.712,1.382,.085);
+          wall(night,k*.482,11.84,3.221,.55,1.194,.082);
+          wall(0x53818b,k*.482,11.844,3.271,.402,.976,.036);
+          wall(cedar,k*.482,11.844,3.299,.065,1.056,.058);
+          wall(cedar,k*.482,11.844,3.299,.49,.068,.058);
+        }
+        for(const y of [10.519,12.797])wall(light,0,y,3.388,2.875,.155,.245);
+      }
+      const curve=[[13,3.321],[13.521,3.292],[14.04,3.142],[14.628,2.874],
+        [15.16,2.474],[15.615,1.988],[15.998,1.378],[16.18,.828]];
+      const tile=[0x235267,0x307081,0x43838a,0x296073,0x376f79,0x387c86];
+      for(let j=1;j<curve.length;j++){
+        const [y,r]=curve[j-1],[high,r2]=curve[j];
+        const at=(i,t)=>[(r+(r2-r)*t)*Math.sin(i*pi/32),y+t*(high-y),centre+(r+(r2-r)*t)*Math.cos(i*pi/32)];
+        for(let i=0;i<64;i++){
+          for(let b=0;b<3;b++){
+            const l=b/3,h=(b+1)/3;
+            quad((j===2||j===6)&&b===1&&i%2?gold:tile[(i+2*b+j)%6],at(i,l),at(i+1,l),at(i+1,h),at(i,h));
+          }
+          if(!(i%8))rod(light,at(i,0),at(i,1),.085);
+        }
+      }
+      g(stone,0,16.205,centre,1.02,.244);
+      g(night,0,16.878,centre,.663,1.174);
+      for(let j=0;j<8;j++)capital(.687*Math.sin(j*pi/4),16.33,17.425,centre+.687*Math.cos(j*pi/4),.072);
+      g(light,0,17.485,centre,.94,.13);
+      lathe(0,centre,[[17.54,.851],[17.866,.713],[18.141,.272],[18.292,.056]],tile,16);
+      p(gold,0,18.403,centre,.192,.192,.192);
+      cruz(0,18.535,centre,1.29,iron);
+      // Curved frontispiece with raised mouldings on both faces.
+      const crest=t=>8.736+.495*(1-t*t)+1.548*Math.exp(-4.45*t*t);
+      for(let j=-20;j<20;j++){
+        const a=j/20,b=(j+1)/20;
+        const top=(t,z,d=0)=>[t*2.96,crest(t)+d,z];
+        for(let z of [8.36,7.877])
+          quad(lime,[a*2.96,8.63,z],[b*2.96,8.63,z],top(b,z),top(a,z));
+        quad(light,top(a,7.877),top(b,7.877),top(b,8.36),top(a,8.36));
+        rod(umber,top(a,8.401,-.091),top(b,8.401,-.091),.058);
+        rod(light,top(a,8.393,.06),top(b,8.393,.06),.124);
+        rod(0xa34b32,top(a,8.17,.155),top(b,8.17,.155),.175);
+      }
+    },"Башни · Санта-Конча");
+    tracery.applyMatrix4(u);tracery.castShadow=true;s.add(tracery);facade.tracery=tracery;
+    disc(0,9.546,8.44,.525,0x31606a);
+    ring(0,9.546,8.469,.557,.102,.164,light,24);
+    for(let i=-4;i<=4;i++){
+      const a=i*.258;
+      d(gold,.196*Math.sin(a),9.324+.196*Math.cos(a),8.535,.06,.446,.076,0,0,-a);
+    }
+    for(let k of [-1,1])finial(2.518*k,9.16,8.195,.91);
+    g(light,0,11.081,8.159,.32,.341);
+    cruz(0,11.258,8.159,1.2,iron);
+    h=0;
+    // Twin raised beds retain the uphill edge of the plaza at the porch.
+    for(let side of [-1,1]){
+      const x=side*4.564;
+      a.push([x,-84.971,1.81,1.02,0,facade.base+.36]);
+      d(0x926f54,x,-.641,9.034,3.636,1.56,2.079);
+      for(let j=0;j<4;j++)for(let b=0;b<6;b++){
+        d([0xb4977b,0xc0a384,0xc9ae8b][(j+b*2)%3],x+(b-2.5)*.604,-1.11+j*.326,
+          10.126,.598,.319,.19);
+      }
+      d(light,x,.054,10.127,3.822,.177,.427);
+      d(light,x+side*1.814,.09,9.04,.21,.174,2.236);
+      d(0x516039,x,.145,9.337,3.582,.146,1.223);
+      for(let j=0;j<18;j++){
+        const X=x+(j-8.5)*.191,H=.28+.101*Math.sin(j*1.26);
+        p(j%2?0x466333:0x53704b,X,H,9.568,.292,.23,.356);
+        for(let q=0;q<3;q++){
+          const dx=.132*Math.sin(j+q*2);
+          p([0xb64c3c,0xe89c64,0xe1ceb1,0xc6524c][(j+q)%4],X+dx,H+.17,9.58+q*.134,.077,.068,.084);
+        }
+      }
+      for(let j=0;j<3;j++){
+        const X=x+side*(j-1)*1.194;
+        g(0xbc6945,X,.384,9.083,.306,.578);
+        g(0xd6845f,X,.658,9.083,.351,.119);
+        for(let q=0;q<9;q++){
+          const t=q*2.4;
+          p(q%2?0x597341:0x405e44,X+.219*Math.sin(t),.891,9.083+.207*Math.cos(t),.259,.325,.215);
+          p(q%3?0xf9dfae:0xc96041,X+.31*Math.sin(t),1+.172*Math.sin(q),9.083+.311*Math.cos(t),.107,.11,.088);
+        }
       }
     }
-    arch(0,3.06,8.26,1.54,.56);
-    // Recessed fanlight above the transom.
-    for(let j=-8;j<=8;j++){
-      const tall=Math.sqrt(1.33**2-(j*.151)**2);
-      d(0x403b34,j*.151,3.14+tall*.5,8.14,.154,tall,.11);
-      d(0x8c7c5e,j*.151,3.14+tall*.5,8.21,.021,tall,.04);
-    }
-    for(let x of [-4.02,-2.01,0,2.01,4.02]){
-      S(x,5.67,8.11,shutter,false,false);
-      d(ashlar,x,6.65,8.25,1.65,.18,.43);
-    }
-    d(ashlar,0,4.72,8.58,10.58,.2,1.27);
-    for(let j=-6;j<=6;j++)d(0x998267,j*.818,4.45,8.45,.17,.34,.86,.37);
-    M(0,4.83,9.17,10.41);
-    for(let k of [-1,1])d(iron,k*5.2,5.74,8.66,.07,.07,1.07);
-    w("AYUNTAMIENTO",0,4.67,9.24,2.82);
-    for(let j=-13;j<=13;j++)d(0x79503b,j*.449,7.23,8.19,.155,.23,.55);
-    d(ashlar,0,7.09,8.11,12.41,.2,.39);
-    const bx=-3.48;
-    d(lime,bx,7.92,7.88,3.54,1.37,.79);
-    for(let k of [-1,1]){
-      d(lime,bx+k*1.38,9.54,7.88,.78,2.26,.79);
-      d(ashlar,bx+k*1.38,10.26,7.88,.9,.16,.93);
-      d(0xa8593f,bx+k*.97,11.44,7.88,2.33,.16,1.18,0,0,-k*.415);
-    }
-    d(lime,bx,10.99,7.88,3.52,.72,.79);
-    arch(bx,10.13,8.02,1.11,.75);
-    for(let k=-8;k<=8;k++)d(lime,bx+k*.19,11.24+(8-Math.abs(k))*.041,7.88,.2,.2+(8-Math.abs(k))*.08,.8);
-    d(0x664635,bx,10,7.95,2.22,.19,.26);
-    for(let [y,r] of [[9.86,.31],[9.69,.39],[9.5,.43],[9.34,.5],[9.2,.62]])
-      g(0x756440,bx,y,7.94,r,.203);
-    g(iron,bx,9.04,7.94,.09,.26);p(iron,bx,8.9,7.94,.12,.15,.12);
-    for(let [color,r,z] of [[iron,.67,8.3],[0xf0dda9,.56,8.37]])A(2,color,bx,7.92,z,r,.12,r,Math.PI*.5);
-    for(let j=0;j<12;j++){
-      const a=j*Math.PI/6;d(iron,bx+.46*Math.sin(a),7.92+.46*Math.cos(a),8.45,.033,.098,.032,0,0,-a);
-    }
-    d(iron,bx-.076,8.03,8.48,.29,.04,.04,0,0,-.93);
-    d(iron,bx+.169,8,8.48,.39,.04,.04,0,0,.42);
-    h=0;
     facade=null; // Gardens use the same local coordinates as the plots.
     const orchard = ed(113021),
       models = new Map(),
@@ -11761,6 +12223,15 @@ landPos=position;coastNormal=normal;`,
       geo.computeVertexNormals();
       return geo;
     }
+    // A small local index keeps the cost of root contacts independent of
+    // the total number of plants in the village. Coordinates are quay-local.
+    const roots=new Map(),cell=(x,z)=>Math.floor(x/3)+256*Math.floor(z/3);
+    function rootAt(x,z,kind,size){
+      const id=cell(x,z),all=roots.get(id)||[];
+      const hard=kind==="vine"?.237:kind==="azalea"?.135:.052;
+      all.push([x,z,.17+size*hard,.32+size*.67]);
+      roots.set(id,all);
+    }
     let plantCount=0;
     function C(x, z, kind, scale = 1) {
       const tree=["oak","orange","palm","cypress"].includes(kind);
@@ -11777,7 +12248,8 @@ landPos=position;coastNormal=normal;`,
       f(x, Ws(x, z) - 0.06, z, kind === "vine" ? 0 : orchard() * 6.283);
       h = small ? 2 : 0;
       A(models.get(key), 0xffffff, 0, 0, 0, size, size, size);
-      if (!small) c.push([x, z, (kind === "oak" ? 0.48 : 0.29) * size, Fl(x,z)]);
+      if(small)rootAt(x,z,kind,size);
+      else c.push([x, z, (kind === "oak" ? 0.48 : 0.29) * size, Fl(x,z)]);
       h = 0;
     }
     for (let x of [-55, -48, -41]) for (let z of [-61, -68, -74]) C(x, z, "orange");
@@ -12108,12 +12580,15 @@ landPos=position;coastNormal=normal;`,
       }
     }
     for (let q of [-16, 13, 35, -48])
-      for (let y of [-13, -33, -56])
+      for (let y of [-13, -33, -56]){
+        if(Harbour.paved(q,y,.21)||Harbour.lot(q,y,.4))continue;
+        c.push([q,y,.099]);
         (f(q, Ws(q, y), y),
           g(cs, 0, 1.64, 0, 0.06, 3.35),
           d(cs, 0, 3.46, 0, 0.37, 0.57, 0.37),
           d(14991492, 0, 3.44, 0, 0.39, 0.39, 0.39),
           A(3, cs, 0, 3.85, 0, 0.39, 0.36, 0.39));
+      }
     for (let [q, y, I] of [
       [-60, -44, -49],
       [-37, -23, -50],
@@ -12132,6 +12607,7 @@ landPos=position;coastNormal=normal;`,
         let R = I,
           U = Ws(F, R);
         if (Harbour.lot(F,R,1.22)||Harbour.paved(F,R,.95)||Math.abs(F) < 2.9 || Math.abs(F + 21) < 2 || Math.abs(F - 10) < 2 || Math.abs(F - 13) < 2) continue;
+        a.push([F,R,.63,.327,0,U+1.21]);
         (f(F, U, R), d(10192491, 0, 0.32, 0, 1.26, 1.48, 0.57), d(14337696, 0, 1.12, 0, 1.23, 0.16, 0.71), (h = 1));
         for (let L = 0; L < 4; L++)
           for (let k of [-1, 1]) d(n([12430221, 12627344, 10588797]), k * 0.3 + 0.08 * (L % 2), L * 0.25 + 0.1, 0.298, 0.574, 0.227, 0.08);
@@ -12144,10 +12620,11 @@ landPos=position;coastNormal=normal;`,
     }
     for (let [q, [y, I, F, R, U, L]] of zf.entries()) {
       facade=Harbour.homes[q];
-      f(y, Ws(y, I), I, L);
+      f(y, facade.base, I, L);
       let k = facade.door>0?-1:facade.door<0?1:q%2?1:-1;
       if (q % 3 !== 1) {
         let O = k * (F * 0.5 - 0.2);
+        c.push([...Harbour.town(facade,O,R*.5+.35),.144]);
         d(oi, O, 1.5, R * 0.5 + 0.35, 0.14, 3, 0.12);
         for (let z = 0; z < 13; z++) {
           let W = O - k * Math.max(0, z - 6) * 0.27,
@@ -12167,8 +12644,9 @@ landPos=position;coastNormal=normal;`,
       }
     }
     facade=null;
-    for (let q of [-14, -9, -5, 5, 9, 14, 18, 24, 29]) (f(q, Ws(q, -5.4), -5.4), g(cs, 0, 0.32, 0, 0.17, 0.64), g(cs, 0, 0.68, 0, 0.26, 0.12));
+    for (let q of [-14, -9, -5, 5, 9, 14, 18, 24, 29]) (c.push([q,-5.4,.175]),f(q, Ws(q, -5.4), -5.4), g(cs, 0, 0.32, 0, 0.17, 0.64), g(cs, 0, 0.68, 0, 0.26, 0.12));
     for (let q of [-7, -6, 5, 6, 7, 14]) {
+      a.push([q,-6.8,.448,.41,.05*q,Ws(q,-6.8)+1.2]);
       f(q, Ws(q, -6.8), -6.8, 0.05 * q);
       for (let I = 0; I < (q % 2 ? 2 : 1); I++) {
         d(oi, 0, 0.29 + 0.57 * I, 0, 0.89, 0.54, 0.73);
@@ -12220,7 +12698,7 @@ landPos=position;coastNormal=normal;`,
       });
     }
     let booths = [
-      [-21, -13.6, 0xc64832],
+      [-35.9, -14.6, 0x9d543a],
       [-29, -34, 0x327b75],
       [22, -34, 0xd18c2d],
       [4.8, -52.3, 0x417b83],
@@ -12250,13 +12728,13 @@ landPos=position;coastNormal=normal;`,
             0.118,
           );
       }
-      c.push([x, z + 0.4, 1.22]);
+      a.push([x,z+.36,1.614,.56,0,Ws(x,z)+1]);
     }
     for (let [x, z] of [
       [-7.3, -34],
       [6, -35],
       [26, -20],
-      [-44, -15],
+      [-46.7, -15],
       [37, -34],
       [-28, -44],
     ]) {
@@ -12264,7 +12742,7 @@ landPos=position;coastNormal=normal;`,
       if(inDoorway(x,z,1.39))continue;
       g(cs, 0, 0.42, 0, 0.062, 0.88);
       g(0xf5dfb1, 0, 0.86, 0, 0.72, 0.097);
-      c.push([x, z, 0.71]);
+      c.push([x,z,.71],[x-.99,z,.27],[x+.99,z,.27]);
       h = 1;
       for (let j of [-1, 1]) {
         d(0x338b88, j * 0.99, 0.45, 0, 0.49, 0.094, 0.54);
@@ -12313,12 +12791,20 @@ landPos=position;coastNormal=normal;`,
       const id=Math.round(x*2)+Math.round(z*2)*512;
       if(beds.has(id)||Harbour.paved(x,z,.38)||Harbour.lot(x,z,.56)||Ws(x,z)<.69)return;
       if(c.some(([a,b,r])=>(x-a)**2+(z-b)**2<(r+.32)**2))return;
+      // Allow the whole root ball to clear the edge of a fence or stall.
+      if(a.some(([u,v,w,d,angle])=>{
+        const dx=x-u,dz=z-v;
+        if(Math.abs(dx)+Math.abs(dz)>2*(w+d+1.6))return false;
+        const cs=Math.cos(angle),sn=Math.sin(angle);
+        return Math.abs(dx*cs-dz*sn)<w+.62&&Math.abs(dx*sn+dz*cs)<d+.62;
+      }))return;
       C(x,z,kind,size);beds.add(id);
     }
     for(const house of Harbour.homes){
       const {r,l,i,door}=house,shade=[0xf05846,0xffc954,0xd73175,0x439c95,0xfc8846][i%5];
       const side=door>0?-1:door<0?1:i%2?1:-1;
       const [x,z]=Harbour.town(house,side*(r+.99),l-.38);
+      if(i===25)continue;
       if(!Harbour.paved(x,z,.55))plant(x,z,["orange","cypress","orange","palm"][i%4],.73+bloom()*.26);
       for(const wing of [-1,1]){
         const mid=wing*(r+.94);
@@ -12333,9 +12819,10 @@ landPos=position;coastNormal=normal;`,
         const [a,b]=Harbour.town(house,u,l+.64+bloom()*1.27);
         plant(a,b,j%3===0?"azalea":j%2?"rosemary":"sage",.47+bloom()*.54);
       }
-      const [a,b]=Harbour.town(house,side*(r-1.08),l+.32);
-      facade=house;f(a,Ws(a,b),b,house.a);
-      c.push([a,b,.49]);
+      if(house.ruin)continue;
+      const [boxX,boxZ]=Harbour.town(house,side*(r-1.08),l+.32);
+      facade=house;f(boxX,house.base,boxZ,house.a);
+      a.push([...Harbour.town(house,side*(r-1.08),l+.49),.69,.294,house.a,house.base+1.12]);
       // A different tile, herb box and climbing spray by each entrance.
       h=1;
       d(0x1d5158,0,2.38,0,.62,.56,.117);
@@ -12368,42 +12855,102 @@ landPos=position;coastNormal=normal;`,
     }
     f();
     for(let j=0;plantCount<2700&&j<4200;j++)plant(bloom()*132-66,-6-bloom()*92,j%4?"sage":"azalea",.55+.45*bloom());
-    const stonework=ed(70137);
-    for(const [width,...knots] of Harbour.roads)for(let k=1;k<knots.length;k++){
-      const [x,z]=knots[k-1],run=knots[k][0]-x,rise=knots[k][1]-z,len=Math.hypot(run,rise);
-      if(len<1)continue;
-      const dx=run/len,dz=rise/len,N=Math.ceil(len/.37),span=len/N;
-      const sample=(t,off=0)=>Ws(x+dx*t+off*dz,z+dz*t-off*dx);
-      const full=Math.min(width,3.8);
-      for(let j=0;j<N;j++){
-        const at=(j+.5)*span,px=x+dx*at,pz=z+dz*at;
-        if(J2(px,pz)||Harbour.lot(px,pz,.49))continue;
-        const gradient=Math.abs(sample(at+.7)-sample(at-.7))/1.4;
-        if(gradient<.185)continue;
-        // Split across the slope to follow camber on the hillside.
-        const straight=Math.abs(dx)<.01&&Math.abs(px)<.1;
-        if(straight&&pz< -78.3&&pz> -83.5)continue;
-        const cols=straight?1:Math.ceil(full/1.03),w=full/cols;
-        for(let col=0;col<cols;col++){
-          const off=(col+.5-cols*.5)*w,tx=px+off*dz,tz=pz-off*dx;
-          if(Harbour.lot(tx,tz,.28))continue;
-          const high=o=>Math.max(sample(at+span*.5,o),sample(at-span*.5,o));
-          const y=(straight?Math.max(high(0),high(-1.6),high(1.6)):high(off))+.065;
-          Harbour.tread(tx,tz,dx,dz,w,span,y);
-          f(tx,y,tz,Math.atan2(dx,dz));
-          d([0xc8b69e,0xc7b19a,0xc3af99,0xc7b59c][Math.floor(4*stonework())],0,-.257,0,w-.007,.514,span+.002);
-          h=1;
-          const lip=sample(at+.18,off)<sample(at-.18,off)?1:-1;
-          d(0xe4cfad,0,-.025,lip*span*.494,w-.013,.051,.041);
-          if(col===0||col===cols-1)for(const edge of (cols===1?[-1,1]:[col===0?-1:1])){
-            d(0x9a8672,edge*(w/2+.065),-.12,0,.139,.41,span-.005);
-            if(straight)d(0xdac6a7,edge*(w/2+.065),.086,0,.19,.055,span-.006);
+    // Stonework follows the engineered beds. A level cap spans the entire
+    // street, and a continuous sloping cheek retains each side of the cut.
+    const limestone=[0xd5c3a9,0xd3c0a3,0xd9c7ae,0xd7c5aa];
+    for(const run of Harbour.flights){
+      const {x,width,sections,slabs,rise}=run,main=x===0,edge=width*.5-.13;
+      f(x,0,0);
+      for(const [j,tile] of slabs.entries()){
+        const {a:from,b:to,y,step}=tile,z=-(from+to)/2,len=to-from;
+        if(tile.edge)continue;
+        const top=step?limestone[j%4]:0xd9c8b0;
+        d(0x9b8166,0,y-.48,z,width,.82,len);
+        d(top,0,y-.042,z,width,.084,len);
+        if(step)d(0xe6d4b8,0,y-.046,-from+.006,width,.057,.024);
+        if(!step){
+          for(let side of [-1,1]){
+            d(0x905837,0,y+.004,z+side*(len*.5-.083),width-.42,.008,.063);
+            d(0x905837,side*(edge-.17),y+.004,z,.068,.008,len);
           }
-          if(straight)for(let seam=-1;seam<=1;seam++)
-            d(0x9d8b7b,.99*seam+(j%2?.28:-.24),.001,0,.012,.004,span-.026);
+          if(main&&len>1.1){
+            for(let k=-2;k<=2;k++){
+              const shade=k%2?0xa35f40:0x336468;
+              d(shade,k*.44,y+.009,z,.263,.014,.263,0,.785);
+              d(top,k*.44,y+.018,z,.139,.009,.139,0,.785);
+            }
+          }
+        }
+        h=1;
+        if(step){
+          const blocks=main?5:3;
+          for(let i=1;i<blocks;i++){
+            const seam=width*((i+(j%2?.18:-.18))/blocks-.5);
+            d(0xa58f78,seam,y+.002,z,.013,.004,len-.014);
+          }
+          if(main){
+            // Two narrow blue azulejo bands run up the risers.
+            for(let sign of [-1,1])for(let i=-1;i<=1;i++)
+              d(i?0x376073:0xebe0c1,sign*(edge-.38)+i*.096,y-.125,-from+.006,.091,.081,.013);
+          }
+        }
+        h=0;
+      }
+      for(const side of [-1,1]){
+        const X=side*edge;
+        for(const s of sections){
+          const dy=s.high-s.y,depth=s.end-s.n,angle=Math.atan2(dy,depth);
+          const z=-(s.end+s.n)*.5,mid=(s.y+s.high)*.5;
+          const rail=main?.46:.24;
+          const length=Math.hypot(dy,depth),height=rail+3.46;
+          // Sheared blocks have vertical end faces at every landing.
+          function coping(mat,base,tall,wide){
+            const matrix=d(mat,X,base+tall*.5,z,wide,tall,depth);
+            matrix.elements[9]=-dy;
+          }
+          coping(0xbba182,mid-3.46,height,.26);
+          coping(0x89684d,mid+rail-.04,.042,.28);
+          coping(0xe2ccaa,mid+rail,.097,.35);
+          if(main&&depth>1){
+            d(iron,X,mid+.94,z,.054,.058,length,angle);
+            for(let j=0;j<Math.ceil(depth/.36);j++){
+              const t=(j+.5)/Math.ceil(depth/.36);
+              d(iron,X,s.y+t*dy+.736,-s.n-depth*t,.029,.42,.029);
+            }
+          }
+        }
+        const start=sections[0],end=sections.at(-1);
+        a.push([x+X,-(start.n+end.end)*.5,.137,(end.end-start.n)*.5,0,end.high+1]);
+        if(main){
+          for(const s of sections.filter(v=>v.count))for(const [n,y] of [[s.n,s.y],[s.end,s.high]]){
+            d(0xb79a79,X,y+.11,-n,.39,1.73,.39);
+            d(0xe3cfb4,X,y+.965,-n,.47,.132,.47);
+            g(0x89654b,X,y+1.076,-n,.155,.095);
+            p(0xddd0b6,X,y+1.224,-n,.174,.198,.174);
+          }
         }
       }
     }
+    const aprons=CoveArt(({tri})=>{
+      for(const run of Harbour.flights){
+        for(const tile of [run.slabs[0],run.slabs.at(-1)]){
+          const first=tile===run.slabs[0],outer=first?tile.a:tile.b,inner=first?tile.b:tile.a;
+          const count=tile.edge.length-1;
+          for(let j=0;j<count;j++){
+            const l=run.x+run.width*(j/count-.5),r=l+run.width/count;
+            const a=[l,tile.y,-inner],b=[r,tile.y,-inner];
+            const c=[l,tile.edge[j],-outer],d=[r,tile.edge[j+1],-outer];
+            const shade=limestone[Math.floor(j/4)%4];
+            tri(shade,a,b,d);tri(shade,a,d,c);
+            for(const [u,v] of [[a,b],...(j===0?[[a,c]]:j===count-1?[[b,d]]:[])]){
+              const e=[u[0],u[1]-.83,u[2]],f=[v[0],v[1]-.83,v[2]];
+              tri(0xa1866c,u,v,e);tri(0xa1866c,e,v,f);
+            }
+          }
+        }
+      }
+    },"Ракушки · камень на стыках улиц");
+    s.add(aprons);
     f();
     // Strings over the paseo and washing between neighbouring façades.
     const cloths = [];
@@ -12432,7 +12979,7 @@ landPos=position;coastNormal=normal;`,
         }
       }
     }
-    for (let z of [-27, -60]) {
+    for (let z of [-27]) {
       let left = Ws(-4, z),
         right = Ws(4, z);
       for (let k of [-4, 4]) {
@@ -12580,6 +13127,23 @@ landPos=position;coastNormal=normal;`,
       Cove.limit(q);
       if(y)[I,F]=Harbour.contact(I,F,true);
       if(y&&Harbour.room){[q.x,q.z]=Fl(I,F);return}
+      if(y){
+        // Flexible outer foliage resists movement, woody centres displace
+        // the player. Resolve roots before rigid walls to avoid tunnelling.
+        const id=cell(I,F);
+        for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+          const list=roots.get(id+i+256*j);if(!list)continue;
+          for(const [x,z,r,reach] of list){
+            const dx=I-x,dz=F-z,dist=Math.hypot(dx,dz);
+            if(dist>=reach)continue;
+            Brush.press(.86*je(1-dist/reach));
+            if(dist<r){
+              if(dist<1e-6)I=x+r;
+              else{I=x+dx*r/dist;F=z+dz*r/dist}
+            }
+          }
+        }
+      }
       for (let [R, U, L, k, O, z] of a) {
         if(y&&aBuilding.has(R+U*512))continue;
         if (!y && q.y > z) continue;
@@ -12597,7 +13161,8 @@ landPos=position;coastNormal=normal;`,
         for (let [R, U, L, tree] of c) {
           if(tree&&timber?.removed(...tree))continue;
           let k = GT(I - R, F - U);
-          k < L + 0.25 && k > 1e-5 && ((I += ((I - R) * (L + 0.25 - k)) / k), (F += ((F - U) * (L + 0.25 - k)) / k));
+          if(k<=1e-5){I=R+L+.25;continue}
+          k < L + 0.25 && ((I += ((I - R) * (L + 0.25 - k)) / k), (F += ((F - U) * (L + 0.25 - k)) / k));
         }
       [q.x, q.z] = Fl(I, F);
     }
