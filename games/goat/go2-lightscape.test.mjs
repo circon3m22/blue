@@ -129,3 +129,41 @@ test('rain and motes scale with visible area and turn off indoors',()=>{
   update(p,false)
   assert.ok(scene.children.every(mesh=>!mesh.visible))
 })
+
+test('sprint zoom reveals the same world-space rain, motes and snow without reseeding',()=>{
+  const alpine=readFileSync(new URL('../../go2/alpine.js',import.meta.url),'utf8')
+  const {islandView,makeBreeze,mountainAir}=runInNewContext(source+'\n'+alpine+'\n;({islandView,makeBreeze,mountainAir})')
+  const view=islandView(T),scene=new T.Scene(),clock={value:1200}
+  const camera=new T.OrthographicCamera(-16,16,7,-7,.1,150)
+  const weather={shared:{},region:new T.Vector4(),rain:new T.Vector4(1,0,0,0)}
+  const breeze=makeBreeze(T,scene,clock,weather,view)
+  const snow=mountainAir(T,clock).flurry(scene,view)
+  const p=new T.Vector3(1060,3,2260)
+  let initial,rest
+  for(const chase of [0,.12,.43,.98,1,.65,.3,0]){
+    camera.position.copy(p).add(new T.Vector3(13,23,18))
+    camera.lookAt(p)
+    camera.zoom=1/(1.09+.27*chase)
+    camera.updateProjectionMatrix()
+    view.update(camera)
+    rest??=view.area
+    if(chase===1)assert.ok(view.area>rest*1.5)
+    breeze(p,true)
+    snow(new T.Vector3(928,112,1980))
+    const fields=scene.children.map(mesh=>{
+      const period=mesh.material.uniforms.particleSpan.value
+      assert.ok(mesh.visible&&period.x*period.y>view.area)
+      return [...period.toArray(),mesh.geometry.drawRange.count]
+    })
+    assert.equal(fields.length,3)
+    initial??=fields
+    assert.deepEqual(fields,initial)
+    clock.value+=1/60
+    p.x+=.1
+  }
+  const travel=scene.children[0].material.uniforms.travel.value
+  const before=travel.clone()
+  weather.rain.w=1
+  breeze(p,true)
+  assert.ok(travel.distanceTo(before)<.07)
+})

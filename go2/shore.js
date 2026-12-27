@@ -195,30 +195,217 @@ function blueReel(canvas){
     }
     for(let i=0;i<2;i++)cloud(122+124*i+sin(t*.19)*11,69+i*32,5-i,skies[index][4],skies[index][5],6+i)
   }
-  // Knopik, looking out to sea. The scarf, ear and tail move independently.
-  const fur={k:'#211433',s:'#6a2839',b:'#a83c2e',r:'#ec5726',o:'#ff8732',y:'#ffbf52',p:'#ffe491',w:cream}
-  function dog(t){
-    const sway=round(2*sin(t*2.7))
-    ctx.save();ctx.translate(-13,15);ctx.rotate(.16*sin(t*2.7))
-    glyphs(fur,'   kkkkk/  kpppppk/ kwwwwppk/kwwpprryk/kpprrrook/kryrooook/ krrbooyykk/ krrbbooyyykkk/  krrbbbroooooook/   ksbbbbrrrrrrrk/    kksssbbbbbbbk/      kkkkkkkkkk',-19,-7)
-    ctx.restore()
-    glyphs(fur,'    kkkkkkkkkk/  kkroooooyyyok/ krooooooooyyyok/kbroooooooooyyok/kbroooooooooyyook/ksbroooooooooyyok/ksbroooooooooyyok/ksbbrooooooooyyok/kssbbroooooooyyok/ kssbbrrrrrrryyok/ kkssbbrrrrrrrook/ krsbbbbbbbbbsskk/ ksskkssssssssssk/  kkkkkkkkkkkkkk',-9,11)
-    ctx.save();ctx.translate(0,sway*.48)
-    glyphs(fur,'   kk                kk/  kypk              kypk/  koyyk            koypk/  krroyk  kkkkkkk kroyyk/  krrooykkyyyyyyykkroyyk/  kbrroooypppppppyorroyk/  kbroooyyyyyyyyyyyoooyk/  kroooyyoooooooooooyyyk/ kroooyyoooooooooooooyyyk/ krooyoooooooooooooooyyyk/ kroooooooooooooooooooyyk/kbroooooooooooooooooooyyyk/kbroooooooooooooooooooyyyk/kbrooooooooooooooooooyyyywkk/ksbrooooooooooooooooyyywpwwk/ kbbroooooooooooooooyywpppk/ ksbbrooooooooooooyyyyyywk/  kssbbrrooooooooyyyyyyk/   kkssbbrrrrrryyyyyykk/     kkkkkkkkkkkkkkkk',-13,-8)
-    for(let i=0;i<32;i++){
-      const n=-3-i,y=9+sin(t*5-i*.32)*i*.108-i*.18
-      box('#581739',n,y,1,6)
-      box('#ff3547',n,y+1,1,4)
-      box('#ff9275',n,y+1)
-    }
-    box('#851c38',-10,10,20,5);box('#ff3342',-10,10,20,3)
-    box('#ff9471',-7,10,17);box('#ed293c',-11,9,5,5)
-    ctx.restore()
+  // Pixel poses from the island's dog and winged Skebob meshes.
+  // Bake the outline once, so the reel needs neither Three nor the world.
+  function sprite(w,h,rows){
+    return buffer(w+2,h+2,()=>{
+      const pixels=rows.join('/')
+      for(const [x,y] of [[0,1],[1,0],[1,2],[2,1]])glyphs(castColors,pixels,x,y)
+      ctx.globalCompositeOperation='source-in'
+      box('#190f2c',0,0,w+2,h+2)
+      ctx.globalCompositeOperation='source-over'
+      glyphs(castColors,pixels,1,1)
+    })
   }
+  const castColors=Object.fromEntries([..."abcdefghijklmnopqrstuv"].map((k,i)=>[k,"#"+["180f21","261729","3c2332","513045","734046","984734","b45b34","dd7138","f68c41","ffa558","ffc070","ffdb9d","ffe8bf","fff9df","ffffff","33253d","514260","846362","ff5127","ff7126","ff9e35","ffda55"][i]]))
+  const face=sprite(58,68, [
+    '',
+    '                cffd',
+    '                giiid',
+    '               cgjijhc                     dffc',
+    '               chnjijf                    ejiif',
+    '               eknliiie                  dijiig',
+    '               fmnnjhihc                chjnjhhc',
+    '               gnnnmhhif               cgjnnjhhc',
+    '              cknnnnkhiid              fimnnkhhc',
+    '              clnnnmmhhig             eimnnnkghd',
+    '              clmmmmljhhieccccccccc  chmnnnmlghd',
+    '              ckllllljhhijkkkkkkjhrrdgkmmmmmkghe',
+    '              chkkkkkjjkkkkkkkkllllkghlllllljghe',
+    '              cgggijkkjjjjjjkkkkkkkkkjllllkkhghd',
+    '              cffijjjjjjjjjjjjjjjjjjjjkjjjihfggc',
+    '               cgjjjjjjjjjjjjjjjjjjjjjjjiggfffgc',
+    '              cfjjjjjjjjjjjjjjjjjjjjjjjjjhffffd',
+    '              chjjjjjjjjjjjjjjjjjiiiiiijjjiiihe',
+    '              cjjijjjjjiiiiiiiiiiiiiiiiiiiijjjgc',
+    '              cecriijiiiiiiiiiiiiiiiiiiiiiiijjhc',
+    '              clnnnnljiiiiiiiiiiiiiihggiiiiijjic',
+    '             cckmmmmmkiiiiiiiiiiilmmmlrehiiiijjc',
+    '             cheerrjjiiiiiiiiiiijmnnnnmrgiiiijjd',
+    '             eifrdceiiiiiiiiiiiiihrkkkhdhiiiijjf',
+    '             fhrneccghiiiiiiiiiihedccdfhhhiiiiigc',
+    '            cfherdcbfhhhhhhhhhhhfemrccehghhhhhhgc',
+    '            cghceecbghhhhhhhhhhhfdlrbbegggghhhhgc',
+    '            cgggccbeghhhhhhhhhhhfceecbfggggghhhgc',
+    '            cckmmlmmkhhhhhhhhhhhgecccdfggggghhhgc',
+    '            cemnnnnnleeeeefffgghklkrklkhggggghhfc',
+    '           cemnnnnnnrdeeedceeekmnnnnnnnnjfgggghc',
+    '           crmmnnnnmdccdeecccrnnnnnnnnllnhffgggc',
+    '           ccllmmmmmlkdbbbaarmnnnnnnnnnlllfhgdec',
+    '            cjkrklmnnmnkerrmnnnnnmmmmmlkklgggec',
+    '            ceklrjlmkrkkelmllmmmllllllkjljfffc',
+    '             cdrkkllreedceeeelllkkrkllllkdccc',
+    '             crrcerrkrrrderrrkllkrkllllrdccc',
+    '             clnnlldehjjkjjkkkkkkjrrrrdcc',
+    '             dnmnnlggeceefrrrrrredfffgfehfd',
+    '            crlllmrjiiemlkrrrrrrkmmjijijjjic',
+    '            ejkkkhgihhennnnnnnnnnnniiiiiiiif',
+    '            djjjjfhhhfrnnnnnnnnnnmlhhhiihhhhc',
+    '            cjiiifhhgdlnnnnnnnnnnmjgghhhhhghe',
+    '            chiihfhggclmnnnnnnnnmmrggghhhhghf',
+    '            cgiigghggfdknnnnnnnmlkeggghhhgggg',
+    '             chhfhggfhhfnnnnnnmmkfggggghgggggc',
+    '             cehfhggfhhglnnnnmmlhgggggghggggge',
+    '              celhggfhhghmmmmmljgggggggggggggf',
+    '              dmnnlkghhhglmmmmkhggggggggggghjjd',
+    '              rnnnmmmlhhghmmmlhggggggfggklnnnnlc',
+    '              emmmmlllgggfgllhggggfffffgnnnmmmme',
+    '              crlllllrfgggefgffffffffffgmmmmllld',
+    '               cgjjjhccffffffffffffffffdllllllr',
+    '                 cccc  cgfffffffffffffccekkjhec',
+    '                      ehhggffffffffgghgd cdcc',
+    '                      chhhgggfccfhhhhhhf',
+    '                       ghhgghc  chhhhghc',
+    '                       ehhgggc   ghhggf',
+    '                       fhggggc   fhgggf',
+    '                       fgggfgc   fgggff',
+    '                       fgggffc   fgggff',
+    '                      cgggfffe  cfggfffc',
+    '                      rlkkkkkj  rihhhhif',
+    '                     emmnnmmnmedmmmmmmmk',
+    '                    cnnnnnnnmmrmmnnmnmmmr',
+    '                    ckkllllkkkrmmmmmmlllr',
+    '                     ceeeeeeecdrrrrrrrrfd',
+    ''
+  ])
+  const skebob=sprite(112,76, [
+    '',
+    '                                                                                                        rr',
+    '                                                                                                       rrr',
+    '                                                                                                rr   rrrre',
+    '                                                                                               rrr hrreeeed',
+    '                                                                                        rr   rrreerreeeeddd',
+    '                                                                                       rrr  reeeerreeeeddd',
+    '                                                                                 r    rrrrrreeeerreeeedddd',
+    '                                                                                rrr rrreerreeeerreeeedddd',
+    '                                                      ccc                     rrrrerrreeereeeeereeeeddddd',
+    '                                                     ccccc               rr  rreeeeeeeeereeeeereeeeddddd',
+    '                                                bbb ccccccc            rrrrrrreeeeccceereeeeereeeedddddd',
+    '                                               bbbbbccccccc   ccc rr  rrrrrrreeeeccccdeeeeeereeeedddddd',
+    '                                               cbbbbbccccccc ccccrrrrrrrreeeeeeeccccccedcddeeeeeddddddc',
+    '                                               cbbbbbbcbcccdeerrrrrrrrrrrrrdccecccccccddccereeeedddddc',
+    '                                              cccbbbbbcbacegrrrrrrrrrrrrrrecccdccccccccdcceeeeedddddcc',
+    '                                              cccbbbbbcccrrrrrreeeeeeeeeeeccccccccbbcccdccdeeedddddcc',
+    '           rr                                 ccccabbbcrrrreeeeeeeeeeeeeecccccccccaaccccccdeeddddddc',
+    '         redeerrr                             ccccbaacrrfeeeeeeeeeeeeeeedccccccccbaaacbaccceddddddcc',
+    '       recdccccdder                            ccbbbbabceeeeeeddddddddddcccccccccaaaabbabccddddddcc',
+    '      reecbbccccccdee                          cbbbbbaaaabdddddddddddddddcccbcccbaaaabbaaccdddddccc',
+    '     eedcccbbccbbbccdeer                       bbbbbaaaaaaccccccccccbcccccccaabccaaaacdbabdddddccc',
+    '    recccccbbbccbbbbccdeer                     abbbbbaaababbbbcccccbbbcccccbaaabcbaadhjifcddddccc',
+    '   rddccbcccbbbccbbbbbccdeer                  cbabcbbbabbabbaabbcccbbbbccccbaaaaccadjjjjjgdddccc',
+    '  rddccccbcccbbbccbbbbbbccderr                bbbabcbbbbbbbaaaaacccbbbbbehjifaaaccejjiirrrfdcccc',
+    '  edcccccbbccccbbccbbbbbbbccderr             aabbbabbbbcbbbbaaaabcbcbbbejjjjjgaaccfjiirqqqrcccc',
+    '  ddccccccbbccccbbbcbbbbbbbbccder            aabbbbabbbccbbbbaaabcbbbbdjjiirrreaccguihqprmqdcc',
+    '   dcccbcccbbbcccbbbccbbbbbbbbccder        heaacbbbaabbcccbbbaaaaccccbgjiirqqqebccfiigqprmddc',
+    '    ccccbccccbbbcbbbbbcbbbbbbbbbcdder     hgcbbccbbbaabcccbbbaaaabcccajuiiqpqmqcbcchirppqrdpc',
+    '      cccbbcccbbbccbbbbcbbbbbbbbbccder   ggrcbcccccbaabcccbaaaabbbbcbdjiigqprmqcbbbehepppppd',
+    '       cccbbbccbbbbcbbbbbcbbbbbbbbbccder rrrebccccccbbbbcccaaaabccccbdiiigppqrdpbbbehfppppp',
+    '        cccbbbccbbbbccbbbbcbbbbbbbbbbcdderrfcccccbbbbbbbbccbaaaacbbbbdiihgppppppbbbchgppppd',
+    '          cccbbbccbbbbcbbbbbcbbbbbbbbbccdeeedccccbabbbbbbbbbaaaabaaaacihhgpppppbdfgghhfppd',
+    '           cccbbbbccbbbbcbbbbcbbbbbbbbbbccdeecccccbcbbbbbbbbaaaaabaaaaghhhppppehiiiiiiihge',
+    '             cccbbbbcbbbbbbbbbbcbbbbbbbbbbcddedcccccbbbbbbaaaaaaaaaaaaehhgfppdhtiiiiiiiihf',
+    '               cccbbbbcbbbbcbbbbbcbbbbbbbbbccdeeccccbbbbbaaaaaaaaaaaaaafggggghttiiiiiiiiiii',
+    '                 ccbbbbbcbbbbbbbbbbbbbbbbbbbbcddecccbbbbbaaaaaaaaaaaaaaafhhhthhiiiiiiiiiiiii',
+    '                   ccbbbbbbbbbbbbbbbbbbbbbbbbbbcdedbbbbbbaaaaaaaaaaaaaacttthhttitttthhtiiiiiii',
+    '                      cbbbbbbbbbbbbbbbbbbbbbbbbbcdecbbbbbaaaaaaaaaaaaafttthhtitttthhhiiiiiiiiii',
+    '                        cbbbbbbbbbbbbbbbbbbbbbbbbbcdcbbbbaaaaaaaaaaaaftttthhttttthhhhittiiiiiiii',
+    '                           bbbbbbbbbbbbbbbbbbbbbbbbcdcbbaaaaaaaaaaaaatttthhhtttthhhttttttthhhhiii',
+    '                              bbbbbbbbbbbbbbbbbbbbbbbcbbaaaaaaaaaaaactttthhttttthhtttttthhhhtiiiii',
+    '                                  baeddcccccbbbbbbbbbbcccccaaaaaaaaafttthhhtttthhhttttthhhhtiiiiiii',
+    '                                    feeeeedddcccbbbbbbcccccccaaaaaaafhhhhgghtthhhhtttthhhhttttthgggh',
+    '                                    feeeeeddddddcccccccccccccccbbcccdhhhggghhhhhhttttthhhtttttfeeeeef',
+    '                                    eeeeeeddddddcccccccccccccccccccccfhggggghhhgghttthhhhttthedddddeee',
+    '                                    eeeeeddddddcccccccccccccccccccccccfgggggggggghhhhhhhtttteccccdeeeee',
+    '                                    eeeeedddddcccccccccccccccccccccccccfgggfgggggghhhhghttthdcccdddddeee',
+    '                                    eeeeedddddcccccccccccccccccccccccccccfggfgggfgggggghttgccccdccccceee',
+    '                                    eeeeeddddcccccccccccccccccccccccccccccceffffgfggggghhhfcccccccccdeeee',
+    '                                     eeeeddddccccccccccccccccccccccccccccbbbbbbccdefgggghhfccccccccdccddee',
+    '                                      eeedddccccccccccccccccccccccccccbbbbbbbbbbcccc gggggeccccccccccccdee',
+    '                                      eeedddccccccccccccccccccccccccbbbbbbbbbbbbccc     ggfcccccccccccdddee',
+    '                                       eedddccccccccccccccccccccccbbbbbbbbbbbbbbccc       fccccccccccccccdde',
+    '                                       eedddccccccccccccccccccccbbbbbbbbbbbbbbbbcc          ccccccccccccccee',
+    '                                        ddddccccccccccccccccccbbbbbbbbbbbbbccccde            ccccccccccccddee',
+    '                                        dddccccccccccccccccdedddcccccbbbccddddccd              cccccccccccccde',
+    '                                         ddccccccccccccccccdedddddccbbbbccccccbb                ccccccccccccce',
+    '                                           cccccccccccccccbcdddcccbbbbbbbbbbbbbb                  cdcccccccccc',
+    '                                            ccccccccccccccbcdccbbbbbbbbbbbbbbcc                    dccccccccbc',
+    '                                              ccccccccccccbccccbbbbbbbbccccccc                      ccdccccbbc',
+    '                                               ccccdddddccccdddddcccccccccccc                        cdcccbbbc',
+    '                                                 cccddddddddddddccccccccccc                           dccbbbb',
+    '                                                  ccccdddddddddcccccccccc                               cbbb',
+    '                                                     cegfcccddcccccccddc',
+    '                                                       ihh  dccccccghh',
+    '                                                       ihh         iih',
+    '                                                       ihh         iih',
+    '                                                       ihh         iihvvvv',
+    '                                                      uihh        vvvvvvvvvv',
+    '                                                      uihivv     vvvvvvvvvvvv',
+    '                                                     vvvvvvvvvv   jjkvvkjjjj',
+    '                                                    vvvvvvvvvvvv   jjjiiii',
+    '                                                     jkvvvvvjjjj',
+    '                                                      jjjjiiii',
+    ''
+  ])
+  const back=sprite(37,44, [
+    '                         d',
+    '       hhe             chif',
+    '      eiiie            giig',
+    '      fiiih           fiihh',
+    '      fhhhig         ehhhhhd',
+    '      fhhhhif        ghhhghf',
+    '      ghhhhhhdccdccceihhhghf',
+    '      fhhhhijkklllkkihhhgggf',
+    '      fggijjjjjjjjjjjjhggfff',
+    '      efjjjjjjjjjjjjjjjiggfc',
+    '      cijjjjjjjjjjjiiijjjjje',
+    '      ejjjjjjjjiiiiiiiiiijjf',
+    '      fjjjjjiiiiiiiiiiiiiijh',
+    '      gjjjjjiiiiiiiiiiiiiijic',
+    '      hjjjjiiiiiiiiiiiiiiiiie',
+    '     ciiiiiiiiiiiihhhhhhhhhhf',
+    '     cihhhhhhhhhhhhhhgggghhhf',
+    '     dhhhhhhhhhhhhhhgggggghhfc',
+    '     chhhhhhhhhgggggggggggghfe',
+    '     cggggggggggggggggffffgghe',
+    '      eggggggggggggffffffffffd',
+    '      cfffffffffffffffffffecc',
+    '       ceffffffffffffeededcc',
+    '         cdeffffffffrmnnkc',
+    '         ghfhjjjjjjrnnnnnlc',
+    '        eiiijjjiiigmnnnnnnr',
+    '        ghhiiiiiiifnnnnnnnmc',
+    '        ghgihhhhhhrnnnnmmmmr',
+    '       chggihhhhhgrlllllllljc',
+    '       fgghhhhhhhejjiiihhhhid',
+    '       ggfhhhhhhggihhhggggghc',
+    '      rnlhhhhhhgeihhgggggggfc',
+    '      rmmmjggggehhggfffffffc',
+    '      ekllrfggegggffffffffee',
+    '        eedcfffgfffffffeerr',
+    '           ghfffeeeeddc c',
+    '           fhhgf dhggg',
+    '           chggf  ghgf',
+    '           dggff  gggf',
+    '           eggfe  ggff',
+    '           rkjjkrehhghe',
+    '          emnmmmlknmmmmr',
+    '          ejjkjjrklllllr',
+    '                 ceeeed'
+  ])
   const edge=buffer(224,224,()=>{
     // Hand-cut stepped edge, with grass and warm grass seeds.
     for(let x=0;x<165;x++){
-      const y=round(165+max(0,x-82)*.32+sin(x*.15)*1.5+rand(x)*2)
+      const y=round(165+max(0,x-82)*.74+sin(x*.15)*1.5+rand(x)*2)
       box('#211433',x,y,1,224-y)
       box('#44204a',x,y,1,2+rand(x+2)*7)
       if(x%2)line('#271134',x,y+2,x+2,y-rand(x+5)*9)
@@ -231,7 +418,7 @@ function blueReel(canvas){
     box(cream,33,6,152,55);box(cream,20,18,177,44)
     box(cream,8,31,56,48);box(cream,153,31,56,97)
     box(cream,31,92,167,47);box(cream,19,104,75,51)
-    box(cream,8,117,56,102);box(cream,8,171,201,48)
+    box(cream,8,117,85,102);box(cream,8,165,201,54)
   })
   const foil=buffer(248,250,()=>{
     for(const [color,d] of [['#281754',13],['#812776',9],['#ff6a66',5],['#ffd575',2]]){
@@ -246,15 +433,13 @@ function blueReel(canvas){
   function portal(index,t,x,y,size,px,py){
     const out=ctx
     ctx=windowView.getContext('2d')
-    ctx.clearRect(0,0,224,224)
-    ctx.save();ctx.translate(-112+round(px*3),-54+round(py*2));sea(index,t);ctx.restore()
+    box("#111936",0,0,224,224)
+    ctx.save();ctx.translate(-112+round(px*3),-46+round(py*2));sea(index,t);ctx.restore()
     const c=skies[index]
     for(let i=0;i<26;i++){
       const u=rand(i)*224
       box(c[10],u,173+rand(i+11)*40+sin(t+i)*1.5,rand(i+8)*14+1)
     }
-    ctx.globalCompositeOperation='destination-in'
-    draw(numeral,0,0);ctx.globalCompositeOperation='source-over'
     draw(edge,0,0)
     ctx.globalCompositeOperation='destination-in';draw(numeral,0,0);ctx.globalCompositeOperation='source-over'
     ctx=out
@@ -262,7 +447,7 @@ function blueReel(canvas){
     ctx.translate(-112,-112)
     draw(foil,-12,-6)
     draw(windowView,0,0)
-    ctx.save();ctx.translate(64,130);ctx.scale(1.54,1.54);dog(t);ctx.restore()
+    draw(back,41,113+sin(t*2.7)*.6,47,56)
     cloud(183+sin(t*.32)*6,77,8,c[4],c[5],99)
     cloud(30+cos(t*.26)*5,57,6,c[4],c[5],11)
     for(let i=0;i<21;i++){
@@ -298,41 +483,6 @@ function blueReel(canvas){
       }
     }
     for(let i=0;i<22;i++)oval(i%3?'#7ce4ea':cream,rand(i)*123,95+rand(i+14)*10,7,3)
-  })
-  const skebob=buffer(122,82,()=>{
-    for(const d of [-1,1])for(let i=0;i<9;i++){
-      for(let j=0;j<28-i;j++){
-        const x=61+d*(14+31-i*3+j*.38)
-        box('#211535',x,4+i*5+j,8,4)
-        box(i%2?'#3943ad':'#3553c4',x+2,6+i*5+j,5,2)
-        box('#87c5ff',x+2,6+i*5+j,2)
-      }
-    }
-    oval(ink,63,45,33,31);oval('#272066',63,43,31,28)
-    oval('#3d56c9',59,36,25,20)
-    for(const d of [-1,1]){
-      oval(ink,61+d*13,41,12,13)
-      oval('#fff1c8',61+d*13,40,9,11)
-      oval(ink,61+d*10,41,5,8);box(cream,60+d*10,36,3,3)
-      line(ink,59,32,58+d*28,17,6)
-    }
-    for(let i=0;i<27;i++){
-      const w=round(15-i*.51)
-      box(ink,61-w,45+i,2*w+1)
-      box('#ff8c28',62-w,45+i,2*w-2)
-      box('#ffd85d',62-w,45+i,w-1)
-    }
-    for(let i=0;i<3;i++)line('#564eff',58+i*4,17,52+i*7,4,4)
-  })
-  const face=buffer(54,52,()=>{
-    for(let i=0;i<19;i++){
-      box('#6e1931',i+6,30+i,40-i,5)
-      box('#ff3942',i+6,31+i,38-i,3)
-    }
-    ctx.save();ctx.scale(2,2)
-    glyphs(fur,'   kk              kk/  kyyk            kyyk/  koyok  kkkkkk  koyok/  korokkyyyyyyykkyorok/  kobkoyoooyooooookbok/  kbroooooooooooooobk/ koooooooooooooooooook/ kooooooooyooooooooook/ koooooooyyyooooooooook/ kooyyoooypyooooyyyook/ kroyyyoooyyooooyyyrok/ krokkkwrooooorkkkworok/ krkwkkoorrrrokkwkkrrok/ krkkkkwpppkkppwkkkkrok/ kpppppppkkkkkkppppppk/  kwwwwwwwkkkkwwwwwwk/  kbwwwwwwwkkwwwwwwbk/   kbwwwwwkwwkwwwwbk/    kkbwwwwwwwwwbkk/      kkbbbbbbbkk/        kkkkkkk',1,0)
-    ctx.restore()
-    box(gold,16,44,7,6);box('#fffaad',17,45,3,2)
   })
   const fort=buffer(167,139,()=>{
     for(let i=0;i<6;i++)pine(14+i*27,124,39+rand(i)*40,'#1a2357','#686bc6')
@@ -385,8 +535,8 @@ function blueReel(canvas){
     [palm(-1),177,-14,150,1.22,.12],
     [ship,74,27,230,1.48,-.17],
     [headland(false,1),-205,19,279,1.82,.13],
-    [skebob,-94,-26,363,1.54,.21],
-    [face,106,5,477,3.54,-.22],
+    [skebob,-91,-20,363,1.59,.21],
+    [face,98,1,477,3.05,-.22],
     [headland(true,1),-145,26,582,1.29,-.09],
     [headland(true,-1),173,29,643,1.53,.1],
     [fort,-87,9,740,1.42,.09],
@@ -398,10 +548,12 @@ function blueReel(canvas){
     const roll=.078*sin(u*2.2)-.046*cos(u*1.1)
     ctx.save()
     ctx.translate(224,126);ctx.rotate(roll)
-    ctx.save();ctx.scale(1.32,1.32);ctx.translate(-224-dx*.27,-126-dy*.27)
-    sea(0,t);ctx.restore()
-    for(const [index,alpha] of [[1,smooth((u-.74)*2.1)],[2,smooth((u-2.7)*2)],[3,smooth((u-4.1)*2)],[0,smooth((u-5.7)*2)]]){
-      if(!alpha)continue
+    const skies=[[0,1],[1,smooth((u-.74)*2.1)],[2,smooth((u-2.7)*2)],[3,smooth((u-4.1)*2)],[0,smooth((u-5.7)*2)]]
+    let base=skies.length-1
+    while(skies[base][1]<1)base--
+    for(let i=base;i<skies.length;i++){
+      const [index,alpha]=skies[i]
+      if(!alpha)break
       ctx.save();ctx.globalAlpha=alpha
       ctx.scale(1.34,1.34);ctx.translate(-224-dx*.27,-126-dy*.27)
       sea(index,t);ctx.restore()
@@ -467,12 +619,12 @@ function blueReel(canvas){
       for(let j=0;j<h;j++)for(let i=0;i<w;i++){
         const d=Math.hypot((i-x)*.84,j-y)
         const u=d+7*cos(j*.054+i*.018)+6*sin(i*.04+j*.04)+3*cos(.078*i-.055*j)
-        if(u%10<.94&&d>84)box('#44356856',i,j)
+        if(u%10<.94&&d>84)box('#44356839',i,j)
       }
       const g=ctx.createRadialGradient(x,y,5,x,y,h*.66)
       g.addColorStop(0,'#ff577736');g.addColorStop(.7,'#6e35bd25');g.addColorStop(1,'#6e35bd00')
       box(g,0,0,w,h)
-      for(let i=0;i<w*h/820;i++)box(i%4?'#988be283':'#ffe1b9bd',rand(i)*w,rand(i+5)*h)
+      for(let i=0;i<w*h/1150;i++)box(i%4?'#988be283':'#ffe1b9bd',rand(i)*w,rand(i+5)*h)
     })
   }
   function menu(t,now){
