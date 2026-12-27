@@ -535,6 +535,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./cape-explore.js?v=discovery2"></script>
 <script src="./cape-terrain.js?v=undercut2"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
+<script src="./cedar.js?v=1"></script>
 <script src="./waves.js?v=surf1"></script>
 <script src="./landing.js?v=radio1"></script>
 <link rel="stylesheet" href="./keep.css?v=keep-halls-4">
@@ -6190,7 +6191,8 @@ function kl(x,z){
     const island={id:"island",label:"Корда",entry:[1020,2477],path:[[1020,2477],[1015,2475]],waterY:0};
     const district=(x,z)=>sc(x,z)||island;
     function floor(x,z,actor=null){
-      const wood=voyage?.deck(x,z)??Ridge.deck(x,z)??walk(x,z)??Wilds.board(x,z);
+      const interior=cedar?.room(x,z);
+      const wood=interior?interior.y+.105:voyage?.deck(x,z)??Ridge.deck(x,z)??walk(x,z)??Wilds.board(x,z);
       if(wood!==null)return {id:"board",bed:wood,ground:wood,floor:wood,waterY:.24,waterDepth:0,blend:0,onTrail:false};
       const bog=Wf(x,z);
       if(bog)return bog;
@@ -6668,6 +6670,8 @@ function kl(x,z){
   }
 
   // Distances here are world metres. Keep survey coordinates at authored landmarks.
+  const Cedar=cedarPlan();
+  let cedar;
   const Ridge=(()=>{
     const {abs,sin,cos,hypot,min,max,floor}=Math;
     const nests=[[467,568],[398,629],[547,550]].map(([x,z])=>[mapX(x),mapZ(z)]);
@@ -7283,7 +7287,8 @@ function kl(x,z){
   function plantRidge(scene,pixels){
     const {sin,cos,abs,hypot,min,max}=Math,rnd=tm(49173);
     const cells=new Map(),fixed=[],sizes=[10,10,9,8,7,3,7,7,3,2,3,1,1,1,1];
-    function put(x,z,k,s,rot){
+    function put(x,z,k,s,rot,planted=false){
+      if(!planted&&Cedar.reserved(x,z))return;
       if(Ridge.nests.some(([a,b])=>Math.abs(x-a)<11&&z>b-3&&z<b+16))return;
       if(z<1980&&k<=10){
         const steep=Math.hypot(Mn(x+1.8,z)-Mn(x-1.8,z),Mn(x,z+1.8)-Mn(x,z-1.8))/3.6;
@@ -7352,6 +7357,20 @@ function kl(x,z){
       const type=rock?11:y+patch*27>96?13:patch+.19*RidgeNature.granite(x,z)>.61?14:12;
       const count=rock?2:4;
       for(let a=0;a<count;a++)put(x+1.14*sin(j+a*1.8),z+1.07*cos(j+a*1.8),type,.51+rnd()*.91,rnd()*6.28);
+    }
+    // Use native highland trees so the timber, shadows and LOD stay in sync.
+    const cedars=[[-26,-18],[-18,-20],[-5,-22],[13,-21],[18,-18],[24,-15],
+      [-26,13],[-22,16],[-10,16],[7,17],[20,14],[25,11],[-12,-11],[-19,7],
+      [9,10],[16,-3],[-7,-3],[2,11],[-12,6],[-20,-3],[22,10],[22,-3]];
+    for(const [i,[x,z]] of cedars.entries()){
+      const a=Cedar.X+x,b=Cedar.Z+z;
+      if(Cedar.path(x,z)>.69&&!Cedar.houses.some(h=>Math.abs(h.x-x)<h.u+1.16&&Math.abs(h.z-z)<h.v+1.16))
+        put(a,b,i%3,.64+.35*Math.sin(i*3.48)**2,i*2.39,true);
+      for(let j=0;j<7;j++){
+        const dx=x+1.13*Math.sin(j*2.4),dz=z+1.13*Math.cos(j*2.4);
+        if(Cedar.path(dx,dz)>.38&&!Cedar.houses.some(h=>Math.abs(h.x-dx)<h.u+.5&&Math.abs(h.z-dz)<h.v+.5))
+          put(Cedar.X+dx,Cedar.Z+dz,j%2?12:14,.78,j*1.78,true);
+      }
     }
     const block=pC(fixed),pools=new Map(),frustum=new En(),vp=new $t(),sphere=new rn(),obj=new Ve();
     function draw(cam,eye){
@@ -8537,7 +8556,7 @@ function kl(x,z){
     }
     function add(x,z,k,s,a,y=Mn(x,z)){
       if(CapeExplore.reserved(x,z,k<5||k===7||k===8||k===9?.85*s:.25*s))return;
-      if(nearCrossing(x,z,1)||distance(x,z,jaw)<31||k<5&&Ridge.nearSpan(x,z)||trail(x,z)<(k<5?2.85:1.55)||(Ridge.roads.get(Ridge.index({x,z}))?.d??8)<2.64)return;
+      if(Cedar.reserved(x,z)||nearCrossing(x,z,1)||distance(x,z,jaw)<31||k<5&&Ridge.nearSpan(x,z)||trail(x,z)<(k<5?2.85:1.55)||(Ridge.roads.get(Ridge.index({x,z}))?.d??8)<2.64)return;
       // Keep just the sight lines from the lookouts clear of tall silhouettes.
       if(k<5&&abs(x-fort[0])<27&&z>fort[1]+24&&z<fort[1]+43)return;
       if(k<5&&(distance(x,z,light)<24||z<1970&&hypot(Mn(x+2,z)-Mn(x-2,z),Mn(x,z+2)-Mn(x,z-2))>3.1))return;
@@ -9454,6 +9473,7 @@ function kl(x,z){
       };
     }
     function title(x,z,actor=null){
+      if(Cedar.near(x,z))return cedar?.room(x,z)?.label||Cedar.name;
       const cape=CapeExplore.title(x,z,actor);if(cape)return cape;
       if(distance(x,z,fort)<42)return "Замок сахуров";
       if(distance(x,z,camp)<24)return "Лесной стан";
@@ -9558,6 +9578,7 @@ function kl(x,z){
    cn[k]=Cove.sculpt(x,z,y);
  }
  Ridge.carve();Amber.sculpt(surface);Wilds.shape();Ridge.massif();Ridge.finishPasses();Wilds.gradePath();Harbour.level();
+ Cedar.shape(cn,xOrigin,zOrigin,Ue,Se);
  // The cave roof/void follows the final native exterior, not an estimated dome.
  CapeWest.setTerrain(Mn);
  const pixels=data.biomes();
@@ -9577,6 +9598,7 @@ function kl(x,z){
      const stone=cn[idx]>84?[139,151,177]:[192,153,99]
      for(let q=0;q<3;q++)pixels[4*idx+q]=gy(pixels[4*idx+q],stone[q],.49*weight)
    }
+   if(pz<1875)Cedar.pave(pixels,surface,idx,px,pz);
    const id=fenGrid.owner[idx];
    if(cn[idx]>.36&&px>865&&px<1410&&pz>1960&&pz<2496){
      const d=Wilds.trail(px,pz)
@@ -10335,6 +10357,9 @@ landPos=position;coastNormal=normal;`,
     for(const path of CapeExplore.route())line(path,1.35,"#ffe4a1a0")
     pier(Wilds.planks,2.76)
     for(const b of voyage.routes)pier([[b.x,b.z],[b.x+b.dx*b.length,b.z+b.dz*b.length]],b.width)
+    for(const path of Cedar.lanes)line(path.map(([x,z])=>[x+Cedar.X,z+Cedar.Z]),2.4,"#e7be86")
+    for(const h of Cedar.houses)roof(h.x+Cedar.X,h.z+Cedar.Z,h.w,h.d,h.a,h.i%3?"#464962":"#ac4829")
+    roof(Cedar.X-10,Cedar.Z-2,5.6,5.6,0,"#363746")
     for(const path of Ridge.trails)line(path.map(([x,z])=>[mapX(x),mapZ(z)]),1.25,"#ffe4a1ac")
     line(Ridge.flow.map(p=>[p.x,p.z]),2.6,"#68cfd2")
     for(const b of Ridge.spans)pier([-b.half,b.half].map(u=>b.north?[b.x,b.z+u]:[b.x+u,b.z]),2*b.width)
@@ -10689,6 +10714,7 @@ landPos=position;coastNormal=normal;`,
         ZV[10],ZV[11],ZV[12],ZV[13],["Сердце леса",1126,2223],
         ["Западный мыс · пещеры",...CapeExplore.entry("west"),"cave",false],
         ["Восточный мыс · арка ветров",...CapeExplore.entry("east"),"arch",false],
+        [Cedar.name,Cedar.X,Cedar.Z,"village",true,[Cedar.X+28,Cedar.Z+5]],
         ["Старая мельница",...Wilds.millSite,"mill",false,[Wilds.millSite[0],Wilds.millSite[1]+8]],
       ];
       for(const b of crossings){
@@ -18533,6 +18559,20 @@ landPos=position;coastNormal=normal;`,
         n.close().catch(() => {});
       }
     }
+    // A bronze alarm bell with staggered partials. Use the existing master
+    // bus so the game's mute, focus and pause settings also silence it.
+    function cedarAlarm(){
+      if(a||!o||r||n?.state!=="running")return;
+      for(const delay of [0,.83])for(const [frequency,volume,tail] of [
+        [220,.078,3.8],[441,.069,2.7],[526,.039,2],[663,.031,1.7],[921,.023,1.4],[1316,.018,.77]]){
+        const tone=n.createOscillator(),gain=n.createGain(),start=n.currentTime+delay;
+        tone.frequency.value=frequency;
+        gain.gain.setValueAtTime(0,start);
+        gain.gain.linearRampToValueAtTime(volume,start+.007);
+        gain.gain.exponentialRampToValueAtTime(.0001,start+tail);
+        tone.connect(gain).connect(s);tone.start(start);tone.stop(start+tail+.01);
+      }
+    }
     function resonance(){
       if(a||!o||r||n?.state!=="running")return;
       for(const [i,hz] of [587,880,1174].entries()){
@@ -18544,7 +18584,7 @@ landPos=position;coastNormal=normal;`,
         tone.connect(gain).connect(s);tone.start(start);tone.stop(start+1.65)
       }
     }
-    return { resonance, unlock: F, tick: O, play: L, setMuted: z, setVisible: W, dispose: et, getContext: () => n };
+    return { cedarAlarm, resonance, unlock: F, tick: O, play: L, setMuted: z, setVisible: W, dispose: et, getContext: () => n };
   }
   var { PI: Zl, sin: ws, cos: ni, tan: R0, abs: TM, max: Ci, min: B0, hypot: CM, sqrt: _5, exp: IM } = Math,
     bs = (i, t, e) => Ci(t, B0(e, i)),
@@ -22759,7 +22799,7 @@ void main(){
       if (!_.hp || (z && !_.rabbit)) return;
       if(_.keep){J=keep.damage(_,J);if(!J)return}
       ((_.hp = ir(0, _.hp - J)), (_.hit = 0.16));
-      if(_.rook)eyrie.struck(_);else if(_.keep)keep.struck(_);else rescue.struck(_);if(!_.hp&&!_.rabbit)Journey.acquire(_.air?"Перо":"Дублон");
+      if(_.cedar)cedar.struck(_);else if(_.rook)eyrie.struck(_);else if(_.keep)keep.struck(_);else rescue.struck(_);if(!_.hp&&!_.rabbit)Journey.acquire(_.air?"Перо":"Дублон");
       let yt = ft || kt(_);
       (ct && f.blood(yt, ct, !_.hp),
         _.rabbit || pt(yt, _.hp > 0 ? 4 : 13, _.air ? [1775923, 15108151] : [12346156, 16764552], 4),
@@ -22784,7 +22824,7 @@ void main(){
         St = 1,
         Dt = Mt.x * Mt.x + Mt.z * Mt.z;
       if(keep?.inside)return keep.trace(_,J,yt,projectile);
-      St=Cove.hit(_,J);
+      St=Math.min(Cove.hit(_,J),cedar.trace(_,J));
       for (let vt of u) {
         let [It, _t, zt, Yt] = vt,
           Zt = g.get(vt);
@@ -24459,6 +24499,7 @@ diffuseColor.a*=wetlandAlpha;`,
         status: (ct) =>
           ct
             ? "Прогулка"
+            : Cedar.near(w.x,w.z) ? cedar.targets.length?"Дозор "+cedar.targets.length:Cedar.name
             : Cove.nearby(w.x,w.z) ? "Сахуры "+gt.watch.left
             : !sc(w.x,w.z) ? ""
             : gt.worm.state==="warning" ? "Грязь бурлит!"
@@ -24467,7 +24508,7 @@ diffuseColor.a*=wetlandAlpha;`,
         targets: () => {
           q.length = 0;
           if(keep?.active){q.push(...keep.targets);return q}
-          q.push(...eyrie.targets,...rescue.guards,...rescue.raiders);gt.life.targets(q,w);Amber.targets(q,w);
+          q.push(...cedar.targets,...eyrie.targets,...rescue.guards,...rescue.raiders);gt.life.targets(q,w);Amber.targets(q,w);
           q.push(...gt.worm.hitTargets());
           for(const guard of gt.watch.guards)if(guard.hp&&guard.root.visible)q.push(guard);
           return q;
@@ -24564,7 +24605,7 @@ diffuseColor.a*=wetlandAlpha;`,
           if(w.y<drop.y-2.6&&Math.abs(w.x-drop.x)<drop.w+.3&&w.z>drop.z&&w.z<drop.z+Ue)w.z=drop.z+Ue;
         }
       }
-      Wilds.contact(w);Cove.contact(w);Ridge.rail(w);voyage.contact(w);port(w);Cove.limit(w);
+      cedar.contact(w);Wilds.contact(w);Cove.contact(w);Ridge.rail(w);voyage.contact(w);port(w);Cove.limit(w);
     }
     function Ut(qt, Lt, G) {
       let ut = Mv(1, G / 4),
@@ -24761,6 +24802,7 @@ diffuseColor.a*=wetlandAlpha;`,
       },
       sightEnemies(out){
         if(!u||h)return
+        for(const guard of cedar.targets)out.push(guard.p)
         for(const guard of u.watch.guards)if(guard.hp&&guard.root.visible)out.push(guard.p)
         for(const part of u.worm.hitTargets())out.push(part.p)
       },
@@ -24838,6 +24880,7 @@ diffuseColor.a*=wetlandAlpha;`,
     ["\u041C\u0448\u0438\u0441\u0442\u044B\u0435 \u0442\u043E\u043F\u0438", 934, 1930],
     ["Янтарные пески", 1580, 1950],
     ["Каскады",1299,1012],
+    [Cedar.name,Cedar.X*3-2160,Cedar.Z*3-5128],
   ].map(([label,x,z])=>[label,mapX(x),mapZ(z)]);
   function northLight(scene){
     const x=mapX(1198),z=mapZ(115),y=Mn(x,z),rand=tm(7107);
@@ -25611,6 +25654,7 @@ diffuseColor.a*=wetlandAlpha;`,
         farReady=true;
       }
       wildDraw(ht,viewer,te,Gt&&!w.photo);
+      cedar.draw(viewer,te,Gt&&!w.photo?C.p:null);
       capeDraw(viewer,ht,te,W&&!w.photo,Journey.capeClaimed);
       distancePlants.draw(ht,viewer,Gt,t.domElement.height);
       dunes(ht,te,Gt?C.p:null);reefView(ht,te);beacon(te,viewer);forest.draw(ht,viewer);falls(viewer,te);colony(viewer,te,Gt&&ht.isOrthographicCamera&&!w.photo);
@@ -25863,6 +25907,8 @@ diffuseColor.a*=wetlandAlpha;`,
       crossRoom:target=>{C.attack("clearRoom");C.checkpointHere(target)},
       travel:(target,top)=>{C.attack("clearRoom");w.fixedMode(top);voyage.travel(target);nt()}
     };
+    cedar=createCedar(be,c,CoveArt,Cedar,{...castleAPI,floor:Mn,cover:Bombs.cover,bell:g.cedarAlarm,
+      play:(...args)=>g.play(...args),music:()=>KordaScore.combat(),acquire:Journey.acquire});
     const castle=keep=createKeep(be,c,CoveArt,castleAPI);
     eyrie=createEyrie(be,c,CoveArt,castle,{...castleAPI,ridge:Ridge,floor:Mn,
       guard:()=>makeGuard(),bird:()=>makeBird(),cover:Bombs.cover,play:(...args)=>g.play(...args),music:()=>KordaScore.combat(),
@@ -25904,7 +25950,7 @@ diffuseColor.a*=wetlandAlpha;`,
         if(wet)return true;
         probe.set(x,y,z);
         if(CapeExplore.inside(probe)||Wilds.room(probe)||Cove.room(x,z))return true;
-        Wilds.contact(probe);Cove.contact(probe);voyage.contact(probe);v.portContact(probe);
+        cedar.contact(probe);Wilds.contact(probe);Cove.contact(probe);voyage.contact(probe);v.portContact(probe);
         return x!==probe.x||z!==probe.z
       }
     });
@@ -25931,7 +25977,7 @@ diffuseColor.a*=wetlandAlpha;`,
       footLight.value.copy(T?C.p:v.p);
 
       const focus=w.photo?ht.position:k().p;
-      const outside=!keep.inside&&(w.photo||!(CapeExplore.inside(focus)||(T?Cove.room(focus.x,focus.z)||Wilds.room(focus):v.indoors||Harbour.room)));
+      const outside=!keep.inside&&(w.photo||!(CapeExplore.inside(focus)||(T?cedar.room(focus.x,focus.z)||Cove.room(focus.x,focus.z)||Wilds.room(focus):v.indoors||Harbour.room)));
       skyCycle.update(focus,fenSample(fenGrid.blend,focus.x,focus.z)||0,Amber.mask(focus.x,focus.z),!outside,!!landing&&!T);
       snowfall(outside&&skyCycle.squall.x<.1?focus:null);
       seeds(focus,outside&&!landing);
@@ -26017,7 +26063,7 @@ diffuseColor.a*=wetlandAlpha;`,
       for(let i=0;i<215;i++){
         const r=.91*Math.sqrt(i),angle=i*2.39996;
         const x=mt.x+r*Math.cos(angle),z=mt.z+r*Math.sin(angle),ground=Cove.floor(x,z);
-        if(ground.waterDepth>.06||V.blocked(x,z,.85)||forest.block(x,z,4,p=>Math.hypot(x-p.x,z-p.z)<p.collar+.62))continue;
+        if(cedar.room(x,z)||ground.waterDepth>.06||V.blocked(x,z,.85)||forest.block(x,z,4,p=>Math.hypot(x-p.x,z-p.z)<p.collar+.62))continue;
         C.checkpoint(x,z);w.reset(C.p);return;
       }
       C.checkpoint(mt.x,mt.z);w.reset(C.p);
@@ -26621,6 +26667,7 @@ diffuseColor.a*=wetlandAlpha;`,
         w.photo && w.movePhoto(Ce, ze, (pe("KeyE") || pe("Space")) - pe("KeyQ"), te, hn);
         if(!eyrie.inside)castle.tick(k().p,te,!!T&&!w.photo);
         eyrie.tick(k().p,te,!!T&&!w.photo);
+        cedar.tick(k().p,te,!!T&&!w.photo&&!keep.active);
         topFrame.update(w.camera);
         let xi = w.camera,
           Dd = { fire: Kt || jt, fly: w.photo, cursor: qt.combat.cursor, touch: qt.combat.touch };
@@ -26750,7 +26797,7 @@ diffuseColor.a*=wetlandAlpha;`,
       ps();
     }
     // Prepare the shared walking rig and encounter pool before the first frame.
-    F().prepare();keep.prepare();
+    F().prepare();keep.prepare();cedar.prepare();
     Object.assign(islandSurvey,{groves,wet:V,beach:v});
     if (
       (Journey.bind(),location.hash === "#sunset" && (E=1, Yt(true,false,null)),
@@ -26770,6 +26817,7 @@ diffuseColor.a*=wetlandAlpha;`,
       location.hash==="#mountains" && climbPass(),
       location.hash==="#sands" && visitAmber(),
       location.hash==="#nests" && visitColony(),
+      location.hash==="#cedar" && visitHeights((Cedar.X+32)*3-2160,(Cedar.Z+15)*3-5128),
       location.hash==="#lighthouse" && visitHeights(1198,153),
       location.hash==="#falls" && visitFalls(),
       location.hash==="#cove" && visitCove(),
