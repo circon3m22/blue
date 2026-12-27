@@ -537,7 +537,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
 <script src="./waves.js?v=surf1"></script>
-<script src="./landing.js?v=radio1"></script>
+<script src="./squall.js?v=1"></script><script src="./landing.js?v=film2"></script>
 <link rel="stylesheet" href="./keep.css?v=keep-halls-4">
 <script src="./keep-plan.js?v=keep-halls-4"></script>
 <script src="./keep-art.js?v=atlas1"></script>
@@ -17730,15 +17730,18 @@ landPos=position;coastNormal=normal;`,
       seaLevel(x,z,time){return A.surface(x,z,time,Mn(x,z))},
       boatWake(pos,time,strength){A.wake(pos,time,strength)},
       seatedPose(time,jump,stride,lift=0,awake=1){
-        l.position.y=.54+.036*Math.abs(stride);
-        o.rotation.set(-.05,.17*Math.sin(time*1.6),.04*Math.sin(time*2.7));
-        a.rotation.y=.34*Math.sin(time*4);
+        l.position.y=.54+.036*Math.abs(stride)+.028*Math.sin(time*4)
+        l.rotation.x=.3*(1-awake)
+        o.rotation.set(.22*(1-awake)+.054*Math.sin(time*2.7)+.09*lift,
+          -.14*lift+.085*Math.cos(time*1.62),.04*Math.sin(time*2.7))
+        a.rotation.y=.34*Math.sin(time*4)
         for(let j=0;j<2;j++){
-          const side=j?1:-1;
-          u[j].rotation.x=side*(stride*.82+jump*.68);
-          h[j].rotation.set(-u[j].rotation.x*.76,0,side*(.14+jump*.94));
-          f[j].scale.y=Math.min(1,Math.max(.06,Math.abs((time%3.8)-3)*13))*Math.max(.06,awake);
-          if(j===1)h[j].rotation.x-=lift*1.78;
+          const side=j?1:-1
+          u[j].rotation.x=side*(stride*.82+jump*.68)
+          h[j].rotation.set(-u[j].rotation.x*.76-j*lift*1.86,0,side*(.14+jump*.94))
+          f[j].scale.y=Math.min(1,Math.max(.06,Math.abs((time%3.8)-3)*13))*Math.max(.06,awake)
+          c[j].rotation.x=-.44*(1-awake)+.1*Math.sin(time*3+j)
+          if(!time){l.rotation.x=o.rotation.x=o.rotation.y=c[j].rotation.x=0}
         }
       },
       get story(){return !!D},hideWalker(){r.visible=W.visible=false},
@@ -25893,6 +25896,7 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     voyage.epilogue=(friend,after)=>{
       yt()
+      C.attack("showWeapon",false)
       landing=pierEnding(be,c,friend,k().dog,g,()=>{
         landing=null;after();yt();w.reset(k().p);nt()
       })

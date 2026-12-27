@@ -241,3 +241,50 @@ test('arrival, first ambush, club, reinforcements, delivery and pier film',()=>{
  assert.equal(film.friend.visible,false)
  tick('port');assert.equal(game.current.kind,'start')
 })
+
+test('Pier camera keeps both actors in frame and restores the original position on exit or skip',()=>{
+ for(const skip of [false,true]){
+   const {create,browser,events}=load('landing.js','pierEnding')
+   browser.offshoreSquall=load('squall.js','offshoreSquall').create
+   browser.innerWidth=844;browser.innerHeight=390
+   const scene=new T.Scene(),dog=new T.Group(),friend=new T.Group()
+   friend.position.set(1431,1.48,2281)
+   dog.position.set(1430.5,1.48,2279.9)
+   dog.rotation.y=1.3
+   const original=dog.position.clone()
+   let ended=0
+   const film=create(T,scene,friend,dog,{play(){}},()=>ended++)
+   const camera=film.tick(3,3)
+   const actors=[dog,friend].map(a=>a.position.clone().add(new T.Vector3(0,1,0)).project(camera))
+   assert.ok(actors.every(p=>Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))<1))
+   assert.ok(Math.abs(actors[0].x-actors[1].x)>.36)
+   if(skip)events.keydown({code:'Escape',stopImmediatePropagation(){},preventDefault(){}})
+   else film.tick(11.5,14.5)
+   assert.equal(film.tick(skip?.016:4,19),null)
+   assert.equal(ended,1)
+   assert.ok(dog.position.equals(original))
+   assert.equal(dog.rotation.y,1.3)
+   assert.equal(scene.children.length,0)
+   assert.equal(events.keydown,undefined)
+ }
+})
+
+test('Wake on the beach, answer the radio and resume with the walker enabled',()=>{
+ const {create,browser,events}=load('landing.js','southLanding')
+ const states=[],scene=new T.Scene(),dog=new T.Group(),calls=[]
+ const player={dog,p:dog.position,combat:(verb,on)=>states.push([verb,on]),update(){},seatedPose(){}}
+ let ended=false
+ const film=create(T,scene,player,shore,()=>.6,{play:id=>calls.push(id)},()=>{ended=true})
+ for(let i=1;i<=95;i++){
+   const cam=film.tick(.25,i*.25)
+   assert.ok(cam.matrixWorld.elements.every(Number.isFinite))
+   if(i===28)assert.ok(scene.children[0].position.y>1.3)
+ }
+ assert.equal(film.tick(.25,24),null)
+ assert.deepEqual(states,[['setActive',false],['setActive',true]])
+ assert.deepEqual(calls,['signal','signal','signal'])
+ assert.equal(ended,true)
+ assert.equal(browser.url,'#beach')
+ assert.equal(scene.children.length,0)
+ assert.equal(events.keydown,undefined)
+})
