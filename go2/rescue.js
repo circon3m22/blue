@@ -121,7 +121,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     points.push(end);path.needsUpdate=true
   }
-  const aid=document.createElement('button');aid.id='useMed';aid.title='Вылечиться (H)';panel.append(aid)
+  const aid=document.createElement('button');aid.id='useMed';aid.title='Вылечиться (H)';document.getElementById('fieldTools').append(aid)
   function say(s,d=3){
     if(globalThis.FieldRadio?.quote(s,d)){until=0;return}
     message=s;until=clock+d
@@ -829,7 +829,6 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     button:aid,
     refresh(){aid.hidden=!state.med;doses.textContent=state.med},
     give(count){state.med+=count;this.refresh();save()},
-    returnButton(){panel.append(aid)}
   }
   return {med,ashore,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=6&&!idle()},get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>6},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
 }

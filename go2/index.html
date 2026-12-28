@@ -423,7 +423,6 @@ body.landing #southBeachHud{visibility:hidden}
 @media(max-height:500px){#folio .cell{min-height:55px}#folio .cell svg{height:30px}#folio .bar{padding:4px 12px}#folio .bag{padding:6px 14px}#folio .label{margin:5px 0}}
 </style><style>
 #southBeachHud :is(#southPeace,#southCountIcon,#count,#left),#southBattleHud>.panel:first-child{display:none!important}
-#southBeachHud #rescue #useMed{left:auto;right:var(--right);top:calc(var(--top) + 56px);bottom:auto;transform:none;color:#91ffe0}
 #rescue{max-width:min(77vw,360px)}
 #southBeachHud #rescue button:not(#useMed){max-width:90vw;white-space:normal}
 #strike{position:fixed;left:50%;top:33%;opacity:0;color:#ffdd77;text-shadow:2px 3px #8f3022;font:25px Tiny;pointer-events:none}
@@ -521,7 +520,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=sharedMed"><script src="./eagle.js?v=trail2"></script><link rel="stylesheet" href="./touch-play.css"><script src="./touch-play.js"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><script src="./eagle.js?v=fieldRow2"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=fieldRow2"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -541,19 +540,19 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./cedar.js?v=1"></script>
 <script src="./waves.js?v=surf1"></script>
 <script src="./squall.js?v=front2"></script><script src="./landing.js?v=passage2"></script>
-<link rel="stylesheet" href="./keep.css?v=sewer">
+<link rel="stylesheet" href="./keep.css?v=fieldRow2">
 <script src="./keep-plan.js?v=sewer-keep-halls-4"></script>
 <script src="./keep-art.js?v=sewer"></script>
 <script src="./atlas-landmarks.js?v=landmarks1"></script>
 <link rel="stylesheet" href="./eyrie.css?v=1">
 <script src="./skebob.js?v=1"></script>
 <script src="./eyrie.js?v=story-trail2"></script>
-<script src="./keep.js?v=touch"></script>
-<script src="./forest.js?v=1"></script>
+<script src="./keep.js?v=fieldRow2"></script>
+<script src="./forest.js?v=yard2"></script>
 <script src="./voyage.js?v=post1"></script>
 <script src="./radio.js?v=1"></script>
-<script src="./rescue.js?v=sharedMed"></script>
-<script src="./gear.js?v=sunrise4"></script><script src="./stalls.js"></script><script src="./locker.js?v=fallen"></script><link rel="stylesheet" href="./locker.css?v=market">
+<script src="./rescue.js?v=fieldRow2"></script>
+<script src="./gear.js?v=sunrise4"></script><script src="./stalls.js"></script><script src="./locker.js?v=forestgate"></script><link rel="stylesheet" href="./locker.css?v=market">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
@@ -5749,7 +5748,6 @@ function survey(){
   var $M = [
       [1198, 115, 100, 78],
       [2050, 790, 232, 158],
-      [1280, 1660, 106, 81],
       [2040, 1550, 165, 20],
       [1080, 2460, 91, 6],
     ],
@@ -8554,6 +8552,9 @@ function kl(x,z){
       }
     }
     function shape(){
+      // Sample the undisturbed forest floor before grading the yard. Keep the
+      // foundations level, feather the cart track into the surrounding hills.
+      const ground=ForestPost.grade(camp,Mn)
       for(let j=2;j<Hs-2;j++)for(let i=2;i<Se-2;i++){
         const k=i+j*Se,x=xOrigin+i*Ue,z=zOrigin+j*Ue;
         let y=cn[k];
@@ -8573,7 +8574,8 @@ function kl(x,z){
         }
         for(const [id,pos] of sites.entries()){
           const dx=abs(x-pos[0]),dz=abs(z-pos[1]),d=id?max(dx,dz):hypot(dx,dz);
-          if(d<(id?43:32))y+=((id?53:27)-y)*je(((id?43:32)-d)/10);
+          if(id){if(d<43)y+=(53-y)*je((43-d)/10)}
+          else if(d<54)y=ground(dx,dz,y);
         }
         cn[k]=y;
       }
@@ -8584,6 +8586,7 @@ function kl(x,z){
       if(CapeExplore.reserved(x,z,k<5||k===7||k===8||k===9?.85*s:.25*s))return;
       if(Cedar.reserved(x,z)||nearCrossing(x,z,1)||distance(x,z,jaw)<31||k<5&&Ridge.nearSpan(x,z)||trail(x,z)<(k<5?2.85:1.55)||(Ridge.roads.get(Ridge.index({x,z}))?.d??8)<2.64)return;
       // Keep just the sight lines from the lookouts clear of tall silhouettes.
+      if((k<5||k===7||k===8||k===9)&&ForestPost.approach(x-camp[0],z-camp[1],s))return;
       if(k<5&&abs(x-fort[0])<27&&z>fort[1]+24&&z<fort[1]+43)return;
       if(k<5&&(distance(x,z,light)<24||z<1970&&hypot(Mn(x+2,z)-Mn(x-2,z),Mn(x,z+2)-Mn(x,z-2))>3.1))return;
       if((k<5||k===7||k===8)&&(
@@ -9378,7 +9381,7 @@ function kl(x,z){
         });
         houses.push({room,front,roof});
       }
-      const post=ForestPost.build(group(camp,27),art,block,home);
+      const post=ForestPost.build(group(camp,Mn(...camp)),art,block,home);
       const mill=group(millSite,Mn(...millSite));
       block(mill,0,0,5,5,10);
       art(mill,"Старая мельница",0,0,0,({pole,cone,box,rod,bud})=>{

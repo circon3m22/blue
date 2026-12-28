@@ -1,13 +1,13 @@
 #citadel{position:fixed;inset:0;pointer-events:none;z-index:10;font:17px/1.26 Tiny,monospace}
 #citadel [hidden],#citadel[hidden],body[data-keep] :is(#rescue,#pilot,#swampSurfaceStatus,#southKeys,#southZoom,#southBattleHud>.panel:first-child),body[data-chamber] :is(#southView,#southCam,#southRestart){display:none!important}
-#citadel header,#citadel aside{position:absolute;top:calc(var(--top) + var(--head-button) + 10px);right:var(--right);display:flex;gap:4px}
+#citadel header{position:absolute;top:calc(var(--top) + var(--head-button) + 10px);right:var(--right);display:flex;gap:4px}
 #citadel header{left:var(--left);right:auto;align-items:flex-start;max-width:min(330px,100vw - 148px);flex-direction:column;background:#191728ea;border-left:3px solid #ffc458;padding:6px 11px;gap:2px;box-shadow:0 3px #100f21}
 #citadel header b,#citadel h2{color:#ffd47d}
 #citadel header small{font-size:14px}
 #citadel progress{height:11px;width:100%;accent-color:#ed4968}
 #citadel section{pointer-events:auto;position:absolute;inset:auto 0 7%;margin:auto;width:min(92vw,530px);max-height:82dvh;overflow:auto;background:linear-gradient(130deg,#392538,#201c34 58%);border:3px solid #f3bf6b;box-shadow:0 0 0 5px #140f26,0 8px 0 4px #0f1123,0 0 0 100vmax #0f0d1d42;text-align:center;padding:16px;z-index:15}
 #citadel:has(section:not([hidden])){pointer-events:auto}
-#citadel:has(section:not([hidden])) :is(header,aside,#keepAct){display:none}
+#citadel:has(section:not([hidden])) :is(header,#keepAct){display:none}
 #citadel section h2{margin:0;font:24px Tiny,monospace}
 #citadel section p{margin:10px auto 16px;max-width:42ch}
 #citadel section button{margin:2px}
@@ -40,5 +40,3 @@ body[data-keep] #citadel:has(section:not([hidden])) section{touch-action:pan-y;o
 #citadel section *{touch-action:pan-y}
 @media (max-width:600px) and (orientation:portrait){#citadel #keepAct{bottom:calc(var(--bottom) + 190px)}}
 @media (pointer:coarse) and (orientation:landscape) and (max-width:760px){#citadel #keepAct{left:calc(var(--left) + var(--pad-size) + 12px);right:calc(var(--right) + var(--touch-button) + var(--trigger) + var(--control-gap) + 12px);transform:none;width:max-content;max-width:calc(100vw - var(--left) - var(--right) - var(--pad-size) - var(--touch-button) - var(--trigger) - var(--control-gap) - 24px);margin-inline:auto;bottom:var(--bottom)}}
-body.walking #southBeachHud #citadel #useMed{position:relative;inset:auto;transform:none;pointer-events:auto}
-body:has(#eagle:not([hidden])) #citadel aside{right:calc(var(--right) + 56px)}

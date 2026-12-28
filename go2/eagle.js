@@ -3,12 +3,12 @@
 const EagleSight=(()=>{
   const root=document.createElement('div')
   root.id='eagle';root.hidden=true
-  root.innerHTML=`<canvas></canvas><button type="button" aria-label="Орлиное зрение (V)" title="Орлиное зрение · V">
+  root.innerHTML=`<canvas></canvas><div id="fieldTools"><button id="sightButton" type="button" aria-label="Орлиное зрение (V)" title="Орлиное зрение · V">
     <svg viewBox="0 0 24 16" shape-rendering="crispEdges" aria-hidden="true">
      <path fill="currentColor" d="M0 1h3v2h4V2h10v1h4V1h3v4h-2v3h-2v2h-2v2h-3v2H9v-2H6v-2H4V8H2V5H0Z"/>
      <path fill="#292039" d="M4 5h16v2h-2v2h-2v2h-2v1h-4v-1H8V9H6V7H4Z"/>
      <path fill="#c68aff" d="M9 5h6v4h-1v1h-4V9H9Z"/><path fill="#fffada" d="M10 5h2v2h-2Z"/>
-    </svg><i></i></button><span hidden></span>`
+    </svg><i></i></button></div><span hidden></span>`
   document.body.append(root)
   const button=root.querySelector('button'),bar=button.querySelector('i'),tip=root.querySelector('span')
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d')
@@ -147,10 +147,8 @@ const EagleSight=(()=>{
     cam=camera;point??=player.clone()
     const now=performance.now()/1000,dt=last?Math.min(.2,now-last):0
     last=now;at+=dt
-    if(!lesson||taught)button.hidden=false
     if(lesson&&!taught){
       tutorial+=dt
-      button.hidden=tutorial<2.8
       if(tutorial-dt<2.8)notify('Нажми на глаз или V. Орлиное зрение покажет тропу и тайники.',8)
     }
     root.hidden=false

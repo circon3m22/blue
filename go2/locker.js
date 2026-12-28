@@ -234,7 +234,9 @@ const Locker=(()=>{
     }
     function near(id,type,[x,z],dx,dz,items){place(id,type,x+dx,z+dz,items)}
     near('quay','shop',sites.port,2,0)
-    near('wood','shop',sites.camp,3,0)
+    // The gate is at z=13 in the yard. Leave room inside it for the
+    // 4.6 m camera approach as well as a clear path past the watchtower.
+    near('wood','shop',sites.camp,4.65,-2.6)
     place('north','shop',cedar.X+31,cedar.Z+3,null)
     const stashes=[
       ['beach',7,-4,{ammo:12,cap:1}],['camp',-4,2,{frag:1,ammo:18}],

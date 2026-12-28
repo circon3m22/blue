@@ -4,6 +4,22 @@ const ForestPost=(()=>{
   const {sin,cos,PI}=Math
   const cage=[-3.6,-2.8],radio=[3.5,-2.6]
   const patrol=[[-2,9],[3.3,6.6],[-4,3.8],[3.4,.4],[-1,-1.7]]
+  function grade([x,z],sample){
+    let floor=0
+    for(let i=0;i<16;i++){
+      const angle=i*PI/8
+      floor+=sample(x+cos(angle)*19,z+sin(angle)*19)/16
+    }
+    return (dx,dz,y)=>{
+      const r=Math.hypot(dx,dz)
+      const t=Math.max(0,Math.min(1,(r-19)/35))
+      return floor+(y-floor)*t*t*(3-2*t)
+    }
+  }
+  function approach(x,z,size){
+    // Full gate width plus the overhang of the nearest tree crowns.
+    return z>8&&z<48&&Math.abs(x)<4.4+3.1*size
+  }
   function build(g,art,block,home){
     const dark=0x392c2e,pine=0x784634,cut=0xd49b5c,rope=0xdfb66f,iron=0x343243,
       green=0x28594e,brass=0xe6a24a,canvas=0xe8c799
@@ -118,5 +134,5 @@ const ForestPost=(()=>{
       red.rotation.y=safe.rotation.y=.28+.13*sin(t*2.4)
     }
   }
-  return {cage,radio,patrol,build}
+  return {cage,radio,patrol,build,grade,approach}
 })()

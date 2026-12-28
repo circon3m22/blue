@@ -9,7 +9,7 @@ function createKeep(T,scene,art,api){
   exterior.position.set(X,base,Z);exterior.castShadow=true;scene.add(exterior,stage)
   const ui=document.createElement('div')
   ui.id='citadel';ui.hidden=true
-  ui.innerHTML='<header><b></b><small></small><progress hidden></progress></header><aside></aside><button id="keepAct" hidden></button><section hidden></section>'
+  ui.innerHTML='<header><b></b><small></small><progress hidden></progress></header><button id="keepAct" hidden></button><section hidden></section>'
   document.getElementById('southBeachHud').append(ui)
   const $=s=>ui.querySelector(s),label=$('b'),task=$('small'),boss=$('progress'),btn=$('#keepAct'),popup=$('section')
   const chapters=['У стены','Те, кто слышит море','Под чужим знаменем','Письма из глубины','Последняя присяга','Сердце шторма']
@@ -99,7 +99,6 @@ function createKeep(T,scene,art,api){
       med.give(save.potions)
       save.potions=0;persist()
     }
-    $('aside').append(med.button)
     med.refresh()
   }
   const canAct=()=>active&&!api.paused()
@@ -1278,7 +1277,7 @@ function createKeep(T,scene,art,api){
     if(!near){
       if(active){
         if(inside())enter('out')
-        med.returnButton();active=false;tension=0;ui.hidden=true;exterior.visible=true;pending=null
+        active=false;tension=0;ui.hidden=true;exterior.visible=true;pending=null
         warnings.forEach(discard);warnings.length=0;close()
         for(const g of targets){g.alert=false;g.wind=0;g.timer=1}
         document.body.removeAttribute('data-keep');document.body.removeAttribute('data-chamber')
