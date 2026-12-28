@@ -107,7 +107,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     points.push(end);path.needsUpdate=true
   }
   const aid=document.createElement('button');aid.id='useMed';aid.title='Вылечиться (H)';panel.append(aid)
-  function say(s,d=3){message=s;until=clock+d}
+  function say(s,d=3){
+    if(globalThis.FieldRadio?.quote(s,d)){until=0;return}
+    message=s;until=clock+d
+  }
   function treat(){
     if(!state.med||!canAct())return
     if(!command("recover"))return say("Здоровье уже полное",1.3)

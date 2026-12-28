@@ -539,7 +539,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
 <script src="./waves.js?v=surf1"></script>
-<script src="./squall.js?v=sunrise4"></script><script src="./landing.js?v=sunrise4"></script>
+<script src="./squall.js?v=sunrise4"></script><script src="./landing.js?v=receiver1"></script>
 <link rel="stylesheet" href="./keep.css?v=keep-halls-4">
 <script src="./keep-plan.js?v=keep-halls-4"></script>
 <script src="./keep-art.js?v=atlas1"></script>
@@ -550,7 +550,8 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./keep.js?v=trail2"></script>
 <script src="./forest.js?v=1"></script>
 <script src="./voyage.js?v=post1"></script>
-<script src="./rescue.js?v=trail2"></script>
+<script src="./radio.js?v=1"></script>
+<script src="./rescue.js?v=receiver1"></script>
 <script src="./gear.js?v=sunrise4"></script><script src="./locker.js?v=field5"></script><link rel="stylesheet" href="./locker.css?v=2">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
@@ -18266,7 +18267,7 @@ landPos=position;coastNormal=normal;`,
               dt.connect(j).connect(Q.destination),
               (n = Q),
               (s = dt),
-              KordaScore.bind(n,s), GearKit.bind(n,s),
+              KordaScore.bind(n,s), GearKit.bind(n,s), FieldRadio.bind(n,s),
               b());
           } catch {
             return;

@@ -284,6 +284,9 @@ function passage(avatar,island,audio,{T,road,valley,coach,vessel,port,group,sky,
      t<17.5?'Черемша · КНОПИК!':''
      :shot===2&&t>6.36?(t<8.9?'Кнопик · Все три на борту!':'Черемша · Следующая остановка — Корда.'):text
    if(label.textContent!==line||title.textContent!==name.toUpperCase()){
+     if(shot===1)globalThis.FieldRadio?.quote(line)
+     else if(label.hidden)globalThis.FieldRadio?.hide()
+     label.hidden=shot===1
      title.textContent=name.toUpperCase()
      label.innerHTML='<span style="padding:3px 8px;background:#0b1528b8;box-decoration-break:clone">'+line+'</span>'
    }

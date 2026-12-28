@@ -10,7 +10,8 @@ function coastFilm(T,duration,name,lines,frame,finish){
   document.body.append(overlay)
   const title=overlay.querySelector('span'),sub=overlay.querySelector('p')
   title.textContent=name;sub.style.bottom='5.4vh';sub.style.fontSize='clamp(12px,1.88vw,17px)'
-  let age=0,skip=false,finished=false
+  let age=0,skip=false,finished=false,lastLine
+  const receiver=name.startsWith("ЮЖНЫЙ")
   const bypass=()=>{skip=true}
   function key(e){
     if(['Escape','Enter','Space'].includes(e.code)&&!e.repeat)bypass()
@@ -25,6 +26,7 @@ function coastFilm(T,duration,name,lines,frame,finish){
     age=skip?duration:age+dt
     if(age>=duration){
       finished=true
+      if(receiver)globalThis.FieldRadio?.hide()
       removeEventListener('keydown',key,true)
       document.body.classList.remove('landing')
       overlay.replaceChildren();overlay.style.pointerEvents='none'
@@ -36,7 +38,11 @@ function coastFilm(T,duration,name,lines,frame,finish){
     cam.aspect=innerWidth/innerHeight
     cam.fov=cam.aspect<1?63:42
     const line=lines.filter(([at])=>age>=at).at(-1)
-    sub.hidden=!line?.[1];sub.textContent=line?.[1]||''
+    if(line!==lastLine){
+      lastLine=line
+      sub.hidden=!line?.[1]||!!(receiver&&globalThis.FieldRadio?.quote(line[1]))
+      sub.textContent=line?.[1]||''
+    }
     title.style.opacity=String(1-ease(2,3))
     overlay.style.backgroundColor='rgba(6,11,23,'+Math.max(1-ease(0,1.3),ease(duration-.75,duration))+')'
     frame(cam,age,ease,dt,time)
