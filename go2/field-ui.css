@@ -81,3 +81,11 @@ body #folio[open] :is(button.on,button.use,button[aria-pressed=true],button:focu
  #goSettings[data-screen=title] .journey{flex-wrap:wrap}
  #goSettings[data-screen=title] .journey select{min-width:132px}
 }
+.crossingCaption,.playCrossing{
+ position:fixed;left:50%;bottom:max(7vh,env(safe-area-inset-bottom));transform:translateX(-50%);
+ color:var(--ui-text);background:#100e26da;clip-path:var(--ui-cut);padding:.38em .84em;text-align:center;
+ font:clamp(16px,2.45vw,26px)/1.17 Tiny,monospace;text-wrap:balance;width:max-content;max-width:90vw;pointer-events:none
+}
+.crossingCaption.location{transform:none;left:5vw;bottom:12vh;border-left:5px solid var(--ui-key);clip-path:var(--ui-step);letter-spacing:.08em;text-transform:uppercase}
+body.sailing .playCrossing{color:var(--ui-night);background:var(--ui-key);border:0;pointer-events:auto;z-index:5;bottom:15vh}
+body.sailing #skip{clip-path:var(--ui-cut);border:0;background:#100e26bf;color:var(--ui-text)}
