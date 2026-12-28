@@ -43,3 +43,16 @@ body:has(#message:not([hidden]),#rescue:not([hidden]) button.gold:not([hidden]),
 @media(max-height:335px) and (orientation:landscape){
  body.walking #southBeachHud.combat #southTouchActions{--touch-button:38px;--trigger:52px;--control-gap:4px}
 }
+body{--action-top:calc(max(12px,env(safe-area-inset-top)) + clamp(125px,25vh,240px))}
+@media(max-height:400px){body{--action-top:calc(max(8px,env(safe-area-inset-top)) + 104px)}}
+body.walking #southBeachHud #rescue #useMed{
+ width:48px;height:46px;display:grid;place-items:center;
+ padding:1px 5px 5px 0;background:#163e35;color:#ddffcf;
+ box-shadow:inset 0 3px #43916c,inset 0 -3px #0e241e;
+ border:3px solid #130f26;border-radius:4px;clip-path:none;touch-action:manipulation
+}
+body.walking #southBeachHud #useMed b{position:absolute;right:2px;bottom:1px;font:14px Tiny,monospace;text-shadow:1px 1px #073526}
+body.walking #southBeachHud #rescue #useMed:active{background:#218259}
+@media(max-height:360px) and (orientation:landscape){
+ body.walking #southBeachHud #rescue #useMed{top:calc(max(8px,env(safe-area-inset-top)) + 48px);width:43px;height:40px}
+}

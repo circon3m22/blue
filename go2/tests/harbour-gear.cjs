@@ -56,9 +56,9 @@ function beach(saved){
   const p=new T.Vector3(1010,0,14)
   const tick=()=>update(p,true,false,.03)
   tick()
-  return {p,tick,button:elements.supply,A:api.Arsenal,events,awards}
+  return {p,tick,group:update.group,button:elements.supply,A:api.Arsenal,events,awards}
 }
-test('A broken barrel stays broken, with its contents waiting for an explicit pickup after reload',()=>{
+test('A broken barrel stays broken, with automatic pickup after reload',()=>{
   const saved={}
   const {A,p,tick,button}=beach(saved)
   assert.deepEqual(Object.keys(A.state.bag),[])
@@ -71,23 +71,31 @@ test('A broken barrel stays broken, with its contents waiting for an explicit pi
   assert.equal(A.state.opened.coast0,'broken')
   const b=beach(saved)
   assert.equal(b.A.hitBarrels(p,{x:1,z:0},2),false)
-  assert.match(b.button.textContent,/Подобрать/)
-  assert.equal(b.A.qty('fire'),0)
+  assert.equal(b.button.hidden,true)
+  assert.equal(b.A.qty('fire'),1)
   b.button.onclick()
   b.button.onclick()
   assert.equal(b.A.qty('fire'),1)
   assert.equal(beach(saved).button.hidden,true)
 })
-test('The sentry has a separate quest drop. Enemy prizes and gear wait for E',()=>{
-  const {A,p,tick,button,events,awards}=beach({})
+test('The sentry has a separate quest drop. Bodies remain and loose gear is collected once',()=>{
+  const {A,p,tick,button,events,awards,group}=beach({})
   A.drop({p,id01:0})
   tick()
   assert.equal(button.hidden,true)
-  A.drop({p,air:true})
+  const count=group.children.length
+  const root=new T.Group();root.position.copy(p);root.position.y=5
+  A.drop({p:root.position,root,air:true})
   tick()
   assert.deepEqual(awards,[])
   assert.equal(A.qty('smoke'),0)
   assert.equal(A.qty('club'),0)
+  p.x+=5
+  for(let i=0;i<60;i++)tick()
+  assert.equal(awards.length,0)
+  p.x-=5;tick();tick()
+  assert.equal(group.children.length,count+1)
+  assert.equal(group.children.at(-1).rotation.x,Math.PI)
   events.keydown(key('KeyE'))
   assert.deepEqual(awards,['Перо'])
   assert.equal(A.qty('smoke'),1)

@@ -91,6 +91,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(!command("recover"))return say("Здоровье уже полное",1.3)
     state.med--;save();audio.play("heal",player,.55);say("Здоровье восстановлено",1.6)
   }
+  aid.innerHTML='<svg viewBox="0 0 24 24" width="27" shape-rendering="crispEdges" aria-hidden="true"><path fill="#d2ffe3" d="M14 3h3v2h2V3h2v2h-2v2h2v3h-3V8h-2v2h2v3h-2v2h-2v2h-2v2H7v-2H5v-5h2v-2h2V8h2V6h3v2h2V6h-2zM3 19h3v2H3v2H1v-2h2z"/><path fill="#22a56b" d="M7 13h3v-2h2V9h2v3h-2v3h-2v2H7z"/></svg><b></b>'
+  const doses=aid.querySelector('b')
   aid.onclick=treat
   function showClub(p){
     const m=new T.Group();root.add(m)
@@ -538,7 +540,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       }
       burst.instanceMatrix.needsUpdate=true
     }
-    aid.hidden=!state.med;aid.textContent='✚ '+state.med
+    aid.hidden=!state.med;doses.textContent=state.med
     for(const obj of points){
       obj.group.visible=!(mask&obj.bit)
     }
@@ -591,6 +593,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const range=current?dist(p,current.pos):Infinity
     reachable=!!current&&["chest","box","club","finish","start","task","ferry"].includes(current.kind)&&range<2.6&&Math.abs(p.y-current.pos.y)<3
     action.hidden=!reachable
+    if(reachable&&current.kind==='club'&&range<1.8){act();return}
     if(reachable)action.textContent="E · "+(current.name)
     if(!idle()&&world&&((chapter()===2&&state.stage===3)||(chapter()===3&&state.stage===3))&&time>=until&&waypoint){
       say(waypoint.name,.15)

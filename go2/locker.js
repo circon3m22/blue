@@ -206,7 +206,16 @@ const Locker=(()=>{
     const models={}
     for(const type of ['chest','barrel','cache','shop','drop'])models[type]=art(({box,pole})=>{
       const iron=0x3d3040,gold=0xffc457,wood=0xb46737
-      if(type==='barrel'){
+      if(type==='drop'){
+        // Loose cartridges in a canvas loop, with a bright brass rim.
+        for(let i=-1;i<=1;i++){
+          pole(gold,i*.135,.22,0,.059,.36,.059)
+          pole(wood,i*.135,.42,0,.046,.09,.046)
+          pole(iron,i*.135,.094,0,.065,.044,.065)
+        }
+        box(0x567451,0,.21,0,.44,.12,.15)
+        pole(0xffed96,0,.025,0,.29,.035,.29)
+      }else if(type==='barrel'){
         pole(wood,0,.48,0,.39,.96,.39)
         for(const y of [.12,.76,.95])pole(iron,0,y,0,.408,.075,.408)
         pole(gold,.14,.98,0,.068,.07,.068)
@@ -234,7 +243,7 @@ const Locker=(()=>{
       if(type==='barrel'&&A.state.opened[id]==='broken')type='drop'
       const mesh=models[type].clone()
       mesh.position.set(x,y,z);mesh.castShadow=true
-      if(type==='drop')mesh.scale.setScalar(.52)
+      if(type==='drop')mesh.rotation.y=.48
       group.add(mesh);const entry={id,type,mesh,items,room};entries.push(entry);return entry
     }
     function near(id,type,[x,z],dx,dz,items){place(id,type,x+dx,z+dz,items)}
@@ -258,14 +267,33 @@ const Locker=(()=>{
       box(0x413549,0,-.11,0,.134,.08,.079)
     })
     function remove(item){group.remove(item.mesh);entries.splice(entries.indexOf(item),1)}
+    const fallen=[]
+    function fall(enemy){
+      if(!enemy.root?.clone||enemy.worm||enemy.crab)return
+      // Snapshot the pose before the enemy pool recycles the live rig.
+      const body=enemy.root.clone(),p=enemy.p||enemy.root.position
+      const bed=inside?p.y:floor(p.x,p.z)
+      body.position.copy(p);body.visible=true;group.add(body)
+      const air=!!enemy.air
+      fallen.push({body,room:inside,age:0,start:p.y,bed,air,angle:body.rotation.x})
+      if(fallen.length>36)group.remove(fallen.shift().body)
+    }
+    function toss(entry,from){
+      entry.age=0;entry.from=from;entry.base=entry.mesh.position.y
+      entry.mesh.rotation.y=Math.random()*6.28
+    }
     function scatter(p,loot,prize){
       const drops=entries.filter(a=>a.type==='drop'&&!a.id)
       if(drops.length>=32)remove(drops[0])
       const entry=place(null,'drop',p.x,p.z,loot,inside?p.y:floor(p.x,p.z),inside)
       entry.prize=prize
+      const a=Math.random()*6.28
+      entry.mesh.position.x+=.59*Math.cos(a);entry.mesh.position.z+=.59*Math.sin(a)
+      toss(entry,p.y+.54)
     }
     A.scatter=scatter
     A.drop=enemy=>{
+      fall(enemy)
       if(enemy.id01===0)return // The sentry has his own quest pickup.
       const loot=enemy.air?{smoke:1}:Math.random()<.22?{frag:1}:{ammo:4+Math.floor(Math.random()*7)}
       scatter(enemy.p||enemy.root.position,loot,enemy.air?'Перо':'Дублон')
@@ -279,8 +307,7 @@ const Locker=(()=>{
       }
       entry.type='drop'
       group.remove(entry.mesh)
-      entry.mesh=models.drop.clone();entry.mesh.scale.setScalar(.52)
-      entry.mesh.position.copy(p);group.add(entry.mesh)
+      entry.mesh=models.drop.clone();entry.mesh.position.copy(p);group.add(entry.mesh);toss(entry,p.y+.4)
       A.state.opened[entry.id]='broken';A.persist()
       GearKit.sound('pick')
     }
@@ -306,13 +333,16 @@ const Locker=(()=>{
       if(!nearest)return false
       smash(nearest);return true
     }
+    function collect(entry){
+      if(entry.id)A.state.opened[entry.id]=true
+      if(entry.prize)acquire(entry.prize)
+      A.collect(entry.items);GearKit.sound(entry.type==='drop'?'pick':'open')
+      remove(entry)
+    }
     function take(){
       if(!enabled||!target||document.querySelector('dialog[open]')||!document.getElementById('southMenu').hidden)return
       if(target.type==='shop')return bag(true)
-      if(target.id)A.state.opened[target.id]=true
-      if(target.prize)acquire(target.prize)
-      A.collect(target.items);GearKit.sound('open')
-      remove(target);target=null;button.hidden=true
+      collect(target);target=null;button.hidden=true
     }
     button.onclick=take
     addEventListener('keydown',e=>{
@@ -331,22 +361,42 @@ const Locker=(()=>{
         m.scale.setScalar(Math.min(1,Math.max(0,4-4*s.age)))
         if(s.age>=1){group.remove(m);shards.splice(i,1)}
       }
+      for(const f of fallen){
+        const {body,bed,air}=f
+        body.visible=f.room===inside&&Math.hypot(p.x-body.position.x,p.z-body.position.z)<78
+        if(!on||f.age>3)continue
+        const t=f.age+=dt,u=Math.min(1,t/(air?.65:.46))
+        body.rotation.x=f.angle+((air?Math.PI:-Math.PI/2)-f.angle)*u*u
+        body.position.y=Math.max(bed+(air?.32:.41)*body.scale.x*u,f.start-6*t*t)
+      }
       let min=Infinity
-      for(const entry of entries){
+      for(let i=entries.length-1;i>=0;i--){
+        const entry=entries[i]
         const q=entry.mesh.position,d=Math.hypot(p.x-q.x,p.z-q.z)
         const shop=entry.type==='shop'
         entry.mesh.visible=entry.room===inside&&d<140
         if(entry.type==='barrel')continue
+        if(entry.type==='drop'){
+          if(!on||entry.room!==inside)continue
+          if(entry.age!=null){
+            const t=entry.age+=dt
+            q.y=Math.max(entry.base,entry.from+2.7*t-8*t*t)
+            if(q.y>entry.base){entry.mesh.rotation.y+=dt*6;continue}
+            entry.age=null
+          }
+          if(d<1.85&&Math.abs(q.y-p.y)<1.6&&!document.querySelector('dialog[open]'))collect(entry)
+          continue
+        }
         if(on&&entry.mesh.visible&&Math.abs(q.y-p.y)<3&&d<(shop?4:2.4)&&d<min){target=entry;min=d}
       }
       if(target&&document.querySelector(priority))target=null
       button.hidden=!target
       if(target){
-        const name=Object.keys(target.items||{}).map(id=>items[id][0]).join(' + ')||target.prize
-        const text='E · '+({shop:'Торговать',chest:'Открыть сундук',drop:'Подобрать · '+name,cache:'Открыть тайник'}[target.type])
+        const text='E · '+({shop:'Торговать',chest:'Открыть сундук',cache:'Открыть тайник'}[target.type])
         if(button.textContent!==text)button.textContent=text
       }
     }
+    update.hints=out=>{for(const entry of entries)if(entry.mesh.visible)out.push(entry.mesh.position)}
     update.group=group
     return update
   }

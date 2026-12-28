@@ -247,6 +247,9 @@ function createKeep(T,scene,art,api){
         for(const s of [-1,1]){cone(0xd38c46,s*.28,1.55,0,.19,.57,.19);bud(dark,s*.18,1.23,.39,.048,.067,.05)}
         box(0x579a93,0,.84,0,.88,.16,.68)
         if(kind==='free')for(let i=-2;i<=2;i++)pole(dark,i*.33,1,.59,.041,2,.041)
+      }else if(kind==='cartridges'){
+        for(let i=-1;i<=1;i++)pole(gold,i*.14,.25,0,.064,.43,.064)
+        box(0x557752,0,.22,0,.46,.13,.17)
       }else if(kind==='barrel'){
         pole(oak,0,.53,0,.46,1.06,.46)
         for(let y of [.15,.89])pole(dark,0,y,0,.48,.082,.48)
@@ -933,14 +936,14 @@ function createKeep(T,scene,art,api){
     if(!cask)return
     const {x,z}=cask
     function leaveLoot(){
-      const loot=item(barrel,x,z,'chest','Подобрать припасы',()=>{
+      const loot=item(barrel,x,z,'cartridges','',()=>{
         if(save.used[barrel])return
         remove(loot);api.lootBarrel?.()
         if(R.army&&Number(id.slice(1))%3===0){save.potions++;say('Зелье · +1')}
         else{api.coin();say('Дублон · +1')}
         persist()
       })
-      loot.group.scale.setScalar(.54);loot.caskLoot=true
+      loot.caskLoot=true;loot.age=0
     }
     if(save.flags[barrel])return leaveLoot()
     const o=item(barrel,x,z,'barrel','',null)
@@ -1092,7 +1095,11 @@ function createKeep(T,scene,art,api){
       if(save.last)offer(pos(0,25),save.end?'Вернуться в замок':'К контрольной точке',()=>enter(save.last,'out',savedPoint(save.last,Array.isArray(save.entry)?new T.Vector3().fromArray(save.entry):null)),4)
     }
     for(const o of props)if(!save.used[o.id]&&(R!==ground||save.started)){
-      if(o.kind!=='barrel')offer(o.p,o.title,()=>o.caskLoot||clear(R.id)?o.fn():say('Сначала обезвредь стражу'))
+      if(o.caskLoot){
+        if(distance(hero,o.p)<1.85&&abs(hero.y-o.p.y)<1.6&&o.age>=.46)o.fn()
+        continue
+      }
+      if(o.kind!=='barrel')offer(o.p,o.title,()=>clear(R.id)?o.fn():say('Сначала обезвредь стражу'))
     }
     for(const d of doors){
       const key=locked(d)
@@ -1164,6 +1171,10 @@ function createKeep(T,scene,art,api){
       if(inside()){
         reveal(dt);dust.position.y=origin.y+.32*sin(clock);dust.rotation.y=.048*sin(.41*clock)
 
+      }
+      for(const o of props)if(o.caskLoot&&o.age<.46){
+        o.age+=dt
+        o.group.position.y=o.p.y+max(0,3.68*o.age-8*o.age*o.age)
       }
       interact()
     }
