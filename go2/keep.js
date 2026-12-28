@@ -278,6 +278,7 @@ function createKeep(T,scene,art,api){
     const kind=o.kind,finish=()=>{
       remove(o);save.flags[R.id]=true
       if(kind==='chest'||kind==='food'||kind==='tap'){save.potions+=2;api.heal()}
+      if(kind==='chest')api.lootChest?.()
       if(kind==='relic'||kind==='chest')for(let i=0;i<5;i++)api.coin()
       if(kind==='relic')save.loot[R.id]=R.text
       if(kind==='anvil')save.potions+=2
@@ -934,7 +935,7 @@ function createKeep(T,scene,art,api){
     const o=item(barrel,x,z,'barrel','Разбить бочку',smash)
     function smash(){
       if(!o.hp)return false
-      o.hp=0;remove(o);tone(116,true)
+      o.hp=0;remove(o);tone(116,true);api.lootBarrel?.()
       if(R.army&&Number(R.id.slice(1))%3===0){save.potions++;say('Зелье · +1')}else{api.coin();say('Дублон · +1')}
       persist();return true
     }

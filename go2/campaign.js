@@ -1,7 +1,7 @@
 // Runs before either world reads its save. Only GO 2 owns these keys.
 const Campaign=(()=>{
   const winter=location.pathname.endsWith('/winter.html')
-  const progress=['go2.rescue.1','go2.delivery.2','go2.journal.1','go2.keep.1','go2.started','go2.save.auto']
+  const progress=['go2.armory.1','go2.rescue.1','go2.delivery.2','go2.journal.1','go2.keep.1','go2.started','go2.save.auto']
   const checkpoint='go2.winter.1',version='go2.campaign.1'
   const get=k=>{try{return localStorage.getItem(k)}catch{return null}}
   function reset(all){
@@ -121,6 +121,20 @@ const Campaign=(()=>{
       if(!confirm('Перейти на этап «'+stage.selectedOptions[0].text+'» и заменить текущий прогресс?'))return
       location.replace((region.value==='winter'?'./winter.html':'./')+'?chapterStart=1#'+stage.value)
     }
+    const creative=document.createElement('details')
+    creative.innerHTML='<summary>Творческий режим · Выдать предмет</summary><div class="journey"><select aria-label="Предмет"></select><button>Выдать</button></div><small role="status"></small>'
+    const list=creative.querySelector('select')
+    for(const [id,[name,,count]] of Object.entries(Arsenal.catalog))
+      list.add(new Option(name+(count>1?' ×'+count:''),id))
+    if(Arsenal.coins)list.add(new Option('Дублоны ×20','coins'))
+    creative.querySelector('button').onclick=()=>{
+      const id=list.value
+      if(id==='coins'){creative.querySelector('small').textContent='Дублоны · '+Arsenal.coins();return}
+      creative.querySelector('small').textContent=Arsenal.give(id)?
+        Arsenal.catalog[id][0]+' · в рюкзаке '+Arsenal.qty(id):'Уже есть'
+    }
+    creative.ontoggle=()=>{if(creative.open)creative.scrollIntoView({block:'nearest'})}
+    panel.querySelector('.sheet').append(creative)
     panel.showModal()
   }
   window.addEventListener('keydown',e=>{

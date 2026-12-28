@@ -129,7 +129,7 @@ const KordaTitle=(()=>{
   const keys=['go2.rescue.1','go2.delivery.2','go2.journal.1']
   function save(slot,data){
     try{
-      const payload={...data,date:Date.now(),state:keys.map(get)}
+      const payload={...data,arsenal:Arsenal.state,date:Date.now(),state:keys.map(get)}
       localStorage.setItem('go2.save.'+slot,JSON.stringify(payload));return true
     }catch{return false}
   }
@@ -196,6 +196,7 @@ const KordaTitle=(()=>{
     by('titleActions').hidden=true;by('menuSound').hidden=true
     by('launching').hidden=false
     if(mode?.p){
+      if(mode.arsenal)Arsenal.restore(mode.arsenal)
       try{keys.forEach((key,i)=>mode.state[i]===null?localStorage.removeItem(key):write(key,mode.state[i]))}catch{}
       history.replaceState(null,'','./')
     }

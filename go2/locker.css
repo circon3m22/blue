@@ -1,0 +1,43 @@
+#folio.satchel{width:min(740px,96vw);max-height:94dvh;padding:0;overflow:auto;touch-action:pan-y;font-size:18px}
+#folio.satchel .bar{position:sticky;top:0;z-index:2;background:#41294b;color:#ffdd79;padding:5px 13px}
+#folio.satchel .bar button{font-size:23px;min-height:34px;padding:2px 12px}
+#folio .pack{padding:12px}
+.locker{display:grid;grid-template-columns:32% 1fr;gap:14px}
+.locker *{min-width:0;box-sizing:border-box;touch-action:manipulation}
+.locker canvas{position:static;display:block;width:100%;height:auto;image-rendering:pixelated;border:3px solid #180f24}
+#folio .locker button{font-size:16px;border:2px solid #20122c;border-radius:0;padding:4px;min-height:36px;color:#ffedc8}
+#folio .doll button{display:flex;align-items:center;width:100%;justify-content:center;gap:6px;margin:3px 0}
+#folio .doll button:disabled{opacity:.68}
+.locker .doll svg{width:26px;height:26px}
+.pack .stats,.pack details{color:#ffdc81;font-size:16px;margin:8px 0}
+.locker .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:7px 0}
+#folio .tiles :is(button,i){position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;background:#513654;box-shadow:inset 0 3px #755174,inset 0 -4px #35213f}
+#folio .tiles i{background:#21162e;box-shadow:inset 0 3px #160e21}
+#folio .tiles button[aria-pressed=true]{background:#91603e;border-color:#ffdc75}
+#folio .tiles svg{width:81%;height:81%;position:absolute}
+#folio .tiles small{position:absolute;bottom:1px;right:2px;text-shadow:1px 2px #121023,1px -1px #121023;font-size:15px;color:white}
+.locker .inspect{padding:10px;background:#1f162f;font-size:16px;line-height:1.28}
+.locker strong{color:#ffda64;font-weight:400}
+.locker [role=status]{color:#87ecbf}
+#folio .inspect .use,#southBeachHud #supply{background:#ffcf52;color:#301935;border:2px solid #1d1029;box-shadow:inset 0 3px #fff197,inset 0 -4px #b66830}
+#folio .inspect .use{margin-top:5px;width:100%}
+#southBeachHud #supply{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);pointer-events:auto;font:18px Tiny;z-index:17;padding:9px 14px}
+#southBeachHud #supply[hidden],body:not(.walking) #supply{display:none}
+#wheel .slot.locked svg{filter:grayscale(1);opacity:.28}
+#southBeachHud #toss[data-stock]:not(.armed):after{content:attr(data-stock);position:absolute;right:1px;bottom:1px;background:#211832;color:#ffdb78;font:16px Tiny;padding:1px 4px}
+@media(max-height:500px){#folio.satchel{width:min(660px,96vw)}.locker .tiles{grid-template-columns:repeat(8,1fr)}.locker canvas{max-height:98px;object-fit:contain;background:#191327}#folio .pack{padding:7px 12px}}
+@media(max-width:530px){.locker{grid-template-columns:1fr}.locker .doll{display:grid;grid-template-columns:1fr 1fr;gap:3px}.doll canvas{grid-row:1/4;align-self:center}.doll .stats{grid-row:4;grid-column:1/-1}#folio .doll button{margin:0}.locker .tiles{grid-template-columns:repeat(5,1fr)}}
+#southBeachHud #shieldCount:not([hidden]){display:grid;place-items:center;min-width:24px;height:26px;padding-bottom:3px;background:#86ead8;color:#18233b;font:17px Tiny;clip-path:polygon(0 10%,50% 0,100% 10%,100% 65%,50% 100%,0 65%)}
+#southBeachHud #toss{position:relative}
+#folio .locker .tiles button:focus-visible,#folio .locker button:hover{outline:2px solid #ffdc72}
+#folio .locker .tiles button:active{transform:translateY(2px)}
+body.winter #portrait{pointer-events:auto;cursor:pointer}
+body.winter #folio{background:#2b1d38;color:#ffedc5;border:3px solid #20152a;outline:2px solid #ffc84e;font:18px Tiny;touch-action:pan-y}
+body.winter #folio .bar{display:flex;align-items:center;justify-content:space-between}
+body.winter #folio::backdrop{background:#1b112cc4}
+body.winter #folio button:not(.use){background:#423051}
+body.winter #folio canvas{cursor:default}
+#folio .packGhost{pointer-events:none;position:fixed;transform:translate(-50%,-50%);width:56px;z-index:5;filter:drop-shadow(3px 4px #25183180)}
+#folio .doll button.receiving{opacity:1;outline:2px solid #61ffdc}
+#folio .locker .tiles button{touch-action:none}
+#folio .kitHint{display:block;color:#debdd9;font:13px/1.35 system-ui;margin-top:8px}

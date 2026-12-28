@@ -29,3 +29,4 @@ html.boarding:has(#goatBoot:is([data-state=error],[data-state=timeout],[data-sta
 @media(max-width:620px){#goSettings :is(.groups,.journey){display:grid;grid-template-columns:100%;gap:10px}#goSettings .mast{gap:6px}#goSettings b{display:none}#goSettings .sheet{justify-content:flex-start}}
 
 @media(min-width:621px){#goSettings section:only-child{grid-template-columns:repeat(3,1fr)}}
+#goSettings details{padding:9px;background:#291933;border:2px solid #86536e}#goSettings summary{cursor:pointer;color:#ffdc82}#goSettings details .journey{margin-top:10px}#goSettings .sheet:has(details[open]){justify-content:flex-start}

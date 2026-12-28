@@ -134,7 +134,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         const m=new T.Group();root.add(m)
         part(m,0x67322a,0,0,0,.14,.95,.14);part(m,0xe68833,0,.25,0,.26,.56,.25)
         for(let y of [.05,.4])part(m,cream,0,y,0,.28,.05,.28)
-        drop={...target(g.p.clone(),"Подобрать дубинку","club"),m}
+        drop={...target(g.p.clone(),"Взять дубинку дозорного","club"),m}
         say("Подбери дубинку дозорного")
       }
       save()
@@ -211,7 +211,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   function finish(text){
     state.next=chapter()+1
     state.med++;for(let j=0;j<5;j++)coin()
-    step(-1,text);audio.play('delivery',player,.6)
+    world?.reward?.(state.next);step(-1,text);audio.play('delivery',player,.6)
   }
   function interact(q){
     const n=chapter(),s=state.stage
@@ -457,8 +457,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(kind==='start'||kind==='task'){
       interact(current);current=null;reachable=false;action.hidden=true;return
     }
-    if(kind==="club"){state.club=true;icon?.(2);world?.rush?.(team,player);drop.m.visible=false;drop=null;say("Дубинка твоя! Очисти берег.",2)}
-    if(kind==="chest"){state.med++;state.opened|=1<<current.j;for(let j=0;j<3;j++)coin();say("+3 дублона · +1 шприц",2)}
+    if(kind==="club"){state.club=true;world?.reinforce?.();icon?.(2);world?.rush?.(team,player);drop.m.visible=false;drop=null;say("Дубинка дозорного · урон 3. Очисти берег!",2)}
+    if(kind==="chest"){world?.lootChest?.();state.med++;state.opened|=1<<current.j;for(let j=0;j<3;j++)coin();say("+3 дублона · +1 шприц",2)}
     if(bit){
       mask|=bit
       const count=(mask&1)+((mask>>1)&1)+((mask>>2)&1)
@@ -467,7 +467,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     if(kind==="finish"){
       state.done=true;state.stage=-1;state.next=2
-      world?.epilogue?.(captain,()=>{captain.visible=false;say("Лекарства доставлены. Встреться с Черемшой у порта.",6)})
+      world?.epilogue?.(captain,()=>{captain.visible=false;world.reward?.(2);say("Пистолет и 34 патрона · Встреться с Черемшой у порта.",6)})
       if(!world?.epilogue)captain.visible=false
     }
     const cue=({club:"clubpick",box:"medicine",chest:"chest",finish:"delivery"})[kind]
@@ -690,5 +690,5 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(!world||chapter()>5)return ''
     return '0'+chapter()+' · '+(idle()?titles[chapter()]:waypoint?.name||titles[chapter()])
   }
-  return {ashore,get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>5},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
+  return {ashore,get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>5},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
 }
