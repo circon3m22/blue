@@ -539,7 +539,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
 <script src="./waves.js?v=surf1"></script>
-<script src="./squall.js?v=sunrise4"></script><script src="./landing.js?v=receiver1"></script>
+<script src="./squall.js?v=front2"></script><script src="./landing.js?v=passage2"></script>
 <link rel="stylesheet" href="./keep.css?v=keep-halls-4">
 <script src="./keep-plan.js?v=keep-halls-4"></script>
 <script src="./keep-art.js?v=atlas1"></script>
@@ -551,7 +551,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./forest.js?v=1"></script>
 <script src="./voyage.js?v=post1"></script>
 <script src="./radio.js?v=1"></script>
-<script src="./rescue.js?v=receiver1"></script>
+<script src="./rescue.js?v=boardwalk2"></script>
 <script src="./gear.js?v=sunrise4"></script><script src="./locker.js?v=field5"></script><link rel="stylesheet" href="./locker.css?v=2">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
@@ -18869,7 +18869,7 @@ landPos=position;coastNormal=normal;`,
    airTint=mix(airTint,vec3(.53,.603,.725),weather.w);
    airTint=mix(airTint,vec3(.91,.61,.32),squall.x);
    airTint=mix(airTint,vec3(.153,.192,.392),dayPhase.z);
-   paper=mix(paper,airTint,haze*groundView*.81);
+   paper=mix(paper,airTint,haze*groundView*(cinematic?.24:.81));
  }
  gl_FragColor=vec4(keepSurfaceInk(sightInk(paper),worldPos,character),1.);
  }`,
@@ -25900,7 +25900,7 @@ diffuseColor.a*=wetlandAlpha;`,
 
       const focus=ht.focusPoint??(w.photo?ht.position:k().p);
       const outside=!keep.inside&&(w.photo||!(CapeExplore.inside(focus)||(T?cedar.room(focus.x,focus.z)||Cove.room(focus.x,focus.z)||Wilds.room(focus):v.indoors||Harbour.room)));
-      skyCycle.update(focus,fenSample(fenGrid.blend,focus.x,focus.z)||0,Amber.mask(focus.x,focus.z),!outside,!!landing&&!T,ht.harbourPass);
+      skyCycle.update(focus,fenSample(fenGrid.blend,focus.x,focus.z)||0,Amber.mask(focus.x,focus.z),!outside,!!landing,ht.harbourPass);
       weatherOrigin.copy(focus);
       if(!w.photo)weatherOrigin.y=Math.max(0,questFloor(focus.x,focus.z));
       snowfall(outside&&skyCycle.squall.x<.1?weatherOrigin:null);
@@ -25948,7 +25948,7 @@ diffuseColor.a*=wetlandAlpha;`,
       else beachLife.hide();
       if(!landing)trail(T?C.p:v.p,dt,T?C:v);
       let Gt = o(),
-        te = (e ??= DM(t))(c, j, ht);
+        te = (e ??= DM(t))(c, ht.cinema?3:j, ht);
       if (te === "failed") {
         (r(!1), Vi.failAfterFrame(n || "WebGL shader link failed."));
         return;

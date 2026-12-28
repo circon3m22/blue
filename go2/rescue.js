@@ -59,6 +59,11 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   function trace(p,goal){
     const end=goal.pos,points=path.points
     points.length=0;points.push(p)
+    // Keep sharp corners on narrow footbridges. A curved spline can overshoot
+    // the 1.425 m half width even when all of its control points are on deck.
+    const boardwalk=chapter()===3&&!idle()
+    path.curveType=boardwalk?'catmullrom':'centripetal'
+    path.tension=boardwalk?0:.5
     const dx=end.x-p.x,dz=end.z-p.z
     if(goal.kind!=='pin'&&world&&goal.site){
       const hub=at('marsh'),south=at('sluice'),camp=at('camp')
@@ -66,26 +71,36 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         const q=vec(x,z)
         if(dist(q,points.at(-1))>.85&&dist(q,end)>.8)points.push(q)
       }
-      if(chapter()===3&&!idle()){
+      if(boardwalk){
         // Follow the rectangular boardwalk, including the corner at each
         // wheel. A straight line from the central pier crosses deep water.
         const side=goal.site==='west'?-1:goal.site==='east'?1:Math.sign(p.x-hub.x)||1
         const x=hub.x+side*24
         if(p.z<hub.z+10&&Math.abs(p.x-hub.x)<37){
           if(Math.abs(x-p.x)>2)turn(x,hub.z)
-          turn(x,south.z)
+          if(goal.site==='sluice')turn(x,south.z)
         }else if(goal.site!=='sluice'&&Math.abs(x-p.x)>3){
           turn(p.x,south.z);turn(x,south.z)
         }else if(goal.site==='sluice'&&Math.abs(p.z-south.z)>1.4)turn(x,south.z)
       }else if(dist(p,end)>40){
         // Pick up the authored trail at the nearest forward bend.
-        const lanes=world.lanes?.[goal.site]
+        const lanes=world.lanes?.[chapter()===2?'camp':goal.site]
         if(lanes?.length){
-          let near=0
-          for(let i=1;i<lanes.length;i++)if(dist(p,lanes[i])<dist(p,lanes[near]))near=i
-          if(dist(p,lanes[near])<72&&dist(end,lanes[near])<dist(p,end)+25){
-            if(dist(p,lanes[near])<3)near++
-            for(const q of lanes.slice(near))turn(q.x,q.z)
+          // Project onto segments. Choosing the nearest vertex points back
+          // to a bend for the first half of each long stretch.
+          let best=72,next=0,x=0,z=0
+          for(let i=1;i<lanes.length;i++){
+            const a=lanes[i-1],b=lanes[i],dx=b.x-a.x,dz=b.z-a.z
+            const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1)))
+            const u=a.x+t*dx,v=a.z+t*dz,d=Math.hypot(u-p.x,v-p.z)
+            if(d<best){best=d;next=i;x=u;z=v}
+          }
+          if(next&&Math.hypot(end.x-x,end.z-z)<dist(p,end)+25){
+            if(best>6)turn(x,z)
+            for(let i=next;i<lanes.length;i++){
+              const q=lanes[i]
+              if(dist(p,q)>2.25)turn(q.x,q.z)
+            }
           }
         }
       }else if(chapter()===2&&p.z>camp.z+4&&Math.abs(p.x-camp.x)<15){
@@ -99,7 +114,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       }
     }
     // A soft bow to a single nearby target, with no overshoot at its feet.
-    if(points.length===1){
+    if(points.length===1&&!boardwalk){
       const offset=Math.min(.085,1.3/Math.max(1,dist(p,end)))
       points.push(bend.lerpVectors(p,end,.5))
       bend.x+=dz*offset;bend.z-=dx*offset
@@ -712,7 +727,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const out={target:goal?.pos,hints:[],route:[],enemies:[],mission}
     if(goal&&dist(p,goal.pos)>.25){
       trace(p,goal)
-      out.heading=path.points.find(q=>dist(p,q)>2.25)||goal.pos
+      out.heading=path.points.find(q=>dist(p,q)>(chapter()===3?1.38:2.25))||goal.pos
     }
     if(!EagleSight.active)return out
     if(!peace){

@@ -15,9 +15,9 @@ function boot(saved){
   return new T.Group()
  }
  const post=api.ForestPost.build(new T.Group(),(g,n,x,y,z,draw)=>art(draw),()=>{},()=>{})
- const plane=()=>0,port=()=>[1400,2250],world=api.buildVoyage(scene,art,{X:840,Z0:2370,walk:plane},port,plane,plane)
+ const plane=()=>1.48,port=()=>[1400,2250],world=api.buildVoyage(scene,art,{X:840,Z0:2370,walk:plane},port,plane,plane)
  const rig=()=>({root:new T.Group(),pose(){}})
- const r=api.createRescue(T,scene,plane,plane,{play(){}},()=>true,port,rig,()=>true,()=>{},()=>{},world)
+ const r=api.createRescue(T,scene,()=>2410,plane,{play(){}},()=>true,port,()=>new T.Group(),()=>true,()=>{},()=>{},world)
  r.models({sahur:rig,skebob:rig})
  let clock=0
  const hero=new T.Vector3()
@@ -38,8 +38,19 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
    assert(q.route.every(p=>p.toArray().every(Number.isFinite)))
    assert(Math.abs(q.route.at(-1).x-q.target.x)<1e-6)
    assert.notEqual(q.target.x,33)
+   if(m.r.chapter===3){
+     const [x,z]=m.world.sites.marsh
+     const error=q.route.map(p=>Math.min(Math.abs(p.z-z),Math.abs(Math.abs(p.x-x)-24),Math.abs(p.z-z-20)))
+     assert(Math.max(...error)<1.4,'Trace outside boardwalk by '+Math.max(...error))
+   }
  }
- checkRoute();m.visit('camp');checkRoute()
+ checkRoute()
+ m.world.lanes={camp:[1400,1340,1300,1230].map(x=>new T.Vector3(x,0,2250))}
+ for(const x of [1390,1341,1335,1281]){
+   m.hero.x=x;m.tick()
+   assert(m.r.signal(m.hero).heading.x<x,'Arrow turned back on the trail at '+x)
+ }
+ m.visit('camp');checkRoute()
  assert.equal(m.r.guards.length,2)
  m.clear();assert.equal(m.r.guards.length,3)
  m.r.guards[0].hp=0;m.r.struck(m.r.guards[0])
@@ -49,7 +60,7 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
  m.visit('marsh');m.act();checkRoute()
  for(const gate of ['west','east']){
    m.visit(gate);m.clear();assert.equal(m.r.current.site,gate)
-   m.act();assert(m.world.lamps[gate].visible)
+   m.act();assert(m.world.lamps[gate].visible);checkRoute()
  }
  m.visit('sluice');m.act()
  for(let i=0;i<70;i++)m.tick()
@@ -61,4 +72,18 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
    assert.notEqual(m.r.current.site,mirror)
  }
  m.visit('sands');m.act();assert.equal(m.r.chapter,5)
+})
+test('returning the medicine on the pier starts the forest mission without a second prompt',()=>{
+ const saved={'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:false,club:true,stage:0})}
+ const m=boot(saved)
+ m.visit('port')
+ assert.equal(m.r.current.kind,'finish')
+ m.act()
+ assert.equal(m.r.chapter,2)
+ assert.equal(m.r.inMission,true)
+ assert.equal(m.r.current.site,'camp')
+ const restored=boot(saved)
+ restored.visit('camp')
+ assert.equal(restored.r.guards.length,2)
+ assert(!restored.r.campCleared)
 })

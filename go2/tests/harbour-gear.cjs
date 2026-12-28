@@ -30,12 +30,22 @@ test('Ракушки dawn passes follow town coordinates and clean up once on fi
     for(const t of [3,14,17,23,29,33]){
       const cam=film.tick(t-elapsed,t)
       elapsed=t
+      assert(cam.cinema)
       assert.equal(!!cam.harbourPass,t>=17)
+      if(t===14){
+        const bank=scene.children.find(o=>o.material?.uniforms?.flash)
+        assert(bank.material.uniforms.flash.value>0)
+        for(const actor of [dog,friend]){
+          const a=actor.position.clone().project(cam)
+          assert(Math.abs(a.x)<.85&&Math.abs(a.y)<.94)
+          assert(cam.position.distanceTo(actor.position)>6)
+        }
+      }
       if(cam.harbourPass){
         assert.ok(cam.focusPoint.distanceTo(friend.position)<100)
         assert.ok(cam.position.distanceTo(friend.position)<100)
         assert.ok(cam.matrixWorld.elements.every(Number.isFinite))
-        assert.ok(cam.haze>0)
+        assert.ok(cam.haze>0&&cam.haze<.004)
       }
       if(skip&&t===23){events.keydown(key('Escape'));break}
     }
