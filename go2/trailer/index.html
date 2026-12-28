@@ -12,13 +12,37 @@
 <meta property="og:video:type" content="video/mp4">
 <link rel="icon" href="../icon-32.png">
 <style>
-body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100dvh;background:#100b17;color:#fff4dc}
-video{display:block;width:100%;height:100vh;height:100dvh;object-fit:contain;outline-color:#ffd43f}
+body{
+ margin:0;box-sizing:border-box;min-height:100vh;min-height:100dvh;
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;
+ padding:env(safe-area-inset-top) 0 max(12px,env(safe-area-inset-bottom));
+ background:#100b17;color:#fff4dc;
+}
+video{
+ display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;outline-color:#ffd43f;
+ max-height:calc(100vh - 72px);
+ max-height:calc(100dvh - 60px - env(safe-area-inset-top) - max(12px,env(safe-area-inset-bottom)));
+}
+video:fullscreen{max-height:none;height:100%}
+.download{
+ display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 20px;
+ color:#281933;background:#ffd43f;box-shadow:inset 0 3px #fff39a,0 4px #e98622;
+ font:bold 16px system-ui,sans-serif;text-decoration:none;border-radius:4px;
+}
+.download:hover{background:#ffe375}
+.download:focus-visible{outline:3px solid #fff4dc;outline-offset:5px}
+.download:active{transform:translateY(3px);box-shadow:0 1px #e98622}
 </style>
 </head>
 <body>
 <video controls playsinline preload="metadata" poster="poster.jpg" aria-label="Геймплейный трейлер KNOPIK GO 2" width="1280" height="720" src="KNOPIK_GO_2.mp4">
 <a href="KNOPIK_GO_2.mp4">Скачать трейлер KNOPIK GO 2</a>
 </video>
+<a class="download" href="KNOPIK_GO_2.mp4" download="KNOPIK_GO_2.mp4">
+ <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+  <path d="M8 1h4v8h3v2h-2v2h-2v2H9v-2H7v-2H5V9h3zM1 14h3v2h12v-2h3v5H1z"/>
+ </svg>
+ Скачать MP4
+</a>
 </body>
 </html>
