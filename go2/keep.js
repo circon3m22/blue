@@ -66,7 +66,7 @@ function createKeep(T,scene,art,api){
     if(level<3)nav.push(['Этаж ↑',()=>map(level+1)])
     if(inside()&&clear(R.id))nav.push(['К воротам',()=>enter('out',R.id)])
     nav.push(['Вернуться',close])
-    panel(floor,cells.length?(here?'Вы здесь: '+here.name:'Осмотренные комнаты'):'Вы ещё не исследовали этот этаж.',nav)
+    panel(floor,(here?here.name+' · ':'')+hint(),nav)
     if(!cells.length)return
     const grid=document.createElement('div');grid.className='keepGrid'
     grid.setAttribute('aria-label','План замка')

@@ -95,7 +95,9 @@ const Campaign=(()=>{
         const source=by(id)
         if(!source||source.hidden)continue
         const proxy=document.createElement('button')
-        const label=()=>proxy.textContent=['audio','southAudio'].includes(id)
+        const label=()=>proxy.textContent=['view','southView'].includes(id)
+          ?'Камера · '+(source.classList.contains('on')?'сверху':'3D')
+          :['audio','southAudio'].includes(id)
           ?'Звук · '+(source.getAttribute('aria-pressed')==='true'?'выкл':'вкл')
           :source.textContent.trim()||source.getAttribute('aria-label')
         label()
@@ -108,10 +110,10 @@ const Campaign=(()=>{
       }
       groups.append(section)
     }
-    if(mode==='winter')group('ЗВУК И ЭКРАН',['audio','music','fx'])
+    if(mode==='winter')group('ЗВУК И ЭКРАН',['audio','music','fx','view'])
     else if(mode==='title')group('ЗВУК И ЭКРАН',['titleMusic','titleGraphics','titleFly'])
     else{
-      group('ЗВУК И ЭКРАН',['southAudio','music','southGraphics','southCam'])
+      group('ЗВУК И ЭКРАН',['southAudio','music','southGraphics','southView','southCam'])
       group('МИР',['daySetting','rainSetting','southPeace','southExit'])
     }
     const [region,stage]=panel.querySelectorAll('select')

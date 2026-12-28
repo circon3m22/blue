@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js"></script><link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=story"></script><script src="./arsenal.js?v=sunrise4"></script>
+<script src="./phone.js"></script><link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=touch"></script><script src="./arsenal.js?v=sunrise4"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -521,7 +521,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=sharedMed"><script src="./eagle.js?v=trail2"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=sharedMed"><script src="./eagle.js?v=trail2"></script><link rel="stylesheet" href="./touch-play.css"><script src="./touch-play.js"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -548,7 +548,7 @@ body.landing #southBeachHud{visibility:hidden}
 <link rel="stylesheet" href="./eyrie.css?v=1">
 <script src="./skebob.js?v=1"></script>
 <script src="./eyrie.js?v=story-trail2"></script>
-<script src="./keep.js?v=sewer"></script>
+<script src="./keep.js?v=touch"></script>
 <script src="./forest.js?v=1"></script>
 <script src="./voyage.js?v=post1"></script>
 <script src="./radio.js?v=1"></script>
@@ -18117,7 +18117,7 @@ landPos=position;coastNormal=normal;`,
       (e("pauseHome").onclick=()=>KordaTitle.show(true)),
       (e("saveSlot").onclick=()=>{e("saveSlot").textContent=i.snapshot()?"Игра сохранена":"Сохранение недоступно"}),
       (p.onclick = () => {
-        V && !x && !E && i.view?.();
+        V && !E && i.view?.();
       }),
       (g.onclick = () => {
         if(V&&x){at(false);i.photo?.()}
@@ -25710,6 +25710,7 @@ diffuseColor.a*=wetlandAlpha;`,
       pt !== null && (Tt && (Tt.start += performance.now() - pt), (pt = null));
     }
     function yt() {
+      clearGesture();
       (J(), qt.resetInput(), qt.combat.stop(), (et = !1), (Q = Kt = jt = !1), (Pt = 0), (Rt = !1), (Ft = null), v.cancelMove(), C?.cancel());
     }
     function Mt() {
@@ -25767,7 +25768,7 @@ diffuseColor.a*=wetlandAlpha;`,
       return T ? C.refresh(w, dt) : v.refreshView(w, dt);
     }
 
-    let landing=null;
+    let landing=null,clearGesture=()=>{};
     timber=globalThis.createTimber(be,c,Ge,g);
     const questFloor=(x,z)=>voyage?.deck(x,z)??Cove.walk(x,z)??(x>1300&&z>2100&&z<2400?Harbour.floor(x,z):null)??Ge(x,z);
     voyage=buildVoyage(c,CoveArt,Cove,Fl,he,questFloor,crossings);
@@ -26369,6 +26370,14 @@ diffuseColor.a*=wetlandAlpha;`,
         xc
       );
     }
+    clearGesture=TouchPlay.bind(i,{
+      enabled:()=>W&&!landing&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen&&!keep.frozen&&!KordaTitle.active,
+      run:down=>{et=down},
+      jump:()=>{Q=true},
+      roll:()=>{if(qt.combat.enabled)k().requestRoll()},
+      pan:dx=>w.pan(dx,0)
+    })
+    TouchPlay.button(rescue.med.button,rescue.med.button.onclick)
     let Qe,
       $,
       wt,

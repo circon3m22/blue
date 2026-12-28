@@ -1,0 +1,107 @@
+// Each thumb owns a distinct pointer. Never reset the movement stick when a
+// secondary touch ends, even if the primary contact is still being held.
+const TouchPlay=(()=>{
+  function bind(canvas,actions){
+    let press=null
+    function end(e){
+      if(!press||e&&e.pointerId!==press.id)return
+      press=null
+      actions.run(false)
+    }
+    function down(e){
+      if(e.pointerType!=='touch'||!actions.enabled()||e.clientX<innerWidth*.5)return
+      if(press){end();return} // leave two-finger pinch to the camera
+      press={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,swiped:false}
+      canvas.setPointerCapture(e.pointerId)
+      e.stopImmediatePropagation()
+      actions.run(true)
+    }
+    function move(e){
+      if(!press||e.pointerId!==press.id)return
+      e.stopImmediatePropagation()
+      if(!actions.enabled()){end(e);return}
+      const dy=e.clientY-press.y,dx=e.clientX-press.x
+      if(!press.swiped&&Math.abs(dy)>Math.max(31,Math.min(55,innerHeight*.095))&&Math.abs(dy)>Math.abs(dx)*1.23){
+        press.swiped=true
+        if(dy<0)actions.jump()
+        else actions.roll()
+      }
+      if(!press.swiped&&Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy))actions.pan(e.clientX-press.last)
+      press.last=e.clientX
+    }
+    canvas.addEventListener('pointerdown',down,true)
+    canvas.addEventListener('pointermove',move,true)
+    for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,end,true)
+    addEventListener('blur',()=>end())
+    document.addEventListener('visibilitychange',()=>end())
+    return ()=>end()
+  }
+  // Browsers need not dispatch click for the second or third finger.
+  function button(node,fn){
+    let touch=-Infinity
+    node.addEventListener('pointerdown',e=>{
+      if(e.pointerType!=='touch')return
+      e.preventDefault();e.stopPropagation()
+      touch=performance.now()
+      fn()
+    })
+    node.onclick=e=>{
+      if(!e||!e.detail||e.pointerType==='mouse'||performance.now()-touch>750)fn()
+    }
+  }
+  const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+  function coach(){
+    const done=new Set()
+    const touch={
+      run:'Удерживай справа и двигай джойстик слева — Кнопик побежит',
+      jump:'Проведи вверх справа, чтобы перепрыгнуть ручей',
+      log:'Свайп вверх справа — перепрыгни бревно',
+      roll:'Проведи вниз справа — кувырок под веткой',
+      tracks:'Веди левый джойстик по следам. Справа удерживай для бега',
+      bend:'Глаз показывает путь. Нажми ещё раз, чтобы сберечь заряд',
+      tracksAgain:'Шприц лечит при ранении. Его и глаз можно нажать на бегу',
+      door:'Подойди к двери и нажми кнопку действия',
+      ski:'Удерживай справа, чтобы отталкиваться палками',
+      crest:'На гребне проведи вверх справа'
+    }
+    const keys={run:'Shift + движение — бег',jump:'Пробел — прыжок через ручей',roll:'Q — кувырок под веткой',
+      tracks:'WASD — иди по следам',bend:'V — включить или выключить зрение',
+      tracksAgain:'H — применить шприц при ранении',door:'У двери нажми E'}
+    return (game,view,fallback)=>{
+      if(view.cinematic||view.dialogue||view.interaction||view.working)return fallback
+      if(game.running)done.add('run')
+      if(game.activeJump)done.add('jump')
+      if(game.dodgeTime)done.add('roll')
+      const hint=view.hint
+      if(hint&&done.has(hint))return {run:'Бег освоен · держись следов',jump:'Прыжок освоен',roll:'Кувырок освоен'}[hint]
+      if(hint)return (mobile?touch:keys)[hint]||fallback
+      if(view.stage==='drift'&&!done.has('run'))return (mobile?touch:keys).run
+      if(view.stage==='shelter')return (mobile?touch:keys).door
+      return fallback
+    }
+  }
+  function winterAid(game,controls){
+    const aid=document.createElement('button')
+    aid.id='useMed'
+    aid.ariaLabel='Вылечиться (H)'
+    aid.innerHTML='<svg viewBox="0 0 24 24" width="27" shape-rendering="crispEdges" aria-hidden="true"><path fill="#d2ffe3" d="M14 3h3v2h2V3h2v2h-2v2h2v3h-3V8h-2v2h2v3h-2v2h-2v2h-2v2H7v-2H5v-5h2v-2h2V8h2V6h3v2h2V6h-2zM3 19h3v2H3v2H1v-2h2z"/><path fill="#22a56b" d="M7 13h3v-2h2V9h2v3h-2v3h-2v2H7z"/></svg><b></b>'
+    document.body.append(aid)
+    const stock=()=>Arsenal.state.winterDoses??2
+    const refresh=()=>{
+      aid.querySelector('b').textContent=stock()
+      aid.hidden=!stock()
+    }
+    function use(){
+      if(!stock()||controls.paused||controls.photo||!game.actionReady||game.player.hp<=0||game.player.hp>=3)return
+      game.player.hp=3
+      Arsenal.state.winterDoses=stock()-1
+      Arsenal.persist();refresh()
+    }
+    refresh()
+    button(aid,use)
+    addEventListener('keydown',e=>{if(e.code==='KeyH'&&!e.repeat)use()})
+  }
+  const eye=document.querySelector('#eagle button')
+  if(eye)button(eye,eye.onclick)
+  return {bind,button,coach,mobile,winterAid}
+})()
