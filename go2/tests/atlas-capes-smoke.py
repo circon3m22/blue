@@ -28,6 +28,7 @@ def atlas(page,mode):
  page.locator('#allMap').click();assert page.locator('#allMap').get_attribute('aria-pressed')=='true'
  clear=canvas.evaluate('(c)=>c.toDataURL()');assert clear!=fog;write_data(OUT/(mode+'-atlas-clear.png'),clear)
   
+ page.locator("#folio").screenshot(path=str(OUT/(mode+"-map.png")))
  # Full overview icon chooses the actual walkable southern gate, not roof.
  spec=page.evaluate('capeQA.atlasSpecs()');w,h=canvas.evaluate('(c)=>[c.width,c.height]');scale=min(w/360,max(140,h-(20 if h<501 and w>540 else 108))/416)
  x,z=spec['castle'];px=round(w/2+((x-613)/3-180)*scale);py=round(h/2+((z-1618)/3-208)*scale)
@@ -51,9 +52,16 @@ def main():
   for mode in ('desktop','mobile'):
    mobile=mode=='mobile';p=browser.new_page(viewport={'width':640 if mobile else 960,'height':360 if mobile else 540},reduced_motion='reduce',is_mobile=mobile,has_touch=mobile)
    p.add_init_script(m.INIT);p.on('pageerror',lambda e: errors.append(str(e)));p.on('console',lambda x:errors.append(x.text[:900]) if x.type=='error' and ('Shader' in x.text or 'WebGL' in x.text) else None)
-   p.route('**/index.html*',lambda r:r.fulfill(content_type='text/html',body=(ROOT/'index.html').read_text().replace(m.HOOK,m.HOOK+m.PROBE)));p.route('**/audio/**',lambda r:r.fulfill(status=404,body=''))
-   p.set_default_timeout(120000)
-   p.goto(f'http://127.0.0.1:{server.server_port}/index.html#west',wait_until='domcontentloaded');p.wait_for_function("document.querySelector('#goatBoot')?.dataset.state==='ready'")
+   # The mobile shell loads the island at / in its landscape iframe.
+   # Instrument the actual game document and keep native touch in page coordinates.
+   tab=p
+   tab.route('**/' if mobile else '**/index.html*',lambda r:r.fulfill(content_type='text/html',body=(ROOT/'index.html').read_text().replace(m.HOOK,m.HOOK+m.PROBE)))
+   tab.route('**/audio/**',lambda r:r.fulfill(status=404,body=''))
+   tab.set_default_timeout(300000)
+   path='landscape.html?page=island' if mobile else 'index.html'
+   tab.goto(f'http://127.0.0.1:{server.server_port}/{path}#west',wait_until='domcontentloaded')
+   if mobile:p=tab.wait_for_selector('iframe').content_frame()
+   p.wait_for_function("document.querySelector('#goatBoot')?.dataset.state==='ready'")
    p.evaluate("capeQA.visit('west')");m.frames(p,3);print('BOOT',mode,m.state(p)['p'],flush=True)
    chart=p.evaluate('capeQA.fullChart()');baked=OUT/(mode+'-atlas-baked.png');write_data(baked,chart)
    specs=p.evaluate('capeQA.atlasSpecs()');a=np.asarray(Image.open(baked).convert('RGB'));assert a.shape==(1248,1080,3)
@@ -62,7 +70,7 @@ def main():
    r=atlas(p,mode);r['start']=m.state(p);print('ATLAS',mode,r['fogChanged'],flush=True)
    # Actual native entry checkpoints. Keep the desktop check keyboard-only;
    # mobile checks actual joystick along the start of each new cape.
-   cdp=p.context.new_cdp_session(p) if mobile else None
+   cdp=tab.context.new_cdp_session(tab) if mobile else None
    for side in ('west','east'):
     p.evaluate('(n)=>capeQA.visit(n)',side);m.frames(p,3);s=m.state(p);plan=p.evaluate('(n)=>capeQA.plan(n)',side);assert m.distance(s['p'],m.coord(plan['entry']))<1.6,(s,plan)
     q=[m.coord(z) for z in plan.get('route',[])];print('ENTRY',mode,side,s['p'],q[:2],flush=True);r[side]={'entry':s['p'],'camera':s['ortho'],'entryPlan':plan['entry'],'programs':s['programs']}
@@ -72,7 +80,7 @@ def main():
      else:p.evaluate('capeQA.place(940,2667.5)');m.frames(p,3);r[side]['gpu']=m.capture(p,'west-grotto-final')
     elif side=='west':
      before=m.state(p)['p'];p.keyboard.down('KeyW');m.frames(p,15);p.keyboard.up('KeyW');after=m.state(p)['p'];r[side]['keyboardMove']=m.distance(before,(after[0],after[2]));assert r[side]['keyboardMove']>.02
-   assert p.locator('#goatBoot').get_attribute('data-state')=='ready';report[mode]=r;p.close()
+   assert p.locator('#goatBoot').get_attribute('data-state')=='ready';report[mode]=r;tab.close()
   browser.close()
  server.shutdown();assert not errors,errors;(OUT/'final-smoke.json').write_text(json.dumps({'scenes':report,'errors':errors},ensure_ascii=False,indent=2));print('FINAL_SMOKE_OK',flush=True)
 if __name__=='__main__':main()

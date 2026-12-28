@@ -82,7 +82,7 @@ def capture(page,name):
  css=page.add_style_tag(content='body>*:not(canvas):not(script):not(link):not(style){visibility:hidden!important}')
  try:
   page.evaluate('window.capeRaster=true');frames(page,3)
-  s=state(page);page.screenshot(path=str(OUT/(name+'.png')),timeout=100000)
+  s=state(page);getattr(page,'page',page).screenshot(path=str(OUT/(name+'.png')),timeout=100000)
   return s.get('gpu')
  finally:
   page.evaluate('window.capeRaster=false');css.evaluate('(x)=>x.remove()')

@@ -10612,7 +10612,8 @@ landPos=position;coastNormal=normal;`,
         const sx=x=>Math.round(w/2+(x-cx)*scale),sy=y=>Math.round(h/2+(y-cy)*scale);
         ctx.textAlign="center";ctx.font="18px Tiny";ctx.lineWidth=4;ctx.strokeStyle="#183151";ctx.fillStyle="#fff6c8";
         const pinX=sx(rx(where.x)),pinY=sy(ry(where.z));
-        const boxes=[[pinX,pinY,11,12],[w-39,h<501?60:124,30,39]];
+        const compassY=h<501?104:124;
+        const boxes=[[pinX,pinY,11,12],[w-39,compassY,30,39]];
         if(street)for(const house of Harbour.openHomes){
           const [a,b]=Fl(house.x,house.z)
           if(!openAt(a,b))continue
@@ -10689,7 +10690,7 @@ landPos=position;coastNormal=normal;`,
           ctx.beginPath();ctx.moveTo(-6,-10);ctx.lineTo(0,-20);ctx.lineTo(6,-10);ctx.fill();
           ctx.fillStyle="#ffd557";ctx.fillRect(-2,-15,4,4);ctx.restore();
         }
-        ctx.save();ctx.translate(w-39,h<501?60:124);
+        ctx.save();ctx.translate(w-39,compassY);
         ctx.strokeStyle="#ffe7a0";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(0,0,19,0,Math.PI*2);ctx.stroke();
         for(let i=0;i<8;i++){
           for(let s of [-1,1]){
