@@ -521,11 +521,11 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=3"><script src="./tree-surface.js?v=1"></script><script src="./pro-light.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys4"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys5"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=3"><script src="./tree-surface.js?v=1"></script><script src="./pro-light.js?v=2"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys4"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys5"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
-<script src="./print-light.js?v=talus4"></script>
+<script src="./print-light.js?v=talus5"></script>
 <script src="./blast.js?v=1"></script>
 <script src="./ordnance.js?v=2"></script>
 <script src="./lightscape.js?v=air6"></script>
@@ -18757,7 +18757,7 @@ landPos=position;coastNormal=normal;`,
    if(hit.y/hit.w<waterline)character=false;
  }
  if(character)v=fine;
- vec3 col=texture2D(img,v).rgb;
+ vec3 col=proMode?proSample(character):texture2D(img,v).rgb;
  if(cinematic)col=resolveEdges(col);
  float sampleDepth=texture2D(depth,v).r;
  float z0=linearDepth(sampleDepth);
@@ -18795,20 +18795,13 @@ landPos=position;coastNormal=normal;`,
    gl_FragColor.rgb=keepSurfaceInk(sightInk(gl_FragColor.rgb),worldPos,character);
    return;
  }
- if(proMode){
-   col=radiance(col,z0,ao*.44);
-   if(!ortho)col+=sunVeil(z0);
-   gl_FragColor=vec4(proLight(col,z0,clipFar),1.);
-   #include <colorspace_fragment>
-   gl_FragColor.rgb=keepSurfaceInk(sightInk(gl_FragColor.rgb),worldPos,character);
-   return;
- }
+
  if(cinematic&&z0<85.){
    vec2 axis=vec2(4.,2.);
    ao+=.58*(cavity(axis,z0)+cavity(vec2(-axis.y,axis.x),z0));
  }
- col=bounce(col,z0,ao,character);
- if(!character)col=radiance(col,z0,ao);
+ if(!proMode)col=bounce(col,z0,ao,character);
+ if(!character)col=radiance(col,z0,proMode?ao*.44:ao);
  if(!character&&!ortho)col+=sunVeil(z0);
  float a=z(vec2(0.)),l=z(vec2(-1,0)),r=z(vec2(1,0)),u=z(vec2(0,1)),b=z(vec2(0,-1));
  float edge=max(max(l,r),max(u,b))/a;
@@ -18834,7 +18827,7 @@ landPos=position;coastNormal=normal;`,
        texture2D(img,v+stepUV*vec2(1.,-1.)).rgb+texture2D(img,v+stepUV*vec2(-1.,1.)).rgb;
    col+=.059*max(vec3(0.),halo*.57+wide*.107-.47);
  }
- col=pow(film(col),vec3(.4545));
+ col=pow(proMode?proLight(col,z0,clipFar):film(col),vec3(.4545));
  float lum=dot(col,vec3(.28,.61,.11));
  col=mix(vec3(.05,.13,.245),col,smoothstep(.04,.67,lum)*.24+.76);
  col+=(alpine?vec3(.022,.0,.011):mix(vec3(.021,.013,.004),vec3(.026,.012,-.026),dusk))*smoothstep(.42,.91,lum);
@@ -18969,12 +18962,12 @@ landPos=position;coastNormal=normal;`,
           light.set(.5+.5*light.x,.5+.5*light.y,(.53+.47*sunset)*(1.-skyCycle.rain.w)*skyCycle.solar.x);
         }else light.set(0,0,0);
       }
-      const pro=T===4,filmMode=T===3||pro;
+      const pro=T===4,filmMode=T===3;
       l.uniforms.proMode.value=pro;
       l.uniforms.cinematic.value=filmMode;
       l.uniforms.eagle.value=EagleSight.value;
       l.uniforms.inkStrength.value=filmMode?.15:T===2?.94:.61;
-      const hdr=filmMode&&i.extensions.has("EXT_color_buffer_float")&&!i.economy;
+      const hdr=(pro||filmMode)&&i.extensions.has("EXT_color_buffer_float")&&!i.economy;
       const fmt=hdr?be.HalfFloatType:be.UnsignedByteType;
       if(s.texture.type!==fmt){s.dispose();s.texture.type=fmt}
       ((l.uniforms.ortho.value = !!C.isOrthographicCamera),
@@ -18988,10 +18981,10 @@ landPos=position;coastNormal=normal;`,
         (l.uniforms.waterline.value = C.occlusionFloor ?? (C.waterline > -10 ? C.waterline : -1e3)),
         l.uniforms.inverseView.value.multiplyMatrices(C.matrixWorld, C.projectionMatrixInverse),
         pro||C.ultra&&(!T||filmMode)?i.getDrawingBufferSize(e):i.getSize(e));
-      let V = T&&!filmMode ? Math.max(1, Math.round(Math.min(e.y / (T === 1 ? 334 : 192), e.x / (T === 1 ? 206 : 120)))) : 1,
+      let V = pro ? KordaPro.cell(e.x,e.y) : T&&!filmMode ? Math.max(1, Math.round(Math.min(e.y / (T === 1 ? 334 : 192), e.x / (T === 1 ? 206 : 120)))) : 1,
         x = Math.max(1, Math.round(e.x / V)),
         E = Math.max(1, Math.round(e.y / V)),
-        b = pro ? (KordaPro.desktop && !i.economy && x*E<=1550000 ? 2 : 1) : T&&!(C.ultra&&filmMode) ? 2 : 1,
+        b = pro ? (KordaPro.desktop && !i.economy && e.x*e.y<=1550000 ? 2 : 1) : T&&!(C.ultra&&filmMode) ? 2 : 1,
         B = C.projectionMatrix.elements,
         q = C.isOrthographicCamera ? 12 : 8,
         y = q + 1,
@@ -19008,8 +19001,8 @@ landPos=position;coastNormal=normal;`,
       }
       if(!pro&&x*E*b*b>(i.economy?840000:filmMode?3760000:1700000))b=1;
       l.uniforms.oversample.value=b===2;
-      let U = x * b,
-        L = E * b;
+      let U = (pro ? e.x : x) * b,
+        L = (pro ? e.y : E) * b;
       l.uniforms.px.value.set(1 / x, 1 / E);
       let k = i.getRenderTarget(),
         O = C.layers.mask,

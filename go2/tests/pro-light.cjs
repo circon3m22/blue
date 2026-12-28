@@ -31,3 +31,10 @@ test('PRO replaces shadow targets once and restores the original profile',()=>{
   assert.equal(shadow.mapSize.x,3072)
   assert.equal(shadow.radius,1.86)
 })
+test('PRO keeps the print grid separate from the HDR buffer at desktop and mobile sizes',()=>{
+  const profile=load(false)
+  for(const [w,h,step] of [[640,360,2],[1920,1080,2],[2560,1440,3],[3840,2160,5],[1080,2400,4]]){
+    assert.equal(profile.cell(w,h),step)
+    assert.ok(Math.round(h/step)>=Math.round(h/Math.max(2,Math.round(h/334))))
+  }
+})

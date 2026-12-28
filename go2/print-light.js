@@ -81,7 +81,7 @@ const go2Lens=`
    vec3 toViewer=normalize(nearHit.xyz/nearHit.w-world);
    if(toViewer.y<-.01)return rgb;
    float rays=0.;
-   int taps=cinematic?8:4;
+   int taps=(cinematic||proMode)?8:4;
    float span=min(eye*.84,12.)/float(taps);
    for(int i=0;i<8;i++){
      if(i>=taps)break;

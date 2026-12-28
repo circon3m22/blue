@@ -11,6 +11,11 @@ const KordaPro=(()=>{
     return desktop?4:1
   }
   const next=mode=>(mode+1)%labels.length
+  // Screen pixels per ink cell. Keep a finer grid than the classic profile,
+  // with enough space for two hero samples on each axis even on small screens.
+  function cell(width,height){
+    return Math.max(2,Math.round(Math.min(height/448,width/276)))
+  }
   function scale(renderer,photo=false){
     const limit=renderer.capabilities.maxTextureSize
     const budget=!desktop||limit<8192?2560000:8388608
@@ -65,21 +70,38 @@ const KordaPro=(()=>{
   // Pick the shorter tangent at silhouettes to avoid normals across depth gaps.
   const shader=`
     uniform bool proMode;
+    // Resolve linear HDR within the print cell. The depth/lighting buffer
+    // stays at full resolution, independent of the visible ink grid.
+    vec3 proSample(bool hero){
+      vec2 span=px*(hero?.5:1.);
+      vec2 taps=span*vec2(textureSize(img,0));
+      if(min(taps.x,taps.y)<1.5)return texture2D(img,v).rgb;
+      vec2 d=span*.25;
+      return .25*(texture2D(img,v-d).rgb+texture2D(img,v+d).rgb+
+        texture2D(img,v+vec2(-d.x,d.y)).rgb+texture2D(img,v+vec2(d.x,-d.y)).rgb);
+    }
     vec3 proPoint(vec2 uv){
-      vec4 p=inverseView*vec4(uv*2.-1.,texture2D(depth,uv).r*2.-1.,1.);
+      // Even-sized cells straddle texels. Reconstruct the centre of the
+      // texel actually read, or tangent estimates can stripe flat water.
+      ivec2 size=textureSize(depth,0);
+      ivec2 sampleAt=clamp(ivec2(uv*vec2(size)),ivec2(0),size-1);
+      vec2 centre=(vec2(sampleAt)+.5)/vec2(size);
+      vec4 p=inverseView*vec4(centre*2.-1.,texelFetch(depth,sampleAt,0).r*2.-1.,1.);
       return p.xyz/max(p.w,.000001);
     }
-    vec3 proTangent(vec3 p,vec2 du){
-      vec3 a=p-proPoint(v-du),b=proPoint(v+du)-p;
+    vec3 proTangent(vec3 p,vec2 centre,vec2 du){
+      vec3 a=p-proPoint(centre-du),b=proPoint(centre+du)-p;
       return dot(a,a)<dot(b,b)?a:b;
     }
     vec3 proLight(vec3 rgb,float eye,float farClip){
       vec3 col=max(vec3(0.),rgb);
+      vec2 texel=1./vec2(textureSize(depth,0));
       mat2 spin=mat2(-.737369,.67549,-.67549,-.737369);
       vec2 dir=vec2(.8,.6);
       if(eye<min(125.,farClip*.998)){
-        vec3 p=proPoint(v);
-        vec3 dx=proTangent(p,vec2(px.x,0.)),dy=proTangent(p,vec2(0.,px.y));
+        vec2 centre=(floor(v/texel)+.5)*texel;
+        vec3 p=proPoint(centre);
+        vec3 dx=proTangent(p,centre,vec2(texel.x,0.)),dy=proTangent(p,centre,vec2(0.,texel.y));
         vec3 n=cross(dx,dy);
         n/=max(length(n),.0000001);
         float radius=clamp(1.48/max(.001,min(length(dx),length(dy))),4.,96.);
@@ -87,7 +109,7 @@ const KordaPro=(()=>{
         vec3 bounceLight=vec3(0.);
         for(int k=0;k<${desktop?24:12};k++){
           float r=(float(k)+.5)/${desktop?24:12}.;
-          vec2 uv=clamp(v+dir*px*(1.5+radius*r*r),px,1.-px);
+          vec2 uv=clamp(centre+dir*texel*(1.5+radius*r*r),texel,1.-texel);
           vec3 delta=proPoint(uv)-p;
           float d=length(delta);
           float angle=max(0.,(dot(n,delta)-.012)/max(d,.001)-.06);
@@ -106,7 +128,7 @@ const KordaPro=(()=>{
       vec3 glow=vec3(0.);
       for(int k=0;k<16;k++){
         float f=(float(k)+.5)/16.;
-        vec3 sampleLight=texture2D(img,v+dir*px*(2.+f*f*.027/px.y)).rgb;
+        vec3 sampleLight=texture2D(img,v+dir*texel*(2.+f*f*.027/texel.y)).rgb;
         glow+=min(max(sampleLight-.78,vec3(0.)),vec3(3.))*(1.-.63*f);
         dir=spin*dir;
       }
@@ -117,8 +139,8 @@ const KordaPro=(()=>{
       float shoulder=max(0.,peak-.58);
       col*=(min(peak,.58)+shoulder/(1.+shoulder/.42))/max(.00001,peak);
       col=mix(col,vec3(dot(col,vec3(.2126,.7152,.0722))),.21*smoothstep(.76,3.8,y));
-      return col*(1.-.15*dot(v-.5,v-.5));
+      return col;
     }
   `
-  return {labels,desktop,read,next,scale,shadow,penumbra,shader}
+  return {labels,desktop,read,next,scale,cell,shadow,penumbra,shader}
 })()
