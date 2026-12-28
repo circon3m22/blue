@@ -218,22 +218,9 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     })
   }
   const [fx,fz]=offset(ForestPost.cage)
-  const ranger=model(fx,terrain(fx,fz),fz,"Стан · следопыт Рыжик",({box,pole,bud,cone,rod})=>{
-    for(const s of [-1,1]){
-      bud(tar,s*.155,.137,.04,.144,.146,.204)
-      bud(0xa0562b,s*.31,.58,.04,.124,.24,.14)
-      cone(0xb46a32,s*.29,1.52,.035,.16,.4,.11)
-    }
-    bud(0x416343,0,.55,0,.36,.45,.3)
-    bud(0xb76531,0,1.13,0,.494,.44,.411)
-    bud(0xffe6bc,0,1.01,.26,.324,.213,.233)
-    for(const s of [-1,1])bud(tar,s*.175,1.183,.373,.046,.057,.039)
-    bud(tar,0,1.08,.487,.069,.056,.049)
-    pole(0x526540,0,1.44,0,.56,.06,.56)
-    pole(0x40573c,0,1.55,0,.36,.22,.36)
-    pole(rope,0,1.51,0,.365,.059,.365)
-    rod(oak,[.41,.03,.19],[.48,1.46,.22],.045)
-  })
+  const ranger=islandCharacter(art,'ranger')
+  ranger.name="Стан · следопыт Рыжик"
+  ranger.position.set(fx,terrain(fx,fz),fz);scene.add(ranger)
   for(const name of ['journal','core','sounder']){
     const [x,z]=sites[name]
     model(x,terrain(x,z),z,name,({box,rod,pole,bud})=>{
@@ -297,5 +284,10 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
       }
     })
   }
-  return {sites,deck,contact,devices,cutter,routes,wrecks,ranger,lamps,patrol:ForestPost.patrol.map(offset)}
+  // The keeper waits by the main sluice, just clear of the wheel and path.
+  const gate=devices.sluice.position
+  const keeper=islandCharacter(art,'keeper')
+  keeper.name="Шлюз · Фонарщик"
+  keeper.position.set(gate.x+1.12,gate.y-1.26,gate.z+.24);scene.add(keeper)
+  return {sites,deck,contact,devices,cutter,routes,wrecks,ranger,keeper,lamps,patrol:ForestPost.patrol.map(offset)}
 }

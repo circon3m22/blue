@@ -686,7 +686,11 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
           if(q.z>destination.z+1.42)q.x+=Math.min(1,dt*1.6)*(destination.x-1.2-q.x)
           q.y=floor(q.x,q.z)
         }
-        world.ranger.rotation.y=.17*Math.sin(time*1.27)
+        const r=world.ranger.position
+        const walking=freed&&Math.hypot(destination.x-1.2-r.x,destination.z+1.93-r.z)>.15
+        world.ranger.pose(time,Number(walking))
+        world.keeper.pose(time)
+        world.ranger.rotation.y=walking?Math.atan2(destination.x-1.2-r.x,destination.z+1.93-r.z):.17*Math.sin(time*1.27)
       }
       const hull=world.cutter.position
       hull.y=.16+(world.swell?.(hull.x,hull.z,time)??.096*Math.sin(time*1.41))

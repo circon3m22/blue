@@ -284,6 +284,7 @@ function createKeep(T,scene,art,api){
     save.used[o.id]=true;persist()
   }
   const rewards={tap:'Напиться',note:'Прочесть',free:'Освободить',lever:'Повернуть рычаг',key:'Взять ключ',anvil:'Усилить оружие',relic:'Найти реликвию',chest:'Открыть сундук',food:'Пополнить запасы'}
+  const freedActors=new Map()
   function captive(){
     const o=props.find(item=>item.kind==='free')
     if(!o)return
@@ -306,26 +307,12 @@ function createKeep(T,scene,art,api){
       box(0x432440,0,.84,.16,.053,.11,.03)
     })
     gate.position.copy(o.p);gate.position.z+=.61
-    const actor=itemModel('friend')
-    actor.position.copy(o.p)
-    model(pilot?'pilot-cap':'coppersmith',({box,pole,bud})=>{
-      if(pilot){
-        pole(0x3e4563,0,1.49,0,.51,.15,.46)
-        box(0xffe6bf,0,1.56,0,.81,.1,.76)
-        box(0x37283d,0,1.44,.38,.72,.08,.31)
-        box(0xffbf50,0,1.51,.467,.13,.13,.05)
-      }else{
-        box(0x874631,0,.49,.32,.55,.64,.14)
-        for(const sign of [-1,1]){
-          bud(0xc27437,sign*.183,1.23,.4,.158,.14,.06)
-          bud(0x302a3d,sign*.183,1.23,.445,.11,.094,.035)
-        }
-      }
-    },actor)
-    const feet=[-1,1].map(s=>{
-      const foot=model('soft-boot',({box})=>box(0x492c39,0,.12,.08,.24,.24,.41),actor)
-      foot.position.x=s*.2;return foot
-    })
+    const role=pilot?'pilot':'smith'
+    if(!freedActors.has(role))freedActors.set(role,islandCharacter(art,role))
+    const actor=freedActors.get(role)
+    actor.rotation.y=0;actor.visible=true
+    actor.position.copy(o.p);stage.add(actor)
+    o.actor=actor
     const who=pilot?'Лоцман':'Медник'
     o.title=pilot?'Открыть камеру лоцмана':'Снять кандалы медника'
     function release(){
@@ -341,7 +328,7 @@ function createKeep(T,scene,art,api){
         actor.position.x+=dir*3.1*walk
         actor.rotation.y=dir*1.35*walk
         actor.position.y+=.064*Math.abs(sin(t*8))*out
-        feet.forEach((f,i)=>f.rotation.x=(i?-1:1)*.52*sin(t*8)*out)
+        actor.pose(t,out)
         const focus=actor.position.clone();focus.y+=1
         cam.position.copy(focus).add(new T.Vector3(-1.6*dir+dir*walk*2,1.57+walk,4.2))
         cam.lookAt(focus)
@@ -1292,6 +1279,7 @@ function createKeep(T,scene,art,api){
       collide(hero)
     }
     clock+=dt
+    for(const o of props)o.actor?.pose(clock)
     if(trophy)trophy.rotation.y+=dt*.42
     for(const m of shards)if(m.position.y>origin.y+.21){
       m.position.y=max(origin.y+.21,m.position.y-7*dt);m.rotation.x+=dt*6

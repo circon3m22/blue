@@ -1,10 +1,10 @@
 /* Title-screen palette and stepped selector, shared by both legs of the trip. */
 :root{
- --ui-night:#100e26;--ui-card:#231b3bf5;--ui-key:#ffcf38;--ui-text:#fff1cf;
- --ui-soft:#c8b3ed;--ui-line:#645080;
+ --ui-night:#0e1426;--ui-card:#19243bf5;--ui-key:#ffca57;--ui-text:#fff4d8;
+ --ui-soft:#add5db;--ui-line:#496682;--ui-aqua:#75e0cc;
  --ui-cut:polygon(0 5px,5px 5px,5px 0,calc(100% - 5px) 0,calc(100% - 5px) 5px,100% 5px,100% calc(100% - 5px),calc(100% - 5px) calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 5px),0 calc(100% - 5px));
  --ui-step:polygon(0 0,calc(100% - 6px) 0,calc(100% - 6px) 15%,100% 15%,100% 85%,calc(100% - 6px) 85%,calc(100% - 6px) 100%,0 100%);
- --ui-edge:inset 0 2px #ffffff20,inset 0 -3px #100e26a6;
+ --ui-edge:inset 0 2px #bdeaff42,inset 0 -3px #090f20a6,inset 0 0 0 1px #91bde32e;
 }
 body #goSettings[open]{background:var(--ui-night);color:var(--ui-text);font:clamp(17px,2.1vw,22px)/1.14 Tiny,monospace}
 #goSettings canvas.scenery{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;opacity:.76}
@@ -20,7 +20,7 @@ body #goSettings[open]{background:var(--ui-night);color:var(--ui-text);font:clam
 #goSettings .sheet h3,#goSettings .sheet summary{font:18px/1.1 Tiny,monospace;color:var(--ui-key);letter-spacing:.06em}
 #goSettings .sheet h3:before{content:'';display:inline-block;width:7px;height:7px;background:currentColor;margin:0 11px 2px 2px;transform:rotate(45deg)}
 #goSettings .sheet :is(button,select),body #southBeachHud #southMenu section button,body.winter #menu section button{
- border:0;background:#392c54;color:var(--ui-text);box-shadow:none;text-shadow:none;
+ border:0;background:#2e415e;color:var(--ui-text);box-shadow:none;text-shadow:none;
  border-radius:0;text-align:left;clip-path:var(--ui-step);font-family:Tiny,monospace;line-height:1.12;
  padding:.45em .7em;min-height:40px
 }
@@ -43,10 +43,10 @@ body #southBeachHud #southMenu section,body.winter #menu section,body #folio[ope
 body #southBeachHud #southMenu h2,body.winter #menu h2,body #citadel h2,body #eyrie h2{color:var(--ui-key);letter-spacing:.05em}
 body #southBeachHud #southMenu #southResume:after{content:'›';float:right}
 body #southBeachHud :is(#rescue .panel,#ammo,#southKeys .panel,#swampSurfaceStatus,#southZoomToggle,#pilot),body.winter #hud .panel,body #fieldRadio:not([hidden]),body #streetMarket output,body #eagle span,body #catchNote{
- color:var(--ui-text);background:#16122be8;border:0;border-left:4px solid var(--ui-key);box-shadow:none;border-radius:0;clip-path:var(--ui-step);font-family:Tiny,monospace
+ color:var(--ui-text);background:#121c32ed;border:0;border-left:4px solid var(--ui-key);box-shadow:none;border-radius:0;clip-path:var(--ui-step);font-family:Tiny,monospace
 }
 body #fieldRadio:not([hidden]) b,body #wheel .hub small,body #folio .bar strong{color:var(--ui-key)}
-body #fieldRadio:not([hidden]) canvas{border:0;clip-path:var(--ui-cut)}
+
 body #fieldRadio:not([hidden]) small{color:var(--ui-soft)}
 body #southBeachHud #southKeys .panel{border-color:var(--ui-line);color:var(--ui-soft)}
 body #southBeachHud :is(#southHeaderActions,#southTouchActions) button,body #fieldTools button,body.winter :is(header,#touch) button,body #streetMarket .leave,body #flightPrint button,body:not(.walking,.winter)>header :is(button,select){
@@ -71,7 +71,7 @@ body #folio.atlas #mapTip{white-space:normal;max-width:calc(100vw - 48px)}
  body #folio.atlas .bar{padding-top:max(6px,env(safe-area-inset-top));font-size:23px}
  body #folio.atlas .bar em{display:none}
 }
-body #folio[open] button:not(.on),body #citadel section button,body #eyrie section button{background:#392c54;border:0;box-shadow:var(--ui-edge);color:var(--ui-text);clip-path:var(--ui-cut)}
+body #folio[open] button:not(.on),body #citadel section button,body #eyrie section button{background:#2e415e;border:0;box-shadow:var(--ui-edge);color:var(--ui-text);clip-path:var(--ui-cut)}
 body #folio[open] :is(button.on,button.use,button[aria-pressed=true],button:focus-visible),body #citadel section button.gold{background:var(--ui-key);color:var(--ui-night)}
 @media(max-width:940px){
  #goSettings .sheet{width:94vw;margin:auto}
@@ -99,3 +99,59 @@ body #folio[open] :is(button.on,button.use,button[aria-pressed=true],button:focu
 .crossingCaption.location{transform:none;left:5vw;bottom:12vh;border-left:5px solid var(--ui-key);clip-path:var(--ui-step);letter-spacing:.08em;text-transform:uppercase}
 body.sailing .playCrossing{color:var(--ui-night);background:var(--ui-key);border:0;pointer-events:auto;z-index:5;bottom:15vh}
 body.sailing #skip{clip-path:var(--ui-cut);border:0;background:#100e26bf;color:var(--ui-text)}
+
+/* Shared instrument faces and highlighted actions. Keep the existing touch boxes. */
+body #goSettings .sheet :is(section,form,details),body #southBeachHud #southMenu section,
+body.winter #menu section,body #folio[open]:not(.atlas),body #citadel section,body #eyrie section{
+ background:linear-gradient(125deg,#243851f7,#151e34fa 60%,#17172ef7);
+ box-shadow:inset 0 3px #56758b,inset 0 -4px #0e162a
+}
+body #goSettings .sheet :is(section,form,details):focus-within{border-left-color:var(--ui-aqua)}
+body #folio[open] .tiles i,body #wheel .hub{background:#132037ed;box-shadow:var(--ui-edge);color:var(--ui-text)}
+body #folio[open] .tiles i:focus-within{box-shadow:inset 0 0 0 2px var(--ui-key)}
+body #landfall button,body #streetMarket .leave,body #skipReel,body #flightPrint button,body.sailing #skip{
+ clip-path:var(--ui-cut);border:0;border-radius:0;color:var(--ui-text);background:var(--ui-card);box-shadow:var(--ui-edge)
+}
+body.winter #speech,body #landfall p,body .crossingCaption{color:var(--ui-text);text-shadow:1px 2px #0a1125;background-color:#0e1426e6;clip-path:var(--ui-cut)}
+body #fieldTools #sightButton[aria-pressed=true]{color:white;background:#723a9f;box-shadow:inset 0 0 0 2px #e6aaff}
+body #fieldTools button:active,body #southBeachHud #southTouchActions button:active,body #flightPrint button:active{
+ box-shadow:inset 0 3px #0005,inset 0 0 0 2px var(--ui-key)
+}
+body :is(#fieldTools,#goSettings,#southBeachHud,#menu,#folio,#wheel,#citadel,#eyrie,#landfall,#streetMarket) button:focus-visible{
+ outline:2px solid var(--ui-aqua);outline-offset:-4px
+}
+body #fieldRadio:not([hidden]){
+ display:flex;position:fixed;z-index:125;bottom:max(7vh,env(safe-area-inset-bottom));left:50%;
+ transform:translateX(-50%);align-items:center;gap:12px;width:min(562px,64vw);
+ box-sizing:border-box;padding:7px 16px 7px 9px;pointer-events:none;
+ font:clamp(14px,1.8vw,18px)/1.24 Tiny,monospace;text-align:left;
+ background:linear-gradient(110deg,#223d50fa,#131a31f5 42%,#161b32f2);clip-path:var(--ui-cut);
+ border:0;box-shadow:var(--ui-edge),inset 4px 0 var(--ui-key)
+}
+#fieldRadio>i{
+ width:clamp(50px,8vw,68px);aspect-ratio:1;flex:none;image-rendering:pixelated;
+ background:#315565 url(./radio-faces.png) 0 center/400% 100% no-repeat;
+ clip-path:var(--ui-cut);box-shadow:inset 0 0 0 2px #7bb9c6
+}
+#fieldRadio[data-face="1"]>i{background-position:33.333% center;background-color:#315277}
+#fieldRadio[data-face="2"]>i{background-position:66.667% center;background-color:#446050}
+#fieldRadio[data-face="3"]>i{background-position:100% center;background-color:#56486b}
+#fieldRadio small{font-size:.76em;letter-spacing:1px;margin-left:12px}
+#fieldRadio em{display:inline-block;width:3px;height:7px;background:var(--ui-aqua);box-shadow:5px -2px var(--ui-aqua),10px -4px var(--ui-aqua);margin-right:13px}
+#fieldRadio div div{padding-top:.2em;text-wrap:pretty}
+@media(prefers-reduced-motion:no-preference){
+ #fieldRadio em{animation:tx .57s steps(3) infinite alternate}
+ #fieldRadio:not([hidden])>i{animation:tune .2s steps(3)}
+ body :is(#menu,#southMenu,#goSettings,#folio,#eyrie,#citadel,#streetMarket) button{transition:background-color .12s steps(3),color .12s steps(3)}
+ @keyframes tx{from{transform:scaleY(.5);opacity:.65}to{transform:scaleY(1.1);opacity:1}}
+ @keyframes tune{from{filter:brightness(1.65) saturate(.1)}to{filter:none}}
+}
+@media(max-height:500px) and (orientation:landscape){
+ body #fieldRadio:not([hidden]){width:55vw;bottom:5vh;font-size:clamp(12px,1.6vw,15px);padding:5px 10px;gap:8px}
+ body:is(.landing,.sailing) #fieldRadio:not([hidden]){width:63vw;bottom:6vh}
+ #fieldRadio>i{width:clamp(42px,6.8vw,54px)}
+}
+body #titleScene .titleLockup{--key:var(--ui-key);color:var(--ui-text)}
+body #titleScene .titleLockup button::before{box-shadow:inset 0 2px #fff3,inset 0 -4px #07122e73}
+body #titleScene :is(#replay,#menuSound){color:var(--ui-aqua)}
+body #titleScene :is(#slots,#preferences) button:not(:hover,:focus-visible){color:var(--ui-text);background:#121c32e6;clip-path:var(--ui-step)}
