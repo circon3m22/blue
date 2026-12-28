@@ -1,0 +1,83 @@
+/* Title-screen palette and stepped selector, shared by both legs of the trip. */
+:root{
+ --ui-night:#100e26;--ui-card:#231b3bf5;--ui-key:#ffcf38;--ui-text:#fff1cf;
+ --ui-soft:#c8b3ed;--ui-line:#645080;
+ --ui-cut:polygon(0 5px,5px 5px,5px 0,calc(100% - 5px) 0,calc(100% - 5px) 5px,100% 5px,100% calc(100% - 5px),calc(100% - 5px) calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 5px),0 calc(100% - 5px));
+ --ui-step:polygon(0 0,calc(100% - 6px) 0,calc(100% - 6px) 15%,100% 15%,100% 85%,calc(100% - 6px) 85%,calc(100% - 6px) 100%,0 100%);
+ --ui-edge:inset 0 2px #ffffff20,inset 0 -3px #100e26a6;
+}
+body #goSettings[open]{background:var(--ui-night);color:var(--ui-text);font:clamp(17px,2.1vw,22px)/1.14 Tiny,monospace}
+#goSettings canvas.scenery{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;opacity:.76}
+#goSettings .sheet{width:min(720px,72vw);margin:0 0 0 5vw;position:relative;padding-inline:3vw;justify-content:safe center}
+#goSettings .mast b{background:var(--ui-key);color:var(--ui-night);border:0;box-shadow:none;clip-path:var(--ui-cut);font-size:21px}
+#goSettings .mast h2{color:var(--ui-text);font-size:clamp(22px,3.7vw,40px);text-shadow:3px 4px var(--ui-night)}
+#goSettings .mast .leave{background:var(--ui-night);color:var(--ui-soft)}
+#goSettings .groups{align-items:stretch}
+#goSettings .sheet :is(section,form,details){
+ border:0;border-left:4px solid var(--ui-line);box-shadow:none;background:var(--ui-card);padding:clamp(9px,1.35vw,16px)
+}
+#goSettings .sheet section{align-content:start;grid-template-columns:1fr;gap:4px}
+#goSettings .sheet h3,#goSettings .sheet summary{font:18px/1.1 Tiny,monospace;color:var(--ui-key);letter-spacing:.06em}
+#goSettings .sheet h3:before{content:'';display:inline-block;width:7px;height:7px;background:currentColor;margin:0 11px 2px 2px;transform:rotate(45deg)}
+#goSettings .sheet :is(button,select),body #southBeachHud #southMenu section button,body.winter #menu section button{
+ border:0;background:#392c54;color:var(--ui-text);box-shadow:none;text-shadow:none;
+ border-radius:0;text-align:left;clip-path:var(--ui-step);font-family:Tiny,monospace;line-height:1.12;
+ padding:.45em .7em;min-height:40px
+}
+#goSettings .groups button{display:flex;align-items:center;gap:9px;font-size:inherit}
+#goSettings .groups button svg{width:20px;height:20px;fill:currentColor;flex:none;color:var(--ui-soft);shape-rendering:crispEdges}
+#goSettings .groups output{margin-left:auto;color:var(--ui-key);text-align:right}
+#goSettings .sheet select{background:#15112d;clip-path:none;border-bottom:2px solid var(--ui-line);font-size:17px}
+#goSettings .sheet small{font:15px/1.25 Tiny,monospace;color:var(--ui-soft)}
+#goSettings .sheet :is(.launch,button:hover,button:focus-visible),body #southBeachHud #southMenu section :is(.gold,button:hover,button:focus-visible),body.winter #menu section button:is(.gold,:hover,:focus-visible){
+ color:var(--ui-night);background:var(--ui-key);outline:0;filter:none;text-shadow:none
+}
+#goSettings .groups button:is(:hover,:focus-visible) :is(output,svg){color:inherit}
+#goSettings button:active,body #southBeachHud #southMenu button:active{translate:3px 0}
+#goSettings summary{cursor:pointer}
+#goSettings .sheet details[open]{border-color:var(--ui-key)}
+body #southBeachHud #southMenu,body.winter #menu{background:#100e26a8;backdrop-filter:blur(5px)}
+body #southBeachHud #southMenu section,body.winter #menu section,body #folio[open],body #citadel section,body #eyrie section{
+ background:var(--ui-card);color:var(--ui-text);clip-path:var(--ui-cut);border:3px solid var(--ui-night);box-shadow:inset 0 3px var(--ui-line);border-radius:0
+}
+body #southBeachHud #southMenu h2,body.winter #menu h2,body #citadel h2,body #eyrie h2{color:var(--ui-key);letter-spacing:.05em}
+body #southBeachHud #southMenu #southResume:after{content:'›';float:right}
+body #southBeachHud :is(#rescue .panel,#ammo,#southKeys .panel,#swampSurfaceStatus,#southZoomToggle,#pilot),body.winter #hud .panel,body #fieldRadio:not([hidden]),body #streetMarket output,body #eagle span,body #catchNote{
+ color:var(--ui-text);background:#16122be8;border:0;border-left:4px solid var(--ui-key);box-shadow:none;border-radius:0;clip-path:var(--ui-step);font-family:Tiny,monospace
+}
+body #fieldRadio:not([hidden]) b,body #wheel .hub small,body #folio .bar strong{color:var(--ui-key)}
+body #fieldRadio:not([hidden]) canvas{border:0;clip-path:var(--ui-cut)}
+body #fieldRadio:not([hidden]) small{color:var(--ui-soft)}
+body #southBeachHud #southKeys .panel{border-color:var(--ui-line);color:var(--ui-soft)}
+body #southBeachHud :is(#southHeaderActions,#southTouchActions) button,body #fieldTools button,body.winter :is(header,#touch) button,body #streetMarket .leave,body #flightPrint button,body:not(.walking,.winter)>header :is(button,select){
+ background:var(--ui-card);box-shadow:var(--ui-edge);color:var(--ui-text);border:2px solid var(--ui-night);clip-path:var(--ui-cut);border-radius:0
+}
+body #fieldTools #useMed{background:#163738;color:#8effbb}
+body #fieldTools #sightButton:not([aria-pressed=true]){color:#d5a5ff}
+body #southBeachHud #southTouchActions #fire,body #flightPrint button[aria-pressed=true],body #southBeachHud #southHeaderActions button.on{background:var(--ui-key);color:var(--ui-night)}
+body #southBeachHud :is(#southPad,#southPadStick),body.winter :is(#pad,#stick){border-color:#ffe8b28a;box-shadow:inset 0 0 0 3px #100e264f;background:#17112c70}
+body #southBeachHud #southPadStick,body.winter #pad #stick{background:#fff1cfbd;clip-path:var(--ui-cut);border-radius:0}
+body #southBeachHud #portrait{filter:drop-shadow(2px 3px #100e26)}
+body #wheel .hub,body #wheel .panel{color:var(--ui-text)}
+body #wheel .slot.hot svg{filter:drop-shadow(2px 2px var(--ui-key)) drop-shadow(-2px -2px var(--ui-key))}
+body #folio[open] .bar,body #folio[open] .inspect,body #folio[open] .tiles i{background:var(--ui-night);color:var(--ui-text)}
+body #folio[open] button:not(.on),body #citadel section button,body #eyrie section button{background:#392c54;border:0;box-shadow:var(--ui-edge);color:var(--ui-text);clip-path:var(--ui-cut)}
+body #folio[open] :is(button.on,button.use,button[aria-pressed=true],button:focus-visible),body #citadel section button.gold{background:var(--ui-key);color:var(--ui-night)}
+@media(max-width:940px){
+ #goSettings .sheet{width:94vw;margin:auto}
+ #goSettings canvas.scenery{opacity:.42}
+}
+@media(max-width:620px){
+ #goSettings .sheet{padding:16px 3vw;gap:10px}
+ #goSettings .mast .leave{font-size:16px}
+}
+@media(max-height:520px){
+ #goSettings .sheet{padding-block:10px;gap:8px}
+ #goSettings .sheet :is(button,select),body #southBeachHud #southMenu section button{min-height:34px;padding:.3em .55em;font-size:16px}
+}
+#goSettings .sheet>.groups+small{margin:0;padding:6px 10px;background:#100e26db;text-wrap:balance}
+@media(min-width:941px){
+ #goSettings[data-screen=title] .sheet{width:min(640px,57vw);margin-left:3vw}
+ #goSettings[data-screen=title] .journey{flex-wrap:wrap}
+ #goSettings[data-screen=title] .journey select{min-width:132px}
+}
