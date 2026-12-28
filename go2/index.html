@@ -527,9 +527,9 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./inland-ecology.js?v=glades1"></script>
 <script src="./print-light.js?v=talus4"></script>
 <script src="./ordnance.js?v=2"></script>
-<script src="./lightscape.js?v=sunrise4"></script>
+<script src="./lightscape.js?v=air6"></script>
 <script src="./wetland-art.js?v=stands1"></script>
-<script src="./alpine.js?v=horizon3"></script>
+<script src="./alpine.js?v=air6"></script>
 <script src="./coastal-strand.js?v=tidal1"></script>
 <script src="./cape-wilds.js?v=talus4"></script>
 <script src="./cape-west.js?v=reef3"></script>
@@ -25880,7 +25880,8 @@ diffuseColor.a*=wetlandAlpha;`,
       else if(castleAmmo.parentNode!==battleHUD)battleHUD.insertBefore(castleAmmo,Te("#strike"))
     };
     new MutationObserver(castleHUD).observe(document.body,{attributes:true,attributeFilter:["data-keep"]});castleHUD();
-    const seeds=makeBreeze(be,c,d0,skyCycle,topFrame),snowfall=alpineAir.flurry(c,topFrame);
+    const atmosphere=particleTerrain(be,cn,Se,Hs,xOrigin,zOrigin,Ue),weatherOrigin=new Z();
+    const seeds=makeBreeze(be,c,d0,skyCycle,atmosphere),snowfall=alpineAir.flurry(c);
     const beachLife=SouthCoast.landscape(c),reefView=reefGarden(c),trail=pawTrail(c);
     let shoreTrees;
     const probe=new Z();
@@ -25939,8 +25940,10 @@ diffuseColor.a*=wetlandAlpha;`,
       const focus=ht.focusPoint??(w.photo?ht.position:k().p);
       const outside=!keep.inside&&(w.photo||!(CapeExplore.inside(focus)||(T?cedar.room(focus.x,focus.z)||Cove.room(focus.x,focus.z)||Wilds.room(focus):v.indoors||Harbour.room)));
       skyCycle.update(focus,fenSample(fenGrid.blend,focus.x,focus.z)||0,Amber.mask(focus.x,focus.z),!outside,!!landing&&!T,ht.harbourPass);
-      snowfall(outside&&skyCycle.squall.x<.1?focus:null);
-      seeds(focus,outside&&!landing);
+      weatherOrigin.copy(focus);
+      if(!w.photo)weatherOrigin.y=Math.max(0,questFloor(focus.x,focus.z));
+      snowfall(outside&&skyCycle.squall.x<.1?weatherOrigin:null);
+      seeds(weatherOrigin,outside&&!landing);
       Brush.frame(w.photo||keep.inside?null:T?C.p:v.p,dt);
       ht.layers.enable(qs);
       if(keep.inside){

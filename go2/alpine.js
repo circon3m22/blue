@@ -84,21 +84,22 @@ function mountainAir(T,clock){
     trail.needsUpdate=true
   }
   const powder={snowMarks:{value:trail},snowCenter:{value:patch}}
-  function flurry(scene,view){
+  function flurry(scene){
     const pos=new Float32Array(5900*3)
     for(let i=0;i<pos.length;i++)pos[i]=data[i]*.167
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.BufferAttribute(pos,3))
     const center={value:new T.Vector3()}
-    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock,center,particleSpan:{value:view.sheet}},vertexShader:overheadParticle+`
+    const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock,center},vertexShader:overheadParticle+`
       uniform float clock;uniform vec3 center;varying float alpha;
       void main(){
         float t=clock*(.73+.315*sin(position.z));
         vec3 delta=position+vec3(1.37*t+.46*sin(t*2.+position.x),-1.6*t,.37*t+.33*cos(t));
-        vec3 q=mod(delta-center+vec3(13.,6.,13.),vec3(26.,15.,26.))-vec3(13.,6.,13.);
-        alpha=(isOrthographic?1.:1.-smoothstep(6.,13.,length(q.xz)))*smoothstep(0.,2.,9.-q.y)*smoothstep(71.,98.,center.y);
-        vec3 flake=center+q;
-        if(isOrthographic)flake=wrapSheet(position,delta.xz-position.xz,flake.y);
+        vec2 xz=worldCell(delta.xz,center.xz);
+        float y=delta.y+24.*floor((center.y+4.-delta.y)/24.+.5);
+        float height=y-center.y;
+        alpha=cellFade(xz-center.xz)*smoothstep(-8.,-5.,height)*(1.-smoothstep(13.,16.,height))*smoothstep(71.,98.,center.y);
+        vec3 flake=vec3(xz.x,y,xz.y);
         gl_Position=projectionMatrix*viewMatrix*vec4(flake,1.);
         gl_PointSize=clamp((1.87+sin(position.x))*12./max(8.,gl_Position.w),1.,4.);
       }`,fragmentShader:`varying float alpha;
@@ -109,7 +110,6 @@ function mountainAir(T,clock){
       flakes.visible=!!(p&&p.z<2100&&p.y>71&&p.y<179)
       if(flakes.visible){
         center.value.copy(p)
-        geo.setDrawRange(0,view.active?Math.min(5900,Math.ceil(view.sheetArea*1.53+140)):1500)
       }
     }
   }

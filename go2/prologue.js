@@ -460,7 +460,8 @@ function passage(avatar,island,audio,{T,road,valley,coach,vessel,port,group,sky,
      for(let i=0;i<drops.count;i++){
        const s=.014+.021*(i%13)/13
        o.scale.set(s,storm?.48:s,s)
-       o.position.set(cam.position.x+((i*14.23+t*(storm?6:.46))%32-16),13-((i*3.743+t*(storm?17:1.32))%14),cam.position.z+i*8.371%32-16)
+       const x=i*14.23+t*(storm?6:.46),z=i*8.371+t*(storm?1.57:.13)
+       o.position.set(x+48*Math.round((cam.position.x-x)/48),13-((i*3.743+t*(storm?17:1.32))%14),z+48*Math.round((cam.position.z-z)/48))
        o.rotation.z=storm?.33:0;o.updateMatrix();drops.setMatrixAt(i,o.matrix)
      }
      drops.instanceMatrix.needsUpdate=true
