@@ -521,7 +521,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=field5"><script src="./eagle.js?v=trail2"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=sharedMed"><script src="./eagle.js?v=trail2"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -541,18 +541,18 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./cedar.js?v=1"></script>
 <script src="./waves.js?v=surf1"></script>
 <script src="./squall.js?v=front2"></script><script src="./landing.js?v=passage2"></script>
-<link rel="stylesheet" href="./keep.css?v=keep-halls-4">
-<script src="./keep-plan.js?v=keep-halls-4"></script>
-<script src="./keep-art.js?v=atlas1"></script>
+<link rel="stylesheet" href="./keep.css?v=sewer">
+<script src="./keep-plan.js?v=sewer-keep-halls-4"></script>
+<script src="./keep-art.js?v=sewer"></script>
 <script src="./atlas-landmarks.js?v=landmarks1"></script>
 <link rel="stylesheet" href="./eyrie.css?v=1">
 <script src="./skebob.js?v=1"></script>
 <script src="./eyrie.js?v=story-trail2"></script>
-<script src="./keep.js?v=trail2"></script>
+<script src="./keep.js?v=sewer"></script>
 <script src="./forest.js?v=1"></script>
 <script src="./voyage.js?v=post1"></script>
 <script src="./radio.js?v=1"></script>
-<script src="./rescue.js?v=story"></script>
+<script src="./rescue.js?v=sharedMed"></script>
 <script src="./gear.js?v=sunrise4"></script><script src="./stalls.js"></script><script src="./locker.js?v=fallen"></script><link rel="stylesheet" href="./locker.css?v=market">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
@@ -25874,10 +25874,35 @@ diffuseColor.a*=wetlandAlpha;`,
         landing=null;after();yt();w.reset(k().p);nt();snapshot("auto")
       },Fl)
     }
+    function castleFilm(title,lines,frame,finish){
+      yt()
+      landing=coastFilm(be,6.6,title,lines,frame,()=>{
+        landing=null;finish();yt();w.reset(k().p);nt();snapshot("auto")
+      })
+    }
     const castleAPI={
+      med:rescue.med,film:castleFilm,
+      descend(mouth,enter){
+        let tunnel
+        const enterOnce=()=>tunnel??=enter()
+        castleFilm("КАНАЛИЗАЦИЯ  ·  ЮЖНАЯ СТЕНА",[
+          [.74,"Черемша · Иди против течения. Под тюрьмой есть мостик."],
+          [3.34,"Кнопик · Вижу зарубки на стене. Кажется, это схема затворов."]
+        ],(cam,time,ease)=>{
+          if(time<3.12){
+            const u=ease(.3,3.12)
+            cam.position.copy(mouth).add(new Z(2.6*(1-u),2.86-1.83*u,6.4-6.02*u))
+            cam.lookAt(mouth.x,mouth.y+1,mouth.z-.4)
+          }else{
+            const p=enterOnce(),u=ease(3.12,6.5)
+            cam.position.set(p.x+.65+2*u,p.y+2.7+6*u,p.z+12-3*u)
+            cam.lookAt(p.x,p.y+.52,p.z+8-7*u)
+          }
+        },enterOnce)
+      },
       lootChest:voyage.lootChest,lootBarrel:()=>Arsenal.collect({ammo:6}),
       x:mapX(2050),z:mapZ(790),enemy:()=>makeGuard(),
-      paused:()=>qt.paused||KordaTitle.active||qt.combat.wheelOpen,
+      paused:()=>!!landing||qt.paused||KordaTitle.active||qt.combat.wheelOpen,
       stop:()=>C?.cancel(),heal:()=>C.attack("recover"),hurt:()=>C.attack("hurt"),
       peace:()=>qt.peaceful,dodge:()=>C.rolling||C.airborne,sound:()=>g.getContext(),
       enabled:()=>!Ot,coin:()=>Journey.acquire("Дублон"),fixed:()=>w.fixed,

@@ -24,7 +24,7 @@ const run=new Function('R','blocks','doors','hero','origin','ready','save','scen
   const stats=new Proxy({},{get:()=>[null,3]})
   function solid(x,z,w,d){const box={x:origin.x+x,z:origin.z+z,w:w/2,d:d/2};blocks.push(box);return box}
   function pos(x,z){return new T.Vector3(origin.x+x,origin.y,origin.z+z)}
-  const props=[]
+  const props=[],med={give(n){api.doses=(api.doses||0)+n}}
   const itemModel=model,stage=scene,persist=()=>{},tone=()=>{},say=()=>{}
   ${source.includes('  function fixtureLocations(')?extract('fixtureLocations'):''}
   ${['item','remove','collide','floor','supply','spawn','hall'].map(extract).join('\n')}
@@ -217,7 +217,7 @@ test('a castle cask has no use action and leaves a single pickup on return',()=>
  const drop=back.props.find(o=>o.caskLoot)
  assert.deepEqual(drop.p,barrel.p)
  drop.fn()
- assert.equal(back.api.taken,true)
+ assert.equal(back.api.taken,true);assert.equal(back.api.doses,1)
  const final=build(room,true,back.save)
  assert.ok(!final.props.some(o=>o.caskLoot||o.kind==='barrel'))
 })

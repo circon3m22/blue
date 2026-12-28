@@ -9,7 +9,7 @@ function createKeep(T,scene,art,api){
   exterior.position.set(X,base,Z);exterior.castShadow=true;scene.add(exterior,stage)
   const ui=document.createElement('div')
   ui.id='citadel';ui.hidden=true
-  ui.innerHTML='<header><b></b><small></small><progress hidden></progress></header><aside><button id="keepAid" aria-label="Выпить лечебное зелье"></button></aside><button id="keepAct" hidden></button><section hidden></section>'
+  ui.innerHTML='<header><b></b><small></small><progress hidden></progress></header><aside></aside><button id="keepAct" hidden></button><section hidden></section>'
   document.getElementById('southBeachHud').append(ui)
   const $=s=>ui.querySelector(s),label=$('b'),task=$('small'),boss=$('progress'),btn=$('#keepAct'),popup=$('section')
   const chapters=['У стены','Те, кто слышит море','Под чужим знаменем','Письма из глубины','Последняя присяга','Сердце шторма']
@@ -93,7 +93,15 @@ function createKeep(T,scene,art,api){
     }
     popup.insertBefore(grid,popup.querySelector('button'))
   }
-  $('#keepAid').onclick=()=>{if(canAct()&&!dialog&&save.potions&&api.heal()){save.potions--;persist();tone(722)}}
+  const med=api.med
+  function equipMed(){
+    if(save.potions>0){
+      med.give(save.potions)
+      save.potions=0;persist()
+    }
+    $('aside').append(med.button)
+    med.refresh()
+  }
   const canAct=()=>active&&!api.paused()
   btn.onclick=()=>{if(canAct()&&!dialog){const action=pending;pending=null;btn.hidden=true;action?.()}}
   addEventListener('keydown',e=>{
@@ -102,7 +110,7 @@ function createKeep(T,scene,art,api){
       if(e.code==='Escape'&&popup.querySelectorAll('button').length>1)close()
       else if(['KeyE','Enter','Space'].includes(e.code))dialog()
     }else if(e.code==='KeyE')btn.click()
-    else if(e.code==='KeyH')$('#keepAid').click()
+    else if(e.code==='KeyH')med.button.click()
     else if(e.code==='KeyM')map()
     else return
     e.preventDefault();e.stopImmediatePropagation()
@@ -277,17 +285,106 @@ function createKeep(T,scene,art,api){
     save.used[o.id]=true;persist()
   }
   const rewards={tap:'Напиться',note:'Прочесть',free:'Освободить',lever:'Повернуть рычаг',key:'Взять ключ',anvil:'Усилить оружие',relic:'Найти реликвию',chest:'Открыть сундук',food:'Пополнить запасы'}
+  function captive(){
+    const o=props.find(item=>item.kind==='free')
+    if(!o)return
+    const pilot=R.id==='b4'
+    o.group.visible=false
+    const cage=o.group=model('prison-frame',({box,pole})=>{
+      const iron=0x34304a
+      for(const sign of [-1,1]){
+        for(let j=0;j<4;j++)pole(iron,sign*.71,1,.54-j*.37,.05,2,.05)
+        for(const y of [.11,1.93])box(0x926043,sign*.71,y,0,.13,.14,1.31)
+      }
+      box(iron,0,2,0,1.58,.15,1.39)
+      box(0x995232,0,.19,-.43,1.34,.32,.28)
+    })
+    cage.position.copy(o.p)
+    const gate=model('cell-bars',({box,pole})=>{
+      for(let j=-2;j<=2;j++)pole(0x514561,j*.29,.94,0,.044,1.9,.044)
+      box(0x422c39,0,.86,0,1.38,.13,.12)
+      box(0xffc149,0,.86,.08,.23,.27,.12)
+      box(0x432440,0,.84,.16,.053,.11,.03)
+    })
+    gate.position.copy(o.p);gate.position.z+=.61
+    const actor=itemModel('friend')
+    actor.position.copy(o.p)
+    model(pilot?'pilot-cap':'coppersmith',({box,pole,bud})=>{
+      if(pilot){
+        pole(0x3e4563,0,1.49,0,.51,.15,.46)
+        box(0xffe6bf,0,1.56,0,.81,.1,.76)
+        box(0x37283d,0,1.44,.38,.72,.08,.31)
+        box(0xffbf50,0,1.51,.467,.13,.13,.05)
+      }else{
+        box(0x874631,0,.49,.32,.55,.64,.14)
+        for(const sign of [-1,1]){
+          bud(0xc27437,sign*.183,1.23,.4,.158,.14,.06)
+          bud(0x302a3d,sign*.183,1.23,.445,.11,.094,.035)
+        }
+      }
+    },actor)
+    const feet=[-1,1].map(s=>{
+      const foot=model('soft-boot',({box})=>box(0x492c39,0,.12,.08,.24,.24,.41),actor)
+      foot.position.x=s*.2;return foot
+    })
+    const who=pilot?'Лоцман':'Медник'
+    o.title=pilot?'Открыть камеру лоцмана':'Снять кандалы медника'
+    function release(){
+      close()
+      const start=o.p.clone()
+      const lines=pilot?[[.6,'Лоцман · Ты пришёл! Как пройти мимо дозора?'],[3.2,'Кнопик · На юг через склад, затем направо к стоку. Черемша ждёт внизу.']]:
+        [[.6,'Медник · Я знаю, как остановить корону. Надо заглушить оба колокола.'],[3.2,'Кнопик · Я доберусь до них. Иди за лоцманом, он выведет тебя.']]
+      tone(218,true)
+      api.film('СВОБОДА  ·  '+who.toUpperCase(),lines,(cam,t,ease)=>{
+        const lift=ease(.24,1.83),out=ease(1.7,3.8),walk=ease(3.2,6.45),dir=pilot?1:-1
+        gate.position.y=start.y+2.06*lift
+        actor.position.copy(start);actor.position.z+=1.65*out+.67*walk
+        actor.position.x+=dir*3.1*walk
+        actor.rotation.y=dir*1.35*walk
+        actor.position.y+=.064*Math.abs(sin(t*8))*out
+        feet.forEach((f,i)=>f.rotation.x=(i?-1:1)*.52*sin(t*8)*out)
+        const focus=actor.position.clone();focus.y+=1
+        cam.position.copy(focus).add(new T.Vector3(-1.6*dir+dir*walk*2,1.57+walk,4.2))
+        cam.lookAt(focus)
+      },()=>{
+        gate.visible=actor.visible=false
+        remove(o);save.flags[R.id]=true;persist();doorsNow()
+        med.give(1)
+        say(who+' на свободе · '+(Number(!!save.flags.b4)+Number(!!save.flags.b6))+'/2 · +1 шприц',4)
+      })
+    }
+    o.fn=()=>{
+      if(!save.flags.b1)return say('Спусти воду в цистерне и забери ключ',3)
+      if(pilot){
+        panel('Лоцман','За восточной дверью караул. Дальше мне куда?',[['К складу на юге, потом в канализацию',release],
+          ['К северной лестнице',()=>{close();say('На лестнице Ключник. Нужен безопасный путь обратно.',4)}],['Отойти',close]])
+      }else{
+        let turn=0
+        function latch(){
+          function lift(i){
+            if(i!==[1,0,1][turn]){turn=0;tone(79,true)}
+            else if(++turn===3){release();return}
+            else tone(307+turn*81)
+            latch()
+          }
+          panel('Медник','Цепь под натяжением. Приподними скобу, вынь штифт, снова приподними скобу.  '+turn+'/3',
+            [['Вынуть штифт',()=>lift(0)],['Поднять скобу',()=>lift(1)],['Отойти',close]])
+        }
+        latch()
+      }
+    }
+  }
   function collect(o){
     const kind=o.kind,finish=()=>{
       remove(o);save.flags[R.id]=true
-      if(kind==='chest'||kind==='food'||kind==='tap'){save.potions+=2;api.heal()}
+      if(kind==='chest'||kind==='food'||kind==='tap'){med.give(2);api.heal()}
       if(kind==='chest')api.lootChest?.()
       if(kind==='relic'||kind==='chest')for(let i=0;i<5;i++)api.coin()
       if(kind==='relic')save.loot[R.id]=R.text
-      if(kind==='anvil')save.potions+=2
+      if(kind==='anvil')med.give(2)
       persist();tone(621);doorsNow()
       if(R.text)story([[R.name,R.text]])
-      else say('Два зелья · пять дублонов')
+      else say('Два шприца · пять дублонов')
     }
     if(['r0','r3','g0','g7'].includes(R.id)){
       const west=R.id==='r0'||R.id==='g0',bell=R.level===3
@@ -492,6 +589,7 @@ function createKeep(T,scene,art,api){
   }
   let tension=0
   function combat(dt){
+    if(R===ground&&!save.started)return
     const alive=targets.filter(g=>g.hp)
     const chief=alive.find(g=>g.big)
     boss.hidden=!chief
@@ -511,6 +609,7 @@ function createKeep(T,scene,art,api){
       if(scenes[R.id])story([scenes[R.id]])
     }
     if(api.peace()){
+      if(R===ground){save.flags['out!']=true;for(const g of alive){g.hp=0;g.root.visible=false}return}
       for(const g of alive)g.root.visible=false
       if(alive.length)say('Включи врагов в меню паузы для боя',.35)
       return
@@ -939,7 +1038,7 @@ function createKeep(T,scene,art,api){
       const loot=item(barrel,x,z,'cartridges','',()=>{
         if(save.used[barrel])return
         remove(loot);api.lootBarrel?.()
-        if(R.army&&Number(id.slice(1))%3===0){save.potions++;say('Зелье · +1')}
+        if(R.army&&Number(id.slice(1))%3===0){med.give(1);say('Шприц · +1')}
         else{api.coin();say('Дублон · +1')}
         persist()
       })
@@ -991,6 +1090,46 @@ function createKeep(T,scene,art,api){
     const next=remapV2(id,p.x-X,p.z-Z)
     return next?p.set(X+next.x,p.y,Z+next.z):null
   }
+  let grille
+  function drain(){
+    grille=model('sewer-gate',({box,pole})=>{
+      for(let j=-5;j<=5;j++)pole(0x42435c,j*.29,1.18,0,.057,2.36,.057)
+      for(const y of [.23,1.96])box(0x775554,0,y,0,3.26,.16,.15)
+      box(0xffc548,0,.94,.06,.33,.41,.13)
+    })
+    grille.position.copy(pos(-15,23.65))
+    grille.position.y+=save.flags.cart?2.36:0
+    if(!save.end){
+      friend??=globalThis.createCheremsha(T)
+      friend.position.copy(pos(1.63,25.9));friend.rotation.y=-.83;stage.add(friend)
+    }
+    if(!save.flags.cart){
+      const o=item('drainLever',-12.31,24.76,'lever','Поднять решётку канализации',()=>{
+        remove(o);save.flags.cart=true;persist();tone(164,true)
+        say('Решётка поднята. Спустись в канализацию рядом с рычагом.',4)
+      })
+    }
+  }
+  function sewer(){
+    const water=model('sewer-channel',({box,pole,rod})=>{
+      for(let i=0;i<24;i++){
+        const z=12-i*.51
+        box(i%2?0x246673:0x255565,0,.039,z,1.78,.065,.515)
+        box(0x94dcc1,.56*sin(i*7),.08,z,.51,.025,.073)
+        for(const s of [-1,1])box(i%2?0x756786:0x877b8a,s*1.03,.07,z,.26,.14,.5)
+      }
+      for(let j=0;j<3;j++){
+        const z=9-j*3
+        for(const s of [-1,1]){
+          pole(0x754133,s*1.49,.53,z,.18,1.06,.18)
+          pole(0xffb93c,s*1.49,1.16,z,.124,.23,.124)
+        }
+        rod(0x875738,[-1.49,.63,z],[-1.49,.63,z-3],.09)
+      }
+      for(let i=0;i<9;i++)box(0xb27b4f,-.89+i*.22,.12,.02,.194,.15,1.5)
+    })
+    water.position.copy(origin)
+  }
   function enter(id,from,restore,throughDoor=false){
     const previous=inside()
     const walking=!!(throughDoor&&hero&&previous&&from===R.id&&rooms[id]?.level===R.level)
@@ -1010,6 +1149,8 @@ function createKeep(T,scene,art,api){
         if(!save.end&&Number.isFinite(save.bossHP)&&save.bossHP>0&&save.bossHP<=24)brokenHall(true)
       }
       supply()
+      if(id==='b8')sewer()
+      if(R.prop==='free')captive()
       const d=doors.find(d=>d.to===from)
       const actual=walking?hero.clone():restore||(!d?pos(0,6):d.stairs?pos(0,-d.z):pos(d.x-d.dx*2.35,d.z-d.dz*2.35))
       const checkpoint=restore&&save.last===id&&Array.isArray(save.entry)?savedPoint(id,new T.Vector3().fromArray(save.entry)):null
@@ -1036,25 +1177,16 @@ function createKeep(T,scene,art,api){
           const o=item('friend'+s,4*s,26,'friend',s<0?'Лоцман':'Медник',()=>story([[o.title,s<0?'Первые три судна прошли Пасть без огней. Шторм больше не вернётся.':'Слышишь? Это колокол гавани. В нём больше нет голоса короны.']]))
         }
       }
-      if(!save.flags.watch){
-        const fire=item('watch',30.54,10,'torch','Осмотреть дозорный огонь',()=>{
-          remove(fire);save.flags.watch=true;persist()
-          story([['Угли на ветру','Под жаровней нашёлся тюремный жетон с вырезанным трезубцем. Такой же знак ты видел на колесе телеги у ворот.']])
-        })
-      }
-      if(!save.flags.cart){
-        const o=item('cart',13.5,26.4,'lever','Снять цепь',()=>{
-          if(!save.flags.watch){say('Ищи жетон у огня за правой башней');return}
-          remove(o);save.flags.cart=true;persist()
-          story([['Тайный ход','За телегой нашлась лебёдка. На западном конце стены из водостока хлынула вода. Теперь туда можно пролезть.']])
-        })
+      drain()
+      if(!save.end)for(const [id,x] of [['b4',-2],['b6',-3.4]]){
+        if(save.flags[id])itemModel('friend').position.copy(pos(x,27.2))
       }
     }
     if(from&&!walking)tone(143,true)
     persist()
   }
   const wishes=[
-    'Подойди к воротам у красного знамени',
+    'Поговори с Черемшой у южных ворот',
     'Настрой цистерну и освободи двух пленников',
     'Сними засов в погребе. Захвати казармы и плац',
     'Найди дневник и тайный ход в обсерватории',
@@ -1064,7 +1196,8 @@ function createKeep(T,scene,art,api){
   function hint(){
     const f=save.flags
     if(save.end)return save.eyrie?.done?'Пещеры свободны · исследуй тайники':'Финал · найди гнёзда в западных горах'
-    if(R===ground)return !save.started?wishes[0]:!clear('out')?'Одолей дозор у ворот':!f.watch?'Обойди правую башню. Найди огонь дозора':!f.cart?'Осмотри телегу справа от ворот':'Войди в водосток слева от ворот'
+    if(R===ground)return !save.started?wishes[0]:!clear('out')?'Одолей дозор у ворот':!f.cart?'Иди вдоль стены налево. Подними решётку рычагом у фонарей':'Войди в канализацию под аркой слева от ворот'
+    if(R.id==='b8')return f.b8?'Через восточный склад иди на север к цистерне':'Пройди вдоль стока и прочти схему за мостиком'
     if(phase)return ['','I · Отступай после удара','II · Берегись рун на полу','III · Уходи из колец'][phase]
     if(R.army&&!clear(R.id))return 'Осталось врагов · '+targets.filter(g=>g.hp).length
     const find=props.find(o=>!o.caskLoot&&o.kind!=='barrel'&&!save.used[o.id])
@@ -1086,13 +1219,16 @@ function createKeep(T,scene,art,api){
       nearest=d;pending=fn;btn.textContent=title
     }
     if(R===ground){
-      if(!save.started)offer(pos(0,25),'Начать главу',()=>{
+      if(!save.started)offer(pos(1.63,25.9),'Поговорить с Черемшой',()=>{
         save.started=true;persist()
-        story([['Черемша','Каждый удар колокола поднимает морское дно. Вспомни риф под «Ласточкой». Наших лоцмана и медника держат здесь.'],
-          ['Кнопик','Уберу дозор. Цепь у телеги тянется прямо в стену. Может, за ней есть ход?']])
+        story([['Черемша','За стеной держат лоцмана и медника. Мы слышали их ответ на колокола. Ворота заперты изнутри.'],
+          ['Кнопик','Видишь воду у левой башни? Канализация ведёт прямо под тюрьму!'],
+          ['Черемша','Разберись с дозором. Найди два жёлтых фонаря слева от ворот. Между ними решётка, справа от неё рычаг. Я встречу спасённых здесь.']])
       },5.2)
-      if(save.flags.cart)offer(pos(-15,24.4),'В водосток',()=>enter('b8','out'),3)
-      if(save.last)offer(pos(0,25),save.end?'Вернуться в замок':'К контрольной точке',()=>enter(save.last,'out',savedPoint(save.last,Array.isArray(save.entry)?new T.Vector3().fromArray(save.entry):null)),4)
+      if(save.started&&save.flags.cart)offer(pos(-15,24.4),'Спуститься в канализацию',()=>{
+        api.descend(pos(-15,23.7),()=>{enter('b8','out');return origin.clone()})
+      },2.38)
+      if(save.last&&save.flags.cart)offer(pos(-18.5,25),'Продолжить с контрольной точки',()=>enter(save.last,'out',savedPoint(save.last,Array.isArray(save.entry)?new T.Vector3().fromArray(save.entry):null)),4)
     }
     for(const o of props)if(!save.used[o.id]&&(R!==ground||save.started)){
       if(o.caskLoot){
@@ -1142,7 +1278,7 @@ function createKeep(T,scene,art,api){
     if(!near){
       if(active){
         if(inside())enter('out')
-        active=false;tension=0;ui.hidden=true;exterior.visible=true;pending=null
+        med.returnButton();active=false;tension=0;ui.hidden=true;exterior.visible=true;pending=null
         warnings.forEach(discard);warnings.length=0;close()
         for(const g of targets){g.alert=false;g.wind=0;g.timer=1}
         document.body.removeAttribute('data-keep');document.body.removeAttribute('data-chamber')
@@ -1151,7 +1287,7 @@ function createKeep(T,scene,art,api){
       return
     }
     if(!active){
-      ui.hidden=false;active=true;document.body.setAttribute('data-keep','')
+      ui.hidden=false;active=true;equipMed();document.body.setAttribute('data-keep','')
       if(!R)enter('out')
       if(!inside()&&abs(p.x-X)<28&&abs(p.z-Z)<24)api.travel(pos(0,27),api.fixed())
       collide(hero)
@@ -1161,7 +1297,8 @@ function createKeep(T,scene,art,api){
     for(const m of shards)if(m.position.y>origin.y+.21){
       m.position.y=max(origin.y+.21,m.position.y-7*dt);m.rotation.x+=dt*6
     }
-    if(R===ground&&friend&&save.end)friend.position.y=base+.025*sin(clock*3)
+    if(R===ground&&grille&&save.flags.cart)grille.position.y=min(base+2.36,grille.position.y+2.63*dt)
+    if(R===ground&&friend)friend.position.y=base+.025*sin(clock*3)
     if(inside())roomLight(dt)
     shake=max(0,shake-dt)
     const n=R===ground?0:R.level+2
@@ -1179,7 +1316,7 @@ function createKeep(T,scene,art,api){
       interact()
     }
     task.textContent=clock<until?tip:hint()
-    $('#keepAid').textContent='✚ '+save.potions
+    med.refresh()
   }
   // Search the unlocked graph, never highlighting inhabitants beyond a door.
   function signal(){
@@ -1190,7 +1327,7 @@ function createKeep(T,scene,art,api){
     let target=null,route=[]
     if(R===ground){
       if(!save.started||!clear('out'))target=pos(0,25)
-      else if(!target&&!save.end)target=!f.watch?pos(30.54,10):!f.cart?pos(13.5,26.4):pos(-15,24.4)
+      else if(!target&&!save.end)target=!f.cart?pos(-12.31,24.76):pos(-15,24.4)
       if(target){
         const x=hero.x-X,z=hero.z-Z
         route=[hero]
@@ -1233,7 +1370,7 @@ function createKeep(T,scene,art,api){
       }
     }
     if(EagleSight.active)for(const o of props)if(!save.used[o.id]&&(o.caskLoot||o.kind==='barrel'))hints.push(o.p)
-    const items=props.filter(o=>o.group.visible&&!save.used[o.id]&&(R!==ground||save.started)&&(o.kind==='barrel'||o.caskLoot||clear(R.id))&&(o.id!=='cart'||save.flags.watch))
+    const items=props.filter(o=>o.group.visible&&!save.used[o.id]&&(R!==ground||save.started)&&(o.kind==='barrel'||o.caskLoot||clear(R.id)))
     const sealedChest=props.find(o=>!o.caskLoot&&o.group.visible&&!save.used[o.id]&&['chest','food','key','relic'].includes(o.kind)&&!clear(R.id))
     return {target,hints,route,enemies,items,sealedChest,heading:route.find(q=>distance(hero,q)>2.25)}
   }

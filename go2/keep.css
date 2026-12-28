@@ -40,3 +40,5 @@ body[data-keep] #citadel:has(section:not([hidden])) section{touch-action:pan-y;o
 #citadel section *{touch-action:pan-y}
 @media (max-width:600px) and (orientation:portrait){#citadel #keepAct{bottom:calc(var(--bottom) + 190px)}}
 @media (pointer:coarse) and (orientation:landscape) and (max-width:760px){#citadel #keepAct{left:calc(var(--left) + var(--pad-size) + 12px);right:calc(var(--right) + var(--touch-button) + var(--trigger) + var(--control-gap) + 12px);transform:none;width:max-content;max-width:calc(100vw - var(--left) - var(--right) - var(--pad-size) - var(--touch-button) - var(--trigger) - var(--control-gap) - 24px);margin-inline:auto;bottom:var(--bottom)}}
+body.walking #southBeachHud #citadel #useMed{position:relative;inset:auto;transform:none;pointer-events:auto}
+body:has(#eagle:not([hidden])) #citadel aside{right:calc(var(--right) + 56px)}

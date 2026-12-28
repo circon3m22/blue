@@ -825,5 +825,11 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       n===4&&s<3?'Зеркало '+(s+1)+'/3':titles[n]
     return idle()?number()+' · '+titles[n]:progress+' · '+(waypoint?.name||'')
   }
-  return {ashore,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=6&&!idle()},get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>6},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
+  const med={
+    button:aid,
+    refresh(){aid.hidden=!state.med;doses.textContent=state.med},
+    give(count){state.med+=count;this.refresh();save()},
+    returnButton(){panel.append(aid)}
+  }
+  return {med,ashore,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=6&&!idle()},get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>6},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
 }

@@ -91,7 +91,21 @@ function keepArt(T,art){
       for(let j=-1;j<=1;j++)box(iron,0,2.8+j*1.7,23.23,5.87,.18,.18)
       banner(api,0,9.1,23.5,red,.86)
       // Drain grille, guard fires and a broken cart along the original approach.
-      for(let i=-5;i<=5;i++)box(iron,-15+i*.3,1.15,23.5,.1,2.3,.24)
+      // Recessed mouth of the sewer. The moving grille belongs to keep.js.
+      box(0x101327,-15,1.19,23.39,3.54,2.44,.13)
+      for(let i=0;i<=12;i++){
+        const a=i*PI/12
+        box(stone[i%5],-15+1.79*cos(a),1.27+1.65*sin(a),23.62,.49,.59,.63,0,0,a)
+      }
+      for(const s of [-1,1]){
+        for(let j=0;j<3;j++)box(stone[j],-15+s*1.78,.24+j*.46,23.61,.57,.44,.74)
+        box(iron,-15+s*2.16,1.6,23.61,.43,.84,.59)
+        box(fire,-15+s*2.16,1.64,23.94,.26,.56,.11)
+      }
+      for(let j=0;j<10;j++){
+        box(j%2?0x236972:0x25516a,-15,.038,23.65+j*.32,2.7,.08,.33)
+        box(0x94d8c3,-15+.74*sin(j),.085,23.65+j*.32,.56,.018,.062)
+      }
       for(const x of [-21,9,21]){
         pole(iron,x,.62,27,.21,1.24,.21)
         pole(ink,x,1.32,27,.67,.41,.67)
