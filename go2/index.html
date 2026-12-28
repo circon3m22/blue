@@ -521,7 +521,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><script src="./pro-light.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys4"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=fieldRow2"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><script src="./tree-surface.js?v=1"></script><script src="./pro-light.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys4"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys5"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -7129,7 +7129,7 @@ function kl(x,z){
           #endif
         #endif`);
     };
-    return m;
+    return TreeSurface.apply(be,m);
   }
   function woodland(api,k,h,lod,seed){
     const {tri,bud,rod}=api,{sin,cos,PI}=Math,tau=PI*2,rnd=tm(seed);
@@ -7197,7 +7197,7 @@ function kl(x,z){
       }
     }
     if(conifer){
-      const bands=far?6:near?11:8,arms=far?6:near?12:9;
+      const bands=far?6:near?11:8,arms=far?7:near?15:10;
       for(let i=0;i<bands;i++){
         const t=i/bands,base=.19+t*.774,r=h*(k===6?.212:.235)*(1-.91*t);
         const mid=axis(base),high=axis(base+(far?.21:.137)*(1-.54*t));
@@ -7227,7 +7227,7 @@ function kl(x,z){
       return;
     }
     function cluster(p,r,rise,angle,luminous){
-      const n=far?6:near?10:8,cap=[p[0]+.18*r,p[1]+rise,p[2]-.16*r];
+      const n=far?7:near?14:10,cap=[p[0]+.18*r,p[1]+rise,p[2]-.16*r];
       const origin=[p[0],p[1]-.79*rise,p[2]],edge=[],shoulder=[];
       for(let i=0;i<n;i++){
         const a=angle+i*tau/n,rad=r*(.72+.48*rnd());
@@ -12279,6 +12279,7 @@ landPos=position;coastNormal=normal;`,
         loop(ring(base, w), ring(tip, thin), paint, 1);
       }
       function crown(x, y, z, rx, ry, rz, paint, sides = 7, jitter = 0.22) {
+        if(!low)sides+=4;
         let prev;
         for (let j = 0; j <= 4; j++) {
           let angle = PI * (j / 4 - 0.5),
@@ -13268,25 +13269,13 @@ landPos=position;coastNormal=normal;`,
       green = new ke({ side: De, vertexColors: true });
     green.onBeforeCompile=shader=>{
       shader.uniforms.portTime=d0;
-      // Break broad masses into clusters of lit and shaded leaves. Use local
-      // coordinates so the mottling stays attached to branches in the wind.
-      shader.fragmentShader="varying vec3 portLeaf;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
-        if(diffuseColor.g>diffuseColor.r){
-          vec3 q=portLeaf*vec3(6.,9.,6.);
-          float coverage=1.-smoothstep(.72,2.,length(fwidth(q)));
-          vec3 p=fract(floor(q)*vec3(.1031,.1030,.0973));
-          p+=dot(p,p.yzx+33.33);
-          float fleck=fract((p.x+p.y)*p.z);
-          diffuseColor.rgb*=1.+coverage*(.39*step(.74,fleck)-.26*step(fleck,.36));
-          diffuseColor.rgb+=vec3(.037,.045,.009)*step(.89,fleck)*coverage;
-        }`);
-      shader.vertexShader="varying vec3 portLeaf;\n"+shader.vertexShader.replace("#include <color_vertex>","#include <color_vertex>\nportLeaf=position;");
       shader.vertexShader=tradeWind+"uniform float portTime;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
         ${vegetationTransform()}float swing=windField(plantWorld[3].xz,portTime);
         transformed.x+=max(0.,position.y)*(.013*swing+.006*sin(4.3*portTime+position.z*2.));
       `);
     };
     s.updateMatrix();
+    TreeSurface.apply(be,green);
     const trees=[],felled=new $t().makeScale(0,0,0);
     for (let { kind: q, items: y, detail: I, glow } of o.values()) {
       let F = new Le(r[q], glass[glow] || (q >= 4 ? green : D), y.length);
@@ -15035,7 +15024,7 @@ landPos=position;coastNormal=normal;`,
               )));
         }));
     }
-    return (n(e, !0), n(i.depth, !1), { ...i, material: e, impact: t });
+    return (n(e, !0), n(i.depth, !1), { ...i, material: TreeSurface.apply(be,e), impact: t });
   }
   var { sin: Ms, cos: Qg, hypot: AD, PI: yr } = Math,
     y0 = 2 * yr,
@@ -21804,6 +21793,9 @@ void main(){
       if (p[st][K]) return;
       let P = gC(st, K),
         tt = "Swamp " + ou[st].spec.id + " LOD" + K;
+      if(K<2)P.traverse(mesh=>{
+        if(mesh.isMesh && mesh.material.vertexColors) TreeSurface.apply(be,mesh.material)
+      });
       if (K === 0) p[st][K] = { model: P };
       else {
         let Y = y(VC(P), E[st], tt);

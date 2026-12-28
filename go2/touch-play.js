@@ -65,7 +65,7 @@ const TouchPlay=(()=>{
       crest:'На гребне проведи вверх справа'
     }
     const keys={run:'Shift + движение — бег',jump:'Пробел — прыжок через ручей',roll:'Q — кувырок под веткой',
-      tracks:'WASD — иди по следам',bend:'V — включить или выключить зрение',
+      tracks:'WASD — иди по следам',bend:'F — включить или выключить зрение',
       tracksAgain:'H — применить шприц при ранении',door:'У двери нажми E'}
     return (game,view,fallback)=>{
       if(view.cinematic||view.dialogue||view.interaction||view.working)return fallback
