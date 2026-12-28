@@ -353,7 +353,7 @@ const Locker=(()=>{
     }
     button.onclick=take
     addEventListener('keydown',e=>{
-      if(target&&enabled&&['KeyE','KeyF'].includes(e.code)&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!document.querySelector('dialog[open]')){
+      if(target&&enabled&&e.code==='KeyE'&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!document.querySelector('dialog[open]')){
         e.stopImmediatePropagation();e.preventDefault();take()
       }
     },true)

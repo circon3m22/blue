@@ -3,7 +3,7 @@
 const EagleSight=(()=>{
   const root=document.createElement('div')
   root.id='eagle';root.hidden=true
-  root.innerHTML=`<canvas></canvas><div id="fieldTools"><button id="sightButton" type="button" aria-label="Орлиное зрение (V)" title="Орлиное зрение · V">
+  root.innerHTML=`<canvas></canvas><div id="fieldTools"><button id="sightButton" type="button" aria-label="Орлиное зрение (F)" title="Орлиное зрение · F">
     <svg viewBox="0 0 24 16" shape-rendering="crispEdges" aria-hidden="true">
      <path fill="currentColor" d="M0 1h3v2h4V2h10v1h4V1h3v4h-2v3h-2v2h-2v2h-3v2H9v-2H6v-2H4V8H2V5H0Z"/>
      <path fill="#292039" d="M4 5h16v2h-2v2h-2v2h-2v1h-4v-1H8V9H6V7H4Z"/>
@@ -27,7 +27,7 @@ const EagleSight=(()=>{
   for(const name of ['pointerdown','pointerup','touchstart','touchend'])button.addEventListener(name,e=>e.stopPropagation())
   button.onclick=toggle
   addEventListener('keydown',e=>{
-    if(e.code!=='KeyV'||e.repeat||root.hidden||e.ctrlKey||e.altKey||e.metaKey||pause())return
+    if(!['KeyF','KeyV'].includes(e.code)||e.repeat||root.hidden||e.ctrlKey||e.altKey||e.metaKey||pause())return
     e.preventDefault();e.stopImmediatePropagation();toggle()
   },true)
   // The keep has at most four live props in its courtyard and two in a room.
@@ -149,7 +149,7 @@ const EagleSight=(()=>{
     last=now;at+=dt
     if(lesson&&!taught){
       tutorial+=dt
-      if(tutorial-dt<2.8)notify('Нажми на глаз или V. Орлиное зрение покажет тропу и тайники.',8)
+      if(tutorial-dt<2.8)notify('Нажми на глаз или F. Орлиное зрение покажет тропу и тайники.',8)
     }
     root.hidden=false
     if(on){

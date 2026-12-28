@@ -520,7 +520,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><script src="./eagle.js?v=fieldRow2"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=fieldRow2"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys4"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=fieldRow2"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -552,7 +552,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./voyage.js?v=post1"></script>
 <script src="./radio.js?v=1"></script>
 <script src="./rescue.js?v=fieldRow2"></script>
-<script src="./gear.js?v=sunrise4"></script><script src="./stalls.js"></script><script src="./locker.js?v=forestgate"></script><link rel="stylesheet" href="./locker.css?v=market">
+<script src="./gear.js?v=sunrise4"></script><script src="./stalls.js"></script><script src="./locker.js?v=keys7"></script><link rel="stylesheet" href="./locker.css?v=market">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
@@ -17942,8 +17942,8 @@ landPos=position;coastNormal=normal;`,
     }
     let R = ["3D","Пиксели","Крупные пиксели","Cinematic"],
       U =
-        "WASD \xB7 Shift \u0431\u0435\u0433 \xB7 \u041F\u0440\u043E\u0431\u0435\u043B \u043F\u0440\u044B\u0436\u043E\u043A \xB7 C \u043A\u0430\u043C\u0435\u0440\u0430 \xB7 F \u0444\u043E\u0442\u043E \xB7 P \u0433\u0440\u0430\u0444\u0438\u043A\u0430",
-      L = "WASD · Shift бег · Пробел прыжок · Q кувырок · ЛКМ удар · E действие · 1–4 оружие · B гранаты · M карта",
+        "WASD · Shift бег · Пробел прыжок · F зоркий глаз · C камера · O фото · P графика",
+      L = "WASD · Shift бег · Пробел прыжок · F зоркий глаз · Q кувырок · ЛКМ удар · E действие · 1–4 оружие · B гранаты · M карта",
       k =
         "\u0414\u043B\u044F \u043C\u0430\u0441\u0448\u0442\u0430\u0431\u0430 \u0437\u0430\u0436\u043C\u0438 Shift \u0438 \u043A\u0440\u0443\u0442\u0438 \u043A\u043E\u043B\u0435\u0441\u043E. \u041D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0435 \u0441\u0432\u0435\u0434\u0438 \u0438\u043B\u0438 \u0440\u0430\u0437\u0432\u0435\u0434\u0438 \u0434\u0432\u0430 \u043F\u0430\u043B\u044C\u0446\u0430.",
       O =
@@ -18017,7 +18017,7 @@ landPos=position;coastNormal=normal;`,
           : b
             ? " \xB7 \u041F\u041A\u041C \u043E\u0431\u0437\u043E\u0440"
             : " \xB7 \u041C\u044B\u0448\u044C \u043E\u0431\u0437\u043E\u0440");
-      if(b)H="WASD ходьба · Shift бег · Пробел прыжок · ЛКМ огонь · Q кувырок · G бросок · B гранаты · 1–4 оружие · M карта";
+      if(b)H="WASD ходьба · Shift бег · Пробел прыжок · F зоркий глаз · ЛКМ огонь · Q кувырок · G бросок · B гранаты · 1–4 оружие · M карта";
       r.textContent !== H && (r.textContent = H);
     }
     function P() {
@@ -25600,6 +25600,7 @@ diffuseColor.a*=wetlandAlpha;`,
     l.photo=true;
     let mt = l.position,
       lt = new Set(),
+      keyboard = keyboardDrive(),
       st = new Z(),
       K = new Z(),
       P = OM(),
@@ -25704,7 +25705,7 @@ diffuseColor.a*=wetlandAlpha;`,
         ((Lt = !1), W || ct(), gt(), ht.persisted || (b.dispose(), g.dispose()));
       }));
     function J() {
-      (lt.clear(), Jt(), fe(), Pe(), Ze(), me(), (G = ut = !1), P.reset(ot, At));
+      (lt.clear(), keyboard.reset(), Jt(), fe(), Pe(), Ze(), me(), (G = ut = !1), P.reset(ot, At));
     }
     function ct() {
       (pt === null && (pt = performance.now()), J());
@@ -26330,8 +26331,14 @@ diffuseColor.a*=wetlandAlpha;`,
             if(!ht.repeat&&!(W&&w.photo))W?St():levelFlight();
             return;
           }
-          if (W && ht.code === "KeyF") {
-            if(!ht.repeat&&w.photo)Dt();
+          if (W && ht.code === "KeyO" && !ht.ctrlKey && !ht.metaKey && !ht.altKey) {
+            if(!ht.repeat && !landing && !keep.frozen)Dt();
+            return;
+          }
+          if (W && !w.photo && ht.code === "Space") {
+            if(ht.defaultPrevented || ht.target.closest?.('dialog, input, textarea, [contenteditable=true]'))return;
+            ht.preventDefault();
+            if(!ht.repeat && !landing && !keep.frozen && !qt.combat.wheelOpen)Q=true;
             return;
           }
           if (W && !w.photo && qt.combat.keyDown(ht)) {
@@ -26341,7 +26348,7 @@ diffuseColor.a*=wetlandAlpha;`,
           (ht.target.closest?.("button") && (ht.code === "Space" || ht.code === "Enter")) ||
             ((!W || !ht.repeat) && lt.add(ht.code),
             !W && ht.code.startsWith("Arrow") && ht.preventDefault(),
-            ht.code === "Space" && W && (ht.preventDefault(), !ht.repeat && !w.photo && (Q = !0)),
+            ht.code === "Space" && W && ht.preventDefault(),
             ht.code === "KeyK" && !ht.repeat && !W && Yt(true),
             ht.code === "Home" && le());
         }
@@ -26696,8 +26703,15 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       dt = (ht - Nt) * 0.001;d0.value=dt;
       timber.tick(W?k().p:null,dt);
-      let Ce = (pe("KeyD") || pe("ArrowRight")) - (pe("KeyA") || pe("ArrowLeft")) + Et,
-        ze = (pe("KeyS") || pe("ArrowDown")) - (pe("KeyW") || pe("ArrowUp")) + Bt;
+      let Ce=Et,ze=Bt;
+      if(W && !w.photo && !landing && !keep.frozen){
+        const [dx,dz]=keyboard.step(lt,te);
+        Ce+=dx;ze+=dz;
+      }else{
+        keyboard.reset();
+        Ce+=(pe("KeyD")||pe("ArrowRight"))-(pe("KeyA")||pe("ArrowLeft"));
+        ze+=(pe("KeyS")||pe("ArrowDown"))-(pe("KeyW")||pe("ArrowUp"));
+      }
       if (W) {
         if(landing){
           const cam=landing.tick(Vi.needsFrame?0:Math.min(.25,Gt/1000),dt);
