@@ -46,6 +46,14 @@ for (const [id, game] of Object.entries(games)) {
 
 await rm(target, { recursive: true, force: true });
 await cp(join(root, 'launcher'), target, { recursive: true });
+// The original Daylight master exceeds GitHub's single-blob limit.
+const daylightParts = join(root, 'media/daylight');
+const partNames = (await readdir(daylightParts)).filter(name => /^part-\d{2}$/.test(name)).sort();
+const daylight = Buffer.concat(await Promise.all(partNames.map(name => readFile(join(daylightParts, name)))));
+if (digest(daylight) !== '53bbb458beb9b8c1059bd9c2bf684896a13508a7c8566b78aa76c595fa86c2bd') {
+  throw new Error('Invalid KNOPIK GO2 Daylight trailer');
+}
+await writeFile(join(target, 'tiser/daylight/KNOPIK_GO2_Daylight.mp4'), daylight);
 await optimizeLauncherArt(target);
 await versionBlueTile(target);
 await versionGoTile(target);
