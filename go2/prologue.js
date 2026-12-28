@@ -46,16 +46,7 @@ const WinterFilm=(()=>{
    trees.castShadow=trees.receiveShadow=true
    return trees
  }
- let grove,morning
- function trail(scene,center,road,sea,U,T,plant,paint){
-   if(grove)return
-   grove=pines(T,plant,paint,182,(p,i)=>{
-     const z=i%26*2.14
-     p.set(center/U+(i%2?-1:1)*(2.4+Math.floor(i/26)*2.68+sin(i*4.6))+sin(z*.15)*1.32,
-       sea+.1,(road-230)/U-z)
-   })
-   scene.add(grove)
- }
+ let morning
  function dawn(e,cam,draw,mode,audio,T,plant,paint,sky){
    if(e.chapter!=='waking')return false
    const t=e.time-e.storyAt
@@ -486,5 +477,5 @@ function passage(avatar,island,audio,{T,road,valley,coach,vessel,port,group,sky,
  return {scene,update}
 }
 
- return {call,radio,antenna,dawn,trail,passage}
+ return {call,radio,antenna,dawn,passage}
 })()

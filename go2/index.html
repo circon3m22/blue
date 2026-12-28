@@ -549,7 +549,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./keep.js?v=pack1-eyrie1"></script>
 <script src="./voyage.js?v=atlas1"></script>
 <script src="./rescue.js?v=pack1"></script>
-<script src="./gear.js?v=1"></script><script src="./locker.js?v=1"></script><link rel="stylesheet" href="./locker.css?v=1">
+<script src="./gear.js?v=1"></script><script src="./locker.js?v=2"></script><link rel="stylesheet" href="./locker.css?v=2">
 <script src="./score.js?v=amber1"></script>
 <script src="./matter.js?v=1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
@@ -26721,7 +26721,7 @@ diffuseColor.a*=wetlandAlpha;`,
     F().prepare();keep.prepare();cedar.prepare();
     Object.assign(islandSurvey,{groves,wet:V,beach:v});
     if (
-      (Journey.bind(),location.hash === "#sunset" && (E=1, Yt(true,false,null)),
+      (Locker.preview(be,scene=>A0(scene,true)),Journey.bind(),location.hash === "#sunset" && (E=1, Yt(true,false,null)),
       launchMode?.p ? restoreSave(launchMode) : location.hash === "#beach" && Yt(!0, !1, null),
       location.hash === "#arrival" && (Yt(true,false,null),R(),
         landing=southLanding(be,c,v,he,Mn,g,()=>{

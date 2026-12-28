@@ -1,6 +1,5 @@
 const Locker=(()=>{
   const A=Arsenal,items=A.catalog
-  const color=id=>'#'+items[id][6]
   function art(id){
     if(A.guns.includes(id))return GearKit.icon(A.guns.indexOf(id))
     if(A.throws.includes(id))return GearKit.icon(4+A.throws.indexOf(id))
@@ -22,24 +21,6 @@ const Locker=(()=>{
     const detail={gold:'M7 6h2v1h1v2H9v1H7V9H6V7h1z',helm:'M3 11h2v3H3zM11 11h2v3h-2z',
       snow:'M2 11h1v2H2zM5 11h1v2H5zM10 11h1v2h-1zM13 11h1v2h-1z',hide:'M7 10h2v2H7z'}
     return '<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path stroke="#181328" stroke-width="2" fill="#'+(tint||'e8933c')+'" paint-order="stroke" d="'+path+'"/><path fill="#fff1b1" d="'+trim[id]+'"/><path fill="'+(id==='gold'?'#d93059':'#41334b')+'" d="'+(detail[id]||'')+'"/></svg>'
-  }
-  function costume(rect){
-    const {head,body,feet}=A.outfit
-    if(head){
-      rect(62,5,20,5,'#251935');rect(64,4,16,5,color(head));rect(61,9,22,2,color(head))
-      rect(66,5,9,1,'#ffecb4');rect(71,7,3,3,'#ffce4d')
-      if(head==='helm')for(const x of [61,80])rect(x,10,3,5,color(head))
-    }
-    if(body){
-      rect(65,24,14,8,'#3f2a40');rect(66,24,12,6,color(body))
-      for(const x of [62,77])rect(x,24,5,3,color(body))
-      rect(67,25,10,1,'#fff0c1');rect(71,28,2,3,'#ffcb49')
-      if(body==='steel'||body==='gold')for(let x=67;x<78;x+=3)rect(x,27,1,2,'#483052')
-    }
-    if(feet)for(const x of [65,73]){
-      rect(x+1,34,5,3,color(feet))
-      if(feet==='snow')rect(x-1,39,9,2,'#ffcd77')
-    }
   }
   function dress(head,body,legs,mount){
     for(const [id,[,,,,slot,,hex]] of Object.entries(items)){
@@ -80,38 +61,81 @@ const Locker=(()=>{
       })
     }
   }
-    // Inventory paper doll, independent of the HUD portrait and the WebGL renderer.
-    function fitting(canvas){
-      let seed=448
-      const ctx=canvas.getContext("2d"),rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),w=canvas.width=144,h=canvas.height=44;
-      const paint=(x,y,a,b,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),a,b)};
-      const palette={o:"#231932",d:"#6e3241",b:"#984a31",a:"#dd6531",r:"#fd9337",y:"#ffce66",c:"#fff2c6",w:"#fffbe7",m:"#9f2538",p:"#e0413b",s:"#297775"};
-      const sprite=(x,y,rows)=>rows.split("/").forEach((row,j)=>[...row].forEach((v,i)=>{if(palette[v])paint(x+i,y+j,1,1,palette[v])}));
-      for(let j=0;j<7;j++)paint(0,j*6,w,7,["#776387","#b7718a","#ec8370","#ffab6b","#ffd77b","#598d8b","#215870"][j]);
-      for(let j=-6;j<=6;j++){
-        const a=Math.round(Math.sqrt(40-j*j));paint(123-a,19+j,2*a,1,"#fff4aa");
+  // Reuse the game's rig and its equipment mounts. Keep one context per page,
+  // even when a selection redraws the entire inventory or the shop is reopened.
+  let showModel
+  function preview(T,create){
+    let renderer,scene,camera,rig,turn=-.32,drag,frame
+    function setup(){
+      renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+      renderer.setPixelRatio(Math.min(2,window.devicePixelRatio))
+      scene=new T.Scene()
+      camera=new T.OrthographicCamera(-1,1,1,-1,.1,15)
+      camera.position.set(0,1.98,5)
+      camera.lookAt(0,.87,0)
+      scene.add(new T.HemisphereLight(0xfff6eb,0xd7b7ef,1.58))
+      for(const [x,y,z,col,power] of [[-3,5,4,0xffe6bf,2.1],[2,3,-3,0xaadfff,3]]){
+        const light=new T.DirectionalLight(col,power)
+        light.position.set(x,y,z);scene.add(light)
       }
-      for(let j=0;j<85;j++)paint(rand()*144,6+rand()*18,1+Math.floor(rand()*10),1,"#ffdf942e");
-      for(let j=0;j<3;j++)for(let x=0;x<w;x++){
-        const a=26+j*4+Math.sin(.19*x+2*j)*2+Math.cos(.08*x+j)*3+rand()*2;
-        paint(x,a,1,20,["#b96968","#754765","#333653"][j]);
-      }
-      for(let j=0;j<36;j++)paint(rand()*144,33+rand()*10,2,1,j%2?"#f69951":"#993d61");
-      for(let side of [-1,1])for(let j=0;j<26;j++){
-        const x=72+side*(64-5*Math.sin(j/16));paint(x,12+j,3,1,"#302a47");
-        for(let k=0;k<6;k++){
-          const a=j*(k%2?-.81:.77);
-          paint(72+side*64+a,11+Math.sin(k*2)*j*.35+j*j*.025,3,2+(j%3),"#302a47");
+      rig=create(scene)
+      const floor=new T.Mesh(new T.CircleGeometry(.65,48),
+        new T.MeshBasicMaterial({color:0x230f34,transparent:true,opacity:.48}))
+      floor.position.y=-.026;floor.rotation.x=-Math.PI/2;scene.add(floor)
+      const canvas=renderer.domElement
+      canvas.setAttribute('aria-label','Кнопик в экипировке. Проведи, чтобы повернуть')
+      canvas.tabIndex=0
+      canvas.onkeydown=e=>{
+        if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+          e.preventDefault()
+          turn+=e.key==='ArrowLeft'?-.32:.32
         }
       }
-      paint(57,39,30,2,"#201e37");paint(60,40,22,2,"#201e37");
-      sprite(78,20,"      ooo/     owwco/    owwcco/    owcccyo/   occcyyyo/   ocyyyrao/  oyrrraaao/  orraaaabo/ oaaaaabbo/ oabbbbbo/odbbbddo/ooooooo");
-      if(Arsenal.outfit.body==="coat")sprite(61,23,"    ommmmmmmmmo/   ompppppppppmo/   oppppmmpppppo/  omppmmdmmppppmo/  oppmpmdmmppmppo/ omppmpmdmmppmpmo/ opppmpmdmmppmpmmo/omppmppmdmmppmpmpo/oyyyyympppmyyyympo/ oooooyyyyyoooooyyo/      ooooo     oo");
-      for(let x of [65,73])sprite(x,31,Arsenal.outfit.feet?" oaaao/ obbbo/ oyyyo/ obbbo/obbbbbo/obbyybo/oyyyyy o/odddddo/ ooooo":" oaaao/ oaaao/ obbbo/ obbbo/occwcco/occccco/oddddo/ oooo");
-      sprite(62,21,"   oaaaaaaaaao/  oarbccccbyrao/ orabbccccbbaro/ oabbccccccbbbo/ oabbccccccbbbo/ ocobccccccbooco/ ooobccccccbooo/    obccccbo/    obbbbbbo/    ooooooo");
-      sprite(59,5,"   oo              oo/  orro            orro/  oraro  oooooo  oraro/  oaarooyyyyyyyooraaro/  oabroryrryrrrrrorbao/  obbrrrrrrrrrrrrrrbbo/  oarrrrrrrrrrrrrrrrao/ orrrrrrrrrrrrrrrrrrrro/ orrrrrrrrrrrrrrrrrrrro/ orrryyrrrrrrrrrryyrrro/ oarryyyrrrrrrrryyyrrao/ oaaooowrrrrrrrwoooraa o/ oaoowooarrrrraoowooaao/ oacooooccooooccoooocao/  occcccccdddcccccccco/  obccccccco cccccccbo/   obcccccooocccccbo/    oobbccccccccbboo/      oobbbbbbbboo/        oooooooo");
-      costume(paint);
+      canvas.onpointerdown=e=>{
+        canvas.setPointerCapture(e.pointerId)
+        drag={id:e.pointerId,x:e.clientX,angle:turn}
+      }
+      canvas.onpointermove=e=>{
+        if(drag?.id===e.pointerId)turn=drag.angle+(e.clientX-drag.x)*5/canvas.clientWidth
+      }
+      canvas.onlostpointercapture=()=>{drag=null}
     }
+    let width,height
+    function paint(){
+      const canvas=renderer.domElement
+      if(!canvas.isConnected)return
+      const w=canvas.clientWidth,h=canvas.clientHeight
+      if(!w||!h)return
+      if(w!==width||h!==height){
+        width=w;height=h
+        renderer.setSize(w,h,false)
+        const y=Math.max(1.05,.81*h/w)
+        Object.assign(camera,{top:y,bottom:-y,left:-y*w/h,right:y*w/h})
+        camera.updateProjectionMatrix()
+      }
+      const time=performance.now()/1000
+      rig.dog.rotation.y=turn+.06*Math.sin(time*1.1)
+      rig.body.position.y=.54+.012*Math.sin(time*3)
+      rig.head.rotation.set(.018*Math.sin(time*2),.08*Math.sin(time*1.4),.036*Math.sin(time*2.1))
+      rig.tail.rotation.y=.34*Math.sin(time*5)
+      rig.arms.forEach((arm,k)=>arm.rotation.z=(k?1:-1)*.18)
+      for(const eye of rig.eyes)eye.scale.y=Math.min(1,.08+Math.abs(time%4-3)*14)
+      renderer.render(scene,camera)
+    }
+    function tick(){
+      if(!renderer.domElement.isConnected||!renderer.domElement.closest('dialog[open],#folio:not(dialog)'))return
+      paint()
+      frame=requestAnimationFrame(tick)
+    }
+    showModel=el=>{
+      if(!renderer)setup()
+      drag=null
+      el.querySelector('.turntable').append(renderer.domElement)
+      cancelAnimationFrame(frame)
+      paint()
+      frame=requestAnimationFrame(tick)
+    }
+  }
   function render(host,shop,loot,save,choose){
     const el=document.createElement('div')
     el.className='locker';host.append(el)
@@ -123,7 +147,7 @@ const Locker=(()=>{
       const weapon=A.guns.indexOf(selected),bomb=A.throws.indexOf(selected)
       const action=shop?(armor&&A.qty(selected)&&A.state.hp[selected]<armor?'Починить':'Купить')+' · '+price+' ◈':slot?equipped?'Снять':'Надеть':!choose?'':weapon>=0?'Взять в лапы':bomb>=0?'Выбрать':''
       const wallet=Number(loot['Дублон']||0)
-      el.innerHTML=`<div class="doll"><canvas aria-label="Кнопик"></canvas>
+      el.innerHTML=`<div class="doll"><div class="turntable"></div>
         <div class="stats">◆ Защита ${A.protection}　◈ ${wallet}</div>
         ${Object.entries(A.slots).map(([k,label])=>{
           const id=A.outfit[k]
@@ -136,9 +160,7 @@ const Locker=(()=>{
         ${armor&&A.qty(selected)?' · Осталось '+A.state.hp[selected]:''}
         ${weapon===1||weapon===3?' · Заряжено '+A.clips[weapon]:''}
         <div role="status">${message}</div>${action?'<button class="use">'+action+'</button>':''}</div></div>`
-      const tmp=document.createElement('canvas');fitting(tmp)
-      const canvas=el.querySelector('canvas');canvas.width=64;canvas.height=44
-      canvas.getContext('2d').drawImage(tmp,40,0,64,44,0,0,64,44)
+      showModel(el)
       for(const b of el.querySelectorAll('[data-id]'))b.onclick=()=>{
         selected=b.dataset.id;message='';GearKit.sound('tick');draw()
       }
@@ -279,11 +301,18 @@ const Locker=(()=>{
       }
     }
   }
-  function winter(avatar,mount,pause){
+  function winter(avatar,mount,pause,T,make){
     const layers=[]
-    dress(avatar.head,avatar.body,avatar.legs,(parent,id,build)=>{
+    const fit=rig=>dress(rig.head,rig.body,rig.legs,(parent,id,build)=>{
       const mesh=mount(parent,build)
       layers.push([mesh,id])
+    })
+    fit(avatar)
+    preview(T,scene=>{
+      const rig=make(scene,true)
+      fit(rig)
+      A.changed()
+      return rig
     })
     A.changed=()=>{for(const [mesh,id] of layers)mesh.visible=A.outfit[items[id][4]]===id}
     A.changed()
@@ -309,5 +338,5 @@ const Locker=(()=>{
       else if(!e.repeat&&(e.code==='KeyI'||e.target===portrait&&e.key==='Enter'))open()
     },true)
   }
-  return {dress,render,world,winter}
+  return {dress,render,world,winter,preview}
 })()

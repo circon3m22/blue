@@ -4,7 +4,12 @@
 #folio .pack{padding:12px}
 .locker{display:grid;grid-template-columns:32% 1fr;gap:14px}
 .locker *{min-width:0;box-sizing:border-box;touch-action:manipulation}
-.locker canvas{position:static;display:block;width:100%;height:auto;image-rendering:pixelated;border:3px solid #180f24}
+.locker .turntable{position:relative;height:clamp(154px,30dvh,228px);overflow:hidden;border:3px solid #20122c;background:radial-gradient(ellipse at 50% 70%,#986087,transparent 71%),linear-gradient(#292042,#60406a 80%,#91688c 80%,#593856);box-shadow:inset 0 3px #ffffff20}
+#folio .turntable canvas{position:static;display:block;width:100%;height:100%;image-rendering:auto;cursor:grab;touch-action:none}
+#folio .turntable canvas:active{cursor:grabbing}
+.turntable::before,.turntable::after{content:"";position:absolute;top:50%;width:7px;height:7px;border:solid #ffdf91;border-width:2px 2px 0 0;opacity:.72;pointer-events:none}
+.turntable::before{left:10px;transform:rotate(-135deg)}
+.turntable::after{right:10px;transform:rotate(45deg)}
 #folio .locker button{font-size:16px;border:2px solid #20122c;border-radius:0;padding:4px;min-height:36px;color:#ffedc8}
 #folio .doll button{display:flex;align-items:center;width:100%;justify-content:center;gap:6px;margin:3px 0}
 #folio .doll button:disabled{opacity:.68}
@@ -25,8 +30,8 @@
 #southBeachHud #supply[hidden],body:not(.walking) #supply{display:none}
 #wheel .slot.locked svg{filter:grayscale(1);opacity:.28}
 #southBeachHud #toss[data-stock]:not(.armed):after{content:attr(data-stock);position:absolute;right:1px;bottom:1px;background:#211832;color:#ffdb78;font:16px Tiny;padding:1px 4px}
-@media(max-height:500px){#folio.satchel{width:min(660px,96vw)}.locker .tiles{grid-template-columns:repeat(8,1fr)}.locker canvas{max-height:98px;object-fit:contain;background:#191327}#folio .pack{padding:7px 12px}}
-@media(max-width:530px){.locker{grid-template-columns:1fr}.locker .doll{display:grid;grid-template-columns:1fr 1fr;gap:3px}.doll canvas{grid-row:1/4;align-self:center}.doll .stats{grid-row:4;grid-column:1/-1}#folio .doll button{margin:0}.locker .tiles{grid-template-columns:repeat(5,1fr)}}
+@media(max-height:500px){#folio.satchel{width:min(660px,96vw)}.locker .tiles{grid-template-columns:repeat(8,1fr)}.locker .turntable{height:clamp(110px,35dvh,160px)}#folio .pack{padding:7px 12px}}
+@media(max-width:530px){.locker{grid-template-columns:1fr}.locker .doll{display:grid;grid-template-columns:1fr 1fr;gap:3px}.doll .turntable{grid-row:1/4;align-self:center}.doll .stats{grid-row:4;grid-column:1/-1}#folio .doll button{margin:0}.locker .tiles{grid-template-columns:repeat(5,1fr)}}
 #southBeachHud #shieldCount:not([hidden]){display:grid;place-items:center;min-width:24px;height:26px;padding-bottom:3px;background:#86ead8;color:#18233b;font:17px Tiny;clip-path:polygon(0 10%,50% 0,100% 10%,100% 65%,50% 100%,0 65%)}
 #southBeachHud #toss{position:relative}
 #folio .locker .tiles button:focus-visible,#folio .locker button:hover{outline:2px solid #ffdc72}
@@ -36,7 +41,7 @@ body.winter #folio{background:#2b1d38;color:#ffedc5;border:3px solid #20152a;out
 body.winter #folio .bar{display:flex;align-items:center;justify-content:space-between}
 body.winter #folio::backdrop{background:#1b112cc4}
 body.winter #folio button:not(.use){background:#423051}
-body.winter #folio canvas{cursor:default}
+
 #folio .packGhost{pointer-events:none;position:fixed;transform:translate(-50%,-50%);width:56px;z-index:5;filter:drop-shadow(3px 4px #25183180)}
 #folio .doll button.receiving{opacity:1;outline:2px solid #61ffdc}
 #folio .locker .tiles button{touch-action:none}
