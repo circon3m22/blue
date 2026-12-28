@@ -119,7 +119,7 @@ export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number
     {graphicsQuality==="ultra"&&!simpleLighting&&(area==="sewer"||area==="apartment"&&!legacyHome)&&<UltraInteriorVeil prefix={prefix} level={data} home={area==="apartment"}/>}
     {graphicsQuality==="ultra"&&<UltraInteriorHaze prefix={prefix} area={area} level={data} theme={theme} legacy={legacyHome} still={simpleLighting}/>}
     {pcUltra&&<PcCombatEffects/>}
-    <DungeonAimArtwork/><DungeonEnergyArtwork/>{coop&&<g data-coop-energy=""><DungeonEnergyArtwork/></g>}<DungeonEffectsArtwork/>
+    <DungeonAimArtwork/><DungeonEnergyArtwork/>{coop&&<g data-coop-energy=""><DungeonEnergyArtwork/></g>}<DungeonEffectsArtwork deferSlots={dungeonCameraLayers&&!desktop}/>
     {area==="sewer"&&<><DungeonChestPickups count={data.rooms.length}/><DungeonExitPointer/></>}
     {area==="sewer"&&<g data-dungeon-goal="" display="none"><ellipse rx="32" ry="20" fill="none" stroke="#f4d889" strokeWidth="3" strokeDasharray="12 6"/><path d="M-5-108H5v8h7L0-82-12-100h7Z" fill="#f4d889"/></g>}
     {area === "apartment" && onDestination && <g transform={`scale(1 ${ADVENTURE_DEPTH})`}>{APARTMENT_DESTINATIONS.map(({id,room,label,x,y,w,h})=><foreignObject key={id} x={x} y={y} width={w} height={h}><ApartmentDestinationButton destination={id} label={label} disabled={destinationsDisabled||!!homeRoom&&homeRoom!==room} onChoose={onDestination}/></foreignObject>)}</g>}

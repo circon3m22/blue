@@ -694,10 +694,20 @@ export class AdventureEngine {
   }
   private dropCoins(enemy: AdventureEnemy) {
     const count = enemy.boss ? 15 : enemy.kind === "gun" ? 5 : 3;
+    const slots:AdventureCoin[]=[];
+    for (const coin of this.coins) if (!coin.active) { slots.push(coin); if (slots.length===count) break; }
+    if (slots.length<count) {
+      // Settle only the oldest ground coins needed for this drop. Never discard an earned KC
+      // or grow the render/network pools; the new loot still appears at the defeated enemy.
+      const needed=count-slots.length;
+      const oldest=this.coins.filter(c=>c.active).sort((a,b)=>b.age-a.age);
+      for(let i=0;i<needed;i++)slots.push(oldest[i]);
+      this.collectedCoins+=needed;this.events.collect?.(needed);this.events.sound("coin");
+    }
     for (let i = 0; i < count; i++) {
-      const coin = this.coins.find(c => !c.active); if (!coin) break;
       const a = i * Math.PI * 2 / count + enemy.id, x = enemy.x + Math.cos(a) * 19, y = enemy.y + Math.sin(a) * 19;
-      Object.assign(coin, { x: this.canStand(x, y, 4) ? x : enemy.x, y: this.canStand(x, y, 4) ? y : enemy.y, age: 0, active: true });
+      const clear=this.canStand(x,y,4);
+      Object.assign(slots[i], { x: clear ? x : enemy.x, y: clear ? y : enemy.y, age: 0, active: true });
     }
   }
   protected collectCoin(coin: AdventureCoin) {

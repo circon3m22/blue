@@ -5,7 +5,7 @@ import { ExitGameButton } from "./game-settings-access";
 import {loginFailureMessage} from './login-error';
 import { deviceIsOffline, readOfflineAccount, rememberOfflineAccount, forgetOfflineAccount } from "./offline-account";
 import { OfflineDownloadStatus } from "./offline-support";
-import { shouldLoadCloudGame } from "./cloud-session-policy";
+import { isTemporaryReadFailure, shouldLoadCloudGame } from "./cloud-session-policy";
 import { canAccessKnopikGo, isKnopikGoLogin, GO_ACCESS_DENIED } from "./go-access";
 
 import {
@@ -223,6 +223,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   const [sessionExpired,setSessionExpired] = useState(false);
   const offlineBootRef = useRef(false);
   const reconnectRequiredRef = useRef(false);
+  const profileToRecheckRef = useRef<string | null>(null);
   const loggingOutRef = useRef(false);
   const reauthNeededRef = useRef(false);
   const difficultyRef = useRef(DEFAULT_DIFFICULTY);
@@ -235,7 +236,9 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   const flushedVersionRef = useRef(0);
   const cloudRevisionRef = useRef(0);
   const conflictRef = useRef(false);
-  const flushInFlightRef = useRef<Promise<boolean> | null>(null);
+  // One write flight per identity; a delayed ACK must not block a different player's queue.
+  // The account object also identifies a particular visit (A → B → A is a new visit).
+  const flushInFlightRef = useRef(new Map<string, {account:CloudAccount;operation:Promise<boolean>}>());
   const rewardWriteLockRef = useRef(false);
   const flushProgressRef = useRef<(rewardFlush?: boolean) => Promise<boolean>>(async () => false);
 
@@ -299,6 +302,11 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
         saveTimerRef.current = null;
         retryTimerRef.current = null;
+        if (accountRef.current) {
+          rewardWriteLockRef.current = false;
+          reauthNeededRef.current = false;
+          setSessionExpired(false);
+        }
         accountRef.current = null;
         latestSaveRef.current = null;
         conflictPendingRef.current = null;
@@ -318,18 +326,32 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     };
   }, []);
 
+  const scheduleRetry = useCallback(() => {
+    if (reauthNeededRef.current || deviceIsOffline() || conflictRef.current || retryTimerRef.current || !accountRef.current) return;
+    retryAttemptRef.current += 1;
+    const delay = Math.min(
+      RETRY_MAX_MS,
+      RETRY_INITIAL_MS * 2 ** Math.min(5, retryAttemptRef.current - 1),
+    );
+    retryTimerRef.current = setTimeout(() => {
+      retryTimerRef.current = null;
+      void flushProgressRef.current();
+    }, delay);
+  }, []);
+
   useEffect(() => {
     if (!user || !shouldLoadCloudGame(accountRef.current?.userId, user.id)) return;
     const supabase = getSupabaseClient();
     const userId = user.id;
     let active = true;
 
-    function restoreCachedGame() {
+    function restoreCachedGame(outage?: "profile" | "save") {
       const cached = readOfflineAccount();
       if (!cached || cached.userId !== userId) return false;
       const pending = readPendingProgress(userId);
       const local = pending?.save ?? readLocalSave(userId);
       if (!local) return false;
+      profileToRecheckRef.current = outage === "profile" ? userId : null;
       const nextAccount = {userId,username:cached.username,isAdmin:cached.isAdmin};
       accountRef.current = nextAccount;
       latestSaveRef.current = local;
@@ -344,9 +366,12 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       reconnectRequiredRef.current = true;
       setAccount(nextAccount);setInitialSave(local);
       setGameRevision(v=>v+1);setDifficulty(cached.difficulty);
-      setSyncState(deviceIsOffline()?"offline":"saving");setAuthLoading(false);
+      setSyncState(deviceIsOffline()?"offline":outage?"error":"saving");setAuthLoading(false);
       setLoginError("");
-      if (!deviceIsOffline()) queueMicrotask(()=>{if(active)void flushProgressRef.current();});
+      if (!deviceIsOffline()) {
+        if (outage) scheduleRetry();
+        else queueMicrotask(()=>{if(active)void flushProgressRef.current();});
+      }
       return true;
     }
 
@@ -354,19 +379,22 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       setAuthLoading(true);
       if ((offlineBootRef.current || deviceIsOffline()) && restoreCachedGame()) return;
       setLoginError("");
-      const { data: profile, error: profileError } = await supabase
+      const { data: profile, error: profileError, status: profileStatus } = await supabase
         .from("profiles")
         .select("id, username, is_admin")
         .eq("id", userId)
         .single<ProfileRow>();
       if (!active) return;
       if (profileError || !profile) {
-        if ((profileError?.message?.includes("fetch") || deviceIsOffline()) && restoreCachedGame()) return;
-        setLoginError("Профиль игрока не найден.");
+        const temporary = profileError && isTemporaryReadFailure(profileStatus);
+        if (temporary && restoreCachedGame("profile")) return;
+        setLoginError(temporary
+          ? "Сервис профилей временно недоступен. На этом устройстве нет сохранения для данного аккаунта. Повтори попытку позже."
+          : "Профиль игрока не найден.");
         setAuthLoading(false);
         return;
       }
-      if (!canAccessKnopikGo(profile.id)) {
+      if (profile.id !== userId || !canAccessKnopikGo(profile.id)) {
         accountRef.current = null;
         latestSaveRef.current = null;
         conflictPendingRef.current = null;
@@ -378,7 +406,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         return;
       }
       const [
-        { data: cloudSave, error: saveError },
+        { data: cloudSave, error: saveError, status: saveStatus },
         { data: gameConfig },
       ] = await Promise.all([
         supabase.from("knopik_go_saves")
@@ -392,7 +420,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       ]);
       if (!active) return;
       if (saveError) {
-        if ((saveError.message.includes("fetch") || deviceIsOffline()) && restoreCachedGame()) return;
+        if (isTemporaryReadFailure(saveStatus) && restoreCachedGame("save")) return;
         setLoginError("Не удалось загрузить прогресс из Supabase. Повтори попытку, данные не сбрасывались.");
         setAuthLoading(false);
         return;
@@ -406,6 +434,11 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       }
       if (hasUnsupportedSaveVersion(cloudSave.save)) {
         setLoginError("Версия или структура сохранения не поддерживается. Обнови игру; перезапись заблокирована.");
+        setAuthLoading(false);
+        return;
+      }
+      if (cloudSave.user_id !== userId) {
+        setLoginError("Сохранение не соответствует текущему аккаунту. Перезапись заблокирована.");
         setAuthLoading(false);
         return;
       }
@@ -434,8 +467,12 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       }
       const choice = chooseRecovery(serverSave, serverRevision, pending, cloudSave.source_id);
       const loadedSave = choice === "pending" && pending ? pending.save : serverSave;
-      attemptRef.current = undefined;
-      if (choice === "pending" && pending) storePending(userId,{...pending,baseRevision:serverRevision,attempt:undefined});
+      // A returning user may have a write still awaiting its response. Preserve
+      // its original attempt proof while the server is still at that revision.
+      const priorAttempt = choice === "pending" && pending?.baseRevision === serverRevision &&
+        flushInFlightRef.current.has(userId) ? pending.attempt : undefined;
+      attemptRef.current = priorAttempt;
+      if (choice === "pending" && pending) storePending(userId,{...pending,baseRevision:serverRevision,attempt:priorAttempt});
       const nextAccount: CloudAccount = {
         userId: profile.id,
         username: profile.username,
@@ -462,6 +499,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       rememberOfflineAccount(nextAccount,serverRevision,difficultyRef.current);
       offlineBootRef.current = false;
       reconnectRequiredRef.current = false;
+      profileToRecheckRef.current = null;
       if (nextAccount.isAdmin) {
         const { data: codes } = await supabase.from("knopik_go_promo_codes")
           .select("id, code, amount, created_at, redeemed_by, redeemed_at")
@@ -481,39 +519,35 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     }
 
     void loadCloudAccount().catch(() => {
-      if (!active || restoreCachedGame()) return;
+      if (!active || (deviceIsOffline() && restoreCachedGame())) return;
       setLoginError("Не удалось загрузить данные. Проверь подключение и повтори попытку.");setAuthLoading(false);
     });
     return () => { active = false; };
-  }, [user, storePending, checkpointCloudSave]);
-
-  const scheduleRetry = useCallback(() => {
-    if (reauthNeededRef.current || deviceIsOffline() || conflictRef.current || retryTimerRef.current || !accountRef.current) return;
-    retryAttemptRef.current += 1;
-    const delay = Math.min(
-      RETRY_MAX_MS,
-      RETRY_INITIAL_MS * 2 ** Math.min(5, retryAttemptRef.current - 1),
-    );
-    retryTimerRef.current = setTimeout(() => {
-      retryTimerRef.current = null;
-      void flushProgressRef.current();
-    }, delay);
-  }, []);
+  }, [user, storePending, checkpointCloudSave, scheduleRetry]);
 
   const reconcileDevice = useCallback(async () => {
     const account = accountRef.current;
     if (!account) return false;
     const client = getSupabaseClient();
     const {data:auth,error:authError} = await client.auth.getUser();
+    if (accountRef.current !== account) return false;
     if (authError || auth.user?.id !== account.userId) {
       if (!deviceIsOffline() && (!authError || authError.status===400 || authError.status===401 || authError.status===403)) {
         reauthNeededRef.current=true;setUsername(account.username);setSessionExpired(true);
       }
       throw new Error("Sign in to synchronize");
     }
+    if (profileToRecheckRef.current === account.userId) {
+      // The service was down while reading the profile. A readable save alone
+      // does not confirm that profile: keep local changes pending until both recover.
+      const {data:profile,error:profileError} = await client.from("profiles").select("id").eq("id",account.userId).single<{id:string}>();
+      if (accountRef.current !== account) return false;
+      if (profileError || profile?.id !== account.userId) throw new Error("Cloud profile unavailable");
+      profileToRecheckRef.current = null;
+    }
     const {data:row,error} = await client.from("knopik_go_saves").select("user_id, save, revision, source_id").eq("user_id",account.userId).single<GameSaveRow>();
-    if (accountRef.current?.userId !== account.userId) return false;
-    if (error || !row || hasUnsupportedSaveVersion(row.save) || !Number.isSafeInteger(Number(row.revision))) throw new Error("Cloud save unavailable");
+    if (accountRef.current !== account) return false;
+    if (error || !row || row.user_id !== account.userId || Number(row.revision) < 0 || hasUnsupportedSaveVersion(row.save) || !Number.isSafeInteger(Number(row.revision))) throw new Error("Cloud save unavailable");
     const pending = saveVersionRef.current > flushedVersionRef.current && latestSaveRef.current
       ? {save:latestSaveRef.current,baseRevision:cloudRevisionRef.current,savedAt:Date.now(),attempt:attemptRef.current} : null;
     const choice = chooseRecovery(row.save,Number(row.revision),pending,row.source_id);
@@ -540,13 +574,23 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   // Keep normal runner writes paced even when the game changes every frame.
   // Reward operations request an immediate complete flush before their RPC.
   const flushProgress = useCallback(async function flush(rewardFlush = false): Promise<boolean> {
-    if (rewardWriteLockRef.current && !rewardFlush) return false;
+    const owner = accountRef.current;
+    if (!owner || (rewardWriteLockRef.current && !rewardFlush)) return false;
     if (conflictRef.current) return false;
     if (deviceIsOffline()) {setSyncState("offline");return false;}
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = null;
-    if (flushInFlightRef.current) {
-      const finished = await flushInFlightRef.current;
+    const running = flushInFlightRef.current.get(owner.userId);
+    if (running) {
+      const finished = await running.operation;
+      if (accountRef.current !== owner || conflictRef.current) return false;
+      if (running.account !== owner) {
+        // We returned to this account while its prior visit was still saving.
+        // Re-read the server before writing instead of trusting an old result.
+        if (flushInFlightRef.current.get(owner.userId) === running) flushInFlightRef.current.delete(owner.userId);
+        reconnectRequiredRef.current = true;
+        return flush(rewardFlush);
+      }
       if (rewardFlush && finished && flushedVersionRef.current < saveVersionRef.current) return flush(true);
       return finished && flushedVersionRef.current >= saveVersionRef.current;
     }
@@ -554,16 +598,20 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     const operation = (async (): Promise<boolean> => {
       if (reconnectRequiredRef.current) {
         try {if (!await reconcileDevice()) return false;}
-        catch {setSyncState(deviceIsOffline()?"offline":"error");scheduleRetry();return false;}
+        catch {
+          if (accountRef.current === owner) {setSyncState(deviceIsOffline()?"offline":"error");scheduleRetry();}
+          return false;
+        }
       }
+      if (accountRef.current !== owner || conflictRef.current) return false;
       let writes = 0;
       while (flushedVersionRef.current < saveVersionRef.current && (rewardFlush || writes < 1)) {
         writes += 1;
-        const currentAccount = accountRef.current;
+        const currentAccount: CloudAccount | null = accountRef.current;
         const latestSave = latestSaveRef.current;
         const version = saveVersionRef.current;
         const expectedRevision = cloudRevisionRef.current;
-        if (!currentAccount || !latestSave) return false;
+        if (currentAccount !== owner || !latestSave) return false;
 
         setSyncState("saving");
         attemptRef.current={save:latestSave,revision:expectedRevision,sourceId:CLOUD_SOURCE_ID};
@@ -574,7 +622,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
             expected_revision: expectedRevision,
             save_source_id: CLOUD_SOURCE_ID,
           });
-          if (accountRef.current?.userId !== currentAccount.userId) return false;
+          if (accountRef.current !== owner) return false;
           if (error || !data) {
             reconnectRequiredRef.current = true;
             setSyncState(deviceIsOffline()?"offline":"error");
@@ -582,6 +630,14 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
             return false;
           }
           const response = data as GameSaveRow;
+          if (response.user_id !== owner.userId) {
+            // A response for another identity cannot acknowledge this account
+            // and must never populate its conflict comparison.
+            reconnectRequiredRef.current = true;
+            setSyncState("error");
+            scheduleRetry();
+            return false;
+          }
           if (!acknowledgedSave(response, expectedRevision, CLOUD_SOURCE_ID, latestSave)) {
             conflictRef.current = true;
             conflictPendingRef.current = {
@@ -612,15 +668,17 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
             });
           }
         } catch {
+          if (accountRef.current !== owner) return false;
           reconnectRequiredRef.current = true;
           setSyncState(deviceIsOffline()?"offline":"error");
           scheduleRetry();
           return false;
         }
       }
+      if (accountRef.current !== owner || conflictRef.current) return false;
       if (flushedVersionRef.current < saveVersionRef.current) {
         if (!rewardWriteLockRef.current && !saveTimerRef.current) {
-          saveTimerRef.current = setTimeout(() => { void flush(); }, SAVE_DELAY_MS);
+          saveTimerRef.current = setTimeout(() => { if (accountRef.current === owner) void flush(); }, SAVE_DELAY_MS);
         }
         return !rewardFlush;
       }
@@ -628,11 +686,13 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       return true;
     })();
 
-    flushInFlightRef.current = operation;
+    const flight = {account:owner,operation};
+    flushInFlightRef.current.set(owner.userId, flight);
     try {
-      return await operation;
+      const finished = await operation;
+      return accountRef.current === owner && finished;
     } finally {
-      if (flushInFlightRef.current === operation) flushInFlightRef.current = null;
+      if (flushInFlightRef.current.get(owner.userId) === flight) flushInFlightRef.current.delete(owner.userId);
     }
   }, [scheduleRetry, reconcileDevice, storePending, checkpointCloudSave]);
 
@@ -795,13 +855,14 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       return { message: "Проверь формат промокода." };
     }
 
-    if (!await flushProgress(true)) {
+    if (!await flushProgress(true) || accountRef.current !== currentAccount) {
       return { message: "Сначала сохрани прогресс в Supabase. Награда не была списана." };
     }
     const beforeRewardVersion = saveVersionRef.current;
     const { data, error } = await getSupabaseClient().rpc("redeem_knopik_go_promo_code", {
       promo_code: normalizedCode,
     });
+    if (accountRef.current !== currentAccount) return { message: "Аккаунт изменился. Открой игру снова." };
     if (error) return { message: error.message || "Не удалось применить промокод." };
 
     const result = data as { amount?: unknown; save?: unknown } | null;
@@ -847,13 +908,14 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     try {
       saveProgress(save);
       const committed = await flushProgress(true);
-      if (!committed || flushedVersionRef.current < saveVersionRef.current) {
+      if (!committed || accountRef.current !== currentAccount || flushedVersionRef.current < saveVersionRef.current) {
         throw new Error("Прогресс ещё не сохранён. Проверь соединение и попробуй снова.");
       }
       const beforeRewardVersion = saveVersionRef.current;
       const { data, error } = await getSupabaseClient().rpc("claim_knopik_go_daily_case");
       if (error) throw new Error(error.message || "Не удалось получить ежедневный кейс.");
       const { parseDailyCase } = await import("./daily-case");
+      if (accountRef.current !== currentAccount) throw new Error("Аккаунт изменился. Открой игру снова.");
       const status = parseDailyCase(data);
       if (status.claimed) {
         const response = data as { save?: unknown };
@@ -880,9 +942,11 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       }
       return status;
     } finally {
-      rewardWriteLockRef.current = false;
-      if (!conflictRef.current && flushedVersionRef.current < saveVersionRef.current) {
-        void flushProgressRef.current();
+      if (accountRef.current === currentAccount) {
+        rewardWriteLockRef.current = false;
+        if (!conflictRef.current && flushedVersionRef.current < saveVersionRef.current) {
+          void flushProgressRef.current();
+        }
       }
     }
   }, [flushProgress, saveProgress, storePending, checkpointCloudSave]);
@@ -933,7 +997,10 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   }
 
   const signOut = useCallback(async () => {
-    if (!await flushProgress(true)) {
+    const owner = accountRef.current;
+    const finished = await flushProgress(true);
+    if (accountRef.current !== owner) return;
+    if (!finished) {
       setSyncState(conflictRef.current ? "conflict" : "error");
       return; // Never sign out while unsynced game progress remains.
     }

@@ -47,9 +47,7 @@ export function DungeonInteractiveProps({level}:{level:AdventureLevel}){
   </>;
 }
 
-export function DungeonEffectsArtwork(){const quality=useGraphicsQuality(),minimal=quality==="low";return <g aria-hidden="true">
-  {Array.from({length:12},(_,i)=><g key={`arc-${i}`} data-dungeon-arc={i} display="none"><path data-arc-outer="" fill="none" stroke="#88c9d1" strokeWidth="7" opacity=".6"/><path data-arc-inner="" fill="none" stroke="#fff1d1" strokeWidth="2"/></g>)}
-  {Array.from({length:36},(_,i)=><g key={i} data-dungeon-effect={i} display="none">
+function EffectArt({minimal}:{minimal:boolean}){return <>
     {!minimal&&<g data-fx-smoke="" display="none"><path d="M-33-29h22v-13h24v11h23v18h12v27H31v17H10v9H-14V28h-24V10h-10v-22h15Z" fill="#283342"/><path d="M-23-21h17v-10h16v8h15V-7h11V11H18v10H-5v-7h-24V-6h6Z" fill="#67707a" opacity=".8"/></g>}
     <g data-fx-fire="" display="none"><path d="M-12-62h25v18h22v-12h11v27h22v19H56v28H36v23H11v15H-13V38h-23V19h-23V-9h15v-22h19v-15h13Z" fill="#e78b69" opacity=".7"/><path d="M-9-44h20v16h18v15h17V9H23v19H6v13H-10V24h-19V7h-16v-19h19v-17h17Z" fill="#efbb69"/><path d="M-7-25H8v12h18V3H11v17H-8V8h-17V-8h18Z" fill="#fff1d1"/></g>
     {!minimal&&<ellipse data-fx-ring="" display="none" rx="68" ry="52" fill="none" stroke="#f4d889" strokeWidth="3"/>}
@@ -58,5 +56,15 @@ export function DungeonEffectsArtwork(){const quality=useGraphicsQuality(),minim
     {!minimal&&<g data-fx-dust="" display="none"><path d="M-24-7h14v-6h15v6h17v8h10v8H16v7H-4v-5h-18V4h-10v-9h8Z" fill="#b6ba9b" opacity=".6"/></g>}
     <g data-fx-heal="" display="none"><path d="M-4-24H4v12h12v8H4V8H-4V-4h-12v-8h12Z" fill="#b5d9b6"/><path d="M-2-21H2v12h11v2H2V5H-2V-7h-11v-2h11Z" fill="#fff1d1"/></g>
     {!minimal&&<g data-fx-shell="" display="none"><path d="M-4-2h8v4h-8Z" fill="#d3b071"/><path d="M-4-2h3v4h-3Z" fill="#fff1d1"/></g>}
+</>;}
+export function DungeonEffectsArtwork({deferSlots=false}:{deferSlots?:boolean}={}){
+ const minimal=useGraphicsQuality()==="low";
+ return <g aria-hidden="true" key={String(minimal)+String(deferSlots)}>
+  {Array.from({length:12},(_,i)=><g key={`arc-${i}`} data-dungeon-arc={i} display="none"><path data-arc-outer="" fill="none" stroke="#88c9d1" strokeWidth="7" opacity=".6"/><path data-arc-inner="" fill="none" stroke="#fff1d1" strokeWidth="2"/></g>)}
+  {/* The prototype is immutable and never painted. Warm two slots for the
+      first impact; copy the original vector art only when more overlap. */}
+  {deferSlots&&<defs><g data-dungeon-effect-prototype=""><EffectArt minimal={minimal}/></g></defs>}
+  {Array.from({length:36},(_,i)=><g key={i} data-dungeon-effect={i} display="none">
+    {(!deferSlots||i<2)&&<EffectArt minimal={minimal}/>}
   </g>)}
 </g>;}

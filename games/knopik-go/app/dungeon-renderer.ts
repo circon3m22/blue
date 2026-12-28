@@ -9,7 +9,16 @@ import { DungeonEnergyRenderer } from "./dungeon-energy-art";
 const set=(n:Element|null,key:string,value:string)=>{if(n&&n.getAttribute(key)!==value)n.setAttribute(key,value);};
 const show=(n:Element|null,value:boolean)=>set(n,"display",value?"inline":"none");
 const all=(n:Element,s:string)=>Array.from(n.querySelectorAll(s));
+const effectParts=['smoke','fire','ring','debris','hit','dust','heal','shell'] as const;
+const effectMask={blast:15,hit:16,spark:16,dash:32,heal:64,shell:128} as const;
+function bindEffectArt(node:Element){return {
+  fire:node.querySelector('[data-fx-fire]'),smoke:node.querySelector('[data-fx-smoke]'),
+  ring:node.querySelector('[data-fx-ring]'),debris:node.querySelector('[data-fx-debris]'),
+  fragments:all(node,'[data-fx-fragment]'),hit:node.querySelector('[data-fx-hit]'),
+  dust:node.querySelector('[data-fx-dust]'),heal:node.querySelector('[data-fx-heal]'),shell:node.querySelector('[data-fx-shell]'),
+};}
 export class DungeonRenderer{
+  private effectSources:(Element|null)[];
   private poolVisibility=new SvgPoolVisibility();
   private roomDetails:{node:Element;room:number}[]=[];
   private detailRoom=-1;
@@ -40,7 +49,13 @@ export class DungeonRenderer{
     this.tasks=all(svg,"[data-dungeon-task]").map(node=>({node,flags:-1,progress:NaN,ready:node.querySelector("[data-task-ready]"),done:node.querySelector("[data-task-done]"),running:node.querySelector("[data-task-running]"),progressNode:node.querySelector("[data-task-progress]"),danger:node.querySelector("[data-charge-danger]")}));
     this.hazards=all(svg,"[data-dungeon-hazard]").map(node=>({node,visible:true,flags:-1,body:node.querySelector("[data-hazard-body]"),warning:node.querySelector("[data-hazard-warning]"),active:node.querySelector("[data-hazard-active]")}));
     this.covers=all(svg,"[data-dungeon-cover]");this.kits=all(svg,"[data-dungeon-medkit]");this.currents=all(svg,"[data-current-bed]");
-    this.fx=all(svg,"[data-dungeon-effect]").map(node=>({node,fire:node.querySelector("[data-fx-fire]"),smoke:node.querySelector("[data-fx-smoke]"),ring:node.querySelector("[data-fx-ring]"),debris:node.querySelector("[data-fx-debris]"),fragments:all(node,"[data-fx-fragment]"),hit:node.querySelector("[data-fx-hit]"),dust:node.querySelector("[data-fx-dust]"),heal:node.querySelector("[data-fx-heal]"),shell:node.querySelector("[data-fx-shell]")}));
+    const prototype=svg.querySelector('[data-dungeon-effect-prototype]');
+    this.effectSources=prototype?effectParts.map(k=>prototype.querySelector(`[data-fx-${k}]`)):[];
+    this.fx=all(svg,'[data-dungeon-effect]').map(node=>{
+      const art=node.firstElementChild?bindEffectArt(node):{fire:null,smoke:null,ring:null,debris:null,fragments:[],hit:null,dust:null,heal:null,shell:null};
+      const mask=prototype?effectParts.reduce((bits,k,j)=>bits|(!this.effectSources[j]||art[k]?1<<j:0),0):255;
+      return {node,art,mask};
+    });
     this.arcs=all(svg,"[data-dungeon-arc]").map(node=>({node,outer:node.querySelector("[data-arc-outer]"),inner:node.querySelector("[data-arc-inner]")}));
     this.warnings=all(svg,"[data-grenade-warning]");this.goals=svg.querySelector("[data-dungeon-goal]");this.exitReady=svg.querySelector("[data-exit-ready]");
     this.pickups=all(svg,"[data-chest-pickup]").map(node=>({node,coins:node.querySelector("[data-loot-coins]"),auraToken:node.querySelector("[data-loot-aura-token]"),items:all(node,"[data-loot-item]"),sparkles:node.querySelector("[data-loot-sparkles]"),aura:node.querySelector("[data-loot-aura]")}));
@@ -135,12 +150,28 @@ export class DungeonRenderer{
     if(finished){const pose=exitPointerPose(camera,engine.player,dungeonExitTarget(engine));set(this.exitPointer,"transform",`translate(${pose.x.toFixed(2)} ${pose.y.toFixed(2)})`);set(this.exitPointerShape,"transform",`rotate(${pose.angle.toFixed(2)})`);set(this.exitLabel,"y",pose.y>camera.y+camera.h-150?"-39":"42");}
     this.ingredients.forEach((n,i)=>show(n,!!engine.ingredientPickups[i]&&!engine.ingredientPickups[i].collected));
     this.pickups.forEach((n,i)=>{const chest=engine.chests[i],d=chest?.drop;const visible=!!d?.active&&(!runtime||this.window.intersectsProjectedEffect(d.x,projectAdventureY(d.y)-d.z,90));this.poolVisibility.set(n.node,visible);if(!visible||!d)return;set(n.node,"transform",`translate(${d.x.toFixed(2)} ${(projectAdventureY(d.y)-d.z).toFixed(2)})`);show(n.coins,chest.loot.kind==="coins");show(n.auraToken,chest.loot.kind==="aura");for(const item of n.items)show(item,chest.loot.kind==="buff"&&item.getAttribute("data-loot-item")===chest.loot.buff);set(n.sparkles,"transform",this.reduced?"":"rotate("+(Math.sin(d.age*4)*15).toFixed(1)+")");set(n.aura,"opacity",this.reduced?".2":String(.13+Math.abs(Math.sin(d.age*4))*.15));});
-    this.fx.forEach((n,i)=>{
+    this.fx.forEach((slot,i)=>{
       const e=engine.effects.pool[i],y=projectAdventureY(e.y);
       // Let the entire plume, smoke and debris cross the screen edge before culling.
       const visible=e.active&&(!runtime||this.window.intersectsProjectedEffect(e.x,y,112+2*e.radius));
-      this.poolVisibility.set(n.node,visible);if(!visible)return;
-      const age=e.age,r=e.radius/68;set(n.node,"transform",`translate(${e.x} ${y})`);
+      this.poolVisibility.set(slot.node,visible);if(!visible)return;
+      const mask=effectMask[e.kind];
+      if((slot.mask&mask)!==mask){
+        // Materialize only visible kinds (a shell needs no blast/debris).
+        // Keep the original SVG stacking order even when a slot changes kind.
+        let anchor:Element|null=null;
+        for(let j=effectParts.length-1;j>=0;j--){
+          const key=effectParts[j],bit=1<<j,source=this.effectSources[j];
+          if(!(slot.mask&bit)&&(mask&bit)&&source){
+            const copy=source.cloneNode(true) as Element;
+            slot.node.insertBefore(copy,anchor);slot.art[key]=copy;
+            if(key==='debris')slot.art.fragments=all(copy,'[data-fx-fragment]');
+          }
+          if(slot.art[key])anchor=slot.art[key];
+        }
+        slot.mask|=mask;
+      }
+      const n=slot.art,age=e.age,r=e.radius/68;set(slot.node,"transform",`translate(${e.x} ${y})`);
       if(minimal){
         show(n.fire,e.kind==="blast");show(n.hit,e.kind==="hit"||e.kind==="spark");show(n.heal,e.kind==="heal");
         for(const optional of [n.smoke,n.ring,n.debris,n.dust,n.shell])show(optional,false);

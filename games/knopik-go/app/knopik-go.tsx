@@ -70,6 +70,7 @@ import { ADMIN_COMMANDS, AdminCheatConsole } from "./admin-cheats";
 import { COLLECTION_CHEATS, BUFF_SAVE_FIELDS, grantCollectionCheat } from "./collection-cheats";
 import { ShopLock } from "./shop-lock";
 import { OfflineDownloadStatus } from "./offline-support";
+import {runnerReturnDestination} from "./runner-return";
 import { ActiveBalance } from "./active-balance";
 import { burnActiveBalance } from "./adventure-economy";
 import { defaultNeighborhoodProgress, type NeighborhoodProgress } from "./neighborhood-progress";
@@ -335,7 +336,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     const [worldResetEpoch,setWorldResetEpoch]=useState(0);
     const [adventureOpen, setAdventureOpen] = useState(false);
     const [coopOpen,setCoopOpen]=useState(false);
-    const menuRunOrigin=useRef(false);
+    const [menuRunOrigin,setMenuRunOrigin]=useState(false);
     const [launchStarted,setLaunchStarted]=useState(false);
     const [bootMode, setBootMode] = useState<"play" | "run" | "coop" | null>(() => {
       if (typeof window !== "undefined" && new URLSearchParams(location.search).has("coop")) return "coop";
@@ -2757,17 +2758,18 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
             if (isRun) {
               const menuOrigin = window.history.state?.knopikMenuRun === true;
               enterMode("run",()=>{
-                if (menuOrigin) { menuRunOrigin.current = true; setLaunchStarted(true); }
+                setMenuRunOrigin(menuOrigin);
+                if (menuOrigin) setLaunchStarted(true);
                 setRunnerOpen(true);
               });
               return;
             }
-            if (menuRunOrigin.current) { menuRunOrigin.current = false; setLaunchStarted(false); }
+            if (menuRunOrigin) { setMenuRunOrigin(false); setLaunchStarted(false); }
             setRunnerOpen(false);
         };
         window.addEventListener("popstate", pop);
         return () => window.removeEventListener("popstate", pop);
-    }, [enterMode, cancelModeEntry]);
+    }, [enterMode, cancelModeEntry, menuRunOrigin]);
     const barDrinks=useMemo<ArcadeDrink[]>(()=>ARCADE_DRINKS,[ ]);
     const inGameSettings=launchStarted&&(adventureOpen||neighborhoodOpen||runnerOpen);
     const navigateSettings=(index:number)=>{
@@ -2911,7 +2913,7 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     });};
     const openRun=()=>{getSound().unlock();enterMode("run",()=>{
       if(location.pathname!==homePath+"run/"){
-        menuRunOrigin.current=true; window.history.pushState({knopikMenuRun:true},"",homePath+"run/");
+        setMenuRunOrigin(true); window.history.pushState({knopikMenuRun:true},"",homePath+"run/");
       }
       setRunnerOpen(true);setLaunchStarted(true);
     });};
@@ -2922,20 +2924,21 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
       pending={titleNotice?.phase==='pending' ? titleNotice.key : bootMode ?? undefined}
       error={titleNotice?.phase==='error' ? {retry:titleNotice.retry,dismiss:cancelModeEntry} : undefined}/>
       {settingsDialog}{modeNotice?.host&&<ModeEntryNotice notice={modeNotice} dismiss={cancelModeEntry}/>}</>;
+    const runnerReturn=runnerReturnDestination(menuRunOrigin,neighborhoodOpen);
     const leaveRunner = () => {
       const leave=()=>{
         setRunnerOpen(false);
-        if (menuRunOrigin.current) {
-          menuRunOrigin.current=false;
+        if (runnerReturn.route==="menu") {
+          setMenuRunOrigin(false);
           setLaunchStarted(false);
           if (window.history.state?.knopikMenuRun === true) { window.history.back(); return; }
-        } else if (!neighborhoodOpen) setAdventureOpen(true);
+        } else if (runnerReturn.route==="story") setAdventureOpen(true);
         window.history.replaceState(null,"",homePath);
       };
-      if(!menuRunOrigin.current&&!neighborhoodOpen)enterMode("play",leave);else leave();
+      if(runnerReturn.route==="story")enterMode("play",leave);else leave();
     };
     if (runnerOpen) return <GameSettingsAccess.Provider value={settingsAccess}><main className="runner-isolated-page">
-      <ModeBoundary onExit={leaveRunner}><RunnerGame fromStreet={neighborhoodOpen} balance={coins.walletCoins} best={runnerStats.runnerBest} boostUntil={boostUntil}
+      <ModeBoundary onExit={leaveRunner}><RunnerGame returnLabel={runnerReturn.label} fromStreet={neighborhoodOpen} balance={coins.walletCoins} best={runnerStats.runnerBest} boostUntil={boostUntil}
         options={{skin:activeSkin,accessory:equippedCosmetic,night:(activeTheme==="night"||activeTheme==="observatory"), collar:equippedCosmetic==="charm", collarLevel:cosmeticLevels.charm, immortal:account.isAdmin&&settings.suliman, magnet:account.isAdmin&&runnerCheats.magnet, turbo:account.isAdmin&&runnerCheats.turbo, homeShield:vitaPowerShield}}
         graphics={graphicsModes(settings.graphicsQuality).runner} fpsLimit={settings.fpsLimit} vibration={settings.vibration} getSound={getSound} onCollect={collectRunnerCoins} onFinish={finishRunner} onHomeShieldUsed={consumeActiveShield}
         onClose={leaveRunner}/></ModeBoundary>

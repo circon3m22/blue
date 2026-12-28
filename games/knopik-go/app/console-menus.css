@@ -3,7 +3,11 @@
  & .settings-page-layout:not(:has(>.bottom-bar)){grid-template-rows:minmax(0,1fr)}
  & .settings-page-layout>.go-settings-sheet{
    display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:100%;gap:16px;
-   overflow:hidden;scrollbar-gutter:auto;max-width:1280px;padding-bottom:8px;
+   overflow:hidden;scrollbar-gutter:auto;max-width:1280px;margin-inline:auto;padding-bottom:8px;
+ }
+ /* This full-screen program uses the sheet width, not the narrow three-button dock. */
+ & .settings-page-layout>.go-settings-sheet>:is(.go-panel-heading,.settings-desk){
+   max-width:none;
  }
  & .go-settings-sheet .go-panel-heading{
    margin:0;padding:6px 8px 6px 17px;background:#27314d;color:#fff0cf;border:2px solid #211d32;

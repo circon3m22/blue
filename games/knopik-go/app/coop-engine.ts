@@ -32,6 +32,10 @@ export class CoopEngine extends AdventureEngine {
   actors:[CoopActor,CoopActor];
   private controls:[CoopControls|null,CoopControls|null]=[null,null];
   private actionSlot:CoopSlot=0;
+  // Transport and fixed physics run independently. Keep the last observed press
+  // per participant so a completed tap can be sampled without inventing a hold.
+  private attackPress:[number,number]=[0,0];
+  syncAttackPress(slot:CoopSlot,controls:CoopControls){this.attackPress[slot]=controls.attackPress??0;}
   private sequence=0;
   guestOwnsMovement=false;
   private predictedDodge=0;
@@ -95,7 +99,7 @@ export class CoopEngine extends AdventureEngine {
 
   protected override hurt(){
     if(this.phase!=="playing"||this.player.hp<=0||this.invincible>0)return;
-    this.player.hp=Math.max(0,this.player.hp-1);this.invincible=1.1;this.playSound("hit");
+    this.player.hp=Math.max(0,this.player.hp-1);this.invincible=this.equipment.accessory==="hunter-armor"?1.76:1.1;this.playSound("hit");
     this.effects.burst("hit",this.player.x,this.player.y,30);
     if(this.player.hp===0){this.setInput(0,0,false);this.moving=false;this.dodgeTime=0;this.punchTime=0;this.energyWave.active=false;}
   }
@@ -112,6 +116,9 @@ export class CoopEngine extends AdventureEngine {
     return true;
   }
   private playerStep(dt:number){
+    const slot=this.actionSlot,press=this.controls[slot]?.attackPress??0;
+    const tapped=press>this.attackPress[slot];
+    if(tapped)this.attackPress[slot]=press;
     this.energyCooldown=Math.max(0,this.energyCooldown-dt);this.stepEnergyWave(dt);
     if(this.player.hp<=0){this.moving=false;return;}
     const before={...this.player};
@@ -123,7 +130,7 @@ export class CoopEngine extends AdventureEngine {
       if(Math.hypot(this.input.x,this.input.y)>.1)this.player.angle=Math.atan2(this.input.y,this.input.x);
       if(this.manualAim)this.player.angle=Math.atan2(this.manualAim.y-this.player.y,this.manualAim.x-this.player.x);
       if(!remoteMovement)this.walk(this.input.x,this.input.y,dt);
-      if(this.input.attack)this.punch();
+      if(this.input.attack||tapped)this.punch();
     }
     const moved=distance(before,this.player);this.moving=remoteMovement?this.actors[1].moving:moved>.05;this.walkDistance+=moved;
     const room=this.levelData.rooms.findIndex(r=>this.player.x>=r.x&&this.player.x<=r.x+r.w&&this.player.y>=r.y&&this.player.y<=r.y+r.h);

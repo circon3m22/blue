@@ -49,11 +49,12 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
  const [paused,setPaused]=useState(false),[map,setMap]=useState(false),[leaving,setLeaving]=useState(false);
  const localPaused=useRef(false),mapRef=useRef(false),leavingRef=useRef(false),latestSnapshot=useRef(-Infinity);
  const fpsRef=useRef(fpsLimit);useEffect(()=>{fpsRef.current=fpsLimit;},[fpsLimit]);
- const inputApi=useMemo(()=>({set:(patch:Partial<ReturnType<typeof idleCoopControls>>)=>{if(patch.interact===true&&!controls.current.interact)controls.current.action++;Object.assign(controls.current,patch);},dodge:()=>{controls.current.dodge++;},energy:()=>{controls.current.energy++;}}),[]);
+ const inputApi=useMemo(()=>({set:(patch:Partial<ReturnType<typeof idleCoopControls>>)=>{if(patch.attack===true&&!controls.current.attack)controls.current.attackPress=(controls.current.attackPress??0)+1;if(patch.interact===true&&!controls.current.interact)controls.current.action++;Object.assign(controls.current,patch);},dodge:()=>{controls.current.dodge++;},energy:()=>{controls.current.energy++;}}),[]);
  const [hud,setHud]=useState<Hud>({hp:3,otherHp:3,room:0,otherRoom:0,cleared:0,phase:"paused",dodgeReady:true,revive:0,down:false,waiting:true,weapon:engine.weapon,objective:engine.coopObjective,interaction:"Действие / помощь · E",energyReady:true,cape:false,notice:""});
  const pause=()=>{if(engine.phase==="won"||engine.phase==="dead")return;controls.current.paused=true;localPaused.current=true;setPaused(true);};
  const resume=()=>{controls.current.paused=false;localPaused.current=false;setPaused(false);setMap(false);mapRef.current=false;};
  useEffect(()=>{
+  engine.syncAttackPress(slot,controls.current);
   controls.current.weapon=engine.actors[slot].weapon;controls.current.energy=engine.actors[slot].energySerial;controls.current.action=engine.actors[slot].actionSerial;
   let sequence=0,stateAt=0,inputAt=0,hudAt=0,saveAt=0,previous=0,frame=0,lastSeq=0;
   let current:CoopSnapshot|null=null;
@@ -65,7 +66,7 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
   const damageHealth=new DamageHealthTracker();if(slot===0)damageHealth.sample(engine.actors[slot].player.hp);
  const receive=session.onPacket(packet=>{
    if(packet.round!==round)return;
-   if(slot===0&&packet.type==="input"&&typeof packet.clientId==="string"){const freshClient=peerEpoch!==packet.clientId;if(freshClient){peerEpoch=packet.clientId;remote.current=new CoopInputInbox();hostMotion=new CoopHostMotion();engine.guestOwnsMovement=false;}if(remote.current.accept(packet.seq,packet.controls,performance.now())){if(freshClient){remote.current.lastDodge=remote.current.controls.dodge;engine.actors[1].energySerial=remote.current.controls.energy;engine.actors[1].actionSerial=remote.current.controls.action;}if(!localPaused.current&&!remote.current.controls.paused&&engine.actors[1].player.hp>0&&!["dead","won"].includes(engine.phase))hostMotion.accept(engine,packet.motion,performance.now());}}
+   if(slot===0&&packet.type==="input"&&typeof packet.clientId==="string"){const freshClient=peerEpoch!==packet.clientId;if(freshClient){peerEpoch=packet.clientId;remote.current=new CoopInputInbox();hostMotion=new CoopHostMotion();engine.guestOwnsMovement=false;}if(remote.current.accept(packet.seq,packet.controls,performance.now())){if(freshClient){engine.syncAttackPress(1,remote.current.controls);remote.current.lastDodge=remote.current.controls.dodge;engine.actors[1].energySerial=remote.current.controls.energy;engine.actors[1].actionSerial=remote.current.controls.action;}if(!localPaused.current&&!remote.current.controls.paused&&engine.actors[1].player.hp>0&&!["dead","won"].includes(engine.phase))hostMotion.accept(engine,packet.motion,performance.now());}}
    if(slot===1&&packet.type==="state"){
     const state=unpackCoopSnapshot(packet.world,engine);if(!state||state.seq<=lastSeq)return;
     if(damageHealth.sample(state.actors[slot].player.hp))pulseDamage();
@@ -111,7 +112,7 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
     // Guest input has its own deadline, independent of the socket heartbeat.
     const peer=remote.current;
     waiting=waiting||!peer.fresh(now);
-    if(waiting||c.paused||peer.controls.paused){engine.pause();engine.clearControls();}
+    if(waiting||c.paused||peer.controls.paused){engine.syncAttackPress(0,c);engine.syncAttackPress(1,peer.controls);engine.pause();engine.clearControls();}
     else if(!["dead","won"].includes(engine.phase)){
       engine.resume();engine.setControls(0,c,c.dodge>hostDodge);hostDodge=c.dodge;
       engine.setControls(1,peer.controls,peer.takeDodge());engine.advance(dt);
