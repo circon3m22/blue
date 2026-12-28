@@ -212,6 +212,10 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 .live-history time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 
 .bdg{position:absolute;z-index:2;top:7%;left:5%;max-width:90%;line-height:1.2;padding:4px 8px;border-radius:20px;font-size:12px;font-weight:500;color:#fff}
+.tile[data-preorder] .bdg{top:auto;bottom:5%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#251434;color:#ffdd62;box-shadow:0 0 0 1px #ffdc674d}
+.detail[data-preorder] .meta{flex-wrap:wrap}
+.detail[data-preorder] .install-status[data-visible]{color:#fff3d4}
+.detail[data-preorder] #play{padding-inline:18px;max-width:100%}
 .bdg:empty{display:none}
 .bdg{overflow-wrap:anywhere}
 @media(max-width:980px){
@@ -521,7 +525,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <p id="dDesc" style="--k:2"></p>
       <div class="meta" id="game-meta" style="--k:3">
         <div><small id="mV-label">Версия</small><b id="mV"></b></div>
-        <div><small>Наиграно</small><b id="mTime">0 мин</b></div>
+        <div><small id="mTime-label">Наиграно</small><b id="mTime">0 мин</b></div>
         <div class="meta-size"><small>Размер</small><b id="mSize">—</b></div>
       </div>
       <div id="game-controls" style="--k:4">
@@ -726,6 +730,7 @@ const G=[
  {id:'irbis-game',n:'Irbis Game',m:'IG',art:'irbis-game.webp',wallpaper:'irbis-game-wallpaper.webp',fullArt:true,c:'#efb51f',g:'Аркада на точность',d:'Доведи палец или курсор до финиша, не касаясь стен и ловушек.'},
  {id:'ottisk',n:'Оттиск',m:'OT',art:'ottisk.webp',wallpaper:'ottisk-wallpaper.webp',fullArt:true,c:'#60636b',g:'Головоломка',d:'Меняй размер капли и управляй механизмами печатного станка, чтобы выбраться наружу.'},
  {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.webp',wallpaper:'blue-game-wallpaper.webp',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',d:'Пройди десять арен. Используй укрытия, оружие и взрывные бочки.'},
+ {id:'knopik-go2',n:'KNOPIK GO2',m:'GO2',art:'knopik-go2.webp',wallpaper:'knopik-go2-wallpaper.webp',fullArt:true,c:'#e95789',g:'Приключение',d:'Исследуй остров, пройди под Аркой ветров и найди светящийся грот на западном мысе.',preorder:{version:'1.0',size:'≈ 32 МБ',preload:'30.12.26'}},
  {id:'blue-one',app:true,n:'BLUE ONE',m:'ONE',art:'blue-one.webp',wallpaper:'blue-one-wallpaper.webp',fullArt:true,c:'#638bb5',g:'Программа',d:'Твои достижения во всех играх BLUE.'}
 ];
 const builds=window.BLUE_GAME_BUILDS??{};
@@ -761,7 +766,7 @@ function retryMissingCoverArt(){
 }
 stage.innerHTML=G.map((g,k)=>{
   const image=g.art?`<img class="cover-art" alt="" decoding="async">`:'';
-  return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}">
+  return `<button class="tile" type="button" data-k="${k}"${g.preorder?' data-preorder':''} style="--c:${g.c};--i:${k}" aria-label="${g.n}">
     <span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
 }).join('');
 dots.innerHTML=G.map(g=>`<button aria-label="${g.n}"></button>`).join('');
@@ -827,14 +832,15 @@ function playedLabel(ms){
   return hours?hours.toLocaleString('ru-RU')+' ч '+(mins%60)+' мин':mins+' мин';
 }
 function renderPlaytime(){
-  const game=G[i],version=builds[game.id]?.version;
+  const game=G[i],version=game.preorder?.version??builds[game.id]?.version;
   const ms=user?playedMs(game.id):0;
-  q('#mTime').textContent=user?playedLabel(ms):'—';
+  q('#mTime-label').textContent=game.preorder?'Предзагрузка':'Наиграно';
+  q('#mTime').textContent=game.preorder?.preload??(user?playedLabel(ms):'—');
   q('#library-stats').textContent=game.app?'':[version?'v'+version:null,ms>0?'Наиграно: '+playedLabel(ms):null].filter(Boolean).join(' · ');
   renderProfileLibrary();
 }
 function profileOpenGame(index){
-  if(!user||!G[index]||!builds[G[index].id])return;
+  if(!user||!G[index]||(!G[index].preorder&&!builds[G[index].id]))return;
   closeDrawer();
   go(index);
   openDetail({transferFocus:true});
@@ -864,8 +870,8 @@ function renderProfileLibrary(){
     const entry=profileEntry(g,index), ms=playedMs(g.id),exists=Boolean(builds[g.id]);
     total+=ms;available+=exists?1:0;count+=exists&&installed.has(g.id)?1:0;
     const pending=updates.has(g.id);
-    entry.button.disabled=!exists;
-    entry.status.textContent=!exists?'Недоступно':!hasAccess(g.id)?'Закрытый доступ':
+    entry.button.disabled=!exists&&!g.preorder;
+    entry.status.textContent=g.preorder?preorderLabel(g):!exists?'Недоступно':!hasAccess(g.id)?'Закрытый доступ':
       pending?'Есть обновление':installed.has(g.id)?'Установлено':damagedPacks.has(g.id)?'Нужно восстановить':partialPacks.has(g.id)?'Не загружено до конца':profileChecked.has(g.id)?'Не установлено':'—';
     entry.status.toggleAttribute('data-update',pending&&hasAccess(g.id));
     entry.time.textContent=ms>0?playedLabel(ms):'';
@@ -916,8 +922,29 @@ function syncFocus(){
   detail.inert=drawerOpen||!detailOpen;
   q('#drawer').inert=!drawerOpen;
 }
+function preorderKey(game){return 'blue:preorder:'+user.id+':'+game.id}
+function hasPreorder(game){
+  try{return Boolean(user&&localStorage.getItem(preorderKey(game))==='1')}catch{return false}
+}
+function preorderLabel(game){return hasPreorder(game)?'Заказано':'Предзаказ'}
+function togglePreorder(game){
+  if(!authReady)return;
+  if(!user){openDrawer('acc');return}
+  try{
+    const key=preorderKey(game);
+    if(localStorage.getItem(key)==='1')localStorage.removeItem(key);
+    else localStorage.setItem(key,'1');
+  }catch{
+    q('#install-feedback').textContent='Не удалось сохранить изменение. Проверьте доступ к хранилищу браузера.';
+    return;
+  }
+  refreshLibrary();
+}
+addEventListener('storage',event=>{
+  if(user&&(event.key===null||G.some(g=>g.preorder&&event.key===preorderKey(g))))refreshLibrary();
+});
 function resetPlay(){
-  if(G[i].app){
+  if(G[i].app||G[i].preorder){
     play.hidden=false;
     play.disabled=!authReady;
     play.title='';
@@ -926,6 +953,18 @@ function resetPlay(){
     for(const id of ['#update-game','#remove-game','#install-progress','#update-progress'])q(id).hidden=true;
     q('#install-feedback').textContent='';
     q('#install-feedback').removeAttribute('data-visible');
+    if(G[i].preorder){
+      const ordered=hasPreorder(G[i]);
+      play.removeAttribute('data-ready');
+      q('#mSize').textContent=G[i].preorder.size;
+      q('#mV-label').textContent='Версия';
+      q('.d-cover').style.setProperty('--loaded','0%');
+      const feedback=q('#install-feedback');
+      feedback.setAttribute('data-visible','');
+      feedback.textContent=ordered?'Предзаказ оформлен на этом устройстве. Игра пока недоступна.':'Игра пока недоступна. Предзаказ можно отменить.';
+      lbl.textContent=!authReady?'Проверяем профиль…':!user?'Войти для предзаказа':ordered?'Отменить предзаказ':'Оформить предзаказ';
+      return;
+    }
     lbl.textContent=!authReady?'Проверяем профиль…':user?'Открыть':'Войти';
     return;
   }
@@ -976,7 +1015,7 @@ function hasAccess(id){return !builds[id]?.allowedUsers||builds[id].allowedUsers
 function badges(){
   tiles.forEach((tile,k)=>{
     const {id,app}=G[k];
-    tile.querySelector('.bdg').textContent=app?'':!builds[id]?'Недоступно':
+    tile.querySelector('.bdg').textContent=app?'':G[k].preorder?preorderLabel(G[k]):!builds[id]?'Недоступно':
       installing.has(id)?(updates.has(id)?'Обновление':'Скачивание'):updates.has(id)?'Есть обновление':installed.has(id)?'✓':damagedPacks.has(id)?'Нужно восстановить':partialPacks.has(id)?'Загрузка прервана':'';
   });
 }
@@ -992,7 +1031,7 @@ function setArtwork(image,g){
   }
 }
 function renderCont(){
-  const g=user&&G.find(game=>game.id===last&&installed.has(game.id)&&hasAccess(game.id));
+  const g=user&&G.find(game=>!game.preorder&&game.id===last&&installed.has(game.id)&&hasAccess(game.id));
   q('#cont').hidden=!g||auraUpgradeRequired.has(g.id);
   if(!g)return;
   q('#cont').disabled=installing.has(g.id)||launching.has(g.id);
@@ -1039,7 +1078,8 @@ function openDetail({transferFocus=false}={}){
   q('#game-controls').hidden=Boolean(g.app);
   q('#one-panel').hidden=!g.app;
   if(g.app)mountOne();else unmountOne();
-  const version=builds[g.id]?.version;
+  detail.toggleAttribute('data-preorder',Boolean(g.preorder));
+  const version=g.preorder?.version??builds[g.id]?.version;
   q('#game-meta').hidden=Boolean(g.app);q('#mV').textContent=version??'—';
   q('#mV').title=builds[g.id]?.release?'Сборка '+builds[g.id].release:'';
   renderPlaytime();
@@ -1173,7 +1213,7 @@ function revealContinueError(id,fromContinue){
   layout();show();openDetail();
 }
 async function launch(id,action,fromContinue=false,effectTarget=null){
-  if(!builds[id]||installing.has(id)||launching.has(id)||!authReady)return;
+  if(!builds[id]||G.some(g=>g.id===id&&g.preorder)||installing.has(id)||launching.has(id)||!authReady)return;
   if(!user){openDrawer('acc');return}
   if(!hasAccess(id))return;
   const owner=user.id;
@@ -1229,7 +1269,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
     if(stillWanted()&&user?.id===owner){installErrors.set(id,{action,message:error.message});revealContinueError(id,fromContinue)}
   }finally{launching.delete(id);refreshLibrary()}
 }
-play.onclick=()=>{const {id}=G[i];return launch(id,installed.has(id)?'play':'install',false,play)};
+play.onclick=()=>{if(G[i].preorder)return togglePreorder(G[i]);const {id}=G[i];return launch(id,installed.has(id)?'play':'install',false,play)};
 q('#update-game').onclick=()=>launch(G[i].id,'update');
 q('#back').onclick=closeDetail;
 
@@ -1916,7 +1956,7 @@ if((returnedGame==='blue-game'||returnedGame==='ottisk')&&[...requestedParams.ke
 }
 if(requestedGame>=0){
   i=requestedGame;
-  if(!G[i].app&&requestedParams.get('repair')==='1'){
+  if(!G[i].app&&!G[i].preorder&&requestedParams.get('repair')==='1'){
     const id=G[i].id;
     damagedPacks.add(id);
     installErrors.set(id,{action:'repair',message:'Не все файлы игры на месте. Восстановите игру, чтобы продолжить.'});
