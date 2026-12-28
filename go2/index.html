@@ -521,7 +521,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=4"><script src="./canopy.js?v=1"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=3"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys5"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys6"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=4"><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=3"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys5"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys6"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -6602,8 +6602,8 @@ function kl(x,z){
     const rnd=tm(7161),rows=[],trees=[],pools=[],matrix=new Ve(),frustum=new En(),vp=new $t(),sphere=new rn();
     const kinds=["Кокосовая пальма","Железное дерево","Древовидный папоротник","Валуны","Бромелии","Верстовой столб"];
     function make(kind){
-      if(kind===1)return specimen('ironwood',5.33,0,740,kinds[1])
       return CoveArt(({rod,box,bud,pole,cone,tri})=>{
+        if(kind===1){woodland({tri,rod,bud},8,5.33,1,740);return}
         if(kind<3){
           const h=[5.55,4.24,2.38][kind];
           for(let j=0;j<7;j++){
@@ -6673,7 +6673,7 @@ function kl(x,z){
         let pool=pools[o.k];
         if(!pool){
           const m=make(o.k);
-          pool=new Le(m.geometry,o.k<3?leafMaterial(m):m.material,rows.filter(r=>r.k===o.k).length);pool.count=0;
+          pool=new Le(m.geometry,o.k<3?foliage(m.material,-1,o.k===0?"palm":"leaf"):m.material,rows.filter(r=>r.k===o.k).length);pool.count=0;
           pool.frustumCulled=false;pool.castShadow=pool.receiveShadow=o.k!==4;pool.name=m.name;pools[o.k]=pool;scene.add(pool);
         }
         matrix.position.set(o.x,o.y,o.z);matrix.rotation.y=o.rot;matrix.scale.setScalar(o.s);matrix.updateMatrix();
@@ -7085,8 +7085,8 @@ function kl(x,z){
   // Share the shader across tiers. Complementary screen-door coverage in
   // the overlap keeps depth writes and the order of opaque draws intact.
   const branchSurfaces=new Map(),forestEye={value:new Z()},forestScale={value:1}
-  function foliage(base,tier=-1,cut=false){
-    const id=cut?tier+6:tier
+  function foliage(base,tier=-1,kind='leaf'){
+    const id=kind+tier
     if(branchSurfaces.has(id))return branchSurfaces.get(id)
     const m=base.clone()
     branchSurfaces.set(id,m)
@@ -7130,26 +7130,171 @@ function kl(x,z){
           #endif
         #endif`);
     };
-    return cut?m:TreeSurface.apply(be,m);
+    return kind==="palm"||tier===2?TreeSurface.apply(be,m):Canopy.coat(be,m,kind);
   }
-  const woodlandBase=new ke({side:De,vertexColors:true})
-  function specimen(kind,height,lod,seed,name,snow=false){
-    const geometry=Canopy.geometry(be,kind,height,lod,seed,snow)
-    const mesh=new re(geometry,woodlandBase)
-    mesh.name=name
-    return mesh
-  }
-  function leafMaterial(model,lod=-1){
-    const m=foliage(model.material,lod,model.geometry.userData.canopy)
-    return model.geometry.userData.canopy?Canopy.material(be,m):m
+  function woodland(api,k,h,lod,seed){
+    const {tri,bud,rod}=api,{sin,cos,PI}=Math,tau=PI*2,rnd=tm(seed);
+    const conifer=k===1||k===5||k===6,far=lod===2,near=!lod;
+    const palette=[
+      [0x183f33,0x356335,0x668936,0xb0be48],
+      [0x102f37,0x195343,0x317459,0x72a65b],
+      [0x365225,0x638934,0x96b843,0xdcdc76],
+      [0x733727,0xb25126,0xe68c27,0xffc650],
+      [0x153941,0x256056,0x49805a,0x94ac56],
+      [0x102b3b,0x204755,0x35696a,0x72a588],
+      [0x743c26,0xad5729,0xe88829,0xffc858],
+      [0x54283a,0x932838,0xcf4833,0xff9441],
+      [0x104437,0x227157,0x569934,0xabc743],
+      [0x263e2b,0x50653a,0x899343,0xc0ba51]
+    ][k];
+    const bark=k===2?0xd4c9a3:k===4?0x7d4230:0x50322a;
+    const drift=k===4?1.67:conifer?.28:.72,scale=h/(conifer?10:k===4?7.3:k===8?5.3:8);
+    const axis=t=>[drift*t*t+.132*sin(t*9),h*t,.19*sin(t*7.7)];
+    const width=k===2?.178:k===8?.215:conifer?.236:.312;
+    // Tapered boles and branches use triangular sections on the horizon.
+    function branch(a,b,r,s,n=far?3:near?6:4,ink=bark){
+      const vx=b[0]-a[0],vy=b[1]-a[1],vz=b[2]-a[2];
+      const az=Math.atan2(vx,vz),el=Math.atan2(vy,Math.hypot(vx,vz));
+      const ring=(p,r,i)=>{
+        const u=r*cos(i*tau/n),v=r*sin(i*tau/n);
+        return [p[0]+u*cos(az)-v*sin(el)*sin(az),p[1]+v*cos(el),p[2]-u*sin(az)-v*sin(el)*cos(az)];
+      };
+      for(let i=0;i<n;i++){
+        const p=ring(a,r,i),q=ring(a,r,i+1),t=ring(b,s,i),u=ring(b,s,i+1);
+        tri(ink,p,q,t);tri(ink,t,q,u);
+      }
+    }
+    const parts=far?2:near?7:4;
+    for(let i=0;i<parts;i++){
+      const t=i/parts;
+      branch(axis(i?t:-.116),axis((i+1)/parts),width*(1-.79*t),width*(1-.79*(i+1)/parts));
+    }
+    if(near){
+      for(let i=0;i<7;i++){
+        const a=i*2.39,mid=[.64*sin(a),.12,.64*cos(a)]
+        branch(axis(.094),mid,.136,.083)
+        branch(mid,[1.31*sin(a+.19),-.114,1.31*cos(a+.19)],.084,.018,4)
+        if(i%2===0)branch(mid,[1.04*sin(a-.31),-.081,1.04*cos(a-.31)],.055,.019,3)
+        if(!conifer)tri(0x697e39,mid,[.26*sin(a),.58,.26*cos(a)],[.38*sin(a+.52),.02,.38*cos(a+.52)])
+      }
+      if(!conifer&&k!==2){
+        // Paired leaves on hanging strands. Use a separate deterministic phase
+        // so trunk and crown silhouettes are identical in all detail levels.
+        for(let l=0;l<2;l++){
+          const a=seed*.7+l*3.71
+          let o=axis(.625)
+          for(let i=0;i<10;i++){
+            const t=i*.23
+            const v=[o[0]+sin(a+t)*.127,o[1]-.247,o[2]+cos(a+t)*.119]
+            branch(o,v,.031,.023,3,0x405732)
+            for(let s of [-1,1])tri(s<0?0x729331:0x416822,o,[v[0]+s*.205,v[1]-.065,v[2]+.115],v)
+            o=v
+          }
+        }
+      }
+      if(k===2)for(let i=0;i<19;i++){
+        const t=.045+.028*i;
+        branch(axis(t),axis(t+.005+.008*rnd()),width*(1.12-.79*t),width*(1.09-.79*t),5,0x534443);
+      }
+    }
+    if(conifer){
+      const bands=far?6:near?11:8,arms=far?7:near?15:10;
+      for(let i=0;i<bands;i++){
+        const t=i/bands,base=.19+t*.774,r=h*(k===6?.212:.235)*(1-.91*t);
+        const mid=axis(base),high=axis(base+(far?.21:.137)*(1-.54*t));
+        for(let j=0;j<arms;j++){
+          const a=j*tau/arms+i*2.39,w=(3.31+rnd()*.68)/arms,len=r*(.71+.5*rnd());
+          const pt=(f,b,dy)=>[mid[0]+len*f*sin(a+b),mid[1]+r*dy,mid[2]+len*f*cos(a+b)];
+          const tip=pt(1,0,-.08-.26*rnd()),left=pt(.65,-w,-.18),right=pt(.76,w,-.16);
+          const shade=(j+i)%3===0?2:1,light=i===bands-1?3:shade;
+          tri(palette[shade],high,left,tip);tri(palette[light],high,tip,right);
+          tri(palette[0],left,right,tip);
+          if(!far)tri(palette[0],mid,right,left);
+          if(far)continue;
+          if(near&&j%2===0){
+            branch(mid,tip,.05,.01,3);
+            for(const sign of [-1,1])branch(pt(.6,0,-.077),pt(.89,w*.48*sign,-.22),.022,.003,3);
+          }
+          for(let l=0;l<(near?6:2);l++){
+            const along=.41+.55*rnd(),side=l%2?-1:1;
+            const stem=pt(along-.14,0,.19-.4*along);
+            const end=pt(along+.18,side*w*.8,.06-.44*along);
+            tri(palette[l%3===0?2:1],stem,pt(along,side*w*.71,.17-.41*along),end);
+            tri(palette[1],stem,end,pt(along+.08,0,.09-.42*along));
+            if(near)tri(palette[l%5?2:3],end,pt(along,side*w*.48,.18-.45*along),pt(along+.19,side*w*.53,.04-.39*along));
+          }
+        }
+      }
+      return;
+    }
+    function cluster(p,r,rise,angle,luminous){
+      const n=far?7:near?14:10,cap=[p[0]+.18*r,p[1]+rise,p[2]-.16*r];
+      const origin=[p[0],p[1]-.79*rise,p[2]],edge=[],shoulder=[];
+      for(let i=0;i<n;i++){
+        const a=angle+i*tau/n,rad=r*(.72+.48*rnd());
+        edge.push([p[0]+rad*sin(a),p[1]+(.37*rnd()-.32)*rise,p[2]+rad*.85*cos(a)]);
+        shoulder.push([p[0]+rad*.69*sin(a+.18),p[1]+(.42+.37*rnd())*rise,p[2]+rad*.69*cos(a+.18)]);
+      }
+      for(let i=0;i<n;i++){
+        const next=(i+1)%n,a=edge[i],b=edge[next],v=shoulder[i],u=shoulder[next];
+        tri(palette[i%3===0?1:0],origin,b,a);
+        if(far){
+          tri(palette[i%3===0?luminous:2],a,b,cap);
+          if(i%2===0)tri(palette[2],a,v,[a[0]+.31*r,a[1]+.39*rise,a[2]-.26*r]);
+          continue;
+        }
+        tri(palette[i%3?1:2],a,b,v);tri(palette[2],v,b,u);tri(palette[i%2?luminous:2],v,u,cap);
+        const fan=[v[0]+.27*r*sin(1.7*i),v[1]+rise*.35,v[2]+.32*r*cos(1.7*i)];
+        tri(palette[i%3?2:3],v,fan,u);
+        const end=[a[0]+(a[0]-p[0])*.18,a[1]+rise*(rnd()-.55),a[2]+(a[2]-p[2])*.23];
+        tri(palette[1],a,v,end);tri(palette[2],a,end,b);
+        for(let l=0;l<(near?5:1);l++){
+          const c=l%2?v:end,theta=i*2.41+l*1.67,size=r*(.12+.14*rnd());
+          const x=c[0],y=c[1],z=c[2],dx=sin(theta)*size,dz=cos(theta)*size;
+          const tip=[x+dx*1.73,y+size*(rnd()-.28),z+dz*1.73];
+          tri(palette[l%3?2:luminous],c,[x+dx+.51*dz,y+.43*size,z+dz-.51*dx],tip);
+          if(near)tri(palette[l%2?1:2],c,tip,[x+dx-.44*dz,y+.16*size,z+dz+.44*dx]);
+        }
+      }
+    }
+    const boughs=far?7:near?13:10;
+    for(let i=0;i<boughs;i++){
+      const t=i/boughs,a=2.4*i+seed*.1,b=.41+.52*t,base=axis(b-.21),L=scale*(k===2?1.39:2.06)*(1-.51*t)*(.81+.42*rnd());
+      const center=axis(b),elbow=[base[0]+L*.65*sin(a+.29),center[1]-.82*scale,base[2]+L*.64*cos(a+.29)];
+      const p=[center[0]+L*sin(a),center[1]+.28*scale*sin(3.55*i),center[2]+L*cos(a)];
+      if(far)branch(base,p,.094,.035);
+      else{
+        branch(base,elbow,.123,.079);branch(elbow,p,.081,.027);
+        if(near)for(const side of [-1,1]){
+          const phi=a+1.18*side,sideTip=[p[0]+.71*sin(phi),p[1]+.32*side,p[2]+.71*cos(phi)];
+          branch(elbow,sideTip,.052,.014,4);
+          for(let twig=0;twig<3;twig++){
+            const angle=phi+(twig-1)*.92;
+            const tip=[sideTip[0]+.49*sin(angle),sideTip[1]+.31-.23*twig,sideTip[2]+.49*cos(angle)];
+            branch(sideTip,tip,.019,.005,3);
+            tri(palette[twig+1],tip,[tip[0]-.13*cos(angle),tip[1]+.10,tip[2]+.14*sin(angle)],[tip[0]+.34*sin(angle),tip[1]+.06,tip[2]+.34*cos(angle)]);
+          }
+        }
+      }
+      const radius=scale*(k===2?1.13:k===4?1.75:1.55)*(1-.29*t);
+      cluster(p,radius,scale*(k===4?.71:k===2?1.21:.91),a,i%3?3:2);
+      if(near){
+        const q=[p[0]+.73*radius*sin(a+.44),p[1]+.31,p[2]+.74*radius*cos(a+.44)];
+        cluster(q,radius*.55,scale*.54,a+.78,3);
+        if(k===3||k===0)for(let j=0;j<4;j++)bud(k===3?0xffab2b:0xde5c32,q[0]+.27*sin(j*2.4),q[1]-.42,q[2]+.23*cos(j*2.4),.104,.13,.104);
+      }
+    }
+    cluster(axis(.94),scale*1.41,scale*.81,0,3);
   }
   function mountainModel(k,lod){
     const labels=["Сизая ель","Сосна","Золотая лиственница","Берёза","Клён","Стланик","Сухостой","Иней","Сланец","Гранит","Снежный карниз","Осыпь","Горечавка","Эдельвейс","Вереск"];
     const {sin,cos}=Math;
-    if(k<6||k===7)return specimen(['fir','pine','larch','birch','maple','dwarf','','fir'][k],
-      [9.4,8.5,8,6.6,5.7,2.95,6.7,6.2][k],lod,4297+k*551,labels[k],k===7)
     return CoveArt(({tri,box,bud,pole,rod,cone})=>{
       if(RidgeNature.model(k,lod,{tri}))return;
+      if(k<6||k===7){
+        woodland({tri,bud,rod},[5,4,6,2,7,4,1,5][k],[9.4,8.5,8,6.6,5.7,2.95,6.7,6.2][k],lod,4297+k*551);
+        return;
+      }
       if(k===6){
         const bark=0x68505a;
         rod(bark,[0,-.8,0],[.12,6.5,.1],.17);
@@ -7283,7 +7428,7 @@ function kl(x,z){
         if(list.length>q.max){
           if(q.max){q.mesh.removeFromParent();q.mesh.dispose()}
           q.max=2**Math.ceil(Math.log2(max(16,list.length)));
-          q.mesh=new Le(model.geometry,list[0].k<8?leafMaterial(model,q.lod):model.material,q.max);
+          q.mesh=new Le(model.geometry,list[0].k<8?foliage(model.material,q.lod,[0,1,2,5,7].includes(list[0].k)?"pine":"leaf"):model.material,q.max);
           q.mesh.name=model.name;q.mesh.castShadow=q.mesh.receiveShadow=q.shade;q.mesh.frustumCulled=false;scene.add(q.mesh);
         }
         const m=q.mesh;m.visible=true;m.count=0;
@@ -8575,10 +8720,11 @@ function kl(x,z){
       }
     }
     function flora(k,lod){
-      if(k<5)return specimen(['oak','fir','birch','autumn','pine'][k],heights[k],lod,501*k+79,['Дуб','Пихта','Берёза','Рябина','Прибрежная сосна'][k])
       const rnd=tm(k*501+79);
       return CoveArt(({bud,rod,tri,cone,pole})=>{
-        if(k>=22){
+        if(k<5){
+          woodland({tri,bud,rod},k,heights[k],lod,501*k+79);
+        }else if(k>=22){
           InlandEcology.model(k,tri);
         }else if(k===16){
           for(let j=0;j<20;j++){
@@ -8805,7 +8951,7 @@ function kl(x,z){
           if(pool.cap<list.length){
             if(pool.cap){scene.remove(pool.m);pool.m.dispose()}
             pool.cap=2**Math.ceil(Math.log2(max(32,list.length)));
-            const m=pool.m=new Le(art.geometry,list[0].k<5?leafMaterial(art,pool.lod):art.material,pool.cap);
+            const m=pool.m=new Le(art.geometry,list[0].k<5?foliage(art.material,pool.lod,list[0].k===1?"pine":"leaf"):art.material,pool.cap);
             m.name=art.name;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=pools.indexOf(pool)<10;scene.add(m);
           }
           const m=pool.m;m.count=0;m.visible=true;
@@ -12102,8 +12248,6 @@ landPos=position;coastNormal=normal;`,
       models = new Map(),
       simpler = new Map();
     function botanical(kind, variant, low = false) {
-      if(['oak','orange','cypress'].includes(kind))return Canopy.geometry(be,kind,
-        kind==='oak'?6.15:kind==='orange'?4.51:7.7,Number(low),3019+variant*21)
       const rand = ed(831 + variant * 385 + kind.charCodeAt(1) * 23);
       const { sin, cos, PI } = Math,
         turn = 2 * PI;
@@ -12309,6 +12453,7 @@ landPos=position;coastNormal=normal;`,
       let geo = new se();
       geo.setAttribute("position", new Wt(points, 3));
       geo.setAttribute("color", new Wt(pigment, 3));
+      if(["oak","orange","cypress"].includes(kind))geo.userData.orchard=true;
       geo.computeVertexNormals();
       return geo;
     }
@@ -13133,11 +13278,13 @@ landPos=position;coastNormal=normal;`,
       `);
     };
     s.updateMatrix();
-    const orchardLeaves=Canopy.material(be,green)
+    const leaves=green.clone()
+    leaves.onBeforeCompile=green.onBeforeCompile
+    Canopy.coat(be,leaves,'leaf')
     TreeSurface.apply(be,green);
     const trees=[],felled=new $t().makeScale(0,0,0);
     for (let { kind: q, items: y, detail: I, glow } of o.values()) {
-      let F = new Le(r[q], glass[glow] || (r[q].userData.canopy?orchardLeaves:q >= 4 ? green : D), y.length);
+      let F = new Le(r[q], glass[glow] || (r[q].userData.orchard?leaves:q >= 4 ? green : D), y.length);
       (y.forEach(([R, U], L) => {
         y[L][2]?.bits.push([F,L,R]);
         if(q>=4&&I===0){
@@ -21649,7 +21796,7 @@ void main(){
       let P = gC(st, K),
         tt = "Swamp " + ou[st].spec.id + " LOD" + K;
       if(K<2)P.traverse(mesh=>{
-        if(mesh.isMesh && mesh.material.vertexColors) TreeSurface.apply(be,mesh.material)
+        if(mesh.isMesh && mesh.material.vertexColors) Canopy.coat(be,mesh.material,"leaf")
       });
       if (K === 0) p[st][K] = { model: P };
       else {
