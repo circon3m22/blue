@@ -9,14 +9,14 @@ const KordaTitle=(()=>{
   let page='titleActions',selected=game
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
-  let mode=Number(get('go2-south-graphics')??1),start,returnToGame
+  let mode=KordaPro.read(),start,returnToGame
   let active=!location.hash,loading=false
   const enabled=()=>by('music').getAttribute('aria-pressed')==='true'
   const sync=()=>{
     by('menuSound').setAttribute('aria-pressed',String(enabled()&&!theme.paused))
     by('menuSound').setAttribute('aria-label',theme.paused?'Включить музыку':'Выключить музыку')
     by('titleMusic').textContent=by('music').textContent
-    by('titleGraphics').textContent='Графика · '+['3D','Пиксели','Крупные пиксели','Cinematic'][mode]
+    by('titleGraphics').textContent='Графика · '+KordaPro.labels[mode]
   }
   function play(){
     if(active&&!film&&!document.hidden&&enabled())theme.play().catch(sync)
@@ -39,7 +39,7 @@ const KordaTitle=(()=>{
   }
   by('titleMusic').onclick=()=>{by('music').click();play()}
   by('titleGraphics').onclick=()=>{
-    mode=(mode+1)%4
+    mode=KordaPro.next(mode)
     if(returnToGame)by('southGraphics').click()
     write('go2-south-graphics',mode);sync()
   }

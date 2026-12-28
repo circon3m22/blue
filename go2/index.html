@@ -444,6 +444,7 @@ body.landing #southBeachHud{visibility:hidden}
 <button title="Пиксельный режим">Пиксели</button>
 <button title="Крупные пиксели">Крупные</button>
 <button title="Cinematic · Shift+T время · Shift+Y погода · Shift+H скрыть интерфейс">Cinematic</button>
+<button title="Мягкие тени и отражённый свет">PRO</button>
 </div>
 <div id="stick"><b></b></div><div id="vertical"><button id="up" aria-label="Подняться">▲</button>
 <button id="level" aria-label="Выровнять камеру" title="Выровнять камеру (C)"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 10h8m10 0h8M14 2v3m0 10v3"/><circle cx="14" cy="10" r="3" fill="#ffca66" stroke="none"/></svg></button>
@@ -520,7 +521,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys4"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=fieldRow2"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><script src="./pro-light.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys4"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=fieldRow2"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -579,7 +580,7 @@ body.landing #southBeachHud{visibility:hidden}
   <div id="launching" role="status" hidden>Загружаем остров<span>…</span></div>
  </div>
 </main>
-<script src="./shore.js?v=reel2"></script><script src="./title.js?v=pack1"></script>
+<script src="./shore.js?v=reel2"></script><script src="./title.js?v=pro1"></script>
 <script id="goatBootMonitor">
 (()=>{
  const byId=id=>document.getElementById(id)
@@ -2416,6 +2417,7 @@ gl_Position = projectionMatrix * mvPosition;`,qS=`#ifdef DITHERING
 		bool inFrustum = shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0;
 		bool frustumTest = inFrustum && shadowCoord.z <= 1.0;
 		if ( frustumTest ) {
+        ${KordaPro.penumbra}
 		#if defined( SHADOWMAP_TYPE_PCF )
 			vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
 			float dx0 = - texelSize.x * shadowRadius;
@@ -13418,8 +13420,8 @@ landPos=position;coastNormal=normal;`,
       if(r.right!==extent){
         Object.assign(r,{left:-extent,right:extent,bottom:-extent,top:extent,far:2*extent+91});
         r.updateProjectionMatrix();
-        a=2*extent/o.x;
-      }
+        }
+      a=2*extent/o.x;
       t.copy(e).multiplyScalar(extent+43);
       n.set(e.z,0,-e.x).normalize();s.crossVectors(e,n);
       let l = i.target.position.copy(c);
@@ -17940,7 +17942,7 @@ landPos=position;coastNormal=normal;`,
       let N = H === "mangrove" || H === "marsh" ? "go2-swamp-peaceful:" + H : "go2-south-peaceful";
       y !== N && ((y = N), (q = I()), Ct());
     }
-    let R = ["3D","Пиксели","Крупные пиксели","Cinematic"],
+    let R = KordaPro.labels,
       U =
         "WASD · Shift бег · Пробел прыжок · F зоркий глаз · C камера · O фото · P графика",
       L = "WASD · Shift бег · Пробел прыжок · F зоркий глаз · Q кувырок · ЛКМ удар · E действие · 1–4 оружие · B гранаты · M карта",
@@ -18697,7 +18699,7 @@ landPos=position;coastNormal=normal;`,
       l = new en({
         uniforms: {
           ...alpineAir.uniforms,...daylight.uniforms,...skyCycle.shared,
-          canopyAtlas:{value:islandSurvey.lightMap},cinematic:{value:false},oversample:{value:false},
+          canopyAtlas:{value:islandSurvey.lightMap},proMode:{value:false},cinematic:{value:false},oversample:{value:false},
           islandGrid:{value:new ve(xOrigin-Ue*.5,zOrigin-Ue*.5,1/(Se*Ue),1/(Hs*Ue))},
           ...EagleSight.keepUniforms,eagle:{value:0},lightUV:{value:new Z},inkStrength:{value:.7},
           clipNear: { value: 0.06 },
@@ -18745,6 +18747,7 @@ landPos=position;coastNormal=normal;`,
  ${EagleSight.shader}
  ${EagleSight.keepShader}
  ${globalThis.kordaPrint}
+ ${KordaPro.shader}
  ${daylight.shader}
  ${skyCycle.uniforms}
  ${alpineAir.shader}
@@ -18799,6 +18802,14 @@ landPos=position;coastNormal=normal;`,
 
  if(raw){
    gl_FragColor=vec4(film(bounce(col,z0,ao,false)),1.);
+   #include <colorspace_fragment>
+   gl_FragColor.rgb=keepSurfaceInk(sightInk(gl_FragColor.rgb),worldPos,character);
+   return;
+ }
+ if(proMode){
+   col=radiance(col,z0,ao*.44);
+   if(!ortho)col+=sunVeil(z0);
+   gl_FragColor=vec4(proLight(col,z0,clipFar),1.);
    #include <colorspace_fragment>
    gl_FragColor.rgb=keepSurfaceInk(sightInk(gl_FragColor.rgb),worldPos,character);
    return;
@@ -18969,7 +18980,8 @@ landPos=position;coastNormal=normal;`,
           light.set(.5+.5*light.x,.5+.5*light.y,(.53+.47*sunset)*(1.-skyCycle.rain.w)*skyCycle.solar.x);
         }else light.set(0,0,0);
       }
-      const filmMode=T===3;
+      const pro=T===4,filmMode=T===3||pro;
+      l.uniforms.proMode.value=pro;
       l.uniforms.cinematic.value=filmMode;
       l.uniforms.eagle.value=EagleSight.value;
       l.uniforms.inkStrength.value=filmMode?.15:T===2?.94:.61;
@@ -18986,11 +18998,11 @@ landPos=position;coastNormal=normal;`,
         (l.uniforms.clipFar.value = C.far),
         (l.uniforms.waterline.value = C.occlusionFloor ?? (C.waterline > -10 ? C.waterline : -1e3)),
         l.uniforms.inverseView.value.multiplyMatrices(C.matrixWorld, C.projectionMatrixInverse),
-        C.ultra&&(!T||filmMode)?i.getDrawingBufferSize(e):i.getSize(e));
+        pro||C.ultra&&(!T||filmMode)?i.getDrawingBufferSize(e):i.getSize(e));
       let V = T&&!filmMode ? Math.max(1, Math.round(Math.min(e.y / (T === 1 ? 334 : 192), e.x / (T === 1 ? 206 : 120)))) : 1,
         x = Math.max(1, Math.round(e.x / V)),
         E = Math.max(1, Math.round(e.y / V)),
-        b = T&&!(C.ultra&&filmMode) ? 2 : 1,
+        b = pro ? (KordaPro.desktop && !i.economy && x*E<=1550000 ? 2 : 1) : T&&!(C.ultra&&filmMode) ? 2 : 1,
         B = C.projectionMatrix.elements,
         q = C.isOrthographicCamera ? 12 : 8,
         y = q + 1,
@@ -19005,7 +19017,7 @@ landPos=position;coastNormal=normal;`,
         let j = C.isOrthographicCamera ? 2 : -2;
         ((B[q] += j * R.x), (B[y] += j * R.y));
       }
-      if(x*E*b*b>(i.economy?840000:filmMode?3760000:1700000))b=1;
+      if(!pro&&x*E*b*b>(i.economy?840000:filmMode?3760000:1700000))b=1;
       l.uniforms.oversample.value=b===2;
       let U = x * b,
         L = E * b;
@@ -24904,7 +24916,7 @@ diffuseColor.a*=wetlandAlpha;`,
   function Yv(Renderer, original) {
     // Allocate the WebGL framebuffer at minimum size before building the map.
     const errors = new Set();
-    for(const powerPreference of ['default','high-performance','low-power']){
+    for(const powerPreference of (KordaPro.read()===4?['high-performance','default','low-power']:['default','high-performance','low-power'])){
       const canvas = original.cloneNode(false);
       canvas.width=canvas.height=1;
       const report=e=>{if(e.statusMessage)errors.add(e.statusMessage)};
@@ -25539,7 +25551,7 @@ diffuseColor.a*=wetlandAlpha;`,
     function L(ht, Gt, te, Ce = 0) {
       const viewer=W&&!w.photo?k().p:ht.position;
       forestEye.value.copy(viewer);
-      forestScale.value=ht.ultra?1.65:(W?j:flightMode)===3?1.26:1;
+      forestScale.value=ht.ultra||(W?j:flightMode)===4?1.65:(W?j:flightMode)===3?1.26:1;
       if(!farReady){
         I();
         distancePlants.append(add=>{
@@ -25580,8 +25592,7 @@ diffuseColor.a*=wetlandAlpha;`,
       dt = 0;
     try {
       w.fixedMode(true);
-      let ht = localStorage.getItem("go2-south-graphics");
-      (ht !== null && /^[0123]$/.test(ht) && (j = Number(ht)), (E = j), y.fixedMode(true));
+      j=E=KordaPro.read();y.fixedMode(true);
       x=E;
     } catch {}
     let flightMode=1,flightAim=-1;
@@ -25589,11 +25600,12 @@ diffuseColor.a*=wetlandAlpha;`,
     function setFlightMode(mode,save=true){
       document.body.classList.remove("filmFrame");flightMode=mode;
       flightButtons.forEach((b,k)=>b.setAttribute("aria-pressed",String(mode===k)));
+      if(save)captureQuality(false);
       if(save)try{localStorage.setItem("go2-flight-graphics",String(mode))}catch{}
     }
     try{
       const saved=localStorage.getItem("go2-flight-graphics");
-      if(saved!==null&&/^[0123]$/.test(saved))flightMode=Number(saved);
+      flightMode=saved===null?j:KordaPro.read("go2-flight-graphics");
     }catch{}
     setFlightMode(flightMode,false);
     flightButtons.forEach((button,k)=>button.onclick=()=>setFlightMode(k));
@@ -25723,22 +25735,19 @@ diffuseColor.a*=wetlandAlpha;`,
     const regularShadow=h.shadow.mapSize.x;
     function frameScale(){
       const area=innerWidth*innerHeight;
+      if((W?j:flightMode)===4)return KordaPro.scale(t,topFrame.ultra);
       if(!topFrame.ultra)return uo(devicePixelRatio,Math.min(t.economy?1:1.55,Math.sqrt(2580000/area)));
       return Math.min(Math.max(2,devicePixelRatio),Math.sqrt(photoBudget()/area),
         t.capabilities.maxTextureSize/Math.max(innerWidth,innerHeight));
     }
     function photoBudget(){return t.economy?2800000:matchMedia("(pointer:coarse)").matches?4480000:8388608}
     function captureQuality(on){
-      if(!!topFrame.ultra===on)return;
-      if(on)i.focus({preventScroll:true});
+      if(on&&!topFrame.ultra)i.focus({preventScroll:true});
       topFrame.ultra=on;
       const side=on?Math.min(t.capabilities.maxTextureSize,t.economy?2048:4096):regularShadow;
-      if(h.shadow.mapSize.x!==side){
-        h.shadow.map?.dispose();h.shadow.map=null;h.shadow.mapSize.setScalar(side);
-        h.shadow.needsUpdate=true;
-      }
-      t.setPixelRatio(frameScale());
-      t.setSize(innerWidth,innerHeight,false);
+      KordaPro.shadow(t,h,(W?j:flightMode)===4,side);
+      const ratio=frameScale();
+      if(t.getPixelRatio()!==ratio)t.setPixelRatio(ratio);
     }
     function nt() {
       let { fixed: ht, photo: Gt } = w;
@@ -25761,7 +25770,7 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     function vt() {
       if (W) {
-        document.body.classList.remove("filmFrame");j=E=x=(j+1)%4;
+        document.body.classList.remove("filmFrame");j=E=x=KordaPro.next(j);
         try {
           localStorage.setItem("go2-south-graphics", String(j));
         } catch {}
@@ -26057,7 +26066,7 @@ diffuseColor.a*=wetlandAlpha;`,
       else beachLife.hide();
       if(!landing)trail(T?C.p:v.p,dt,T?C:v);
       let Gt = o(),
-        te = (e ??= DM(t))(c, ht.cinema?3:j, ht);
+        te = (e ??= DM(t))(c, ht.cinema&&j!==4?3:j, ht);
       if (te === "failed") {
         (r(!1), Vi.failAfterFrame(n || "WebGL shader link failed."));
         return;
@@ -26313,7 +26322,7 @@ diffuseColor.a*=wetlandAlpha;`,
         !(Vi.contextLost || ht.target.tagName === "SELECT") &&
         !(ht.target.id === "southZoomRange" && /^(?:Arrow|Home$|End$|Page)/.test(ht.code))
       ) {
-        if(ht.shiftKey&&ht.code==="KeyH"&&!qt.paused&&!ht.ctrlKey&&!ht.metaKey&&(W?j:flightMode)===3){
+        if(ht.shiftKey&&ht.code==="KeyH"&&!qt.paused&&!ht.ctrlKey&&!ht.metaKey&&(W?j:flightMode)>=3){
           if(!ht.repeat)document.body.classList.toggle("filmFrame")
           ht.preventDefault();return
         }
@@ -26323,7 +26332,7 @@ diffuseColor.a*=wetlandAlpha;`,
           return;
         }
         if (ht.code === "KeyP"&&!ht.ctrlKey&&!ht.metaKey&&!ht.altKey) {
-          if(!ht.repeat&&!(W&&w.photo))W?vt():setFlightMode((flightMode+1)%4);
+          if(!ht.repeat&&!(W&&w.photo))W?vt():setFlightMode(KordaPro.next(flightMode));
           return;
         }
         if (!(W && qt.paused)) {
@@ -26833,7 +26842,7 @@ diffuseColor.a*=wetlandAlpha;`,
       Ae();
       let qc = [W,flightMode, ...mt, ot, At, innerWidth, innerHeight, xt.length].join();
       if (
-        flightMode===3 || mt.y<105 || oa(mt.x - 1423.3333333333333, mt.z - 2262.6666666666665) < 265 ||
+        flightMode>=3 || mt.y<105 || oa(mt.x - 1423.3333333333333, mt.z - 2262.6666666666665) < 265 ||
         (mt.z > 2310 && mt.x > 838 && mt.x < 1410 && mt.y < 330) ||
         U(mt) ||
         Vi.needsFrame ||
@@ -26852,6 +26861,7 @@ diffuseColor.a*=wetlandAlpha;`,
       ps();
     }
     // Prepare the shared walking rig and encounter pool before the first frame.
+    captureQuality(false);
     F().prepare();keep.prepare();cedar.prepare();
     Object.assign(islandSurvey,{groves,wet:V,beach:v});
     if (
