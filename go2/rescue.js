@@ -189,21 +189,32 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(chapter()===1&&idle())step(0,'Осмотрись на берегу. Найди три ящика с лекарствами.')
   }
   // -1 is an invitation. Only an explicit interaction advances into a chapter.
-  const titles=['','После шторма','Голос в эфире','Затопленная Заводь','Солнечный телеграф','Последний промер']
+  const titles=['','После шторма','Лесной стан','Затопленная Заводь','Солнечный телеграф','Последний промер']
   const starts=['','beach','port','marsh','sands','boat']
   const chapter=()=>state.done?(state.next||2):1
+  const number=()=>chapter()===1?'Пролог':'0'+(chapter()-1)
   const idle=()=>chapter()<=5&&state.stage===-1
   if(state.stage==null)state.stage=state.done?-1:mask||state.club||state.dead||state.opened||!world?0:-1
   // Legacy saves recorded a linear sequence. Convert only the current
   // chapter to the corresponding set of completed actions.
   const evidence=['journal','core','sounder']
   const mirrors=['dawn','noon','dusk']
-  const bearings=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ']
+  const rays=mirrors.map(()=>{
+    const beam=part(root,0xffd865,0,0,0,.068,.068,1)
+    beam.material=new T.MeshBasicMaterial({color:0xffe890,transparent:true,opacity:.85,depthWrite:false})
+    beam.castShadow=beam.receiveShadow=beam.visible=false
+    return beam
+  })
   const aim=mirrors.map((site,i)=>{
     if(!world)return 0
     const [x,z]=world.sites[site],[u,v]=world.sites[mirrors[i+1]||'sands']
     return (8+Math.round(Math.atan2(u-x,z-v)*4/Math.PI))%8
   })
+  // Old radio saves already defended the camp. Keep the rescue available.
+  if(chapter()===2&&!state.post){
+    if(state.stage>=2)state.stage=2
+    state.post=true
+  }
   if(chapter()===3){
     state.valves??=state.stage>=2?3:state.stage===1?1:0
     state.gates??={[state.stage===1?'east':'west']:state.fallen||0}
@@ -212,6 +223,22 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   const at=name=>vec(...world.sites[name])
   let bird,timer=0,phase='',pool=[]
   const go=(name,text,kind='task')=>({...target(at(name),text,kind),site:name})
+  function optics(n){
+    for(const [i,beam] of rays.entries()){
+      beam.visible=n===4&&state.stage>=i
+      if(!beam.visible)continue
+      const locked=state.stage>i
+      const start=world.devices[mirrors[i]].position
+      const end=i===2?at('sands'):world.devices[mirrors[i+1]].position.clone()
+      if(i===2)end.y+=1.36
+      if(!locked){
+        const angle=(state.turn||0)*Math.PI/4
+        end.set(start.x+6*Math.sin(angle),start.y,start.z-6*Math.cos(angle))
+      }
+      beam.position.lerpVectors(start,end,.5);beam.scale.z=start.distanceTo(end)
+      beam.lookAt(end);beam.material.color.setHex(locked?0xffdc64:0x84faff)
+    }
+  }
   function step(n,text){
     state.stage=n;state.fallen=0;timer=0
     state.turn=chapter()===4&&n>=0&&n<3?(aim[n]+5+n%2)%8:0
@@ -226,34 +253,37 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const n=chapter(),s=state.stage
     if(n>1)world.checkpoint?.()
     if(q.kind==='start'){
-      if(n===2)state.packets=0
+      if(n===2)state.post=true
       if(n===3){state.valves=0;state.gates={}}
       if(n===5)state.finds=0
       step(0,[
         '',"Черемша · Найди на берегу три ящика с лекарствами. Я на пирсе в Ракушках.",
-        "Черемша · В ящике был обрывок шифра. Отнеси его Рыжику в Лесной Стан.",
-        "Фонарщик · Дома заливает! Открой оба затвора в любом порядке. Насос на южном мосту.",
-        "Рыжик · Направь свет от зеркала к зеркалу и обратно к линзе. Компас и направления есть на карте.",
+        "Черемша · Рыжик не вышел на связь. Я видел у стана сахуров. Проверь, что там.",
+        "Фонарщик · Под настилом уже вода. Открой оба вентиля на мостках, потом запусти насос между ними.",
+        "Рыжик · Поверни первое зеркало к следующей вышке. Когда луч попадёт в цель, он станет золотым.",
         "Черемша · «Ласточка» налетела на риф. Сравним журнал, породу и запись глубиномера."
       ][n])
       if(n>1)state.med++
     }else if(n===2){
-      if(s===0)step(1,"Рыжик · В шифре позывной фонарщика. Люди Грома нашли нас! Отбей радиостанцию.")
-      else if(s===2)step(3,"Держись в четырёх метрах от рации. Нужно принять три фрагмента. При отходе теряется только текущий.")
-      else finish("02 · Фонарщик услышал нас. Он ждёт у мостов Тихой Заводи.")
+      if(s===2){
+        state.freed=true
+        step(3,'Рыжик · Спасибо, Кнопик. Слышишь? Это из Заводи. Переключи рацию на второй канал.')
+      }else if(s===3){
+        finish('Фонарщик · Рыжик, ты меня слышишь? Вода у самых дверей. Пришли кого-нибудь на центральный мост!')
+      }
     }else if(n===3){
-      if(s===2)step(3,"Насос гудит. Оставайся рядом, пока вода не сойдёт.")
+      if(s===2)step(3,"Набирается давление. Побудь у насоса пять секунд.")
       else{
         state.valves|=q.site==='west'?1:2
         step(state.valves===3?2:1,state.valves===3?"Оба канала открыты. Запусти насос на южном мосту.":
           state.valves===1?"Поток пошёл. Остался восточный затвор.":"Вода уходит. Остался западный затвор.")
       }
     }else if(n===4){
-      if(s===3)finish("04 · В линзе видна Пасть. Черемша ждёт на пирсе Ракушек.")
+      if(s===3)finish("Черемша · Вижу обломки у рифа! Подходи к катеру в Ракушках.")
       else{
         state.turn=((state.turn||0)+1)%8
         if(state.turn===aim[s])step(s+1,["Свет достиг второго зеркала.","Луч на третьем зеркале. Верни его к линзе.","В линзе проявился силуэт корабля. Забери её."][s])
-        else say("Луч · "+bearings[state.turn]+"   Цель · "+bearings[aim[s]],1.8)
+        else {say("До совмещения ещё "+((aim[s]-state.turn+8)%8)+" пов. вправо",1.8);save()}
       }
     }else if(n===5){
       if(s===0){world.travel(at('landing'));step(1,"Проверь три улики в любом порядке. Я останусь у катера.")}
@@ -266,7 +296,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       }else if(s===4)step(5,"Черемша · Что случилось раньше? Подтверди толчок у глубиномера или ошибку капитана по журналу.")
       else if(q.site==='journal')say("Курс совпадает с картой. Сверь время толчка и удара на глубиномере.",5)
       else if(s===5)step(6,"Толчок поднял риф до удара. Забери запись и возвращайся к катеру.")
-      else{world.travel(at('boat'));finish("05 · Причина крушения установлена. Толчок пришёл с севера. Встретимся у южных ворот замка.")}
+      else{world.travel(at('boat'));finish("Черемша · Значит, риф поднялся раньше удара. Встретимся у южных ворот замка.")}
     }
     if(idle())return
     audio.play(q.kind==='start'?'medicine':'chest',player,.52);save()
@@ -324,10 +354,11 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       state.fallen=state.gates?.[name]||0
     }
     if(peace||!roles.length||state.fallen===(1<<roles.length)-1){if(phase){release();say('Путь свободен!',1)}return null}
-    if(dist(p,center)>30&&phase)release()
+    if(dist(p,center)>34&&phase)release()
     if(key!==phase){
       if(phase)release()
-      if(dist(p,center)>13||!make||!bird)return [go(name,'Дойти до цели','walk')]
+      if(dist(p,center)>(chapter()===2?24:14)||!make||!bird)return [go(name,
+        chapter()===2?'Доберись до Лесного стана':chapter()===3?(name==='west'?'Западный вентиль':'Восточный вентиль'):'Зеркало '+(state.stage+1)+' из 3','walk')]
       phase=key
       roles.forEach((role,i)=>{
         if(state.fallen&1<<i)return
@@ -338,6 +369,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         g.p.copy(center)
         const line=name==='east'||name==='west'
         g.p.x+=line?0:(i%2?-1:1)*(2+i*.52);g.p.z+=line?i-1:1.55*i-1.6
+        if(chapter()===2){
+          const [x,z]=world.patrol[i+(state.stage===1?2:0)]
+          g.p.set(x,0,z)
+        }
         g.p.y=floor(g.p.x,g.p.z)+(g.air?6:0)
         g.root.visible=true;guards.push(g)
       })
@@ -389,7 +424,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       if(g.air)g.pose(clock*16,g.landed)
       else g.pose(clock*9,d>1.3?1:0,swing,false)
     }
-    return [go(name,'Бой · '+live.length,'walk')]
+    const closest=live.reduce((a,b)=>dist(p,a.p)<dist(p,b.p)?a:b)
+    return [{...go(name,(chapter()===2?(state.stage?'Зачисти двор':'Сними дозор'):'Устрани охрану')+' · '+live.length,'walk'),pos:closest.p}]
   }
   function campaign(p,dt,inland){
     const n=chapter(),s=state.stage
@@ -398,8 +434,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       return dist(p,at(dock))<5?[go(dock,dock==='landing'?'В Ракушки':'В Пасть','ferry')]:[]
     }
     if(idle()){
-      const q=go(starts[n],'Начать 0'+n+' · '+titles[n],'start')
-      return n===1||dist(p,q.pos)<8?[q]:[]
+      const q=go(starts[n],['','Осмотреть берег','Поговорить с Черемшой','Ответить фонарщику','Установить линзу','Поговорить с Черемшой'][n],'start')
+      return [q]
     }
     if(!inland)band.visible=false
     if(!inland&&n===5&&s>0)return [go('boat','Вернуться к катеру','walk')]
@@ -407,40 +443,33 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const fight=(name,...roles)=>inland?battle(name,roles,p,dt):[go(name,titles[n],'walk')]
     if(n===5&&s>0&&dist(p,at('landing'))>60)return [go('boat','Вернуться в Пасть','ferry')]
     if(n===2){
-      if(s===0)return [go('camp','Спросить следопыта')]
-      if(s===1){
-        const q=fight('fire','scout','spear','wing')
+      if(s===0){
+        const q=fight('camp','scout','spear')
         if(q)return q
-        step(2,'В журнале частота фонарщика. Включи передатчик.')
+        step(1,'Рыжик · Кнопик! Я за решёткой, у дома лесника. Берегись стрелка!')
+        world.checkpoint?.()
       }
-      if(s===3){
-        const close=dist(p,at('fire'))<4&&inland
-        const base=(state.packets||0)*3
-        timer=close?Math.min(9,Math.max(timer,base)+dt):base
-        if(timer>=base+3){
-          state.packets=base/3+1
-          audio.play('signal',p,.28);save()
-          say(['«Заводь…»','«…вода выше настила…»','«…нужен насос!»'][state.packets-1],2.6)
-        }
-        const q=fight('fire','hammer','wing')
-        if(timer>=9&&!q)step(4,'Связь есть! Забери ответ фонарщика.')
-        else return [go('fire',!close?'Вернись к рации':timer>=9?'Защити рацию':'Радиограмма · '+(state.packets||0)+'/3','walk')]
+      if(state.stage===1){
+        const q=fight('fire','hammer','scout','gun')
+        if(q)return q
+        step(2,'Двор свободен. Открой клетку у дома лесника.')
       }
-      return [go('fire',state.stage===4?'Прочесть ответ':'Включить рацию')]
+      return state.stage===2?[go('cell','Освободить Рыжика')]:[go('fire','Ответить по рации')]
     }
     if(n===3){
       if(s===3){
         const close=dist(p,at('sluice'))<3&&inland
-        timer=Math.max(0,timer+(close?dt:-dt*.5))
+        if(close)timer+=dt
         if(timer>=5){
-          finish("03 · Насос спас Заводь. В решётке застряла линза. Отнеси её в Янтарные пески.")
+          finish("Фонарщик · Смотри, вода уходит. А вот и линза из маяка! Отнеси её к телеграфу в Янтарных песках.")
           return []
         }
-        return [go('sluice','Давление · '+Math.floor(timer*20)+'%','walk')]
+        return [go('sluice',(close?'Давление · ':'Вернись к насосу · ' )+Math.floor(timer*20)+'%','walk')]
       }
       if(s===2)return [go('sluice','Запустить насос')]
-      const west=go('west','Открыть западный'),east=go('east','Открыть восточный')
-      const gate=state.valves===1?east:state.valves===2?west:dist(p,west.pos)<=dist(p,east.pos)?west:east
+      const west=go('west','Открыть западный вентиль'),east=go('east','Открыть восточный вентиль')
+      const gate=state.valves===1?east:state.valves===2?west:
+        phase.endsWith('/east')?east:phase.endsWith('/west')?west:dist(p,west.pos)<=dist(p,east.pos)?west:east
       const q=gate===east?fight('east','gun','spear','wing'):fight('west','spear','scout')
       return q||[gate]
     }
@@ -448,7 +477,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       if(s===3)return [go('sands','Забрать линзу')]
       const name=mirrors[s]
       return fight(name,...[['scout','wing'],['gun','spear'],['hammer','gun','wing']][s])||
-        [go(name,'Луч '+bearings[state.turn||0]+' → '+bearings[aim[s]]+' · повернуть')]
+        [go(name,'Повернуть вправо · ещё '+((aim[s]-(state.turn||0)+8)%8))]
     }
     if(s===0)return [go('boat','Отплыть в Пасть')]
     if(s<4)return evidence.map((name,i)=>state.finds&(1<<i)?null:go(name,
@@ -475,8 +504,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       say(count===3?"Все лекарства целы! Иди на пирс Ракушек.":"Ящики с лекарствами · "+count+"/3",4)
     }
     if(kind==="finish"){
-      state.done=true;state.stage=-1;state.next=2
-      world?.epilogue?.(captain,()=>{captain.visible=false;world.reward?.(2);say("Пистолет и 34 патрона · Встреться с Черемшой у порта.",6)})
+      state.done=true;state.stage=0;state.next=2;state.post=true;state.fallen=0;state.med++
+      world?.epilogue?.(captain,()=>{captain.visible=false;world.reward?.(2);say("Черемша · Сахуры заняли Лесной стан. Рыжик остался там один. Кнопик, выручи его!",6)})
       if(!world?.epilogue)captain.visible=false
     }
     const cue=({club:"clubpick",box:"medicine",chest:"chest",finish:"delivery"})[kind]
@@ -547,18 +576,31 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const living=team.filter(g=>g.hp)
     if(drop){drop.m.position.copy(drop.pos);drop.m.position.y+=.15;drop.m.rotation.set(.12,.42,Math.PI/2)}
     if(world){
+      optics(chapter())
+      if(world.ranger){
+        const freed=chapter()>2||state.freed
+        const destination=at('fire')
+        if(freed){
+          const q=world.ranger.position
+          q.z+=Math.min(1,dt*2.7)*(destination.z+1.93-q.z)
+          if(q.z>destination.z+1.42)q.x+=Math.min(1,dt*1.6)*(destination.x-1.2-q.x)
+          q.y=floor(q.x,q.z)
+        }
+        world.ranger.rotation.y=.17*Math.sin(time*1.27)
+      }
       const hull=world.cutter.position
       hull.y=.16+(world.swell?.(hull.x,hull.z,time)??.096*Math.sin(time*1.41))
       world.cutter.rotation.z=Math.atan(((world.swell?.(hull.x+2,hull.z,time)??0)-(world.swell?.(hull.x-2,hull.z,time)??0))/4)
       world.cutter.rotation.x=.043*Math.sin(clock*1.86)
       for(const [name,m] of Object.entries(world.devices)){
-        const index=['dawn','noon','dusk'].indexOf(name),n=chapter()
+        const index=mirrors.indexOf(name),n=chapter()
         if(index>=0){
           const bearing=n>4||n===4&&state.stage>index?aim[index]:n===4&&state.stage===index?state.turn||0:0
           m.rotation.y=Math.PI-bearing*Math.PI/4
         }
         else{
           const open=n>3||n===3&&(name==='sluice'?state.stage===3:state.valves&(name==='west'?1:2))
+          if(world.lamps?.[name])world.lamps[name].visible=!!open
           if(name==='sluice'&&n===3&&open)m.rotation.z=timer*3
           else m.rotation.z+=(Number(!!open)*4.7-m.rotation.z)*Math.min(1,dt*4)
         }
@@ -595,12 +637,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     action.hidden=!reachable
     if(reachable&&current.kind==='club'&&range<1.8){act();return}
     if(reachable)action.textContent="E · "+(current.name)
-    if(!idle()&&world&&((chapter()===2&&state.stage===3)||(chapter()===3&&state.stage===3))&&time>=until&&waypoint){
-      say(waypoint.name,.15)
-    }
-    panel.hidden=time>=until&&!state.med&&!reachable
-    notice.hidden=time>=until
-    label.textContent=message
+    const objective=waypoint&&chapter()<=5&&!idle()
+    panel.hidden=time>=until&&!state.med&&!reachable&&!objective
+    notice.hidden=time>=until&&!objective
+    label.textContent=time<until?message:objective?objectiveText()+' · '+Math.round(dist(p,waypoint.pos))+' м':''
   }
   function chart(ctx,sx,sy,rx,ry){
     const xy=p=>[sx(rx(p.x)),sy(ry(p.z))]
@@ -610,7 +650,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       ctx.fillStyle='#212442';ctx.fillRect(-2,-36,4,36);ctx.fillRect(-2,-37,37,24)
       ctx.fillStyle='#ffcb53';ctx.fillRect(1,-34,31,18)
       ctx.font="bold 15px monospace";ctx.textAlign="center";ctx.textBaseline="middle"
-      ctx.fillStyle='#352033';ctx.fillText('0'+n,16,-24)
+      ctx.fillStyle='#352033';ctx.fillText(n===1?'П':number(),16,-24)
       const title=titles[n],w=ctx.measureText(title).width
       ctx.fillStyle='#212442';ctx.fillRect(-w/2-6,-60,w+12,23)
       ctx.fillStyle='#ffe2a8';ctx.fillText(title,0,-48)
@@ -667,7 +707,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   }
   function objectiveText(){
     if(!world||chapter()>5)return ''
-    return '0'+chapter()+' · '+(idle()?titles[chapter()]:waypoint?.name||titles[chapter()])
+    const n=chapter(),s=state.stage
+    const progress=n===3&&s<2?'Вентили '+(state.valves?'1':'0')+'/2':
+      n===4&&s<3?'Зеркало '+(s+1)+'/3':titles[n]
+    return idle()?number()+' · '+titles[n]:progress+' · '+(waypoint?.name||'')
   }
-  return {ashore,get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>5},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
+  return {ashore,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=5&&!idle()},get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>5},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
 }

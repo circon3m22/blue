@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=pack1"></script><script src="./arsenal.js?v=sunrise4"></script>
+<link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=post1"></script><script src="./arsenal.js?v=sunrise4"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -548,8 +548,9 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./skebob.js?v=1"></script>
 <script src="./eyrie.js?v=talus4"></script>
 <script src="./keep.js?v=field5"></script>
-<script src="./voyage.js?v=atlas1"></script>
-<script src="./rescue.js?v=field5"></script>
+<script src="./forest.js?v=1"></script>
+<script src="./voyage.js?v=post1"></script>
+<script src="./rescue.js?v=post1"></script>
 <script src="./gear.js?v=sunrise4"></script><script src="./locker.js?v=field5"></script><link rel="stylesheet" href="./locker.css?v=2">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
@@ -8669,7 +8670,11 @@ function kl(x,z){
         let color;
         if(close<16)continue;
         if(keep<31)color=[163,141,118];
-        else if(campDist<21)color=[142,118,69];
+        else if(campDist<21){
+          const dx=x-camp[0],dz=z-camp[1],path=min(abs(dx),abs(dz-4.8),abs(dx+.51*dz));
+          const worn=je((3.3-path+Ed(32,x,z))*.48);
+          color=[84,111,55].map((c,b)=>gy(c,[169,132,88][b],worn)*(.82+.31*Ed(123,x*.63,z*.63)));
+        }
         else if(crag>.06)color=[111,137,65].map((c,b)=>gy(c,[137,128,124][b],je((slope-.24)/.76)));
         else if(y<3)color=slope>.62?[131,119,107]:[228,200,141];
         else if(meadow(x,z)<1)color=[155,163,74];
@@ -9205,7 +9210,7 @@ function kl(x,z){
         walls.push({x:g.position.x+x,z:g.position.z+z,w:w/2,d:d/2,top:g.position.y+h});
       }
       function home(g,X,Z,w,d,name,kind){
-        const h=3.18,r=w/2,l=d/2,paint=0xc38a53;
+        const h=3.18,r=w/2,l=d/2,paint=[0x865039,0x646943,0x367368][kind];
         const room={x:g.position.x+X,z:g.position.z+Z,w,d,name};rooms.push(room);
         const solid=(x,z,a,b,c)=>block(g,X+x,Z+z,a,b,c);
         const model=f=>art(g,name,X,0,Z,f);
@@ -9317,7 +9322,7 @@ function kl(x,z){
             tri(paint,[-r,h,s*l],[r,h,s*l],[0,h+rise,s*l]);
             for(let j=0;j<10;j++){
               const a=(r+.79)*(j+.5)/10;
-              box([0x70412f,0x95472c,0xa35834][j%3],s*a,h+rise-a*pitch,0,(r+.79)*.148,.23,d+1.54,0,0,-s*.51);
+              box([[0x304b45,0x366257,0x275359],[0x703931,0x984538,0x973b2f],[0x405266,0x38485a,0x41586e]][kind][j%3],s*a,h+rise-a*pitch,0,(r+.79)*.148,.23,d+1.54,0,0,-s*.51);
             }
             rod(bark,[s*(r+.77),h-.44,l+.81],[0,h+rise,l+.81],.18);
           }
@@ -9354,87 +9359,7 @@ function kl(x,z){
         });
         houses.push({room,front,roof});
       }
-      const lodge=group(camp,27);
-      {
-        const location=lodge
-        art(location,"Фонари и знамена",0,0,0,({pole,rod,box,bud,tri})=>{
-          const gap=4.71,gate=12.42,top=3.37
-          for(const s of [-1,1]){
-            const u=gap*s
-            pole(oak,u,top*.5,gate,.084,top,.084)
-            box(iron,u,top-.24,gate,.117,.11,.116)
-            rod(oak,[u,top,gate],[u-s*.74,top,gate],.075)
-            pole(iron,u-.59*s,top-.183,gate,.024,.37,.024)
-            box(0xffc448,u-.59*s,top-.52,gate,.38,.53,.38)
-            for(const k of [-.26,.26])pole(iron,u-.59*s,top-.52+k,gate,.267,.092,.267)
-            for(let i=0;i<6;i++){
-              const x=u+s*(.28+i*.35),y=top+.036*sin(i*1.7)
-              box(0x31655a,x,y-.54,gate,.352,1.19,.084)
-              box(gold,x,y-1.05,gate+.046,.349,.043,.039)
-              if(i%2===0)box(ivory,x,y-.48,gate+.07,.196,.196,.041,0,0,.785)
-            }
-            for(let i=0;i<13;i++){
-              const x=u+s*(i*.5+.52),z=gate-.08+.28*cos(i*4.2)
-              bud(i%3?0x437141:0x708237,x,.23,z,.51,.47,.59)
-              for(let j=0;j<3;j++)bud(j%2?0xffbc47:0xe7562b,x+.11*j,.44+.1*cos(j+i),z+.21,.13,.177,.14)
-            }
-          }
-        })
-      }
-      home(lodge,0,-10,10,8,"Дом следопыта",0);
-      home(lodge,-11,0,8,7,"Ночлег лесорубов",1);
-      home(lodge,11,0,8,7,"Мастерская",2);
-      art(lodge,"Кострище и поленницы",0,0,0,({rod,bud,pole,box})=>{
-        for(let i=0;i<13;i++)bud(i%2?iron:stone,-3+1.36*sin(i*.484),.17,3+1.36*cos(i*.484),.4,.31,.39);
-        block(lodge,-3,3,2.54,2.54,1);
-        for(let s of [-1,1]){
-          rod(oak,[-3+s*1.41,0,3],[-3+s*.89,2.41,3],.09);
-          for(let i=0;i<13;i++){
-            const x=s*(3+i*1.08),z=12+.56*sin(i*.35);
-            pole(oak,x,.76,z,.15,1.59,.15);
-            for(let y of [.51,1.27])box(plank,x,y,z,1.19,.15,.15);
-            block(lodge,x,z,1.1,.2,1.51);
-          }
-          for(let i=0;i<4;i++)for(let j=0;j<4-i;j++){
-            const x=s*(7+j*.52+i*.26),y=.26+i*.46;
-            rod(oak,[x,y,6],[x,y,9],.26);rod(0xe6b672,[x,y,8.98],[x,y,9.02],.22);
-          }
-          block(lodge,s*7.78,7.5,2.11,3,2);
-        }
-        rod(iron,[-4.15,2.16,3],[-1.85,2.16,3],.067);
-        rod(iron,[-3,1.28,3],[-3,2.16,3],.037);
-        bud(iron,-3,1.15,3,.54,.42,.54);pole(iron,-3,1.44,3,.54,.09,.54);pole(0xce5021,-3,1.49,3,.48,.04,.48);
-      });
-      const fire=art(lodge,"Угли",-3,0,3,({cone})=>{
-        for(let i=0;i<9;i++)cone(i%2?gold:0xff5b15,.47*sin(i*7),.46,.47*cos(i*7),.34,.83+.4*sin(i),.34);
-      });
-      {
-        const g=lodge;
-        art(g,"Плющ и цветники",0,0,0,({bud,rod,box,pole})=>{
-          const rand=tm(392);
-          for(let s of [-1,1]){
-            for(const [a,b] of [[5,-5],[6,3],[14,6],[12,10],[4,13],[9,-7]]){
-              for(let i=0;i<12;i++){
-                const x=(a+rand()*1.85-.88)*s,z=b+rand()*.83,y=.18+rand()*.39;
-                bud(i%3?0x396341:0x7d9738,x,y*.62,z,.43,y,.41);
-                if(i%2)bud(0xffce56,x,y*1.64,z,.118,.139,.129);
-              }
-            }
-            const x=s*4.83,z=-5.62;
-            for(let j=0;j<6;j++){
-              const end=x-s*rand()*2.38,h=3.1;
-              rod(0x456136,[x,h,z],[end,h-.45,z],.05);
-              for(let k=0;k<8-j;k++)bud(k%2?0x547b31:0x709338,end+.14*sin(k),h-.54-k*.196,z+.06,.21,.23,.095);
-            }
-            for(let j=0;j<3;j++){
-              const x=s*13+j*.91,z=8;
-              pole(oak,x,.64,z,.49,1.25,.49);
-              for(let y of [.23,1.06])pole(iron,x,y,z,.52,.11,.52);
-              block(g,x,z,.88,.88,1.23);
-            }
-          }
-        });
-      }
+      const post=ForestPost.build(group(camp,27),art,block,home);
       const mill=group(millSite,Mn(...millSite));
       block(mill,0,0,5,5,10);
       art(mill,"Старая мельница",0,0,0,({pole,cone,box,rod,bud})=>{
@@ -9471,7 +9396,7 @@ function kl(x,z){
       return(p,cam,t,walking)=>{
         rotor.rotation.z=t*.39;
         for(const g of towns)g.visible=hypot(g.position.x-p.x,g.position.z-p.z)<670;
-        fire.scale.y=.94+.15*sin(t*9)+.06*sin(t*19);
+        post(t,!!rescue?.campCleared);
         for(const {room:r,roof,front} of houses){
           const near=walking&&abs(p.x-r.x)<r.w/2+.5&&abs(p.z-r.z)<r.d/2+.53;
           front.visible=roof.visible=!near;

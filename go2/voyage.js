@@ -175,9 +175,11 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
       p.x-=correction*dz;p.z+=correction*dx
     }
   }
+  const offset=([x,z])=>[3440/3+x,6788/3+z]
   const sites={
     beach:[1080,shore(1080)-3],port:port(0,-5),boat:port(0,14),
-    camp:[3440/3,6788/3+9],fire:[3440/3+2,6788/3+1],
+    camp:offset([0,9]),fire:offset(ForestPost.radio),
+    cell:offset([ForestPost.cage[0],ForestPost.cage[1]+1.82]),
     marsh:[X,Z],west:[X-24,Z+18],east:[X+24,Z+18],sluice:[X,Z+20],
     sands:[1232,2366],dawn:[1253,2351],noon:[1267,2371],dusk:[1238,2380],
     landing:[J-12,K+7],journal:[J-6,K+2.7],core:[J,K-7.9],sounder:[J+10.7,K+4.4]
@@ -207,6 +209,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
         box(brass,0,0,0,1,.99,.14,0,0,.785)
         for(const s of [-1,1])box(0x98ede6,0,0,s*.081,.81,.81,.043,0,0,.785)
         box(gold,0,.7,0,.12,.13,.19)
+        for(let i=0;i<['dawn','noon','dusk'].indexOf(name)+1;i++)box(0xfff8d3,i*.13-.13,.03,.13,.078,.35,.05)
       }else for(let j=0;j<8;j++){
         const p=(k,r)=>[r*Math.sin(k*Math.PI/4),r*Math.cos(k*Math.PI/4),0]
         rod(brass,p(j,0),p(j,.61),.043);rod(oak,p(j,.46),p(j+1,.46),.065)
@@ -214,8 +217,8 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
       }
     })
   }
-  const [fx,fz]=sites.camp
-  model(fx-1.42,terrain(fx-1.42,fz),fz,"Стан · следопыт Рыжик",({box,pole,bud,cone,rod})=>{
+  const [fx,fz]=offset(ForestPost.cage)
+  const ranger=model(fx,terrain(fx,fz),fz,"Стан · следопыт Рыжик",({box,pole,bud,cone,rod})=>{
     for(const s of [-1,1]){
       bud(tar,s*.155,.137,.04,.144,.146,.204)
       bud(0xa0562b,s*.31,.58,.04,.124,.24,.14)
@@ -269,5 +272,30 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     rod(tar,[-.71,2,0],[-.71,3.54,0],.06)
     bud(gold,-.71,3.55,0,.13,.18,.13)
   })
-  return {sites,deck,contact,devices,cutter,routes,wrecks}
+  const [lensX,lensZ]=sites.sands
+  model(lensX,terrain(lensX,lensZ),lensZ,'Телеграф · приёмная линза',({box,pole,bud})=>{
+    pole(oak,0,.54,0,.18,1.08,.18)
+    pole(brass,0,.98,0,.45,.112,.45)
+    bud(0x86e9ec,0,1.36,0,.42,.42,.42)
+    for(let i=0;i<8;i++)box(brass,.48*Math.sin(i*Math.PI/4),1.36+.48*Math.cos(i*Math.PI/4),0,.41,.065,.09,0,0,-i*Math.PI/4)
+  })
+  const lamps={}
+  for(const name of ['west','east','sluice']){
+    const wheel=devices[name].position
+    lamps[name]=model(wheel.x,wheel.y+.85,wheel.z,'Индикатор потока',({bud})=>bud(0x52ff96,0,0,0,.19,.19,.19))
+    lamps[name].visible=false
+    model(wheel.x,wheel.y,wheel.z,'Шлюз · привод',({pole,box,rod})=>{
+      for(const s of [-1,1]){
+        pole(0x276961,s*.69,-.38,-.2,.087,1.76,.087)
+        rod(tar,[s*.69,.51,-.2],[0,.51,-.2],.091)
+      }
+      box(tar,0,.84,-.12,.81,.52,.16)
+      box(name==='west'?0x71bcff:name==='east'?gold:0xff7346,0,.84,-.02,.37,.31,.06)
+      if(name==='sluice'){
+        pole(0x256764,0,-.7,-.54,.48,1.21,.48)
+        for(let i=0;i<5;i++)pole(brass,0,-i*.17,-.54,.5,.078,.5)
+      }
+    })
+  }
+  return {sites,deck,contact,devices,cutter,routes,wrecks,ranger,lamps,patrol:ForestPost.patrol.map(offset)}
 }

@@ -20,8 +20,8 @@ const Campaign=(()=>{
     ['chapter:approach','К вершине'],['chapter:descent','Спуск'],['chapter:river','Берег реки'],['chapter:crossing','Тонкий лёд'],
     ['chapter:crossed','К остановке'],['voyage','Северный порт и шторм']
   ]
-  const islandStages=[['arrival','Пробуждение на пляже'],['beach','01  После шторма'],['mission2','02  Голос в эфире'],
-    ['mission3','03  Затопленная Заводь'],['mission4','04  Солнечный телеграф'],['mission5','05  Последний промер'],
+  const islandStages=[['arrival','Пробуждение на пляже'],['beach','Пролог · После шторма'],['mission2','01  Лесной стан'],
+    ['mission3','02  Затопленная Заводь'],['mission4','03  Солнечный телеграф'],['mission5','04  Последний промер'],
     ['castle','Замок'],['nests','Гнёзда скебобов']]
   const valid=(list,id)=>list.some(([key])=>key===id)
   const hash=location.hash.slice(1)
