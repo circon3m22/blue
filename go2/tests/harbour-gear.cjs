@@ -121,3 +121,14 @@ test('Every weapon, throwable and wearable has a distinct pixel glyph',()=>{
     assert.doesNotMatch(svg,/undefined|NaN/)
   }
 })
+test('a fallen enemy closes its eyes and darkens without changing live pool members',()=>{
+  const {A,p,tick,group}=beach({})
+  const root=new T.Group(),eye=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xffffff}))
+  eye.name='eyelid';root.add(eye)
+  A.drop({root,p,id01:0})
+  const fallen=group.children.at(-1).children[0]
+  for(let i=0;i<24;i++)tick()
+  assert(fallen.scale.y<.1&&fallen.material.color.r<.8)
+  assert.equal(eye.scale.y,1)
+  assert.equal(eye.material.color.r,1)
+})

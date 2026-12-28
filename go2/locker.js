@@ -260,9 +260,28 @@ const Locker=(()=>{
       const body=enemy.root.clone(),p=enemy.p||enemy.root.position
       const bed=inside?p.y:floor(p.x,p.z)
       body.position.copy(p);body.visible=true;group.add(body)
-      const air=!!enemy.air
-      fallen.push({body,room:inside,age:0,start:p.y,bed,air,angle:body.rotation.x})
-      if(fallen.length>36)group.remove(fallen.shift().body)
+      const air=!!enemy.air,eyes=[],colors=[],materials=new Map()
+      // The living rig, including pooled reinforcements, keeps its materials.
+      const shade=original=>{
+        if(!original.color)return original
+        if(!materials.has(original)){
+          const mat=original.clone()
+          materials.set(original,mat)
+          colors.push([mat.color,mat.color.clone()])
+        }
+        return materials.get(original)
+      }
+      body.traverse(node=>{
+        if(node.name==='eyelid')eyes.push(node)
+        if(node.name==='combatCue')node.visible=false
+        if(node.material)node.material=Array.isArray(node.material)?node.material.map(shade):shade(node.material)
+      })
+      fallen.push({body,eyes,colors,materials,room:inside,age:0,start:p.y,bed,air,angle:body.rotation.x})
+      if(fallen.length>36){
+        const old=fallen.shift()
+        group.remove(old.body)
+        for(const mat of old.materials.values())mat.dispose()
+      }
     }
     function toss(entry,from){
       entry.age=0;entry.from=from;entry.base=entry.mesh.position.y
@@ -352,6 +371,8 @@ const Locker=(()=>{
         body.visible=f.room===inside&&Math.hypot(p.x-body.position.x,p.z-body.position.z)<78
         if(!on||f.age>3)continue
         const t=f.age+=dt,u=Math.min(1,t/(air?.65:.46))
+        for(const eye of f.eyes)eye.scale.y=1-.94*Math.min(1,t/.16)
+        for(const [color,original] of f.colors)color.copy(original).multiplyScalar(1-.38*u)
         body.rotation.x=f.angle+((air?Math.PI:-Math.PI/2)-f.angle)*u*u
         body.position.y=Math.max(bed+(air?.32:.41)*body.scale.x*u,f.start-6*t*t)
       }
