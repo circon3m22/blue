@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import * as T from 'three'
 
-const source=readFileSync(new URL('../../go2/eyrie.js',import.meta.url),'utf8')
+const source=['skebob.js','eyrie.js'].map(file=>readFileSync(new URL('../../go2/'+file,import.meta.url),'utf8')).join('\n;')
 const plan=runInNewContext(source+'\neyriePlan()')
 const {rooms,key,field,grid}=plan
 
@@ -41,7 +41,10 @@ test('guarded entrances, rescue, the castle seal and victory persist across visi
   const {stage,player,castle,api,visit,tick,act}=setup()
   player.set(888,85,1896);tick();act()
   assert.equal(stage.inside,false)
-  assert.ok(stage.targets.filter(g=>g.air).length>=8)
+  // Two winged guards at the nearby nest. Only the first raider has arrived.
+  const flyers=stage.targets.filter(g=>g.air)
+  assert.equal(flyers.filter(g=>!g.flight).length,2)
+  assert.equal(flyers.filter(g=>g.flight).length,1)
   for(const g of stage.targets){g.hp=0;stage.struck(g)}
   tick();act()
   assert.equal(stage.inside,true)

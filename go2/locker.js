@@ -3,24 +3,7 @@ const Locker=(()=>{
   function art(id){
     if(A.guns.includes(id))return GearKit.icon(A.guns.indexOf(id))
     if(A.throws.includes(id))return GearKit.icon(4+A.throws.indexOf(id))
-    const [,,,,slot,,tint]=items[id]
-    const path=id==='ammo'?'M2 5h3v9H2zM7 3h3v11H7zM12 5h3v9h-3z':
-      slot==='head'?'M2 10V6h2V4h8v2h2v4h1v2H1v-2Z':
-      slot==='feet'?'M2 4h4v6h2v4H1v-3h1zM10 4h4v6h1v4H9V4z':
-      'M2 3h4v2h4V3h4v4h-1v6h-3v1H6v-1H3V7H2Z'
-    const trim={
-      ammo:'M2 11h3v2H2zM7 11h3v2H7zM12 11h3v2h-3zM3 5h1v4H3zM8 3h1v5H8zM13 5h1v4h-1z',
-      cap:'M3 9h12v2H3zM8 5h2v2H8z',helm:'M4 6h2v2H4zM7 4h2v6H7zM2 10h12v1H2z',
-      coat:'M4 4h2v3h4V4h2v4H4zM7 8h2v5H7z',
-      hide:'M3 10h10v2H3zM4 4h1v4H4zM11 4h1v4h-1z',
-      steel:'M2 4h4v2H2zM10 4h4v2h-4zM4 8h8v1H4zM4 10h8v1H4zM5 12h6v1H5z',
-      gold:'M2 4h3v3H2zM11 4h3v3h-3zM4 10h2v1h4v-1h2v2h-2v1H6v-1H4z',
-      boots:'M2 5h4v2H2zM10 5h4v2h-4zM1 12h7v1H1zM9 12h6v1H9z',
-      snow:'M1 9h7v1H1zM9 9h6v1H9zM0 13h8v2H0zM9 13h7v2H9z'
-    }
-    const detail={gold:'M7 6h2v1h1v2H9v1H7V9H6V7h1z',helm:'M3 11h2v3H3zM11 11h2v3h-2z',
-      snow:'M2 11h1v2H2zM5 11h1v2H5zM10 11h1v2h-1zM13 11h1v2h-1z',hide:'M7 10h2v2H7z'}
-    return '<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path stroke="#181328" stroke-width="2" fill="#'+(tint||'e8933c')+'" paint-order="stroke" d="'+path+'"/><path fill="#fff1b1" d="'+trim[id]+'"/><path fill="'+(id==='gold'?'#d93059':'#41334b')+'" d="'+(detail[id]||'')+'"/></svg>'
+    return GearKit.icon(id)
   }
   function dress(head,body,legs,mount){
     for(const [id,[,,,,slot,,hex]] of Object.entries(items)){
@@ -139,10 +122,11 @@ const Locker=(()=>{
   function render(host,shop,loot,save,choose){
     const el=document.createElement('div')
     el.className='locker';host.append(el)
-    let selected=shop?'ammo':'club',message=''
+    let selected=shop?'ammo':null,message=''
     function draw(){
       const owned=Object.keys(items).filter(id=>shop?items[id][1]:A.qty(id))
-      const [name,price,count,desc,slot,armor]=items[selected]
+      if(!owned.includes(selected))selected=owned[0]
+      const [name,price,count,desc,slot,armor]=items[selected]||['Рюкзак пуст',0,0,'Здесь будут найденные вещи.']
       const equipped=slot&&A.outfit[slot]===selected
       const weapon=A.guns.indexOf(selected),bomb=A.throws.indexOf(selected)
       const action=shop?(armor&&A.qty(selected)&&A.state.hp[selected]<armor?'Починить':'Купить')+' · '+price+' ◈':slot?equipped?'Снять':'Надеть':!choose?'':weapon>=0?'Взять в лапы':bomb>=0?'Выбрать':''
@@ -215,7 +199,7 @@ const Locker=(()=>{
       host.append(hint)
     }
   }
-  function world(T,scene,art,floor,sites,cedar,shore,bag){
+  function world(T,scene,art,floor,sites,cedar,shore,bag,acquire){
     const group=new T.Group();scene.add(group)
     const button=document.createElement('button')
     button.id='supply';button.hidden=true;document.getElementById('southBeachHud').append(button)
@@ -246,11 +230,12 @@ const Locker=(()=>{
     })
     const entries=[]
     function place(id,type,x,z,items,y=floor(x,z),room=false){
-      if(A.state.opened[id])return
+      if(id&&A.state.opened[id]===true)return
+      if(type==='barrel'&&A.state.opened[id]==='broken')type='drop'
       const mesh=models[type].clone()
       mesh.position.set(x,y,z);mesh.castShadow=true
       if(type==='drop')mesh.scale.setScalar(.52)
-      group.add(mesh);entries.push({id,type,mesh,items,room})
+      group.add(mesh);const entry={id,type,mesh,items,room};entries.push(entry);return entry
     }
     function near(id,type,[x,z],dx,dz,items){place(id,type,x+dx,z+dz,items)}
     near('quay','shop',sites.port,2,0)
@@ -268,38 +253,102 @@ const Locker=(()=>{
     place('peak','cache',880,1905,{helm:1,flash:2})
     place('forest','chest',1104,2213,{pistol:1,ammo:17})
     let target,enabled=false,inside=false
-    A.drop=enemy=>{
-      const p=enemy.p||enemy.root.position
-      const loot=enemy.air?{smoke:1}:Math.random()<.22?{frag:1}:{ammo:4+Math.floor(Math.random()*7)}
-      const drops=entries.filter(a=>a.type==='drop')
-      if(drops.length>=32)remove(drops[0])
-      place(null,'drop',p.x,p.z,loot,inside?p.y:floor(p.x,p.z),inside)
-    }
+    const shards=[],slat=art(({box})=>{
+      box(0xa95533,0,0,0,.125,.51,.07);box(0xe4a457,0,.24,0,.129,.062,.074)
+      box(0x413549,0,-.11,0,.134,.08,.079)
+    })
     function remove(item){group.remove(item.mesh);entries.splice(entries.indexOf(item),1)}
+    function scatter(p,loot,prize){
+      const drops=entries.filter(a=>a.type==='drop'&&!a.id)
+      if(drops.length>=32)remove(drops[0])
+      const entry=place(null,'drop',p.x,p.z,loot,inside?p.y:floor(p.x,p.z),inside)
+      entry.prize=prize
+    }
+    A.scatter=scatter
+    A.drop=enemy=>{
+      if(enemy.id01===0)return // The sentry has his own quest pickup.
+      const loot=enemy.air?{smoke:1}:Math.random()<.22?{frag:1}:{ammo:4+Math.floor(Math.random()*7)}
+      scatter(enemy.p||enemy.root.position,loot,enemy.air?'Перо':'Дублон')
+    }
+    function smash(entry){
+      const p=entry.mesh.position
+      for(let i=0;i<9;i++){
+        const m=slat.clone(),a=i*2.4,v=1.25+i%3*.83
+        m.position.copy(p);m.position.y+=.49
+        group.add(m);shards.push({m,base:p.y,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:1.75+i%4*.62,age:0})
+      }
+      entry.type='drop'
+      group.remove(entry.mesh)
+      entry.mesh=models.drop.clone();entry.mesh.scale.setScalar(.52)
+      entry.mesh.position.copy(p);group.add(entry.mesh)
+      A.state.opened[entry.id]='broken';A.persist()
+      GearKit.sound('pick')
+    }
+    // Melee uses the attack cone, bullets stop at the nearest stave.
+    A.hitBarrels=(p,dir,range,ray=false)=>{
+      if(inside)return false
+      let nearest,limit=range
+      for(const entry of entries){
+        if(entry.type!=='barrel')continue
+        const b=entry.mesh.position,x=b.x-p.x,z=b.z-p.z,h=b.y+.51-p.y
+        if(ray){
+          const t=x*dir.x+z*dir.z+h*dir.y
+          const d=.55**2-x*x-z*z-h*h+t*t
+          if(d<0||t<0)continue
+          const hit=Math.max(0,t-Math.sqrt(d))
+          if(hit<=limit){limit=hit;nearest=entry}
+        }else if(Math.abs(h)<1.9){
+          const d=Math.hypot(x,z)
+          if(!dir){if(d<=range)smash(entry)}
+          else if(d<limit+.39&&(d<.62||x*dir.x+z*dir.z>.34*d)){limit=d-.39;nearest=entry}
+        }
+      }
+      if(!nearest)return false
+      smash(nearest);return true
+    }
     function take(){
       if(!enabled||!target||document.querySelector('dialog[open]')||!document.getElementById('southMenu').hidden)return
       if(target.type==='shop')return bag(true)
       if(target.id)A.state.opened[target.id]=true
+      if(target.prize)acquire(target.prize)
       A.collect(target.items);GearKit.sound('open')
       remove(target);target=null;button.hidden=true
     }
     button.onclick=take
-    addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!e.altKey&&!e.ctrlKey)take()})
-    return (p,on,room)=>{
-      inside=!!room;enabled=on;target=null
+    addEventListener('keydown',e=>{
+      if(target&&enabled&&['KeyE','KeyF'].includes(e.code)&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!document.querySelector('dialog[open]')){
+        e.stopImmediatePropagation();e.preventDefault();take()
+      }
+    },true)
+    const priority='#rescue:not([hidden]) button.gold:not([hidden]),#eyrie:not([hidden])>button:not([hidden]),#citadel:not([hidden]) #keepAct:not([hidden])'
+    const update=(p,on,room,dt)=>{
+      inside=room||false;enabled=on;target=null
+      for(let i=shards.length-1;i>=0;i--){
+        const s=shards[i],m=s.m
+        s.age+=dt;m.position.x+=s.vx*dt;m.position.z+=s.vz*dt
+        m.position.y=Math.max(s.base+.07,m.position.y+s.vy*dt);s.vy-=13*dt
+        m.rotation.set(s.age*6,s.vx,s.age*s.vz*3)
+        m.scale.setScalar(Math.min(1,Math.max(0,4-4*s.age)))
+        if(s.age>=1){group.remove(m);shards.splice(i,1)}
+      }
       let min=Infinity
       for(const entry of entries){
         const q=entry.mesh.position,d=Math.hypot(p.x-q.x,p.z-q.z)
         const shop=entry.type==='shop'
         entry.mesh.visible=entry.room===inside&&d<140
+        if(entry.type==='barrel')continue
         if(on&&entry.mesh.visible&&Math.abs(q.y-p.y)<3&&d<(shop?4:2.4)&&d<min){target=entry;min=d}
       }
+      if(target&&document.querySelector(priority))target=null
       button.hidden=!target
       if(target){
-        const text='F · '+({shop:'Торговать',chest:'Открыть сундук',drop:'Подобрать',barrel:'Осмотреть бочку',cache:'Открыть тайник'})[target.type]
+        const name=Object.keys(target.items||{}).map(id=>items[id][0]).join(' + ')||target.prize
+        const text='E · '+({shop:'Торговать',chest:'Открыть сундук',drop:'Подобрать · '+name,cache:'Открыть тайник'}[target.type])
         if(button.textContent!==text)button.textContent=text
       }
     }
+    update.group=group
+    return update
   }
   function winter(avatar,mount,pause,T,make){
     const layers=[]

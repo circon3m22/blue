@@ -25,9 +25,9 @@ const run=new Function('R','blocks','doors','hero','origin','ready','save','scen
   function solid(x,z,w,d){const box={x:origin.x+x,z:origin.z+z,w:w/2,d:d/2};blocks.push(box);return box}
   function pos(x,z){return new T.Vector3(origin.x+x,origin.y,origin.z+z)}
   const props=[]
-  const item=(id,x,z,kind)=>{const o={id,p:pos(x,z),kind};props.push(o);return o},stage=scene
+  const itemModel=model,stage=scene,persist=()=>{},tone=()=>{},say=()=>{}
   ${source.includes('  function fixtureLocations(')?extract('fixtureLocations'):''}
-  ${['collide','floor','supply','spawn','hall'].map(extract).join('\n')}
+  ${['item','remove','collide','floor','supply','spawn','hall'].map(extract).join('\n')}
   return {collide,floor,supply,spawn,hall,targets,props}
 `)
 class V{
@@ -35,20 +35,19 @@ class V{
  copy(p){return Object.assign(this,{x:p.x,y:p.y,z:p.z})}
 }
 const world=R=>({x:127.123+R.x,z:317.765+R.z,y:53+R.level*5.5})
-function build(R,ready){
+function build(R,ready,save={dead:{},used:{},seen:{},flags:{},potions:0}){
  const origin=world(R),blocks=[],hero=new V()
  const doors=Array.from(R.doors)
  if(R.id==='b8')doors.push({x:0,z:R.d/2-.68,dx:0,dz:1,to:'out'})
  const makeRoot=()=>({position:new V(),userData:{},scale:{setScalar:noop},add:noop})
  design.room(R,(x,z,w,d)=>blocks.push({x:origin.x+x,z:origin.z+z,w:w/2,d:d/2}),doors)
  const statics=blocks.length
- const api={enemy:()=>({root:makeRoot()})}
+ const api={enemy:()=>({root:makeRoot()}),lootBarrel(){this.taken=true},coin:noop}
  const scene={add:noop}
- const save={dead:{},used:{},seen:{}}
  const code=run(R,blocks,doors,hero,origin,ready,save,scene,api,design,makeRoot,{Vector3:V})
  if(R.id==='r5')code.hall()
  code.supply()
- return {...code,origin,blocks,statics,doors,hero,ready,R}
+ return {...code,api,save,origin,blocks,statics,doors,hero,ready,R}
 }
 const EPS=1e-6
 const hits=(p,blocks,r)=>blocks.some(b=>Math.abs(p.x-b.x)<b.w+r-EPS&&Math.abs(p.z-b.z)<b.d+r-EPS)
@@ -204,4 +203,21 @@ test('stairs rise to the matching storey and their rails/landings are reachable'
    }
  }
  assert.equal(stairs,8)
+})
+test('a castle cask has no use action and leaves a single pickup on return',()=>{
+ const room=rooms.b0
+ const first=build(room,true)
+ const barrel=first.props.find(o=>o.kind==='barrel')
+ assert.equal(barrel.fn,null)
+ assert.equal(barrel.damage(),true)
+ assert.equal(barrel.damage(),false)
+ assert.ok(!first.api.taken)
+ const back=build(room,true,first.save)
+ assert.ok(!back.props.some(o=>o.kind==='barrel'))
+ const drop=back.props.find(o=>o.caskLoot)
+ assert.deepEqual(drop.p,barrel.p)
+ drop.fn()
+ assert.equal(back.api.taken,true)
+ const final=build(room,true,back.save)
+ assert.ok(!final.props.some(o=>o.caskLoot||o.kind==='barrel'))
 })

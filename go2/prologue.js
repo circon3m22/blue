@@ -36,74 +36,96 @@ const WinterFilm=(()=>{
    box(cable,0x22243e,0,.84,0,.16,.21,.17)
    return (stage,time)=>{cable.rotation.z=stage==='wind'||stage==='journal'?1.93+.17*sin(time*4):0}
  }
- function pines(T,plant,paint,count,place){
-   const trees=new T.InstancedMesh(plant('fir',3),paint,count),o=new T.Object3D()
-   for(let i=0;i<count;i++){
-     place(o.position,i)
-     o.scale.setScalar(.54+.56*sin(i*9.34)**2)
-     o.rotation.y=i*2.39;o.updateMatrix();trees.setMatrixAt(i,o.matrix)
-   }
-   trees.castShadow=trees.receiveShadow=true
-   return trees
- }
+ const wakingDuration=8.6
  let morning
  function dawn(e,cam,draw,mode,audio,T,plant,paint,sky){
    if(e.chapter!=='waking')return false
    const t=e.time-e.storyAt
-   if(t>=6.2){
+   if(t>=wakingDuration){
      if(morning){
        document.body.classList.remove('sailing')
-       morning.trees.dispose();morning.trees.geometry.dispose()
-       for(const object of [morning.snow,morning.dust]){
+       for(const object of morning.grove){
+         object.dispose();object.geometry.dispose()
+       }
+       for(const object of [morning.snow,morning.dust,morning.domeMesh]){
          object.geometry.dispose();object.material.dispose()
        }
+       morning.veils.dispose()
        morning.sun.shadow.dispose()
-       morning.domeMesh.geometry.dispose();morning.domeMesh.material.dispose()
        morning=null
      }
      return false
    }
    if(!morning){
-     const scene=new T.Scene(),dome=sky(scene)
-     const domeMesh=scene.children[0]
-     const height=(x,z)=>.4*sin(.28*x+.13*z)+.27*cos(.45*z-.17*x)
-       +smooth((-z-10)/33)*(7+4*sin(.17*x+.09*z)+1.4*cos(.31*x-.13*z))
-     const trees=pines(T,plant,paint,565,(p,i)=>{
-       const z=15-(i*3.771)%74+1.66*sin(i*48.381)
-       const x=(i%2?1:-1)*(3.94+((i*13.787)%36)+1.68*sin(i*41)-3.72*smooth((-z-12)/17))
-       p.set(x,height(x,z)-.23,z)
-     })
-     const floor=new T.PlaneGeometry(104,96,98,85).rotateX(-PI/2).translate(0,0,-23)
-     const pos=floor.attributes.position
-     for(let i=0;i<pos.count;i++)pos.setY(i,height(pos.getX(i),pos.getZ(i)))
-     floor.computeVertexNormals()
-     const snow=new T.Mesh(floor,new T.MeshLambertMaterial({color:0xb0bbe1}))
+     const scene=new T.Scene(),dome=sky(scene),domeMesh=scene.children[0]
+     const trail=z=>1.5*sin(z*.23)+min(0,z+10)*.51
+     const height=(x,z)=>{
+       const slope=smooth((abs(x-trail(z))-2)/17)
+       const ridge=smooth((-z-12)/42)
+       return .29*sin(.28*x+.13*z)+.27*cos(.45*z-.17*x)+.06*cos(x*1.6+z*.8)
+          +slope*(.9+.74*sin(z*.17+.21*x)+.37*sin(x*.53+z*.27))
+          +ridge*(2+slope*(6+4*sin(.17*x+.09*z)+1.4*cos(.31*x-.13*z)))
+          -.35*(1-smooth(abs(x-trail(z))/2.4))
+     }
+     let seed=33871
+     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+     const grove=[]
+     for(const [kind,v,count] of [['fir',0,158],['fir',2,134],['fir',4,144],['fir',5,128],
+        ['tree',1,59],['tree',3,55],['rock',2,92],['understory',2,127],['shrub',0,117]]){
+       const mesh=new T.InstancedMesh(plant(kind,v),paint,count),o=new T.Object3D()
+       const tall=kind==='fir'||kind==='tree'
+       for(let i=0;i<count;i++){
+         const z=16-rand()*(tall?78:45)
+         const side=rand()<.5?1:-1
+         const x=trail(z)+side*((tall?4.6:2.4)+rand()**1.18*(tall?42:16))
+         const size=tall?.63+rand()**1.55*1.06:.24+rand()*.56
+         o.position.set(x,height(x,z)-.13,z)
+         o.scale.set(size,size*(.85+.44*rand()),size)
+         o.rotation.set(0,6.28*rand(),.14*(rand()-.5))
+         o.updateMatrix();mesh.setMatrixAt(i,o.matrix)
+       }
+       mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);grove.push(mesh)
+     }
+     const floor=new T.PlaneGeometry(148,117,214,180).rotateX(-PI/2).translate(0,0,-34)
+     const pos=floor.attributes.position,colors=[],hue=new T.Color(),shade=new T.Color(0x7d90bd)
+     for(let i=0;i<pos.count;i++){
+       const x=pos.getX(i),z=pos.getZ(i)
+       pos.setY(i,height(x,z))
+       hue.setHex(0xf0f6ff).lerp(shade,.13+.25*rand()+.32*smooth(abs(x-trail(z))/9))
+       colors.push(hue.r,hue.g,hue.b)
+     }
+     floor.setAttribute('color',new T.Float32BufferAttribute(colors,3));floor.computeVertexNormals()
+     const snow=new T.Mesh(floor,new T.MeshLambertMaterial({vertexColors:true}))
      snow.receiveShadow=true
-     const sun=new T.DirectionalLight(0xffbf89,3.8)
-     sun.position.set(-12,5,-21);sun.castShadow=true
-     Object.assign(sun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,far:56})
-     sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.03
+     const sun=new T.DirectionalLight(0xffbf89,3.68)
+     sun.position.set(-23,10,-43);sun.target.position.set(0,0,-8);sun.castShadow=true
+     Object.assign(sun.shadow.camera,{left:-24,right:24,top:21,bottom:-21,far:91})
+     sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.027
      const crystals=new T.BufferGeometry(),pts=[]
-     for(let i=0;i<620;i++)pts.push(12*sin(i*7.9),i*2.35%10,12-(i*17.82)%35)
+     for(let i=0;i<1170;i++)pts.push(21*sin(i*7.9),i*2.35%18,14-(i*17.82)%49)
      crystals.setAttribute('position',new T.Float32BufferAttribute(pts,3))
-     const dust=new T.Points(crystals,new T.PointsMaterial({color:0xffe6b6,size:.037,transparent:true,opacity:.75,depthWrite:false,blending:T.AdditiveBlending}))
-     scene.add(trees,snow,sun,dust,new T.HemisphereLight(0xffe6ee,0x8772ae,1.52))
-     scene.fog=new T.FogExp2(0xfaa993,.034)
-     morning={scene,trees,dome,snow,dust,sun,domeMesh}
+     const dust=new T.Points(crystals,new T.PointsMaterial({color:0xffe6b6,size:.044,transparent:true,opacity:.77,depthWrite:false,blending:T.AdditiveBlending}))
+     scene.add(snow,sun,sun.target,dust,new T.HemisphereLight(0xffe6ee,0x8772ae,1.56))
+     scene.fog=new T.FogExp2(0xf5b6ab,.028)
+     const veils=dawnVeils(T,scene,[[2,1,-7,26,3],[-1,2,-18,46,5],[-10,4,-32,54,9],[-21,7,-46,61,11],[-28,12,-60,81,12]],0xffdac1)
+     const track=new T.CatmullRomCurve3([[1.1,1.16,12],[-.65,1.48,6],[1.3,2.77,-1],[-.3,5.45,-8],[-4.8,9.25,-14],[-10.6,13.43,-20]].map(p=>new T.Vector3(...p)))
+     morning={scene,grove,dome,snow,dust,sun,domeMesh,veils,track}
      document.body.classList.add('sailing')
      EagleSight.hide()
    }
-   const u=smooth(t/6.2)
-   cam.photo=true;cam.fixedView=false;cam.fov=49;cam.updateProjectionMatrix()
-   morning.dust.position.set(t*.29,-.16*t,0)
-   cam.position.set(.66-1.42*u,.98+5.1*u,11-16*t/6.2)
-   cam.lookAt(-.4-8.68*u,1.89+5.21*u,-17)
-   cam.updateMatrixWorld();morning.dome(cam,5,t,0)
-   document.querySelector('#fadeWinter').style.opacity=String(1-smooth(t/.85)*smooth((6.2-t)/.8))
+   const u=min(1,max(0,t/wakingDuration)),lift=smooth((u-.22)/.78)
+   cam.photo=true;cam.fixedView=false;cam.fov=55-12*lift+max(0,1.28-cam.aspect)*23
+   cam.updateProjectionMatrix()
+   morning.dust.position.set(t*.32,-.22*t,0)
+   morning.track.getPoint(.58*u+.42*smooth(u),cam.position)
+   const {x,y,z}=cam.position
+   cam.lookAt(x-1.6-10.4*smooth(u),y+.51+lift*.43,z-18)
+   cam.rotateZ(.023*sin(2*PI*u))
+   cam.updateMatrixWorld();morning.dome(cam,5,t,0);morning.veils.update(t)
+   document.querySelector('#fadeWinter').style.opacity=String(1-smooth(t/.85)*smooth((wakingDuration-t)/.91))
    draw(morning.scene,mode,cam)
    return true
  }
- // Animate the loose ropes as catenaries between the moving boat and davits.
  function tackle(T,ship,raft,group,rod,batch){
    const posts=group(ship),ropes=[]
    for(const x of [-2.84,-.2]){
@@ -477,5 +499,5 @@ function passage(avatar,island,audio,{T,road,valley,coach,vessel,port,group,sky,
  return {scene,update}
 }
 
- return {call,radio,antenna,dawn,passage}
+ return {call,radio,antenna,dawn,passage,wakingDuration}
 })()

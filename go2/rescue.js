@@ -46,7 +46,9 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     replay.hidden=!state.done
   }
   replay.hidden=!state.done
-  replay.onclick=()=>{if(!confirm('Стереть прогресс всех сюжетных миссий?'))return;try{localStorage.removeItem(key);localStorage.removeItem(stateKey);localStorage.removeItem('go2.keep.1')}catch{}history.replaceState(null,"","#arrival");location.reload()}
+  replay.onclick=()=>{
+    if(confirm('Начать заново с пляжа? Прогресс миссий и рюкзак будут сброшены.'))location.replace('./?chapterStart=1#arrival')
+  }
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),vec=(x,z)=>new T.Vector3(x,floor(x,z),z)
   let team=[],guards=[],make,player,route=[],quest=[],drop,captain,peace=false,previous=0,ward=[]
   const target=(pos,name,kind)=>({pos,name,kind})
@@ -90,9 +92,16 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     state.med--;save();audio.play("heal",player,.55);say("Здоровье восстановлено",1.6)
   }
   aid.onclick=treat
+  function showClub(p){
+    const m=new T.Group();root.add(m)
+    part(m,0x67322a,0,0,0,.14,.95,.14);part(m,0xe68833,0,.25,0,.26,.56,.25)
+    for(let y of [.05,.4])part(m,cream,0,y,0,.28,.05,.28)
+    drop={...target(p.clone(),"Взять дубинку дозорного","club"),m}
+  }
   function setup(enemies,factory,homes,flyer){
     bird=flyer
     team=enemies;make=factory
+    if(!drop&&!state.club&&state.clubDrop)showClub(new T.Vector3().fromArray(state.clubDrop))
     team.forEach((g,j)=>{
       g.id01=j;g.hp=state.dead>>j&1?0:j===0?1:3
       if(!j&&!state.club&&!g.hp&&!drop)g.hp=1
@@ -131,10 +140,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(!g.hp&&g.id01<5){
       state.dead|=1<<g.id01
       if(!g.id01){
-        const m=new T.Group();root.add(m)
-        part(m,0x67322a,0,0,0,.14,.95,.14);part(m,0xe68833,0,.25,0,.26,.56,.25)
-        for(let y of [.05,.4])part(m,cream,0,y,0,.28,.05,.28)
-        drop={...target(g.p.clone(),"Взять дубинку дозорного","club"),m}
+        state.clubDrop=g.p.toArray()
+        showClub(g.p)
         say("Подбери дубинку дозорного")
       }
       save()
@@ -457,12 +464,12 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(kind==='start'||kind==='task'){
       interact(current);current=null;reachable=false;action.hidden=true;return
     }
-    if(kind==="club"){state.club=true;world?.reinforce?.();icon?.(2);world?.rush?.(team,player);drop.m.visible=false;drop=null;say("Дубинка дозорного · урон 3. Очисти берег!",2)}
+    if(kind==="club"){state.club=true;delete state.clubDrop;world?.reinforce?.();icon?.(2);world?.rush?.(team,player);drop.m.visible=false;drop=null;say("Дубинка дозорного · урон 3. Очисти берег!",2)}
     if(kind==="chest"){world?.lootChest?.();state.med++;state.opened|=1<<current.j;for(let j=0;j<3;j++)coin();say("+3 дублона · +1 шприц",2)}
     if(bit){
       mask|=bit
       const count=(mask&1)+((mask>>1)&1)+((mask>>2)&1)
-      if(count===3){mask=15;state.club=true;state.dead=31;if(drop){drop.m.visible=false;drop=null}for(const g of team){g.hp=0;g.root.visible=false}}
+      if(count===3){mask=15;state.dead=31;if(drop){drop.m.visible=false;drop=null}for(const g of team){g.hp=0;g.root.visible=false}}
       say(count===3?"Все лекарства целы! Иди на пирс Ракушек.":"Ящики с лекарствами · "+count+"/3",4)
     }
     if(kind==="finish"){
@@ -558,7 +565,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(world&&(state.done||idle()))quest=campaign(p,dt,inland)
     else if(state.done)quest=[]
     else if(mask===15||mask===7)quest=road(p)
-    else if(drop&&!peace)quest=[drop]
+    else if(drop)quest=[drop]
     else {
       const remaining=points.filter(o=>!(mask&o.bit))
       if(!peace&&!state.ambush&&living.length&&remaining.some(o=>dist(p,o.pos)<3.15)){

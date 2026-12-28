@@ -95,12 +95,12 @@ const EagleSight=(()=>{
     ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(-5,-8);ctx.lineTo(9,0);ctx.lineTo(-5,8);ctx.lineTo(-2,0);ctx.closePath()
     ctx.lineWidth=4;ctx.strokeStyle='#271930';ctx.stroke();ctx.fillStyle='#ffda7d';ctx.fill();ctx.restore()
   }
-  function marker(p){
-    const c=screen(p,.64)
+  function marker(p,fixed=false){
+    const c=screen(p,fixed?.23:.64)
     if(!c||c[0]<-24||c[0]>w+24||c[1]<-24||c[1]>h+24)return
     const [x,y]=c
     ctx.save();ctx.translate(x,y)
-    const s=reduce?1:1+Math.sin(at*4)*.08
+    const s=reduce||fixed?1:1+Math.sin(at*4)*.08
     ctx.scale(s,s)
     const light=ctx.createRadialGradient(0,0,1,0,0,29)
     light.addColorStop(0,'#e593ffb0');light.addColorStop(1,'#8500ff00')
@@ -125,7 +125,7 @@ const EagleSight=(()=>{
     ctx.lineWidth=6;ctx.strokeStyle='#490d78';ctx.stroke()
     ctx.lineWidth=3;ctx.strokeStyle='#ec9fff';ctx.stroke();ctx.restore()
   }
-  function path(points){
+  function path(points,fixed){
     if(!points?.length)return
     ctx.beginPath()
     let fresh=true
@@ -137,7 +137,7 @@ const EagleSight=(()=>{
     }
     ctx.lineCap=ctx.lineJoin='round'
     for(const [color,width] of [['#8e35fd5c',10],['#6a18bd',5],['#d98dff',3],['#fff2ff',1.65]]){
-      if(width<2){ctx.setLineDash([4,13]);ctx.lineDashOffset=reduce?0:-at*23}
+      if(width<2){ctx.setLineDash([4,13]);ctx.lineDashOffset=reduce||fixed?0:-at*23}
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()
     }
     ctx.setLineDash([])
@@ -177,12 +177,12 @@ const EagleSight=(()=>{
     if(amount>.02){
       ctx.globalAlpha=amount
       if(signal.enemies)for(const p of signal.enemies)enemy(p)
-      path(route)
-      if(target)marker(target)
+      path(route,signal.fixedEnd)
+      if(target)marker(target,signal.fixedEnd)
       if(hints)for(const p of hints)if(p!==target)marker(p)
       ctx.globalAlpha=1
     }
-    if(!on||target&&!screen(target)||target&&pointOutside(target))arrow(player,target)
+    if(signal.fixedEnd?amount<=.02&&!on:!on||target&&(!screen(target)||pointOutside(target)))arrow(player,target)
   }
   function pointOutside(p){
     const a=screen(p)

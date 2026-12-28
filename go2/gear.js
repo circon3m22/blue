@@ -1,7 +1,7 @@
 // Hand-pixelled equipment. Coordinates are on a 40 × 40 grid, including
 // the keyline. Merge runs by paint so HUD and picker reuse the same SVG.
 const GearKit=(()=>{
-  const ink='241932',edge='443048',shade='39384d',iron='5d6175',steel='919fb1',
+  const ink='1c142d',shade='363153',iron='546289',steel='93aaca',
     light='c1d5d9',white='fff5d5',red='d9443b',gold='ffbe43',wood='9a5437'
   const cache=[]
   function icon(id){
@@ -35,83 +35,157 @@ const GearKit=(()=>{
       box(shade,31,12,2,14);box(iron,31,12,1,12)
       box(ink,30,25,3,1)
     }
-    function band(y,c,s,l){
-      box(s,12,y,15,6);box(c,12,y,12,6);box(l,14,y,2,6)
+    // The daylight edge always faces up and left. Keep the silhouettes legible
+    // both in the wheel and in the much smaller equipment slots.
+    const plum='352740',deep='263045',blue='466086',sky='82b8d5',glint='dcf6ef',
+      brass='d58933',lemon='ffe178',wine='8c3441',coral='ff7044',jade='42988e',foam='8bf1c4'
+    const stud=(x,y)=>{box(ink,x,y,3,3);box(gold,x,y,2,2);box(white,x,y,1,1)}
+    function rim(x,y,w,h,body,shadow,shine){
+      plate(shadow,x,y,w,h);plate(body,x,y,w-2,h-2)
+      box(shine,x+2,y,w-5,2);box(shine,x,y+2,2,h-5);box(white,x+2,y,3,1)
+    }
+    function strap(x,y,w){
+      box(ink,x,y,w,5);box(wood,x,y+1,w,3);box('e78448',x+1,y+1,w-3,1)
+      box(brass,17,y-1,6,6);box(lemon,17,y-1,5,4);box(plum,18,y+1,3,2)
     }
     if(id===0){
-      for(const [x,y] of [[7,16],[15,10],[24,10],[32,16]]){
-        oval(ink,x,y,4,6);oval('c26a3e',x,y,3,5);oval('f7ad56',x,y-1,3,4);box(white,x-2,y-3,2,3)
+      for(const [x,y] of [[7,17],[14,10],[24,9],[32,15]]){
+        oval('923e36',x,y,4,6);oval('ef893d',x,y-1,4,5)
+        oval('ffcc74',x-1,y-2,3,3);box(white,x-2,y-4,2,2)
       }
-      oval(ink,19,27,11,9);oval('a64731',19,27,10,8)
-      oval('f3913c',19,25,9,7);oval('ffd06d',19,24,7,5)
-      box(white,15,21,5,2);box(wood,18,33,4,2)
-    }else if(id===1){
-      line(ink,10,16,5,29,9);line(wood,11,18,7,29,6)
-      line('e19559',11,18,7,29,2);line('6d3736',15,21,12,30,2)
-      for(let i=0;i<3;i++)line('633335',11-i,23+3*i,14-i,22+3*i)
-      box(gold,10,30,2,2);box(shade,16,24,8,2);line(shade,23,23,25,18,2)
-      line(iron,18,18,19,22,2);box(shade,6,14,25,5)
-      plate(iron,5,10,30,7);box(steel,7,10,26,4);box(light,7,10,26,1)
-      box(white,14,10,10,1);box(shade,18,11,7,2);box(ink,33,12,2,4)
-      for(let i=0;i<3;i++)line(shade,9+i*2,11,8+i*2,15)
-      box(iron,7,8,4,2);box(gold,31,8,2,2);box(gold,13,17,2,1)
+      oval(wine,20,28,12,8);oval('ed8133',19,27,11,8)
+      oval('ffbf55',19,24,9,6);oval('ffbf55',14,28,5,4);oval('ffbf55',24,28,5,4)
+      line('ffe8ac',13,24,18,20,2);box(white,15,22,3,2)
+    }else if(id===1||id===3){
+      const auto=id===3
+      // Walnut grip, blued slide, brass cartridge and painted sights.
+      line(ink,12,15,8,27,9);line('784039',13,17,9,28,6)
+      line('c16a40',12,17,8,28,5);line('ffbb68',12,19,9,28,1)
+      for(let j=0;j<3;j++)line(wood,11-j,23+j*3,14-j,21+j*3)
+      plate(plum,15,17,11,9);box(ink,18,18,6,6);line(steel,20,18,19,21,2)
+      plate(deep,7,10,auto?23:28,10)
+      if(auto){
+        line(iron,3,16,10,12,2);line(blue,3,20,11,16,2)
+        box(ink,2,12,3,12);box(steel,2,13,2,8)
+        line(deep,18,22,18,33,5);box(iron,19,24,3,10);box(sky,19,25,1,8)
+        box(ink,17,34,8,2);box(brass,18,34,6,1)
+        box(plum,30,11,7,7);box(steel,30,12,7,2);box(ink,35,11,2,7)
+        for(let i=0;i<4;i++){box(wood,23+2*i,17,2,5);box('ee9052',23+i*2,17,1,4)}
+      }
+      const w=auto?23:28
+      plate(blue,7,9,w,8);box(sky,8,10,w-2,3);box(glint,8,9,w-3,1)
+      box(white,10,9,6,1);box(ink,16,11,8,4);box(brass,17,12,5,2);box(white,18,12,3,1)
+      box(steel,8,7,4,2);box(coral,5+w,7,2,2)
+      for(let i=0;i<3;i++)line(deep,10+i*2,12,9+i*2,15)
+      for(let i=0;i<(auto?2:4);i++)box(deep,25+i*2,13,1,3)
+      box(ink,7,32,9,3);box(steel,7,32,7,1);stud(11,26)
     }else if(id===2){
-      line('6d3632',6,30,29,7,5);line(wood,6,30,29,7,3)
-      line('b46a38',18,15,29,4,8);line('ea9b4e',18,15,29,4,5)
-      line('ffda81',18,15,29,4,2);line('743e35',24,18,35,7,2)
-      line('ffe5a0',26,11,31,6);line(wood,23,17,29,11)
-      for(const i of [0,6]){line(shade,19+i,14-i,25+i,20-i,2);line(light,19+i,14-i,22+i,17-i,2)}
-      for(let i=0;i<4;i++)line(i%2?red:'f78546',8+i*2,28-i*2,11+i*2,31-i*2,2)
-      line(gold,4,30,9,35,2)
-    }else if(id===3){
-      line(shade,4,12,12,17,2);line(iron,4,20,12,18,2);box(wood,3,12,3,11)
-      box(shade,23,19,2,6);box(shade,17,24,7,2);box(steel,20,20,1,3)
-      box(ink,12,18,7,14);box(iron,13,20,5,10);box(shade,15,23,3,11);box(steel,15,29,1,5);box(iron,14,34,6,1)
-      box(shade,29,13,8,5);box(steel,32,14,5,1)
-      plate(shade,9,11,22,10);box(iron,10,12,20,5);box(light,10,11,19,1)
-      box(ink,15,13,9,3);box(steel,16,13,4,2);box(gold,21,14,2,1)
-      box(iron,11,8,3,3);box(iron,27,8,2,3);box(steel,18,8,5,2)
-      for(let i=0;i<4;i++)box(i%2?wood:'ce8147',24+2*i,17,2,5)
-      box(steel,11,18,2,1)
-    }else if(id===4){
-      fuse('759252')
-      oval('343728',17,24,10,12)
-      for(const [y,x,w,h] of [[12,13,9,3],[16,10,15,4],[21,8,19,5],[27,8,19,4],[32,12,11,3]]){
-        box('505933',x,y,w,h);box('808c46',x,y,w-3,h-1);box('b9bd64',x+2,y,3,1)
-        for(const a of [14,21])if(a>x&&a<x+w-1)box('33332d',a,y,1,h)
+      line('643441',5,31,29,7,6);line(wood,5,31,29,7,4)
+      line('69383a',15,18,29,4,8);line('b75b35',15,18,29,4,6)
+      line('f69845',16,17,29,4,4);line('ffe583',16,17,29,4,2)
+      line('853738',24,17,33,8);line('ffbd55',25,11,30,6)
+      for(const i of [0,8]){
+        line(plum,17+i,16-i,23+i,22-i,3);line(sky,17+i,16-i,23+i,22-i,2)
+        line(white,17+i,16-i,19+i,18-i);stud(21+i,20-i)
       }
-      oval(ink,27,11,5,5);oval(steel,27,11,4,4);oval(ink,27,11,3,3);box(white,25,8,3,1)
+      for(let i=0;i<5;i++)line(i%2?wine:coral,6+i*2,30-i*2,10+i*2,34-i*2,2)
+      line(brass,4,30,9,35,3);line(lemon,4,30,9,35)
+    }else if(id===4||id===6||id===7){
+      const frag=id===4,flash=id===7
+      if(frag){
+        oval('303a38',18,24,11,12)
+        for(const [y,x,w] of [[12,13,11],[17,10,17],[22,8,21],[27,9,19],[32,13,11]]){
+          box('596736',x,y,w,4);box('95ac46',x,y,w-3,3);box('d5dd68',x+1,y,w-6,1)
+          for(const k of [14,21])if(k>x&&k<x+w-1)box('354132',k,y,1,4)
+        }
+      }else{
+        cylinder(9,12,19,23,flash?'819693':'adced9',flash?'394e60':blue,flash?'c3d6c3':glint)
+        for(const y of [11,33])rim(8,y,21,4,iron,deep,steel)
+        if(flash){
+          for(const y of [16,28])for(let x=12;x<26;x+=4)box(deep,x,y,2,3)
+          box(wine,10,20,17,7);box(red,10,20,14,6);box(coral,12,20,2,6)
+          line(white,19,19,16,23,2);line(lemon,20,22,17,26,2)
+          box(lemon,33,2,2,7);box(white,31,4,6,2)
+        }else{
+          box('284581',10,19,17,9);box('387ed4',10,19,14,8);box('6be3ee',12,19,2,8)
+          box(glint,16,23,7,2);box(glint,18,21,3,3)
+          for(const [x,y,w] of [[26,9,2],[29,6,3],[32,4,3]])oval('d2c4ac',x,y,w,w-1)
+        }
+      }
+      fuse(frag?'90a053':blue)
+      oval(ink,26,11,5,5);oval(steel,26,11,4,4);oval(ink,26,11,3,3);box(white,24,8,4,1)
+      box(gold,14,7,4,2)
     }else if(id===5){
-      cylinder(8,19,15,17,'84acaa','3c6874','cfe8d2')
-      box('97c1b6',10,17,11,4);box('689598',13,10,5,9);box(white,14,12,2,8)
-      cylinder(10,22,11,12,'dc732a','92402b','ffa637')
-      box(white,10,21,2,6);box(gold,13,22,7,1);box('92432c',13,11,4,4)
-      box('467c84',11,8,9,3);box(light,12,8,7,1)
-      line('946245',15,7,20,4,3);line('e3b470',20,4,28,12,3)
-      line(white,15,7,20,4);line(white,20,4,27,11)
-      oval(red,29,13,5,5);line(red,28,5,31,12,2);line('ff8726',33,8,31,13,2)
-      oval('ff9325',29,13,4,4);line(gold,29,9,27,14,3);oval(white,29,15,2,2)
-    }else if(id===6||id===7){
-      const flash=id===7
-      fuse(flash?'b44037':iron)
-      cylinder(11,12,17,23,flash?'889e88':'a9bacc',flash?'4b6055':'667287',flash?'c8d0ab':'e1efed')
-      for(const y of [11,33])cylinder(10,y,19,4,iron,shade,steel)
-      if(flash){
-        band(20,red,'972e3a','ff8360')
-        for(const y of [16,29])for(let x=14;x<26;x+=4)box(shade,x,y,2,2)
-        line(gold,30,5,33,2,2);line(white,34,7,36,7,2)
-      }else band(20,'417abe','2d4d8c','73bfef')
+      rim(8,18,17,19,'449598','24516a',foam)
+      plate('da502c',11,23,12,12);box('ff9229',11,23,9,9);box(lemon,12,23,9,2)
+      line(jade,9,19,14,14,4);line('2f6d79',16,14,21,19,4)
+      box(jade,13,10,7,10);box(glint,14,11,2,7);box(white,10,20,2,10)
+      box(plum,12,8,9,4);box(foam,12,8,8,2);line(wood,15,6,22,3,4)
+      line('f9d689',15,6,22,3,2);line('e3994c',23,4,28,12,3)
+      line(white,22,4,27,12)
+      oval(red,30,14,5,6);line(red,30,4,33,14,2)
+      line(coral,26,9,29,16,3);line('ff9624',34,10,30,16,2)
+      oval(gold,30,15,3,4);oval(white,30,16,1,2)
+      strap(9,27,15)
+    }else if(id===8){
+      for(const x of [6,20])rim(x,6,14,29,'c38046','794436','ffcf75')
+      for(const y of [11,27]){box(plum,5,y,30,5);box(iron,6,y+1,27,2)}
+      line(red,10,23,8,20,2);box(red,8,9,2,12);box(red,9,9,6,2)
+      line(sky,25,22,30,17,2);box(sky,30,12,2,7)
+      plate(ink,12,14,16,17);box(blue,13,15,13,14);box(ink,14,16,11,5)
+      box('82bf78',15,17,9,3);box('eaff97',16,17,4,1)
+      for(let i=0;i<9;i++)box(i===8?red:light,15+i%3*3,22+Math.floor(i/3)*3,2,1)
+      stud(26,7);box(red,28,7,3,3)
+    }else if(id==='ammo'){
+      for(const [x,y] of [[4,11],[16,5],[28,11]]){
+        oval('ba602f',x+3,y+6,3,6);box('ffab52',x+2,y+2,2,7)
+        rim(x-1,y+8,9,24-y,brass,wood,lemon)
+        box(ink,x-1,31,9,2);box(gold,x-1,33,9,2)
+      }
+    }else if(id==='cap'||id==='helm'){
+      const cap=id==='cap',hi=cap?foam:glint,base=cap?jade:sky,low=cap?'236170':blue
+      oval(low,20,19,14,12);oval(base,19,18,12,10)
+      plate(low,6,17,28,10);box(base,7,17,22,6)
+      line(hi,9,16,15,10,2);box(hi,14,9,8,2)
+      if(cap){
+        box('246064',19,8,2,14);box(gold,17,6,5,2)
+        rim(3,23,28,7,jade,low,hi)
+      }else{
+        for(const x of [6,29]){rim(x,21,5,10,base,low,hi);stud(x,28)}
+        rim(5,20,30,6,iron,deep,light)
+        box(light,18,8,4,13);box(white,18,8,1,11)
+      }
+      stud(17,17);box(brass,16,18,6,2);box(lemon,18,16,2,6)
+    }else if(id==='boots'||id==='snow'){
+      const snow=id==='snow'
+      for(const [x,y] of [[15,6],[4,11]]){
+        rim(x+7,y,12,18,snow?wood:jade,deep,snow?gold:foam)
+        rim(x,y+12,19,10,snow?brass:jade,deep,snow?lemon:foam)
+        box(plum,x,y+20,19,3);box(steel,x,y+20,16,1)
+        for(let k=0;k<3;k++)box(lemon,x+7,y+4+k*3,6,1)
+        if(snow){
+          box(brass,x-2,y+23,23,2);line(lemon,x-2,y+21,x+1,y+24,2)
+          for(let k=0;k<3;k++)box(wood,x+5+5*k,y+21,2,4)
+        }
+      }
     }else{
-      cylinder(7,5,26,31,'c69f66','856143','f7d597')
-      box('e3c18c',10,7,19,26);box('ac7d4d',18,7,2,26)
-      for(const y of [12,26]){box('553f35',7,y,26,4);box('796143',8,y,23,2)}
-      box('604735',17,5,5,31);box('917954',18,6,3,29)
-      line('386680',14,22,10,19,2);box('386680',10,10,2,10);box('386680',11,9,4,2)
-      line(red,25,24,28,20,2);box(red,28,16,2,5)
-      box(red,25,8,4,3);box(white,26,8,2,1)
-      plate(ink,13,14,13,16);box('494559',14,15,11,13);box(ink,15,16,9,4);box('9ebc6d',16,17,7,2)
-      box('dcffa1',17,17,2,1)
-      for(let i=0;i<9;i++)box(i===8?red:steel,16+i%3*3,21+Math.floor(i/3)*3,2,2)
+      const [base,low,hi]={coat:[red,wine,coral],hide:['c47239','753741','ffbe6a'],
+        steel:[steel,blue,glint],gold:[gold,'aa5436','ffef8a']}[id]
+      const coat=id==='coat'
+      rim(9,9,22,25,base,low,hi)
+      for(const x of [4,26]){
+        rim(x,8,10,coat?19:10,base,low,hi)
+        box(low,x,15,9,2);stud(x+2,11)
+      }
+      box(ink,15,8,10,5);box(ink,17,12,6,3)
+      for(const s of [-1,1]){
+        line(hi,14+(s+1)*5,8,19,15,2)
+        line(low,11+(s+1)*8,19,19,22,2)
+      }
+      if(id==='steel')for(let j=0;j<3;j++)for(let k=0;k<5;k++)box(light,12+3*k+j%2,18+j*3,2,2)
+      if(id==='gold'){oval(wine,20,19,3,4);box(coral,19,16,2,4);box(white,19,17,1,1)}
+      if(coat){box(ink,19,15,2,17);for(const y of [18,22,26,30])box(lemon,20,y,2,2)}
+      else strap(9,26,22)
     }
     const colors=new Map()
     for(let y=0;y<40;y++){

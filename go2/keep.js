@@ -932,12 +932,25 @@ function createKeep(T,scene,art,api){
     const barrel=id+'-cask',cask=fixtures.find(o=>o.id===barrel)
     if(!cask)return
     const {x,z}=cask
-    const o=item(barrel,x,z,'barrel','Разбить бочку',smash)
+    function leaveLoot(){
+      const loot=item(barrel,x,z,'chest','Подобрать припасы',()=>{
+        if(save.used[barrel])return
+        remove(loot);api.lootBarrel?.()
+        if(R.army&&Number(id.slice(1))%3===0){save.potions++;say('Зелье · +1')}
+        else{api.coin();say('Дублон · +1')}
+        persist()
+      })
+      loot.group.scale.setScalar(.54);loot.caskLoot=true
+    }
+    if(save.flags[barrel])return leaveLoot()
+    const o=item(barrel,x,z,'barrel','',null)
     function smash(){
       if(!o.hp)return false
-      o.hp=0;remove(o);tone(116,true);api.lootBarrel?.()
-      if(R.army&&Number(R.id.slice(1))%3===0){save.potions++;say('Зелье · +1')}else{api.coin();say('Дублон · +1')}
-      persist();return true
+      o.hp=0;o.group.visible=false
+      blocks=blocks.filter(b=>b!==o.block)
+      props.splice(props.indexOf(o),1)
+      tone(116,true);save.flags[barrel]=true
+      leaveLoot();persist();return true
     }
     Object.assign(o,{wild:true,hp:1,radius:.58,damage:smash,block:solid(x,z,.98,.98)});broken.push(o)
   }
@@ -1051,7 +1064,7 @@ function createKeep(T,scene,art,api){
     if(R===ground)return !save.started?wishes[0]:!clear('out')?'Одолей дозор у ворот':!f.watch?'Обойди правую башню. Найди огонь дозора':!f.cart?'Осмотри телегу справа от ворот':'Войди в водосток слева от ворот'
     if(phase)return ['','I · Отступай после удара','II · Берегись рун на полу','III · Уходи из колец'][phase]
     if(R.army&&!clear(R.id))return 'Осталось врагов · '+targets.filter(g=>g.hp).length
-    const find=props.find(o=>o.kind!=='barrel'&&!save.used[o.id])
+    const find=props.find(o=>!o.caskLoot&&o.kind!=='barrel'&&!save.used[o.id])
     if(find)return find.title+' · ищи лёгкий блеск'
     if(R.level<0&&f.b1&&!f.b4)return 'Камера лоцмана к западу от караула'
     if(R.level<0&&f.b4&&!f.b6)return 'Освободи медника к востоку от караула'
@@ -1079,7 +1092,7 @@ function createKeep(T,scene,art,api){
       if(save.last)offer(pos(0,25),save.end?'Вернуться в замок':'К контрольной точке',()=>enter(save.last,'out',savedPoint(save.last,Array.isArray(save.entry)?new T.Vector3().fromArray(save.entry):null)),4)
     }
     for(const o of props)if(!save.used[o.id]&&(R!==ground||save.started)){
-      offer(o.p,o.title,()=>o.kind==='barrel'||clear(R.id)?o.fn():say('Сначала обезвредь стражу'))
+      if(o.kind!=='barrel')offer(o.p,o.title,()=>o.caskLoot||clear(R.id)?o.fn():say('Сначала обезвредь стражу'))
     }
     for(const d of doors){
       const key=locked(d)
@@ -1208,8 +1221,8 @@ function createKeep(T,scene,art,api){
         route.push(hero);route.reverse()
       }
     }
-    const items=props.filter(o=>o.group.visible&&!save.used[o.id]&&(R!==ground||save.started)&&(o.kind==='barrel'||clear(R.id))&&(o.id!=='cart'||save.flags.watch))
-    const sealedChest=props.find(o=>o.group.visible&&!save.used[o.id]&&['chest','food','key','relic'].includes(o.kind)&&!clear(R.id))
+    const items=props.filter(o=>o.group.visible&&!save.used[o.id]&&(R!==ground||save.started)&&(o.kind==='barrel'||o.caskLoot||clear(R.id))&&(o.id!=='cart'||save.flags.watch))
+    const sealedChest=props.find(o=>!o.caskLoot&&o.group.visible&&!save.used[o.id]&&['chest','food','key','relic'].includes(o.kind)&&!clear(R.id))
     return {target,hints,route,enemies,items,sealedChest}
   }
   return {stage,tick,signal,persist,prepare:()=>enter('out'),idle,floor,blocked,trace,collide,damage,struck,map:()=>{if(!dialog)map()},

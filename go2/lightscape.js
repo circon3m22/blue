@@ -234,11 +234,11 @@ function islandSky(T,clock){
    if(e.code==='KeyY')nextWeather()
  })
  let sunrise
- function update(p,wet,desert,indoors,landfall=false){
+ function update(p,wet,desert,indoors,landfall=false,harbourPass=false){
    const time=clock.value
    dt=max(0,min(.25,time-previous));previous=time
-   if(landfall)sunrise=time
-   const hour=landfall?6.24:[((sunrise==null?14.55+time/48:6.24+(time-sunrise)/48))%24,6.35,13.8,17.68,22][setting[0]]
+   if(landfall&&!harbourPass)sunrise=time
+   const hour=harbourPass?6.46:landfall?6.24:[((sunrise==null?14.55+time/48:6.24+(time-sunrise)/48))%24,6.35,13.8,17.68,22][setting[0]]
    const angle=(hour-6)*PI/12,alt=sin(angle)
    const night=1-smooth(-.29,.046,alt)
    const glow=(1-smooth(.065,.52,abs(alt)))*(1-night)
@@ -250,7 +250,7 @@ function islandSky(T,clock){
    const front=.5+.5*cos((time-175)*2*PI/341+.007*(p.x-1080)-.003*(p.z-2480))
    // Two independent fronts. Integrate drift so particles do not teleport
    // when a gust arrives or the player crosses a biome boundary.
-   const mode=landfall?1:setting[1],auto=mode===0
+   const mode=landfall||harbourPass?1:setting[1],auto=mode===0
    const cyclone=.5+.5*cos((time-440)*2*PI/863)
    const sand=indoors?0:mode===5?1:auto?smooth(.48,.92,desert)*smooth(.81,.985,front):0
    const hurricane=indoors?0:mode===4?1:auto?smooth(.951,.999,cyclone)*smooth(.83,.986,front)*(1-sand):0

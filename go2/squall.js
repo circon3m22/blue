@@ -72,3 +72,50 @@ function offshoreSquall(T,scene){
     dispose(){scene.remove(wall);wall.geometry.dispose();field.dispose();shader.dispose()}
   }
 }
+
+// Billows at fixed world positions, with two independently drifting noise
+// scales. Depth testing lets roofs, branches and quays cut through the fog.
+function dawnVeils(T,scene,patches,tint){
+  const root=new T.Group(),geo=new T.PlaneGeometry(1,1)
+  const material=new T.ShaderMaterial({
+    uniforms:{age:{value:0},tint:{value:new T.Color(tint)}},
+    transparent:true,depthWrite:false,
+    vertexShader:`
+      varying vec2 st;
+      varying vec3 local;
+      void main(){
+        st=uv;
+        vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);
+        local=vec3(modelMatrix[3].xz,-c.z);
+        vec2 size=vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));
+        c.xy+=position.xy*size;
+        gl_Position=projectionMatrix*c;
+      }`,
+    fragmentShader:`
+      uniform float age;uniform vec3 tint;
+      varying vec2 st;
+      varying vec3 local;
+      float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+      float noise(vec2 p){
+        vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),
+                   mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+      }
+      void main(){
+        vec2 p=st*2.-1.,q=p*vec2(5.,1.75)+local.xy*.18;
+        float vapor=.58*noise(q-vec2(age*.102,0.))+.42*noise(q*2.7-vec2(age*.18,age*.035));
+        float a=(1.-smoothstep(.0,1.,dot(p,p)))*smoothstep(2.,11.,local.z);
+        gl_FragColor=vec4(tint,a*(.075+.35*vapor));
+        #include <colorspace_fragment>
+      }`
+  })
+  for(const [x,y,z,w,h] of patches){
+    const sheet=new T.Mesh(geo,material)
+    sheet.position.set(x,y,z);sheet.scale.set(w,h,1)
+    sheet.renderOrder=5;root.add(sheet)
+  }
+  scene.add(root)
+  return {update:t=>material.uniforms.age.value=t,dispose(){
+    scene.remove(root);geo.dispose();material.dispose()
+  }}
+}

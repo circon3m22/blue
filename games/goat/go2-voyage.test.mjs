@@ -14,12 +14,13 @@ function load(file,fn){
    addEventListener:(name,f)=>events[name]=f,removeEventListener:name=>delete events[name],
    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
    history:{replaceState(a,b,url){browser.url=url}},setTimeout:f=>f()}
+ if(file==='rescue.js')runInNewContext(readFileSync(new URL('../../go2/skebob.js',import.meta.url),'utf8'),browser)
  const script=readFileSync(new URL('../../go2/'+file,import.meta.url),'utf8')
  return {create:runInNewContext(script+'\n'+fn,browser),events,elements,storage,browser}
 }
 const key='go2.delivery.2'
 const port=(x,z)=>[1423+x,2262+z],shore=()=>2560
-function setup(done,crossings=[]){
+function setup(done,crossings=[],savedBeach){
  const {create,elements,storage}=load('rescue.js','createRescue')
  const world=load('voyage.js','buildVoyage').create(new T.Scene(),draw=>{
    draw(Object.fromEntries(['box','rod','pole','bud','cone','tri'].map(k=>[k,()=>{}])))
@@ -29,6 +30,7 @@ function setup(done,crossings=[]){
    storage.set('go2.rescue.1','15')
    storage.set(key,JSON.stringify(done===true?{done:true,club:true}:done))
  }
+ if(savedBeach)storage.set(key,JSON.stringify(savedBeach))
  const floor=(x,z)=>world.deck(x,z)??1
  const game=create(T,new T.Scene(),shore,floor,{play(){}},()=>true,port,()=>new T.Group(),()=>true,()=>{},null,world)
  const enemy=()=>({root:new T.Group(),pose(){}})
@@ -240,6 +242,30 @@ test('arrival, first ambush, club, reinforcements, delivery and pier film',()=>{
  film.after()
  assert.equal(film.friend.visible,false)
  tick('port');assert.equal(game.current.kind,'start')
+})
+
+test('reload between defeating the sentry and taking the club preserves the pickup',()=>{
+ const first=setup(false)
+ const guard={root:new T.Group(),p:new T.Vector3(1084,1,2553)}
+ first.game.setup([guard],null,{houses:[]},null)
+ first.game.ashore();first.p.copy(guard.p);first.tick()
+ guard.hp=0;first.game.struck(guard)
+ const saved=first.read()
+ assert.equal(saved.club,false)
+ assert.deepEqual(saved.clubDrop,guard.p.toArray())
+ const back=setup(false,[],saved)
+ const next={root:new T.Group(),p:guard.p.clone()}
+ let grants=0
+ back.world.reinforce=()=>grants++
+ back.game.setup([next],null,{houses:[]},null)
+ back.p.copy(guard.p);back.tick();back.tick()
+ assert.equal(next.hp,0)
+ assert.equal(grants,0)
+ assert.equal(back.game.current.kind,'club')
+ back.action();back.tick()
+ assert.equal(grants,1)
+ assert.equal(back.read().club,true)
+ assert.equal(back.read().clubDrop,undefined)
 })
 
 test('Pier camera keeps both actors in frame and restores the original position on exit or skip',()=>{

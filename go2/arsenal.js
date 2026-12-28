@@ -23,8 +23,9 @@ const Arsenal=(()=>{
   const slots={head:'Голова',body:'Корпус',feet:'Обувь'}
   let state
   function restore(value){
-    const fresh={bag:{club:1},wear:{},hp:{},clips:[0,0,0,0],opened:{},weapon:2}
+    const fresh={bag:{},wear:{},hp:{},clips:[0,0,0,0],opened:{},weapon:0}
     state=value?.bag&&value?.clips?value:fresh
+    if(!allowed(state.weapon))state.weapon=0
     persist()
   }
   function persist(){
@@ -97,7 +98,7 @@ const Arsenal=(()=>{
     if(!catalog[id]||!catalog[id][1]||coins<catalog[id][1]||!give(id))return 0
     return catalog[id][1]
   }
-  const api={catalog,guns,throws,slots,qty,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,
+  const api={catalog,guns,throws,slots,qty,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

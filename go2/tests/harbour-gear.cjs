@@ -1,0 +1,105 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {runInNewContext}=require('node:vm')
+const {createRequire}=require('node:module')
+const T=createRequire(__dirname+'/../../games/goat/package.json')('three')
+const read=file=>require('node:fs').readFileSync(__dirname+'/../'+file,'utf8')
+function boot(files,api,saved={}){
+  const events={},elements={}
+  const element=()=>({style:{},classList:{add(){},remove(){}},querySelector:()=>element(),
+    replaceChildren(){},append(node){elements[node.id]=node},remove(){}})
+  const document={body:element(),createElement:element,querySelector:()=>null,
+    getElementById:id=>elements[id]??=element()}
+  document.getElementById('southMenu').hidden=true
+  const browser={document,innerWidth:844,innerHeight:390,setTimeout:f=>f(),
+    addEventListener:(name,f)=>events[name]=f,removeEventListener:name=>delete events[name],
+    localStorage:{getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v}}
+  return {api:runInNewContext(files.map(read).join('\n;')+'\n;'+api,browser),events,elements}
+}
+const key=code=>({code,stopImmediatePropagation(){},preventDefault(){}})
+test('Ракушки dawn passes follow town coordinates and clean up once on finish or skip',()=>{
+  for(const skip of [false,true]){
+    const {api,events}=boot(['squall.js','landing.js'],'pierEnding')
+    const scene=new T.Scene(),dog=new T.Group(),friend=new T.Group()
+    friend.position.set(1431,1.48,2281)
+    dog.position.set(1432,1.48,2280)
+    const start=dog.position.clone()
+    let ended=0
+    const film=api(T,scene,friend,dog,{play(){}},()=>ended++,(x,z)=>[1431-z,2281+x])
+    let elapsed=0
+    for(const t of [3,14,17,23,29,33]){
+      const cam=film.tick(t-elapsed,t)
+      elapsed=t
+      assert.equal(!!cam.harbourPass,t>=17)
+      if(cam.harbourPass){
+        assert.ok(cam.focusPoint.distanceTo(friend.position)<100)
+        assert.ok(cam.position.distanceTo(friend.position)<100)
+        assert.ok(cam.matrixWorld.elements.every(Number.isFinite))
+        assert.ok(cam.haze>0)
+      }
+      if(skip&&t===23){events.keydown(key('Escape'));break}
+    }
+    assert.equal(ended,0)
+    assert.equal(film.tick(1,elapsed+1),null)
+    assert.equal(film.tick(1,elapsed+2),null)
+    assert.equal(ended,1)
+    assert.equal(scene.children.length,0)
+    assert.ok(dog.position.equals(start))
+    assert.equal(events.keydown,undefined)
+  }
+})
+function beach(saved){
+  const {api,events,elements}=boot(['arsenal.js','gear.js','locker.js'],'({Arsenal,Locker})',saved)
+  const sites=new Proxy({},{get:()=>[860,900]}),awards=[]
+  const update=api.Locker.world(T,new T.Scene(),()=>new T.Group(),()=>0,sites,
+    {X:0,Z:0},()=>20,()=>{},label=>awards.push(label))
+  const p=new T.Vector3(1010,0,14)
+  const tick=()=>update(p,true,false,.03)
+  tick()
+  return {p,tick,button:elements.supply,A:api.Arsenal,events,awards}
+}
+test('A broken barrel stays broken, with its contents waiting for an explicit pickup after reload',()=>{
+  const saved={}
+  const {A,p,tick,button}=beach(saved)
+  assert.deepEqual(Object.keys(A.state.bag),[])
+  assert.equal(button.hidden,true)
+  button.onclick()
+  assert.equal(A.qty('fire'),0)
+  assert.equal(A.hitBarrels(p,{x:1,z:0},2),true)
+  tick()
+  assert.equal(A.qty('fire'),0)
+  assert.equal(A.state.opened.coast0,'broken')
+  const b=beach(saved)
+  assert.equal(b.A.hitBarrels(p,{x:1,z:0},2),false)
+  assert.match(b.button.textContent,/Подобрать/)
+  assert.equal(b.A.qty('fire'),0)
+  b.button.onclick()
+  b.button.onclick()
+  assert.equal(b.A.qty('fire'),1)
+  assert.equal(beach(saved).button.hidden,true)
+})
+test('The sentry has a separate quest drop. Enemy prizes and gear wait for E',()=>{
+  const {A,p,tick,button,events,awards}=beach({})
+  A.drop({p,id01:0})
+  tick()
+  assert.equal(button.hidden,true)
+  A.drop({p,air:true})
+  tick()
+  assert.deepEqual(awards,[])
+  assert.equal(A.qty('smoke'),0)
+  assert.equal(A.qty('club'),0)
+  events.keydown(key('KeyE'))
+  assert.deepEqual(awards,['Перо'])
+  assert.equal(A.qty('smoke'),1)
+  assert.equal(button.hidden,true)
+})
+test('Every weapon, throwable and wearable has a distinct pixel glyph',()=>{
+  const {api}=boot(['gear.js'],'GearKit')
+  const ids=[0,1,2,3,4,5,6,7,8,'ammo','cap','helm','coat','hide','steel','gold','boots','snow']
+  const icons=ids.map(id=>api.icon(id))
+  assert.equal(new Set(icons).size,ids.length)
+  for(const svg of icons){
+    assert.match(svg,/viewBox="0 0 40 40" shape-rendering="crispEdges"/)
+    assert.doesNotMatch(svg,/undefined|NaN/)
+  }
+})

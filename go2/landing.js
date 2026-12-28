@@ -10,7 +10,7 @@ function coastFilm(T,duration,name,lines,frame,finish){
   document.body.append(overlay)
   const title=overlay.querySelector('span'),sub=overlay.querySelector('p')
   title.textContent=name;sub.style.bottom='5.4vh';sub.style.fontSize='clamp(12px,1.88vw,17px)'
-  let age=0,skip=false
+  let age=0,skip=false,finished=false
   const bypass=()=>{skip=true}
   function key(e){
     if(['Escape','Enter','Space'].includes(e.code)&&!e.repeat)bypass()
@@ -21,8 +21,10 @@ function coastFilm(T,duration,name,lines,frame,finish){
   document.body.classList.add('landing')
   const ease=(a,b)=>{const u=Math.min(1,Math.max(0,(age-a)/(b-a)));return u*u*(3-2*u)}
   return {tick(dt,time){
+    if(finished)return null
     age=skip?duration:age+dt
     if(age>=duration){
+      finished=true
       removeEventListener('keydown',key,true)
       document.body.classList.remove('landing')
       overlay.replaceChildren();overlay.style.pointerEvents='none'
@@ -34,10 +36,17 @@ function coastFilm(T,duration,name,lines,frame,finish){
     cam.aspect=innerWidth/innerHeight
     cam.fov=cam.aspect<1?63:42
     const line=lines.filter(([at])=>age>=at).at(-1)
-    sub.hidden=!line;sub.textContent=line?.[1]||''
+    sub.hidden=!line?.[1];sub.textContent=line?.[1]||''
     title.style.opacity=String(1-ease(2,3))
     overlay.style.backgroundColor='rgba(6,11,23,'+Math.max(1-ease(0,1.3),ease(duration-.75,duration))+')'
     frame(cam,age,ease,dt,time)
+    if(cam.harbourPass){
+      title.textContent='РАКУШКИ'
+      title.style.cssText='left:6%;top:auto;bottom:12%;letter-spacing:.23em;font-size:clamp(20px,4vw,48px);color:#fff3cb'
+      title.style.opacity=ease(16.45,17.41)*(1-ease(19.3,20.72))
+    }
+    if(cam.harbourCut&&age>15&&age<16.8)
+      overlay.style.backgroundColor='rgba(16,14,31,'+(ease(15,15.8)*(1-ease(15.8,16.8)))+')'
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
     return cam
   }}
@@ -110,7 +119,7 @@ function southLanding(T,scene,player,shore,ground,audio,finish){
   return film
 }
 
-function pierEnding(T,scene,friend,dog,audio,finish){
+function pierEnding(T,scene,friend,dog,audio,finish,port){
   const player=dog.position,heading=dog.rotation.y
   const p=friend.position,bank=offshoreSquall(T,scene)
   const ax=.447,az=.894
@@ -120,14 +129,21 @@ function pierEnding(T,scene,friend,dog,audio,finish){
   player.set(p.x+az*1.98,p.y,p.z-ax*1.98)
   bank.wall.scale.set(129,36,1)
   bank.wall.position.set(p.x+ax*94,18,p.z+az*94);bank.wall.rotation.y=Math.atan2(ax,az)
-  let thunder=false
-  return coastFilm(T,18,'РАКУШКИ  ·  ПИРС',[
+  let thunder=false,city
+  return coastFilm(T,port?34:18,'РАКУШКИ  ·  ПИРС',[
     [.86,'Черемша · Ты нашёл все три! Врач уже ждёт.'],
     [4.1,'Кнопик · А корабль?'],
     [6.24,'Черемша · Волны разнесли его о скалы. Ничего не осталось.'],
     [10.33,'Черемша · Видишь там, за мысом? Циклон всё ещё бушует.'],
-    [15.36,'КОНЕЦ ПРОЛОГА']
+    [14.97,''],[port?30.4:15.36,'КОНЕЦ ПРОЛОГА']
   ],(cam,t,ease)=>{
+    cam.harbourCut=!!port
+    if(port&&t>=15.8){
+      bank.wall.visible=false
+      city??=harbourDawn(T,scene,port)
+      city.fly(cam,t)
+      return
+    }
     bank.animate(t,Math.exp(-Math.abs(t-13.6)*8)+.6*Math.exp(-Math.abs(t-13.94)*10))
     const q=ease(9.54,16)
     const headingToPier=Math.atan2(p.x-player.x,p.z-player.z)
@@ -151,5 +167,63 @@ function pierEnding(T,scene,friend,dog,audio,finish){
       cam.lookAt(p.x+ax*85,10+q*6,p.z+az*85);cam.fov-=q*9
       if(t>14&&!thunder){audio.play('thunder',player,.69);thunder=true}
     }
-  },()=>{player.copy(resume);dog.rotation.y=heading;bank.dispose();finish()})
+  },()=>{player.copy(resume);dog.rotation.y=heading;city?.dispose();bank.dispose();finish()})
+}
+
+// Town coordinates are measured from the foot of the pier, not the player.
+// Cubic tracks carry velocity through each shot and separate the focus pull
+// from the movement of the dolly.
+function harbourDawn(T,scene,port){
+  const world=([x,h,z])=>{
+    const [u,v]=port(x,z)
+    return new T.Vector3(u,h,v)
+  }
+  const track=(...points)=>new T.CubicBezierCurve3(...points.map(world))
+  const shots=[
+    [15.8,21.4,48,42,
+     track([-32,6,42],[-21,7,32],[-9,11,22],[2,15,12]),
+     track([3,5,-12],[4,6,-18],[1,8,-27],[-3,9,-35])],
+    [21.4,26.8,45,51,
+     track([-1,10,-22],[0,9,-32],[1,13,-39],[3,16,-47]),
+     track([1,10,-45],[2,12,-52],[-2,14,-63],[-5,16,-75])],
+    [26.8,34,50,43,
+     track([-42,25,-74],[-31,31,-68],[-17,37,-61],[-2,40,-53]),
+     track([3,10,-28],[6,9,-18],[11,8,-7],[19,7,7])]
+  ]
+  const fog=dawnVeils(T,scene,[
+    [-32,3,5,106,9],[42,4,0,92,11],[-38,8,-29,72,8],[39,9,-38,75,10],
+    [-24,12,-53,93,13],[25,14,-67,96,12],[-3,21,-93,155,25],
+    [0,5,61,195,17],[49,8,90,222,22],[-47,27,-132,216,39]
+  ].map(([x,h,z,w,d])=>[...world([x,h,z]).toArray(),w,d]),0xffd5bd)
+  const flock=new T.Group(),wing=new T.BufferGeometry()
+  wing.setAttribute('position',new T.Float32BufferAttribute([0,0,.1,.38,.12,.02,0,0,-.12,.38,.12,.02,.69,.04,-.14,0,0,-.12],3))
+  const ivory=new T.MeshBasicMaterial({color:0xffe6c6,side:T.DoubleSide})
+  for(let i=0;i<8;i++){
+    const gull=new T.Group()
+    for(const s of [-1,1]){
+      const m=new T.Mesh(wing,ivory);m.scale.x=s;gull.add(m)
+    }
+    flock.add(gull)
+  }
+  scene.add(flock)
+  const target=new T.Vector3()
+  return {fly(cam,t){
+    const [start,end,wide,long,rail,aim]=shots.find(s=>t<s[1])||shots[2]
+    const u=(t-start)/(end-start)
+    rail.getPoint(u,cam.position);aim.getPoint(u,target)
+    cam.lookAt(target)
+    cam.rotateZ(.012*Math.sin(u*Math.PI)*(start===21.4?-1:1))
+    cam.fov=wide+(long-wide)*u+Math.max(0,1.35-cam.aspect)*23
+    cam.harbourPass=true
+    cam.focusPoint=target
+    cam.haze=start===21.4?.0108:.0072
+    fog.update(t)
+    flock.children.forEach((g,i)=>{
+      const [x,z]=port(-24+(t-16)*4-i*1.35,-7+Math.sin(i*12.32)*5+(t-16)*.76)
+      g.position.set(x,10+Math.sin(i*7.33)*1.8+.46*(t-16)+.28*Math.sin(t+i),z)
+      g.rotation.y=1.84
+      const beat=.22+.53*Math.sin(7*t+i*3)*Math.max(0,Math.sin(t+i))
+      g.children[0].rotation.z=-beat;g.children[1].rotation.z=beat
+    })
+  },dispose(){fog.dispose();scene.remove(flock);wing.dispose();ivory.dispose()}}
 }

@@ -6,7 +6,9 @@ function boot(data={}){
 }
 test('locked guns cannot fire or load, a shared reserve cannot fill two magazines for free',()=>{
  const data={},a=boot(data)
- assert.equal(a.weapon,2)
+ assert.equal(a.weapon,0)
+ assert.equal(a.allowed(2),false)
+ assert.equal(Object.keys(a.state.bag).length,0)
  a.give('ammo',21)
  assert.equal(a.reload(1,17),0)
  assert.equal(a.fire(1),false)

@@ -17,3 +17,29 @@ body:has(#eagle:not([hidden])) #southBeachHud #rescue #useMed{right:calc(max(12p
 body:has(#eagle:not([hidden])) #rescue{max-width:min(360px,100vw - 90px)}
 body:has(#eagle:not([hidden])) #rescue:has(#useMed:not([hidden])){max-width:min(360px,100vw - 158px)}
 body.filmFrame #eagle{display:none!important}
+
+/* One action strip between sight and the right thumb controls. */
+body{--action-right:max(12px,env(safe-area-inset-right));--action-top:calc(max(12px,env(safe-area-inset-top)) + 114px)}
+body #eagle button{right:var(--action-right)}
+body:is(.winter,.walking) :is(#message,#southBeachHud #rescue button:not(#useMed),#southBeachHud #supply,#southBeachHud #citadel #keepAct,#eyrie>button){
+ position:fixed;inset:var(--action-top) var(--action-right) auto auto;transform:none;
+ width:max-content;max-width:min(36vw,266px);min-height:44px;
+ font:clamp(15px,2.1vw,18px)/1.12 Tiny,monospace;text-align:center;
+ padding:7px 12px;white-space:normal;text-wrap:balance;overflow-wrap:anywhere;
+ color:#281930;background:#ffd263;border:2px solid #24172e;
+ box-shadow:inset 0 3px #fff3a6,inset 0 -4px #d89239;
+ clip-path:polygon(5px 0,calc(100% - 5px) 0,calc(100% - 5px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 5px) calc(100% - 4px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 4px),0 calc(100% - 4px),0 4px,5px 4px);
+ pointer-events:auto;touch-action:manipulation
+}
+body:has(#message:not([hidden]),#rescue:not([hidden]) button.gold:not([hidden]),#keepAct:not([hidden]),#supply:not([hidden]),#eyrie>button:not([hidden])) #eagle span{display:none}
+@media(max-width:530px){
+ body:is(.winter,.walking) :is(#message,#southBeachHud #rescue button.gold,#southBeachHud #supply,#southBeachHud #citadel #keepAct,#eyrie>button){max-width:49vw}
+}
+@media(max-height:360px) and (orientation:landscape){
+ body{--action-top:calc(max(8px,env(safe-area-inset-top)) + 99px)}
+ body #eagle button{top:calc(max(8px,env(safe-area-inset-top)) + 48px);width:43px;height:40px}
+ body:is(.winter,.walking) :is(#message,#southBeachHud #rescue button.gold,#southBeachHud #supply,#southBeachHud #citadel #keepAct,#eyrie>button){font-size:14px;padding:4px 8px;min-height:38px;max-width:41vw}
+}
+@media(max-height:335px) and (orientation:landscape){
+ body.walking #southBeachHud.combat #southTouchActions{--touch-button:38px;--trigger:52px;--control-gap:4px}
+}
