@@ -26,42 +26,67 @@ function offshoreSquall(T,scene){
       vec2 n=texture2D(field,(i.xy+f.xy+i.z*vec2(37.,17.)+.5)/256.).rg;
       return mix(n.r,n.g,f.z);
     }
+    // Broad shelf, two rising cells and a wind-sheared anvil. The coordinates
+    // are fixed in the squall. Advection runs faster above the freezing level.
+    float cell(vec3 p,vec3 c,vec3 size){
+      return 1.-length((p-c)/size);
+    }
     float cloud(vec3 p){
-      float a=age*.08+p.y*1.6-length(p.xz)*1.5;
-      float c=cos(a),s=sin(a);
-      p.xz=mat2(c,s,-s,c)*p.xz;
-      float r=length(p.xz);
-      vec3 q=p*vec3(3.8,6.,3.8);
-      float n=.56*noise(q)+.29*noise(q*2.15+1.3)+.15*noise(q*5.7);
-      float cap=length(vec2(r*1.04,(p.y-.57)*3.2))-.76;
-      float column=r-.17-.34*smoothstep(.02,.49,p.y);
-      float base=max(column,.15-p.y);
-      return smoothstep(-.04,.15,.55*(n-.47)-min(cap,base));
+      vec3 q=p;
+      q.x+=.12*p.y+.05*sin(3.*p.z+age*.068)-.09;
+      float tower=cell(q,vec3(.11,.504,.0),vec3(.37,.354,.6));
+      tower=max(tower,cell(q,vec3(-.32,.42,.12),vec3(.32,.288,.36)));
+      float crown=cell(q,vec3(.23,.717,-.14),vec3(.59,.145,.56));
+      float shelf=cell(q,vec3(-.02,.332,.21),vec3(.874,.136,.63));
+      vec3 w=p*vec3(6.7,4.2,3.8)-age*vec3(.044+.051*p.y,.032,.018);
+      float billow=noise(w);
+      w+=billow*.63;
+      float n=.5*billow+.28*noise(w*2.15+1.32)+.15*noise(w*4.86)+.07*noise(w*11.7);
+      float shape=max(max(tower,crown*.72),shelf*.78);
+      return smoothstep(-.12,.32,shape+1.74*(n-.53));
+    }
+    float bolt(vec2 p,float dx,float h,float seed){
+      float y=p.y;
+      float branch=dx+.077*(y-h)+.067*(noise(vec3(y*19.,seed,9.))-.5)
+        +.019*(noise(vec3(y*76.,seed,2.))-.5)+.008*(noise(vec3(y*183.,seed,7.))-.5);
+      float d=abs(p.x-branch);
+      float fork=abs(p.x-branch-.52*(y-h*.53));
+      float mask=(1.-smoothstep(.0,.012,y-h*.53))*smoothstep(.032,.16,y);
+      return (exp(-d*398.)+.23*exp(-d*72.)+.52*exp(-fork*564.)*mask)*(1.-smoothstep(h-.07,h,y));
     }
     void main(){
       vec2 p=vec2(2.*v.x-1.,v.y);
-      float wet=noise(vec3(p.x*117.+age,p.y*4.,age*.1));
-      float sheets=(1.-smoothstep(.15,.55,abs(p.x+.14*p.y)))*(.61+wet*.23)*(1.-smoothstep(.17,.48,p.y));
+      float x=p.x+.127*p.y-age*.007;
+      float wet=noise(vec3(x*157.,p.y*4.+age*1.2,age*.11));
+      float shafts=noise(vec3(x*13.,p.y*1.4,age*.08));
+      float sheets=(1.-smoothstep(.23,.82,abs(p.x-.04)))*(.31+wet*.2+.53*shafts)*(1.-smoothstep(.24,.47,p.y));
       vec4 col=vec4(0.);
-      for(int j=0;j<16;j++){
-        vec3 u=vec3(p,.91-.12*float(j));
+      float spark=age<11.?.136:-.207;
+      vec3 center=vec3(spark,.34,.36);
+      float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+      for(int j=0;j<20;j++){
+        vec3 u=vec3(p,1.-.10*(float(j)+jitter));
         float d=cloud(u);
-        if(d<.01)continue;
-        float lit=clamp(.19+1.21*(d-cloud(u+vec3(-.085,.087,.015))),0.,1.);
-        vec3 c=mix(vec3(.045,.054,.14),vec3(.39,.38,.54),lit);
-        c+=vec3(.78,.45,.25)*lit*lit*smoothstep(.33,.86,u.y);
-        c+=flash*vec3(.48,.66,1.)*exp(-length(u-vec3(.18,.37,.31))*3.);
-        float a=d*.74*(1.-col.a);
+        if(d<.012)continue;
+        float lit=clamp(.17+1.12*(d-cloud(u+vec3(-.046,.072,.036))),0.,1.);
+        float top=smoothstep(.22,.88,p.y);
+        vec3 dark=mix(vec3(.033,.052,.096),vec3(.138,.18,.255),top);
+        vec3 c=dark+mix(vec3(.13,.162,.2),vec3(.83,.741,.632),top)*lit;
+        c+=vec3(.34,.21,.122)*lit*lit*top;
+        c+=flash*vec3(.86,1.08,1.66)*exp(-length(u-center)*5.);
+        float a=d*.68*(1.-col.a);
         col+=vec4(c,1.)*a;
-        if(col.a>.985)break;
+        if(col.a>.984)break;
       }
-      col+=vec4(.155,.19,.31,1.)*sheets*(1.-col.a);
-      if(flash>.1){
-        float x=.18+.105*(p.y-.22)+.04*noise(vec3(p.y*25.,9.,8.))+.015*wet;
-        col.rgb+=flash*vec3(.71,.81,1.)*exp(-abs(p.x-x)*274.)*(1.-smoothstep(.26,.43,p.y));
+      col+=vec4(.114,.162,.24,1.)*sheets*(1.-col.a);
+      if(flash>.018){
+        float arc=flash*bolt(p,spark,.35,age<11.?4.:7.);
+        col.rgb+=vec3(.79,.88,1.)*arc;
+        col.a=max(col.a,min(1.,arc));
       }
-      float edge=smoothstep(.0,.08,p.y)*(1.-smoothstep(.83,1.,abs(p.x)));
+      float edge=smoothstep(0.,.065,p.y)*(1.-smoothstep(.8,1.,abs(p.x)))*(1.-smoothstep(.882,1.,p.y));
       gl_FragColor=vec4(col.rgb/max(.001,col.a),col.a*edge);
+      #include <colorspace_fragment>
     }`
   })
   const wall=new T.Mesh(new T.PlaneGeometry(1,1),shader)
@@ -75,10 +100,10 @@ function offshoreSquall(T,scene){
 
 // Billows at fixed world positions, with two independently drifting noise
 // scales. Depth testing lets roofs, branches and quays cut through the fog.
-function dawnVeils(T,scene,patches,tint){
+function dawnVeils(T,scene,patches,tint,opacity=1){
   const root=new T.Group(),geo=new T.PlaneGeometry(1,1)
   const material=new T.ShaderMaterial({
-    uniforms:{age:{value:0},tint:{value:new T.Color(tint)}},
+    uniforms:{opacity:{value:opacity},age:{value:0},tint:{value:new T.Color(tint)}},
     transparent:true,depthWrite:false,
     vertexShader:`
       varying vec2 st;
@@ -92,7 +117,7 @@ function dawnVeils(T,scene,patches,tint){
         gl_Position=projectionMatrix*c;
       }`,
     fragmentShader:`
-      uniform float age;uniform vec3 tint;
+      uniform float age,opacity;uniform vec3 tint;
       varying vec2 st;
       varying vec3 local;
       float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
@@ -105,7 +130,7 @@ function dawnVeils(T,scene,patches,tint){
         vec2 p=st*2.-1.,q=p*vec2(5.,1.75)+local.xy*.18;
         float vapor=.58*noise(q-vec2(age*.102,0.))+.42*noise(q*2.7-vec2(age*.18,age*.035));
         float a=(1.-smoothstep(.0,1.,dot(p,p)))*smoothstep(2.,11.,local.z);
-        gl_FragColor=vec4(tint,a*(.075+.35*vapor));
+        gl_FragColor=vec4(tint,opacity*a*(.075+.35*vapor));
         #include <colorspace_fragment>
       }`
   })
