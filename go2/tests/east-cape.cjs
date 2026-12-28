@@ -51,7 +51,7 @@ test('finite low-poly stone arch, physical pillars and tide details preserve a t
     assert(hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>1e-8,'degenerate stone facet');
     triangles++;
   },bud:primitive,pole:primitive});
-  return {name,visible:true,layers:{enable(){}}};
+  return {name,visible:true,layers:{enable(layer){assert.notEqual(layer,1,'cape geometry leaked into the hero mask')}}};
  };
  const update=E.build({Group:G},scene,art,floor),root=scene.children[0];
  assert.equal(root.children.length,7);assert(triangles>4000&&triangles<16000);assert(primitives>triangles);

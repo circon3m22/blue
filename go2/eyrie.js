@@ -59,7 +59,7 @@ function createEyrie(T,scene,art,castle,api){
   const button=ui.querySelector('button'),chart=ui.querySelector('canvas'),bar=ui.querySelector('progress')
   const label=ui.querySelector('b'),task=ui.querySelector('small')
   let seed=213,clock=0,inside=false,hero,built=false,entered=0,oldTop=true,pending,notice='',until=0
-  let barrier,boss,raidDelay=0,rally=0,activeFight=0,checkpoint=0
+  let barrier,boss,raidDelay=0,activeFight=0,checkpoint=0
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const state=()=>castle.data.eyrie??={saved:0,dead:{},done:false}
   const locked=()=>!castle.data.end||state().saved!==7
@@ -319,14 +319,11 @@ function createEyrie(T,scene,art,castle,api){
     }
     for(const [x,z] of api.ridge.camps)camp(x,z)
     for(let i=0;i<6;i++)flock.push(unit(outside,new T.Vector3(),'wing'))
+    flock.forEach(SkebobFlight.hide)
   }
   function raid(){
-    for(const [i,g] of flock.entries()){
-      const a=i*2.4,r=7+i*.82
-      g.home.set(hero.x+r*sin(a),hero.y+4,hero.z+r*cos(a))
-      g.p.copy(g.home);g.hp=2;g.timer=i*.38+.25;g.wind=0
-    }
-    rally=15;raidDelay=39;api.music()
+    SkebobFlight.launch(flock,flock.length)
+    raidDelay=39;activeFight=clock+5;api.music()
     say('Налёт на перевале · уклоняйся от пикирования!')
   }
   let route,fromCell,gate
@@ -338,9 +335,10 @@ function createEyrie(T,scene,art,castle,api){
   }
   function combat(g,dt){
     const {p,home,air,king,ring}=g
-    const d=dist(hero,p),roaming=flock.includes(g)
+    if(flock.includes(g))return
+    const d=dist(hero,p)
     const released=!inside&&state().done&&g.type!=='guard'
-    const live=g.hp&&!released&&!api.peace()&&d<38&&(!roaming||rally>0)&&(!king||!locked())
+    const live=g.hp&&!released&&!api.peace()&&d<38&&(!king||!locked())
     g.root.visible=!!live
     ring.visible=false
     if(!live||g.gearStun){
@@ -350,7 +348,7 @@ function createEyrie(T,scene,art,castle,api){
     }
     const obscured=api.cover?.(p,hero)
     if(obscured)g.wind=0
-    const alert=!obscured&&(roaming||dist(home,hero)<(king?13:air?14:inside?10:12))
+    const alert=!obscured&&dist(home,hero)<(king?13:air?14:inside?10:12)
     const sight=!inside||trace(p,hero)===1
     let goal=obscured?p:alert?hero:home
     if(inside&&alert&&!sight){
@@ -400,6 +398,7 @@ function createEyrie(T,scene,art,castle,api){
     else g.pose(clock*11,walk,bite)
   }
   function enter(i,restore=false){
+    flock.forEach(SkebobFlight.hide)
     oldTop=api.fixed();entered=i;checkpoint=i
     inside=stage.visible=true;outside.visible=false
     underground();chart.hidden=true
@@ -524,11 +523,16 @@ function createEyrie(T,scene,art,castle,api){
       const mountain=p.z<2085&&p.y>23&&!castle.active&&(!api.ridge.zone||api.ridge.zone(p.x,p.z,p.y)>0)
       outside.visible=mountain
       ui.hidden=true
-      raidDelay=max(0,raidDelay-dt);rally=max(0,rally-dt)
-      if(!mountain){rally=0;return}
+      raidDelay=max(0,raidDelay-dt)
+      if(!mountain){flock.forEach(SkebobFlight.hide);return}
       if(!above.length)prepare()
       for(const fire of fires)fire.scale.y=.94+.15*sin(clock*11)+.13*cos(clock*7)
-      if(p.y>48&&!api.peace()&&!s.done&&!raidDelay)raid()
+      if(api.peace()||s.done)flock.forEach(SkebobFlight.hide)
+      else{
+        if(p.y>48&&!raidDelay)raid()
+        SkebobFlight.tick(flock,p,dt,clock,api.floor,()=>{if(!api.dodge())api.hurt()},api.cover,api.play)
+        if(flock.some(g=>g.hp&&g.root.visible))activeFight=clock+3
+      }
       for(const g of above)combat(g,dt)
       for(let i=0;i<3;i++){
         const d=dist(door(i),p)
@@ -560,6 +564,7 @@ function createEyrie(T,scene,art,castle,api){
     floor:()=>origin.y,revive(){api.travel(pos(...rooms[checkpoint].slice(0,2)),true);say('Ты вернулся к безопасному залу')},
     get targets(){return (inside?under:outside.visible?above:[]).filter(g=>g.root.visible&&g.hp)},
     get inside(){return inside},get active(){return inside},get frozen(){return !chart.hidden},
+    get patrolling(){return outside.visible&&!state().done&&hero.y>48},
     get fighting(){return activeFight>clock},get data(){return castle.data},
     get roomId(){return 'burrow'+entered},get name(){return 'Пещеры скебобов'},
     get destination(){return castle.data.end&&!state().done?door(0):null}}

@@ -146,7 +146,7 @@ globalThis.CapeWilds=(()=>{
   // pale chipped rims and fine salt pits. No per-fragment noise or lights.
   let stone;
   function limestone(T){
-    const n=256,bytes=new Uint8ClampedArray(n*n*4),rnd=rand(82491);
+    const n=512,bytes=new Uint8ClampedArray(n*n*4),rnd=rand(82491);
     const cells=Float32Array.from({length:64*64},rnd);
     function noise(x,y,f){
       x*=f;y*=f;
@@ -169,28 +169,11 @@ globalThis.CapeWilds=(()=>{
     }
     const map=new T.DataTexture(new Uint8Array(bytes.buffer),n,n);
     map.wrapS=map.wrapT=T.RepeatWrapping;
-    map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.NearestFilter;map.needsUpdate=true;
+    map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true;
     return map;
   }
-  // Project the runner onto the same plane as each outcrop. Cut only
-  // foreground fragments within the sightline. Keep shadows and the rest
-  // of the arch intact, even directly underneath the keystone.
-  const focus={value:null};
-  function sightline(shader){
-    shader.uniforms.capeFocus=focus;
-    shader.fragmentShader='uniform vec4 capeFocus;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
-      #include <clipping_planes_fragment>
-      if(capeFocus.w>0.){
-        vec3 delta=(viewMatrix*vec4(capeFocus.xyz,1.)).xyz+vViewPosition;
-        if(delta.z<-.38){
-          float rim=smoothstep(1.48,3.54,length(delta.xy));
-          float dither=fract(dot(floor(gl_FragCoord.xy),vec2(.375,.5625)));
-          if(rim<=dither)discard;
-        }
-      }`);
-  }
   function weather(T,...meshes){
-    stone??=limestone(T);focus.value??=new T.Vector4();
+    stone??=limestone(T);
     for(const mesh of meshes){
       const geo=mesh.geometry,{position:p,normal:n,color:c}=geo.attributes,uv=new Float32Array(p.count*2);
       for(let i=0;i<p.count;i++){
@@ -202,7 +185,9 @@ globalThis.CapeWilds=(()=>{
       }
       geo.setAttribute('uv',new T.BufferAttribute(uv,2));
       mesh.material=mesh.material.clone();
-      mesh.material.map=stone;mesh.material.onBeforeCompile=sightline;
+      mesh.material.map=stone;// Mineral pits catch the key light on the same UVs as the pigment.
+      mesh.material.bumpMap=stone;
+      mesh.material.bumpScale=.046;
     }
   }
   // Only clear the stock canopy on the promontories proper.
@@ -320,8 +305,6 @@ globalThis.CapeWilds=(()=>{
       const v=p||cam?.position;
       const fixed=walking&&cam?.isOrthographicCamera&&!!p;
       const cut=fixed&&CapeExplore.underground(p);
-      if(fixed&&!cut)focus.value.set(p.x,p.y+.74,p.z,1);
-      else focus.value.w=0;
       for(const {mesh,side,k} of groups){
         mesh.visible=!!v&&(side||!cut)&&hypot(v.x-(side?1305:942),v.z-(side?2638:2660))<(k?153:430);
       }

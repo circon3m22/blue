@@ -487,59 +487,28 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   const warning=new T.MeshBasicMaterial({color:0xff4b26,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})
   let nextRaid=48+Math.random()*56
   function raids(p,dt,indoor){
-    raidGroup.visible=state.done&&!peace&&!indoor
+    raidGroup.visible=state.done&&!peace&&!indoor&&!world?.mountainRaid?.()
     if(!raidGroup.visible){
-      for(const g of flock){g.hp=0;g.root.visible=g.ring.visible=false}
+      flock.forEach(SkebobFlight.hide)
       return
     }
     if(!canAct()||!bird)return
     if((nextRaid-=dt)<=0){
       const size=state.club?1+Math.floor(Math.random()*3):1
-      const angle=Math.random()*Math.PI*2
       for(let i=0;i<size;i++){
         if(!flock[i]){
           const g=bird(),ring=new T.Mesh(circle,warning)
           raidGroup.add(g.root,ring)
-          flock.push(Object.assign(g,{p:g.root.position,raid:true,air:true,ring,aim:new T.Vector3(),from:new T.Vector3()}))
+          flock.push(Object.assign(g,{p:g.root.position,raid:true,air:true,ring,aim:new T.Vector3()}))
         }
-        const g=flock[i]
-        Object.assign(g,{phase:angle+i*2.4,age:-1.25*i,hit:0,hp:2,pass:0})
-        g.root.visible=true;g.ring.visible=false
-        g.p.copy(p).add(new T.Vector3(Math.sin(g.phase)*10,5,Math.cos(g.phase)*10))
       }
+      SkebobFlight.launch(flock,size)
       nextRaid=70+Math.random()*76
       KordaScore.combat()
       say('Налёт скебобов! Уклоняйся от пикирования.',2.6)
     }
-    for(const g of flock){
-      if(!g.hp||g.gearStun)continue
-      const t=g.age+=dt,a=g.phase+t*.85
-      if(dist(p,g.p)>32||t>7.5){g.hp=0;g.root.visible=g.ring.visible=false;continue}
-      g.hit=Math.max(0,g.hit-dt);g.root.scale.setScalar(1+g.hit)
-      if(t<1.6){
-        const radius=7-1.6*t
-        g.p.set(p.x+radius*Math.sin(a),p.y+4+.4*Math.cos(a*2),p.z+radius*Math.cos(a))
-        g.from.copy(g.p);g.aim.copy(p);g.aim.y=Math.max(p.y-.3,floor(p.x,p.z))
-        g.root.rotation.y=Math.atan2(p.x-g.p.x,p.z-g.p.z)
-      }else if(t<3.1){
-        // Commit to the last position before the warning. No homing during a dive.
-        const u=Math.max(0,(t-2.37)/.73)
-        g.ring.visible=true;g.ring.position.copy(g.aim);g.ring.position.y+=.05
-        g.ring.scale.setScalar(.98+.08*Math.sin(16*t))
-        g.p.lerpVectors(g.from,g.aim,u*u);g.p.y+=.69*u
-      }else if(t<5.2){
-        if(g.ring.visible){
-          g.ring.visible=false
-          if(dist(g.aim,p)<1.07&&Math.abs(g.aim.y-p.y)<1.25)command('hurt')
-        }
-        g.p.copy(g.aim);g.p.y+=.78+.12*Math.sin(8*t)
-        if(t>5&&g.pass++===0){g.age=0;g.phase+=2.2}
-      }else{
-        g.p.x+=dt*6*Math.sin(a);g.p.z+=dt*6*Math.cos(a)
-        g.p.y+=dt*4;g.root.rotation.y=a
-      }
-      g.pose(clock*16,t>=3.1&&t<5.2)
-    }
+    SkebobFlight.tick(flock,p,dt,clock,floor,()=>command('hurt'),world?.cover,
+      (...args)=>audio.play(...args))
   }
   // Interaction range and navigation have different lifetimes. Opening a
   // chest or walking past another crate must not move the mission waypoint.

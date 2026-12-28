@@ -12,19 +12,29 @@ globalThis.kordaPrint = `
  }
  // Reject points on the opposite side of a depth break. The nearer samples
  // preserve contact under paws, the outer ring catches walls and tree trunks.
- float horizonShade(vec2 dir,float center){
-   float dz=center-linearDepth(texture2D(depth,v+dir*px).r);
-   return smoothstep(.036,.4,dz)*(1.-smoothstep(.65,2.4,dz));
+ // Use opposing depths to reject planar slopes. Only nearby surfaces
+ // contribute reflected colour, so a distant sky cannot leak through a wall.
+ vec3 indirectPair(vec2 offset,float center,out float shade){
+   vec2 st=v+offset,op=v-offset;
+   float a=center-linearDepth(texture2D(depth,st).r);
+   float b=center-linearDepth(texture2D(depth,op).r);
+   float bend=smoothstep(.04,.48,a+b);
+   vec2 delta=vec2(a,b);
+   vec2 w=smoothstep(vec2(.02),vec2(.36),delta)*
+     (1.-smoothstep(vec2(.58),vec2(2.2),delta))*bend;
+   shade=w.x+w.y;
+   return texture2D(img,st).rgb*w.x+texture2D(img,op).rgb*w.y;
  }
  vec3 bounce(vec3 rgb,float zEye,float cavitySum,bool hero){
    float fade=1.-smoothstep(42.,86.,zEye);
    if(fade<=0.)return rgb;
    vec2 span=vec2(ortho?5.:clamp(54./max(1.,zEye),2.,7.),0.);
-   float occlusion=horizonShade(span,zEye)+horizonShade(-span,zEye)
-                  +horizonShade(span.yx,zEye)+horizonShade(-span.yx,zEye);
-   float shade=clamp(.19*cavitySum+.092*occlusion,0.,.75)*fade*(hero?.56:1.);
-   // Retain blue skylight in the penumbra, and a little warm ground bounce.
-   return rgb*(1.-vec3(.69,.66,.47)*shade)+vec3(.017,.009,.006)*shade;
+   float sx,sy;
+   vec3 tint=indirectPair(span*px,zEye,sx);
+   tint+=indirectPair(span.yx*px,zEye,sy);
+   float shade=clamp(.17*cavitySum+.121*(sx+sy),0.,.86)*fade*(hero?.48:1.);
+   vec3 ambient=rgb*exp(-vec3(.98,.89,.69)*shade);
+   return ambient+min(tint,vec3(1.4))*sqrt(max(rgb,vec3(0.)))*(.063*shade);
  }
  // Sample the occluded sun along the projected light ray, in pixel units.
  // Leaves and the horizon block the scattering. No temporal jitter.

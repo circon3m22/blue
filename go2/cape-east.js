@@ -156,7 +156,30 @@ globalThis.CapeEast=(()=>{
       for(let k=0;k<a.length;k++){
         const j=(k+1)%a.length,l=min(k,20-k);
         const c=(l<0?0x493d40:ink[l])-(i%4===0?0x110e0a:i%3===0?0x090807:0);
-        band(tri,c,a[k],b[k],a[j],b[j]);
+        // Split the heavier beds into uneven facets. The perimeter stays
+        // shared with the neighbouring beds and the separate keystone mesh.
+        if(l===4||l===7){
+          band(tri,c,a[k],b[k],a[j],b[j]);
+          continue;
+        }
+        const t=.28+.44*noise(i,k,29),h=.32+.36*noise(i,k,61);
+        const mid=a[k].map((v,n)=>mix(mix(v,b[k][n],t),mix(a[j][n],b[j][n],t),h));
+        const side=k<10?-1:1,chip=(noise(i,k,38)-.42)*(l===-1?.46:.34);
+        if(l===10){
+          // Broken turf along the crest, with bare wind-scoured patches.
+          mid[1]+=.31*noise(i,5,16);
+          tri(c,a[k],b[k],mid);
+          tri(i%3?0xb7aa71:0xb39c7c,b[k],b[j],mid);
+          tri(0x89914d,b[j],a[j],mid);
+          tri(i%4?0x989d57:0xc2ad86,a[j],a[k],mid);
+          continue;
+        }
+        if(l<0)mid[1]-=chip;
+        else {mid[0]+=arch.v*chip*side;mid[2]-=arch.u*chip*side}
+        tri(c,a[k],b[k],mid);
+        tri(c-0x0b0907,b[k],b[j],mid);
+        tri(c+0x080704,b[j],a[j],mid);
+        tri(c-0x060505,a[j],a[k],mid);
       }
       const [u,lo,hi,r,d]=stations[i];
       for(let j=0;j<5;j++){
@@ -187,7 +210,7 @@ globalThis.CapeEast=(()=>{
     const root=new T.Group();root.name='Восточный мыс • Арка ветров и Сад приливов';scene.add(root);
     function make(name,fn,shadow=true){
       const m=art(fn,name);m.name=name;m.castShadow=shadow;m.receiveShadow=true;
-      m.layers.enable(1);m.layers.enable(2);root.add(m);return m;
+      m.layers.enable(2);root.add(m);return m;
     }
     const span=make('Арка ветров — камень свода',api=>windowMesh(api,true));
     const crags=make('Арка ветров — камень отрогов',api=>windowMesh(api,false));

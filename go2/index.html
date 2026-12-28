@@ -525,15 +525,15 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
-<script src="./print-light.js?v=film4"></script>
+<script src="./print-light.js?v=talus4"></script>
 <script src="./ordnance.js?v=2"></script>
 <script src="./lightscape.js?v=radio1"></script>
 <script src="./wetland-art.js?v=stands1"></script>
 <script src="./alpine.js?v=horizon3"></script>
 <script src="./coastal-strand.js?v=tidal1"></script>
-<script src="./cape-wilds.js?v=reef3"></script>
+<script src="./cape-wilds.js?v=talus4"></script>
 <script src="./cape-west.js?v=reef3"></script>
-<script src="./cape-east.js?v=reef3"></script>
+<script src="./cape-east.js?v=talus4"></script>
 <script src="./cape-explore.js?v=reef3"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
@@ -545,12 +545,13 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./keep-art.js?v=atlas1"></script>
 <script src="./atlas-landmarks.js?v=landmarks1"></script>
 <link rel="stylesheet" href="./eyrie.css?v=1">
-<script src="./eyrie.js?v=1"></script>
+<script src="./skebob.js?v=1"></script>
+<script src="./eyrie.js?v=talus4"></script>
 <script src="./keep.js?v=pack1-eyrie1"></script>
 <script src="./voyage.js?v=atlas1"></script>
-<script src="./rescue.js?v=pack1"></script>
+<script src="./rescue.js?v=talus4"></script>
 <script src="./gear.js?v=1"></script><script src="./locker.js?v=2"></script><link rel="stylesheet" href="./locker.css?v=2">
-<script src="./score.js?v=amber1"></script>
+<script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
  <canvas id="reel" aria-hidden="true"></canvas>
@@ -10895,7 +10896,7 @@ landPos=position;coastNormal=normal;`,
         effect.time=flashDuration;
         enemy.gearStun=true;
         if(enemy.ring)enemy.ring.visible=false;
-        if(enemy.raid)enemy.age=0;
+        if(enemy.flight)SkebobFlight.interrupt(enemy);
         if(enemy.air&&(enemy.state==="dive"||enemy.state==="warn")){
           // Return to orbit after recovery. Never resume a dive at the old target.
           enemy.state="rise";enemy.start=enemy.p.clone();enemy.target=null;enemy.timer=1.6;
@@ -18310,6 +18311,7 @@ landPos=position;coastNormal=normal;`,
     }
     function I() {
       if (!(!n || n.state !== "running" || c <= 0.004 || !o || a)) {
+        if(l)for(const key of ["pop1","rattle1","boom1"])y(key);
         for (let Q of F5) {
           if (C.size >= 8) break;
           (!u || !I0.includes(Q)) && y(Q);
@@ -18358,18 +18360,35 @@ landPos=position;coastNormal=normal;`,
         fc(Q.gain.gain, (Q.level * c) / (1 + dc(0, lt - 1.6) * (Q.blast?.185:.265)), j, Q.blast?.001:.014));
     }
     const steps=new Set(["grit","deck","grass","shallows","snow"]),previous={};
+    // A cold cache or a failed download must not swallow a trigger pull.
+    // The short transient still goes through the spatial and master buses.
+    let transient;
+    function shotTransient(){
+      if(transient)return transient;
+      transient=n.createBuffer(1,Math.ceil(n.sampleRate*.19),n.sampleRate);
+      const data=transient.getChannelData(0);
+      for(let i=0;i<data.length;i++){
+        const t=i/n.sampleRate;
+        data[i]=(.63*(2*ud()-1)+.36*Math.sin(890*t/(1+6*t)))*Math.exp(-27*t);
+      }
+      return transient;
+    }
     function L(Q, j, dt = 0.45, mt = 1) {
       const blast=Q==="boom"||Q==="pop"||Q==="rattle";
       if(blast||Q==="fire")daylight.flash(Q,j);
       if(blast)dt*=Q==="boom"?2.45:Q==="rattle"?2.15:1.96;
       if(["pop","rattle","boom","fire","smoke","yelp"].includes(Q))KordaScore.combat();
       let lt = vM[Q] || (l ? wM[Q] : 0);
-      if (!lt || !j || c < 0.015 || a || !o || r || n?.state !== "running" || x.size >= 12) return !1;
+      if (!lt || !j || c < 0.015 || a || !o || r || n?.state !== "running" || x.size >= (blast?18:12)) return !1;
       let st = 1 + Math.floor(ud() * lt);
       (st === T[Q] && (st = (st % lt) + 1), (T[Q] = st));
       let K = bM(Q, st),
         P = w[K];
-      if (!P) return (l && C.size < 4 && y(K), !1);
+      if (!P) {
+        if(l && (blast || C.size<4))y(K);
+        if(!blast)return false;
+        P=shotTransient();
+      }
       let tt = n.createBufferSource(),
         Y = n.createBiquadFilter(),
         it = B(),
@@ -18595,7 +18614,7 @@ landPos=position;coastNormal=normal;`,
         let P = c.set(ws(g) * ni(m), ws(m), ni(g) * ni(m));
         return (o.lookAt(l.copy(o.position).sub(P)), o.updateMatrixWorld(), o);
       }
-      let mt = 1/(1.09+.27*chase)*(keep?.phase&&!keep.focus ? .85 : 1);
+      let mt = 1/(.96+.13*chase)*(keep?.phase&&!keep.focus ? .85 : 1);
       TM(s.zoom - mt) > 1e-4 && ((s.zoom = mt), s.updateProjectionMatrix());
       const lowerCape=CapeExplore.underground(W);
       let lt = u ? Ci(w||keep?.inside||lowerCape ? dt : Ridge.deck(W.x,W.z)??Cove.walk(W.x,W.z)??t(W.x, W.z), -0.64) : dt + (W.y - dt) * 0.38;
@@ -18608,7 +18627,7 @@ landPos=position;coastNormal=normal;`,
       }
       const st = Ci(-0.08, p);
       a.set(W.x, v + B0(1.47, 0.85 + A * 0.1), W.z);
-      let K = A*(1.105+.32*chase);
+      let K = A*(.97+.135*chase);
       for (let [P, tt, Y, it, rt] of j) {
         if (Q && Q.base.id === rt || timber?.removed(P,tt)) continue;
         let at = (P - W.x) * ws(d) + (tt - W.z) * ni(d),
@@ -18805,6 +18824,18 @@ landPos=position;coastNormal=normal;`,
  col=relight(col,worldPos);
  if(!character&&sampleDepth<.999998)col=canopyLight(col,worldPos,z0);
  if(!character)col=cloudPass(col,worldPos);
+ // Forward scattering in sunlit haze, strongest near the horizon.
+ // Blend in linear space before the film shoulder and palette lookup.
+ if(!ortho&&!character&&sampleDepth<.999998&&z0>12.){
+   vec4 nearRay=inverseView*vec4(v*2.-1.,-1.,1.);
+   vec3 viewRay=normalize(worldPos-nearRay.xyz/nearRay.w);
+   float path=(z0-12.)*(.00068+weather.w*.0019)*exp(-max(worldPos.y,0.)*.006);
+   float haze=1.-exp(-min(path,1.3));
+   float forward=pow(max(0.,dot(viewRay,sunAxis)),8.);
+   vec3 air=mix(vec3(.39,.55,.72),vec3(.69,.46,.32),dayPhase.y);
+   air+=vec3(.41,.29,.15)*forward*(1.-weather.w);
+   col=mix(col,air*dayPhase.x,haze*.48*dayPhase.x);
+ }
  if(!character && squall.x+squall.y>.01 && sampleDepth<.999998){
    vec2 drift=worldPos.xz-vec2(1.,.39)*squall.w;
    float band=sin(dot(drift,vec2(.38,.09))+.91*sin(drift.y*.59)+.2*worldPos.y);
@@ -18976,7 +19007,7 @@ landPos=position;coastNormal=normal;`,
       return (g(w, T, C), E && i.getRenderTarget() === null && i.info === V && V.render.frame > x && V.render.calls > 0 && !D.isContextLost());
     }
     function v(w, T, C, D) {
-      if(C.ultra)T=3;
+      // Photo keeps the active graphics profile and its logical pixel grid.
       daylight.update();
       const light=l.uniforms.lightUV.value;
       if(C.isOrthographicCamera||!T)light.set(0,0,0);
@@ -19005,11 +19036,11 @@ landPos=position;coastNormal=normal;`,
         (l.uniforms.clipFar.value = C.far),
         (l.uniforms.waterline.value = C.occlusionFloor ?? (C.waterline > -10 ? C.waterline : -1e3)),
         l.uniforms.inverseView.value.multiplyMatrices(C.matrixWorld, C.projectionMatrixInverse),
-        C.ultra?i.getDrawingBufferSize(e):i.getSize(e));
+        C.ultra&&(!T||filmMode)?i.getDrawingBufferSize(e):i.getSize(e));
       let V = T&&!filmMode ? Math.max(1, Math.round(Math.min(e.y / (T === 1 ? 334 : 192), e.x / (T === 1 ? 206 : 120)))) : 1,
         x = Math.max(1, Math.round(e.x / V)),
         E = Math.max(1, Math.round(e.y / V)),
-        b = T&&!C.ultra ? 2 : 1,
+        b = T&&!(C.ultra&&filmMode) ? 2 : 1,
         B = C.projectionMatrix.elements,
         q = C.isOrthographicCamera ? 12 : 8,
         y = q + 1,
@@ -22828,7 +22859,7 @@ void main(){
           (ct.y += (Math.random() - 0.5) * 0.038),
           (ct.z += (Math.random() - 0.5) * 0.045),
           ct.normalize()),
-        O(j === 3 ? "rattle" : "pop", J.clone(), j === 3 ? 0.56 : 0.91, j === 3 ? 1.27 : 1),
+        O(j === 3 ? "rattle" : "pop", m.clone(), j === 3 ? 0.56 : 0.91, j === 3 ? 1.27 : 1),
         !keep?.inside&&A.frighten(J, 6),
         (lt = 0),
         (V = dt.interval),
@@ -25690,8 +25721,9 @@ diffuseColor.a*=wetlandAlpha;`,
         (m.swamp = W && !!T && T!==Cove.island),
         (m.highlands = W && T===Cove.island && Gt.z<2105 && Gt.y>2),
         m.harbour && ((m.shoreSlope = -0.5), (m.shoreZ = 2262.6666666666665 - (Gt.x - 1423.3333333333333) * 0.5), (m.across = (Gt.z - m.shoreZ) / Math.sqrt(1.25))),
+        (m.nests = m.highlands && Ridge.nests.some(([x,z])=>Math.hypot(Gt.x-x,Gt.z-z)<(m.nests?56:50))),
         (m.inside = W && !w.photo && (CapeExplore.inside(Gt)||!T&&v.indoors)),
-        KordaScore.enter(eyrie?.inside?(eyrie.fighting?"talons":"echoes"):keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
+        KordaScore.enter(eyrie?.inside||m.nests?(eyrie.fighting?"talons":"echoes"):keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
           m.swamp?(T.id==="mangrove"?"mangrove":"marsh"):Amber.mask(Gt.x,Gt.z)>.27?"dunes":
           m.highlands?"winter":!T?"island":Wilds.title(Gt.x,Gt.z,Gt)==="Ветреные луга"?"meadow":Gt.y<3?"coast":"canopy"),
         g.tick(ht, m),
@@ -25791,6 +25823,8 @@ diffuseColor.a*=wetlandAlpha;`,
     };
     rescue=createRescue(be,c,he,questFloor,g,()=>!landing&&W&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen,Fl,
       ()=>globalThis.createCheremsha(be),O,()=>Journey.acquire("Дублон"),slot=>qt.combat.selectorKey(slot),voyage);
+    voyage.mountainRaid=()=>eyrie?.patrolling;
+    voyage.cover=Bombs.cover;
     voyage.rush=(team,p)=>{
       for(const enemy of team){
         if(!enemy.hp||(!rescue.club&&enemy.id01))continue
