@@ -20,18 +20,34 @@ const Campaign=(()=>{
     ['chapter:approach','К вершине'],['chapter:descent','Спуск'],['chapter:river','Берег реки'],['chapter:crossing','Тонкий лёд'],
     ['chapter:crossed','К остановке'],['voyage','Северный порт и шторм']
   ]
-  const islandStages=[['arrival','Пробуждение на пляже'],['beach','Пролог · После шторма'],['mission2','01  Лесной стан'],
-    ['mission3','02  Затопленная Заводь'],['mission4','03  Солнечный телеграф'],['mission5','04  Последний промер'],
-    ['castle','Замок'],['nests','Гнёзда скебобов']]
+  const islandStages=[['arrival','Пробуждение на пляже'],['beach','Пролог · После шторма'],['mission2','02  Лесной стан'],
+    ['mission3','03  Затопленная Заводь'],['mission4','04  Солнечный телеграф'],['mission5','05  Последний промер'],
+    ['mission6','06  Эхо перевала'],['castle','Замок'],['nests','Гнёзда скебобов']]
   const valid=(list,id)=>list.some(([key])=>key===id)
-  const hash=location.hash.slice(1)
+  function unlocked(id){
+    if(!/^mission|^(castle|nests)$/.test(id))return true
+    try{
+      const data=JSON.parse(get('go2.delivery.2')),keep=JSON.parse(get('go2.keep.1'))
+      if(!data?.done)return false
+      if(id==='nests')return !!keep?.end
+      if(id==='castle')return data.next>=7||!!keep?.started
+      return Number(id.slice(7))<=(data.next||2)
+    }catch{return false}
+  }
+  let hash=location.hash.slice(1)
+  if(!winter&&!unlocked(hash)){
+    hash=''
+    history.replaceState(null,'',location.pathname)
+  }
   if(new URLSearchParams(location.search).has('chapterStart')&&valid(winter?winterStages:islandStages,hash)){
     // Reset on the destination page, after the old pagehide autosave.
+    const keep=get('go2.keep.1')
     reset(false)
     history.replaceState(null,'',location.pathname+'#'+hash)
     if(!winter&&hash!=='arrival'&&hash!=='beach'){
-      const next=Number(hash.slice(7))||6
+      const next=Number(hash.slice(7))||7
       try{
+        if(next===7&&keep)localStorage.setItem('go2.keep.1',keep)
         localStorage.setItem('go2.rescue.1','15')
         localStorage.setItem('go2.delivery.2',JSON.stringify({done:true,club:true,dead:31,next,stage:-1}))
       }catch{}
@@ -104,13 +120,18 @@ const Campaign=(()=>{
     region.value=winter?'winter':'island'
     region.onchange=()=>{
       const list=region.value==='winter'?winterStages:islandStages
-      stage.replaceChildren(...list.map(([id,text])=>new Option(text,id)))
+      stage.replaceChildren(...list.map(([id,text])=>{
+        const option=new Option(text,id)
+        option.disabled=!unlocked(id)
+        if(option.disabled)option.text+=' · закрыто'
+        return option
+      }))
       let current=winter?get(checkpoint):location.hash.slice(1)
       if(region.value==='island'&&!winter){
         try{
           const state=JSON.parse(get('go2.delivery.2'))
           if(state&&!state.done)current='beach'
-          if(state?.next<=5)current='mission'+state.next
+          if(state?.next<=6)current='mission'+state.next
         }catch{}
       }
       if(valid(list,current))stage.value=current
@@ -118,6 +139,7 @@ const Campaign=(()=>{
     region.onchange()
     panel.querySelector('form').onsubmit=e=>{
       e.preventDefault()
+      if(!unlocked(stage.value))return
       if(!confirm('Перейти на этап «'+stage.selectedOptions[0].text+'» и заменить текущий прогресс?'))return
       location.replace((region.value==='winter'?'./winter.html':'./')+'?chapterStart=1#'+stage.value)
     }

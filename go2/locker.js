@@ -119,28 +119,28 @@ const Locker=(()=>{
       frame=requestAnimationFrame(tick)
     }
   }
-  function render(host,shop,loot,save,choose){
+  function render(host,loot,choose){
     const el=document.createElement('div')
     el.className='locker';host.append(el)
-    let selected=shop?'ammo':null,message=''
+    let selected=null,message=''
     function draw(){
-      const owned=Object.keys(items).filter(id=>shop?items[id][1]:A.qty(id))
+      const owned=Object.keys(items).filter(id=>A.qty(id))
       if(!owned.includes(selected))selected=owned[0]
-      const [name,price,count,desc,slot,armor]=items[selected]||['Рюкзак пуст',0,0,'Здесь будут найденные вещи.']
+      const [name,,,desc,slot,armor]=items[selected]||['Рюкзак пуст',0,0,'Здесь будут найденные вещи.']
       const equipped=slot&&A.outfit[slot]===selected
       const weapon=A.guns.indexOf(selected),bomb=A.throws.indexOf(selected)
-      const action=shop?(armor&&A.qty(selected)&&A.state.hp[selected]<armor?'Починить':'Купить')+' · '+price+' ◈':slot?equipped?'Снять':'Надеть':!choose?'':weapon>=0?'Взять в лапы':bomb>=0?'Выбрать':''
+      const action=slot?equipped?'Снять':'Надеть':!choose?'':weapon>=0?'Взять в лапы':bomb>=0?'Выбрать':''
       const wallet=Number(loot['Дублон']||0)
       el.innerHTML=`<div class="doll"><div class="turntable"></div>
         <div class="stats">◆ Защита ${A.protection}　◈ ${wallet}</div>
         ${Object.entries(A.slots).map(([k,label])=>{
           const id=A.outfit[k]
-          return '<button data-wear="'+k+'" data-id="'+(id||'')+'" '+(!id||shop?'disabled':'')+'>'+(id?art(id)+items[id][0]:label+' · —')+'</button>'
+          return '<button data-wear="'+k+'" data-id="'+(id||'')+'" '+(!id?'disabled':'')+'>'+(id?art(id)+items[id][0]:label+' · —')+'</button>'
         }).join('')}</div>
-        <div class="stock"><strong>${shop?'ТОВАРЫ':'РЮКЗАК'}　·　${owned.length}</strong><div class="tiles">
-        ${owned.map(id=>'<button data-id="'+id+'" aria-label="'+items[id][0]+'" aria-pressed="'+(selected===id)+'">'+art(id)+'<small>'+(shop?items[id][1]+'◈':Object.values(A.outfit).includes(id)||A.guns[A.weapon]===id?'✓':A.qty(id))+'</small></button>').join('')}
+        <div class="stock"><strong>РЮКЗАК　·　${owned.length}</strong><div class="tiles">
+        ${owned.map(id=>'<button data-id="'+id+'" aria-label="'+items[id][0]+'" aria-pressed="'+(selected===id)+'">'+art(id)+'<small>'+(Object.values(A.outfit).includes(id)||A.guns[A.weapon]===id?'✓':A.qty(id))+'</small></button>').join('')}
         ${'<i></i>'.repeat(Math.max(0,12-owned.length))}</div>
-        <div class="inspect"><strong>${name}${shop&&count>1?' ×'+count:''}</strong><br>${desc}
+        <div class="inspect"><strong>${name}</strong><br>${desc}
         ${armor&&A.qty(selected)?' · Осталось '+A.state.hp[selected]:''}
         ${weapon===1||weapon===3?' · Заряжено '+A.clips[weapon]:''}
         <div role="status">${message}</div>${action?'<button class="use">'+action+'</button>':''}</div></div>`
@@ -148,7 +148,7 @@ const Locker=(()=>{
       for(const b of el.querySelectorAll('[data-id]'))b.onclick=()=>{
         selected=b.dataset.id;message='';GearKit.sound('tick');draw()
       }
-      if(!shop)for(const button of el.querySelectorAll('.tiles button')){
+      for(const button of el.querySelectorAll('.tiles button')){
         const id=button.dataset.id,slot=items[id][4]
         if(!slot)continue
         const destination=el.querySelector('[data-wear="'+slot+'"]')
@@ -177,18 +177,14 @@ const Locker=(()=>{
         }
       }
       if(action)el.querySelector('.use').onclick=()=>{
-        if(shop){
-          const cost=A.buy(selected,wallet)
-          if(cost){loot['Дублон']=wallet-cost;save();message='В рюкзаке · '+A.qty(selected)}
-          else message=wallet<price?'Не хватает дублонов':'Уже есть'
-        }else if(slot)A.wear(selected)
+        if(slot)A.wear(selected)
         else if(weapon>=0){A.pick(weapon);message='Оружие выбрано'}
         else{choose(bomb);message='Выбрано для броска'}
         GearKit.sound('open');draw()
       }
     }
     draw()
-    if(!shop){
+    {
       const other=document.createElement('div')
       other.className='stats'
       other.textContent=Object.entries(loot).filter(([id,n])=>n&&id!=='Дублон').map(([id,n])=>id+' ×'+n).join(' · ')
@@ -199,12 +195,12 @@ const Locker=(()=>{
       host.append(hint)
     }
   }
-  function world(T,scene,art,floor,sites,cedar,shore,bag,acquire){
+  function world(T,scene,art,floor,sites,cedar,shore,trade,acquire){
     const group=new T.Group();scene.add(group)
     const button=document.createElement('button')
     button.id='supply';button.hidden=true;document.getElementById('southBeachHud').append(button)
     const models={}
-    for(const type of ['chest','barrel','cache','shop','drop'])models[type]=art(({box,pole})=>{
+    for(const type of ['chest','barrel','cache','drop'])models[type]=art(({box,pole})=>{
       const iron=0x3d3040,gold=0xffc457,wood=0xb46737
       if(type==='drop'){
         // Loose cartridges in a canvas loop, with a bright brass rim.
@@ -219,16 +215,6 @@ const Locker=(()=>{
         pole(wood,0,.48,0,.39,.96,.39)
         for(const y of [.12,.76,.95])pole(iron,0,y,0,.408,.075,.408)
         pole(gold,.14,.98,0,.068,.07,.068)
-      }else if(type==='shop'){
-        box(wood,0,.48,0,2.4,.95,1.1)
-        for(const s of [-1,1])box(iron,s*1.08,1.65,-.38,.118,1.6,.118)
-        for(let i=-3;i<=3;i++){
-          const color=i%2?0xffdc83:0xc53c43
-          box(color,i*.4,2.38,0,.41,.13,1.82);box(color,i*.4,2.23,.86,.41,.27,.11)
-          if(i) pole(i%2?gold:0x5cd6aa,i*.23,1.04,.18,.115,.22,.115)
-        }
-        box(iron,0,.56,.58,.68,.63,.1);pole(gold,0,1.3,0,.32,.11,.32)
-        box(gold,0,.56,.65,.32,.32,.1)
       }else{
         box(type==='cache'?0x58694b:wood,0,.36,0,1.18,.69,.76)
         box(iron,0,.48,0,1.22,.095,.8)
@@ -241,7 +227,7 @@ const Locker=(()=>{
     function place(id,type,x,z,items,y=floor(x,z),room=false){
       if(id&&A.state.opened[id]===true)return
       if(type==='barrel'&&A.state.opened[id]==='broken')type='drop'
-      const mesh=models[type].clone()
+      const mesh=type==='shop'?Stalls.build(T,art,id,dress):models[type].clone()
       mesh.position.set(x,y,z);mesh.castShadow=true
       if(type==='drop')mesh.rotation.y=.48
       group.add(mesh);const entry={id,type,mesh,items,room};entries.push(entry);return entry
@@ -341,7 +327,7 @@ const Locker=(()=>{
     }
     function take(){
       if(!enabled||!target||document.querySelector('dialog[open]')||!document.getElementById('southMenu').hidden)return
-      if(target.type==='shop')return bag(true)
+      if(target.type==='shop')return trade(target)
       collect(target);target=null;button.hidden=true
     }
     button.onclick=take
@@ -375,6 +361,11 @@ const Locker=(()=>{
         const q=entry.mesh.position,d=Math.hypot(p.x-q.x,p.z-q.z)
         const shop=entry.type==='shop'
         entry.mesh.visible=entry.room===inside&&d<140
+        if(shop&&on&&d<32){
+          const dwarf=entry.mesh.children[1]
+          dwarf.position.y=1.32+.023*Math.sin(performance.now()*.003)
+          dwarf.rotation.y=Math.max(-.55,Math.min(.55,(p.x-q.x)*.18))
+        }
         if(entry.type==='barrel')continue
         if(entry.type==='drop'){
           if(!on||entry.room!==inside)continue
@@ -427,7 +418,7 @@ const Locker=(()=>{
       document.body.append(dialog)
       dialog.onclose=()=>{dialog.remove();pause(false)}
       dialog.querySelector('button').onclick=()=>dialog.close()
-      render(dialog.querySelector('.pack'),false,{},null,null)
+      render(dialog.querySelector('.pack'),{},null)
       dialog.showModal()
     }
     portrait.onclick=open

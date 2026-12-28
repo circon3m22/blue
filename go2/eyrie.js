@@ -538,6 +538,7 @@ function createEyrie(T,scene,art,castle,api){
         const d=dist(door(i),p)
         if(d>15||abs(p.y-door(i).y)>5)continue
         ui.hidden=false;label.textContent='Гнёзда скебобов'
+        if(!castle.data.end){task.textContent='Сначала освободи замок';continue}
         const guarded=!s.done&&!api.peace()&&above.some(g=>g.hp&&dist(g.home,door(i))<7&&!flock.includes(g))
         if(d<3.65&&!guarded)offer('Войти в пещеры',()=>enter(i))
         task.textContent=guarded?'Одолей охрану у входа':'Вход под скальным сводом'

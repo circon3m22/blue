@@ -16,6 +16,8 @@ function boot(saved){
  }
  const post=api.ForestPost.build(new T.Group(),(g,n,x,y,z,draw)=>art(draw),()=>{},()=>{})
  const plane=()=>1.48,port=()=>[1400,2250],world=api.buildVoyage(scene,art,{X:840,Z0:2370,walk:plane},port,plane,plane)
+ Object.assign(world.sites,{north:[0,0],low:[10,5],middle:[20,5],high:[30,5]})
+ world.travel=p=>hero.copy(p)
  const rig=()=>({root:new T.Group(),pose(){}})
  const r=api.createRescue(T,scene,()=>2410,plane,{play(){}},()=>true,port,()=>new T.Group(),()=>true,()=>{},()=>{},world)
  r.models({sahur:rig,skebob:rig})
@@ -64,14 +66,36 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
  }
  m.visit('sluice');m.act()
  for(let i=0;i<70;i++)m.tick()
+ assert.equal(m.r.chapter,3,'waiting alone cannot run the pump')
+ for(let j=0;j<3;j++){
+   for(let i=0;i<48&&!m.world.lamps.sluice.visible;i++)m.tick()
+   m.act()
+ }
  assert.equal(m.r.chapter,4)
  m.visit('sands');m.act();checkRoute()
  for(const mirror of ['dawn','noon','dusk']){
    m.visit(mirror);m.clear()
-   for(let i=0;i<8&&m.r.current.site===mirror;i++)m.act()
+   m.act()
+   assert.equal(m.r.current.site,mirror)
+   for(let i=0;i<90&&!m.r.current.name.includes('Закрепить');i++)m.tick()
+   m.act()
    assert.notEqual(m.r.current.site,mirror)
  }
  m.visit('sands');m.act();assert.equal(m.r.chapter,5)
+ m.visit('boat');m.act();m.act()
+ m.visit('journal');m.act();m.visit('core');m.act()
+ m.visit('sounder');m.clear()
+ for(let i=0;i<40&&!m.r.current.name.includes('Записать');i++)m.tick()
+ m.act();m.visit('landing');m.act()
+ m.visit('journal');m.act();assert.equal(m.r.chapter,5)
+ m.visit('sounder');m.act();m.visit('landing');m.act()
+ assert.equal(m.r.chapter,6)
+ m.visit('north');m.act()
+ m.visit('middle');m.act();assert(!m.r.finale)
+ for(const site of ['low','high','middle','high']){
+   m=boot(saved);m.visit(site);m.act()
+ }
+ assert(m.r.finale)
 })
 test('returning the medicine on the pier starts the forest mission without a second prompt',()=>{
  const saved={'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:false,club:true,stage:0})}
@@ -86,4 +110,12 @@ test('returning the medicine on the pier starts the forest mission without a sec
  restored.visit('camp')
  assert.equal(restored.r.guards.length,2)
  assert(!restored.r.campCleared)
+})
+
+test('a radio diversion releases the patrol but does not skip the rescue',()=>{
+ const m=boot({'go2.delivery.2':JSON.stringify({done:true,next:2,stage:0})})
+ m.visit('fire');m.act()
+ assert.equal(m.r.guards.length,0)
+ assert.equal(m.r.current.site,'cell')
+ assert(!m.r.campCleared)
 })

@@ -59,7 +59,7 @@ test('Ракушки dawn passes follow town coordinates and clean up once on fi
   }
 })
 function beach(saved){
-  const {api,events,elements}=boot(['arsenal.js','gear.js','locker.js'],'({Arsenal,Locker})',saved)
+  const {api,events,elements}=boot(['arsenal.js','gear.js','stalls.js','locker.js'],'({Arsenal,Locker})',saved)
   const sites=new Proxy({},{get:()=>[860,900]}),awards=[]
   const update=api.Locker.world(T,new T.Scene(),()=>new T.Group(),()=>0,sites,
     {X:0,Z:0},()=>20,()=>{},label=>awards.push(label))

@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=post1"></script><script src="./arsenal.js?v=sunrise4"></script>
+<script src="./phone.js"></script><link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=story"></script><script src="./arsenal.js?v=sunrise4"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -547,13 +547,13 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./atlas-landmarks.js?v=landmarks1"></script>
 <link rel="stylesheet" href="./eyrie.css?v=1">
 <script src="./skebob.js?v=1"></script>
-<script src="./eyrie.js?v=trail2"></script>
+<script src="./eyrie.js?v=story-trail2"></script>
 <script src="./keep.js?v=trail2"></script>
 <script src="./forest.js?v=1"></script>
 <script src="./voyage.js?v=post1"></script>
 <script src="./radio.js?v=1"></script>
-<script src="./rescue.js?v=boardwalk2"></script>
-<script src="./gear.js?v=sunrise4"></script><script src="./locker.js?v=field5"></script><link rel="stylesheet" href="./locker.css?v=2">
+<script src="./rescue.js?v=story"></script>
+<script src="./gear.js?v=sunrise4"></script><script src="./stalls.js"></script><script src="./locker.js?v=market"></script><link rel="stylesheet" href="./locker.css?v=market">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
@@ -6639,6 +6639,7 @@ function kl(x,z){
       },kinds[kind]);
     }
     function place(x,z,k,s,rot){
+      if(Ridge.bank(x,z,3*s))return;
       const o={x,z,y:Mn(x,z),k,s,rot};
       rows.push(o);
       if(k<4)trees.push({...o,collar:(k===3?.9:.24)*s,height:[6,5.8,3,1.1][k]*s});
@@ -6705,8 +6706,12 @@ function kl(x,z){
       const w=a.w+(b.w-a.w)*je(t)+.29*sin(z*1.36)*sin(t*Math.PI)**2
       return {x,y:a.y+(b.y-a.y)*(fall?t*t:t),w,fall};
     }
+    function bank(x,z,r=3){
+      const stream=channel(z)
+      return stream&&abs(stream.x-x)<stream.w+r||drops.some(p=>hypot(x-p.x,z-p.z-1.6)<8+r)
+    }
     function water(x,z){
-      if(x<1084||x>1175)return 0;
+      if(x<flow.at(-1).x-13||x>flow[13].x+13)return 0;
       const r=channel(z);
       return r&&abs(x-r.x)<=r.w?r.y:0;
     }
@@ -7065,7 +7070,7 @@ function kl(x,z){
         if(dist<18)cn[k]=gy(cn[k],26,je((18-dist)/5))
       }
     }
-    return {trails,camps,bridge,spans,nearSpan,rail,roadBed,finishPasses,deck,nests,flow,drops,water,channel,roads,index,zone,powder,carve,massif,paint,title};
+    return {trails,camps,bridge,spans,nearSpan,rail,roadBed,finishPasses,deck,nests,flow,drops,bank,water,channel,roads,index,zone,powder,carve,massif,paint,title};
   })();
   // Distinct silhouettes share one instanced draw per species and detail level.
   // A single outline at all ranges. At distance keep the forks and outer
@@ -7299,6 +7304,7 @@ function kl(x,z){
     const cells=new Map(),fixed=[],sizes=[10,10,9,8,7,3,7,7,3,2,3,1,1,1,1];
     function put(x,z,k,s,rot,planted=false){
       if(!planted&&Cedar.reserved(x,z))return;
+      if(Ridge.bank(x,z,Math.max(1.6,s*2.7)))return;
       if(Ridge.nests.some(([a,b])=>Math.abs(x-a)<11&&z>b-3&&z<b+16))return;
       if(z<1980&&k<=10){
         const steep=Math.hypot(Mn(x+1.8,z)-Mn(x-1.8,z),Mn(x,z+1.8)-Mn(x,z-1.8))/3.6;
@@ -7470,9 +7476,10 @@ function kl(x,z){
         varying vec4 river;
         float hash(vec2 p){vec3 v=fract(p.xyx*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
         void main(){
-          float t=clock,face=smoothstep(.02,.6,river.z),speed=1.84+face*4.3;
+          float t=clock,face=smoothstep(.02,.6,river.z);
           float lane=river.x*19.+.18*sin(river.y*1.23+t)+.56*sin(river.x*14.+t*.73);
-          float drift=river.y-speed*t;
+          // Keep phase continuous at the crest and pool even after a long session.
+          float drift=river.y-2.45*t;
           vec2 foamUV=vec2(lane,drift*1.6);
           vec2 cell=floor(foamUV),sub=fract(foamUV);sub=sub*sub*(3.-2.*sub);
           float w=mix(mix(hash(cell),hash(cell+vec2(1.,0.)),sub.x),mix(hash(cell+vec2(0.,1.)),hash(cell+1.),sub.x),sub.y);
@@ -7486,7 +7493,9 @@ function kl(x,z){
           vec3 col=mix(mix(base,sheet,face),vec3(.82,.99,.97),spray);
           float braid=.5+.5*cos(lane*2.6+sin(lane*1.7)+sin(1.7*river.y-t*6.));
           float edgeFoam=smoothstep(.72,1.08,abs(river.x)+.074*sin(drift*2.4));
-          float pools=river.w*smoothstep(.32,.85,braid*.48+.52*w);
+          float surge=sin(5.*river.y-10.*t+1.7*sin(lane*.61));
+          float pools=river.w*smoothstep(.19,.89,braid*.41+.48*w+.22*surge);
+          col+=vec3(.11,.18,.21)*face*smoothstep(.6,.95,sin(lane*4.+drift*3.));
           col=mix(col,vec3(.79,.963,.984),clamp(.26*braid*face+.64*pools+.38*edgeFoam,0.,.9));
           col+=vec3(.117,.223,.201)*pow(max(0.,rip),7.)*(1.-face);
           vec2 eddy=dropWave(waterP.xz-vec2(0.,.61*t),t);
@@ -7524,7 +7533,7 @@ function kl(x,z){
       for(const path of Ridge.trails)for(let j=2;j<path.length;j+=3){
         const [u,v]=path[j],a=path[j-1],yaw=Math.atan2(u-a[0],v-a[1]);
         const x=mapX(u)+1.97*Math.cos(yaw),z=mapZ(v)-1.97*Math.sin(yaw);
-        if(Ridge.water(x,z)>0)continue;
+        if(Ridge.bank(x,z))continue;
         const y=Mn(x,z);
         for(let l=0;l<4;l++)bud(l%2?0x746577:0x958781,x,y+l*.23,z,.51-.062*l,.31-.023*l,.39-.034*l,.2,2*l);
         rod(0x654238,[x,y+.6,z],[x+.22,y+2.55,z],.05);
@@ -8565,6 +8574,7 @@ function kl(x,z){
       shoreline();
     }
     function add(x,z,k,s,a,y=Mn(x,z)){
+      if(Ridge.bank(x,z,k<5?3*s:1))return;
       if(CapeExplore.reserved(x,z,k<5||k===7||k===8||k===9?.85*s:.25*s))return;
       if(Cedar.reserved(x,z)||nearCrossing(x,z,1)||distance(x,z,jaw)<31||k<5&&Ridge.nearSpan(x,z)||trail(x,z)<(k<5?2.85:1.55)||(Ridge.roads.get(Ridge.index({x,z}))?.d??8)<2.64)return;
       // Keep just the sight lines from the lookouts clear of tall silhouettes.
@@ -8638,7 +8648,7 @@ function kl(x,z){
           distance(x,z,light)<15||distance(x,z,camp)<19||distance(x,z,fort)<36||
           trail(x,z)<1.9||Cove.route(x,z)&&Cove.trace(x,z).d<6)continue;
         const k=Ridge.index({x,z}),delta=hypot(cn[k+1]-cn[k-1],cn[k+Se]-cn[k-Se])*.375;
-        if(delta>1.3||surface[k*4+2]>65||Ridge.water(x,z)>0)continue;
+        if(delta>1.3||surface[k*4+2]>65||Ridge.bank(x,z))continue;
         const hardy=y<5||delta>.56||z<1920;
         if(tufts()>(hardy?.75:.22+.51*Ed(87,x*.069,z*.069)))continue;
         for(let l=0;l<(hardy?5:3);l++){
@@ -8833,7 +8843,7 @@ function kl(x,z){
           }
           if(Harbour.zone(x,z)||y<3||y>58||road<1.6||sc(x,z)&&fenSample(fenGrid.blend,x,z)>.38||Cove.nearby(x,z)||p0(x,z)||Amber.mask(x,z)>.04||
              distance(x,z,camp)<18||distance(x,z,fort)<36||distance(x,z,light)<24||
-             abs(Mn(x+.72,z)-y)+abs(Mn(x,z+.69)-y)>.66||Ridge.water(x,z)>0)continue;
+             abs(Mn(x+.72,z)-y)+abs(Mn(x,z+.69)-y)>.66||Ridge.bank(x,z))continue;
           const field=Ed(413,x*.18,z*.18);
           if(field<.27||rand()>field+.23)continue;
           if(heart(x,z)<1.07||sc(x,z)){
@@ -10479,11 +10489,11 @@ landPos=position;coastNormal=normal;`,
     }
     panel.oncancel=e=>{e.preventDefault();close()};
     panel.addEventListener("click",e=>{if(e.target===panel&&mode!=="atlas")close()});
-    function bag(shop=false){
-      if(!open("satchel",bar(shop===true?"ТОРГОВАЯ ЛАВКА":"КНОПИК")+'<div class="pack"></div>'))return;
+    function bag(){
+      if(!open("satchel",bar("КНОПИК")+'<div class="pack"></div>'))return;
       const body=panel.querySelector(".pack");
-      Locker.render(body,shop===true,loot,save,choose);
-      if(shop!==true){
+      Locker.render(body,loot,choose);
+      {
         const album=document.createElement("details");
         album.innerHTML='<summary>Ракушки · дома '+stamps.size+'/'+Harbour.openHomes.length+'</summary><div class="marks">'+Harbour.openHomes.map(h=>'<span class="'+(stamps.has(h.i)?'found':'')+'">'+(stamps.has(h.i)?'★ '+h.name:'◇ '+(h.i+1))+'</span>').join('')+'</div>';
         body.append(album);
@@ -10763,7 +10773,7 @@ landPos=position;coastNormal=normal;`,
         }
       },true);
     }
-    return {bag,bind,trace,orient,get pin(){return destination},acquire,capeVisit,capeClaimed,dress,choose,bombs,get bomb(){return type}};
+    return {bag,trade:(entry,from,hero,finish)=>Stalls.open(be,entry,from,hero,loot,save,finish),bind,trace,orient,get pin(){return destination},acquire,capeVisit,capeClaimed,dress,choose,bombs,get bomb(){return type}};
   })();
 
   // Area effects live in their combat scene. The projectile carries its own fuse type.
@@ -18417,12 +18427,12 @@ landPos=position;coastNormal=normal;`,
     }
     // A bronze alarm bell with staggered partials. Use the existing master
     // bus so the game's mute, focus and pause settings also silence it.
-    function cedarAlarm(){
+    function cedarAlarm(pitch=1){
       if(a||!o||r||n?.state!=="running")return;
-      for(const delay of [0,.83])for(const [frequency,volume,tail] of [
+      for(const delay of pitch===1?[0,.83]:[0])for(const [frequency,volume,tail] of [
         [220,.078,3.8],[441,.069,2.7],[526,.039,2],[663,.031,1.7],[921,.023,1.4],[1316,.018,.77]]){
         const tone=n.createOscillator(),gain=n.createGain(),start=n.currentTime+delay;
-        tone.frequency.value=frequency;
+        tone.frequency.value=frequency*pitch;
         gain.gain.setValueAtTime(0,start);
         gain.gain.linearRampToValueAtTime(volume,start+.007);
         gain.gain.exponentialRampToValueAtTime(.0001,start+tail);
@@ -24517,6 +24527,7 @@ diffuseColor.a*=wetlandAlpha;`,
       const suction=contact.seal;
       sand.move(w,T,ct,qt,_&&!I,I>0,U>0);
       if(!I&&Arsenal.outfit.body!=="coat")ct.speedScale*=1-.28*Brush.drag;
+      if(!I&&X&&Arsenal.state.teaUntil>Date.now())ct.speedScale*=1.18;
       if(!I&&!z&&X&&Arsenal.outfit.feet==="boots")ct.speedScale*=1.1;
       ct.driveRate*=1-.41*suction;
       if(ct.material==="silt"&&!ct.swimming)ct.stopRate*=.43;
@@ -24554,7 +24565,10 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       if(W&&w.z<2100&&Ridge.water(w.x,w.z)>0&&Ridge.deck(w.x,w.z)==null){
         const r=Ridge.channel(w.z);
-        w.z+=qt*(r.fall?4.7:z?.94:.28);
+        const current=qt*(r.fall?4.7:z?.94:.28)
+        const next=Ridge.channel(w.z+current)
+        if(next)w.x+=next.x-r.x
+        w.z+=current;
       }
       let slipping=false;
       for(let step=0;step<nt;step++){
@@ -25764,6 +25778,31 @@ diffuseColor.a*=wetlandAlpha;`,
       sands:lane([[Cove.X+30,Cove.Z0],...coast]),
       boat:lane([[1270,2350],[1332,2312],Fl(-75,-48.5),Fl(0,-14)])
     }
+    Object.assign(voyage.sites,{
+      north:[Cedar.X+27,Cedar.Z+5],low:[Cedar.X+19,Cedar.Z+5],
+      middle:[Cedar.X+12,Cedar.Z+4],high:[Cedar.X+12,Cedar.Z+8]
+    })
+    const chimes=["low","middle","high"].map((name,i)=>{
+      const [x,z]=voyage.sites[name],y=questFloor(x,z)
+      const frame=CoveArt(({box,pole})=>{
+        for(const sign of [-1,1]){
+          box(0x683e36,.62*sign,1,0,.13,2,.14)
+          pole(0xa58c75,.62*sign,.14,0,.19,.3,.19)
+        }
+        box(0x422f39,0,2,0,1.58,.17,.22)
+        box(0xe2edff,0,2.13,0,1.66,.14,.31)
+        for(let j=0;j<=i;j++)box(0xffcb54,(j-i/2)*.14,2,.12,.08,.08,.03)
+      })
+      frame.position.set(x,y,z-.88);c.add(frame)
+      const bell=CoveArt(({pole,bud})=>{
+        for(let j=0;j<6;j++)pole(j%4?0xc47731:0xffce68,0,-.22-j*.12,0,.19+.008*j*j,.13,.19+.008*j*j)
+        pole(0xffd469,0,-.89,0,.45,.08,.45)
+        bud(0x513047,0,-.99,0,.096,.11,.096)
+      })
+      bell.position.set(x,y+1.93,z-.88);bell.scale.setScalar(1-i*.15)
+      c.add(bell);return {bell,hit:-10}
+    })
+    voyage.ring=i=>{chimes[i].hit=dt;g.cedarAlarm([.8,1.2,1.6][i])}
     voyage.swell=Wilds.wave;
     voyage.checkpoint=()=>{if(T)C.checkpointHere()};
     voyage.travel=target=>{
@@ -25793,7 +25832,35 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     if(rescue.club)voyage.reinforce()
     for(let n=2;n<=rescue.chapter;n++)Arsenal.reward(n)
-    const supplies=Locker.world(be,c,CoveArt,questFloor,voyage.sites,Cedar,he,Journey.bag,Journey.acquire)
+    const supplies=Locker.world(be,c,CoveArt,questFloor,voyage.sites,Cedar,he,entry=>{
+      if(landing)return
+      yt()
+      landing=Journey.trade(entry,w.camera,k().dog,()=>{
+        landing=null;yt();nt();snapshot("auto")
+      })
+    },Journey.acquire)
+    voyage.film=(title,a,lines,b=a)=>{
+      if(landing)return
+      yt()
+      const focus=new Z(),eye=new Z(),hero=k().p.clone()
+      landing=coastFilm(be,7.8,title,[[.65,lines[0]],[3.86,lines[1]]],(cam,time,ease)=>{
+        const cut=time>3.76,u=cut?ease(3.76,7.6):ease(0,3.76)
+        focus.copy(cut?b:a)
+        if(!cut&&hero.distanceTo(a)<4)focus.lerp(hero,.38)
+        focus.y+=.87
+        const arc=cut?-.78+.66*u:.27+.65*u
+        const radius=(cut?6.3-2.2*u:4.7+1.1*u)*(cam.aspect<1?1.26:1)
+        eye.set(Math.sin(arc)*radius,cut?4.8-2.65*u:1.55+1.42*u,Math.cos(arc)*radius).add(focus)
+        eye.y=Math.max(eye.y,questFloor(eye.x,eye.z)+1.2)
+        cam.position.copy(eye);cam.lookAt(focus)
+        if(title==="ОТЛИВ")voyage.devices.sluice.rotation.z=time*4
+        if(title==="ЛЕСНОЙ СТАН"){
+          const r=voyage.ranger.position
+          r.lerpVectors(a,b,ease(1,6.8));r.z+=1.93*ease(1,2.3);r.x-=1.2*ease(5,6.8)
+          r.y=questFloor(r.x,r.z)+.05*Math.abs(Math.sin(time*8))
+        }
+      },()=>{landing=null;yt();w.reset(k().p);nt();snapshot("auto")})
+    }
     voyage.epilogue=(friend,after)=>{
       yt()
       C.attack("showWeapon",false)
@@ -25864,6 +25931,10 @@ diffuseColor.a*=wetlandAlpha;`,
     let lastSupplyTime=0;
     function _t(ht){
       const GtFrame=Math.max(0,dt-lastSupplyTime);lastSupplyTime=dt;
+      for(const {bell,hit} of chimes){
+        const age=dt-hit
+        bell.rotation.z=age<3?.69*Math.sin(age*11)*Math.exp(-age*1.7):0
+      }
       topFrame.update(ht);
       rescue.update(k().p,w.turn,dt,!keep.active&&!landing&&!w.photo&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
       supplies(k().p,!landing&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen&&!KordaTitle.active&&!keep.frozen,keep.inside&&keep.roomId,Math.min(.08,GtFrame))
@@ -26592,7 +26663,7 @@ diffuseColor.a*=wetlandAlpha;`,
         let hn = et || pe("ShiftLeft") || pe("ShiftRight");
         w.sprint(hn&&Math.hypot(Ce,ze)>.12&&!w.photo);
         w.photo && w.movePhoto(Ce, ze, (pe("KeyE") || pe("Space")) - pe("KeyQ"), te, hn);
-        if(!eyrie.inside)castle.tick(k().p,te,!!T&&!w.photo);
+        if(!eyrie.inside)castle.tick(k().p,te,!!T&&!w.photo&&(rescue.finale||castle.data.started));
         eyrie.tick(k().p,te,!!T&&!w.photo);
         cedar.tick(k().p,te,!!T&&!w.photo&&!keep.active);
         topFrame.update(w.camera);
@@ -26763,9 +26834,9 @@ diffuseColor.a*=wetlandAlpha;`,
         Te("#names").classList.add("on"),
         xe(1));
     }
-    const mission=location.hash.match(/^#mission([2-5])$/)?.[1]
+    const mission=location.hash.match(/^#mission([2-6])$/)?.[1]
     if(mission){
-      const site=({2:"port",3:"marsh",4:"sands",5:"boat"})[mission]
+      const site=({2:"port",3:"marsh",4:"sands",5:"boat",6:"north"})[mission]
       const [x,z]=voyage.sites[site]
       Yt(true,false,Cove.district(x,z))
       C.checkpoint(x,z);w.reset(C.p);C.refresh(w,dt);nt()

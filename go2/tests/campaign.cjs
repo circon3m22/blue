@@ -37,8 +37,8 @@ test('the first island frame ends loading and subsequent visits restore the auto
   assert.equal(boot(data).location.url,'#load-auto')
 })
 test('selecting a mission removes the previous autosave but a reload preserves progress',()=>{
-  for(let n=2;n<=5;n++){
-    const data={'go2.campaign.1':'island','go2.save.manual':'keep','go2.save.auto':'old'}
+  for(let n=2;n<=6;n++){
+    const data={'go2.delivery.2':JSON.stringify({done:true,next:n}),'go2.campaign.1':'island','go2.save.manual':'keep','go2.save.auto':'old'}
     const hash='#mission'+n
     const {location}=boot(data,hash,'?chapterStart=1')
     assert.equal(location.url,'/blue/go2/'+hash)
@@ -48,5 +48,16 @@ test('selecting a mission removes the previous autosave but a reload preserves p
     data['go2.delivery.2']='advanced'
     boot(data,hash)
     assert.equal(data['go2.delivery.2'],'advanced')
+  }
+})
+
+test('locked links and chapter restarts leave existing saves intact',()=>{
+  for(const hash of ['#mission3','#mission5','#mission6','#castle','#nests']){
+    for(const search of ['','?chapterStart=1']){
+      const data={'go2.campaign.1':'island','go2.delivery.2':'{"done":true,"next":2}','go2.save.auto':'old'}
+      const original={...data}
+      assert.equal(boot(data,hash,search).location.url,'#beach')
+      assert.deepEqual(data,original)
+    }
   }
 })

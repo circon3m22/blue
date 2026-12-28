@@ -42,7 +42,7 @@ test('production planting preserves obstacle footprint, tree heights, route excl
   const heights=[10,14,9,8,7.3,1.26,.94,2,1.65,1.22,.72];
   const Cedar=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../cedar.js'),'utf8')+';cedarPlan()');
   const ctx={Cedar,InlandEcology:E,CapeExplore:{reserved:()=>false},nearCrossing:()=>block,distance:()=>1000,trail:()=>8,rocks,trees,rows:queue,
-    tiles,heights,Mn:()=>20,Ridge:{nearSpan:()=>false,roads:new Map(),index:()=>3},fort:[0,0],light:[0,0],jaw:[0,0],
+    tiles,heights,Mn:()=>20,Ridge:{bank:()=>false,nearSpan:()=>false,roads:new Map(),index:()=>3},fort:[0,0],light:[0,0],jaw:[0,0],
     mapX:x=>x,mapZ:z=>z,sc:()=>wet,p0:()=>false,meadow:()=>2,...Object.fromEntries(['floor','abs','max','min','hypot'].map(k=>[k,Math[k]]))};
   const add=vm.runInNewContext(text.slice(a,b)+';add',ctx);
   for(const source of [0,1,2,3,4,5,6,7,8,9,10,16]){
