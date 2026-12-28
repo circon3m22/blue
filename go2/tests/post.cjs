@@ -30,14 +30,23 @@ function boot(saved){
 test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
  const saved={'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:true,club:true,next:2,stage:-1})}
  let m=boot(saved)
- m.visit('port');m.act();m.visit('camp')
+ m.visit('port');m.act()
+ const checkRoute=()=>{
+   const q=m.r.signal(m.hero,[33,99])
+   assert(q.mission)
+   assert(q.heading&&q.route.length>1)
+   assert(q.route.every(p=>p.toArray().every(Number.isFinite)))
+   assert(Math.abs(q.route.at(-1).x-q.target.x)<1e-6)
+   assert.notEqual(q.target.x,33)
+ }
+ checkRoute();m.visit('camp');checkRoute()
  assert.equal(m.r.guards.length,2)
  m.clear();assert.equal(m.r.guards.length,3)
  m.r.guards[0].hp=0;m.r.struck(m.r.guards[0])
  m=boot(saved);m.visit('fire');assert.equal(m.r.guards.length,2)
  m.clear();m.visit('cell');m.act();assert(m.r.campCleared)
  m.visit('fire');m.act();assert.equal(m.r.chapter,3)
- m.visit('marsh');m.act()
+ m.visit('marsh');m.act();checkRoute()
  for(const gate of ['west','east']){
    m.visit(gate);m.clear();assert.equal(m.r.current.site,gate)
    m.act();assert(m.world.lamps[gate].visible)
@@ -45,7 +54,7 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
  m.visit('sluice');m.act()
  for(let i=0;i<70;i++)m.tick()
  assert.equal(m.r.chapter,4)
- m.visit('sands');m.act()
+ m.visit('sands');m.act();checkRoute()
  for(const mirror of ['dawn','noon','dusk']){
    m.visit(mirror);m.clear()
    for(let i=0;i<8&&m.r.current.site===mirror;i++)m.act()

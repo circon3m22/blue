@@ -521,7 +521,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=field5"><script src="./eagle.js?v=sunrise4"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=field5"><script src="./eagle.js?v=trail2"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -546,11 +546,11 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./atlas-landmarks.js?v=landmarks1"></script>
 <link rel="stylesheet" href="./eyrie.css?v=1">
 <script src="./skebob.js?v=1"></script>
-<script src="./eyrie.js?v=talus4"></script>
-<script src="./keep.js?v=field5"></script>
+<script src="./eyrie.js?v=trail2"></script>
+<script src="./keep.js?v=trail2"></script>
 <script src="./forest.js?v=1"></script>
 <script src="./voyage.js?v=post1"></script>
-<script src="./rescue.js?v=post1"></script>
+<script src="./rescue.js?v=trail2"></script>
 <script src="./gear.js?v=sunrise4"></script><script src="./locker.js?v=field5"></script><link rel="stylesheet" href="./locker.css?v=2">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
@@ -10437,7 +10437,7 @@ landPos=position;coastNormal=normal;`,
         }
         lastRoom=room;
       }
-      guide.hidden=!destination||photo;
+      guide.hidden=!destination||photo||rescue?.inMission||keep?.active;
       if(guide.hidden)return;
       const dx=destination[0]-p.x,dz=destination[1]-p.z,range=Math.round(Math.hypot(dx,dz));
       if(range<=5){destination=null;guide.hidden=true;save();toast("На месте!");return}
@@ -10600,7 +10600,7 @@ landPos=position;coastNormal=normal;`,
           }
         }
         if(!clear)clouds.draw(ctx,(X+3*(cx-w/(2*scale)))/step,(Y+3*(cy-h/(2*scale)))/step,scale*step/3);
-        if(destination){
+        if(destination&&!rescue?.inMission&&!keep?.active){
           const x=sx(rx(destination[0])),y=sy(ry(destination[1]));
           boxes.push([x+7,y-12,13,16]);
           ctx.fillStyle="#223451";ctx.fillRect(x-2,y-26,5,27);ctx.fillRect(x-1,y-25,19,15);
@@ -10693,7 +10693,7 @@ landPos=position;coastNormal=normal;`,
         constrain();redraw();
       }
       function status(){
-        help.textContent=destination?"До метки · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":rescue?.objectiveText()||"Нажми на карту, чтобы поставить метку";
+        help.textContent=rescue?.inMission?rescue.objectiveText():destination?"До метки · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":rescue?.objectiveText()||"Нажми на карту, чтобы поставить метку";
       }
       status();
       canvas.onwheel=e=>{e.preventDefault();e.stopPropagation();zoomAt(e.clientX,e.clientY,Math.exp(-Math.max(-450,Math.min(450,e.deltaY))*.002))};
@@ -10719,6 +10719,9 @@ landPos=position;coastNormal=normal;`,
         if(tap&&e.type==="pointerup"){
           const u=cx+(e.x-canvas.width/2)/scale,v=cy+(e.y-canvas.height/2)/scale;
           if(u>=0&&v>=0&&u<W&&v<H){
+            if(rescue?.inMission||keep?.active){
+              tap=null;help.textContent="Метки недоступны до завершения задания";return
+            }
             if(destination&&Math.hypot(u-rx(destination[0]),v-ry(destination[1]))*scale<28){
               destination=null;guide.hidden=true;tap=null;save();status();redraw();return
             }
@@ -24666,6 +24669,10 @@ diffuseColor.a*=wetlandAlpha;`,
       cancel() {
         (T.set(0, 0, 0), (O = !1), u?.battle.cancel());
       },
+      sightCollectibles(out){
+        if(!u)return
+        for(const b of u.berries)if(!u.collected.has(b.id))out.push(b)
+      },
       sightEnemies(out){
         if(!u||h)return
         for(const guard of cedar.targets)out.push(guard.p)
@@ -25741,6 +25748,19 @@ diffuseColor.a*=wetlandAlpha;`,
     timber=globalThis.createTimber(be,c,Ge,g);
     const questFloor=(x,z)=>voyage?.deck(x,z)??Cove.walk(x,z)??(x>1300&&z>2100&&z<2400?Harbour.floor(x,z):null)??Ge(x,z);
     voyage=buildVoyage(c,CoveArt,Cove,Fl,he,questFloor,crossings);
+    // Surveyed bends from the harbour, through the pass to the marsh.
+    const lane=points=>points.map(([x,z])=>new Z(x,questFloor(x,z),z))
+    const [cx,cz]=Wilds.sites[0],fork=[1127,2225]
+    const north=[[cx,cz+14],[1122,2291],[1117,2272],[1127,2246],fork]
+    const west=[[1072,2238],[1024,2211],[968,2241],[913,2297],[883,2341],[881,2366],[Cove.X+30,Cove.Z0]]
+    const east=[[1189,2212],[1226,2233],[1277,2212],[1309,2242],Fl(-75,-48.5)]
+    const coast=[[883,2376],[900,2400],[921,2414],[938,2436],[961,2455],[991,2461],[1018,2477],[1042,2471],[1072,2486],[1117,2412],[1194,2388]]
+    voyage.lanes={
+      camp:lane([Fl(0,-14),...east.slice().reverse(),...north.slice().reverse()]),
+      marsh:lane([...north,...west]),
+      sands:lane([[Cove.X+30,Cove.Z0],...coast]),
+      boat:lane([[1270,2350],[1332,2312],Fl(-75,-48.5),Fl(0,-14)])
+    }
     voyage.swell=Wilds.wave;
     voyage.checkpoint=()=>{if(T)C.checkpointHere()};
     voyage.travel=target=>{
@@ -25837,6 +25857,7 @@ diffuseColor.a*=wetlandAlpha;`,
         return x!==probe.x||z!==probe.z
       }
     });
+    const sightGate=keepExteriorPlan().entrance;
     let lastSupplyTime=0;
     function _t(ht){
       const GtFrame=Math.max(0,dt-lastSupplyTime);lastSupplyTime=dt;
@@ -25851,12 +25872,26 @@ diffuseColor.a*=wetlandAlpha;`,
       else{
         const walker=k().p
         const cue=keep.active?keep.signal():rescue.signal(walker,Journey.pin)
-        if(keep.active&&cue){
-          cue.target=null;cue.route=[];cue.hints=[]
-        }
-        if(T&&!keep.active&&EagleSight.active){
-          C.sightEnemies(cue.enemies)
-          for(const g of eyrie.targets)cue.enemies.push(g.p)
+        if(cue&&EagleSight.active){
+          supplies.hints(cue.hints)
+          if(!keep.active){
+            const hint=(x,z,y)=>{
+              if(Math.abs(walker.x-x)<48&&Math.abs(walker.z-z)<48)cue.hints.push(new Z(x,y??questFloor(x,z),z))
+            }
+            if(T){
+              C.sightEnemies(cue.enemies);C.sightCollectibles(cue.hints)
+              for(const g of eyrie.targets)cue.enemies.push(g.p)
+            }
+            for(const h of Wilds.rooms)hint(h.x,h.z+h.d/2+.24)
+            for(const h of Cedar.houses)hint(Cedar.X+h.door[0],Cedar.Z+h.door[1])
+            for(const h of Cove.houses)hint(h.x,h.z+h.dir*3.23,Cove.deck)
+            for(const h of Harbour.openHomes)hint(...Fl(...Harbour.town(h,h.door,h.l+.38)))
+            for(const h of v.cottages())hint(...h.point(0,1.8),h.y+.38)
+            for(const [x,z,y] of Ridge.nests)hint(x,z,y)
+            for(const q of CapeExplore.landmarks())if(!Journey.capeClaimed(q.id))hint(q.x,q.z,CapeExplore.cavity(q.x,q.z)?.floor)
+            const gate=sightGate,fort=Wilds.sites[1]
+            hint(fort[0]+gate[0],fort[1]+gate[1])
+          }
         }
         EagleSight.draw(ht,walker,cue)
       }

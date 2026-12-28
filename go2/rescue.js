@@ -53,21 +53,43 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   let team=[],guards=[],make,player,route=[],quest=[],drop,captain,peace=false,previous=0,ward=[]
   const target=(pos,name,kind)=>({pos,name,kind})
   const band=new T.Group();root.add(band)
-  // Mission routes are painted exclusively on the atlas.
+  // The atlas, compass and sight share one path through the same checkpoints.
   const path=new T.CatmullRomCurve3(),bend=new T.Vector3(),sample=new T.Vector3()
   path.arcLengthDivisions=48
   function trace(p,goal){
     const end=goal.pos,points=path.points
     points.length=0;points.push(p)
     const dx=end.x-p.x,dz=end.z-p.z
-    if(goal.kind!=='pin'&&world&&chapter()===3&&!idle()){
-      const hub=at('marsh'),west=at('west'),east=at('east'),south=at('sluice')
-      const side=p.x<hub.x?west:east
-      if(p.z<hub.z+14&&Math.abs(p.x-hub.x)<29&&Math.abs(p.z-hub.z)<15){
-        const edge=goal.site==='west'?west:goal.site==='east'?east:side
-        const joint=vec(edge.x,hub.z)
-        if(dist(p,joint)>1.4&&Math.abs(p.z-hub.z)<3)points.push(joint)
-        if(goal.site==='sluice')points.push(vec(edge.x,south.z))
+    if(goal.kind!=='pin'&&world&&goal.site){
+      const hub=at('marsh'),south=at('sluice'),camp=at('camp')
+      const turn=(x,z)=>{
+        const q=vec(x,z)
+        if(dist(q,points.at(-1))>.85&&dist(q,end)>.8)points.push(q)
+      }
+      if(chapter()===3&&!idle()){
+        // Follow the rectangular boardwalk, including the corner at each
+        // wheel. A straight line from the central pier crosses deep water.
+        const side=goal.site==='west'?-1:goal.site==='east'?1:Math.sign(p.x-hub.x)||1
+        const x=hub.x+side*24
+        if(p.z<hub.z+10&&Math.abs(p.x-hub.x)<37){
+          if(Math.abs(x-p.x)>2)turn(x,hub.z)
+          turn(x,south.z)
+        }else if(goal.site!=='sluice'&&Math.abs(x-p.x)>3){
+          turn(p.x,south.z);turn(x,south.z)
+        }else if(goal.site==='sluice'&&Math.abs(p.z-south.z)>1.4)turn(x,south.z)
+      }else if(dist(p,end)>40){
+        // Pick up the authored trail at the nearest forward bend.
+        const lanes=world.lanes?.[goal.site]
+        if(lanes?.length){
+          let near=0
+          for(let i=1;i<lanes.length;i++)if(dist(p,lanes[i])<dist(p,lanes[near]))near=i
+          if(dist(p,lanes[near])<72&&dist(end,lanes[near])<dist(p,end)+25){
+            if(dist(p,lanes[near])<3)near++
+            for(const q of lanes.slice(near))turn(q.x,q.z)
+          }
+        }
+      }else if(chapter()===2&&p.z>camp.z+4&&Math.abs(p.x-camp.x)<15){
+        turn(camp.x,camp.z+4)
       }
     }
     if(goal.stop>goal.near){
@@ -682,9 +704,13 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
   }
   function signal(p,pin){
-    // Only the player's own pin may leave the atlas.
-    const goal=pin?target(vec(pin[0],pin[1]),'Метка','pin'):null
-    const out={target:goal?.pos,hints:[],route:[],enemies:[]}
+    const mission=chapter()<=5&&!idle()
+    const goal=mission?waypoint:pin?target(vec(pin[0],pin[1]),'Метка','pin'):waypoint
+    const out={target:goal?.pos,hints:[],route:[],enemies:[],mission}
+    if(goal&&dist(p,goal.pos)>.25){
+      trace(p,goal)
+      out.heading=path.points.find(q=>dist(p,q)>2.25)||goal.pos
+    }
     if(!EagleSight.active)return out
     if(!peace){
       for(const group of [team,guards,flock])for(const g of group){
@@ -693,12 +719,20 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(dist(at,p)<36)out.enemies.push(at)
       }
     }
-    for(const o of ward)if(o.h.inside&&!(state.opened&1<<o.j))out.hints.push(o.pos)
+    for(const o of ward)if(!(state.opened&1<<o.j))out.hints.push(o.pos)
+    for(const o of points)if(o.group.visible)out.hints.push(o.pos)
+    if(drop)out.hints.push(drop.pos)
+    for(const q of quest)if(q!==goal)out.hints.push(q.pos)
+    if(chapter()===3&&state.stage>=0&&state.stage<2){
+      if(!(state.valves&1))out.hints.push(at('west'))
+      if(!(state.valves&2))out.hints.push(at('east'))
+      out.hints.push(at('sluice'))
+    }
+    if(chapter()===4)for(const m of [...mirrors,'sands'])out.hints.push(at(m))
     if(goal&&dist(p,goal.pos)>.25){
-      trace(p,goal)
-      const span=Math.min(1,48/Math.max(1,path.getLength()))
-      for(let i=0;i<=52;i++){
-        const w=path.getPointAt(span*i/52)
+      const count=Math.max(12,Math.min(220,Math.ceil(path.getLength()/1.22)))
+      for(let i=0;i<=count;i++){
+        const w=path.getPointAt(i/count)
         w.y=Math.max(.08,floor(w.x,w.z),w.y-.25)
         out.route.push(w)
       }

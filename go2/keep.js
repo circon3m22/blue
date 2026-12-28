@@ -1185,7 +1185,7 @@ function createKeep(T,scene,art,api){
   function signal(){
     if(!R||dialog)return null
     const f=save.flags
-    const hints=props.filter(o=>!save.used[o.id]&&o.kind!=='barrel').map(o=>o.p)
+    const hints=props.filter(o=>!save.used[o.id]&&!o.caskLoot&&o.kind!=='barrel').map(o=>o.p)
     const enemies=EagleSight.active?targets.filter(g=>g.hp&&g.root.visible).map(g=>g.p):[]
     let target=null,route=[]
     if(R===ground){
@@ -1232,9 +1232,10 @@ function createKeep(T,scene,art,api){
         route.push(hero);route.reverse()
       }
     }
+    if(EagleSight.active)for(const o of props)if(!save.used[o.id]&&(o.caskLoot||o.kind==='barrel'))hints.push(o.p)
     const items=props.filter(o=>o.group.visible&&!save.used[o.id]&&(R!==ground||save.started)&&(o.kind==='barrel'||o.caskLoot||clear(R.id))&&(o.id!=='cart'||save.flags.watch))
     const sealedChest=props.find(o=>!o.caskLoot&&o.group.visible&&!save.used[o.id]&&['chest','food','key','relic'].includes(o.kind)&&!clear(R.id))
-    return {target,hints,route,enemies,items,sealedChest}
+    return {target,hints,route,enemies,items,sealedChest,heading:route.find(q=>distance(hero,q)>2.25)}
   }
   return {stage,tick,signal,persist,prepare:()=>enter('out'),idle,floor,blocked,trace,collide,damage,struck,map:()=>{if(!dialog)map()},
     restore(id,data,p){

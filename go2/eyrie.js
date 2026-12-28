@@ -558,7 +558,10 @@ function createEyrie(T,scene,art,castle,api){
     while(route?.[k]&&route[k]!==k&&routePoints.length<190){
       routePoints.push(pos(k%n-48,Math.floor(k/n)-48));k=route[k]
     }
-    return {target,hints:[],route:routePoints.reverse(),enemies:under.filter(g=>g.hp&&g.root.visible).map(g=>g.p)}
+    const hints=cages.filter(c=>c.visible).map(c=>c.position)
+    for(const [x,z] of rooms.slice(0,3))hints.push(pos(x,z))
+    routePoints.reverse()
+    return {target,hints,heading:routePoints.find(p=>dist(p,hero)>2.25),route:routePoints,enemies:under.filter(g=>g.hp&&g.root.visible).map(g=>g.p)}
   }
   return {stage,tick,trace,collide,signal,map,struck,enter,exit,close,
     floor:()=>origin.y,revive(){api.travel(pos(...rooms[checkpoint].slice(0,2)),true);say('Ты вернулся к безопасному залу')},

@@ -90,7 +90,7 @@ const EagleSight=(()=>{
     const a=screen(p,.55)
     if(!a)return
     const dx=target.x-p.x,dz=target.z-p.z,mat=cam.matrixWorld.elements
-    const angle=Math.atan2(-dx*mat[4]-dz*mat[6],dx*mat[0]+dz*mat[2])
+    const angle=Math.atan2(-dx*mat[2]+dz*mat[0],dx*mat[0]+dz*mat[2])
     ctx.save();ctx.translate(...a);ctx.rotate(angle);ctx.translate(Math.max(38,Math.min(w,h)*.109),0)
     ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(-5,-8);ctx.lineTo(9,0);ctx.lineTo(-5,8);ctx.lineTo(-2,0);ctx.closePath()
     ctx.lineWidth=4;ctx.strokeStyle='#271930';ctx.stroke();ctx.fillStyle='#ffda7d';ctx.fill();ctx.restore()
@@ -179,14 +179,10 @@ const EagleSight=(()=>{
       if(signal.enemies)for(const p of signal.enemies)enemy(p)
       path(route,signal.fixedEnd)
       if(target)marker(target,signal.fixedEnd)
-      if(hints)for(const p of hints)if(p!==target)marker(p)
+      if(hints)for(const p of hints)if(p!==target&&Math.hypot(p.x-player.x,p.z-player.z)<48)marker(p)
       ctx.globalAlpha=1
     }
-    if(signal.fixedEnd?amount<=.02&&!on:!on||target&&(!screen(target)||pointOutside(target)))arrow(player,target)
-  }
-  function pointOutside(p){
-    const a=screen(p)
-    return !a||a[0]<18||a[0]>w-18||a[1]<18||a[1]>h-18
+    arrow(player,signal.heading||target)
   }
   const shader=`
     uniform float eagle;
