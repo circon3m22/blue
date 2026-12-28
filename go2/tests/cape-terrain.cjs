@@ -64,10 +64,10 @@ test('lower native floor exists only in the cavity and has finite upward winding
 });
 test('only native cave terrain mask is used and above-ground view remains intact',()=>{
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
- assert.match(html,/CapeTerrain\.split\(m,l\[0\]\.array,CapeWest\.cavity,v\)/);
+ assert.match(html,/CapeTerrain\.split\(m,l\[0\]\.array,CapeWest\.cavity,v,CapeWest\.cutaway\)/);
  assert.match(html,/g\.caveOutside&&\(cutCave\|\|S<390\)/);
  assert.match(html,/cutCave\?g\.caveInside:g\.caveOutside/);
  assert.match(html,/CapeTerrain\.floorMesh\(CapeWest\.bounds,CapeWest\.cavity,Mn\)/);
  assert.match(html,/const material=n\.clone\(\)/);
- assert.match(html,/!w\.photo&&CapeExplore\.inside\(k\(\)\.p\)&&ht\.isOrthographicCamera/);
+ assert.match(html,/!w\.photo&&CapeExplore\.underground\(k\(\)\.p\)&&ht\.isOrthographicCamera/);
 });

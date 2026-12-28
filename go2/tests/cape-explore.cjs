@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const sandbox={};
-for(const name of ['cape-west.js','cape-east.js','cape-explore.js'])vm.runInNewContext(read(name),sandbox);
+for(const name of ['cape-wilds.js','cape-west.js','cape-east.js','cape-explore.js'])vm.runInNewContext(read(name),sandbox);
 const E=sandbox.CapeExplore;
 const W=vm.runInNewContext('CapeWest',sandbox);
 test('both authored capes expose real accessible pins and unique journal rewards',()=>{
@@ -114,7 +114,7 @@ test('height/soil mutators affect only authored cape bounds and preserve protect
     assert.ok(Number.isFinite(cn[k]));
     if(protect(x,z)){assert.equal(cn[k],old[k]);assert.equal(dune[k],dOld[k]);}
     if(cn[k]!==old[k]){
-      assert.ok(z>=2535&&z<=2705&&(x>=890&&x<=1021||x>=1250&&x<=1382));num++;
+      assert.ok(sandbox.CapeWilds.fields.some(([l,r,t,b])=>x>=l&&x<=r&&z>=t&&z<=b)||z>=2535&&z<=2705&&(x>=890&&x<=1021||x>=1250&&x<=1382));num++;
     }
   }
   assert.ok(num>1000);

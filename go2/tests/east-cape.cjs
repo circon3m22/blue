@@ -1,7 +1,6 @@
 const {test}=require('node:test');
-const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'..','cape-east.js'),'utf8');
-const E=vm.runInNewContext(src+'\nCapeEast');
+const assert=require('node:assert/strict');
+const {CapeEast:E}=require('./cape-scene.cjs')();
 const {hypot,exp}=Math;
 const base=(x,z)=>3.2+16*exp(-(((x-1300)/31)**2+((z-2631)/29)**2))-.2*Math.max(0,x-1340);
 const floor=(x,z)=>E.sculpt(x,z,base(x,z));
@@ -55,7 +54,7 @@ test('finite low-poly stone arch, physical pillars and tide details preserve a t
   return {name,visible:true,layers:{enable(){}}};
  };
  const update=E.build({Group:G},scene,art,floor),root=scene.children[0];
- assert.equal(root.children.length,8);assert(triangles>4000&&triangles<10000);assert(primitives>triangles);
+ assert.equal(root.children.length,7);assert(triangles>4000&&triangles<16000);assert(primitives>triangles);
  assert(E.debug().length>4&&E.debug().length<30);
  for(const p of E.debug()){
   const hero={x:p.x,z:p.z,y:floor(p.x,p.z)};E.contact(hero);

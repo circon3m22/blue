@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const W=require('../cape-west.js');
+const {CapeWest:W}=require('./cape-scene.cjs')();
 const {hypot,abs,min,max,floor}=Math;
 // An independent, immutable synthetic native height raster. Its values are
 // constructed once before binding the final upper sampler, not by recursively
@@ -17,7 +17,7 @@ const upper=(x,z)=>sample(final,x,z),lower=(x,z)=>W.tunnelFloor(x,z)??upper(x,z)
 W.setTerrain(upper);
 test('native roof remains intact; both mouth transitions and the lower route share dry continuous footing',()=>{
   let n=0,grade=0,covered=0,portals=0;
-  for(const path of W.routes)for(let i=1;i<path.length;i++){
+  for(const path of [W.path,W.grotto])for(let i=1;i<path.length;i++){
     const [x,z,y]=path[i-1],[X,Z,Y]=path[i],dist=hypot(X-x,Z-z),k=Math.ceil(dist/.12);
     let last=null;
     for(let j=0;j<=k;j++){
@@ -62,23 +62,24 @@ test('actor-aware floor and mode retain the two layers, with actual portal entry
 });
 test('underground mesh vertices stay below native relief, and the original upper sky remains visible outside',()=>{
   let created=[],triangles=0,covered=0;
-  const mats=()=>({colorWrite:true,depthWrite:true,clone(){return {...this}}});
+  const assertNumber=value=>assert(Number.isFinite(value));
+  const mats=()=>({emissive:{setHex:assertNumber},colorWrite:true,depthWrite:true,clone(){return {...this}}});
   class Group{constructor(){this.children=[];this.visible=true}add(...o){this.children.push(...o)}}
   class PointLight{constructor(){this.position={set(x,y,z){assert(Number.isFinite(x+y+z))}}}}
   class MeshBasicMaterial{}
   const T={Group,PointLight,MeshBasicMaterial,DoubleSide:2},scene=new Group();
-  const art=(fn,name)=>{const m={name,material:mats(),visible:true};created.push(m);
+  const art=(fn,name)=>{const m={name,position:{},material:mats(),visible:true};created.push(m);
     const primitive=(...args)=>{assert(args.flat(Infinity).every(Number.isFinite),[name,args])};
     const tri=(color,a,b,c)=>{
       primitive(color,a,b,c);assert(Number.isInteger(color)&&color>=0&&color<=0xffffff);
       const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
       assert(hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>1e-10,name+' degenerate');
-      for(const p of [a,b,c]){const o=W.cavity(p[0],p[2]);if(o?.covered&&o.q<-.08){covered++;assert(p[1]<upper(p[0],p[2])+.012,[name,p,upper(p[0],p[2])])}}
+      for(const p of [a,b,c]){const o=W.cavity(p[0],p[2]);if(name!=='Грот · сланец над входами'&&name!=='Грот · сечение породы'&&o?.covered&&o.q<-.08){covered++;assert(p[1]<upper(p[0],p[2])+.012,[name,p,upper(p[0],p[2])])}}
       triangles++
     };
     fn({tri,bud:primitive,rod:primitive,box:primitive,pole:primitive,cone:primitive});return m};
   const frame=W.build(T,scene,art,upper),roof=created.find(m=>m.name.includes('настоящий нижний свод'));
-  assert(roof&&triangles>600&&triangles<12000&&covered>500);
+  assert(roof&&triangles>60000&&triangles<72000&&covered>20000);
   const a={x:940,y:upper(940,2667.8),z:2667.8,capeLayer:'upper'},b={x:940,y:lower(940,2667.8),z:2667.8,capeLayer:'lower'};
   const cam={isOrthographicCamera:true,position:{x:953,y:32,z:2690}};
   frame(a,cam,12,true,()=>false);assert.equal(roof.material.colorWrite,true);

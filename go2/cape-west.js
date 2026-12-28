@@ -447,7 +447,10 @@ const CapeWest=(()=>{
         };
         for(let j=0;j<7;j++){
           const r=h*2.08/7,c=[0x287f78,0x236b6c,0x1d5963,0x174556,0x12313e,0x0b2330,0x07121a][j];
-          for(let i=0;i<16;i++)quad(tri,c,pt(i,j*r),pt(i+1,j*r),pt(i,(j+1)*r),pt(i+1,(j+1)*r));
+          for(let i=0;i<16;i++){
+            if(j===0)tri(c,pt(i,r),pt(0,0),pt(i+1,r));
+            else quad(tri,c,pt(i,j*r),pt(i+1,j*r),pt(i,(j+1)*r),pt(i+1,(j+1)*r));
+          }
         }
       }
     },'Грот · отражённый свет минералов');
