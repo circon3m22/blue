@@ -19,6 +19,11 @@ def atlas(page,mode):
  if mode=='desktop':page.locator('#journal').click()
  else:page.locator('#journal').tap()
  page.wait_for_function("document.getElementById('folio').open&&document.getElementById('folio').classList.contains('atlas')",timeout=15000)
+ assert page.locator('#folio.atlas').evaluate("""panel=>{
+   const style=getComputedStyle(panel.querySelector('.bar')), rect=panel.querySelector('canvas').getBoundingClientRect();
+   return style.backgroundColor==='rgba(0, 0, 0, 0)'&&style.backgroundImage==='none'&&
+     rect.left===0&&rect.top===0&&rect.width===innerWidth&&rect.height===innerHeight
+ }"""),'menu card obscures the top of the atlas or offsets its touch targets'
  canvas=page.locator('#folio.atlas canvas');fog=canvas.evaluate('(c)=>c.toDataURL()');write_data(OUT/(mode+'-atlas-fog.png'),fog)
  page.locator('#allMap').click();assert page.locator('#allMap').get_attribute('aria-pressed')=='true'
  clear=canvas.evaluate('(c)=>c.toDataURL()');assert clear!=fog;write_data(OUT/(mode+'-atlas-clear.png'),clear)

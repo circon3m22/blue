@@ -37,7 +37,7 @@ body #goSettings[open]{background:var(--ui-night);color:var(--ui-text);font:clam
 #goSettings summary{cursor:pointer}
 #goSettings .sheet details[open]{border-color:var(--ui-key)}
 body #southBeachHud #southMenu,body.winter #menu{background:#100e26a8;backdrop-filter:blur(5px)}
-body #southBeachHud #southMenu section,body.winter #menu section,body #folio[open],body #citadel section,body #eyrie section{
+body #southBeachHud #southMenu section,body.winter #menu section,body #folio[open]:not(.atlas),body #citadel section,body #eyrie section{
  background:var(--ui-card);color:var(--ui-text);clip-path:var(--ui-cut);border:3px solid var(--ui-night);box-shadow:inset 0 3px var(--ui-line);border-radius:0
 }
 body #southBeachHud #southMenu h2,body.winter #menu h2,body #citadel h2,body #eyrie h2{color:var(--ui-key);letter-spacing:.05em}
@@ -60,7 +60,17 @@ body #southBeachHud #southPadStick,body.winter #pad #stick{background:#fff1cfbd;
 body #southBeachHud #portrait{filter:drop-shadow(2px 3px #100e26)}
 body #wheel .hub,body #wheel .panel{color:var(--ui-text)}
 body #wheel .slot.hot svg{filter:drop-shadow(2px 2px var(--ui-key)) drop-shadow(-2px -2px var(--ui-key))}
-body #folio[open] .bar,body #folio[open] .inspect,body #folio[open] .tiles i{background:var(--ui-night);color:var(--ui-text)}
+body #folio[open]:not(.atlas) .bar,body #folio[open] .inspect,body #folio[open] .tiles i{background:var(--ui-night);color:var(--ui-text)}
+/* The canvas spans the viewport. Only the corner controls cover the chart. */
+body #folio.atlas .bar{background:transparent;color:var(--ui-text);text-shadow:1px 2px var(--ui-night),0 0 4px var(--ui-night)}
+body #folio.atlas .bar small{color:var(--ui-key)}
+body #folio.atlas .controls{display:flex}
+body #folio.atlas #mapTip{white-space:normal;max-width:calc(100vw - 48px)}
+@media(max-height:500px){
+ body #folio.atlas #mapTip{max-width:calc(100vw - 225px)}
+ body #folio.atlas .bar{padding-top:max(6px,env(safe-area-inset-top));font-size:23px}
+ body #folio.atlas .bar em{display:none}
+}
 body #folio[open] button:not(.on),body #citadel section button,body #eyrie section button{background:#392c54;border:0;box-shadow:var(--ui-edge);color:var(--ui-text);clip-path:var(--ui-cut)}
 body #folio[open] :is(button.on,button.use,button[aria-pressed=true],button:focus-visible),body #citadel section button.gold{background:var(--ui-key);color:var(--ui-night)}
 @media(max-width:940px){
