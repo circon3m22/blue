@@ -535,7 +535,15 @@ function keepArt(T,art){
         }
         for(let j=-1;j<=1;j+=2){
           const x=s*(W-.67),z=j*3.35
-          pole(oak,x,.88,z,.09,1.76,.09);bud(fire,x,1.98,z,.21,.44,.21)
+          pole(stone[1],x,.34,z,.34,.68,.34)
+          for(const y of [.09,.64,1.38,1.64])pole(ink,x,y,z,.39,.11,.39)
+          pole(iron,x,1,z,.16,.72,.16);pole(gold,x,1.48,z,.31,.14,.31)
+          for(let j=0;j<7;j++){
+            const a=j*6.283/7
+            rod(iron,[x+.28*sin(a),1.49,z+.28*cos(a)],[x+.4*sin(a),1.91,z+.4*cos(a)],.036)
+            cone(j%2?0xff9638:0xff5322,x+.17*sin(a),1.94,z+.17*cos(a),.143,.45+.25*cos(a*3),.15,.18*sin(a),0,.23*cos(a))
+          }
+          bud(0xffed94,x,2.01,z,.176,.46,.176)
         }
       }
       // The service rooms use the side bays, leaving the axes between exits open.
@@ -931,6 +939,16 @@ function keepArt(T,art){
             const a=x+s*dz*1.38,b=z+s*dx*1.38
             box(iron,a,1.18,b,.44,2.36,.44);bud(door.lock?gold:0x77f4cf,a,2.44,b,.23,.26,.23)
           }
+          if(dz<0&&!roof){
+            const cut=northMark()
+            for(let j=-6;j<=6;j++){
+              const a=j*PI/13
+              box(j===0?gold:stone[(j+8)%5],x+1.39*sin(a),2.33+1.39*cos(a),z,.322,j===0?.71:.5,.69,0,0,-a)
+            }
+            northEnd(cut)
+          }
+          for(const s of [-1,1])for(const y of [.16,.46,2.14])
+            box(y===.46?stone[1]:ink,x+s*dz*1.38,y,z+s*dx*1.38,.58,.18,.58)
           box(gold,x,.05,z,dx?.48:2.68,.09,dx?2.68:.48)
         }
       }

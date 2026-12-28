@@ -568,7 +568,7 @@ function createKeep(T,scene,art,api){
     const tex=new T.CanvasTexture(canvas)
     return new T.Sprite(new T.SpriteMaterial({map:tex,color:0xff9a42,transparent:true,opacity:.59,blending:T.AdditiveBlending,depthWrite:false}))
   }
-  const lamp=stageLight()
+  const vault=StoneLight.keep(T),lamp=stageLight()
   let lights=[]
   function reveal(dt){
     for(const d of doors){
@@ -582,7 +582,7 @@ function createKeep(T,scene,art,api){
       d.mesh.scale.y+=(scale-d.mesh.scale.y)*(1-Math.exp(-dt*17))
     }
     for(const [i,l] of lights.entries()){
-      const s=3.41+.34*sin(clock*7+i)+.17*sin(clock*13)
+      const s=2.26+.26*sin(clock*7+i)+.11*sin(clock*13)
       l.scale.set(s,s,1)
     }
   }
@@ -711,7 +711,7 @@ function createKeep(T,scene,art,api){
       rock.position.copy(pos(x,z));solid(x,z,1.54,1.25)
     }
   }
-  const beam=new T.Mesh(new T.ConeGeometry(1,1,16),new T.MeshBasicMaterial({transparent:true,opacity:.066,color:0xffdf8b,depthWrite:false,blending:T.AdditiveBlending}))
+  const beam=new T.Mesh(new T.ConeGeometry(1,1,16),new T.MeshBasicMaterial({transparent:true,opacity:.031,color:0x9fd9ff,depthWrite:false,blending:T.AdditiveBlending}))
   function atmosphere(){
     dust.position.copy(origin);dust.scale.set(R.w/27,1,R.d/37);stage.add(dust)
     for(const s of [-1,1])for(const j of [-1,1]){
@@ -720,6 +720,7 @@ function createKeep(T,scene,art,api){
       stage.add(light);lights.push(light)
     }
     if(R.style==='roof'||R.style==='yard')return
+    vault.shaft(stage,origin)
     for(const s of [-1,1]){
       const ray=beam.clone()
       ray.position.copy(pos(s*(R.w/2-2.55),-R.d/2+2.67));ray.position.y+=2.08
@@ -868,8 +869,7 @@ function createKeep(T,scene,art,api){
     // CoveArt shares its materials with the island. Never darken the shared
     // instances; preserve any vertex treatment installed on the source.
     const source=mesh.material,mat=source.clone()
-    mat.onBeforeCompile=source.onBeforeCompile
-    mat.customProgramCacheKey=source.customProgramCacheKey
+    vault.paint(mat)
     mesh.material=mat;mesh.castShadow=false;mesh.receiveShadow=true
     const original=mat.color.clone()
     const wall=northMesh(mesh)
@@ -1298,7 +1298,7 @@ function createKeep(T,scene,art,api){
     }
     if(R===ground&&grille&&save.flags.cart)grille.position.y=min(base+2.36,grille.position.y+2.63*dt)
     if(R===ground&&friend)friend.position.y=base+.025*sin(clock*3)
-    if(inside())roomLight(dt)
+    if(inside()){roomLight(dt);vault.update(R,origin,hero,targets,clock)}
     shake=max(0,shake-dt)
     const n=R===ground?0:R.level+2
     label.textContent=(save.end?'✦ ':n+1+' · ')+(R===ground?chapters[0]:R.name)
