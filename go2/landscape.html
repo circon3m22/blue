@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="manifest" href="./app.webmanifest">
+<meta name="theme-color" content="#231935">
+<title>KNOPIK GO 2</title>
+<style>
+  html,body { margin:0; overflow:hidden; background:#231935; touch-action:none }
+  iframe { position:fixed; top:50%; left:50%; border:0; transform:translate(-50%,-50%) rotate(var(--turn)) }
+</style>
+<body>
+<iframe title="Кнопик ГО 2" allow="fullscreen; autoplay" allowfullscreen></iframe>
+<script>
+  const frame = document.querySelector('iframe')
+  const args = new URLSearchParams(location.search)
+  const game = new URL(args.get('page') === 'winter' ? './winter.html' : './', location.href)
+  game.search = args.get('query') || ''
+  game.hash = location.hash
+  function fit() {
+    const w = innerWidth, h = innerHeight
+    const angle = screen.orientation?.angle ?? window.orientation ?? 0
+    const turn = w < h ? (Math.abs(angle) === 180 ? -90 : 90) :
+      (screen.orientation?.type === 'landscape-secondary' || angle === -90 ? 180 : 0)
+    frame.style.width = Math.max(w,h)+'px'
+    frame.style.height = Math.min(w,h)+'px'
+    frame.style.setProperty('--turn', turn+'deg')
+  }
+  async function lock() {
+    try { await screen.orientation?.lock?.('landscape-primary') } catch {}
+    fit()
+  }
+  function fullscreen() {
+    if (!document.fullscreenElement && document.fullscreenEnabled) {
+      document.documentElement.requestFullscreen().then(lock,fit)
+    } else lock()
+  }
+  frame.addEventListener('load',()=>{
+    const child = frame.contentWindow
+    if(child.location.protocol === 'about:')return
+    const sync = ()=>history.replaceState(null,'',child.location.href)
+    sync()
+    child.addEventListener('hashchange',sync)
+    child.addEventListener('click',fullscreen,{once:true,capture:true})
+  })
+  addEventListener('resize',fit)
+  screen.orientation?.addEventListener?.('change',fit)
+  document.addEventListener('fullscreenchange',lock)
+  fit()
+  frame.src = game.href
+  lock()
+</script>
+</body>
+</html>
