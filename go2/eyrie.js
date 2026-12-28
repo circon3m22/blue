@@ -92,7 +92,7 @@ function createEyrie(T,scene,art,castle,api){
   }
   function stonework(){
     const floor=[0x443f59,0x514967,0x4c4a66,0x45475e,0x54526a]
-    const rock=[0x292a46,0x363551,0x3e4261,0x514363,0x25253e]
+    const crystals=[]
     const cavern=art(({bud,tri,rod,cone})=>{
       const pick=a=>a[Math.floor(random()*a.length)]
       for(let k=0;k<grid.length;k++){
@@ -104,11 +104,11 @@ function createEyrie(T,scene,art,castle,api){
         for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
           if(grid[k+dx+n*dz])continue
           const X=x+dx*.84,Z=z+dz*.84,h=.71+random()*.72
-          bud(pick(rock),X,.24,Z,.85,h,.87,.19,x,.18)
-          bud(pick(rock),X,.31+h*.58,Z,.72,h*.52,.66,.23,z,.12)
+          Grotto.shelf(tri,X,Z,h+.54,x*13+z)
           for(let j=0;j<3;j++)bud(pick(floor),X-.43*dx+random()*.66-.33,.067,Z-.43*dz+random()*.66-.33,.19,.19,.29,0,j)
           if(random()<.1){
             const color=x< -8?0xff9846:z< -24?0xdf82fa:0x48e8fe
+            crystals.push([X,Z,color])
             for(let j=-1;j<2;j++)cone(color,X-.3*dx+j*.22,1.13,Z-.33*dz,.21,1.75+random(),.24,-dz*.42,0,j*.36+dx*.42)
           }
           if(random()<.13)for(let j=0;j<3;j++)rod(0x82546a,[X,1.31,Z],[x+.25*j,.03,z+.19*j],.04)
@@ -137,31 +137,16 @@ function createEyrie(T,scene,art,castle,api){
         }
         if(i===4||i===9||i===6)for(let j=0;j<5;j++)
           bud(j%2?0x197695:0x175476,x-1+sin(j)*1.2,.012,z+cos(j),1.31,.025,1.17)
-        if(i===11)for(let j=0;j<13;j++)
-          cone(0x985fae,x+sin(j*.32-1.92)*6,1,z-6.1*cos(j*.32-1.92),.59,2+random()*3,.63,0,0,.26*sin(j))
+        if(i===11)for(let j=0;j<13;j++){
+          const X=x+sin(j*.32-1.92)*6,Z=z-6.1*cos(j*.32-1.92)
+          crystals.push([X,Z,j%3?0xce69ff:0x45b9ff])
+          cone(j%3?0xbe66e5:0x76cefa,X,1,Z,.5,2+random()*3,.55,0,0,.26*sin(j))
+          for(const d of [-1,1])cone(0xd29aff,X+.38*d,.65,Z+.22,.19,1.64,.24,0,0,-.52*d)
+        }
       }
     },'Ледяное сердце · подземные залы')
     cavern.position.copy(origin)
-    const mat=cavern.material=cavern.material.clone()
-    mat.onBeforeCompile=s=>{
-      s.uniforms.torch= torch;s.uniforms.clock=lightTime
-      s.vertexShader='varying vec3 grotto;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n grotto=(modelMatrix*vec4(position,1.)).xyz;')
-      s.fragmentShader='varying vec3 grotto;uniform vec3 torch;uniform float clock;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-        float r=distance(grotto.xz,torch.xz);
-        float beam=1.-smoothstep(2.2,9.1+.2*sin(clock*3.),r);
-        float gem=smoothstep(.35,.8,max(diffuseColor.g,diffuseColor.r));
-        float vein=.5+.5*sin(grotto.z*1.7+grotto.x*.63+clock);
-        outgoingLight=diffuseColor.rgb*(vec3(.11,.14,.28)+beam*vec3(1.33,1.22,1.18)+gem*(1.1+vein))
-          +outgoingLight*(.16+beam*.48)+vec3(.009,.025,.052)*vein;
-        vec2 local=grotto.xz-vec2(864.,1870.);
-        float amber=1.-smoothstep(.0,7.,length(local-vec2(-18.,17.)));
-        float azure=1.-smoothstep(.0,7.,length(local-vec2(19.,13.)));
-        float throne=1.-smoothstep(3.,10.,length(local-vec2(0.,-35.)));
-        float pool=.5+.5*sin(local.y*8.+sin(local.x*4.+clock*1.8)+clock);
-        outgoingLight+=amber*vec3(.16,.049,.004)*(.92+.08*vein)+azure*vec3(.0,.08,.123)*(.6+.4*pool)
-          +throne*vec3(.087,.009,.054)*(.56+.44*vein);
-        #include <opaque_fragment>`)
-    }
+    Grotto.finish(T,cavern,origin,torch,lightTime,grid,n,key,crystals)
     stage.add(cavern)
     const lamp=new T.PointLight(0xffcc89,13,10,1.55)
     stage.add(lamp);torch.value=lamp.position
@@ -221,11 +206,32 @@ function createEyrie(T,scene,art,castle,api){
       if(king)for(let i=-2;i<=2;i++)cone(0xffc33d,i*.14,.63,0,.134,.66-.11*abs(i),.124,0,0,-.2*i)
     },king?'Белый Клюв':'Синий клювач')
     root.add(head)
+    const wings=king?[-1,1].map(s=>{
+      const wing=art(({bud,cone,rod})=>{
+        bud(0x413676,.17*s,.01,-.02,.35,.29,.27)
+        for(let i=0;i<7;i++){
+          const x=s*(.38+.086*i),y=i*.089-.23,z=-.16-i*.059
+          const length=1.14-i*.055
+          cone(i%2?0x4455b6:0x233d79,x,y,z,.135,length,.155,0,0,-s*(2.32-i*.21))
+          rod(i%2?0x91edff:0x7488ef,[s*.18,.04,0],[x+s*.32,y+.09,z],.05)
+          bud(0xc8f6ff,x+s*.33,y+.09,z,.065,.044,.058)
+        }
+        rod(0xe4aa51,[.08*s,.14,.12],[.45*s,.11,.08],.072)
+        bud(0xff4961,.29*s,.17,.134,.093,.132,.075)
+      },'Маховые перья вожака')
+      wing.position.set(.35*s,.78,-.16);root.add(wing)
+      return wing
+    }):[]
+
     const feet=[-1,1].map(s=>{
       const foot=art(({bud})=>bud(0xff922e,0,0,0,.144,.123,.278),'Лапки')
       root.add(foot);foot.position.x=s*.216;return foot
     })
-    return {root,pose(t,walk,bite){
+    return {root,pose(t,walk,bite,charge=0){
+      wings.forEach((wing,i)=>{
+        wing.rotation.z=(i?1:-1)*(-.35+.14*sin(t*.4)+1.55*charge-.98*bite)
+        wing.rotation.y=(i?1:-1)*(.87-.85*charge)
+      })
       head.position.set(0,.69+.054*sin(t*2),bite*.36)
       head.rotation.x=bite*.48-.14*walk
       feet.forEach((f,i)=>f.position.set(f.position.x,.12+max(0,sin(t+i*PI))*.18*walk,.06+.21*walk*cos(t+i*PI)))
@@ -241,11 +247,12 @@ function createEyrie(T,scene,art,castle,api){
     ring.rotation.x=-PI/2;ring.visible=false
     parent.add(g.root,ring)
     Object.assign(g,{rook:true,king,tag:id,home,p:g.root.position,air,type,ring,wind:0,hit:0,timer:.4+random(),
-      hp:king?24:type==='guard'?4:air?2:3,aim:home.clone(),radius:king?1.13:.56})
+      hp:king?kingHealth:type==='guard'?4:air?2:3,aim:home.clone(),radius:king?1.13:.56})
     const units=parent===stage?under:above
     units.push(g)
     return g
   }
+  const wave=Grotto.iceWave(T,stage),kingHealth=36
   let shards,shatter=0
   function avalanche(dt){
     shatter=max(0,shatter-dt)
@@ -276,10 +283,10 @@ function createEyrie(T,scene,art,castle,api){
       boss=unit(stage,pos(0,-36),'king','boss')
       for(const x of [-4,4])unit(stage,pos(x,-36),'blue','court'+x)
     }
-    shatter=0;shards.visible=false
+    shatter=0;shards.visible=false;wave.cancel()
     for(const g of under){
-      g.hp=state().dead[g.tag]?0:g.king?24:3;g.p.copy(g.home)
-      g.wind=0;g.fury=false;g.volley=false;g.timer=.8;g.ring.visible=g.root.visible=false
+      g.hp=state().dead[g.tag]?0:g.king?kingHealth:3;g.p.copy(g.home)
+      g.wind=0;g.fury=false;g.volley=false;g.phase=1;g.pulse=false;g.timer=.8;g.ring.visible=g.root.visible=false
     }
     for(const [i,c] of cages.entries())c.visible=!(state().saved&1<<i)
     barrier.visible=locked()
@@ -358,11 +365,10 @@ function createEyrie(T,scene,art,castle,api){
     const l=dist(goal,p),dir=vec.copy(goal).sub(p);dir.y=0;dir.normalize()
     if(l>.12)g.root.rotation.y=Math.atan2(dir.x,dir.z)
     g.timer-=dt;g.hit=max(0,g.hit-dt)
-    // During the second phase alternate a close sweep with a marked icefall.
-    // The marker is fixed when the attack begins, so a roll always evades it.
-    const range=king?(g.volley?2.36:3.7):air?1.45:1.55
-    const wait=air?.91:king?(g.volley?1.15:.97):.56
-    if(alert&&sight&&d<(g.volley?10:air?6.2:range)&&g.timer<=0&&!g.wind){
+    // Sweep, locked icefall, then a travelling ring that can be jumped.
+    const range=king?(g.pulse?1.12:g.volley?2.36:3.7):air?1.45:1.55
+    const wait=air?.91:king?(g.pulse?1.19:g.volley?1.15:.97):.56
+    if(alert&&sight&&d<(g.volley||g.pulse?10:air?6.2:range)&&g.timer<=0&&!g.wind){
       g.wind=wait;g.aim.copy(air||g.volley?hero:p)
       if(!inside)g.aim.y=api.floor(g.aim.x,g.aim.z)
       if(clock>activeFight)api.music()
@@ -376,10 +382,15 @@ function createEyrie(T,scene,art,castle,api){
       bite=u**3
       if(air)p.lerp(g.aim,min(1,dt*14*bite))
       if(!g.wind){
-        if(dist(hero,g.aim)<range+.1&&abs(hero.y-g.aim.y)<1.76&&!api.dodge()&&(!inside||trace(g.aim,hero)===1))api.hurt()
+        if(g.pulse)wave.cast(g.aim)
+        else if(dist(hero,g.aim)<range+.1&&abs(hero.y-g.aim.y)<1.76&&!api.dodge()&&(!inside||trace(g.aim,hero)===1))api.hurt()
         if(g.volley){shards.position.copy(g.aim);shatter=.55}
-        if(g.fury)g.volley=!g.volley
-        g.timer=air?2.16:g.fury?.53:1.24
+        g.timer=air?2.16:g.pulse?1.77:g.fury?.68:1.24
+        if(king&&g.fury){
+          const wasPulse=g.pulse
+          g.pulse=g.phase===3&&g.volley
+          g.volley=!wasPulse&&!g.volley
+        }
         api.play(king?'boom':'choppy',p,.43,king?.86:1.24)
       }
     }else if(l>(alert&&sight?(air?2:.98):.22)){
@@ -395,7 +406,7 @@ function createEyrie(T,scene,art,castle,api){
     else if(!g.wind)p.y+=((height+2.25+.46*sin(clock*3+home.x))-p.y)*min(1,dt*4)
     if(air)g.pose(clock*16,false)
     else if(g.type==='guard')g.pose(clock*9,walk,bite*1.4,false)
-    else g.pose(clock*11,walk,bite)
+    else g.pose(clock*11,walk,bite,g.wind?1-g.wind/wait:0)
   }
   function enter(i,restore=false){
     flock.forEach(SkebobFlight.hide)
@@ -414,7 +425,7 @@ function createEyrie(T,scene,art,castle,api){
     close();api.travel(target,oldTop);raidDelay=15
   }
   function close(){
-    inside=stage.visible=false;chart.hidden=ui.hidden=true
+    wave.cancel();inside=stage.visible=false;chart.hidden=ui.hidden=true
     pending=null;api.change(false)
   }
   function freeChick(i){
@@ -425,15 +436,18 @@ function createEyrie(T,scene,art,castle,api){
     say('Птенец спасён · здоровье восстановлено')
   }
   function struck(g){
-    if(g.king&&g.hp>0&&g.hp<=12&&!g.fury){
-      g.fury=true;g.timer=.2;g.wind=0
-      say('Ярость вожака · следи за кольцами!',2.5)
+    if(g.king&&g.hp>0&&(g.hp<=12&&g.phase<3||g.hp<=24&&g.phase<2)){
+      g.phase=g.hp<=12?3:2
+      g.fury=true;g.timer=.61;g.wind=0;g.ring.visible=false
+      g.volley=g.phase===2;g.pulse=g.phase===3
+      say(g.pulse?'Звон льда · перепрыгни волну!':'Ледопад · выйди из круга!',2.5)
       api.play('signal',g.p,.71,.64)
     }
     if(g.hp)return
     g.ring.visible=false
     if(g.tag)state().dead[g.tag]=true
     if(g.king){
+      wave.cancel();g.wind=0;shards.visible=false;shatter=0
       state().done=true;activeFight=0
       api.play('signal',hero,.85,1);api.coin();api.heal()
       say('Белый Клюв повержен · стая свободна!',6)
@@ -492,6 +506,8 @@ function createEyrie(T,scene,art,castle,api){
       ui.hidden=false;torch.value.copy(p);torch.value.y+=2.25
       navigate()
       for(const g of under)combat(g,dt)
+      if(api.peace()||boss.gearStun||!boss.hp)wave.cancel()
+      wave.advance(dt,p,api.dodge,trace,api.hurt)
       avalanche(dt)
       let nearest=Infinity,room=0
       for(const [i,[x,z]] of rooms.entries()){
@@ -506,11 +522,12 @@ function createEyrie(T,scene,art,castle,api){
         else say('Отгони стражей от клетки',.35)
       }
       if(!locked()&&nearest<12&&room===11){
-        bar.hidden=s.done||api.peace();bar.max=24;bar.value=boss.hp
+        bar.hidden=s.done||api.peace();bar.max=kingHealth;bar.value=boss.hp
         if(s.done||api.peace())offer('Вернуться к гнёздам',()=>exit(entered))
       }
       if(!bar.hidden){
-        task.textContent=boss.gearStun?'Вожак оглушён':boss.volley?'Ледопад · уходи из круга':'Уклоняйся от удара'
+        label.textContent='Белый Клюв  ·  '+['','Страж','Ярость','Звон льда'][boss.phase]
+        task.textContent=wave.active||boss.pulse?'Перепрыгни ледяную волну':boss.gearStun?'Вожак оглушён':boss.volley?'Ледопад · уходи из круга':'Уклоняйся от удара'
       }else if(s.done&&room===11){
         label.textContent='KNOPIK GO 2 · Свободная стая'
         task.textContent=clock<until?notice:'Птенцы вернулись в гнёзда. Реликвии замка · '+Object.keys(castle.data.loot||{}).length+' / 5'
@@ -565,7 +582,7 @@ function createEyrie(T,scene,art,castle,api){
     return {target,hints,heading:routePoints.find(p=>dist(p,hero)>2.25),route:routePoints,enemies:under.filter(g=>g.hp&&g.root.visible).map(g=>g.p)}
   }
   return {stage,tick,trace,collide,signal,map,struck,enter,exit,close,
-    floor:()=>origin.y,revive(){api.travel(pos(...rooms[checkpoint].slice(0,2)),true);say('Ты вернулся к безопасному залу')},
+    floor:()=>origin.y,revive(){wave.cancel();boss.wind=0;boss.timer=1.4;api.travel(pos(...rooms[checkpoint].slice(0,2)),true);say('Ты вернулся к безопасному залу')},
     get targets(){return (inside?under:outside.visible?above:[]).filter(g=>g.root.visible&&g.hp)},
     get inside(){return inside},get active(){return inside},get frozen(){return !chart.hidden},
     get patrolling(){return outside.visible&&!state().done&&hero.y>48},

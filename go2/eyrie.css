@@ -4,7 +4,7 @@
 #eyrie progress{display:block;width:100%;height:9px;accent-color:#ed5e47}
 #eyrie button{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16% + env(safe-area-inset-bottom));pointer-events:auto;font:inherit;color:#2b1831;background:#ffd255;box-shadow:0 5px #2b1831;border:3px solid #2b1831;padding:12px}
 #eyrie canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(90vmin,490px);height:auto;pointer-events:auto;box-shadow:0 0 0 100vmax #100c21bf;border:3px solid #ffd255}
-#eyrie[hidden],#eyrie [hidden],body:has(#wheel.open,#southMenu:not([hidden])) #eyrie,body.inEyrie :is(#guide,#rescue,#southZoom){display:none!important}
+#eyrie[hidden],#eyrie [hidden],body:has(#wheel.open,#southMenu:not([hidden])) #eyrie,body.inEyrie :is(#guide,#rescue,#southZoom,#citadel){display:none!important}
 @media(min-aspect-ratio:3/2){#eyrie section{top:calc(8px + env(safe-area-inset-top));max-width:39vw}}
 #eyrie:has(canvas:not([hidden])) :is(section,button){display:none}
 #eyrie progress{margin-top:4px}
