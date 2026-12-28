@@ -55,7 +55,7 @@ const KordaPro=(()=>{
         count+=hit;
         dir=spin*dir;
       }
-      float radius=1.35+min(9.5,gap/max(count,1.)*210.);
+      float radius=1.89+min(10.5,gap/max(count,1.)*210.);
       float visibility=0.;
       for(int k=0;k<${desktop?28:12};k++){
         vec2 tap=dir*sqrt((float(k)+.5)/${desktop?28:12}.);
@@ -69,7 +69,8 @@ const KordaPro=(()=>{
   // Distances are reconstructed in metres, including in the top-down camera.
   // Pick the shorter tangent at silhouettes to avoid normals across depth gaps.
   const shader=`
-    uniform bool proMode;
+    uniform bool proMode,photoPrint;
+    uniform mat4 proProjection;
     // Resolve linear HDR within the print cell. The depth/lighting buffer
     // stays at full resolution, independent of the visible ink grid.
     vec3 proSample(bool hero){
@@ -84,9 +85,10 @@ const KordaPro=(()=>{
       // Even-sized cells straddle texels. Reconstruct the centre of the
       // texel actually read, or tangent estimates can stripe flat water.
       ivec2 size=textureSize(depth,0);
-      ivec2 sampleAt=clamp(ivec2(uv*vec2(size)),ivec2(0),size-1);
+      ivec2 sampleAt=clamp(ivec2(floor(uv*vec2(size)+.001)),ivec2(0),size-1);
       vec2 centre=(vec2(sampleAt)+.5)/vec2(size);
-      vec4 p=inverseView*vec4(centre*2.-1.,texelFetch(depth,sampleAt,0).r*2.-1.,1.);
+      // View space avoids subtracting two large island coordinates on mobile.
+      vec4 p=proProjection*vec4(centre*2.-1.,texelFetch(depth,sampleAt,0).r*2.-1.,1.);
       return p.xyz/max(p.w,.000001);
     }
     vec3 proTangent(vec3 p,vec2 centre,vec2 du){
@@ -99,9 +101,9 @@ const KordaPro=(()=>{
       mat2 spin=mat2(-.737369,.67549,-.67549,-.737369);
       vec2 dir=vec2(.8,.6);
       if(eye<min(125.,farClip*.998)){
-        vec2 centre=(floor(v/texel)+.5)*texel;
+        vec2 centre=(floor(v/texel+.001)+.5)*texel;
         vec3 p=proPoint(centre);
-        vec3 dx=proTangent(p,centre,vec2(texel.x,0.)),dy=proTangent(p,centre,vec2(0.,texel.y));
+        vec3 dx=proTangent(p,centre,vec2(2.*texel.x,0.))*.5,dy=proTangent(p,centre,vec2(0.,2.*texel.y))*.5;
         vec3 n=cross(dx,dy);
         n/=max(length(n),.0000001);
         float radius=clamp(1.48/max(.001,min(length(dx),length(dy))),4.,96.);
@@ -121,7 +123,7 @@ const KordaPro=(()=>{
         float fade=1.-smoothstep(68.,125.,eye);
         // Keep transparent water above the depth of the seabed luminous.
         fade*=1.-.72*smoothstep(.04,.34,min(col.g,col.b)-col.r);
-        col*=exp(-vec3(.132,.12,.099)*${desktop?1:2}.*ao*fade);
+        col*=exp(-vec3(.082,.076,.065)*${desktop?1:2}.*ao*fade);
         col+=sqrt(col)*bounceLight*${desktop?".043":".086"}*fade;
       }
       // Scatter only highlights, before tone mapping the linear HDR buffer.
@@ -132,9 +134,9 @@ const KordaPro=(()=>{
         glow+=min(max(sampleLight-.78,vec3(0.)),vec3(3.))*(1.-.63*f);
         dir=spin*dir;
       }
-      col+=glow*.012;
+      col+=glow*.009;
       float y=dot(col,vec3(.2126,.7152,.0722));
-      col*=1.08;
+      col=col*1.014+sqrt(col)*vec3(.034,.042,.054)*(1.-smoothstep(.12,.65,y));
       float peak=max(col.r,max(col.g,col.b));
       float shoulder=max(0.,peak-.58);
       col*=(min(peak,.58)+shoulder/(1.+shoulder/.42))/max(.00001,peak);

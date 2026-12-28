@@ -21,6 +21,8 @@ const EagleSight=(()=>{
     if(root.hidden||button.hidden||pause())return
     if(cooling){notify('Зрение восстанавливается',1.3);return}
     on=!on
+    button.setAttribute('aria-pressed',String(on))
+    root.classList.toggle('watch',on)
     if(on){taught=true;notify('Орлиное зрение · фиолетовый след ведёт к цели',2.55)}
     else tip.hidden=true
   }

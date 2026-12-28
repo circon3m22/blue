@@ -521,11 +521,11 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=3"><script src="./canopy.js?v=1"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=2"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys4"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys5"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=3"><script src="./canopy.js?v=1"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=3"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys5"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys6"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
-<script src="./print-light.js?v=talus5"></script>
+<script src="./print-light.js?v=film6"></script>
 <script src="./blast.js?v=1"></script>
 <script src="./ordnance.js?v=2"></script>
 <script src="./lightscape.js?v=air6"></script>
@@ -18547,7 +18547,7 @@ landPos=position;coastNormal=normal;`,
       l = new en({
         uniforms: {
           ...alpineAir.uniforms,...daylight.uniforms,...skyCycle.shared,
-          canopyAtlas:{value:islandSurvey.lightMap},proMode:{value:false},cinematic:{value:false},oversample:{value:false},
+          canopyAtlas:{value:islandSurvey.lightMap},proMode:{value:false},photoPrint:{value:false},proProjection:{value:new $t()},cinematic:{value:false},oversample:{value:false},
           islandGrid:{value:new ve(xOrigin-Ue*.5,zOrigin-Ue*.5,1/(Se*Ue),1/(Hs*Ue))},
           ...EagleSight.keepUniforms,eagle:{value:0},lightUV:{value:new Z},inkStrength:{value:.7},
           clipNear: { value: 0.06 },
@@ -18569,7 +18569,7 @@ landPos=position;coastNormal=normal;`,
         fragmentShader: `
  varying vec2 screen; uniform vec2 offset; vec2 v;
  uniform vec2 px;uniform bool ortho;uniform float clipNear,clipFar;
- uniform sampler2D img,depth,heroDepth;
+ uniform highp sampler2D img,depth,heroDepth;
  uniform float groundView,dusk;uniform bool raw,overhead,alpine;uniform mat4 inverseView;uniform float waterline;
  float linearDepth(float d){return ortho?mix(clipNear,clipFar,d):clipNear*clipFar/(clipNear+(1.-d)*(clipFar-clipNear));}
  bool outside(vec2 offset){return texture2D(heroDepth,v+offset*px).r>=1.;}
@@ -18651,6 +18651,7 @@ landPos=position;coastNormal=normal;`,
  if(raw){
    gl_FragColor=vec4(film(bounce(col,z0,ao,false)),1.);
    #include <colorspace_fragment>
+   if(photoPrint)gl_FragColor.rgb=plate(gl_FragColor.rgb,false,z0);
    gl_FragColor.rgb=keepSurfaceInk(sightInk(gl_FragColor.rgb),worldPos,character);
    return;
  }
@@ -18823,6 +18824,8 @@ landPos=position;coastNormal=normal;`,
       }
       const pro=T===4,filmMode=T===3;
       l.uniforms.proMode.value=pro;
+      l.uniforms.proProjection.value.copy(C.projectionMatrixInverse);
+      l.uniforms.photoPrint.value=!!C.photo&&!C.cinema;
       l.uniforms.cinematic.value=filmMode;
       l.uniforms.eagle.value=EagleSight.value;
       l.uniforms.inkStrength.value=filmMode?.15:T===2?.94:.61;

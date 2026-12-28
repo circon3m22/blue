@@ -21,7 +21,7 @@ const TouchPlay=(()=>{
       e.stopImmediatePropagation()
       if(!actions.enabled()){end(e);return}
       const dy=e.clientY-press.y,dx=e.clientX-press.x
-      if(!press.swiped&&Math.abs(dy)>Math.max(31,Math.min(55,innerHeight*.095))&&Math.abs(dy)>Math.abs(dx)*1.23){
+      if(!press.swiped&&Math.abs(dy)>Math.max(21,Math.min(38,innerHeight*.062))&&Math.abs(dy)>Math.abs(dx)*1.23){
         press.swiped=true
         if(dy<0)actions.jump()
         else actions.roll()
@@ -38,15 +38,18 @@ const TouchPlay=(()=>{
   }
   // Browsers need not dispatch click for the second or third finger.
   function button(node,fn){
-    let touch=-Infinity
+    let direct=false
     node.addEventListener('pointerdown',e=>{
-      if(e.pointerType!=='touch')return
+      direct=e.pointerType==='touch'||e.pointerType==='pen'
+      if(!direct)return
       e.preventDefault();e.stopPropagation()
-      touch=performance.now()
       fn()
     })
     node.onclick=e=>{
-      if(!e||!e.detail||e.pointerType==='mouse'||performance.now()-touch>750)fn()
+      // The primary finger can also emit a delayed compatibility click.
+      // Keyboard and assistive activation have no pointing device.
+      if(e?.pointerType==='touch'||e?.pointerType==='pen')return
+      if(!direct||!e||(!e.pointerType&&e.detail===0))fn()
     }
   }
   const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0

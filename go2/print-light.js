@@ -3,12 +3,13 @@
 globalThis.kordaPrint = `
  uniform vec3 lightUV;
  uniform float inkStrength;
- float bayer2(vec2 cell){
-   vec2 p=mod(cell,2.);
-   return 2.*p.x+3.*p.y-4.*p.x*p.y;
- }
- float ordered(vec2 cell){
-   return (4.*bayer2(cell)+bayer2(floor(cell*.5))+.5)/16.-.5;
+ // Stable film grain, without repeating columns on flat cell colours.
+ float paperGrain(vec2 cell){
+   uvec2 p=uvec2(max(cell,vec2(0.)));
+   highp uint h=p.x*1597334677u+p.y*3812015801u;
+   h=(h^(h>>16u))*2246822519u;
+   h=(h^(h>>13u))*3266489917u;
+   return float(h>>24u)/255.-.5;
  }
  // Reject points on the opposite side of a depth break. The nearer samples
  // preserve contact under paws, the outer ring catches walls and tree trunks.
@@ -48,19 +49,19 @@ globalThis.kordaPrint = `
      float distanceToSky=linearDepth(texture2D(depth,st).r);
      flux+=smoothstep(42.,115.,distanceToSky)*smoothstep(.48,.93,texture2D(img,st).r);
    }
-   return vec3(.024,.012,.0045)*flux*strength*smoothstep(2.,22.,zEye);
+   return vec3(.031,.017,.007)*flux*strength*smoothstep(2.,22.,zEye);
  }
  vec3 plate(vec3 rgb,bool hero,float zEye){
    float tone=dot(rgb,vec3(.25,.65,.10));
    float mid=smoothstep(.04,.44,tone)*(1.-smoothstep(.75,1.,tone));
    rgb=mix(vec3(tone),rgb,1.+mid*(hero?.07:.19));
-   rgb+=vec3(-.013,-.009,.025)*(1.-smoothstep(.04,.49,tone));
-   rgb+=vec3(.019,.011,-.014)*smoothstep(.5,.91,tone);
-   float grain=ordered(floor(v/px));
+   rgb+=vec3(-.014,-.008,.031)*(1.-smoothstep(.04,.49,tone));
+   rgb+=vec3(.023,.013,-.017)*smoothstep(.5,.91,tone);
+   float grain=paperGrain(floor(v/px));
    float ink=hero?.25:inkStrength;
    // Quantise brightness separately so pale sky and snow retain their hue.
    float steps=mix(38.,19.,ink);
-   float band=floor(tone*steps+.5+grain*.92)/steps-tone;
+   float band=floor(tone*steps+.5+grain*.55)/steps-tone;
    return clamp(rgb+band*ink,0.,1.);
  }
 `
