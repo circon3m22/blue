@@ -94,7 +94,7 @@ const KordaTitle=(()=>{
       last=now
       if(film){
         if(!unlock.hidden)view.horizon(now/1000)
-        else if(hold)view.opening(2.65)
+        else if(hold)view.opening(2.45)
         else{
           if(!silent){
             const time=theme.currentTime
@@ -103,13 +103,13 @@ const KordaTitle=(()=>{
             if(stalled>3200){silent=true;theme.pause();revision++}
           }else clock+=dt/1000
           if(clock>=filmTime){finish();return}
-          if(clock<identTime)view.opening(Math.min(clock,2.65))
+          if(clock<identTime)view.opening(clock)
           else if(failed){finish();return}
           else if(drawScene){
             scene.hidden=false
             drawScene(clock-identTime)
           }else{
-            // On slow connections keep the last BLUE frame and the musical
+            // On slow connections keep the last BLUE frame and the audio
             // cut together until the first frame has actually been rendered.
             hold=true;clock=identTime
             timeout=setTimeout(finish,30000)
@@ -117,7 +117,7 @@ const KordaTitle=(()=>{
               theme.pause()
               if(theme.seekable.length&&theme.seekable.end(0)>=identTime)theme.currentTime=identTime
             }
-            view.opening(2.65)
+            view.opening(2.45)
           }
         }
       }else view.menu(reduce.matches?0:now/1000,now)
@@ -137,7 +137,7 @@ const KordaTitle=(()=>{
     unlock.hidden=replay;opening.hidden=false
     theme.pause();theme.loop=false;theme.volume=.79
     prepareScene()
-    theme.src='./audio/blue-intro.mp3'
+    theme.src='./audio/blue-intro.mp3?v=depths'
     theme.onended=()=>{if(film)finish()}
     if(replay&&!hidden())playFilm()
     animate()
