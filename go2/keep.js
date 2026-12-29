@@ -700,6 +700,7 @@ function createKeep(T,scene,art,api){
   }
   const beam=new T.Mesh(new T.ConeGeometry(1,1,16),new T.MeshBasicMaterial({transparent:true,opacity:.031,color:0x9fd9ff,depthWrite:false,blending:T.AdditiveBlending}))
   function atmosphere(){
+    stage.userData.hazeSources=lights
     dust.position.copy(origin);dust.scale.set(R.w/27,1,R.d/37);stage.add(dust)
     for(const s of [-1,1])for(const j of [-1,1]){
       const light=lamp.clone()

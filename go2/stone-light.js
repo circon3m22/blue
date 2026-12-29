@@ -58,6 +58,7 @@ const StoneLight=(()=>{
             return .95+.063*sin(hallClock*7.+i)+.048*sin(13.*hallClock+i*6.);
           }
           `+s.fragmentShader.replace('#include <opaque_fragment>',`
+          float gloss=0.;
           vec3 P=hallP;
           vec3 N=normalize(cross(dFdx(P),dFdy(P))+vec3(1.e-7));
           vec2 uv=abs(N.y)>.58?P.xz:vec2(abs(N.x)>.58?P.z:P.x,P.y);
@@ -115,11 +116,13 @@ const StoneLight=(()=>{
                 shine*=1.-actor.z*.59/(1.+dot(tail,tail)*4.);
               }
               outgoingLight=outgoingLight*(.84-.18*wet)+shine*(.17+.77*wet)*clamp(.93+chip*3.,.18,1.67);
+              gloss=wet*smoothstep(.009,.051,joint)*.88;
               outgoingLight*=contact*(.45+.55*smoothstep(.007,.036,joint));
               outgoingLight+=max(0.,dot(bevel,vec2(.52,-.4)))*(.026+bounce*.074);
             }
           }
           #include <opaque_fragment>`)
+        if(typeof KordaPro!=='undefined')KordaPro.coating(s,'gloss')
       }
     }
     function update(room,origin,hero,enemies,time){

@@ -101,6 +101,7 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
    sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.018;sun.shadow.bias=-.00015
    scene.add(sun,sun.target,fill)
    const practical=new T.PointLight(i<8?0xffb358:0x9deaff,0,14,1.8)
+   scene.userData.hazeSources=[practical]
    scene.add(practical)
    if(i===3){
      const rail=group(scene)

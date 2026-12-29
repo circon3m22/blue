@@ -149,7 +149,7 @@ function createEyrie(T,scene,art,castle,api){
     Grotto.finish(T,cavern,origin,torch,lightTime,grid,n,key,crystals)
     stage.add(cavern)
     const lamp=new T.PointLight(0xffcc89,13,10,1.55)
-    stage.add(lamp);torch.value=lamp.position
+    stage.add(lamp);stage.userData.hazeSources=[lamp];torch.value=lamp.position
     barrier=art(({cone,box})=>{
       for(let i=-5;i<=5;i++)cone(i%2?0xbe5985:0x955ab0,i*.53,.99,0,.38,2.6+cos(i),.42,0,0,.09*i)
       box(0xe4b468,0,.85,0,5,.095,.15)

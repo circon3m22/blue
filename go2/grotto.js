@@ -102,6 +102,7 @@ const Grotto=(()=>{
         float facet=pow(max(0.,dot(V,N)),6.);
         outgoingLight=mix(stoneLit,albedo*(.86+.44*grain+facet)+ore*.21,jewel);
         #include <opaque_fragment>`)
+      if(typeof KordaPro!=='undefined')KordaPro.coating(s,'wet*(.21+.53*azure)*smoothstep(.59,.96,N.y)')
     }
   }
   function iceWave(T,stage){

@@ -151,7 +151,7 @@ const Campaign=(()=>{
       group('МИР',['daySetting','rainSetting','southPeace','southExit'])
     }
     const help=document.createElement('small')
-    help.textContent=KordaPro.desktop?'Пробел — прыжок    ·    F — зоркий глаз    ·    O — фото    ·    P — графика':'PRO включает мягкие тени и отражённый свет. При низкой частоте кадров выбери «Пиксели».'
+    help.textContent=KordaPro.desktop?'Пробел — прыжок    ·    F — зоркий глаз    ·    O — фото    ·    P — графика':'PRO даёт объёмный свет, мягкие тени и отражения. При низкой частоте кадров выбери «Пиксели».'
     groups.after(help)
     const [region,stage]=panel.querySelectorAll('select')
     region.add(new Option('Зимний пролог','winter'))

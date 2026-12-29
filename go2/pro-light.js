@@ -11,10 +11,15 @@ const KordaPro=(()=>{
     return desktop?4:1
   }
   const next=mode=>(mode+1)%labels.length
-  // Screen pixels per ink cell. Keep a finer grid than the classic profile,
-  // with enough space for two hero samples on each axis even on small screens.
-  function cell(width,height){
-    return Math.max(2,Math.round(Math.min(height/448,width/276)))
+  // The retro photo filter is the only PRO pass that prints multiple
+  // screen pixels as a single dot. Gameplay and cutscenes use the whole frame.
+  function cell(width,height,print=false){
+    return print?Math.max(2,Math.round(Math.min(height/448,width/276))):1
+  }
+  function supersample(renderer,width,height){
+    const limit=renderer.capabilities.maxTextureSize
+    const budget=renderer.economy?840000:desktop?6200000:2560000
+    return width*height*4<=budget&&2*Math.max(width,height)<=limit?2:1
   }
   function scale(renderer,photo=false){
     const limit=renderer.capabilities.maxTextureSize
@@ -66,11 +71,42 @@ const KordaPro=(()=>{
     }
     #endif
    `
+  // The HDR target is opaque. During its colour pass only, reserve alpha
+  // for surface reflectivity. Transparent overlays naturally attenuate it.
+  const surfaces={value:false}
+  function coating(material,amount){
+    material.uniforms.proSurfaces=surfaces
+    material.fragmentShader='uniform bool proSurfaces;\n'+material.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      '#include <opaque_fragment>\n if(proSurfaces)gl_FragColor.a=1.-clamp('+amount+',0.,1.);')
+  }
   // Distances are reconstructed in metres, including in the top-down camera.
   // Pick the shorter tangent at silhouettes to avoid normals across depth gaps.
   const shader=`
     uniform bool proMode,photoPrint;
-    uniform mat4 proProjection;
+    uniform mat4 proProjection,proClip;
+    uniform vec3 proKey,proTint;
+    uniform highp sampler2D proAir;
+    uniform bool airEnabled;
+    // Bilateral reconstruction. A nearby shoulder must not inherit haze
+    // from a bright clearing behind it, even at a one-pixel silhouette.
+    vec3 inScattering(float eye){
+      if(!airEnabled)return vec3(0.);
+      ivec2 size=textureSize(proAir,0);
+      vec2 tex=v*vec2(size)-.5,f=fract(tex);
+      float z=clamp(log2(1.+eye)/8.,0.,1.);
+      vec3 sum=vec3(0.);
+      float total=0.;
+      for(int y=0;y<2;y++)for(int x=0;x<2;x++){
+        ivec2 tap=clamp(ivec2(floor(tex))+ivec2(x,y),ivec2(0),size-1);
+        vec4 a=texelFetch(proAir,tap,0);
+        float w=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y);
+        float diff=(z-a.a)*126.;
+        w/=1.+diff*diff;
+        sum+=w*a.rgb*a.rgb;total+=w;
+      }
+      return sum/max(.18,total);
+    }
     // Resolve linear HDR within the print cell. The depth/lighting buffer
     // stays at full resolution, independent of the visible ink grid.
     vec3 proSample(bool hero){
@@ -95,6 +131,51 @@ const KordaPro=(()=>{
       vec3 a=p-proPoint(centre-du),b=proPoint(centre+du)-p;
       return dot(a,a)<dot(b,b)?a:b;
     }
+    // Trace only coated fragments. Use a growing stride and refine the
+    // first depth crossing. Misses retain the underlying sky or local probe.
+    vec2 projectView(vec3 p){
+      vec4 q=proClip*vec4(p,1.);
+      return q.xy*(.5/max(.0001,q.w))+.5;
+    }
+    vec3 reflectedScene(vec3 base,vec3 p,vec3 n,float gloss,vec2 texel){
+      vec3 incident=ortho?vec3(0.,0.,-1.):normalize(p);
+      float cosine=clamp(-dot(incident,n),0.,1.);
+      vec3 ray=reflect(incident,n),origin=p+n*.036;
+      float nearT=.034;
+      const int count=${desktop?18:11};
+      for(int k=1;k<=count;k++){
+        float f=float(k)/float(count);
+        float farT=.06+f*(.81+5.25*f);
+        vec3 q=origin+ray*farT;
+        vec2 st=projectView(q);
+        if(q.z>=-.05||max(abs(st.x-.5),abs(st.y-.5))>.498)break;
+        float gap=proPoint(st).z-q.z;
+        if(gap>.018){
+          // Do not reflect the back of a wall from across a depth gap.
+          if(gap>2.65)break;
+          for(int j=0;j<4;j++){
+            float mid=(nearT+farT)*.5;
+            vec3 hit=origin+ray*mid;
+            vec2 uv=projectView(hit);
+            if(proPoint(uv).z>hit.z){farT=mid;st=uv;}
+            else nearT=mid;
+          }
+          float dz=proPoint(st).z-origin.z-ray.z*farT;
+          float visibility=1.-smoothstep(.38,2.,dz);
+          visibility*=1.-smoothstep(3.,6.,farT);
+          visibility*=1.-smoothstep(.435,.499,max(abs(st.x-.5),abs(st.y-.5)));
+          // Broader reflections on rough stone than on clear ice.
+          vec2 b=texel*(1.+farT*(2.-1.4*gloss));
+          vec3 echo=texture2D(img,st).rgb*.4;
+          echo+=.15*(texture2D(img,st+b).rgb+texture2D(img,st-b).rgb
+               +texture2D(img,st+b*vec2(-1.,1.)).rgb+texture2D(img,st+b*vec2(-1.,1.)).rgb);
+          float fresnel=.33+.52*pow(1.-cosine,4.);
+          return mix(base,min(echo,vec3(3.5)),gloss*fresnel*visibility);
+        }
+        nearT=farT;
+      }
+      return base;
+    }
     vec3 proLight(vec3 rgb,float eye,float farClip){
       vec3 col=max(vec3(0.),rgb);
       vec2 texel=1./vec2(textureSize(depth,0));
@@ -106,6 +187,8 @@ const KordaPro=(()=>{
         vec3 dx=proTangent(p,centre,vec2(2.*texel.x,0.))*.5,dy=proTangent(p,centre,vec2(0.,2.*texel.y))*.5;
         vec3 n=cross(dx,dy);
         n/=max(length(n),.0000001);
+        float gloss=clamp(1.-texture2D(img,centre).a,0.,1.);
+        if(gloss>.04&&eye<68.)col=reflectedScene(col,p,n,gloss,texel);
         float radius=clamp(1.48/max(.001,min(length(dx),length(dy))),4.,96.);
         float ao=0.;
         vec3 bounceLight=vec3(0.);
@@ -125,6 +208,15 @@ const KordaPro=(()=>{
         fade*=1.-.72*smoothstep(.04,.34,min(col.g,col.b)-col.r);
         col*=exp(-vec3(.082,.076,.065)*${desktop?1:2}.*ao*fade);
         col+=sqrt(col)*bounceLight*${desktop?".043":".086"}*fade;
+        // Fresnel catches on grazing facets. Link the rim to the actual
+        // sun direction and the local occlusion, including in top view.
+        vec3 viewDir=ortho?vec3(0.,0.,1.):normalize(-p);
+        float grazing=1.-clamp(dot(n,viewDir),0.,1.);
+        float key=max(0.,dot(proKey,n));
+        float exposure=fade/(1.+.42*ao);
+        vec3 reflected=reflect(-viewDir,n);
+        float flash=pow(max(0.,dot(reflected,proKey)),48.);
+        col+=proTint*exposure*key*(.26*grazing*grazing*sqrt(col)+flash*(.021+.58*gloss));
       }
       // Scatter only highlights, before tone mapping the linear HDR buffer.
       vec3 glow=vec3(0.);
@@ -134,9 +226,11 @@ const KordaPro=(()=>{
         glow+=min(max(sampleLight-.78,vec3(0.)),vec3(3.))*(1.-.63*f);
         dir=spin*dir;
       }
-      col+=glow*.009;
+      col+=glow*.009+inScattering(eye);
       float y=dot(col,vec3(.2126,.7152,.0722));
-      col=col*1.014+sqrt(col)*vec3(.034,.042,.054)*(1.-smoothstep(.12,.65,y));
+      float toe=1.-smoothstep(.055,.34,y);
+      col*=1.082-vec3(.247,.208,.161)*toe;
+      col+=sqrt(col)*vec3(.009,.013,.021)*toe;
       float peak=max(col.r,max(col.g,col.b));
       float shoulder=max(0.,peak-.58);
       col*=(min(peak,.58)+shoulder/(1.+shoulder/.42))/max(.00001,peak);
@@ -144,5 +238,5 @@ const KordaPro=(()=>{
       return col;
     }
   `
-  return {labels,desktop,read,next,scale,cell,shadow,penumbra,shader}
+  return {labels,desktop,read,next,scale,cell,supersample,shadow,penumbra,surfaces,coating,shader}
 })()
