@@ -15,7 +15,7 @@
 #folio .doll button:disabled{opacity:.68}
 .locker .doll svg{width:26px;height:26px}
 .pack .stats,.pack details{color:#ffdc81;font-size:16px;margin:8px 0}
-.locker .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:7px 0}
+.locker .tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:7px 0}
 #folio .tiles :is(button,i){position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;background:#513654;box-shadow:inset 0 3px #755174,inset 0 -4px #35213f}
 #folio .tiles i{background:#21162e;box-shadow:inset 0 3px #160e21}
 #folio .tiles button[aria-pressed=true]{background:#91603e;border-color:#ffdc75}
@@ -30,8 +30,8 @@
 #southBeachHud #supply[hidden],body:not(.walking) #supply{display:none}
 #wheel .slot.locked svg{filter:grayscale(1);opacity:.28}
 #southBeachHud #toss[data-stock]:not(.armed):after{content:attr(data-stock);position:absolute;right:1px;bottom:1px;background:#211832;color:#ffdb78;font:16px Tiny;padding:1px 4px}
-@media(max-height:500px){#folio.satchel{width:min(660px,96vw)}.locker .tiles{grid-template-columns:repeat(8,1fr)}.locker .turntable{height:clamp(110px,35dvh,160px)}#folio .pack{padding:7px 12px}}
-@media(max-width:530px){.locker{grid-template-columns:1fr}.locker .doll{display:grid;grid-template-columns:1fr 1fr;gap:3px}.doll .turntable{grid-row:1/4;align-self:center}.doll .stats{grid-row:4;grid-column:1/-1}#folio .doll button{margin:0}.locker .tiles{grid-template-columns:repeat(5,1fr)}}
+@media(max-height:500px){#folio.satchel{width:min(660px,96vw)}.locker .turntable{height:clamp(110px,35dvh,160px)}#folio .pack{padding:7px 12px}}
+@media(max-width:530px){.locker{grid-template-columns:1fr}.locker .doll{display:grid;grid-template-columns:1fr 1fr;gap:3px}.doll .turntable{grid-row:1/4;align-self:center}.doll .stats{grid-row:4;grid-column:1/-1}#folio .doll button{margin:0}}
 #southBeachHud #shieldCount:not([hidden]){display:grid;place-items:center;min-width:24px;height:26px;padding-bottom:3px;background:#86ead8;color:#18233b;font:17px Tiny;clip-path:polygon(0 10%,50% 0,100% 10%,100% 65%,50% 100%,0 65%)}
 #southBeachHud #toss{position:relative}
 #folio .locker .tiles button:focus-visible,#folio .locker button:hover{outline:2px solid #ffdc72}
@@ -66,3 +66,31 @@ body #streetMarket output{
  line-height:1.1;clip-path:var(--ui-cut);text-wrap:balance
 }
 #streetMarket .leave{right:max(12px,env(safe-area-inset-right));top:max(6px,env(safe-area-inset-top));width:48px;height:48px;font:32px Tiny,monospace;color:#fff;text-shadow:2px 2px #231935}
+
+/* Keep the current loadout and the selected item's action in view. */
+#folio.satchel .locker{align-items:start;grid-template-columns:31% minmax(0,1fr)}
+#folio.satchel .doll .stats{text-align:center;background:#142039;padding:4px;margin:4px 0}
+#folio.satchel .turntable{background:radial-gradient(ellipse at 50% 70%,#527697,transparent 71%),linear-gradient(#172942,#263e5c 80%,#416888 80%,#243451)}
+.locker .reserves,.locker .itemHeader{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.locker .reserves{padding:7px 10px;background:#101b30;font-size:16px;color:#ceecff}
+.locker .reserves span:first-child{color:#ffdc76}
+.locker .reserves span:last-child{color:#95f3c7}
+.locker .filters{display:grid;grid-template-columns:.75fr 1fr 1fr 1fr;gap:4px;margin-top:8px}
+
+#folio.satchel .tiles button:not(.wearable){touch-action:pan-y}
+#folio.satchel .inspect{background:#101b30;color:#d4e5f4}
+.locker .itemHeader{margin-bottom:4px}
+.locker .itemHeader strong{font-size:19px}
+.locker .boost{color:#85f3bd;font-variant-numeric:tabular-nums}
+#folio .supplies{background:#16233a;padding:7px 10px;margin-bottom:4px}
+@media(max-height:500px){
+ #folio.satchel .locker{gap:8px}
+ #folio.satchel .locker button{font-size:14px;min-height:30px}
+ #folio.satchel .doll button{padding:1px}
+ #folio.satchel .inspect,.locker .reserves{font-size:14px;padding:5px 8px}
+ #folio.satchel .tiles{gap:3px;margin:5px 0}
+ #folio.satchel .tiles :is(button,i){aspect-ratio:1.28}
+ #folio.satchel .tiles svg{width:63%;height:84%}
+ .locker .itemHeader strong{font-size:16px}
+}
+@media(max-width:530px){#folio.satchel .locker{grid-template-columns:1fr}}

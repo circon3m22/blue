@@ -122,35 +122,65 @@ const Locker=(()=>{
   function render(host,loot,choose){
     const el=document.createElement('div')
     el.className='locker';host.append(el)
-    let selected=null,message=''
+    const filters={all:'Все',arms:'Оружие',wear:'Одежда',stock:'Запасы'}
+    const category=id=>items[id][4]?'wear':A.guns.includes(id)||A.throws.includes(id)?'arms':'stock'
+    let selected=null,message='',filter='all',timer
+    function updateTea(){
+      clearTimeout(timer)
+      const badge=el.querySelector('.boost')
+      const left=Math.ceil(((A.state.teaUntil||0)-Date.now())/1000)
+      badge.hidden=left<=0||!choose
+      if(badge.hidden)return
+      badge.textContent='Бег +18% · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+      timer=setTimeout(()=>{if(el.closest('dialog[open]'))updateTea()},1000)
+    }
     function draw(){
-      const owned=Object.keys(items).filter(id=>A.qty(id))
-      if(!owned.includes(selected))selected=owned[0]
-      const [name,,,desc,slot,armor]=items[selected]||['Рюкзак пуст',0,0,'Здесь будут найденные вещи.']
+      const owned=Object.keys(items).filter(id=>A.qty(id)&&(filter==='all'||category(id)===filter))
+      const lastCup=selected==='tea'&&!A.qty('tea')
+      if(!lastCup&&!owned.includes(selected))selected=owned[0]
+      const [name,,,desc,slot,armor]=items[selected]||['Пока пусто',0,0,filter==='stock'?'Купи чай или патроны в лавке.':'Здесь появятся найденные вещи.']
       const equipped=slot&&A.outfit[slot]===selected
       const weapon=A.guns.indexOf(selected),bomb=A.throws.indexOf(selected)
-      const action=slot?equipped?'Снять':'Надеть':!choose?'':weapon>=0?'Взять в лапы':bomb>=0?'Выбрать':''
+      let action=''
+      if(slot)action=equipped?'Снять':'Надеть'
+      else if(choose){
+        if(selected==='tea'&&!lastCup)action='Выпить'
+        if(weapon>=0)action='Взять в лапы'
+        if(bomb>=0)action='Выбрать'
+      }
+      const doses=Number(document.querySelector('#useMed b')?.textContent||0)
       const wallet=Number(loot['Дублон']||0)
       el.innerHTML=`<div class="doll"><div class="turntable"></div>
-        <div class="stats">◆ Защита ${A.protection}　◈ ${wallet}</div>
+        <div class="stats">Защита · ${A.protection}</div>
         ${Object.entries(A.slots).map(([k,label])=>{
           const id=A.outfit[k]
           return '<button data-wear="'+k+'" data-id="'+(id||'')+'" '+(!id?'disabled':'')+'>'+(id?art(id)+items[id][0]:label+' · —')+'</button>'
         }).join('')}</div>
-        <div class="stock"><strong>РЮКЗАК　·　${owned.length}</strong><div class="tiles">
+        <div class="stock">
+        <div class="reserves"><span>◈ ${wallet}</span><span>9 мм ×${A.qty('ammo')}</span><span>Шприцы ×${doses}</span><span>Чай ×${A.qty('tea')}</span></div>
+        <div class="filters" role="group" aria-label="Разделы рюкзака">${Object.entries(filters).map(([id,label])=>
+          '<button data-filter="'+id+'" aria-pressed="'+(filter===id)+'">'+label+'</button>').join('')}</div>
+        <div class="tiles">
         ${owned.map(id=>'<button data-id="'+id+'" aria-label="'+items[id][0]+'" aria-pressed="'+(selected===id)+'">'+art(id)+'<small>'+(Object.values(A.outfit).includes(id)||A.guns[A.weapon]===id?'✓':A.qty(id))+'</small></button>').join('')}
-        ${'<i></i>'.repeat(Math.max(0,12-owned.length))}</div>
-        <div class="inspect"><strong>${name}</strong><br>${desc}
+        ${'<i></i>'.repeat(Math.max(0,7-owned.length))}</div>
+        <div class="inspect"><div class="itemHeader"><strong>${name}${selected==='tea'?' ×'+A.qty('tea'):''}</strong><span class="boost" hidden></span></div>
+        ${selected==='tea'&&!choose?'Можно выпить на острове.':desc}
         ${armor&&A.qty(selected)?' · Осталось '+A.state.hp[selected]:''}
         ${weapon>=1&&weapon!==2?' · Заряжено '+A.clips[weapon]:''}
         <div role="status">${message}</div>${action?'<button class="use">'+action+'</button>':''}</div></div>`
+      updateTea()
       showModel(el)
+      for(const tab of el.querySelectorAll('[data-filter]'))tab.onclick=()=>{
+        filter=tab.dataset.filter;selected=null;message='';GearKit.sound('tick');draw()
+      }
       for(const b of el.querySelectorAll('[data-id]'))b.onclick=()=>{
+        if(b.dataset.wear)filter='wear'
         selected=b.dataset.id;message='';GearKit.sound('tick');draw()
       }
       for(const button of el.querySelectorAll('.tiles button')){
         const id=button.dataset.id,slot=items[id][4]
         if(!slot)continue
+        button.classList.add('wearable')
         const destination=el.querySelector('[data-wear="'+slot+'"]')
         button.onpointerdown=e=>{
           if(e.button!==0)return
@@ -177,7 +207,10 @@ const Locker=(()=>{
         }
       }
       if(action)el.querySelector('.use').onclick=()=>{
-        if(slot)A.wear(selected)
+        if(selected==='tea'){
+          if(!A.drinkTea())return
+          message=A.qty('tea')?'Время ускорения +3 мин':'Чай закончился'
+        }else if(slot)A.wear(selected)
         else if(weapon>=0){A.pick(weapon);message='Оружие выбрано'}
         else{choose(bomb);message='Выбрано для броска'}
         GearKit.sound('open');draw()
@@ -186,12 +219,12 @@ const Locker=(()=>{
     draw()
     {
       const other=document.createElement('div')
-      other.className='stats'
+      other.className='stats supplies'
       other.textContent=Object.entries(loot).filter(([id,n])=>n&&id!=='Дублон').map(([id,n])=>id+' ×'+n).join(' · ')
-      host.append(other)
+      if(other.textContent)host.append(other)
       const hint=document.createElement('small')
       hint.className='kitHint'
-      hint.textContent=choose?'Перетащи одежду в ячейку или выбери вещь и нажми «Надеть». Лавки — у пирса Ракушек, в Лесном Стане и Кедровом Звоне.':'Оружие пригодится на острове. Одежду можно менять уже сейчас.'
+      hint.textContent=choose?'Чай и патроны хранятся в запасах. Одежду можно перетащить в ячейку слева.':'Оружие пригодится на острове. Одежду можно менять уже сейчас.'
       host.append(hint)
     }
   }

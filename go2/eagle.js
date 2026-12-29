@@ -10,6 +10,30 @@ const EagleSight=(()=>{
      <path fill="#c68aff" d="M9 5h6v4h-1v1h-4V9H9Z"/><path fill="#fffada" d="M10 5h2v2h-2Z"/>
     </svg><i></i></button></div><span hidden></span>`
   document.body.append(root)
+  // The island and winter headers use different spacing and button counts.
+  // Align with their measured left edge, including after a mode switch.
+  const actions=document.getElementById('southHeaderActions')||document.getElementById('cam')
+  if(actions){
+    const tools=root.querySelector('#fieldTools')
+    const desktop=matchMedia('(pointer:fine) and (min-width:600px)')
+    function align(){
+      const rect=actions.getBoundingClientRect()
+      if(!desktop.matches||!rect.width){
+        tools.style.removeProperty('right')
+        tools.style.removeProperty('top')
+        tools.style.removeProperty('--tile')
+        return
+      }
+      tools.style.right=(innerWidth-rect.left+8)+'px'
+      tools.style.top=rect.top+'px'
+      tools.style.setProperty('--tile',rect.height+'px')
+    }
+    const observer=new ResizeObserver(align)
+    observer.observe(actions)
+    observer.observe(actions.parentElement)
+    desktop.addEventListener('change',align)
+    addEventListener('resize',align)
+  }
   const button=root.querySelector('button'),bar=button.querySelector('i'),tip=root.querySelector('span')
   const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d')
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches

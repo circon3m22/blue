@@ -2,6 +2,7 @@
 const Arsenal=(()=>{
   const key='go2.armory.1', guns=['paw','pistol','club','uzi','revolver','volley'], throws=['frag','fire','smoke','flash','c4']
   const catalog={
+    tea:['Пряный чай',2,1,'Бег на острове +18% на 3 минуты'],
     club:['Дубинка',0,1,'Ближний бой · ломает деревья'],
     pistol:['Пистолет',14,1,'9 мм · магазин на 17'],
     uzi:['УЗИ',32,1,'9 мм · магазин на 32'],
@@ -46,6 +47,13 @@ const Arsenal=(()=>{
       state.bag[id]=1
       state.hp[id]=item[5]||0
     }else state.bag[id]=qty(id)+n
+    persist()
+    return true
+  }
+  function drinkTea(){
+    if(!qty('tea'))return false
+    if(!--state.bag.tea)delete state.bag.tea
+    state.teaUntil=Math.max(Date.now(),state.teaUntil||0)+180000
     persist()
     return true
   }
@@ -158,7 +166,7 @@ const Arsenal=(()=>{
     if(!catalog[id]||!catalog[id][1]||coins<catalog[id][1]||!give(id))return 0
     return catalog[id][1]
   }
-  const api={catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drinkTea,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

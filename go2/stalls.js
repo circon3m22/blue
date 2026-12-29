@@ -5,7 +5,6 @@ const Stalls=(()=>{
     wood:['Под лисичкой · Боровик',0x156958,0xf4bc53,'revolver','hide','boots','flash','fire'],
     north:['Полярная звезда · Иней',0x384d8c,0xacebff,'c4','snow','helm','gold','steel']
   }
-  const tea=['Пряный чай',2,1,'+18% к бегу на острове на 3 минуты']
   const dark=0x291e32,brass=0xffbd51,bone=0xffe6bc
   const titles={pistol:'Пистолет',ammo:'9 мм ×20',frag:'Оскол.',smoke:'Дым',tea:'Чай',uzi:'УЗИ',fire:'Огонь',
     flash:'Вспышка',revolver:'Револьв.',volley:'Тройник',c4:'С4',coat:'Куртка',cap:'Кепка',helm:'Шлем',
@@ -36,7 +35,7 @@ const Stalls=(()=>{
       ctx.fillStyle='#ffcf49';ctx.fillRect(115,11,10,15)
       ctx.fillStyle='#fff4a8';ctx.fillRect(116,12,4,9)
       ctx.fillStyle='#ffcf54';ctx.textAlign='right'
-      ctx.fillText((Arsenal.catalog[key]||tea)[1],165,21,35)
+      ctx.fillText(Arsenal.catalog[key][1],165,21,35)
       ctx.restore()
       const a=i%2/2,b=1-Math.floor(i/2)/5,k=i*4
       for(const s of [-1,1])for(const side of [-1,1])
@@ -312,7 +311,7 @@ const Stalls=(()=>{
     exit.onclick=leave
     const balance=()=>Number(loot.Дублон||0)
     const describe=(id,note='')=>{
-      const [name,price,count,desc,,hp]=Arsenal.catalog[id]||tea
+      const [name,price,count,desc,,hp]=Arsenal.catalog[id]
       const verb=hp&&Arsenal.qty(id)&&Arsenal.state.hp[id]<hp?'Починить':'Купить'
       info.textContent=name+(count>1?' ×'+count:'')+' · '+(note||desc+' · Ещё раз — '+verb.toLowerCase()+' за '+price)+'　◈ '+balance()
     }
@@ -324,19 +323,16 @@ const Stalls=(()=>{
         selected=i;describe(id);GearKit.sound('open')
         return
       }
-      const wallet=balance(),price=(Arsenal.catalog[id]||tea)[1]
+      const wallet=balance(),price=Arsenal.catalog[id][1]
       if(wallet<price)return describe(id,'Не хватает дублонов')
-      if(id==='tea'){
-        Arsenal.state.teaUntil=Math.max(Date.now(),Arsenal.state.teaUntil||0)+180000
-        Arsenal.persist()
-      }else if(!Arsenal.buy(id,wallet))return describe(id,'Уже есть')
+      if(!Arsenal.buy(id,wallet))return describe(id,'Уже есть')
       loot.Дублон=wallet-price;save();wave=age
-      GearKit.sound('pick');describe(id,id==='tea'?'Согревает! +3 мин':'В рюкзаке · '+Arsenal.qty(id))
+      GearKit.sound('pick');describe(id,'В рюкзаке · '+Arsenal.qty(id)+(id==='tea'?' · Выпить в инвентаре':''))
     }
     const tags=goods.map(({name},i)=>{
       const hit=document.createElement('button')
       hit.className='goods'
-      const [label,price]=Arsenal.catalog[name]||tea
+      const [label,price]=Arsenal.catalog[name]
       hit.ariaLabel=label+' · '+price+' дубл.'
       hit.innerHTML='<span>'+titles[name]+'<b>'+price+'</b></span>'
       hit.onclick=()=>pick(i)

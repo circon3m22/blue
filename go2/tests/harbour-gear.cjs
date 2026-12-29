@@ -124,9 +124,9 @@ test('The sentry has a separate quest drop. Bodies remain and loose gear is coll
   assert.equal(A.qty('smoke'),1)
   assert.equal(button.hidden,true)
 })
-test('Every weapon, throwable and wearable has a distinct pixel glyph',()=>{
+test('Every weapon, throwable, consumable and wearable has a distinct pixel glyph',()=>{
   const {api}=boot(['gear.js'],'GearKit')
-  const ids=[0,1,2,3,4,5,6,7,8,'revolver','volley','ammo','cap','helm','coat','hide','steel','gold','boots','snow']
+  const ids=[0,1,2,3,4,5,6,7,8,'revolver','volley','ammo','tea','cap','helm','coat','hide','steel','gold','boots','snow']
   const icons=ids.map(id=>api.icon(id))
   assert.equal(new Set(icons).size,ids.length)
   for(const svg of icons){
