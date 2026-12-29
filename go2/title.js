@@ -5,7 +5,7 @@ const KordaTitle=(()=>{
   // Use one media element so the gesture that starts the film also unlocks the theme on iOS.
   const theme=new Audio()
   theme.preload='auto'
-  const introTrack='./audio/blue-intro.mp3?v=flight2'
+  const introTrack='./audio/blue-intro.mp3?v=rush3'
   const menuTrack='./audio/title.mp3?v=afterdark1'
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   let film=false,view,frame=0,last=0,clock=0,silent=false,revision=0
