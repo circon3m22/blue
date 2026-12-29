@@ -536,7 +536,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./cape-west.js?v=reef3"></script>
 <script src="./cape-east.js?v=talus4"></script>
 <script src="./cape-explore.js?v=reef3"></script>
-<script src="./strata.js?v=1"></script>
+<script src="./strata.js?v=1"></script><script src="./outcrops.js?v=1"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
@@ -10094,6 +10094,7 @@ landPos=position;coastNormal=normal;`,
     let h = new re(new yn(3e4, 3e4), new Re({ color: 867163 }));
     ((h.rotation.x = -Math.PI / 2), (h.position.y = -8), i.add(h));
     function f(d, p = 0, cutCave = false) {
+      islandSurvey.outcrops?.update(d,cutCave);
       if(caveBed)caveBed.visible=!cutCave&&Math.hypot(d.x-944,d.z-2675)<560&&d.y<7000;
       if(caveLip)caveLip.visible=!cutCave&&Math.hypot(d.x-944,d.z-2675)<390&&d.y<7000;
       if (((a.visible = d.y > 7000), (c.visible = !a.visible), !a.visible))
@@ -24577,6 +24578,7 @@ diffuseColor.a*=wetlandAlpha;`,
           if(w.y<drop.y-2.6&&Math.abs(w.x-drop.x)<drop.w+.3&&w.z>drop.z&&w.z<drop.z+Ue)w.z=drop.z+Ue;
         }
       }
+      islandSurvey.outcrops.contact(w);
       cedar.contact(w);Wilds.contact(w);Cove.contact(w);Ridge.rail(w);voyage.contact(w);port(w);Cove.limit(w);
     }
     function Ut(qt, Lt, G) {
@@ -25566,6 +25568,30 @@ diffuseColor.a*=wetlandAlpha;`,
     l.layers.enable(qs);let f = Sy(c);
     const dunes=Amber.create(c),hamlet=buildHamlet(c),groves=passGroves(c),forest=f.forest,falls=cascade(c),colony=rookery(c);
     groves.highland=forest.block;
+    islandSurvey.outcrops=Outcrops.create(c,CoveArt,{
+      material:Outcrops.material(be,StoneLight.mineral(be),skyCycle),
+      height:Mn,bounds:[xOrigin+8,zOrigin+8,xOrigin+Ue*(Se-1)-8,zOrigin+Ue*(Hs-1)-8],
+      biome(x,y,z){
+        return Amber.mask(x,z)>.12?"sandstone":y>58?"granite":y<10?"limestone":"shale"
+      },
+      safe(x,z,r){
+        if(p0(x,z)||CapeExplore.reserved(x,z,r)||SouthCoast.reserved(x,z,r)||sinkField(x,z)>.01||
+          nearCrossing(x,z,r)||Wilds.trail(x,z)<2.2+r||Ridge.bank(x,z,r)||Ridge.nearSpan(x,z)||
+          (Ridge.roads.get(Ridge.index({x,z}))?.d??16)<2.8+r||Cedar.near(x,z,r)||
+          Cove.route(x,z)&&Cove.trace(x,z).d<3.4+r||Math.abs(x-Cove.X)<34+r&&Math.abs(z-Cove.Z0)<34+r||
+          Math.hypot(x-1080,z-2522)<27||Math.hypot(x-mapX(1198),z-mapZ(115))<19||
+          Math.hypot(x-mapX(2270),z-mapZ(2680))<30||Math.hypot(x-mapX(1580),z-mapZ(1950))<10)return false;
+        const [u,v]=Nf(x,z);
+        if(Math.abs(u)<92+r&&v>-117-r&&v<25+r)return false;
+        if(sc(x,z)&& (fenSample(fenGrid.road,x,z)>.01||Mn(x,z)<2.5))return false;
+        if(Wilds.sites.some(([a,b],i)=>Math.hypot(x-a,z-b)<(i?52:30))||
+          Wilds.rooms.some(h=>Math.abs(h.x-x)<h.w/2+r+2&&Math.abs(h.z-z)<h.d/2+r+2)||
+          Ridge.nests.some(([a,b])=>Math.hypot(a-x,b-z)<25)||
+          Ridge.camps.some(([a,b])=>Math.hypot(a-x,b-z)<11))return false;
+        const [x0,x1,z0,z1]=CapeWest.bounds;
+        return x<x0-r||x>x1+r||z<z0-r||z>z1+r
+      }
+    });
     const distancePlants=horizonPlants(c),wildDraw=Wilds.create(c,distancePlants),
       capeDraw=CapeExplore.build(be,c,CoveArt,Mn);
     distancePlants.append(add=>{
@@ -26046,6 +26072,7 @@ diffuseColor.a*=wetlandAlpha;`,
         if(wet)return true;
         probe.set(x,y,z);
         if(CapeExplore.inside(probe)||Wilds.room(probe)||Cove.room(x,z))return true;
+        islandSurvey.outcrops.contact(probe);
         cedar.contact(probe);Wilds.contact(probe);Cove.contact(probe);voyage.contact(probe);v.portContact(probe);
         return x!==probe.x||z!==probe.z
       }
