@@ -1,50 +1,13 @@
-#folio.satchel{width:min(740px,96vw);max-height:94dvh;padding:0;overflow:auto;touch-action:pan-y;font-size:18px}
-#folio.satchel .bar{position:sticky;top:0;z-index:2;background:#41294b;color:#ffdd79;padding:5px 13px}
-#folio.satchel .bar button{font-size:23px;min-height:34px;padding:2px 12px}
-#folio .pack{padding:12px}
-.locker{display:grid;grid-template-columns:32% 1fr;gap:14px}
-.locker *{min-width:0;box-sizing:border-box;touch-action:manipulation}
-.locker .turntable{position:relative;height:clamp(154px,30dvh,228px);overflow:hidden;border:3px solid #20122c;background:radial-gradient(ellipse at 50% 70%,#986087,transparent 71%),linear-gradient(#292042,#60406a 80%,#91688c 80%,#593856);box-shadow:inset 0 3px #ffffff20}
-#folio .turntable canvas{position:static;display:block;width:100%;height:100%;image-rendering:auto;cursor:grab;touch-action:none}
-#folio .turntable canvas:active{cursor:grabbing}
-.turntable::before,.turntable::after{content:"";position:absolute;top:50%;width:7px;height:7px;border:solid #ffdf91;border-width:2px 2px 0 0;opacity:.72;pointer-events:none}
-.turntable::before{left:10px;transform:rotate(-135deg)}
-.turntable::after{right:10px;transform:rotate(45deg)}
-#folio .locker button{font-size:16px;border:2px solid #20122c;border-radius:0;padding:4px;min-height:36px;color:#ffedc8}
-#folio .doll button{display:flex;align-items:center;width:100%;justify-content:center;gap:6px;margin:3px 0}
-#folio .doll button:disabled{opacity:.68}
-.locker .doll svg{width:26px;height:26px}
-.pack .stats,.pack details{color:#ffdc81;font-size:16px;margin:8px 0}
-.locker .tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:7px 0}
-#folio .tiles :is(button,i){position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;background:#513654;box-shadow:inset 0 3px #755174,inset 0 -4px #35213f}
-#folio .tiles i{background:#21162e;box-shadow:inset 0 3px #160e21}
-#folio .tiles button[aria-pressed=true]{background:#91603e;border-color:#ffdc75}
-#folio .tiles svg{width:81%;height:81%;position:absolute}
-#folio .tiles small{position:absolute;bottom:1px;right:2px;text-shadow:1px 2px #121023,1px -1px #121023;font-size:15px;color:white}
-.locker .inspect{padding:10px;background:#1f162f;font-size:16px;line-height:1.28}
-.locker strong{color:#ffda64;font-weight:400}
-.locker [role=status]{color:#87ecbf}
-#folio .inspect .use,#southBeachHud #supply{background:#ffcf52;color:#301935;border:2px solid #1d1029;box-shadow:inset 0 3px #fff197,inset 0 -4px #b66830}
-#folio .inspect .use{margin-top:5px;width:100%}
+#southBeachHud #supply{background:#ffcf52;color:#301935;border:2px solid #1d1029;box-shadow:inset 0 3px #fff197,inset 0 -4px #b66830}
 #southBeachHud #supply{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);pointer-events:auto;font:18px Tiny;z-index:17;padding:9px 14px}
 #southBeachHud #supply[hidden],body:not(.walking) #supply{display:none}
 #wheel .slot.locked svg{filter:grayscale(1);opacity:.28}
 #southBeachHud #toss[data-stock]:not(.armed):after{content:attr(data-stock);position:absolute;right:1px;bottom:1px;background:#211832;color:#ffdb78;font:16px Tiny;padding:1px 4px}
-@media(max-height:500px){#folio.satchel{width:min(660px,96vw)}.locker .turntable{height:clamp(110px,35dvh,160px)}#folio .pack{padding:7px 12px}}
-@media(max-width:530px){.locker{grid-template-columns:1fr}.locker .doll{display:grid;grid-template-columns:1fr 1fr;gap:3px}.doll .turntable{grid-row:1/4;align-self:center}.doll .stats{grid-row:4;grid-column:1/-1}#folio .doll button{margin:0}}
 #southBeachHud #shieldCount:not([hidden]){display:grid;place-items:center;min-width:24px;height:26px;padding-bottom:3px;background:#86ead8;color:#18233b;font:17px Tiny;clip-path:polygon(0 10%,50% 0,100% 10%,100% 65%,50% 100%,0 65%)}
 #southBeachHud #toss{position:relative}
 #folio .locker .tiles button:active{transform:translateY(2px)}
 body.winter #portrait{pointer-events:auto;cursor:pointer}
-body.winter #folio{background:#2b1d38;color:#ffedc5;border:3px solid #20152a;outline:2px solid #ffc84e;font:18px Tiny;touch-action:pan-y}
-body.winter #folio .bar{display:flex;align-items:center;justify-content:space-between}
-body.winter #folio::backdrop{background:#1b112cc4}
-body.winter #folio button:not(.use){background:#423051}
-
 #folio .packGhost{pointer-events:none;position:fixed;transform:translate(-50%,-50%);width:56px;z-index:5;filter:drop-shadow(3px 4px #25183180)}
-#folio .doll button.receiving{opacity:1;outline:2px solid #61ffdc}
-#folio .locker .tiles button{touch-action:none}
-#folio .kitHint{display:block;color:#debdd9;font:13px/1.35 system-ui;margin-top:8px}
 #streetMarket{position:fixed;inset:0;z-index:15;touch-action:none;color:#fff4d0;font:clamp(13px,2.3vw,20px) Tiny,monospace;text-shadow:1px 2px 2px #121427}
 #streetMarket output{position:absolute;bottom:max(4vh,env(safe-area-inset-bottom));width:100%;text-align:center;pointer-events:none;text-shadow:2px 2px #281f32,-1px -1px #281f32,0 1px 6px #000}
 #streetMarket button{position:absolute;background:transparent;box-shadow:none;border:0;padding:0;min-width:0;min-height:0;cursor:pointer}
@@ -66,30 +29,80 @@ body #streetMarket output{
 }
 #streetMarket .leave{right:max(12px,env(safe-area-inset-right));top:max(6px,env(safe-area-inset-top));width:48px;height:48px;font:32px Tiny,monospace;color:#fff;text-shadow:2px 2px #231935}
 
-/* Keep the current loadout and the selected item's action in view. */
-#folio.satchel .locker{align-items:start;grid-template-columns:31% minmax(0,1fr)}
-#folio.satchel .doll .stats{text-align:center;background:#142039;padding:4px;margin:4px 0}
-#folio.satchel .turntable{background:radial-gradient(ellipse at 50% 70%,#527697,transparent 71%),linear-gradient(#172942,#263e5c 80%,#416888 80%,#243451)}
-.locker .reserves,.locker .itemHeader{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
-.locker .reserves{padding:7px 10px;background:#101b30;font-size:16px;color:#ceecff}
-.locker .reserves span:first-child{color:#ffdc76}
-.locker .reserves span:last-child{color:#95f3c7}
-.locker .filters{display:grid;grid-template-columns:.75fr 1fr 1fr 1fr;gap:4px;margin-top:8px}
-
-#folio.satchel .tiles button:not(.wearable){touch-action:pan-y}
-#folio.satchel .inspect{background:#101b30;color:#d4e5f4}
-.locker .itemHeader{margin-bottom:4px}
-.locker .itemHeader strong{font-size:19px}
-.locker .boost{color:#85f3bd;font-variant-numeric:tabular-nums}
-#folio .supplies{background:#16233a;padding:7px 10px;margin-bottom:4px}
-@media(max-height:500px){
- #folio.satchel .locker{gap:8px}
- #folio.satchel .locker button{font-size:14px;min-height:30px}
- #folio.satchel .doll button{padding:1px}
- #folio.satchel .inspect,.locker .reserves{font-size:14px;padding:5px 8px}
- #folio.satchel .tiles{gap:3px;margin:5px 0}
- #folio.satchel .tiles :is(button,i){aspect-ratio:1.28}
- #folio.satchel .tiles svg{width:63%;height:84%}
- .locker .itemHeader strong{font-size:16px}
+/* Inventory shares the title screen's contour print, ink and selection colour. */
+body #folio.satchel[open]{
+ --gold:#ffd04b;--paper:#fff3d3;--line:#cbbaff35;--muted:#c0addf;--space:clamp(7px,1.8dvh,18px);
+ width:min(1020px,93vw,182dvh);max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px);
+ max-height:94dvh;padding:0;box-sizing:border-box;overflow:auto;touch-action:pan-y;
+ font:clamp(14px,2.4dvh,21px)/1.16 Tiny,monospace;color:var(--paper);background:#17122eee;
+ border:0;border-radius:0;box-shadow:none;outline:0;clip-path:var(--ui-cut);scrollbar-width:thin;scrollbar-color:#786394 #221938
 }
-@media(max-width:530px){#folio.satchel .locker{grid-template-columns:1fr}}
+body #folio.satchel::backdrop{background:#0d0820a6;backdrop-filter:blur(8px)}
+body #folio.satchel[open] .bar{
+ position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;
+ padding:.15em 2.6%;font-size:1.32em;letter-spacing:.045em;background:#191431;color:var(--paper);box-shadow:none;border-bottom:1px solid var(--line)
+}
+body #folio.satchel[open] button{
+ font:inherit;letter-spacing:0;border:0;box-shadow:none;clip-path:none;background:none;color:var(--paper);
+ padding:.22em .38em;min-height:clamp(32px,5.4dvh,48px);cursor:pointer;touch-action:manipulation
+}
+body #folio.satchel[open] .bar button{width:42px;height:40px;font-size:0;min-height:38px;display:flex;justify-content:center;align-items:center;margin-right:-10px}
+body #folio.satchel[open] .bar button:after{
+ content:"";width:clamp(15px,2.4dvh,21px);aspect-ratio:1;background:currentColor;
+ clip-path:polygon(0 0,28% 0,28% 15%,42% 15%,42% 29%,58% 29%,58% 15%,72% 15%,72% 0,100% 0,100% 28%,85% 28%,85% 42%,71% 42%,71% 58%,85% 58%,85% 72%,100% 72%,100% 100%,72% 100%,72% 85%,58% 85%,58% 71%,42% 71%,42% 85%,28% 85%,28% 100%,0 100%,0 72%,15% 72%,15% 58%,29% 58%,29% 42%,15% 42%,15% 28%,0 28%)
+}
+#folio.satchel .pack{position:relative;isolation:isolate;padding:var(--space) 2.6%}
+#folio.satchel .packChart{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;opacity:.72}
+#folio.satchel .locker{display:grid;grid-template-columns:29% 1fr;gap:3.3%;align-items:start}
+#folio .locker *{min-width:0;box-sizing:border-box}
+#folio .locker .turntable{display:grid;position:relative;height:clamp(110px,31dvh,280px);isolation:isolate;overflow:hidden}
+#folio .turntable canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;image-rendering:auto}
+#folio .turntable:before,#folio .turntable:after{position:absolute;top:48%;content:"";width:.55em;height:.55em;color:var(--muted);border-top:3px solid;border-right:3px solid;pointer-events:none}
+#folio .turntable:before{left:6%;transform:rotate(-135deg)}
+#folio .turntable:after{right:6%;transform:rotate(45deg)}
+#folio .doll .stats{text-align:center;padding:.34em;color:var(--gold);border-bottom:1px solid var(--line)}
+body #folio.satchel[open] .doll button{width:100%;display:flex;gap:.45em;justify-content:center;align-items:center;border-bottom:1px solid var(--line)}
+#folio .doll svg{width:1.45em;height:1.45em}
+body #folio.satchel[open] .doll button:disabled{color:var(--muted);opacity:.7;cursor:default}
+body #folio.satchel[open] .doll button.receiving{opacity:1;outline:2px solid #61ffdc}
+#folio .locker .reserves,.locker .itemHeader{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#folio .locker .reserves{color:#e4d8ff;padding:.36em 0 .72em}
+#folio .reserves span:first-child,#folio .itemHeader strong{color:var(--gold)}
+#folio .reserves span:last-child,#folio .boost,#folio .locker [role=status]{color:#87efc3}
+#folio .locker .filters{display:grid;grid-template-columns:.73fr repeat(3,1fr);gap:4px}
+body #folio.satchel[open] .filters button{color:var(--muted);border-bottom:2px solid var(--line)}
+body #folio.satchel[open] .filters [aria-pressed=true],body #folio.satchel[open] .inspect .use{background:var(--gold);color:#241733;clip-path:var(--ui-cut);border:0}
+#folio .locker .tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(3px,.65dvh,8px);margin:var(--space) 0}
+body #folio.satchel[open] .tiles :is(i,button){position:relative;display:grid;place-items:center;aspect-ratio:1.14;width:100%;padding:0;background:#302649d9;box-shadow:none;min-height:0;touch-action:pan-y}
+body #folio.satchel[open] .tiles i{background:#cbbaff0c}
+body #folio.satchel[open] .tiles button.wearable{touch-action:none}
+body #folio.satchel[open] .tiles [aria-pressed=true]{background:#5b4051;box-shadow:inset 0 0 0 3px var(--gold)}
+#folio .tiles svg{position:absolute;width:82%;height:85%}
+#folio .tiles small{position:absolute;right:.25em;bottom:.11em;color:var(--paper);font-size:.92em;text-shadow:1px 2px #15102a,-1px -1px #15102a}
+body #folio.satchel[open] .inspect{display:grid;grid-template-columns:1fr auto;align-content:center;gap:.25em .6em;border-top:1px solid var(--line);padding:.66em 0 0;background:none;color:#dfd3f6;line-height:1.22}
+#folio .inspect .itemHeader{grid-column:1}
+#folio .itemHeader strong{font-size:1.16em;font-weight:400}
+body #folio.satchel[open] .inspect .use{grid-column:2;grid-row:1/4;align-self:center;min-width:7.3em;padding:.6em}
+#folio .inspect [role=status]{grid-column:1}
+#folio .inspect [role=status]:empty{display:none}
+#folio .kitHint{display:block;color:var(--muted);font-size:.84em;margin-top:var(--space)}
+#folio .supplies{color:var(--gold);margin-top:var(--space)}
+#folio.satchel details{margin:var(--space) 0 0;padding:.48em 0 0;border-top:1px solid var(--line);font:inherit;color:var(--muted)}
+#folio.satchel summary{cursor:pointer}
+body #folio.satchel[open] button:enabled:hover{color:var(--gold);background:#493963}
+body #folio.satchel[open] button:focus-visible{outline:none;color:var(--gold);background:#493963}
+@media(max-height:500px){
+ body #folio.satchel[open] .tiles :is(button,i){aspect-ratio:1.31}
+ #folio.satchel .locker .reserves{padding:0 0 .42em}
+ body #folio.satchel[open] .doll button{padding:1px}
+ body #folio.satchel[open] .inspect{padding-top:.42em}
+}
+@media(max-width:550px){
+ #folio.satchel .locker{grid-template-columns:1fr;gap:8px}
+ #folio .locker .doll{display:grid;grid-template-columns:1fr 1fr}
+ #folio .doll .turntable{grid-row:1/5}
+}
+@media(prefers-reduced-motion:no-preference){
+ body #folio.satchel[open]{animation:openPack .18s ease-out}
+ @keyframes openPack{from{opacity:0;transform:translateY(8px)}}
+}

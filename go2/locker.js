@@ -119,7 +119,13 @@ const Locker=(()=>{
       frame=requestAnimationFrame(tick)
     }
   }
+  let chart
   function render(host,loot,choose){
+    if(typeof blueReel==='function'){
+      chart??=blueReel(document.createElement('canvas'),true).contours()
+      chart.className='packChart'
+      host.prepend(chart)
+    }
     const el=document.createElement('div')
     el.className='locker';host.append(el)
     const filters={all:'Все',arms:'Оружие',wear:'Одежда',stock:'Запасы'}
@@ -476,7 +482,7 @@ const Locker=(()=>{
       pause(true)
       const dialog=document.createElement('dialog')
       dialog.id='folio';dialog.className='satchel'
-      dialog.innerHTML='<div class="bar">КНОПИК<button aria-label="Закрыть">×</button></div><div class="pack"></div>'
+      dialog.innerHTML='<div class="bar">РЮКЗАК<button aria-label="Закрыть">×</button></div><div class="pack"></div>'
       document.body.append(dialog)
       dialog.onclose=()=>{dialog.remove();pause(false)}
       dialog.querySelector('button').onclick=()=>dialog.close()

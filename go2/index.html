@@ -505,7 +505,7 @@ body.ashore-ready :is(#southBeachHud,#eagle,#fieldTools){animation:ashoreHud .9s
 #wheel .orbit canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #wheel .slot{position:absolute;display:grid;place-items:center;width:17%;height:17%;transform:translate(-50%,-50%);transition:transform .08s}
 #wheel .slot svg{width:100%;height:100%;filter:drop-shadow(0 3px #120e247a)}
-#wheel .slot.hot{transform:translate(-50%,-50%) scale(1.16)}
+#wheel .slot.hot{transform:translate(-50%,-50%) scale(1.06)}
 body #southBeachHud #wheel .hub{background:none;box-shadow:none;border:0;clip-path:none}
 body #southBeachHud #wheel .slot.hot svg{filter:drop-shadow(0 2px #101324)}
 #southBeachHud #wheel.preview{background:#09102330}
@@ -519,10 +519,12 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 
 #wheel .hub{position:absolute;inset:29%;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff4d2;font:clamp(14px,5.5cqw,21px)/1.16 Tiny,monospace;text-shadow:0 2px #0e0a1a}
 #wheel .hub span{white-space:nowrap;letter-spacing:-.04em}
+body #southBeachHud #wheel .hub small{color:#ffcf48;letter-spacing:.09em}
+body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 #southBeachHud #toss.armed{position:relative;background:#a33340;box-shadow:inset 0 0 0 3px #ffd36a}
 #southBeachHud #toss.armed:after{content:"ПОДРЫВ";position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);background:#361c34;color:#ffe295;font:12px Tiny,monospace;padding:1px 3px}
 #wheel .hub small{font-size:.71em;color:#ffca66;letter-spacing:.07em;margin-bottom:5%}
-#wheel .hub em{font-size:.68em;font-style:normal;color:#98d7d4;margin-top:5%}
+#wheel .hub em{font-size:.7em;font-style:normal;color:#d4beff;text-align:center;margin-top:5%}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
@@ -560,7 +562,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=jaw4"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=trail11"></script>
-<script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=trail11"></script><link rel="stylesheet" href="./locker.css?v=trail11">
+<script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=plum2"></script><link rel="stylesheet" href="./locker.css?v=plum2">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=1"></script>
 
@@ -4720,31 +4722,35 @@ function I2(register,equip,enabled,busy){
     const ctx=s.canvas.getContext('2d')
     const active=s.hover<0?s.equipped:s.hover
     const step=tau/s.names.length
-    ctx.clearRect(0,0,256,256)
-    ctx.save()
-    ctx.translate(128,128)
-    ctx.fillStyle='#0c1527e6'
-    ctx.beginPath();ctx.arc(0,0,54,0,tau);ctx.fill()
+    // Rasterise the wheel on a fixed pixel grid. The angular hit test and
+    // the artwork share sector(), including the wrap at twelve o'clock.
+    const n=s.canvas.width,half=n/2
+    if(!s.pixels){
+      s.pixels=Array.from({length:s.names.length},()=>({face:[],edge:[]}))
+      s.image=ctx.createImageData(n,n)
+      const hub=[22,17,41,245]
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+        const dx=x+.5-half,dy=y+.5-half,r=Math.hypot(dx,dy)
+        if(r<24){s.image.data.set(hub,(y*n+x)*4);continue}
+        if(r<26||r>55)continue
+        const angle=Math.atan2(dy,dx),i=sector(angle,s.names.length)
+        const delta=angle+Math.PI/2-i*step
+        if(r*(step/2-Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta))))<.78)continue
+        s.pixels[i][r>53?'edge':'face'].push(y*n+x)
+      }
+    }
+    function fill(group,color){
+      for(const k of group)s.image.data.set(color,k*4)
+    }
     s.nodes.forEach((el,i)=>{
       const hot=i===active
+      if(s.previous!==undefined&&i!==s.previous&&!hot)return
       el.classList.toggle('hot',hot)
-      ctx.save()
-      ctx.rotate(step*i-Math.PI/2)
-      const half=step/2-.022
-      ctx.beginPath()
-      ctx.arc(0,0,124,-half,half)
-      ctx.arc(0,0,58,half,-half,true)
-      ctx.closePath()
-      ctx.fillStyle=hot?'#2a454ff5':'#101b2cc9'
-      ctx.fill()
-      if(hot||i===s.equipped){
-        ctx.beginPath();ctx.arc(0,0,126,-half,half)
-        ctx.strokeStyle=hot?'#ffd35b':'#70dacc'
-        ctx.lineWidth=hot?4:2;ctx.stroke()
-      }
-      ctx.restore()
+      fill(s.pixels[i].face,hot?[255,206,72,255]:[28,22,53,235])
+      fill(s.pixels[i].edge,hot?[255,240,154,255]:i===s.equipped?[194,151,255,255]:[72,54,104,255])
     })
-    ctx.restore()
+    ctx.putImageData(s.image,0,0)
+    s.previous=active
     s.title.textContent=s.names[active]
     s.title.style.fontSize=s.names[active].length>10?'.86em':'1em'
     s.note.textContent=s.bomb?(active===4&&Bombs.armed?'Подорвать':Arsenal.qty(Arsenal.throws[active])+' шт. · '+s.info[active]):
@@ -4774,7 +4780,7 @@ function I2(register,equip,enabled,busy){
       const empty=bomb?!Arsenal.qty(Arsenal.throws[i])&&!(i===4&&Bombs.armed):!Arsenal.allowed(i)
       return '<div class="slot '+(empty?'locked ':'')+(i===equipped?'equipped':'')+'" style="left:'+(50+35*Math.sin(a))+'%;top:'+(50-35*Math.cos(a))+'%">'+GearKit.icon(bomb?i+4:Arsenal.gunIcon(i))+'</div>'
     }).join('')
-    wheel.innerHTML='<div class="orbit"><canvas width="256" height="256"></canvas>'+slots+
+    wheel.innerHTML='<div class="orbit"><canvas width="112" height="112"></canvas>'+slots+
       '<div class="hub" aria-live="polite"><small>'+(bomb?'ГРАНАТЫ':'ОРУЖИЕ')+'</small><span></span><em></em></div></div>'
     wheel.firstChild.style.cssText='left:'+x+'px;top:'+y+'px;--diameter:'+size+'px'
     const info=bomb?['Взрыв','Огонь · 4,7 с','Дым · 7 с','Слепота · 10 с',Bombs.armed?'Подорвать':'Два нажатия']:Ni.map(w=>w.range?'Урон '+w.damage:w.capacity+' патр.')
@@ -10487,7 +10493,7 @@ landPos=position;coastNormal=normal;`,
     panel.oncancel=e=>{e.preventDefault();close()};
     panel.addEventListener("click",e=>{if(e.target===panel&&mode!=="atlas")close()});
     function bag(){
-      if(!open("satchel",bar("КНОПИК")+'<div class="pack"></div>'))return;
+      if(!open("satchel",bar("РЮКЗАК")+'<div class="pack"></div>'))return;
       const body=panel.querySelector(".pack");
       Locker.render(body,loot,choose);
       {
