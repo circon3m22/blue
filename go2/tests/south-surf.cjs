@@ -5,17 +5,17 @@ const waves=require('node:vm').runInThisContext(fs.readFileSync(require.resolve(
 const {beach,surfCycle,swashHead,sandMoisture,current}=waves
 const shelf=s=>s<0?-.083*s:-.094*s-.085*Math.max(0,s-9)
 
-test('each swell takes about eight seconds and slows to a stop before ebbing',()=>{
+test('each swell takes about five seconds and slows to a stop before ebbing',()=>{
   for(const x of [1020,1080,1106,1197,1242]){
     let start=0,previous=surfCycle(x,0)
     for(let i=1;i<=2000;i++){
       const time=i/50,cycle=surfCycle(x,time)
       if(Math.floor(cycle)>Math.floor(previous)){
-        if(start)assert.ok(time-start>7.3&&time-start<8.8)
+        if(start)assert.ok(time-start>4.3&&time-start<5.4)
         start=time
       }
       const speed=(swashHead(x,cycle,0)-swashHead(x,previous,0))*50/.083
-      assert.ok(speed<3.8&&speed> -2.6)
+      assert.ok(speed<6&&speed> -4)
       previous=cycle
     }
     const head=t=>swashHead(x,t,0)
@@ -36,12 +36,12 @@ test('continuous wash from the surf zone to the sand, even in storm conditions',
     }
     assert.ok(wet)
   }
-  assert.ok(current(1080,1.8,3,-.17,0)>0)
-  assert.ok(current(1080,1.8,5,-.17,0)<0)
+  assert.ok(current(1080,1.8,5,-.17,0)>.1)
+  assert.ok(current(1080,1.8,6,-.17,0)<-.1)
   assert.equal(current(1080,-8,3,shelf(-8),0),0)
 })
 test('a high wash leaves damp sand above the next smaller waves and drains gradually',()=>{
-  const wet=phase=>sandMoisture(1080,phase,.389,0)
+  const wet=phase=>sandMoisture(1080,phase-1,.389,0)
   assert.ok(wet(1.4)>.99)
   assert.ok(wet(1.95)>.6)
   assert.ok(wet(2.4)<wet(1.95)&&wet(2.4)>wet(3.4)&&wet(3.4)>0)

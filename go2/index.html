@@ -540,7 +540,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
-<script src="./waves.js?v=surf3"></script>
+<script src="./waves.js?v=korda4"></script>
 <script src="./squall.js?v=front2"></script><script src="./landing.js?v=passage2"></script>
 <link rel="stylesheet" href="./keep.css?v=fieldRow2">
 <script src="./keep-plan.js?v=sewer-keep-halls-4"></script>
@@ -13974,7 +13974,7 @@ landPos=position;coastNormal=normal;`,
       // Moving the sample point seaward transports the texture up the sand.
       float turn=surfCycle(q.x,time);
       float head=swashHead(q.x,turn,weather.x);
-      float uprush=1.-smoothstep(.33,.51,fract(turn));
+      float uprush=smoothstep(0.,.09,fract(turn))*(1.-smoothstep(.33,.51,fract(turn)));
       float washZone=1.-smoothstep(.14,.74,-bed);
       float surge=mix(.73*wave,head*8.6,washZone);
       vec2 flow=q+seaward*surge+.24*swellN.xz+.115*fine;
