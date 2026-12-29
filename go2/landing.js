@@ -149,14 +149,14 @@ function southLanding(T,scene,player,shore,ground,audio,finish,rig){
 
 function pierEnding(T,scene,friend,dog,audio,finish,port){
   const player=dog.position,heading=dog.rotation.y
-  const p=friend.position,bank=offshoreSquall(T,scene)
+  const p=friend.position,bank=offshoreSquall(T,scene,true)
   const ax=.447,az=.894
   // Block the dialogue across the pier, independent of the direction
   // from which the player entered the interaction radius.
   const resume=player.clone()
   player.set(p.x+az*1.98,p.y,p.z-ax*1.98)
-  bank.wall.scale.set(158,45,1)
-  bank.wall.position.set(p.x+ax*94+az*16,21.5,p.z+az*94-ax*16);bank.wall.rotation.y=Math.atan2(ax,az)
+  bank.wall.scale.set(205,42,1)
+  bank.wall.position.set(p.x+ax*94+az*21,20,p.z+az*94-ax*21);bank.wall.rotation.y=Math.atan2(ax,az)
   let thunder=false,city
   return coastFilm(T,port?34:18,'РАКУШКИ  ·  ПИРС',[
     [.86,'Черемша · Ты нашёл все три! Врач уже ждёт.'],
