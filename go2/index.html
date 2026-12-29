@@ -530,6 +530,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
 </style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=panels7"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=ink10"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=satchel8"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=helm1"></script>
 <script src="./timber.js"></script>
+<script src="./world-stream.js?v=1"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
 <script src="./print-light.js?v=film7"></script>
@@ -5284,10 +5285,6 @@ function IT(x,z){return je((x-935)/80)*je((1340-x)/85)*je((z-2310)/130)}
   function hy(i, t, e = !1) {
     return e ? (i ? 0.0045 : t ? 0.0031 : 0.0068) : i ? 0.00335 : t ? 0.00175 : 0.0033;
   }
-  function fy(i, t = 0) {
-    let e = Math.max(0, Math.min(1, t));
-    return i < 82 + 32 * e ? 0 : i < 214 + 50 * e ? 1 : i < 517 + 104 * e ? 2 : 3;
-  }
   var gr;
   function Ul() {
     if (gr) return gr;
@@ -7450,13 +7447,14 @@ function kl(x,z){
           put(Cedar.X+dx,Cedar.Z+dz,j%2?12:14,.78,j*1.78,true);
       }
     }
-    const block=pC(fixed),pools=new Map(),frustum=new En(),vp=new $t(),sphere=new rn(),obj=new Ve();
+    const block=pC(fixed),pools=new Map(),frustum=new En(),vp=new $t(),sphere=new rn();
+    const visibleRidge=WorldStream.forest(cells,true);
     function draw(cam,eye){
       for(const {mesh,list} of pools.values()){mesh.visible=false;list.length=0}
       if(eye.z>2580||eye.y>590)return;
       cam.updateMatrixWorld();frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
       const range=(282+134*je((eye.y-140)/76))*forestScale.value;
-      for(const cell of cells.values()){
+      for(const {cell} of visibleRidge(frustum,skyCycle.key,topFrame.active,eye.x/24-.5,eye.z/24-.5,(range+20)/24+.001,Brush.player)){
         if(abs(cell.x-eye.x)>range+20||abs(cell.z-eye.z)>range+20)continue;
         for(const p of cell.rows){
           const {x,y,z,k,s,height}=p,d2=(x-eye.x)**2+(z-eye.z)**2+(y-eye.y)**2;
@@ -7488,12 +7486,10 @@ function kl(x,z){
         }
         const m=q.mesh;m.visible=true;m.count=0;
         for(const p of list){
-          obj.position.set(p.x,p.y,p.z);obj.scale.setScalar(p.s);obj.rotation.set(p.pitch,p.rot,p.roll,"YXZ");obj.updateMatrix();
-          if(p.k<8&&p.k!==5&&timber.observe(m,obj.matrix,p.collar))continue;
-          if(p.k===5||p.k>=12)Brush.bend(obj.matrix,p.s*(p.k===5?1.25:.38),p.k===5?1:.2);
-          m.setMatrixAt(m.count++,obj.matrix);
+          const bend=p.k===5||p.k>=12?p.s*(p.k===5?1.25:.38):0;
+          plantBuffers.add(m,p,p.s,p.k<8&&p.k!==5,bend,p.k===5?1:.2);
         }
-        m.instanceMatrix.needsUpdate=true;
+        plantBuffers.flush(m);
       }
     }
     return {draw,block,fixed,cells};
@@ -8017,7 +8013,7 @@ function kl(x,z){
       e[4]+=height*b.a;e[6]+=height*b.b;
       e[5]*=1-Math.min(.67,.47*Math.hypot(b.a,b.b)+pressure*.22);
     }
-    return {frame,near,bend,press(v){drag=Math.max(drag,v)},get drag(){return drag}};
+    return {frame,near,bend,get player(){return p},press(v){drag=Math.max(drag,v)},get drag(){return drag}};
   })();
   function sandMotion(){
     let sink=0,wet=0;
@@ -8836,7 +8832,7 @@ function kl(x,z){
     // Small plants at walking height. Each 8 m patch has its own seed, including
     // colour families, so petals and clumps return to the same places after a turn.
     function woodlandFloor(scene){
-      const patches=new Map(),instance=new Ve(),batches=[],ball=new rn(),used=new Set();
+      const patches=new Map(),batches=[],ball=new rn(),used=new Set();
       const sway=grassWind(new ke({vertexColors:true,side:De}),skyCycle,d0);
       function plant(kind){
         const art=CoveArt(({tri,rod,bud,pole,cone})=>{
@@ -8949,21 +8945,20 @@ function kl(x,z){
           if(!topFrame.sees(fr,ball,skyCycle.key)||!topFrame.active&&ball.center.distanceToSquared(p)>28*28)continue;
           const id=i*541+j;used.add(id);
           if(!patches.has(id))patches.set(id,patch(i,j));
-          for(const {x,y,z,kind,a,s} of patches.get(id)){
+          for(const row of patches.get(id)){
+            const {x,y,z,kind,s}=row;
             if(CapeExplore.hideUpper(cut,x,y,z,.7*s,.55*s))continue;
             ball.center.set(x,y+.22,z);ball.radius=.97*s;
             const d=ball.center.distanceToSquared(p);
             if(!topFrame.active&&d>25*25||!topFrame.sees(fr,ball,skyCycle.key)&&!Brush.near(x,z))continue;
             const m=batches[kind]??=plant(kind);
             if(m.count===m.instanceMatrix.count)continue;
-            instance.position.set(x,y,z);instance.rotation.y=a;
-            instance.scale.setScalar(topFrame.active?s:s*je((25-Math.sqrt(d))/6));instance.updateMatrix();
-            if(kind<=3&&Brush.near(x,z))Brush.bend(instance.matrix,.37*s,.12);
-            m.setMatrixAt(m.count++,instance.matrix);
+            const scale=topFrame.active?s:s*je((25-Math.sqrt(d))/6);
+            plantBuffers.add(m,row,scale,false,kind<=3 ? .37*s : 0,.12);
           }
         }
         for(const id of patches.keys())if(!used.has(id))patches.delete(id);
-        for(const m of batches)if(m?.count){m.visible=true;m.instanceMatrix.needsUpdate=true}
+        for(const m of batches)if(m?.count){m.visible=true;plantBuffers.flush(m)}
       };
     }
     function create(scene,horizon){
@@ -8986,7 +8981,7 @@ function kl(x,z){
         Amber.silhouettes(add);
         for(const p of rows)if(p.k<5||p.distantHerb)add(p.x,p.y,p.z,p.h,p.k===1?2:p.k<5?1:0,p.k<5?210:57,p.k>=22?[0x52734c,0x697d71,0x999562,0xacac83][p.k-22]:colors[p.k]);
       });
-      const obj=new Ve(),fr=new En(),vp=new $t(),sphere=new rn();
+      const visibleForest=WorldStream.forest(tiles),fr=new En(),vp=new $t(),sphere=new rn();
       refreshTown=settlements(scene);refreshSea=ocean(scene);
       return (cam,p,time,walking)=>{
         refreshTown(p,cam,time,walking);refreshSea(cam,time,walking?p:null);
@@ -8998,11 +8993,7 @@ function kl(x,z){
         strandDraw(p,fr,cut?(...args)=>CapeExplore.hideUpper(cut,...args):null);
         if(p.y>342)return;
         const cx=floor(p.x/22),cz=floor(p.z/22),radius=topFrame.ultra?18:forestScale.value>1?14:12
-        for(let i=cx-radius;i<=cx+radius;i++)for(let j=cz-radius;j<=cz+radius;j++){
-          const cell=tiles.get(i+128*j);if(!cell)continue;
-          sphere.center.set(i*22+11,(cell.bottom+cell.top)*.5,j*22+11)
-          sphere.radius=21+(cell.top-cell.bottom)*.5
-          if(!topFrame.sees(fr,sphere,skyCycle.key)&&abs(cx-i)+abs(cz-j)>2)continue
+        for(const {cell} of visibleForest(fr,skyCycle.key,topFrame.active,cx,cz,radius)){
           for(const row of cell){
             const {x,y,z,k,s,h}=row,d=(x-p.x)**2+(z-p.z)**2+(y-p.y)**2;
             if(CapeExplore.hideUpper(cut,x,y,z,h,k<5?Math.max(1.1,h*.36):s))continue;
@@ -9033,12 +9024,10 @@ function kl(x,z){
           }
           const m=pool.m;m.count=0;m.visible=true;
           for(const row of list){
-            obj.rotation.y=row.a;obj.position.set(row.x,row.y,row.z);obj.scale.set(row.s,row.stemY,row.s);obj.updateMatrix();
-            if(row.k<5&&timber.observe(m,obj.matrix,row.collar))continue;
-            if(row.k===5||row.k===6||row.k===10||row.k===16||row.k>=22)Brush.bend(obj.matrix,.67*row.s,row.k===5?.92:.31);
-            m.setMatrixAt(m.count++,obj.matrix);
+            const bend=row.k===5||row.k===6||row.k===10||row.k===16||row.k>=22 ? .67*row.s : 0;
+            plantBuffers.add(m,row,row.s,row.k<5,bend,row.k===5?.92:.31);
           }
-          m.instanceMatrix.needsUpdate=true;
+          plantBuffers.flush(m);
         }
       };
     }
@@ -10114,24 +10103,13 @@ landPos=position;coastNormal=normal;`,
     }
     let h = new re(new yn(3e4, 3e4), new Re({ color: 867163 }));
     ((h.rotation.x = -Math.PI / 2), (h.position.y = -8), i.add(h));
+    const streamTerrain=WorldStream.terrain(be,u,l);
     function f(d, p = 0, cutCave = false) {
       islandSurvey.outcrops?.update(d,cutCave);
       if(caveBed)caveBed.visible=!cutCave&&Math.hypot(d.x-944,d.z-2675)<560&&d.y<7000;
       if(caveLip)caveLip.visible=!cutCave&&Math.hypot(d.x-944,d.z-2675)<390&&d.y<7000;
-      if (((a.visible = d.y > 7000), (c.visible = !a.visible), !a.visible))
-        for (let { geo: g, top: m, shade: v, southern: M } of u) {
-          if (!m) continue;
-          let S = g.boundingBox.distanceToPoint(d);
-          v && (v.visible = S < Math.max(80,topFrame.radius+46));
-          const bb=g.boundingBox;
-          const gorge=bb.min.x<1173 && bb.max.x>1115 && bb.min.z<2100 && bb.max.z>1945;
-          const crown=bb.max.y>78&&bb.min.z<2110;
-          const port=bb.min.x<1530&&bb.max.x>1290&&bb.min.z<2330&&bb.max.z>2120;
-          let w = l[topFrame.ultra&&S<680||topFrame.active&&S<topFrame.radius+46||port&&S<165||gorge&&S<485||crown&&S<255?0:Math.min(crown&&S<510?1:2,fy(S,M?p:0))];
-          if(g.sandDetail&&S<(bb.min.z<1930?156:98))w=g.sandDetail;
-          if(g.caveOutside&&(cutCave||S<390))w=cutCave?g.caveInside:g.caveOutside;
-          g.index !== w && g.setIndex(w);
-        }
+      a.visible=d.y>7000;c.visible=!a.visible;
+      if(c.visible)streamTerrain(d,p,cutCave,topFrame);
     }
 
  f.forest=forest;return f;
@@ -10290,7 +10268,7 @@ landPos=position;coastNormal=normal;`,
     Jf = 2569015,
     Ws = (i, t) => Ge(...Fl(i, t));
   // The travelling kit is shared by the coast and inland avatars.
-  let rescue,timber,keep,makeGuard,makeBird,eyrie;
+  let rescue,timber,plantBuffers,keep,makeGuard,makeBird,eyrie;
   // Metre grid, north up. Bake once from the same elevation, paint and placements as the game.
   let islandSurvey
   function aerialChart(X,Y,W,H){
@@ -25935,6 +25913,7 @@ diffuseColor.a*=wetlandAlpha;`,
 
     let landing=null,clearGesture=()=>{};
     timber=globalThis.createTimber(be,c,Ge,g);
+    plantBuffers=WorldStream.instances(be,Brush,timber);
     const questFloor=(x,z)=>voyage?.deck(x,z)??Cove.walk(x,z)??(x>1300&&z>2100&&z<2400?Harbour.floor(x,z):null)??Ge(x,z);
     voyage=buildVoyage(c,CoveArt,Cove,Fl,he,questFloor,crossings);
     // Surveyed bends from the harbour, through the pass to the marsh.
