@@ -34,6 +34,25 @@ const Campaign=(()=>{
       return Number(id.slice(7))<=(data.next||2)
     }catch{return false}
   }
+  const winterPoint=id=>winterStages.find(([key])=>key===id)
+  function saveWinter(){
+    const [stage,name]=winterPoint(get(checkpoint))||winterPoint(location.hash.slice(1))||winterStages[0]
+    try{
+      localStorage.setItem('go2.save.manual',JSON.stringify({winter:stage,place:'Пролог · '+name,date:Date.now(),arsenal:Arsenal.state}))
+      return true
+    }catch{return false}
+  }
+  if(winter&&new URLSearchParams(location.search).has('manual')){
+    try{
+      const data=JSON.parse(get('go2.save.manual'))
+      if(winterPoint(data?.winter)&&String(data.date)===new URLSearchParams(location.search).get('manual')){
+        localStorage.setItem(checkpoint,data.winter)
+        localStorage.setItem(version,'winter')
+        if(data.arsenal)localStorage.setItem('go2.armory.1',JSON.stringify(data.arsenal))
+        history.replaceState(null,'',location.pathname+'#'+data.winter)
+      }
+    }catch{}
+  }
   const linked=!!location.hash
   let hash=location.hash.slice(1)
   if(!winter&&!unlocked(hash)){
@@ -228,7 +247,7 @@ const Campaign=(()=>{
         return source.textContent.split(' · ').slice(1).join(' · ')||'→'
       }
       option(tab,id,name,value,()=>{
-        if(leave){cancelAnimationFrame(frame);panel.close();panel.remove()}
+        if(leave){cancelAnimationFrame(frame);panel.close();panel.remove();KordaTitle.leaveSettings()}
         source.click()
       })
     }
@@ -264,7 +283,7 @@ const Campaign=(()=>{
     })
     option('controls','invert','Инверсия по вертикали',()=>values.invert?'Вкл':'Выкл',()=>change('invert',1-values.invert))
     const hints=KordaPro.desktop?
-      [['Движение','W A S D'],['Бег','Shift'],['Прыжок','Пробел'],['Орлиное зрение','F'],['Шприц','H'],['Рюкзак','I'],['Камера','C'],['Фоторежим','O']]:
+      [['Движение','W A S D'],['Бег','Shift'],['Прыжок','Пробел'],['Орлиное зрение','F'],['Шприц','H'],['Оружие','Tab · 1–6 · колесо мыши'],['Рюкзак','I'],['Камера','C'],['Фоторежим','O']]:
       [['Движение','Левый стик'],['Бег','Удерживай справа'],['Прыжок','Смахни вверх справа'],['Перекат','Смахни вниз справа'],['Рюкзак','Нажми на портрет']]
     add('controls','<dl>'+hints.map(([what,key])=>'<dt>'+what+'</dt><dd>'+key+'</dd>').join('')+'</dl>')
     if(mode==='game'){
@@ -273,40 +292,6 @@ const Campaign=(()=>{
       proxy('general','southPeace','Без врагов')
     }
     if(!winter)proxy('general',title?'titleFly':'southExit','Свободная камера',true)
-    const chapters=add('general',`<details><summary>Этап игры</summary><form><div class="journey"><select aria-label="Глава"></select>
-      <select aria-label="Этап"></select><button class="launch">Перейти →</button></div>
-      <small>Переход заменит текущий прогресс. Ручное сохранение останется.</small></form></details>`)
-    chapters.open=innerHeight>540
-    const form=chapters.querySelector('form')
-    const [region,stage]=form.querySelectorAll('select')
-    region.add(new Option('Зимний пролог','winter'))
-    region.add(new Option('Остров Корда','island'))
-    region.value=winter?'winter':'island'
-    region.onchange=()=>{
-      const list=region.value==='winter'?winterStages:islandStages
-      stage.replaceChildren(...list.map(([id,text])=>{
-        const option=new Option(text,id)
-        option.disabled=!unlocked(id)
-        if(option.disabled)option.text+=' · закрыто'
-        return option
-      }))
-      let current=winter?get(checkpoint):location.hash.slice(1)
-      if(region.value==='island'&&!winter){
-        try{
-          const state=JSON.parse(get('go2.delivery.2'))
-          if(state&&!state.done)current='beach'
-          if(state?.next<=6)current='mission'+state.next
-        }catch{}
-      }
-      if(valid(list,current))stage.value=current
-    }
-    region.onchange()
-    form.onsubmit=e=>{
-      e.preventDefault()
-      if(!unlocked(stage.value))return
-      if(!confirm('Перейти на этап «'+stage.selectedOptions[0].text+'» и заменить текущий прогресс?'))return
-      location.replace((region.value==='winter'?'./winter.html':'./')+'?chapterStart=1#'+stage.value)
-    }
     const creative=document.createElement('details')
     creative.innerHTML='<summary>Творческий режим · Выдать предмет</summary><div class="journey"><select aria-label="Предмет"></select><button>Выдать</button></div><small role="status"></small>'
     const list=creative.querySelector('select')
@@ -319,8 +304,8 @@ const Campaign=(()=>{
       creative.querySelector('small').textContent=Arsenal.give(id)?
         Arsenal.catalog[id][0]+' · в рюкзаке '+Arsenal.qty(id):'Уже есть'
     }
-    for(const entry of [creative,chapters])entry.ontoggle=()=>{
-      if(entry.open&&entry.closest('dialog[open]'))entry.scrollIntoView({block:'nearest'})
+    creative.ontoggle=()=>{
+      if(creative.open&&creative.closest('dialog[open]'))creative.scrollIntoView({block:'nearest'})
     }
     rows('general').append(creative)
     panel.showModal()
@@ -341,7 +326,7 @@ const Campaign=(()=>{
       buttons[(buttons.indexOf(nav)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
     }
   },true)
-  return {settings,ready,destination,brand,master,
+  return {winterPoint,saveWinter,settings,ready,destination,brand,master,
     get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
     get introLevel(){return values.intro/100},get motion(){return !!values.motion},
     get swipe(){return values.swipe/100},

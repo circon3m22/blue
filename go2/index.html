@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js?v=turn2"></script><link rel="stylesheet" href="./campaign.css?v=tuning8"><script src="./campaign.js?v=tuning8"></script><script src="./arsenal.js?v=satchel8"></script>
+<script src="./phone.js?v=turn2"></script><link rel="stylesheet" href="./campaign.css?v=tuning8"><script src="./campaign.js?v=pause9"></script><script src="./arsenal.js?v=satchel8"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -59,9 +59,9 @@ body.walking > :is(header,footer,#stick,#vertical,#tags,#aim,#hud,#hint){display
 body[data-beach-view="photo"] > :not(canvas:first-child):not(script):not(style){display:none!important}
 body[data-beach-view="photo"] > canvas:first-child{cursor:none;touch-action:none;filter:none!important}
 body[data-beach-view="photo"]::before,body[data-beach-view="photo"]::after{display:none!important}
-body.walking:has(#southBeachHud.combat #wheel.open)>canvas{filter:blur(6px)}
+body.walking:has(#southBeachHud.combat #wheel:is(.open,.preview))>canvas{filter:blur(6px)}
 body.walking:has(#southBeachHud.combat #wheel.open) :is(#southTouch,#guide,#ret){opacity:0}
-body.walking:has(#southBeachHud.combat #wheel.open) #southZoom{visibility:hidden}
+body.walking:has(#wheel:is(.open,.preview)) :is(#supply,#southZoom,#catchNote,#rescue,#eagle,#keepAct,#ret,#guide){visibility:hidden!important}
 body.walking>canvas{transition:filter .12s}
 #southSettingsHelp{font-size:17px}
 #southBeachHud :is(header,footer){
@@ -430,12 +430,12 @@ body.landing #southBeachHud{visibility:hidden}
 #folio.atlas .bar small,#folio.atlas .bar em{display:block;font:15px Tiny;margin:4px 0;letter-spacing:0}
 #folio.atlas .bar small{font-size:12px;letter-spacing:2px}
 #folio.atlas button{color:#fff3c7;background:#1a3b54;border:3px solid #14273b;box-shadow:0 3px #102035,inset 0 3px #46647e;min-width:40px;height:42px;padding:4px 7px;pointer-events:auto;font:22px Tiny}
-#folio.atlas #allMap{font-size:16px}
+
 #folio.atlas .controls{left:auto;right:14px;bottom:max(50px,env(safe-area-inset-bottom));transform:none}
 #folio.atlas #mapTip{color:#193953;background:#f1faffde;bottom:10px;left:12px;transform:none;text-shadow:1px 1px white}
 #folio.atlas button:disabled{opacity:.55}
 @media(max-height:500px){#folio.atlas .controls{bottom:12px}#folio.atlas #mapTip{font-size:12px}}
-</style><link rel="stylesheet" href="./interface.css?v=cover3"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
+</style><link rel="stylesheet" href="./interface.css?v=pause9"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
 <header><button id="home">Корда</button><select aria-label="Перелёт"><option>Перелететь…</option></select><button id="names">Метки</button><button id="low">К земле</button></header>
 <div id="hud" class="panel"></div>
 <div id="flightPrint" role="group" aria-label="Графика полёта (P)">
@@ -474,7 +474,7 @@ body.landing #southBeachHud{visibility:hidden}
 <h2 id="southMenuTitle">ПАУЗА</h2>
 <div id="pauseList">
 <button class="gold" id="southResume">Продолжить</button>
-<button id="saveSlot">Сохранить</button>
+
 <button id="pauseSettings">Настройки</button>
 <button id="southRestart">На пляж</button>
 <button id="pauseHome">Главное меню</button>
@@ -499,15 +499,26 @@ body.landing #southBeachHud{visibility:hidden}
 <noscript><p>Для запуска карты нужен JavaScript.</p></noscript>
 </aside>
 <style>
-#southBeachHud #wheel{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;visibility:hidden;opacity:0;transition:opacity .115s,visibility 0s .12s;background:#100e26a8;z-index:31;touch-action:none;user-select:none;-webkit-touch-callout:none}
-#southBeachHud #wheel.open{pointer-events:auto;visibility:visible;opacity:1;transition-delay:0s}
-#wheel .orbit{position:absolute;width:var(--diameter);height:var(--diameter);transform:translate(-50%,-50%) scale(.87);transition:transform .135s cubic-bezier(.15,.83,.3,1.3);filter:drop-shadow(0 6px #110d22a8);pointer-events:none;container-type:inline-size}
-#wheel.open .orbit{transform:translate(-50%,-50%) scale(1)}
+#southBeachHud #wheel{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;visibility:hidden;opacity:0;transition:opacity .115s,visibility 0s .12s;background:#07102255;z-index:31;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#southBeachHud #wheel.open{pointer-events:auto}
+#southBeachHud #wheel:is(.open,.preview){visibility:visible;opacity:1;transition-delay:0s}
+#wheel .orbit{position:absolute;width:var(--diameter);height:var(--diameter);transform:translate(-50%,-50%) scale(.87);transition:transform .135s cubic-bezier(.15,.83,.3,1.3);pointer-events:none;container-type:inline-size}
+#wheel:is(.open,.preview) .orbit{transform:translate(-50%,-50%) scale(1)}
 #wheel .orbit canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
-#wheel .slot{position:absolute;display:grid;place-items:center;width:21%;height:21%;transform:translate(-50%,-50%);transition:transform .08s}
+#wheel .slot{position:absolute;display:grid;place-items:center;width:17%;height:17%;transform:translate(-50%,-50%);transition:transform .08s}
 #wheel .slot svg{width:100%;height:100%;filter:drop-shadow(0 3px #120e247a)}
 #wheel .slot.hot{transform:translate(-50%,-50%) scale(1.16)}
-#wheel .slot.equipped:after{content:"";position:absolute;bottom:-6%;width:18%;height:9%;background:#71ffdc;box-shadow:0 0 0 2px #131127}
+body #southBeachHud #wheel .hub{background:none;box-shadow:none;border:0;clip-path:none}
+body #southBeachHud #wheel .slot.hot svg{filter:drop-shadow(0 2px #101324)}
+#southBeachHud #wheel.preview{background:#09102330}
+#southBeachHud #ammo:disabled{display:none!important}
+body #southBeachHud #southBattleHud #rescue{
+ position:fixed;top:var(--top);left:0;right:0;margin:0 auto;
+ width:max-content;max-width:min(44vw,460px);text-align:center;pointer-events:none
+}
+body #southBeachHud #rescue button{pointer-events:auto}
+body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
+
 #wheel .hub{position:absolute;inset:29%;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff4d2;font:clamp(14px,5.5cqw,21px)/1.16 Tiny,monospace;text-shadow:0 2px #0e0a1a}
 #wheel .hub span{white-space:nowrap;letter-spacing:-.04em}
 #southBeachHud #toss.armed{position:relative;background:#a33340;box-shadow:inset 0 0 0 3px #ffd36a}
@@ -553,30 +564,8 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=satchel8"></script><link rel="stylesheet" href="./locker.css?v=satchel8">
 <script src="./score.js?v=panels7"></script>
 <script src="./matter.js?v=1"></script>
-<main id="titleScene" aria-label="Главное меню" hidden>
- <canvas id="reel" aria-hidden="true"></canvas>
- <div id="opening" hidden aria-label="BLUE GAMES PRESENTS · вступительный ролик">
-  <button id="unlockReel" hidden>Нажмите, чтобы продолжить</button>
- </div>
- <button id="replay" aria-label="Повторить заставку" title="Повторить заставку"><svg viewBox="0 0 16 16"><path d="M5 1h7v1h2v2h1v2h1v5h-1v2h-2v1h-2v1H6v-1H4v-2H3v-2h2v1h1v1h2v1h3v-1h1v-1h1V9h1V6h-1V5h-1V4h-1V3H6v1H5v1h3v2H1V1h2v2h1V2h1Z"/></svg></button>
- <button id="menuSound" aria-label="Музыка"><svg viewBox="0 0 16 16"><path d="M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1Z"/><path class="loud" d="M10 5h1v1h1v4h-1v1h-1V9h1V7h-1zM12 3h1v1h1v2h1v4h-1v2h-1v1h-1v-2h1V5h-1z"/><path class="quiet" d="M10 6h1v1h2V6h1v2h-1v1h1v2h-1v-1h-2v1h-1V9h1V8h-1z"/></svg></button>
- <div class="titleLockup">
-  <h1 aria-label="KNOPIK GO 2"><svg id="brand" viewBox="0 0 262 52"></svg></h1>
-  <div id="titleActions">
-   <button id="gameStart" class="sun"><svg viewBox="0 0 16 16"><path d="M3 1h2v1h2v1h2v2h2v1h2v1h2v2h-2v1h-2v1H9v2H7v1H5v1H3Z"/></svg>ИГРАТЬ</button>
-   <button id="titleLoad"><svg viewBox="0 0 16 16"><path d="M0 3h7v2h8v2H3v2H2v4H0ZM4 8h12l-2 6H2Z"/></svg>ЗАГРУЗИТЬ</button>
-   <button id="titleOptions"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6 0h4v2h2V1h2v1h1v2h-1v2h2v4h-2v2h1v2h-1v1h-2v-1h-2v2H6v-2H4v1H2v-1H1v-2h1v-2H0V6h2V4H1V2h1V1h2v1h2ZM6 5v1H5v4h1v1h4v-1h1V6h-1V5z"/></svg>НАСТРОЙКИ</button>
-   <button id="titleExit"><svg viewBox="0 0 16 16"><path d="M1 1h9v3H8V3H3v10h5v-1h2v3H1Zm5 6h6V4h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-1V9H6Z"/></svg>ВЫЙТИ</button>
-  </div>
-  <div id="slots" hidden><button id="auto"></button><button id="manual"></button><button id="loadBack" class="sun">Назад</button></div>
-  <div id="preferences" hidden>
-   <button id="titleMusic"></button><button id="titleGraphics"></button>
-   <button id="titleFly">Свободная камера</button><button onclick="location.assign('./winter.html')">Зимний пролог</button><button id="titleBack" class="sun">Назад</button>
-  </div>
-  <div id="launching" role="status" hidden>Загружаем остров<span>…</span></div>
- </div>
-</main>
-<script src="./shore.js?v=panels7"></script><script src="./title.js?v=tuning8"></script>
+
+<script src="./shore.js?v=panels7"></script><script src="./title.js?v=pause9"></script>
 <script id="goatBootMonitor">
 (()=>{
  const byId=id=>document.getElementById(id)
@@ -4801,31 +4790,52 @@ function I2(register,equip,enabled,busy){
   }
   function paint(s){
     const ctx=s.canvas.getContext('2d')
-    ctx.clearRect(0,0,129,129)
-    for(let y=-64;y<=64;y++)for(let x=-64;x<=64;x++){
-      const r=Math.hypot(x,y)
-      if(r>64)continue
-      const a=Math.atan2(y,x),idx=sector(a,s.names.length),hot=s.hover===idx
-      const u=(a/tau+.25)*s.names.length+.5,edge=Math.abs(u-Math.round(u))*tau*r/s.names.length
-      const ink='#110e25'
-      let color
-      if(r<27)color=r>25?'#403456':'#211a33'
-      else if(r<29||r>62||edge<1.1)color=ink
-      else if(r>60||r<30||edge<2)color=hot?'#fff5b0':idx===s.equipped?'#65ddcc':y<0?'#ab88ab':'#6d567f'
-      else if(hot)color=r>57?'#d87838':r<34?'#ffeb91':y<0?'#ffd36a':'#ffb34e'
-      else color=r>57?'#362845':r<33?'#211b34':idx===s.equipped?'#26505b':y<0?'#443456':'#352843'
-      ctx.fillStyle=color;ctx.fillRect(x+64,y+64,1,1)
-    }
     const active=s.hover<0?s.equipped:s.hover
-    s.nodes.forEach((el,i)=>el.classList.toggle('hot',i===s.hover))
+    const step=tau/s.names.length
+    ctx.clearRect(0,0,256,256)
+    ctx.save()
+    ctx.translate(128,128)
+    ctx.fillStyle='#0c1527e6'
+    ctx.beginPath();ctx.arc(0,0,54,0,tau);ctx.fill()
+    s.nodes.forEach((el,i)=>{
+      const hot=i===active
+      el.classList.toggle('hot',hot)
+      ctx.save()
+      ctx.rotate(step*i-Math.PI/2)
+      const half=step/2-.022
+      ctx.beginPath()
+      ctx.arc(0,0,124,-half,half)
+      ctx.arc(0,0,58,half,-half,true)
+      ctx.closePath()
+      ctx.fillStyle=hot?'#2a454ff5':'#101b2cc9'
+      ctx.fill()
+      if(hot||i===s.equipped){
+        ctx.beginPath();ctx.arc(0,0,126,-half,half)
+        ctx.strokeStyle=hot?'#ffd35b':'#70dacc'
+        ctx.lineWidth=hot?4:2;ctx.stroke()
+      }
+      ctx.restore()
+    })
+    ctx.restore()
     s.title.textContent=s.names[active]
     s.title.style.fontSize=s.names[active].length>10?'.86em':'1em'
     s.note.textContent=s.bomb?(active===4&&Bombs.armed?'Подорвать':Arsenal.qty(Arsenal.throws[active])+' шт. · '+s.info[active]):
       !Arsenal.allowed(active)?'Не найдено':Ni[active].capacity?Arsenal.clips[active]+' / '+Arsenal.qty('ammo'):s.info[active]
     if(s.hover>=0)GearKit.sound('tick',active)
   }
-  function show(bomb,event){
+  let fade
+  function hidePreview(){
+    clearTimeout(fade)
+    wheel.classList.remove('preview')
+  }
+  function quickPick(i){
+    if(session||!enabled()||!Ni[i]||!Arsenal.allowed(i))return
+    pick(i)
+    show(false,null,true)
+  }
+  function show(bomb,event,preview=false){
     if(session||!enabled()||document.querySelector("#citadel section:not([hidden])"))return
+    hidePreview()
     const names=bomb?Journey.bombs:Ni.map(w=>w.name),equipped=bomb?Journey.bomb:current
     const size=Math.min(innerWidth-24,innerHeight-24,Math.max(300,Math.min(innerWidth,innerHeight)*.78),382)
     const clamp=(v,n)=>Math.max(size/2+12,Math.min(n-size/2-12,v))
@@ -4834,27 +4844,35 @@ function I2(register,equip,enabled,busy){
     const slots=names.map((name,i)=>{
       const a=tau*i/names.length
       const empty=bomb?!Arsenal.qty(Arsenal.throws[i])&&!(i===4&&Bombs.armed):!Arsenal.allowed(i)
-      return '<div class="slot '+(empty?'locked ':'')+(i===equipped?'equipped':'')+'" style="left:'+(50+34*Math.sin(a))+'%;top:'+(50-34*Math.cos(a))+'%">'+GearKit.icon(bomb?i+4:Arsenal.gunIcon(i))+'</div>'
+      return '<div class="slot '+(empty?'locked ':'')+(i===equipped?'equipped':'')+'" style="left:'+(50+35*Math.sin(a))+'%;top:'+(50-35*Math.cos(a))+'%">'+GearKit.icon(bomb?i+4:Arsenal.gunIcon(i))+'</div>'
     }).join('')
-    wheel.innerHTML='<div class="orbit"><canvas width="129" height="129"></canvas>'+slots+
+    wheel.innerHTML='<div class="orbit"><canvas width="256" height="256"></canvas>'+slots+
       '<div class="hub" aria-live="polite"><small>'+(bomb?'ГРАНАТЫ':'ОРУЖИЕ')+'</small><span></span><em></em></div></div>'
     wheel.firstChild.style.cssText='left:'+x+'px;top:'+y+'px;--diameter:'+size+'px'
     const info=bomb?['Взрыв','Огонь · 4,7 с','Дым · 7 с','Слепота · 10 с',Bombs.armed?'Подорвать':'Два нажатия']:Ni.map(w=>w.range?'Урон '+w.damage:w.capacity+' патр.')
-    session={bomb,names,info,equipped,x,y,size,hover:-1,id:event?.pointerId,start:event,
+    const disc={bomb,names,info,equipped,x,y,size,hover:-1,id:event?.pointerId,start:event,
       nodes:wheel.querySelectorAll('.slot'),title:wheel.querySelector('span'),note:wheel.querySelector('em'),canvas:wheel.querySelector('canvas')}
-    GearKit.sound('open');paint(session)
+    paint(disc)
+    if(preview){
+      wheel.classList.add('preview')
+      fade=setTimeout(hidePreview,610)
+      return
+    }
+    session=disc
+    GearKit.sound('open')
     wheel.classList.add('open')
     wheel.setAttribute('aria-hidden','false')
   }
   function move(e){
     const s=session
-    if(!s||s.id!==e.pointerId)return
+    if(!s||(s.id!==e.pointerId&&!(s.id==null&&e.pointerType==='mouse')))return
     const dx=e.clientX-s.x,dy=e.clientY-s.y,r=Math.hypot(dx,dy)/s.size
     const still=s.start&&Math.hypot(e.clientX-s.start.clientX,e.clientY-s.start.clientY)<13
     const next=still||r<.21||r>.59?-1:sector(Math.atan2(dy,dx),s.names.length)
     if(next!==s.hover){s.hover=next;paint(s)}
   }
   function cancel(confirmed=false){
+    hidePreview()
     if(session)GearKit.sound(confirmed===true?'pick':'cancel')
     clearTimeout(timer);press=null;session=null
     wheel.classList.remove('open')
@@ -4886,11 +4904,15 @@ function I2(register,equip,enabled,busy){
   for(const node of [wheel,by('weapon'),by('toss')])node.oncontextmenu=e=>e.preventDefault()
   addEventListener('keydown',e=>{
     if(!session){
+      if(e.code==='Tab'&&!e.repeat&&enabled()&&!press&&!busy()&&!document.querySelector('dialog[open]')){
+        e.preventDefault();e.stopImmediatePropagation();show(false);return
+      }
       if(e.code==='KeyB'&&!e.repeat&&enabled()&&!press&&!busy()){e.preventDefault();show(true)}
       return
     }
     e.preventDefault();e.stopImmediatePropagation()
-    if(e.code==='Escape')cancel()
+    if(e.repeat&&e.code==='Tab')return
+    if(e.code==='Escape'||e.code==='Tab')cancel()
     else if(session.id==null){
       const i=Number(e.key)-1
       if(session.names[i]){const bomb=session.bomb;cancel(true);(bomb?Journey.choose:pick)(i)}
@@ -4904,8 +4926,8 @@ function I2(register,equip,enabled,busy){
   addEventListener('resize',cancel)
   Arsenal.pick=pick;pick(Arsenal.weapon)
   return {get open(){return !!session},get bomb(){return !!session?.bomb},get pending(){return !!press},
-    cancel,move,commit,pick,menu:()=>show(false),start:e=>show(true,e),
-    scroll(delta){if(!session)for(let step=1;step<=Ni.length;step++){const i=(current+Math.sign(delta)*step+Ni.length)%Ni.length;if(Arsenal.allowed(i)){pick(i);break}}}
+    cancel,move,commit,pick,quickPick,menu:()=>show(false),start:e=>show(true,e),
+    scroll(delta){if(!session)for(let step=1;step<=Ni.length;step++){const i=(current+Math.sign(delta)*step+Ni.length)%Ni.length;if(Arsenal.allowed(i)){quickPick(i);break}}}
   }
 }
 var{sin:Dl,cos:JA,PI:KI}=Math,yT=2102820,jA=11032621,Mg=14387267;function tc(i){let t=i.children.filter(s=>s.isMesh);if(!t.length)return;let e=t.map(s=>{s.updateMatrix();let r=(s.geometry.index?s.geometry.toNonIndexed():s.geometry.clone()).applyMatrix4(s.matrix),o=new Float32Array(r.attributes.position.count*3);for(let a=0;a<o.length;a+=3)s.material.color.toArray(o,a);return r.setAttribute("color",new de(o,3)),r.deleteAttribute("uv"),r});i.remove(...t);let n=new re(zi(e),Fy);n.castShadow=n.receiveShadow=!0,i.add(n)}function U2({group:i,ball:t,box:e,tube:n,rod:s,blob:r}){function o(){let c=new ge,l=i(c,0,.41),u=[],h=[];n(l,Mg,0,.64,0,.391,.408,1.22,24),n(l,jA,0,.042,0,.409,.365,.084,24),n(l,14785104,0,1.27,0,.337,.394,.087,24);for(let f=0;f<6;f++)n(l,f%2?16369015:12022583,0,1.316+.002*f,0,.33-f*.054,.33-f*.054,.009,30);for(let f=0;f<35;f++){let A=f*2.4,d=.399,p=.1+.4*(f%7)/7,g=.08+f*13%21/21*.89;if(g>.41&&JA(A)>.58)continue;let m=e(l,f%2?12611891:15903064,Dl(A)*d,g+p*.4,JA(A)*d,.014+f%3*.008,p,.018);m.rotation.y=A}for(let f of[-1,1]){let A=i(c,.18*f,.46),d=i(l,.4*f,.49);u.push({arm:d,leg:A}),n(A,jA,0,-.213,0,.064,.071,.42),t(A,12151858,0,-.391,.057,.105,.076,.172),n(d,jA,0,-.174,0,.056,.06,.36),t(d,Mg,0,-.367,.03,.085,.097,.097);let p=i(l,f*.172,.842,.346);p.name="eyelid";if(h.push(p),p.rotation.y=f*.28,t(p,6960678,0,0,0,.126,.159,.061),t(p,16775647,0,0,.02,.111,.136,.065),t(p,yT,-f*.014,0,.068,.064,.096,.041),t(p,16777215,-.022,.042,.105,.019,.025,.01),t(l,6763296,f*.172,1.045,.35,.098,.027,.039).rotation.z=f*.18,t(l,15902038,f*.28,.657,.272,.098,.077,.055),f<0){let g=i(d,0,-.355,.02);c.userData.grip=g;g.rotation.x=1.28,g.rotation.z=.24,n(g,7615520,0,.045,0,.047,.035,.43),n(g,12941113,0,.52,0,.105,.044,.55),n(g,14323779,0,.86,0,.103,.105,.18),t(g,Mg,0,.95,0,.104,.065,.104),n(g,8864037,0,.79,0,.106,.106,.04),t(g,jA,0,-.162,0,.06,.049,.06),tc(g)}tc(p),tc(A),tc(d)}t(l,12808497,0,.672,.41,.098,.086,.093);for(let f=-6;f<6;f++){let A=d=>new Z(d*.035,.487+.077*(d/6)**2,.405-d*d*.00141);s(l,6040614,A(f),A(f+1),.016)}return tc(l),{root:c,grip:c.userData.grip,pose(f,A,d,p){l.position.y=.41+.038*A*Math.abs(Dl(f)),l.rotation.x=.04*A+.21*Math.max(0,d),u.forEach(({arm:g,leg:m},v)=>{m.rotation.x=(v?1:-1)*A*Dl(f)*.67,g.rotation.x=v?-m.rotation.x*.67:-.73+m.rotation.x*.32-d,g.rotation.z=v?.18:-.26,h[v].scale.y=p?.09:1})}}}function a(){let c=new ge,l=[];t(c,3613738,0,0,0,.42,.394,.52),t(c,6895913,0,-.087,.04,.371,.305,.435),t(c,1117979,0,.274,.193,.431,.303,.395);for(let u=0;u<31;u++){let h=u*2.4;r(c,u%2?855576:2169896,.357*JA(h),.34+.09*Dl(u*3),.19+.26*Dl(h),.086,.16+u%4*.03,.095).rotation.z=-JA(h)*.94}for(let u of[-1,1]){const eye=i(c,u*.146,.341,.534);eye.name="eyelid";t(eye,13732930,0,0,0,.105,.121,.068),t(eye,2504018,0,.005,.047,.067,.086,.049),t(eye,16777215,-.015,.036,.093,.019,.024,.01);tc(eye);let h=i(c,u*.325,.083,.05);l.push(h);for(let f=0;f<7;f++){let A=t(h,f%2?1513765:2761779,u*(.42-f*.042),0,-f*.104,.61-f*.039,.071,.135);A.rotation.y=u*(.19+f*.076)}tc(h),n(c,13732403,u*.155,-.411,.05,.024,.031,.2);for(let f=-1;f<2;f++)t(c,16760663,u*.155+f*.049,-.501,.106,.029,.035,.096)}for(let u=0;u<12;u++){let h=u/12;t(c,u<7?u%2?12276772:13854760:3415585,0,.133-.29*h*h,.5+h*.785,.24-.181*h,.168-.082*h,.176-.091*h)}return tc(c),{root:c,pose(u,h){l.forEach((f,A)=>f.rotation.z=(A?1:-1)*(h?-.34:.14+Dl(u)*.73))}}}return{sahur:o,skebob:a}}var Qn=Z,{sin:mr,cos:Bl,hypot:Df,min:Bf,max:is,PI:Ff}=Math,Os=i=>document.querySelector(i);function P2(i){let{scene:t,group:e,box:n,tube:s,ball:r,blob:o,arms:a,dog:c,height:l,obstacles:u,revive:h}=i,{sahur:f,skebob:A}=U2(i),d=QA(i),{fauna:p,furniture:g,insideBeach:m,projectEnemy:v,toWorld:M}=i,S=new Map(g.props.map(nt=>[nt.collider,nt])),w=c.position,T=[],C=[],D=[],V=nt=>l(nt.x,nt.z),x=0,E,b,B,q,y,I,F,R,U,L,k=[],O,z,W,et,{play:Q}=i.audio,j=!1,dt=!1,mt=WA(i),{muzzle:lt}=mt,st=Arsenal.weapon,K=Ni[st],P=Arsenal.clips,tt=1,Y=!1,it=0,rt=!1;function at(nt){if(!Arsenal.allowed(nt))return;nt!==st&&(st=nt,K=Ni[nt],W=P[nt],et=0,tt=1,B=0,Q("action3",w,.27),Lt(0),!W&&K.capacity&&qt())}let ot=nt=>i.sea.surface(nt.x,nt.z,it);function At(nt,St,Dt){for(let vt=0;vt<Dt;vt++){let It=vt*2.4,_t=.66+Math.random()*1.33,zt=o(t,vt%2?11141114:16777215,nt.x+.23*Bl(It),St,nt.z+.23*mr(It),.045,.086,.045);bt(zt,new Qn(_t*Bl(It),_t*(Dt>15?3.7:1.44),_t*mr(It)),.3+_t*.18,10)}}let Tt=new re(new ts(.92,1,44),new Re({color:16728105,side:De}));t.add(Tt),Tt.rotation.x=-Ff/2;let Ct=Os("#guide"),H=Ct.querySelector("path"),N=Ct.querySelector("ellipse");function pt(nt,St,Dt){let vt=_t=>{let zt=_t.clone().project(nt);if(!(zt.z<-1||zt.z>1))return[Math.round((1+zt.x)*innerWidth/2),Math.round((1-zt.y)*innerHeight/2)]};if(Ct.toggleAttribute("hidden",!St.length),!St.length)return;Ct.classList.toggle("lob",!!Dt),H.setAttribute("d",St.map(_t=>{let zt=vt(_t);return zt?"M"+(zt[0]-2)+" "+(zt[1]-2)+"h4v4h-4z":""}).join(""));let It=Dt&&vt(Dt);N.style.display=It?"":"none",It&&(N.setAttribute("cx",It[0]),N.setAttribute("cy",It[1]),N.setAttribute("rx",17),N.setAttribute("ry",11))}for(let[nt,St]of[[-1.8,-3.75],[2.12,-6.2],[-7,1],[6,5.9],[-1,-13]]){let Dt=f();T.push({...Dt,...v(nt,St),air:!1})}
@@ -4921,7 +4943,7 @@ var{sin:Dl,cos:JA,PI:KI}=Math,yT=2102820,jA=11032621,Mg=14387267;function tc(i){
   function canFight(actor){
     return !j&&actor.hp>0&&(actor.crab||(!rescue.waiting&&(!rescue.duel||!actor.id01)));
   }
-  function Vt(){Bombs.tick(t,0,true);d.reset(),g.reset(),p.reset(),dt=!1,O=z=null,P=Arsenal.clips,W=P[st],tt=1,et=0,Lt(0),x=0,E=3,b=B=q=F=0,L=-2,y=null,I=U=R=!1;for(let nt of T)nt.root.visible=!j,nt.root.scale.setScalar(1),nt.root.rotation.set(0,0,0),nt.hp=nt.crab?nt.purple?3:2:nt.air?2:3,nt.last=-10,nt.timer=nt.hit=nt.phase=0,nt.state="idle",nt.air||nt.p.set(nt.x,l(nt.x,nt.z),nt.z);for(let nt of[...C,...D,...k])nt.m.removeFromParent();C.length=D.length=k.length=0,mt.light.intensity=0,Tt.visible=!1,Os("#hurt").style.opacity=0,Os("#ret").hidden=!0,rescue.setup(sentries,f,i.homes,A),xt()}function xt(){document.querySelectorAll(".heart").forEach((St,Dt)=>St.classList.toggle("empty",Dt>=E));let nt=sentries.filter(St=>St.hp>0).length;Os("#left").textContent=j?"\u041F\u0440\u043E\u0433\u0443\u043B\u043A\u0430":nt?nt+" \u0432\u0440\u0430\u0433"+(nt===1?"":nt>1&&nt<=4?"\u0430":"\u043E\u0432"):"\u0411\u0443\u0445\u0442\u0430 \u0441\u043F\u0430\u0441\u0435\u043D\u0430!"}function bt(nt,St,Dt,vt=0){C.push({m:nt,v:St,life:Dt,gravity:vt})}function kt(nt,St,Dt,vt){for(let It=0;It<St;It++){let _t=n(t,Dt[It%Dt.length],...nt,.082,.086,.093);bt(_t,new Qn(Math.random()-.5,Math.random()*.95,Math.random()-.5).multiplyScalar(vt),.22+Math.random()*.45,13)}}function Et(nt,St,Dt,vt){if(!nt.hp||j&&!nt.rabbit)return;nt.hp=is(0,nt.hp-St),nt.hit=.16;rescue.struck(nt);if(!nt.hp&&!nt.rabbit){Arsenal.drop?.(nt)}let It=vt||Ut(nt);Dt&&d.blood(It,Dt,!nt.hp),nt.rabbit||kt(It,nt.hp>0?4:13,nt.air?[1775923,15108151]:[12346156,16764552],4),nt.hp||(nt.rabbit||(nt.root.visible=!1,xt()),Q("choppy",It,.5))}function Bt(nt,St,Dt,vt){nt.life&&(nt.life=is(0,nt.life-St),kt(vt,6,[nt.paint,16764817,9982002],3.1),nt.life?(g.impact?.(nt,vt,Dt,St),Q("tool",vt,.42,1.14)):(g.breakProp(nt),d.fragments(nt,Dt),Q("cracky",vt,.78,.74),Q("choppy",nt.base,.55,.81)))}function Ot(){b>0||Y||(Arsenal.absorb()||E--,x=.4,b=1.48,xt(),Q("cracky",w,.42,.78),Q("yelp",w,.85,1.17),Os("#hurt").style.opacity=1)}let Ut=nt=>nt.p.clone().add(new Qn(0,nt.air?.06:nt.rabbit?.25:nt.crab?.26:1,0));function Nt(nt,St,Dt=!1,vt=null,It=null){let _t=St.clone().sub(nt),zt=_t.length(),Yt=1,Zt=_t.x*_t.x+_t.z*_t.z;for(let Xt of u){let[oe,le,ie,ue]=Xt,xe=S.get(Xt);if(It&&xe===It||timber.removed(oe,le))continue;let pe=oe-nt.x,_e=le-nt.z,Qe=(pe*_t.x+_e*_t.z)/(Zt||1),$=(pe-Qe*_t.x)**2+(_e-Qe*_t.z)**2;if(xe?.pole&&_t.y){let Rt=(xe.base.y+2.25-nt.y)/_t.y;Rt>0&&Rt<Yt&&Df(pe-_t.x*Rt,_e-_t.z*Rt)<1.53&&(Yt=Rt,vt&&(vt.prop=xe))}if($>=ie*ie)continue;let wt=Math.sqrt((ie*ie-$)/(Zt||1)),Ft=is(0,Qe-wt);if(Qe+wt<Ft||Ft>=Yt)continue;let Pt=(xe?xe.base.y:l(oe,le))+ue;if(nt.y+_t.y*Ft>Pt){if(_t.y>=0)continue;Ft=(Pt-nt.y)/_t.y}Ft<=Qe+wt&&Ft<Yt&&(Yt=Ft,vt&&(vt.prop=xe))}for(let Xt=.2/zt;Xt<Yt;Xt+=.2/zt){let oe=nt.x+_t.x*Xt,le=nt.z+_t.z*Xt;if(!m(oe,le)||!Dt&&nt.y+Xt*_t.y<l(oe,le)){Yt=Xt,vt&&(vt.prop=null);break}}return Yt}function*Kt(){if(!j)yield* rescue.raiders;if(!j)for(let nt of T)nt.hp&&nt.root.visible&&(yield nt);for(let nt of p.rabbits)nt.hp&&(yield nt)}function jt(nt,St,Dt){let vt=1/0,It=null;for(let _t of Kt()){let zt=Ut(_t),Yt=zt.clone().project(St),Zt=zt.distanceTo(w);if(!nt.manual){let le=zt.clone().sub(w);if(le.y=0,Zt>10||le.normalize().dot(Dt)<.95)continue}if(Yt.z>1||Yt.z<-1||Math.abs(Yt.x)>1||Math.abs(Yt.y)>1||Zt>23)continue;let Xt=Df((Yt.x-nt.x)*St.aspect,Yt.y-nt.y);if(nt.manual&&Xt>(St.fixedView?.85/St.top:is(.17,1.35/Zt)))continue;let oe=nt.manual?Xt:Zt+Xt*2-(_t.state==="dive"?5:0)+(_t.rabbit?11:0);oe<vt&&Nt(w.clone().add(new Qn(0,.82,0)),zt)===1&&(St.fixedView||Nt(St.position,zt)===1)&&(It=_t,vt=oe)}return It}function qt(){!K.capacity||et>0||W===K.capacity||!Arsenal.qty('ammo')||(et=K.seconds)}function Lt(nt){if(et>0){let vt=1-et/K.seconds;et=is(0,et-nt);for(let[It,_t,zt]of[[.19,"action1",.37],[.59,"action2",.46],[.82,"action4",.42]])if(vt<It&&1-et/K.seconds>=It&&(Q(_t,w,zt,1.21),It===.19)){let Yt=n(t,2761521,...lt.getWorldPosition(new Qn).addScaledVector(lt.getWorldDirection(new Qn),st===3?-.55:-.36),.092,.236,.102);Yt.position.y-=.21,bt(Yt,new Qn(-.44,0,.25),.46,9)}et||(W=Arsenal.reload(st,K.capacity))}let St=Os("#ammo"),Dt=K.capacity?et?"\u0421\u043C\u0435\u043D\u0430 \xB7 "+et.toFixed(1):W+" / "+Arsenal.qty('ammo'):K.name;St.disabled=!K.capacity,St.textContent!==Dt&&(St.textContent=Dt),St.classList.toggle("loading",et>0)}function G(nt){
+  function Vt(){Bombs.tick(t,0,true);d.reset(),g.reset(),p.reset(),dt=!1,O=z=null,P=Arsenal.clips,W=P[st],tt=1,et=0,Lt(0),x=0,E=3,b=B=q=F=0,L=-2,y=null,I=U=R=!1;for(let nt of T)nt.root.visible=!j,nt.root.scale.setScalar(1),nt.root.rotation.set(0,0,0),nt.hp=nt.crab?nt.purple?3:2:nt.air?2:3,nt.last=-10,nt.timer=nt.hit=nt.phase=0,nt.state="idle",nt.air||nt.p.set(nt.x,l(nt.x,nt.z),nt.z);for(let nt of[...C,...D,...k])nt.m.removeFromParent();C.length=D.length=k.length=0,mt.light.intensity=0,Tt.visible=!1,Os("#hurt").style.opacity=0,Os("#ret").hidden=!0,rescue.setup(sentries,f,i.homes,A),xt()}function xt(){document.querySelectorAll(".heart").forEach((St,Dt)=>St.classList.toggle("empty",Dt>=E));let nt=sentries.filter(St=>St.hp>0).length;Os("#left").textContent=j?"\u041F\u0440\u043E\u0433\u0443\u043B\u043A\u0430":nt?nt+" \u0432\u0440\u0430\u0433"+(nt===1?"":nt>1&&nt<=4?"\u0430":"\u043E\u0432"):"\u0411\u0443\u0445\u0442\u0430 \u0441\u043F\u0430\u0441\u0435\u043D\u0430!"}function bt(nt,St,Dt,vt=0){C.push({m:nt,v:St,life:Dt,gravity:vt})}function kt(nt,St,Dt,vt){for(let It=0;It<St;It++){let _t=n(t,Dt[It%Dt.length],...nt,.082,.086,.093);bt(_t,new Qn(Math.random()-.5,Math.random()*.95,Math.random()-.5).multiplyScalar(vt),.22+Math.random()*.45,13)}}function Et(nt,St,Dt,vt){if(!nt.hp||j&&!nt.rabbit)return;nt.hp=is(0,nt.hp-St),nt.hit=.16;rescue.struck(nt);if(!nt.hp&&!nt.rabbit){Arsenal.drop?.(nt)}let It=vt||Ut(nt);Dt&&d.blood(It,Dt,!nt.hp),nt.rabbit||kt(It,nt.hp>0?4:13,nt.air?[1775923,15108151]:[12346156,16764552],4),nt.hp||(nt.rabbit||(nt.root.visible=!1,xt()),Q("choppy",It,.5))}function Bt(nt,St,Dt,vt){nt.life&&(nt.life=is(0,nt.life-St),kt(vt,6,[nt.paint,16764817,9982002],3.1),nt.life?(g.impact?.(nt,vt,Dt,St),Q("tool",vt,.42,1.14)):(g.breakProp(nt),d.fragments(nt,Dt),Q("cracky",vt,.78,.74),Q("choppy",nt.base,.55,.81)))}function Ot(){b>0||Y||(Arsenal.absorb()||E--,x=.4,b=1.48,xt(),Q("cracky",w,.42,.78),Q("yelp",w,.85,1.17),Os("#hurt").style.opacity=1)}let Ut=nt=>nt.p.clone().add(new Qn(0,nt.air?.06:nt.rabbit?.25:nt.crab?.26:1,0));function Nt(nt,St,Dt=!1,vt=null,It=null){let _t=St.clone().sub(nt),zt=_t.length(),Yt=1,Zt=_t.x*_t.x+_t.z*_t.z;for(let Xt of u){let[oe,le,ie,ue]=Xt,xe=S.get(Xt);if(It&&xe===It||timber.removed(oe,le))continue;let pe=oe-nt.x,_e=le-nt.z,Qe=(pe*_t.x+_e*_t.z)/(Zt||1),$=(pe-Qe*_t.x)**2+(_e-Qe*_t.z)**2;if(xe?.pole&&_t.y){let Rt=(xe.base.y+2.25-nt.y)/_t.y;Rt>0&&Rt<Yt&&Df(pe-_t.x*Rt,_e-_t.z*Rt)<1.53&&(Yt=Rt,vt&&(vt.prop=xe))}if($>=ie*ie)continue;let wt=Math.sqrt((ie*ie-$)/(Zt||1)),Ft=is(0,Qe-wt);if(Qe+wt<Ft||Ft>=Yt)continue;let Pt=(xe?xe.base.y:l(oe,le))+ue;if(nt.y+_t.y*Ft>Pt){if(_t.y>=0)continue;Ft=(Pt-nt.y)/_t.y}Ft<=Qe+wt&&Ft<Yt&&(Yt=Ft,vt&&(vt.prop=xe))}for(let Xt=.2/zt;Xt<Yt;Xt+=.2/zt){let oe=nt.x+_t.x*Xt,le=nt.z+_t.z*Xt;if(!m(oe,le)||!Dt&&nt.y+Xt*_t.y<l(oe,le)){Yt=Xt,vt&&(vt.prop=null);break}}return Yt}function*Kt(){if(!j)yield* rescue.raiders;if(!j)for(let nt of T)nt.hp&&nt.root.visible&&(yield nt);for(let nt of p.rabbits)nt.hp&&(yield nt)}function jt(nt,St,Dt){let vt=1/0,It=null;for(let _t of Kt()){let zt=Ut(_t),Yt=zt.clone().project(St),Zt=zt.distanceTo(w);if(!nt.manual){let le=zt.clone().sub(w);if(le.y=0,Zt>10||le.normalize().dot(Dt)<.95)continue}if(Yt.z>1||Yt.z<-1||Math.abs(Yt.x)>1||Math.abs(Yt.y)>1||Zt>23)continue;let Xt=Df((Yt.x-nt.x)*St.aspect,Yt.y-nt.y);if(nt.manual&&Xt>(St.fixedView?.85/St.top:is(.17,1.35/Zt)))continue;let oe=nt.manual?Xt:Zt+Xt*2-(_t.state==="dive"?5:0)+(_t.rabbit?11:0);oe<vt&&Nt(w.clone().add(new Qn(0,.82,0)),zt)===1&&(St.fixedView||Nt(St.position,zt)===1)&&(It=_t,vt=oe)}return It}function qt(){!K.capacity||et>0||W===K.capacity||!Arsenal.qty('ammo')||(et=K.seconds)}function Lt(nt){if(et>0){let vt=1-et/K.seconds;et=is(0,et-nt);for(let[It,_t,zt]of[[.19,"action1",.37],[.59,"action2",.46],[.82,"action4",.42]])if(vt<It&&1-et/K.seconds>=It&&(Q(_t,w,zt,1.21),It===.19)){let Yt=n(t,2761521,...lt.getWorldPosition(new Qn).addScaledVector(lt.getWorldDirection(new Qn),st===3?-.55:-.36),.092,.236,.102);Yt.position.y-=.21,bt(Yt,new Qn(-.44,0,.25),.46,9)}et||(W=Arsenal.reload(st,K.capacity))}let St=Os("#ammo"),Dt=K.capacity?et?"\u0421\u043C\u0435\u043D\u0430 \xB7 "+et.toFixed(1):W+" / "+Arsenal.qty('ammo'):"";St.disabled=!K.capacity,St.textContent!==Dt&&(St.textContent=Dt),St.classList.toggle("loading",et>0)}function G(nt){
  const St=lt.getWorldPosition(new Qn),Dt=nt.clone().sub(St).normalize()
  if(!Arsenal.shoot(st,St,Dt,t,n,mt.core,k)){qt();return}
  const It=n(t,16761163,...St.clone().addScaledVector(Dt,-.26),.035,.035,.086)
@@ -10531,7 +10553,7 @@ landPos=position;coastNormal=normal;`,
     }
     function open(id,content){
       if(mode||$("southBeachHud").hidden||!$("southMenu").hidden)return false;
-      returnFocus=document.activeElement;$("southPause").click();mode=id;
+      returnFocus=document.activeElement;$("southPause").pauseForOverlay();mode=id;
       panel.className=id;panel.innerHTML=content;panel.showModal();$("shutBook").onclick=close;return true;
     }
     panel.oncancel=e=>{e.preventDefault();close()};
@@ -10582,8 +10604,7 @@ landPos=position;coastNormal=normal;`,
       if(!saveTimer)saveTimer=setTimeout(save,650);
     }
     function atlas(){
-      let clear=false;
-      if(!where||!open("atlas",bar('<div><small>О С Т Р О В</small>Корда<em>Вид с воздуха</em></div>')+'<canvas></canvas><div id="mapTip"></div><div class="controls"><button id="allMap" aria-pressed="false">Показать всю карту</button></div>'))return;
+      if(!where||!open("atlas",bar('<div><small>О С Т Р О В</small>Корда<em>Вид с воздуха</em></div>')+'<canvas></canvas><div id="mapTip"></div>'))return;
       const canvas=panel.querySelector("canvas"),ctx=canvas.getContext("2d"),W=360,H=416,X=613,Y=1618;
       const rx=x=>(x-X)/3,ry=z=>(z-Y)/3;
       chart??=aerialChart(X,Y,W,H);
@@ -10614,7 +10635,6 @@ landPos=position;coastNormal=normal;`,
       const coastBridge=SouthCoast.bridge;points.push(["Мост у пляжа",coastBridge.x,coastBridge.z,"bridge",false,null,true]);
       for(const [x,z] of Ridge.camps)points.push(["Горный привал",x,z,"camp",false,null,true]);
       const openAt=(x,z)=>{
-        if(clear)return true;
         const u=x/step-.5,v=z/step-.5;
         for(let i=Math.floor(u);i<=Math.ceil(u);i++)for(let j=Math.floor(v);j<=Math.ceil(v);j++)
           if((u-i)**2+(v-j)**2<.77&&seen.has(i+256*j))return true;
@@ -10623,15 +10643,7 @@ landPos=position;coastNormal=normal;`,
       const clouds=cloudField(seen,new Set(fresh),where.x/step,where.z/step)
       fresh.clear()
       const labels=points.map(([label,x,z],i)=>[label,rx(x),ry(z),i]);
-      let zoom=Math.max(3,Math.min(5,1650/innerWidth+2)),cx=rx(where.x),cy=ry(where.z),scale,returnView;
-      const all=$("allMap");
-      all.onclick=()=>{
-        clear=!clear;
-        if(clear){returnView={cx,cy,zoom};({cx,cy,zoom}=IslandAtlas.overview(W,H))}
-        else if(returnView){({cx,cy,zoom}=returnView);returnView=null}
-        all.textContent=clear?"Вернуть облака":"Показать всю карту";
-        all.setAttribute("aria-pressed",String(clear));redraw()
-      };
+      let zoom=Math.max(3,Math.min(5,1650/innerWidth+2)),cx=rx(where.x),cy=ry(where.z),scale;
       redraw=()=>{
         if(mode!=="atlas")return;
         const w=innerWidth,h=innerHeight;
@@ -10660,7 +10672,7 @@ landPos=position;coastNormal=normal;`,
             ctx.fillStyle="#ffda62";ctx.fillRect(x-2,y-2,5,5)
           }
         }
-        if(!clear)clouds.draw(ctx,(X+3*(cx-w/(2*scale)))/step,(Y+3*(cy-h/(2*scale)))/step,scale*step/3);
+        clouds.draw(ctx,(X+3*(cx-w/(2*scale)))/step,(Y+3*(cy-h/(2*scale)))/step,scale*step/3);
         if(destination&&!rescue?.inMission&&!keep?.active){
           const x=sx(rx(destination[0])),y=sy(ry(destination[1]));
           boxes.push([x+7,y-12,13,16]);
@@ -10738,7 +10750,7 @@ landPos=position;coastNormal=normal;`,
         ctx.fillStyle="#173852";ctx.font="15px Tiny";ctx.strokeStyle="#fff6da";ctx.lineWidth=3;ctx.strokeText("С",0,-29);ctx.fillText("С",0,-29);ctx.restore();
         ctx.strokeStyle="#f6db95";ctx.lineWidth=2;ctx.strokeRect(5,5,w-10,h-10);
         clearTimeout(cloudTimer)
-        if(!clear&&!clouds.reduced)cloudTimer=setTimeout(()=>{if(!document.hidden)redraw?.()},75)
+        if(!clouds.reduced)cloudTimer=setTimeout(()=>{if(!document.hidden)redraw?.()},75)
       };
       const fingers=new Map(),help=$("mapTip");
       let tap=null;
@@ -17871,7 +17883,7 @@ landPos=position;coastNormal=normal;`,
     function et(lt) {
       return e()
         ? /^Digit[1-6]$/.test(lt.code)
-          ? (lt.repeat || z(Number(lt.code.at(-1)) - 1), !0)
+          ? (lt.repeat || y.quickPick(Number(lt.code.at(-1)) - 1), !0)
           : ["KeyJ", "KeyG", "KeyR", "KeyQ"].includes(lt.code)
             ? (lt.repeat ||
                 (lt.code === "KeyJ" && V("keyboard"),
@@ -18091,7 +18103,7 @@ landPos=position;coastNormal=normal;`,
       if(x)(on?e("music"):e("southResume")).focus({preventScroll:true})
     }
     function at(H, N = !0) {
-      if(H){preferences(false);e("saveSlot").textContent="Сохранить"}
+      if(H)preferences(false)
       !V ||
         x === H ||
         ((x = H),
@@ -18102,6 +18114,11 @@ landPos=position;coastNormal=normal;`,
         (o.hidden = !H),
         i.pause(H),
         N && (H ? e("southResume") : document.querySelector("canvas")).focus({ preventScroll: !0 }));
+    }
+    function pauseMenu(){
+      if(!V||x)return
+      at(true,false)
+      KordaTitle.show(i.snapshot)
     }
     function ot(H) {
       V !== H && (H || (at(!1, !1), rt({ photo: !1 }), At(!1)), st(), (V = H), (t.hidden = !H), Y());
@@ -18142,7 +18159,8 @@ landPos=position;coastNormal=normal;`,
           i.peace(q);
         }
       }),
-      (e("southPause").onclick = () => at(!0)),
+      (e("southPause").pauseForOverlay=()=>at(true,false)),
+      (e("southPause").onclick=pauseMenu),
       (e("southResume").onclick = () => at(!1)),
       (e("southRestart").onclick = () => {
         (i.restart(), at(!1));
@@ -18151,8 +18169,8 @@ landPos=position;coastNormal=normal;`,
       (e("pauseSettings").onclick=()=>Campaign.settings("game",()=>preferences(false))),
       (e("pauseBack").onclick=()=>preferences(false)),
 
-      (e("pauseHome").onclick=()=>KordaTitle.show(true)),
-      (e("saveSlot").onclick=()=>{e("saveSlot").textContent=i.snapshot()?"Игра сохранена":"Сохранение недоступно"}),
+      (e("pauseHome").onclick=()=>KordaTitle.show(i.snapshot)),
+
       (p.onclick = () => {
         V && !E && i.view?.();
       }),
@@ -18182,8 +18200,8 @@ landPos=position;coastNormal=normal;`,
         update: Tt,
         setViewState: rt,
         setZoomState: it,
-        togglePause: () => at(!x),
-        pause: () => at(!0),
+        togglePause: () => x?at(false):pauseMenu(),
+        pause: pauseMenu,
         resetInput: st,
         setMuted: et,
         get paused() {
@@ -22881,7 +22899,7 @@ void main(){
         k || (L = Arsenal.reload(j,dt.capacity));
       }
       let J = sr("#ammo"),
-        ct = dt.capacity ? (k ? "\u0421\u043C\u0435\u043D\u0430 \xB7 " + k.toFixed(1) : L + " / "+Arsenal.qty('ammo')) : dt.name;
+        ct = dt.capacity ? (k ? "\u0421\u043C\u0435\u043D\u0430 \xB7 " + k.toFixed(1) : L + " / "+Arsenal.qty('ammo')) : '';
       ((J.disabled = !dt.capacity), J.textContent !== ct && (J.textContent = ct), J.classList.toggle("loading", k > 0));
     }
     function Kt(_) {
@@ -26740,7 +26758,7 @@ diffuseColor.a*=wetlandAlpha;`,
     // Keep the live camera while the coast and inland simulations exchange the walker.
     let savedAt=-1
     function snapshot(slot){
-      if(!W||landing||w.photo||!Vi||Vi.needsFrame||KordaTitle.active)return false
+      if(!W||landing||w.photo||!Vi||Vi.needsFrame||(slot!=="manual"&&KordaTitle.active))return false
       const {p,yaw,kit,capeLayer}=k().depart()
       if(!p.toArray().every(Number.isFinite)||kit?.hp<=0)return false
       const place=z?"Ракушки":T?Wilds.title(p.x,p.z,k().p)||Ridge.title(p.x,p.z)||T.label:"Южный пляж"

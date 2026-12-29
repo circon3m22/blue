@@ -130,8 +130,9 @@ with sync_playwright() as pw:
     assert before == page.evaluate(camera)
     for action in ('touch', 'mouse'):
         page.locator('#southPause').click()
-        page.locator('#pauseSettings').click()
-        page.locator('#southCam').click()
+        page.locator('#titleOptions').click()
+        page.locator('[data-tab=video]').click()
+        page.locator('[data-setting=southCam]').click()
         page.wait_for_function('portQA.w.photo')
         assert page.evaluate("""()=>[...document.body.children].filter(e=>
           e.offsetWidth&&e.offsetHeight&&getComputedStyle(e).visibility!=='hidden'

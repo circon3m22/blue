@@ -162,3 +162,14 @@ body:not([data-beach-graphics="3"]) #filmHelp{display:none}
  }
  #titleScene.showReel:has(#unlockReel:not([hidden])) #reel{inset:0;transform:none}
 }
+
+body.winter:not(.at-title) #hud{
+ left:0;right:0;top:var(--top);margin:0 auto;width:max-content;
+ max-width:min(44vw,460px)!important;text-align:center;text-wrap:balance
+}
+body.at-title #eagle,body.at-title #touch,body.at-title #fieldRadio{display:none!important}
+body.at-title #titleScene .titleLockup button{white-space:nowrap}
+#titleScene:has(#saveSlot:not([hidden])) .titleLockup{top:50%}
+@media (max-height:360px){
+ #titleScene:has(#saveSlot:not([hidden])){--row:9dvh;font-size:min(5dvh,4vw)}
+}

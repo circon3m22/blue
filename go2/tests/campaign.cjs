@@ -9,7 +9,7 @@ function boot(data,hash='',search='',pathname='/blue/go2/'){
   const localStorage={getItem:k=>data[k]??null,setItem:(k,v)=>data[k]=v,removeItem:k=>delete data[k]}
   const history={replaceState:(state,title,url)=>location.url=url}
   const document={documentElement:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}}}
-  const api=runInNewContext(script+';Campaign',{location,localStorage,history,URLSearchParams,document,window:{addEventListener(){}}})
+  const api=runInNewContext(script+';Campaign',{Arsenal:{state:{bag:{tea:1}}},location,localStorage,history,URLSearchParams,document,window:{addEventListener(){}}})
   return {api,classes,location}
 }
 test('first opening clears only GO 2 progress once, then follows the winter checkpoint',()=>{
@@ -66,4 +66,16 @@ test('locked links and chapter restarts leave existing saves intact',()=>{
       assert.deepEqual(data,original)
     }
   }
+})
+
+test('manual winter checkpoint restores the saved stage and bag independently of automatic progress',()=>{
+  const data={'go2.campaign.1':'winter','go2.winter.1':'chapter:river'}
+  const path='/blue/go2/winter.html'
+  assert.equal(boot(data,'','',path).api.saveWinter(),true)
+  const manual=JSON.parse(data['go2.save.manual'])
+  data['go2.winter.1']='voyage'
+  boot(data,'#chapter:river','?manual='+manual.date,path)
+  assert.equal(data['go2.winter.1'],'chapter:river')
+  assert.equal(JSON.parse(data['go2.armory.1']).bag.tea,1)
+  assert.doesNotMatch(script,/Этап игры|Перейти на этап/)
 })

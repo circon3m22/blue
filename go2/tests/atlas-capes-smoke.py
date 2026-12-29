@@ -25,24 +25,16 @@ def atlas(page,mode):
      rect.left===0&&rect.top===0&&rect.width===innerWidth&&rect.height===innerHeight
  }"""),'menu card obscures the top of the atlas or offsets its touch targets'
  canvas=page.locator('#folio.atlas canvas');fog=canvas.evaluate('(c)=>c.toDataURL()');write_data(OUT/(mode+'-atlas-fog.png'),fog)
- page.locator('#allMap').click();assert page.locator('#allMap').get_attribute('aria-pressed')=='true'
- clear=canvas.evaluate('(c)=>c.toDataURL()');assert clear!=fog;write_data(OUT/(mode+'-atlas-clear.png'),clear)
-  
+ assert page.locator('#allMap').count()==0
+ assert not page.locator('#titleScene').is_visible()
  page.locator("#folio").screenshot(path=str(OUT/(mode+"-map.png")))
- # Full overview icon chooses the actual walkable southern gate, not roof.
- spec=page.evaluate('capeQA.atlasSpecs()');w,h=canvas.evaluate('(c)=>[c.width,c.height]');scale=min(w/360,max(140,h-(20 if h<501 and w>540 else 108))/416)
- x,z=spec['castle'];px=round(w/2+((x-613)/3-180)*scale);py=round(h/2+((z-1618)/3-208)*scale)
- if mode=='mobile':canvas.tap(position={'x':px,'y':py})
- else:canvas.click(position={'x':px,'y':py})
- flag=m.state(page)['loot'].get('flag');gx,gz=spec['gate'];assert flag and math.hypot(flag[0]-x-gx,flag[1]-z-gz)<.05,('atlas castle gate pin',flag,[x+gx,z+gz])
- print('CASTLE_PIN',mode,flag,flush=True)
- # Actual atlas fog toggle is view-only; closing reopens original cloud mode.
- page.locator('#allMap').click();assert page.locator('#allMap').get_attribute('aria-pressed')=='false'
+ canvas.evaluate("""c=>c.dispatchEvent(new WheelEvent('wheel',{clientX:c.width/2,clientY:c.height/2,deltaY:400}))""")
+ zoomed=canvas.evaluate('(c)=>c.toDataURL()');assert zoomed!=fog
  if mode=='desktop':page.locator('#shutBook').click()
  else:page.locator('#shutBook').tap()
  assert not page.locator('#folio').is_visible()
- assert set(m.state(page)['loot'].get('tiles',[]))==tiles,'full map toggle changed explored cells'
- return {'fogChanged':clear!=fog,'canvas':canvas.count()}
+ assert set(m.state(page)['loot'].get('tiles',[]))==tiles,'zoom changed explored cells'
+ return {'zoomChanged':zoomed!=fog,'canvas':canvas.count()}
 
 def main():
  server=ThreadingHTTPServer(('127.0.0.1',0),partial(m.QuietHandler,directory=ROOT));server.daemon_threads=True;threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -67,7 +59,7 @@ def main():
    specs=p.evaluate('capeQA.atlasSpecs()');a=np.asarray(Image.open(baked).convert('RGB'));assert a.shape==(1248,1080,3)
    x,z=specs['castle'];i,j=round(x-613),round(z-1618);crop=a[j-35:j+35,i-36:i+36];colors=np.array([[82,85,113],[133,132,157],[48,53,79],[199,195,202]],dtype=np.uint8);solid=sum(np.all(crop==c,axis=2).sum() for c in colors);assert solid>500,('castle outline missing from baked atlas',solid)
    print('ATLAS_CASTLE_FOOTPRINT',mode,solid,specs,flush=True)
-   r=atlas(p,mode);r['start']=m.state(p);print('ATLAS',mode,r['fogChanged'],flush=True)
+   r=atlas(p,mode);r['start']=m.state(p);print('ATLAS',mode,r['zoomChanged'],flush=True)
    # Actual native entry checkpoints. Keep the desktop check keyboard-only;
    # mobile checks actual joystick along the start of each new cape.
    cdp=tab.context.new_cdp_session(tab) if mobile else None

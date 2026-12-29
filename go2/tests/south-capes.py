@@ -165,8 +165,8 @@ def main():
   chart=page.evaluate('capeQA.fullChart()');(OUT/'atlas-baked.png').write_bytes(base64.b64decode(chart.split(',')[1]))
   page.locator('#journal').tap();page.wait_for_function("document.getElementById('folio').open&&document.getElementById('folio').classList.contains('atlas')")
   canvas=page.locator('#folio.atlas canvas');fog=canvas.evaluate('(c)=>c.toDataURL()');(OUT/'atlas-mobile-fog.png').write_bytes(base64.b64decode(fog.split(',')[1]))
-  page.locator('#allMap').tap();assert page.locator('#allMap').get_attribute('aria-pressed')=='true'
-  clear=canvas.evaluate('(c)=>c.toDataURL()');assert clear!=fog;(OUT/'atlas-mobile-clear.png').write_bytes(base64.b64decode(clear.split(',')[1]));page.locator('#allMap').tap();assert page.locator('#allMap').get_attribute('aria-pressed')=='false'
+  assert page.locator('#allMap').count()==0
+  assert not page.locator('#titleScene').is_visible()
   page.locator('#shutBook').tap();assert not page.locator('#folio').is_visible()
   page.locator('#portrait').tap();page.wait_for_function("document.getElementById('folio').open")
   summary=page.locator('#folio summary').all_text_contents();print('JOURNAL',summary,flush=True)

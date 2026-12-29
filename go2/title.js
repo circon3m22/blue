@@ -1,5 +1,30 @@
 // The title screen can show, play its theme and open settings without building the island.
 const KordaTitle=(()=>{
+  const winter=location.pathname.endsWith('/winter.html')
+  document.body.insertAdjacentHTML('beforeend',`<main id="titleScene" aria-label="Главное меню" hidden>
+ <canvas id="reel" aria-hidden="true"></canvas>
+ <div id="opening" hidden aria-label="BLUE GAMES PRESENTS · вступительный ролик">
+  <button id="unlockReel" hidden>Нажмите, чтобы продолжить</button>
+ </div>
+ <button id="replay" aria-label="Повторить заставку" title="Повторить заставку"><svg viewBox="0 0 16 16"><path d="M5 1h7v1h2v2h1v2h1v5h-1v2h-2v1h-2v1H6v-1H4v-2H3v-2h2v1h1v1h2v1h3v-1h1v-1h1V9h1V6h-1V5h-1V4h-1V3H6v1H5v1h3v2H1V1h2v2h1V2h1Z"/></svg></button>
+ <button id="menuSound" aria-label="Музыка"><svg viewBox="0 0 16 16"><path d="M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1Z"/><path class="loud" d="M10 5h1v1h1v4h-1v1h-1V9h1V7h-1zM12 3h1v1h1v2h1v4h-1v2h-1v1h-1v-2h1V5h-1z"/><path class="quiet" d="M10 6h1v1h2V6h1v2h-1v1h1v2h-1v-1h-2v1h-1V9h1V8h-1z"/></svg></button>
+ <div class="titleLockup">
+  <h1 aria-label="KNOPIK GO 2"><svg id="brand" viewBox="0 0 262 52"></svg></h1>
+  <div id="titleActions">
+   <button id="gameStart" class="sun"><svg viewBox="0 0 16 16"><path d="M3 1h2v1h2v1h2v2h2v1h2v1h2v2h-2v1h-2v1H9v2H7v1H5v1H3Z"/></svg>ИГРАТЬ</button>
+   <button id="saveSlot" aria-live="polite" hidden><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1 1h12l2 2v12H1ZM4 1v5h7V1H9v3H7V1ZM4 9v5h8V9Z"/></svg>СОХРАНИТЬ</button>
+   <button id="titleLoad"><svg viewBox="0 0 16 16"><path d="M0 3h7v2h8v2H3v2H2v4H0ZM4 8h12l-2 6H2Z"/></svg>ЗАГРУЗИТЬ</button>
+   <button id="titleOptions"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6 0h4v2h2V1h2v1h1v2h-1v2h2v4h-2v2h1v2h-1v1h-2v-1h-2v2H6v-2H4v1H2v-1H1v-2h1v-2H0V6h2V4H1V2h1V1h2v1h2ZM6 5v1H5v4h1v1h4v-1h1V6h-1V5z"/></svg>НАСТРОЙКИ</button>
+   <button id="titleExit"><svg viewBox="0 0 16 16"><path d="M1 1h9v3H8V3H3v10h5v-1h2v3H1Zm5 6h6V4h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-1V9H6Z"/></svg>ВЫЙТИ</button>
+  </div>
+  <div id="slots" hidden><button id="auto"></button><button id="manual"></button><button id="loadBack" class="sun">Назад</button></div>
+  <div id="preferences" hidden>
+   <button id="titleMusic"></button><button id="titleGraphics"></button>
+   <button id="titleFly">Свободная камера</button><button onclick="location.assign('./winter.html')">Зимний пролог</button><button id="titleBack" class="sun">Назад</button>
+  </div>
+  <div id="launching" role="status" hidden>Загружаем остров<span>…</span></div>
+ </div>
+</main>`)
   const by=id=>document.getElementById(id)
   const title=by('titleScene'),game=by('gameStart'),opening=by('opening'),unlock=by('unlockReel')
   // Use one media element so the gesture that starts the film also unlocks the theme on iOS.
@@ -15,7 +40,7 @@ const KordaTitle=(()=>{
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
   let mode=KordaPro.read(),start,returnToGame
-  let active=!location.hash,loading=false
+  let active=!winter&&!location.hash,loading=false
   const enabled=()=>by('music').getAttribute('aria-pressed')==='true'
   const sync=()=>{
     by('menuSound').setAttribute('aria-pressed',String(enabled()&&!theme.paused))
@@ -179,7 +204,7 @@ const KordaTitle=(()=>{
     selected.classList.remove('selected')
     selected=button
     selected.classList.add('selected')
-    if(page==='titleActions')view?.select([...by(page).children].indexOf(button))
+    if(page==='titleActions')view?.select(({gameStart:0,saveSlot:1,titleLoad:1,titleOptions:2,titleExit:3})[button.id]??0)
   }
   for(const name of ['pointerover','focusin'])title.addEventListener(name,e=>highlight(e.target.closest('button')))
 
@@ -194,19 +219,25 @@ const KordaTitle=(()=>{
   function read(slot){
     try{
       const data=JSON.parse(get('go2.save.'+slot))
+      if(data?.winter&&Campaign.winterPoint(data.winter))return data
       if(data?.p?.length===3&&data.p.every(Number.isFinite)&&data.state?.length===keys.length)return data
     }catch{}
   }
   function options(next='titleActions',focus=true){
     page=next
     for(const id of ['preferences','titleActions','slots'])by(id).hidden=page!==id
-    const first=by(page).querySelector('button:not(:disabled)')
+    const first=by(page).querySelector('button:not([hidden]):not(:disabled)')
     highlight(first)
     if(focus)first.focus({preventScroll:true})
   }
-  by('titleOptions').onclick=()=>{sync();Campaign.settings('title',()=>by('titleOptions').focus())}
+  by('titleOptions').onclick=()=>{sync();Campaign.settings(winter?'winter':returnToGame?'game':'title',()=>by('titleOptions').focus())}
   by('titleBack').onclick=by('loadBack').onclick=()=>options()
   by('titleExit').onclick=()=>location.assign('../')
+  const saveButton=by('saveSlot')
+  saveButton.onclick=()=>{
+    const ok=winter?Campaign.saveWinter():returnToGame?.()
+    saveButton.lastChild.textContent=ok?'Игра сохранена':'Не сохранено'
+  }
   by('titleLoad').onclick=()=>{
     for(const slot of ['auto','manual']){
       const button=by(slot),data=read(slot)
@@ -216,7 +247,9 @@ const KordaTitle=(()=>{
       note.textContent=data?data.place+' · '+new Date(data.date).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Пусто'
       button.append(note)
       button.onclick=()=>{
-        if(returnToGame){location.replace('./#load-'+slot);location.reload();return}
+        if(data.winter){location.assign('./winter.html?manual='+data.date+'#'+data.winter);return}
+        if(winter){location.assign('./#load-'+slot);return}
+        if(returnToGame){history.replaceState(null,'','./#load-'+slot);location.reload();return}
         enter(data)
       }
     }
@@ -224,20 +257,22 @@ const KordaTitle=(()=>{
   }
   function show(resume){
     returnToGame=resume;active=true
-    if(resume)mode=Number(document.body.dataset.beachGraphics)
+    saveButton.hidden=!resume
+    saveButton.lastChild.textContent='СОХРАНИТЬ'
+    if(resume)mode=KordaPro.read()
     title.hidden=false;title.inert=false
     by('menuSound').hidden=by('titleActions').hidden=false
     by('launching').hidden=true
     document.body.classList.add('at-title')
-    by('southBeachHud').inert=true
+    if(!winter)by('southBeachHud').inert=true
     if(!resume){intro();return}
     game.lastChild.textContent='ПРОДОЛЖИТЬ'
-    options('titleActions',false)
+    options()
     theme.src=menuTrack;theme.loop=true;setVolume()
     animate();play()
   }
   function dismiss(){
-    title.hidden=true;by('southBeachHud').inert=false
+    title.hidden=true;if(!winter)by('southBeachHud').inert=false
     document.body.classList.remove('at-title')
     loading=false
   }
@@ -247,7 +282,7 @@ const KordaTitle=(()=>{
     if(returnToGame){
       dismiss()
       if(mode==='fly')by('southExit').click()
-      else by('southResume').click()
+      else by(winter?'resume':'southResume').click()
       return
     }
     loading=true;title.inert=true
@@ -282,10 +317,10 @@ const KordaTitle=(()=>{
       if(activate&&!e.repeat&&!unlock.hidden)playFilm()
       return
     }
-    if(e.code==='Escape'){e.preventDefault();options();return}
+    if(e.code==='Escape'){e.preventDefault();if(!e.repeat){if(returnToGame&&page==='titleActions')enter(false);else options()}return}
     if(e.code==='ArrowUp'||e.code==='ArrowDown'){
       e.preventDefault()
-      const items=[...by(page).querySelectorAll('button:not(:disabled)')]
+      const items=[...by(page).querySelectorAll('button:not([hidden]):not(:disabled)')]
       const i=items.indexOf(selected)+(e.code==='ArrowDown'?1:-1)
       items[(i+items.length)%items.length].focus({preventScroll:true})
     }
@@ -299,6 +334,7 @@ const KordaTitle=(()=>{
      else if(active)show()
      else fn(false)
     },show,save,
+    leaveSettings(){if(active&&returnToGame){active=false;cancelAnimationFrame(frame);play();dismiss()}},
     get active(){return active},
     ready(){if(loading)dismiss();if(document.body.classList.contains('walking'))write('go2.started','1')}}
 })()

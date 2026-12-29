@@ -39,26 +39,26 @@ with sync_playwright() as pw:
  dialog=p.locator('#citadel section').inner_text();print('chapter',dialog,flush=True)
  bg=p.context.new_page();bg.bring_to_front();bg.wait_for_timeout(250)
  p.bring_to_front();p.wait_for_timeout(250)
- paused=p.locator('#southMenu').is_visible()
+ paused=p.locator('#titleScene').is_visible()
  mode='background tab'
  if not paused:
   p.evaluate("""()=>{Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))}""")
   mode='simulated visibilitychange'
  bg.close()
- pause=state(p,['#southResume','#citadel section button'])
- print('AUTO-PAUSE',mode,paused or p.locator('#southMenu').is_visible(),pause,flush=True)
+ pause=state(p,['#gameStart','#citadel section button'])
+ print('AUTO-PAUSE',mode,paused or p.locator('#titleScene').is_visible(),pause,flush=True)
 
  if os.environ.get('CASTLE_SCREENSHOTS'):p.screenshot(path=str(out/f'{tag}-dialog-pause.png'))
- before=bool(pause.get('#southResume') and pause['#southResume']['visible'])
+ before=bool(pause.get('#gameStart') and pause['#gameStart']['visible'])
  if before:
-  p.locator('#southResume').tap(timeout=4000)
+  p.locator('#gameStart').tap(timeout=4000)
   assert p.locator('#citadel section').inner_text()==dialog
-  assert p.locator('#southMenu').is_hidden()
+  assert p.locator('#titleScene').is_hidden()
   assert state(p,['#citadel section button'])['#citadel section button']['visible']
   print('resume dialogue same',flush=True)
  else:
   # Recover the test to continue independent HUD assessment; failure captured.
-  p.locator('#southResume').evaluate('e=>e.click()')
+  p.locator('#gameStart').evaluate('e=>e.click()')
  while p.locator('#citadel section').is_visible():p.locator('#citadel section button').first.tap(force=True)
  # B8 no enemies; real ammo use has no combat AI confound.
  p.evaluate("""()=>{const k=qa.keep;k.enter('b8','out');let o=k.items.find(o=>o.id==='b8');let pos=qa.C.p;pos.copy(o.p);pos.z+=1.3;k.collide(pos);qa.w.reset(pos)}""")

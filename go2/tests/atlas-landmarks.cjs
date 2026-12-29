@@ -46,7 +46,8 @@ test('whole-island view sizes are valid and no fog/discovery state is touched',(
   assert.match(index,/IslandAtlas\.castle\(g,\.\.\.Wilds\.sites\[1\],keepExteriorPlan\(\)\)/);
   assert.match(index,/for\(const hull of voyage\.wrecks\)IslandAtlas\.wreck/);
   assert.match(index,/IslandAtlas\.mill\(g,\.\.\.Wilds\.millSite\)/);
-  assert.match(index,/returnView=\{cx,cy,zoom\}/);
+  assert.doesNotMatch(index,/allMap|Показать всю карту/);
+  assert.match(index,/clouds\.draw\(ctx,/);
   assert.match(index,/const visible=i=>openAt\(points\[i\]\[1\],points\[i\]\[2\]\)/);
   assert.match(index,/poi\[5\]\|\|poi\.slice\(1,3\)/);
 });
