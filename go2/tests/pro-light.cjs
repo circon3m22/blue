@@ -6,13 +6,17 @@ function load(phone,value){
     matchMedia:q=>({matches:phone?q.includes('coarse'):q.includes('fine')})
   })
 }
-test('PC defaults to PRO and touch defaults to pixels, both allow all modes',()=>{
+test('MEDIUM and PRO cycle and migrate old settings on desktop and touch',()=>{
   for(const mobile of [true,false]){
     const pro=load(mobile)
     assert.equal(pro.read(),mobile?1:4)
-    assert.equal(pro.labels[pro.next(3)],'PRO')
-    assert.equal(pro.next(4),0)
-    for(let i=0;i<5;i++)assert.equal(load(mobile,String(i)).read(),i)
+    assert.deepEqual(Object.values(pro.labels),['MEDIUM','PRO'])
+    assert.equal(pro.next(1),4)
+    assert.equal(pro.next(4),1)
+    for(const key of ['go2-south-graphics','go2-flight-graphics']){
+      for(let i=0;i<5;i++)assert.equal(load(mobile,String(i)).read(key),i>=3?4:1)
+      assert.equal(load(mobile,'invalid').read(key),mobile?1:4)
+    }
     assert.ok(pro.scale({capabilities:{maxTextureSize:8192}})**2*1920*1080<=(mobile?2560001:8388609))
   }
 })

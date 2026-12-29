@@ -233,7 +233,7 @@ const Campaign=(()=>{
     proxy('audio',title?'titleMusic':'music','Музыка')
     range('audio','music','Громкость музыки')
     proxy('video',winter?'fx':title?'titleGraphics':'southGraphics','Графика')
-    add('video','<small>PRO включает объёмный свет, детальные тени и отражения. Для высокой частоты кадров выбери «Пиксели».</small>')
+    add('video','<small>MEDIUM — классические пиксели. PRO — лёгкая пикселизация, объёмный свет, детальные тени и отражения.</small>')
     if(!title)proxy('video',winter?'view':'southView','Камера')
     if(mode==='game')proxy('video','southCam','Фоторежим',true)
     const root=location.ancestorOrigins?.[0]===location.origin?window.parent.document:document

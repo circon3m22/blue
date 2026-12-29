@@ -1,16 +1,16 @@
-// Shared render profile. Keep the four existing save values stable.
+// Shared render profile. Keep the original pixel and PRO save IDs.
 const KordaPro=(()=>{
   const desktop=matchMedia('(any-pointer:fine)').matches || !matchMedia('(pointer:coarse)').matches
-  const labels=['3D','Пиксели','Крупные пиксели','Cinematic']
-  labels.push('PRO')
+  const labels=Object.freeze({1:'MEDIUM',4:'PRO'})
   const read=(key='go2-south-graphics')=>{
     try{
-      const value=Number(localStorage.getItem(key)??(desktop?4:1))
-      if(Number.isInteger(value)&&labels[value])return value
+      const value=localStorage.getItem(key)
+      // Legacy clear/pixel presets share MEDIUM. Cinematic upgrades to PRO.
+      if(value!=null && /^[0-4]$/.test(value))return Number(value)>=3?4:1
     }catch{}
     return desktop?4:1
   }
-  const next=mode=>(mode+1)%labels.length
+  const next=mode=>mode===4?1:4
   // The retro photo filter is the only PRO pass that prints multiple
   // screen pixels as a single dot. Gameplay and cutscenes use the whole frame.
   function cell(width,height,print=false){
@@ -175,6 +175,16 @@ const KordaPro=(()=>{
         nearT=farT;
       }
       return base;
+    }
+    // Keep lighting at native resolution. Share a little colour within
+    // each pixel block, fading out at depth breaks to preserve silhouettes.
+    vec3 proPixel(vec3 col){
+      float block=clamp(floor(1./(px.y*650.)+.5),2.,4.);
+      vec2 anchor=(floor(v/(px*block))*block+floor(block*.5)+.5)*px;
+      anchor=clamp(anchor,px*.5,1.-px*.5);
+      float dz=abs(proPoint(anchor).z-proPoint(v).z);
+      float amount=.28*(1.-smoothstep(.055,.32,dz));
+      return col+amount*clamp(texture2D(img,anchor).rgb-col,vec3(-.32),vec3(.32));
     }
     vec3 proLight(vec3 rgb,float eye,float farClip){
       vec3 col=max(vec3(0.),rgb);
