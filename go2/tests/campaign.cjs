@@ -79,3 +79,14 @@ test('manual winter checkpoint restores the saved stage and bag independently of
   assert.equal(JSON.parse(data['go2.armory.1']).bag.tea,1)
   assert.doesNotMatch(script,/Этап игры|Перейти на этап/)
 })
+test('explicit stage selection starts locked chapters without touching manual saves or render quality',()=>{
+ for(const id of ['mission3','mission4','mission5','mission6','castle','nests']){
+  const data={'go2.campaign.1':'winter','go2.save.manual':'protected','go2.pref.resolution':'70'}
+  const {api,location}=boot(data,'#'+id,'?chapterStart=select')
+  assert.equal(location.url,'/blue/go2/#'+id)
+  assert.equal(data['go2.save.manual'],'protected')
+  assert.equal(api.resolution,.7)
+  assert.equal(JSON.parse(data['go2.delivery.2']).next,Number(id.slice(7))||7)
+ }
+ assert.equal(boot({}).api.resolution,.9)
+})

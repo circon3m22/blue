@@ -17,7 +17,7 @@ const KordaTitle=(()=>{
    <button id="titleOptions"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6 0h4v2h2V1h2v1h1v2h-1v2h2v4h-2v2h1v2h-1v1h-2v-1h-2v2H6v-2H4v1H2v-1H1v-2h1v-2H0V6h2V4H1V2h1V1h2v1h2ZM6 5v1H5v4h1v1h4v-1h1V6h-1V5z"/></svg>НАСТРОЙКИ</button>
    <button id="titleExit"><svg viewBox="0 0 16 16"><path d="M1 1h9v3H8V3H3v10h5v-1h2v3H1Zm5 6h6V4h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-1V9H6Z"/></svg>ВЫЙТИ</button>
   </div>
-  <div id="slots" hidden><button id="auto"></button><button id="manual"></button><button id="loadBack" class="sun">Назад</button></div>
+  <div id="slots" hidden><button id="newGame">НОВАЯ ИГРА</button><button id="auto"></button><button id="manual"></button><button id="loadBack" class="sun">Назад</button></div>
   <div id="preferences" hidden>
    <button id="titleMusic"></button><button id="titleGraphics"></button>
    <button id="titleFly">Свободная камера</button><button onclick="location.assign('./winter.html')">Зимний пролог</button><button id="titleBack" class="sun">Назад</button>
@@ -157,7 +157,7 @@ const KordaTitle=(()=>{
             view.opening(2.45)
           }
         }
-      }else if(!dt||!by('goSettings'))view.menu(reduce.matches||!Campaign.motion?0:now/1000,now)
+      }else view.menu(reduce.matches||!Campaign.motion?0:now/1000,now)
     }
     frame=requestAnimationFrame(tick)
   }
@@ -237,6 +237,9 @@ const KordaTitle=(()=>{
   saveButton.onclick=()=>{
     const ok=winter?Campaign.saveWinter():returnToGame?.()
     saveButton.lastChild.textContent=ok?'Игра сохранена':'Не сохранено'
+  }
+  by('newGame').onclick=()=>{
+    if(confirm('Начать заново с зимнего пролога? Текущий прогресс и автосохранение будут заменены. Ручное сохранение останется.'))location.assign('./winter.html?chapterStart=select#intro:approach')
   }
   by('titleLoad').onclick=()=>{
     for(const slot of ['auto','manual']){
@@ -334,6 +337,12 @@ const KordaTitle=(()=>{
      else if(active)show()
      else fn(false)
     },show,save,
+    photo(){
+      if(!returnToGame){enter('photo');return}
+      enter(false)
+      if(winter)by('cam').click()
+      else document.dispatchEvent(new Event('go2photo'))
+    },
     leaveSettings(){if(active&&returnToGame){active=false;cancelAnimationFrame(frame);play();dismiss()}},
     get active(){return active},
     ready(){if(loading)dismiss();if(document.body.classList.contains('walking'))write('go2.started','1')}}

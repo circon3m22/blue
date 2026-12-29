@@ -55,7 +55,8 @@ const Campaign=(()=>{
   }
   const linked=!!location.hash
   let hash=location.hash.slice(1)
-  if(!winter&&!unlocked(hash)){
+  const stageSelection=new URLSearchParams(location.search).get('chapterStart')==='select'
+  if(!winter&&!unlocked(hash)&&!stageSelection){
     hash=''
     history.replaceState(null,'',location.pathname)
   }
@@ -67,7 +68,7 @@ const Campaign=(()=>{
     if(!winter&&hash!=='arrival'&&hash!=='beach'){
       const next=Number(hash.slice(7))||7
       try{
-        if(next===7&&keep)localStorage.setItem('go2.keep.1',keep)
+        if(next===7&&keep&&!stageSelection)localStorage.setItem('go2.keep.1',keep)
         localStorage.setItem('go2.rescue.1','15')
         localStorage.setItem('go2.delivery.2',JSON.stringify({done:true,club:true,dead:31,next,stage:-1}))
       }catch{}
@@ -110,8 +111,8 @@ const Campaign=(()=>{
     return '<path d="'+name+'" stroke="#2b1938" stroke-width="7" transform="translate(0 3)"/><path d="'+name+'" stroke="#2b1938" stroke-width="5"/><path d="'+name+'" fill="#fff3d4"/><path fill="#24172f" d="M162 0h90v4h5v42h-5v4h-90v-4h-5V4h5z"/><path fill="#e98622" d="M162 4h90v39h-90z"/><path fill="#ffd43f" d="M162 4h90v36h-90z"/><path fill="#fff39a" d="M162 4h90v2h-90z"/><path fill="#281933" d="'+go+'"/>'
   }
   // Preferences shared by the launcher, winter and island runtimes.
-  const values={master:100,music:100,intro:100,look:100,vertical:100,swipe:100,invert:0,motion:1}
-  const limits={look:[25,200],vertical:[25,200],swipe:[50,175],invert:[0,1],motion:[0,1]}
+  const values={resolution:90,master:100,music:100,intro:100,look:100,vertical:100,swipe:100,invert:0,motion:1}
+  const limits={resolution:[50,100],look:[25,200],vertical:[25,200],swipe:[50,175],invert:[0,1],motion:[0,1]}
   for(const key in values){
     const value=Number(get('go2.pref.'+key)??values[key])
     const [min,max]=limits[key]||[0,100]
@@ -150,69 +151,45 @@ const Campaign=(()=>{
       controls:['Управление','M2 3h12v2h2v8h-2v1h-2v-2H4v2H2v-1H0V5h2zM3 6v1H2v2h1v1h2V9h1V7H5V6zM9 8v2h2V8zM12 6v2h2V6z']
     }
     panel.innerHTML=`<div class="preferences">
-      <div class="mast"><svg role="img" aria-label="KNOPIK GO 2" viewBox="0 0 262 52">${brand()}</svg>
+      <div class="mast">
       <button class="leave" aria-label="Закрыть настройки" title="Закрыть">
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M0 0h3v2h2v2h2V2h2V0h3v3h-2v2H8v2h2v2h2v3H9v-2H7V8H5v2H3v2H0V9h2V7h2V5H2V3H0Z"/></svg>
       </button></div>
       <div class="settingsBody">
-        <nav aria-labelledby="goHeading"><h2 id="goHeading">Настройки</h2>
+        <nav aria-labelledby="goHeading"><h2 id="goHeading" aria-label="Настройки"><svg viewBox="0 0 262 52">${brand()}</svg></h2>
           ${Object.entries(categories).map(([id,[label,path]])=>`<button data-tab="${id}" aria-controls="prefs-${id}" aria-expanded="false">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>${label}<i></i></button>`).join('')}
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>${label.toUpperCase()}<i></i></button>`).join('')}
         </nav>
         <div class="stage">
-          <canvas width="256" height="256" class="scenery" aria-hidden="true"></canvas>
           ${Object.entries(categories).map(([id,[label]])=>`<section id="prefs-${id}" hidden aria-label="${label}">
-            <h3>${label}<button class="collapse" aria-label="Свернуть раздел"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 1h2v2H5v2H3v1h10v2H3v1h2v2h2v2H5v-2H3V9H1V5h2V3h2Z"/></svg></button></h3>
             <div class="rows"></div></section>`).join('')}
         </div>
       </div></div>`
     document.body.append(panel)
-    const canvas=panel.querySelector('canvas'),scenery=blueReel(canvas,true)
-    const contours=scenery.contours()
-    contours.className='contours'
-    contours.setAttribute('aria-hidden','true')
-    panel.prepend(contours)
     const reduce=matchMedia('(prefers-reduced-motion: reduce)')
     panel.classList.toggle('still',!values.motion)
-    let frame,last=0,active,closing=false
-    function animate(now){
-      if(!panel.open||active||closing)return
-      if(!last||now-last>=40){scenery.emblem(reduce.matches||!values.motion?0:now/1000);last=now}
-      if(!reduce.matches&&values.motion)frame=requestAnimationFrame(animate)
-    }
+    let closing=false
     const tabs=[...panel.querySelectorAll('[data-tab]')]
     function select(tab){
       if(closing)return
-      cancelAnimationFrame(frame)
-      if(active===tab)tab=null
-      active=tab
       for(const button of tabs){
         button.setAttribute('aria-expanded',String(tab===button))
         const section=by('prefs-'+button.dataset.tab)
         section.hidden=tab!==button
         if(!section.hidden)section.scrollTop=0
       }
-      canvas.hidden=!!active
-      if(!active){last=0;animate(performance.now())}
     }
     function close(){
       if(closing)return
       closing=true
-      cancelAnimationFrame(frame)
       panel.classList.add('closing')
       const finish=()=>{panel.close();panel.remove();back()}
       if(reduce.matches||!values.motion)finish()
       else setTimeout(finish,165)
     }
-    function collapse(){
-      if(!active)return close()
-      const tab=active
-      select(null);tab.focus({preventScroll:true})
-    }
     for(const tab of tabs)tab.onclick=()=>select(tab)
-    for(const button of panel.querySelectorAll('.collapse'))button.onclick=collapse
     panel.querySelector('.leave').onclick=close
-    panel.oncancel=e=>{e.preventDefault();collapse()}
+    panel.oncancel=e=>{e.preventDefault();close()}
     const rows=id=>by('prefs-'+id).querySelector('.rows')
     function add(id,html){
       rows(id).insertAdjacentHTML('beforeend',html)
@@ -247,7 +224,7 @@ const Campaign=(()=>{
         return source.textContent.split(' · ').slice(1).join(' · ')||'→'
       }
       option(tab,id,name,value,()=>{
-        if(leave){cancelAnimationFrame(frame);panel.close();panel.remove();KordaTitle.leaveSettings()}
+        if(leave){panel.close();panel.remove();KordaTitle.leaveSettings()}
         source.click()
       })
     }
@@ -262,9 +239,26 @@ const Campaign=(()=>{
     Object.entries(KordaPro.labels).forEach(([i,text])=>picker.add(new Option(text,i)))
     picker.value=KordaPro.read()
     picker.onchange=()=>graphics.setProfile(Number(picker.value))
-    add('video','<small>MEDIUM — классические пиксели. PRO — лёгкая пикселизация, объёмный свет, детальные тени и отражения.</small>')
+    range('video','resolution','Масштаб рендера')
+    add('video','<small>MEDIUM — классические пиксели. PRO — тот же стиль с объёмным светом, тенями и отражениями.</small>')
     if(!title)proxy('video',winter?'view':'southView','Камера')
-    if(mode==='game')proxy('video','southCam','Фоторежим',true)
+    option('general','photo','Фоторежим',()=> '→',()=>{
+      panel.close();panel.remove()
+      KordaTitle.photo()
+    })
+    const chapters=add('general','<details><summary>Выбор этапа</summary><div class="journey"><select aria-label="Этап"></select><button class="launch">Перейти</button></div><small>Доступны все главы, включая непройденные.</small></details>')
+    const stage=chapters.querySelector('select')
+    for(const [path,name,list] of [['winter.html','Зимний пролог',winterStages],['','Остров Корда',islandStages]]){
+      const group=document.createElement('optgroup')
+      group.label=name
+      for(const [id,label] of list)group.append(new Option(label,'./'+path+'?chapterStart=select#'+id))
+      stage.append(group)
+    }
+    stage.value='./'+(winter?'winter.html':'')+'?chapterStart=select#'+(winter?get(checkpoint)||winterStages[0][0]:hash||'arrival')
+    if(!stage.value)stage.selectedIndex=0
+    chapters.querySelector('button').onclick=()=>{
+      if(confirm('Перейти к выбранному этапу? Текущий прогресс и автосохранение будут заменены. Ручное сохранение останется.'))location.assign(stage.value)
+    }
     const root=location.ancestorOrigins?.[0]===location.origin?window.parent.document:document
     if(root.fullscreenEnabled){
       const sync=option('video','fullscreen','На весь экран',()=>root.fullscreenElement?'Вкл':'Выкл',()=>{
@@ -292,6 +286,7 @@ const Campaign=(()=>{
       proxy('general','southPeace','Без врагов')
     }
     if(!winter)proxy('general',title?'titleFly':'southExit','Свободная камера',true)
+    chapters.ontoggle=()=>{if(chapters.open)chapters.scrollIntoView({block:"nearest"})}
     const creative=document.createElement('details')
     creative.innerHTML='<summary>Творческий режим · Выдать предмет</summary><div class="journey"><select aria-label="Предмет"></select><button>Выдать</button></div><small role="status"></small>'
     const list=creative.querySelector('select')
@@ -309,7 +304,8 @@ const Campaign=(()=>{
     }
     rows('general').append(creative)
     panel.showModal()
-    animate(performance.now())
+    select(tabs[0])
+    tabs[0].focus({preventScroll:true})
   }
   window.addEventListener('keydown',e=>{
     if(!document.getElementById('goSettings'))return
@@ -317,7 +313,7 @@ const Campaign=(()=>{
     if(e.key==='Escape'){
       e.preventDefault()
       const panel=document.getElementById('goSettings')
-      if(!e.repeat)(panel.querySelector('section:not([hidden]) .collapse')||panel.querySelector('.leave')).click()
+      if(!e.repeat)panel.querySelector('.leave').click()
     }
     const nav=e.target.closest?.('[data-tab]')
     if(nav&&['ArrowUp','ArrowDown'].includes(e.key)){
@@ -326,7 +322,7 @@ const Campaign=(()=>{
       buttons[(buttons.indexOf(nav)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
     }
   },true)
-  return {winterPoint,saveWinter,settings,ready,destination,brand,master,
+  return {get resolution(){return values.resolution/100},winterPoint,saveWinter,settings,ready,destination,brand,master,
     get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
     get introLevel(){return values.intro/100},get motion(){return !!values.motion},
     get swipe(){return values.swipe/100},

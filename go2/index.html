@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js?v=turn2"></script><link rel="stylesheet" href="./campaign.css?v=tuning8"><script src="./campaign.js?v=pause9"></script><script src="./arsenal.js?v=satchel8"></script>
+<script src="./phone.js?v=turn2"></script><link rel="stylesheet" href="./campaign.css?v=ink10"><script src="./campaign.js?v=ink10"></script><script src="./arsenal.js?v=satchel8"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -528,7 +528,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=panels7"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=duo1"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=satchel8"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=helm1"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=panels7"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=ink10"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=satchel8"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=helm1"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -565,7 +565,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 <script src="./score.js?v=panels7"></script>
 <script src="./matter.js?v=1"></script>
 
-<script src="./shore.js?v=panels7"></script><script src="./title.js?v=pause9"></script>
+<script src="./shore.js?v=ink10"></script><script src="./title.js?v=ink10"></script>
 <script id="goatBootMonitor">
 (()=>{
  const byId=id=>document.getElementById(id)
@@ -18872,7 +18872,7 @@ landPos=position;coastNormal=normal;`,
  }
  if(character)v=fine;
  vec3 col=texture2D(img,v).rgb;
- if(proMode&&photoPrint&&px.y*float(textureSize(img,0).y)>2.5)col=proSample(false);
+ if(proMode)col=proSample(character);
  else if(cinematic)col=resolveEdges(col);
  if(proMode&&px.y*float(textureSize(img,0).y)<=2.5)col=proPixel(col);
  float sampleDepth=texture2D(depth,v).r;
@@ -18918,7 +18918,7 @@ landPos=position;coastNormal=normal;`,
    return;
  }
 
- if(cinematic&&z0<85.){
+ if(proMode&&z0<85.){
    vec2 axis=vec2(4.,2.);
    ao+=.58*(cavity(axis,z0)+cavity(vec2(-axis.y,axis.x),z0));
  }
@@ -18989,7 +18989,7 @@ landPos=position;coastNormal=normal;`,
  col*=1.025-.2*dot(v-.5,v-.5);
 
  // Snap colour bands in the same pixel grid used for the scene.
- col=plate(col,character,z0);
+ col=plate(kordaGrade(col),character,z0);
  vec3 key=col*31.;
  vec3 block=texelFetch(inks,ivec3(floor(key+.5)),0).rgb;
  vec3 graded=texture(inks,(key+.5)/32.).rgb;
@@ -19086,7 +19086,7 @@ landPos=position;coastNormal=normal;`,
           light.set(.5+.5*light.x,.5+.5*light.y,(.53+.47*sunset)*(1.-skyCycle.rain.w)*skyCycle.solar.x);
         }else light.set(0,0,0);
       }
-      const pro=T===4,filmMode=pro;
+      const pro=T===4,filmMode=false;
       l.uniforms.proMode.value=pro;
       l.uniforms.proProjection.value.copy(C.projectionMatrixInverse);
       l.uniforms.photoPrint.value=!!C.photo&&!C.cinema;
@@ -19095,7 +19095,7 @@ landPos=position;coastNormal=normal;`,
       l.uniforms.cinematic.value=filmMode;
       l.uniforms.eagle.value=EagleSight.value;
       l.uniforms.inkStrength.value=filmMode?.15:T===2?.94:.61;
-      const hdr=filmMode&&i.extensions.has("EXT_color_buffer_float")&&!i.economy;
+      const hdr=pro&&i.extensions.has("EXT_color_buffer_float")&&!i.economy;
       const fmt=hdr?be.HalfFloatType:be.UnsignedByteType;
       if(s.texture.type!==fmt){s.dispose();s.texture.type=fmt}
       ((l.uniforms.ortho.value = !!C.isOrthographicCamera),
@@ -19109,10 +19109,11 @@ landPos=position;coastNormal=normal;`,
         (l.uniforms.waterline.value = C.occlusionFloor ?? (C.waterline > -10 ? C.waterline : -1e3)),
         l.uniforms.inverseView.value.multiplyMatrices(C.matrixWorld, C.projectionMatrixInverse),
         pro||C.ultra&&(!T||filmMode)?i.getDrawingBufferSize(e):i.getSize(e));
-      let V = pro ? KordaPro.cell(e.x,e.y,C.ultra&&l.uniforms.photoPrint.value) : T&&!filmMode ? Math.max(1, Math.round(Math.min(e.y / (T === 1 ? 334 : 192), e.x / (T === 1 ? 206 : 120)))) : 1,
-        x = Math.max(1, Math.round(e.x / V)),
-        E = Math.max(1, Math.round(e.y / V)),
-        b = pro ? (KordaPro.supersample(i,e.x,e.y)) : T&&!(C.ultra&&filmMode) ? 2 : 1,
+      const quality=Campaign.resolution
+      const cell=T?KordaPro.cell(innerWidth,innerHeight):1
+      let x=Math.max(1,Math.round(innerWidth*quality/cell)),
+        E=Math.max(1,Math.round(innerHeight*quality/cell)),
+        b=pro?KordaPro.supersample(i,e.x,e.y):T?2:1,
         B = C.projectionMatrix.elements,
         q = C.isOrthographicCamera ? 12 : 8,
         y = q + 1,
@@ -19129,8 +19130,8 @@ landPos=position;coastNormal=normal;`,
       }
       if(!pro&&x*E*b*b>(i.economy?840000:filmMode?3760000:1700000))b=1;
       l.uniforms.oversample.value=b===2;
-      let U = (pro ? e.x : x) * b,
-        L = (pro ? e.y : E) * b;
+      let U = pro?Math.max(1,Math.round(e.x*b*quality)):x*b,
+        L = pro?Math.max(1,Math.round(e.y*b*quality)):E*b;
       l.uniforms.px.value.set(1 / x, 1 / E);
       let k = i.getRenderTarget(),
         O = C.layers.mask,
@@ -19154,7 +19155,7 @@ landPos=position;coastNormal=normal;`,
       if(pro){
         h="air";
         try{
-          air.draw(i,w,C,s.depthTexture,e.x,e.y,{
+          air.draw(i,w,C,s.depthTexture,Math.round(e.x*quality),Math.round(e.y*quality),{
             indoor:keep?.inside,clouds:skyCycle.rain.w,forest:skyCycle.region.x,
             sources:keep?.inside?keep.stage.userData.hazeSources:undefined,
             pulses:daylight.uniforms.lamps.value
@@ -25915,6 +25916,7 @@ diffuseColor.a*=wetlandAlpha;`,
         nt();
       }
     }
+    document.addEventListener("go2photo",()=>{if(!w.photo)Dt()})
     function Dt() {
       keep?.inside || helm.active || !W || qt.paused || (yt(), w.setPhoto(!w.photo), nt());
     }
@@ -27095,6 +27097,7 @@ diffuseColor.a*=wetlandAlpha;`,
       C.checkpoint(x,z);w.reset(C.p);C.refresh(w,dt);nt()
     }
     if(!W&&launchMode!=="fly")Yt(true,false,null)
+    if(launchMode==="photo")Dt()
     if(launchMode)R()
     ;(Vi.stage("frame"), ps());
   }

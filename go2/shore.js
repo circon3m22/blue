@@ -431,6 +431,7 @@ function blueReel(canvas,transparent=false){
       if(!portrait&&u<w*.51&&u>w*.055&&v<h*.88&&v>h*.17)continue
       star(u,v,round(1+sin(t*1.5+i)),i%2?'#ffcd72':'#a79ae9')
     }
+    if(document.getElementById('goSettings'))return
     const blend=reduce.matches?1:smooth((now-changed)/410)
     const render=index=>portal(index,t,x+px*2,y+sin(t*1.3)*1.6+py*2,size,px,py)
     if(blend<1){

@@ -11,10 +11,9 @@ const KordaPro=(()=>{
     return desktop?4:1
   }
   const next=mode=>mode===4?1:4
-  // The retro photo filter is the only PRO pass that prints multiple
-  // screen pixels as a single dot. Gameplay and cutscenes use the whole frame.
-  function cell(width,height,print=false){
-    return print?Math.max(2,Math.round(Math.min(height/448,width/276))):1
+  // The print grid follows CSS pixels. Device DPR only affects lighting detail.
+  function cell(width,height,winter=false){
+    return Math.max(1,Math.round(Math.min(height/(winter?372:334),width/206)))
   }
   function supersample(renderer,width,height){
     const limit=renderer.capabilities.maxTextureSize
@@ -83,6 +82,13 @@ const KordaPro=(()=>{
   // Distances are reconstructed in metres, including in the top-down camera.
   // Pick the shorter tangent at silhouettes to avoid normals across depth gaps.
   const shader=`
+    // Split tone before palette quantisation. Keep paper whites neutral.
+    vec3 kordaGrade(vec3 rgb){
+      float y=clamp(dot(rgb,vec3(.2126,.7152,.0722)),0.,1.);
+      float mid=4.*y*(1.-y);
+      vec3 tint=mix(vec3(-.028,.009,.046),vec3(.052,.012,-.037),smoothstep(.24,.76,y));
+      return clamp(mix(vec3(y),rgb,1.+.065*mid)+mid*(tint+.056*(y-.5)),0.,1.);
+    }
     uniform bool proMode,photoPrint;
     uniform mat4 proProjection,proClip;
     uniform vec3 proKey,proTint;

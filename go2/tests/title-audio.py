@@ -89,16 +89,20 @@ def check(browser, mobile):
         item.tap() if mobile else item.click()
 
     press('#titleOptions')
-    assert game.locator('#goSettings .scenery').is_visible()
+    assert game.locator('#prefs-general').is_visible()
+    assert not game.locator('#goSettings h3').count()
+    assert game.locator('#prefs-general option[value$="#mission6"]').is_enabled()
     for tab in ('audio','video','general','controls'):
         press('[data-tab='+tab+']')
         section = game.locator('#prefs-'+tab)
-        assert section.is_visible() and not game.locator('#goSettings .scenery').is_visible()
+        assert section.is_visible()
         assert section.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
         if tab == 'audio':
             game.locator('[data-setting=musicLevel]').fill('60')
             assert game.evaluate('Math.abs(track.volume - .57*.60) < .001')
         if tab == 'video':
+            game.locator('[data-setting=resolutionLevel]').fill('70')
+            assert game.evaluate('Campaign.resolution === .7')
             game.locator('[data-setting=profile]').select_option('4')
             assert game.evaluate('KordaPro.read() === 4')
         if tab == 'controls':
@@ -109,11 +113,11 @@ def check(browser, mobile):
                 assert game.evaluate('Campaign.swipe === 1.25')
             press('[data-setting=invert]')
             assert game.evaluate('Campaign.lookX === 1.5 && Campaign.lookY === -.85')
-    press('#prefs-controls .collapse')
-    assert game.locator('#goSettings .scenery').is_visible()
     press('#goSettings .leave')
     game.wait_for_selector('#goSettings',state='detached')
     assert game.locator('#gameStart').is_visible()
+    press('#titleLoad')
+    assert game.locator('#newGame').is_visible()
     page.close()
 
 

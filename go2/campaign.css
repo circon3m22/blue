@@ -127,3 +127,32 @@ html.boarding:has(#goatBoot:is([data-state=error],[data-state=timeout],[data-sta
  #goSettings .level:before,#goSettings .level:after{bottom:.61em}
  #goSettings .rows{gap:.3em}
 }
+/* Keep the animated title chart underneath the menu. */
+body:has(#goSettings[open]) #titleScene :is(.titleLockup,#replay,#menuSound){visibility:hidden}
+#goSettings[open]::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none}
+#goSettings[open]{--paper:#fff1cf;--sun:#ffcf38;--sky:#d8bfef;--row:#302745;--rh:clamp(34px,min(5.2vw,8.4dvh),80px);padding:0}
+#goSettings .preferences{width:100%;height:100%;display:block}
+#goSettings .mast{position:absolute;right:max(4vw,env(safe-area-inset-right));top:2dvh;border:0;padding:0;z-index:3}
+#goSettings .settingsBody{display:block}
+#goSettings nav{
+ position:absolute;top:50%;left:max(10.2vw,env(safe-area-inset-left));width:min(39.5vw,81dvh);
+ transform:translateY(-50%);gap:clamp(3px,.97dvh,12px);font:clamp(18px,min(2.6vw,4.4dvh),39px)/1 Tiny,monospace
+}
+#goSettings #goHeading{display:block;margin:0 0 3.6dvh;padding:0}
+#goSettings #goHeading svg{width:100%;height:auto;display:block}
+#goSettings nav button{width:max(77%,min(100%,262px));height:var(--rh);border:0;color:var(--paper);font:inherit;letter-spacing:.025em;gap:.9em;padding:.08em 1em 0;white-space:nowrap;transition:transform .14s,color .14s}
+#goSettings nav button svg{width:.9em;height:.9em;flex:none;color:#b29cda}
+#goSettings nav button i{visibility:hidden}
+#goSettings nav button[aria-expanded=true]{background:var(--sun);color:#1e1634;transform:translateX(.32em);clip-path:polygon(0 0,97% 0,97% 15%,100% 15%,100% 85%,97% 85%,97% 100%,0 100%)}
+#goSettings nav button[aria-expanded=true] i{visibility:visible;opacity:1}
+#goSettings .stage{position:absolute;inset:13% max(6vw,env(safe-area-inset-right)) 10% 51%}
+#goSettings section{background:#1b1534c9;scrollbar-color:#b29cda transparent}
+#goSettings .option{border:0;border-bottom:1px solid #d5b9ff36}
+#goSettings .level,#goSettings .profile{background:transparent}
+@media(max-height:430px){
+ #goSettings[open]{--rh:clamp(29px,9.55dvh,42px)}
+ #goSettings nav{font-size:min(5.3dvh,3vw,23px)}
+ #goSettings #goHeading{margin-bottom:1.55dvh}
+ #goSettings .stage{top:15%;bottom:5%}
+}
+@media(max-width:720px){#goSettings nav button{width:91%;padding-inline:.74em}}
