@@ -645,10 +645,6 @@ function blueReel(canvas){
       ctx.save();ctx.beginPath()
       ctx.arc(x,y,size*blend,0,PI*2);ctx.clip();render(scene);ctx.restore()
     }else render(scene)
-    if(!portrait){
-      const size=min(w*.066,h*.09)
-      draw(frog,w*.057,h*.075,size*1.18,size)
-    }
   }
   function resize(reel){
     const aspect=innerWidth/innerHeight
