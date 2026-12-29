@@ -60,10 +60,10 @@ body #folio.satchel[open] .bar button:after{
 #folio .turntable:before,#folio .turntable:after{position:absolute;top:48%;content:"";width:.55em;height:.55em;color:var(--muted);border-top:3px solid;border-right:3px solid;pointer-events:none}
 #folio .turntable:before{left:6%;transform:rotate(-135deg)}
 #folio .turntable:after{right:6%;transform:rotate(45deg)}
-#folio .doll .stats{text-align:center;padding:.34em;color:var(--gold);border-bottom:1px solid var(--line)}
-body #folio.satchel[open] .doll button{width:100%;display:flex;gap:.45em;justify-content:center;align-items:center;border-bottom:1px solid var(--line)}
-#folio .doll svg{width:1.45em;height:1.45em}
-body #folio.satchel[open] .doll button:disabled{color:var(--muted);opacity:.7;cursor:default}
+#folio .doll .loadout{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:var(--space)}
+body #folio.satchel[open] .doll button{aspect-ratio:1.04;display:grid;place-items:center;background:#302649d9}
+#folio .doll svg{width:100%;height:100%}
+body #folio.satchel[open] .doll button:disabled{opacity:.42;filter:grayscale(1);cursor:default}
 body #folio.satchel[open] .doll button.receiving{opacity:1;outline:2px solid #61ffdc}
 #folio .locker .reserves,.locker .itemHeader{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
 #folio .locker .reserves{color:#e4d8ff;padding:.36em 0 .72em}
@@ -85,7 +85,10 @@ body #folio.satchel[open] .inspect{display:grid;grid-template-columns:1fr auto;a
 body #folio.satchel[open] .inspect .use{grid-column:2;grid-row:1/4;align-self:center;min-width:7.3em;padding:.6em}
 #folio .inspect [role=status]{grid-column:1}
 #folio .inspect [role=status]:empty{display:none}
-#folio .kitHint{display:block;color:var(--muted);font-size:.84em;margin-top:var(--space)}
+#folio .reserves span{display:flex;align-items:center;gap:.32em}
+#folio .reserves svg{width:1.36em;height:1.36em}
+#folio .reserves span[title="Шприцы"] svg{width:1.05em}
+#folio.satchel details:not([open])>summary{color:var(--muted)}
 #folio .supplies{color:var(--gold);margin-top:var(--space)}
 #folio.satchel details{margin:var(--space) 0 0;padding:.48em 0 0;border-top:1px solid var(--line);font:inherit;color:var(--muted)}
 #folio.satchel summary{cursor:pointer}
@@ -100,7 +103,7 @@ body #folio.satchel[open] button:focus-visible{outline:none;color:var(--gold);ba
 @media(max-width:550px){
  #folio.satchel .locker{grid-template-columns:1fr;gap:8px}
  #folio .locker .doll{display:grid;grid-template-columns:1fr 1fr}
- #folio .doll .turntable{grid-row:1/5}
+ #folio .doll .loadout{align-content:center}
 }
 @media(prefers-reduced-motion:no-preference){
  body #folio.satchel[open]{animation:openPack .18s ease-out}

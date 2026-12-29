@@ -562,7 +562,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=jaw4"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=prism2"></script>
-<script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=plum2"></script><link rel="stylesheet" href="./locker.css?v=plum2">
+<script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=plum3"></script><link rel="stylesheet" href="./locker.css?v=plum3">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=1"></script>
 
@@ -10502,7 +10502,8 @@ landPos=position;coastNormal=normal;`,
       {
         const album=document.createElement("details");
         album.innerHTML='<summary>Ракушки · дома '+stamps.size+'/'+Harbour.openHomes.length+'</summary><div class="marks">'+Harbour.openHomes.map(h=>'<span class="'+(stamps.has(h.i)?'found':'')+'">'+(stamps.has(h.i)?'★ '+h.name:'◇ '+(h.i+1))+'</span>').join('')+'</div>';
-        body.append(album);
+        const log=document.createElement("details");
+        log.innerHTML="<summary>Коллекции</summary>";log.append(album);
         const capes=document.createElement("details"),discoveries=CapeExplore.landmarks(),marks=document.createElement("div");
         const summary=document.createElement("summary");
         summary.textContent="Южные мысы · находки "+discoveries.filter(l=>capeClaimed(l.id)).length+"/"+discoveries.length;
@@ -10511,7 +10512,7 @@ landPos=position;coastNormal=normal;`,
           const mark=document.createElement("span"),found=capeClaimed(l.id);
           mark.className=found?"found":"";mark.textContent=found?"★ "+l.label:"◇ Тайник "+(i+1);marks.append(mark);
         }
-        capes.append(summary,marks);body.append(capes);
+        capes.append(summary,marks);log.append(capes);body.append(log);
       }
     }
     function sync(){
