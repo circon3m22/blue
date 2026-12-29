@@ -71,7 +71,19 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         const q=vec(x,z)
         if(dist(q,points.at(-1))>.85&&dist(q,end)>.8)points.push(q)
       }
-      if(boardwalk){
+      if(chapter()===5&&dist(p,at('landing'))<60&&goal.site!=='boat'){
+        // Thread the gap between the two halves instead of crossing the ribs.
+        path.curveType='catmullrom';path.tension=0
+        const {x,z}=at('core'),deck=at('landing')
+        if(goal.site==='core'){
+          if(p.z>z+7&&Math.abs(p.x-x)>1)turn(x,z+10)
+          if(p.z>z+4)turn(x,z+2)
+        }else{
+          if(p.z<z+8)turn(x,z+10)
+          if(goal.site==='landing'&&p.x>x-11)turn(x-11.6,deck.z)
+          if(goal.site==='journal'&&p.x<x-13)turn(x-11.6,deck.z)
+        }
+      }else if(boardwalk){
         // Follow the rectangular boardwalk, including the corner at each
         // wheel. A straight line from the central pier crosses deep water.
         const side=goal.site==='west'?-1:goal.site==='east'?1:Math.sign(p.x-hub.x)||1
@@ -302,14 +314,14 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(q.kind==='start'){
       if(n===2)state.post=true
       if(n===3){state.valves=0;state.gates={};state.strokes=0}
-      if(n===5)state.finds=0
+      if(n===5){state.finds=0;state.courseChecked=false;state.echoes=false}
       if(n===6)state.notes=0
       step(0,[
         '',"Черемша · Найди на берегу три ящика с лекарствами. Я на пирсе в Ракушках.",
         "Черемша · Рыжик не вышел на связь. Я видел у стана сахуров. Проверь, что там.",
         "Фонарщик · Под настилом уже вода. Открой оба вентиля на мостках, потом запусти насос между ними.",
         "Рыжик · Ветер крутит зеркала. Зафиксируй луч на следующей башне, когда он станет золотым.",
-        "Черемша · «Ласточка» налетела на риф. Найди судовой журнал в обломках.",
+        "Черемша · С «Ласточки» пришёл сигнал бедствия. Катер у конца пирса. Ты за штурвал.",
         "Иней · У замка тот же гул. Ответь колоколами по записи глубиномера."
       ][n])
       if(n>1){state.med++;save()}
@@ -352,23 +364,27 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(s===2)film('СИГНАЛ С РИФА','dusk',['Рыжик · На воде что-то блестит… Видишь за мысом?','Черемша · Это мачта «Ласточки»! Жду у катера в Ракушках.'],'sands')
       }
     }else if(n===5){
-      if(s===0){world.travel(at('landing'));step(1,"Найди журнал. Я останусь у катера.")
-        film('ПАСТЬ','landing',['Черемша · На этой карте под нами девять метров воды.','Кнопик · А мы стоим на камне. Сколько было под килем ночью?'],'journal')}
-      else if(s<4){
-        if(q.site==='sounder'&&!pressure()){say('Лови импульс после вспышки!',1.2);return}
+      if(s===0){
+        world.sail(false,()=>{
+          step(1,"Черемша · Я привяжу катер. Поищи журнал у кормы.")
+          film('ПАСТЬ','landing',['Кнопик · Видишь полосу на борту? Вода была гораздо выше.','Черемша · Или дно было ниже. Проверь, что записал капитан.'],'journal')
+        })
+      }else if(s<4){
         const i=evidence.indexOf(q.site)
         state.finds|=1<<i
-        step(s+1,["Журнал · Вчера под килем было девять метров. Капитан шёл прежним курсом.",
-          "Порода · На свежем изломе нет водорослей. Этот риф поднялся недавно.",
-          "Глубиномер · Толчок в 04:10. В 04:12 глубина упала до метра. Удар в 04:13."][i]+(s===3?" Вернись к катеру.":""))
-      }else if(s===4)step(5,"Черемша · Что случилось раньше? Подтверди толчок у глубиномера или ошибку капитана по журналу.")
-      else if(q.site==='journal')say("Курс совпадает с картой. Сверь время толчка и удара на глубиномере.",5)
-      else if(s===5)step(6,"Толчок поднял риф до удара. Забери запись и возвращайся к катеру.")
-      else{
-        world.travel(at('boat'))
+        if(i===0)step(2,"04:08. Девять метров под килем. Курс верный. Проверь свежий скол за мачтой.")
+        if(i===1)step(3,"Кнопик · На сколе ещё нет ракушек. Сейчас проверю запись глубиномера.")
+        if(i===2)step(6,"04:10 — толчок. 04:12 — под килем метр. Риф поднялся до удара. Отнеси запись на катер.")
+      }else if(s===4){
+        step(5,"Черемша · Мне нужна сама лента. Сними её с глубиномера.")
+      }else if(s===5&&q.site==='journal'){
+        state.courseChecked=true
+        step(5,"Курс верный. Забери ленту из глубиномера у правого борта.")
+      }else if(s===5)step(6,"Кнопик · Вот он, толчок. На три минуты раньше удара. Возвращаюсь с лентой.")
+      else world.sail(true,()=>{
         finish("Черемша · Отнеси запись Инею в Кедровый Звон.")
-        film('ЧЕТЫРЕ УДАРА','boat',['Кнопик · До столкновения глубиномер записал четыре удара.','Черемша · Это горные колокола. Иней из Кедрового Звона знает их язык.'],'port')
-      }
+        film('ЧЕТЫРЕ УДАРА','boat',['Кнопик · На ленте четыре удара. Слышишь?','Черемша · Горные колокола. Иней из Кедрового Звона знает, что они означают.'],'port')
+      })
     }else if(n===6){
       const tone=bells.indexOf(q.site)
       world.ring?.(tone)
@@ -518,8 +534,6 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       const q=go(starts[n],['','Осмотреть берег','Поговорить с Черемшой','Ответить фонарщику','Установить линзу','Поговорить с Черемшой','Передать Инею запись'][n],'start')
       return [q]
     }
-    if(!inland)band.visible=false
-    if(!inland&&n===5&&s>0)return [go('boat','Вернуться к катеру','walk')]
     band.visible=inland
     const fight=(name,...roles)=>inland?battle(name,roles,p,dt):[go(name,titles[n],'walk')]
     if(n===5&&s>0&&dist(p,at('landing'))>60)return [go('boat','Вернуться в Пасть','ferry')]
@@ -569,7 +583,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       const order=[next,...bells.map((_,i)=>i).filter(i=>i!==next)]
       return order.map(i=>go(bells[i],'Ударить · '+notes[i]))
     }
-    if(s===0)return [go('boat','Отплыть в Пасть')]
+    if(s===0)return [go('boat','Сесть за штурвал')]
     if(s<4){
       const i=evidence.findIndex((_,j)=>!(state.finds&1<<j))
       if(i===2&&(phase||dist(p,at('sounder'))<4)){
@@ -580,17 +594,20 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
           state.echoes=true;save()
         }
       }
-      return [go(evidence[i],['Прочитать журнал','Взять образец свежего скола',pressure()?'✦ Записать импульс!':'Жди импульса'][i])]
+      return [go(evidence[i],['Прочитать журнал','Взять образец свежего скола','Снять ленту глубиномера'][i])]
     }
     if(s===4)return [go('landing','Обсудить улики')]
-    if(s===5)return [go('sounder','Подтвердить толчок'),go('journal','Проверить курс')]
+    if(s===5){
+      if(!state.courseChecked&&dist(p,at('journal'))<2.6)return [go('journal','Проверить курс')]
+      return [go('sounder','Снять ленту глубиномера')]
+    }
     return [go('landing','Вернуться в Ракушки')]
   }
   function act(){
     if(!current||!reachable||!canAct())return
     const {kind,bit,pos}=current
     if(kind==='ferry'){
-      world.travel(at(current.site==='landing'?'boat':'landing'));current=null;reachable=false;action.hidden=true;return
+      world.sail(current.site==='landing',()=>{});current=null;reachable=false;action.hidden=true;return
     }
     if(kind==='start'||kind==='task'||kind==='decoy'){
       interact(current);current=null;reachable=false;action.hidden=true;return
@@ -655,7 +672,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     root.visible=active;panel.hidden=!active;player=p;peace=quiet
     if(!active){reachable=false;return}
     const dt=Math.max(0,Math.min(.08,time-previous));previous=clock=time
-    raids(p,dt,indoor)
+    raids(p,dt,indoor||chapter()===5&&!idle())
     if(captain?.visible)captain.rotation.z=.021*Math.sin(time*1.7)
     const flash=(time-impact)/.31
     burst.visible=flash>=0&&flash<1
@@ -692,10 +709,6 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         world.keeper.pose(time)
         world.ranger.rotation.y=walking?Math.atan2(destination.x-1.2-r.x,destination.z+1.93-r.z):.17*Math.sin(time*1.27)
       }
-      const hull=world.cutter.position
-      hull.y=.16+(world.swell?.(hull.x,hull.z,time)??.096*Math.sin(time*1.41))
-      world.cutter.rotation.z=Math.atan(((world.swell?.(hull.x+2,hull.z,time)??0)-(world.swell?.(hull.x-2,hull.z,time)??0))/4)
-      world.cutter.rotation.x=.043*Math.sin(clock*1.86)
       for(const [name,m] of Object.entries(world.devices)){
         const index=mirrors.indexOf(name),n=chapter()
         if(index>=0){

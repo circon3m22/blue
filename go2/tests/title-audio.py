@@ -40,7 +40,10 @@ HTMLMediaElement.prototype.play = function() {
 }
 new MutationObserver(records => {
   for (const {target} of records) {
-    if (target.id === 'introScene' && !target.hidden) cues.push(['collage',track.currentTime])
+    if (target.id === 'introScene' && !target.hidden) {
+      const r=target.getBoundingClientRect()
+      cues.push(['collage',track.currentTime,r.left<=.5&&r.top<=.5&&r.right>=innerWidth-.5&&r.bottom>=innerHeight-.5])
+    }
   }
 }).observe(document,{subtree:true,attributes:true,attributeFilter:['hidden']})
 """
@@ -51,7 +54,7 @@ def check(browser, mobile):
         release.clear()
     else:
         release.set()
-    page = browser.new_page(viewport={'width': 800, 'height': 450},
+    page = browser.new_page(viewport={'width': 844, 'height': 390} if mobile else {'width': 800, 'height': 450},
                             has_touch=mobile, is_mobile=mobile)
     page.set_default_timeout(90000)
     page.add_init_script(probe)
@@ -77,6 +80,8 @@ def check(browser, mobile):
     # The scene loader can pause and resume the same track at the cut.
     assert any(c[:2] == ['sound', True] for c in cues)
     assert any(c[0] == 'collage' and 3 <= c[1] < 15 for c in cues)
+    if mobile:
+        assert any(c[0] == 'collage' and c[2] for c in cues)
     assert game.evaluate('track.loop && !track.muted && track.volume > 0')
 
     def press(selector):

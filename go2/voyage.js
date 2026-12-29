@@ -138,12 +138,63 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     ship.rotation.order='YXZ';ship.rotation.y=yaw;ship.rotation.x=heel
     wrecks.push({x:J+x,z:K+z,yaw,side})
   }
-  model(J,0,K,'Пасть · базальтовая гряда',({bud,rod,box})=>{
-    for(let i=0;i<36;i++){
-      const a=.1+i*.105,r=22+2.7*Math.sin(3.43*i)
-      const x=r*Math.cos(a),z=-r*Math.sin(a)-2,h=1.6+7.7*Math.sin(a)**2*(.68+.32*Math.sin(i*12.23))
-      if(z>1&&x<0)continue
-      for(let q=0;q<5;q++)bud([0x293850,0x39415c,0x535072,0x796475,0x9b827a][q],x-.36*q,h*(q*.18)-.97,z,3.08-q*.44,h*.39,2.9-q*.45,.09,a,.29)
+  // Windward basalt needles. Facets share rings across strata but have
+  // individual fracture planes, pale seams and salt bleached caps.
+  const teeth=[]
+  const moorings=[port(0,41),[J-27,K+7]]
+  span(J-23,K+7,true,11,2.7,u=>1.69+.02*u,'Пасть · причал спасателей',[0,11])
+  model(J,0,K,'Пасть · Каменные клыки',({bud,rod,box,tri})=>{
+    const stone=[0x243343,0x344759,0x566477,0x3e5366,0x839090,0x606a72,0x95a3a2]
+    function spire(x,z,r,h,lean,seed){
+      teeth.push([x,z,r])
+      let last
+      for(const [j,l] of [0,.28,.44,.47,.68,.89,1].entries()){
+        const ring=[]
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4+seed,w=r*(1+.14*Math.sin(seed+7*i))*(1-.55*l*l-(j===6?.21:0))
+          ring.push([x+l*l*lean+w*Math.cos(a),-4+(h+4)*l+.28*Math.sin(i+seed)+l*.52*Math.cos(2*a),z+w*.85*Math.sin(a)+.21*l*r])
+        }
+        for(let i=0;i<8;i++){
+          const n=(i+1)%8
+          if(last){
+            const color=stone[j===3?4:j===6?5:j-1]
+            tri(color,last[i],ring[i],ring[n]);tri(color,last[i],ring[n],last[n])
+          }
+          if(j===6)tri(stone[6],ring[i],ring[n],[x+lean,h+.68,z+.21*r])
+        }
+        last=ring
+      }
+    }
+    for(let i=0;i<24;i++){
+      const a=i*Math.PI/23,r=21+2.3*Math.sin(i*3.1)
+      const x=r*Math.cos(a),z=-r*Math.sin(a)-2
+      spire(x,z,3.3+1.3*Math.cos(i),5+Math.sin(a)**2*10+3.3*Math.sin(4*i),-x*.27,i)
+    }
+    for(const s of [-1,1]){
+      spire(s*14,-13,4,21+s*3,-s*6,s)
+      spire(s*22,-14,3,12,-s*3,s+2)
+      for(let i=0;i<6;i++)spire(s*(16+i*1.35),-5-i*2.7,1.9,3+3*Math.sin(i*5)**2,-s,i*.41)
+    }
+    for(let i=0;i<7;i++)spire(17+i*1.56,6+i*1.46,2.7,2+Math.sin(i*2.2)*1.5,-1,i)
+    // Tattered silhouette of a second wreck on the shoals.
+    for(let i=-6;i<=6;i++){
+      const x=i-6,z=16+.23*i,w=2.7-.041*i*i
+      for(const s of [-1,1]){
+        const end=[x,.86+.18*i+.67*Math.sin(i*4+s),z+s*w]
+        rod(oak,[x,-1,z],end,.18)
+        if(i> -6&&i%4){
+          const next=[x-1,end[1]-.12,end[2]-.23]
+          rod(colors[(i+6)%5],end,next,.24)
+          rod(tar,[x,end[1]-.38,end[2]],[x-1,next[1]-.38,next[2]],.2)
+        }
+      }
+    }
+    rod(tar,[-5,-2,16],[-1,8,18],.27)
+    rod(oak,[-5,6,17],[2,5,18],.14)
+    rod(rope,[-12,.4,16],[-1,8,18],.045)
+    for(let i=0;i<9;i++){
+      const x=-5+i*.38
+      tri(i%3?0xb7af94:0x928c81,[x,6-i*.054,17+i*.054],[x+.4,5.94-i*.054,17.05+i*.054],[x+.8,3+Math.sin(i*7),18.1])
     }
     for(let i=0;i<27;i++){
       const x=13*Math.cos(i*13.9),z=5.1+3.1*Math.sin(i*.72),y=terrain(J+x,K+z)
@@ -151,6 +202,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     }
   })
   function deck(x,z){
+    if(x>=J-23&&x<=J-12&&Math.abs(z-K-7)<1.35)return 1.69+.02*(x-J+23)
     if(x<X-32||x>X+145)return null
     for(const r of routes){
       const u=(x-r.x)*r.dx+(z-r.z)*r.dz,v=(z-r.z)*r.dx-(x-r.x)*r.dz
@@ -159,6 +211,10 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     return null
   }
   function contact(p){
+    if(Math.hypot(p.x-J,p.z-K)<38)for(const [x,z,r] of teeth){
+      const u=p.x-J-x,v=p.z-K-z,d=Math.hypot(u,v)
+      if(d<r&&d>.001){p.x+=u*(r/d-1);p.z+=v*(r/d-1)}
+    }
     for(const hull of wrecks){
       const dx=p.x-hull.x,dz=p.z-hull.z,c=Math.cos(hull.yaw),s=Math.sin(hull.yaw)
       const along=dx*c-dz*s,cross=dx*s+dz*c
@@ -177,12 +233,12 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   }
   const offset=([x,z])=>[3440/3+x,6788/3+z]
   const sites={
-    beach:[1080,shore(1080)-3],port:port(0,-5),boat:port(0,14),
+    beach:[1080,shore(1080)-3],port:port(0,-5),boat:port(0,35),
     camp:offset([0,9]),fire:offset(ForestPost.radio),
     cell:offset([ForestPost.cage[0],ForestPost.cage[1]+1.82]),
     marsh:[X,Z],west:[X-24,Z+18],east:[X+24,Z+18],sluice:[X,Z+20],
     sands:[1232,2366],dawn:[1253,2351],noon:[1267,2371],dusk:[1238,2380],
-    landing:[J-12,K+7],journal:[J-6,K+2.7],core:[J,K-7.9],sounder:[J+10.7,K+4.4]
+    landing:[J-22,K+7],journal:[J-6,K+2.7],core:[J,K-7.9],sounder:[J+10.7,K+4.4]
   }
   const devices={}
   for(const [name,[x,z]] of Object.entries(sites)){
@@ -246,7 +302,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
       }
     })
   }
-  const cutter=model(J-13,.16,K+13,"Катер Черемши",({box,bud,rod})=>{
+  const cutter=model(moorings[0][0],.16,moorings[0][1],"Катер Черемши",({box,bud,rod})=>{
     for(let i=-5;i<=5;i++){
       const w=1.48-.033*i*i
       box(0x155068,i*.56,.31,0,.585,.82,w*2)
@@ -257,6 +313,18 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     box(0xad402b,-.64,2.13,0,2.58,.22,2.12)
     for(const s of [-1,1])for(let i=0;i<3;i++)box(0x294760,-1.34+.69*i,1.69,s*.94,.59,.56,.064)
     rod(tar,[-.71,2,0],[-.71,3.54,0],.06)
+    box(0x26374a,.52,1.69,0,.09,.62,1.56)
+    box(0x303743,-3.1,.38,0,.51,1.11,.84)
+    box(0xbb4632,-3.1,.87,0,.52,.19,.87)
+    for(const side of [-1,1]){
+      for(let i=0;i<4;i++){
+        const a=i*.7
+        rod(rope,[a,1,1.34*side],[a,1.32,1.34*side],.034)
+        rod(rope,[a,1.32,1.34*side],[a+.7,1.32,(i===3?.67:1.34)*side],.038)
+        bud(tar,-2.36+i*.86,.64,side*1.46,.21,.36,.19)
+      }
+      bud(side>0?0x48ffcd:0xfe4635,-.51,2.31,side,.093,.092,.093)
+    }
     bud(gold,-.71,3.55,0,.13,.18,.13)
   })
   const [lensX,lensZ]=sites.sands
@@ -289,5 +357,5 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   const keeper=islandCharacter(art,'keeper')
   keeper.name="Шлюз · Фонарщик"
   keeper.position.set(gate.x+1.12,gate.y-1.26,gate.z+.24);scene.add(keeper)
-  return {sites,deck,contact,devices,cutter,routes,wrecks,ranger,keeper,lamps,patrol:ForestPost.patrol.map(offset)}
+  return {sites,moorings,teeth,deck,contact,devices,cutter,routes,wrecks,ranger,keeper,lamps,patrol:ForestPost.patrol.map(offset)}
 }

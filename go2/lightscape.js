@@ -230,7 +230,7 @@ function islandSky(T,clock){
    if(e.code==='KeyY')nextWeather()
  })
  let sunrise
- function update(p,wet,desert,indoors,landfall=false,harbourPass=false){
+ function update(p,wet,desert,indoors,landfall=false,harbourPass=false,seaFront=0){
    const time=clock.value
    dt=max(0,min(.25,time-previous));previous=time
    if(landfall&&!harbourPass)sunrise=time
@@ -249,10 +249,11 @@ function islandSky(T,clock){
    const mode=landfall||harbourPass?1:setting[1],auto=mode===0
    const cyclone=.5+.5*cos((time-440)*2*PI/863)
    const sand=indoors?0:mode===5?1:auto?smooth(.48,.92,desert)*smooth(.81,.985,front):0
-   const hurricane=indoors?0:mode===4?1:auto?smooth(.951,.999,cyclone)*smooth(.83,.986,front)*(1-sand):0
+   const hurricane=indoors?0:max(seaFront,mode===4?1:auto?smooth(.951,.999,cyclone)*smooth(.83,.986,front)*(1-sand):0)
    const gust=(.72+.18*sin(time*1.52)+.1*sin(time*3.13))*(sand+hurricane)*(reduced.matches?.42:1)
    squall.set(sand,hurricane,gust,squall.w+dt*gust*13)
-   const raininess=auto?max(hurricane,smooth(.87,.981,front)*(1-.92*desert)*(1-sand)):mode===2?.72:mode===3||mode===4?1:0
+   const rainfall=auto?smooth(.87,.981,front)*(1-.92*desert)*(1-sand):mode===2?.72:mode===3||mode===4?1:0
+   const raininess=max(hurricane,rainfall)
    const thunder=mode===3||hurricane>.7||(auto&&front>.967&&desert<.56)
    const snow=smooth(69,92,p.y)*(1-smooth(2050,2120,p.z))
    const strength=raininess*(1-snow)*(1+.74*hurricane)

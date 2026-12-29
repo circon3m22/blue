@@ -56,7 +56,7 @@ test('nest music follows the player across each entrance, cave and battle',()=>{
   const Ridge={nests:[[880,1900],[1040,1900],[1200,1900]]}
   const cues=[]
   const tick=vm.runInNewContext(html.slice(start,html.indexOf('    function _(ht)',start))+';X',{
-    k:()=>({p}),W:true,w:{},m:{},he:()=>2500,oa:Math.hypot,z:false,T:island,Cove:{island},Ridge,
+    k:()=>({p}),W:true,w:{},helm:{rpm:null},m:{},he:()=>2500,oa:Math.hypot,z:false,T:island,Cove:{island},Ridge,
     CapeExplore:{inside:()=>false},KordaScore:{enter:name=>cues.push(name)},eyrie,keep:{},
     ST:()=>0,Nf:()=>[],Amber:{mask:()=>0},g:{tick(){}},b:{tick(){}}
   })

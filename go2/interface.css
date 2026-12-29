@@ -173,3 +173,12 @@ body.at-title #titleScene .titleLockup button{white-space:nowrap}
 @media (max-height:360px){
  #titleScene:has(#saveSlot:not([hidden])){--row:9dvh;font-size:min(5dvh,4vw)}
 }
+.sailing :is(#fieldTools,#southTouchActions,#southZoom,#southKeys,#southView,#guide,#eagle,#swampSurfaceStatus,#southBattleHud,#ret,#pilot,#rescue){display:none!important}
+#helm:not([hidden]){
+ position:fixed;top:max(env(safe-area-inset-top),3%);left:50%;transform:translateX(-50%);
+ display:grid;grid-template-columns:30px auto;align-items:center;gap:4px 10px;
+ padding:8px 14px;background:#0b1528de;border-bottom:2px solid #ffc352;
+ color:#fff1d2;pointer-events:none;white-space:nowrap;font-size:clamp(11px,1.6vw,16px)
+}
+#helm b{grid-row:span 2;width:24px;height:24px;background:#ffca53;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
+#helm small{color:#a7dce5}

@@ -18,6 +18,12 @@ function boot(saved){
  const plane=()=>1.48,port=()=>[1400,2250],world=api.buildVoyage(scene,art,{X:840,Z0:2370,walk:plane},port,plane,plane)
  Object.assign(world.sites,{north:[0,0],low:[10,5],middle:[20,5],high:[30,5]})
  world.travel=p=>hero.copy(p)
+ world.sail=(home,docked)=>{
+   world.arrive=()=>{
+     const [x,z]=world.sites[home?'boat':'landing']
+     hero.set(x,0,z);docked()
+   }
+ }
  const rig=()=>({root:new T.Group(),pose(){}})
  const r=api.createRescue(T,scene,()=>2410,plane,{play(){}},()=>true,port,()=>new T.Group(),()=>true,()=>{},()=>{},world)
  r.models({sahur:rig,skebob:rig})
@@ -82,13 +88,13 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
    assert.notEqual(m.r.current.site,mirror)
  }
  m.visit('sands');m.act();assert.equal(m.r.chapter,5)
- m.visit('boat');m.act();m.act()
+ m.visit('boat');m.act();m.act();assert.equal(m.r.current.site,'boat');m.world.arrive()
  m.visit('journal');m.act();m.visit('core');m.act()
  m.visit('sounder');m.clear()
- for(let i=0;i<40&&!m.r.current.name.includes('Записать');i++)m.tick()
+ assert.match(m.r.current.name,/ленту/)
  m.act();m.visit('landing');m.act()
- m.visit('journal');m.act();assert.equal(m.r.chapter,5)
- m.visit('sounder');m.act();m.visit('landing');m.act()
+ assert.equal(m.r.chapter,5)
+ m.world.arrive()
  assert.equal(m.r.chapter,6)
  m.visit('north');m.act()
  m.visit('middle');m.act();assert(!m.r.finale)
@@ -118,4 +124,15 @@ test('a radio diversion releases the patrol but does not skip the rescue',()=>{
  assert.equal(m.r.guards.length,0)
  assert.equal(m.r.current.site,'cell')
  assert(!m.r.campCleared)
+})
+test('legacy course check at the journal advances durably to the sounder',()=>{
+ const saved={'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:true,next:5,stage:5,finds:7})}
+ let m=boot(saved)
+ m.visit('journal');m.act()
+ assert.equal(m.r.current.site,'sounder')
+ m=boot(saved);m.visit('journal')
+ assert.equal(m.r.current.site,'sounder')
+ m.visit('sounder');m.act();assert.equal(m.r.current.site,'landing')
+ m.visit('landing');m.act();m.world.arrive()
+ assert.equal(m.r.chapter,6)
 })

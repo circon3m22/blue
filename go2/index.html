@@ -435,7 +435,7 @@ body.landing #southBeachHud{visibility:hidden}
 #folio.atlas #mapTip{color:#193953;background:#f1faffde;bottom:10px;left:12px;transform:none;text-shadow:1px 1px white}
 #folio.atlas button:disabled{opacity:.55}
 @media(max-height:500px){#folio.atlas .controls{bottom:12px}#folio.atlas #mapTip{font-size:12px}}
-</style><link rel="stylesheet" href="./interface.css?v=pause9"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
+</style><link rel="stylesheet" href="./interface.css?v=jaw5"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
 <header><button id="home">Корда</button><select aria-label="Перелёт"><option>Перелететь…</option></select><button id="names">Метки</button><button id="low">К земле</button></header>
 <div id="hud" class="panel"></div>
 <div id="flightPrint" role="group" aria-label="Графика полёта (P)">
@@ -535,7 +535,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 <script src="./print-light.js?v=film7"></script>
 <script src="./blast.js?v=1"></script>
 <script src="./ordnance.js?v=2"></script>
-<script src="./lightscape.js?v=air6"></script>
+<script src="./lightscape.js?v=jaw4"></script>
 <script src="./wetland-art.js?v=stands1"></script>
 <script src="./alpine.js?v=air6"></script>
 <script src="./coastal-strand.js?v=tidal1"></script>
@@ -547,7 +547,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
-<script src="./waves.js?v=korda4"></script>
+<script src="./waves.js?v=jaw4"></script>
 <script src="./squall.js?v=front2"></script><script src="./landing.js?v=passage2"></script>
 <link rel="stylesheet" href="./keep.css?v=fieldRow2">
 <script src="./keep-plan.js?v=sewer-keep-halls-4"></script>
@@ -558,9 +558,9 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 <script src="./grotto.js?v=2"></script><script src="./eyrie.js?v=glacier2"></script>
 <script src="./keep.js?v=vault5"></script>
 <script src="./forest.js?v=yard2"></script>
-<script src="./islanders.js?v=1"></script><script src="./voyage.js?v=post3"></script>
+<script src="./islanders.js?v=1"></script><script src="./voyage.js?v=jaw4"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./rescue.js?v=fieldRow3"></script>
+<script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=jaw4"></script>
 <script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=satchel8"></script><link rel="stylesheet" href="./locker.css?v=satchel8">
 <script src="./score.js?v=panels7"></script>
 <script src="./matter.js?v=1"></script>
@@ -8584,10 +8584,13 @@ function kl(x,z){
           if(r>54)continue
           const k=i+j*Se
           const scallop=1.16*sin(u*.53)+.53*cos(v*.87)+.47*sin(.41*u-.76*v)
-          const bed=15.4-hypot(u*.75,(v+.14*u)*1.13)-.16*max(0,v)+scallop
+          const ring=hypot(u*.87,v+1)
+          const bed=14.1-ring+scallop+2.7*cos(3*Math.atan2(v,u))+.86*sin(.87*u)
+          const harbour=je((v-2)/4)*je((-u-7)/4)*je((u+20)/6)*je((13-v)/5)
           const reef=1.91+.14*cos(u*.32+v*.63)+.21*sin(u*.51-v*.34)
           const teeth=je((-v-7)/9)*je((27-r)/5)
-          const plateau=min(reef,1.54+.34*bed)+teeth*(4.4+1.5*sin(u*.81)+.62*cos(v))
+          const dry=je((14-r)/3)
+          const plateau=gy(min(reef,1.58+.79*bed),reef,max(harbour,dry))+teeth*(6.4+2.1*sin(u*.81)+.92*cos(v))
           cn[k]=gy(cn[k],max(-10,plateau),je((54-r)/11))
           duneWeights[k]=0
         }
@@ -18414,6 +18417,34 @@ landPos=position;coastNormal=normal;`,
       );
     }
     let k = { x: 0, y: 0, z: 0 };
+    let motor=null
+    function engine(throttle){
+      if(!n||!s)return
+      const now=n.currentTime
+      if(throttle==null){
+        if(!motor)return
+        motor.gain.gain.setTargetAtTime(0,now,.08)
+        for(const voice of motor.voices)voice.stop(now+.44)
+        motor=null
+        return
+      }
+      if(!motor){
+        const gain=n.createGain(),filter=n.createBiquadFilter()
+        gain.gain.value=0
+        filter.frequency.value=265
+        filter.connect(gain).connect(s)
+        const voices=["triangle","sawtooth","triangle"].map(type=>{
+          const osc=n.createOscillator()
+          osc.type=type;osc.connect(filter);osc.start()
+          return osc
+        })
+        motor={gain,filter,voices}
+      }
+      const hz=34+throttle*48+Math.sin(now*13)*.81
+      motor.voices.forEach((v,i)=>v.frequency.setTargetAtTime(hz*[1,2.019,3][i],now,.12))
+      motor.gain.gain.setTargetAtTime(.043+.035*throttle,now,.09)
+      motor.filter.frequency.setTargetAtTime(179+throttle*283,now,.14)
+    }
     function O(Q, j) {
       if (r) return;
       ((l = j.combat === !0), (u = j.swamp === !0), (p = j.x), (g = j.y), (m = j.z));
@@ -18430,6 +18461,7 @@ landPos=position;coastNormal=normal;`,
       let st = j.yaw || 0;
       ((v = L5(st)), (M = ld(st)));
       let K = n.currentTime;
+      engine(j.rpm)
       if(j.highlands){
         const a=Ridge.drops[0],b=Ridge.drops[1],point=Math.abs(m-a.z)<Math.abs(m-b.z)?a:b;
         const dx=point.x-p,dz=point.z-m,dist=Math.hypot(dx,dz,Math.max(0,Math.abs(point.y-8-g)-9));
@@ -18453,7 +18485,7 @@ landPos=position;coastNormal=normal;`,
         at = Number.isFinite(j.foliage) ? hd(j.foliage) : Xs(lt, -103, -64) * Xs(lt, -13, -29) * (1 - Xs(P, 4, 36));
       (R(
         "waves",
-        c * (0.037 + 0.4 * rt) * (0.95 + 0.14 * ld(f * 0.71)) * (tt ? 0.37 : 1),
+        c * (0.037 + 0.4 * rt + .38*(j.rpm||0)+.26*skyCycle.squall.y) * (0.95 + 0.14 * ld(f * 0.71)) * (tt ? 0.37 : 1),
         it * (0.35 + 0.44 * rt),
         tt ? 870 : 2e3 + rt * 11600,
         K,
@@ -25798,6 +25830,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (m.y = Gt.y + (W && !w.photo ? 0.66 : 0)),
         (m.z = Gt.z),
         (m.yaw = W ? w.turn : ot),
+        (m.rpm = W ? helm.rpm : null),
         (m.shoreZ = he(Gt.x)),
         (m.shoreSlope = (he(Gt.x + 1) - he(Gt.x - 1)) * 0.5),
         (m.across = (Gt.z - m.shoreZ) / oa(1, m.shoreSlope)),
@@ -25875,7 +25908,7 @@ diffuseColor.a*=wetlandAlpha;`,
         (document.body.dataset.beachGraphics = String(j)));
     }
     function St() {
-      if(keep?.inside)return;
+      if(keep?.inside||helm.active)return;
       if (!(!W || qt.paused)) {
         (yt(), w.fixedMode(w.photo || !w.fixed));
         (w===M?y:M).fixedMode(w.fixed);
@@ -25883,7 +25916,7 @@ diffuseColor.a*=wetlandAlpha;`,
       }
     }
     function Dt() {
-      keep?.inside || !W || qt.paused || (yt(), w.setPhoto(!w.photo), nt());
+      keep?.inside || helm.active || !W || qt.paused || (yt(), w.setPhoto(!w.photo), nt());
     }
     function vt(profile=KordaPro.next(j)) {
       if (W) {
@@ -25941,6 +25974,29 @@ diffuseColor.a*=wetlandAlpha;`,
     })
     voyage.ring=i=>{chimes[i].hit=dt;g.cedarAlarm([.8,1.2,1.6][i])}
     voyage.swell=Wilds.wave;
+    const helm=Passage.launch(be,c,voyage,Mn,Nf);
+    let departure
+    voyage.beforeBoard=()=>{
+      // A save at sea must reload with a solid floor and an available cutter.
+      departure=k().depart()
+      snapshot("auto")
+    }
+    voyage.onBoard=()=>{
+      yt();Harbour.clear()
+      if(!T){
+        const state=v.depart()
+        v.leaveBattle();v.hideWalker();T=Cove.island;z=false
+        document.body.dataset.swamp=T.id;qt.setCombatRegion(T.id);qt.setCombatActive(true)
+        F().activate(T);C.arrive(state);C.setPeace(qt.peaceful)
+      }
+    }
+    voyage.disembark=home=>{
+      yt()
+      const [x,z]=voyage.sites[home?'boat':'landing']
+      C.dog.rotation.set(0,0,0)
+      voyage.travel(new Z(x,questFloor(x,z),z))
+      C.refresh(w,dt);nt()
+    }
     voyage.checkpoint=()=>{if(T)C.checkpointHere()};
     voyage.travel=target=>{
       if(!T)return;
@@ -26102,13 +26158,14 @@ diffuseColor.a*=wetlandAlpha;`,
         bell.rotation.z=age<3?.69*Math.sin(age*11)*Math.exp(-age*1.7):0
       }
       topFrame.update(ht);
-      rescue.update(k().p,w.turn,dt,!keep.active&&!landing&&!w.photo&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
-      supplies(k().p,!landing&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen&&!KordaTitle.active&&!keep.frozen,keep.inside&&keep.roomId,Math.min(.08,GtFrame))
-      if(!landing&&!keep.inside){
+      helm.draw(k().p,dt)
+      rescue.update(k().p,w.turn,dt,!helm.active&&!keep.active&&!landing&&!w.photo&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
+      supplies(k().p,!helm.active&&!landing&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen&&!KordaTitle.active&&!keep.frozen,keep.inside&&keep.roomId,Math.min(.08,GtFrame))
+      if(!helm.active&&!landing&&!keep.inside){
         Journey.trace(T?C.p:v.p);Journey.orient(T?C.p:v.p,w.turn,w.photo);
         if(W&&!w.photo&&!qt.paused)Journey.capeVisit(T?C.p:v.p);
       }
-      if(landing||w.photo||keep.frozen)EagleSight.hide()
+      if(helm.active||landing||w.photo||keep.frozen)EagleSight.hide()
       else{
         const walker=k().p
         const cue=keep.active?keep.signal():rescue.signal(walker,Journey.pin)
@@ -26139,7 +26196,8 @@ diffuseColor.a*=wetlandAlpha;`,
 
       const focus=ht.focusPoint??(w.photo?ht.position:k().p);
       const outside=!keep.inside&&(w.photo||!(CapeExplore.inside(focus)||(T?cedar.room(focus.x,focus.z)||Cove.room(focus.x,focus.z)||Wilds.room(focus):v.indoors||Harbour.room)));
-      skyCycle.update(focus,fenSample(fenGrid.blend,focus.x,focus.z)||0,Amber.mask(focus.x,focus.z),!outside,!!landing,ht.harbourPass);
+      const front=helm.active||rescue.chapter===5&&rescue.inMission?1-je((Math.hypot(focus.x-1476.67,focus.z-2602.67)-70)/235):0;
+      skyCycle.update(focus,fenSample(fenGrid.blend,focus.x,focus.z)||0,Amber.mask(focus.x,focus.z),!outside,!!landing,ht.harbourPass,front);
       weatherOrigin.copy(focus);
       if(!w.photo)weatherOrigin.y=Math.max(0,questFloor(focus.x,focus.z));
       snowfall(outside&&skyCycle.squall.x<.1?weatherOrigin:null);
@@ -26185,7 +26243,7 @@ diffuseColor.a*=wetlandAlpha;`,
       f(ht.position,T||z?0:1,cutCave);
       if ((!T && !z)||T===Cove.island) beachLife.update(ht, !T&&v.indoors);
       else beachLife.hide();
-      if(!landing)trail(T?C.p:v.p,dt,T?C:v);
+      if(!helm.active&&!landing)trail(T?C.p:v.p,dt,T?C:v);
       let Gt = o(),
         te = (e ??= DM(t))(c, j, ht);
       if (te === "failed") {
@@ -26195,6 +26253,7 @@ diffuseColor.a*=wetlandAlpha;`,
       te === "lost" || te === "pending" || (EagleSight.setDirectMode(te === "degraded"), a(Gt), r(te === "degraded"));
     }
     function zt(ht = !1) {
+      helm.stop();
       Harbour.clear();Bombs.tick(null,0,true);
       if (T) {
         (Zt(),
@@ -26233,7 +26292,7 @@ diffuseColor.a*=wetlandAlpha;`,
       C.checkpoint(mt.x,mt.z);w.reset(C.p);
     }
     function Yt(ht, Gt = false, te = ht && !Gt && !p0(mt.x,mt.z) ? Cove.district(mt.x, mt.z) : null) {
-      if(!ht)matter.reset();
+      if(!ht){helm.stop();matter.reset()}
       if(!ht&&keep?.active){snapshot("auto");keep.tick(k().p,0,false)}
       const fromFlight=arguments.length===1 && ht;
       if(fromFlight&&flightAim>=0){
@@ -26471,7 +26530,7 @@ diffuseColor.a*=wetlandAlpha;`,
             if(!ht.repeat && !landing && !keep.frozen && !qt.combat.wheelOpen)Q=true;
             return;
           }
-          if (W && !w.photo && qt.combat.keyDown(ht)) {
+          if (W && !helm.active && !w.photo && qt.combat.keyDown(ht)) {
             ht.preventDefault();
             return;
           }
@@ -26511,7 +26570,7 @@ diffuseColor.a*=wetlandAlpha;`,
       );
     }
     clearGesture=TouchPlay.bind(i,{
-      enabled:()=>W&&!landing&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen&&!keep.frozen&&!KordaTitle.active,
+      enabled:()=>W&&!helm.active&&!landing&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen&&!keep.frozen&&!KordaTitle.active,
       run:down=>{et=down},
       jump:()=>{Q=true},
       roll:()=>{if(qt.combat.enabled)k().requestRoll()},
@@ -26759,9 +26818,9 @@ diffuseColor.a*=wetlandAlpha;`,
     let savedAt=-1
     function snapshot(slot){
       if(!W||landing||w.photo||!Vi||Vi.needsFrame||(slot!=="manual"&&KordaTitle.active))return false
-      const {p,yaw,kit,capeLayer}=k().depart()
+      const {p,yaw,kit,capeLayer}=helm.active?departure:k().depart()
       if(!p.toArray().every(Number.isFinite)||kit?.hp<=0)return false
-      const place=z?"Ракушки":T?Wilds.title(p.x,p.z,k().p)||Ridge.title(p.x,p.z)||T.label:"Южный пляж"
+      const place=helm.active?(p.z>2500?"Причал Пасти":"Пирс Ракушек"):z?"Ракушки":T?Wilds.title(p.x,p.z,k().p)||Ridge.title(p.x,p.z)||T.label:"Южный пляж"
       return KordaTitle.save(slot,{p:p.toArray(),yaw,kit,place:keep.name||place,port:z,inland:!!T,keepRoom:keep.roomId,keepData:keep.data,capeLayer})
     }
     addEventListener("pagehide",()=>snapshot("auto"))
@@ -26846,6 +26905,12 @@ diffuseColor.a*=wetlandAlpha;`,
         if(landing){
           const cam=landing.tick(Vi.needsFrame?0:Math.min(.25,Gt/1000),dt);
           if(cam){X(te);_t(cam);ps();return}
+        }
+        if(helm.active){
+          const cam=helm.drive(te,dt,Ce,ze,C)
+          if(cam){X(te);_t(cam)}
+          else snapshot("auto")
+          ps();return
         }
         let hn = et || pe("ShiftLeft") || pe("ShiftRight");
         w.sprint(hn&&Math.hypot(Ce,ze)>.12&&!w.photo);

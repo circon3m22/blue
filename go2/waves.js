@@ -110,7 +110,9 @@ const IslandWaves=(()=>{
     const rogue=(.49+.32*pulse)*sin(peak-.33*cos(peak))-.126*cos(2.*peak)+.235*sin(crossSea);
     const rush=.86*b+.112*dx+.083*dz+1.87*t+.37*sin(.19*dx-.074*dz);
     const surf=.35*cos(rush)+.104*cos(2.*rush);
-    const h=((1.-.63*shoal)*mainSea+reef*rogue+shoal*surf)*(1.+.34*wind);
+    const fetch=smoothstep(.22,1.65,wind)*(1.-shoal);
+    const swell=.43*sin(.115*dx+.194*dz+1.49*t)+.18*sin(.247*dx-.136*dz+1.71*t);
+    const h=((1.-.63*shoal)*mainSea+reef*rogue+shoal*surf+fetch*swell)*(1.+.34*wind);
     const limit=.19+.39*max(0.,-bed);
     const ratio=h/limit;
     return h/sqrt(1.+ratio*ratio);
