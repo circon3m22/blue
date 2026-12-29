@@ -95,7 +95,7 @@ const go2Lens=`
      float opening=smoothstep(.43,.91,cover.b+.21*slits);
      rays+=opening*under*cover.r;
    }
-   vec3 gold=mix(vec3(.067,.064,.03),vec3(.11,.062,.024),dayPhase.y);
+   vec3 gold=mix(vec3(.083,.078,.04),vec3(.135,.076,.031),dayPhase.y);
    return rgb+gold*(1.-weather.w)*dayPhase.x*(rays/float(taps))*(1.-smoothstep(48.,118.,eye));
  }
  // Area samples are only taken at pixel boundaries in the full-size profile.
