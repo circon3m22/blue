@@ -1,7 +1,7 @@
 const Locker=(()=>{
   const A=Arsenal,items=A.catalog
   function art(id){
-    if(A.guns.includes(id))return GearKit.icon(A.guns.indexOf(id))
+    if(A.guns.includes(id))return GearKit.icon(A.gunIcon(A.guns.indexOf(id)))
     if(A.throws.includes(id))return GearKit.icon(4+A.throws.indexOf(id))
     return GearKit.icon(id)
   }
@@ -142,7 +142,7 @@ const Locker=(()=>{
         ${'<i></i>'.repeat(Math.max(0,12-owned.length))}</div>
         <div class="inspect"><strong>${name}</strong><br>${desc}
         ${armor&&A.qty(selected)?' · Осталось '+A.state.hp[selected]:''}
-        ${weapon===1||weapon===3?' · Заряжено '+A.clips[weapon]:''}
+        ${weapon>=1&&weapon!==2?' · Заряжено '+A.clips[weapon]:''}
         <div role="status">${message}</div>${action?'<button class="use">'+action+'</button>':''}</div></div>`
       showModel(el)
       for(const b of el.querySelectorAll('[data-id]'))b.onclick=()=>{

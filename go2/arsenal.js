@@ -1,11 +1,13 @@
 // One magazine per gun, shared by every walker and combat scene.
 const Arsenal=(()=>{
-  const key='go2.armory.1', guns=['paw','pistol','club','uzi'], throws=['frag','fire','smoke','flash','c4']
+  const key='go2.armory.1', guns=['paw','pistol','club','uzi','revolver','volley'], throws=['frag','fire','smoke','flash','c4']
   const catalog={
     club:['Дубинка',0,1,'Ближний бой · ломает деревья'],
     pistol:['Пистолет',14,1,'9 мм · магазин на 17'],
     uzi:['УЗИ',32,1,'9 мм · магазин на 32'],
-    ammo:['Патроны 9 мм',3,20,'Для пистолета и УЗИ'],
+    revolver:['Револьвер',26,1,'Точный выстрел · урон 3 · барабан на 6'],
+    volley:['Тройник',30,1,'Залп веером · до 3 патронов за раз'],
+    ammo:['Патроны 9 мм',3,20,'Для всего огнестрельного оружия'],
     frag:['Осколочная',4,1,'Взрыв по площади'],
     fire:['Коктейль Молотова',3,1,'Оставляет огонь'],
     smoke:['Дымовая',2,1,'Скрывает от врагов'],
@@ -23,8 +25,10 @@ const Arsenal=(()=>{
   const slots={head:'Голова',body:'Корпус',feet:'Обувь'}
   let state
   function restore(value){
-    const fresh={bag:{},wear:{},hp:{},clips:[0,0,0,0],opened:{},weapon:0}
+    const fresh={bag:{},wear:{},hp:{},clips:guns.map(()=>0),opened:{},weapon:0}
     state=value?.bag&&value?.clips?value:fresh
+    // Keep the original four slot numbers when loading an older campaign.
+    state.clips=guns.map((_,i)=>Math.max(0,Math.floor(state.clips[i]||0)))
     if(!allowed(state.weapon))state.weapon=0
     persist()
   }
@@ -71,9 +75,65 @@ const Arsenal=(()=>{
     if(n){state.bag.ammo-=n;state.clips[i]+=n;persist()}
     return state.clips[i]
   }
-  function fire(i){
-    if(!allowed(i)||!(state.clips[i]>0))return false
-    --state.clips[i];persist();return true
+  function fire(i){return spend(i,1)>0}
+  function spend(i,requested){
+    if(!allowed(i)||!state.clips[i])return 0
+    const n=Math.min(state.clips[i],requested)
+    state.clips[i]-=n;persist();return n
+  }
+  function volley(i){
+    const n=spend(i,i===5?3:1)
+    // Keep the first round on the crosshair, including a partial magazine.
+    return [0,-.139,.139].slice(0,n)
+  }
+  function gunIcon(i){return i>=4?guns[i]:i}
+  function shoot(i,origin,axis,scene,box,core,shots){
+    const spread=volley(i)
+    for(const delta of spread){
+      const dir=axis.clone()
+      if(delta){
+        const x=dir.x,z=dir.z,c=Math.cos(delta),s=Math.sin(delta)
+        dir.x=x*c-z*s;dir.z=x*s+z*c
+      }else if(i===3){
+        dir.x+=(Math.random()-.5)*.045;dir.y+=(Math.random()-.5)*.038;dir.z+=(Math.random()-.5)*.045
+        dir.normalize()
+      }
+      const w=i===4?.053:.034
+      const m=box(scene,16768324,...origin,w,w,i===4?.94:i===5?.49:.68)
+      m.material=core;m.lookAt(origin.clone().add(dir))
+      shots.push({m,p:origin.clone(),dir,life:i===5?.42:.75,damage:i===4?3:1,speed:i===4?43:32})
+    }
+    return spread.length
+  }
+  function sparks(emit,p){
+    const colors=[[0xfff0a2,0xf86b31],[0xfffcdd,0x93d9ff],[0xffae33,0xffdb83]]
+    emit(p,3+Math.floor(Math.random()*5),colors[Math.floor(Math.random()*colors.length)],2.3+Math.random()*1.7)
+  }
+  function sidearms(parent,group,box,tube){
+    const brass=0xe7a542,steel=0x465575,dark=0x252338
+    const cylinder=group(parent),triple=group(parent)
+    for(const gun of [cylinder,triple]){
+      box(gun,0x803e32,0,-.004,0,.118,.218,.14).rotation.x=.26
+      box(gun,dark,0,.119,.06,.133,.121,.34)
+      box(gun,brass,0,.076,.139,.058,.094,.035)
+      box(gun,0xe26632,0,.212,.43,.018,.036,.034)
+    }
+    const drum=group(cylinder,0,.136,.091)
+    tube(drum,brass,0,0,0,.118,.118,.201,10).rotation.x=Math.PI/2
+    for(let i=0;i<6;i++)box(drum,dark,.106*Math.sin(i*Math.PI/3),.106*Math.cos(i*Math.PI/3),0,.028,.03,.127)
+    tube(cylinder,steel,0,.153,.351,.056,.056,.326,8).rotation.x=Math.PI/2
+    box(cylinder,brass,0,.194,.347,.047,.034,.327)
+    for(let i=-1;i<=1;i++){
+      tube(triple,steel,i*.091,.136,.361,.048,.048,.503,8).rotation.x=Math.PI/2
+      tube(triple,dark,i*.091,.136,.619,.036,.036,.016,8).rotation.x=Math.PI/2
+    }
+    for(const z of [.158,.518])box(triple,brass,0,.136,z,.294,.122,.042)
+    box(triple,0x955033,0,.051,.345,.21,.076,.243)
+    return (slot,load,remaining)=>{
+      cylinder.visible=slot===4;triple.visible=slot===5
+      if(slot===4)drum.rotation.z=load*Math.PI*2+Math.min(1,remaining*7)*Math.PI/3
+    }
+
   }
   function toss(i){
     const id=throws[i]
@@ -81,7 +141,7 @@ const Arsenal=(()=>{
     --state.bag[id];persist();return true
   }
   function reward(n){
-    const gifts=[null,null,{pistol:1,ammo:34},{smoke:2,frag:2,hide:1},{uzi:1,ammo:64,flash:2},{c4:2,fire:3},{gold:1}][n]
+    const gifts=[null,null,{pistol:1,ammo:34},{smoke:2,frag:2,hide:1},{uzi:1,ammo:64,flash:2},{c4:2,fire:3,revolver:1},{gold:1,volley:1}][n]
     if(!gifts||state.opened['mission'+n])return
     state.opened['mission'+n]=true
     collect(gifts)
@@ -98,7 +158,7 @@ const Arsenal=(()=>{
     if(!catalog[id]||!catalog[id][1]||coins<catalog[id][1]||!give(id))return 0
     return catalog[id][1]
   }
-  const api={catalog,guns,throws,slots,qty,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

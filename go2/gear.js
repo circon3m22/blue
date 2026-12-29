@@ -56,6 +56,25 @@ const GearKit=(()=>{
       oval(wine,20,28,12,8);oval('ed8133',19,27,11,8)
       oval('ffbf55',19,24,9,6);oval('ffbf55',14,28,5,4);oval('ffbf55',24,28,5,4)
       line('ffe8ac',13,24,18,20,2);box(white,15,22,3,2)
+    }else if(id==='revolver'||id==='volley'){
+      const heavy=id==='revolver'
+      line(ink,14,17,7,30,9);line(wood,14,18,8,30,6)
+      line('ed9954',12,18,6,29,2);stud(8,26)
+      plate(ink,9,13,13,12);box(steel,14,17,6,6);box(ink,15,17,4,5)
+      plate(ink,8,10,30,9)
+      box(sky,10,11,26,3);box(white,10,11,24,1);box(iron,10,14,26,2)
+      if(heavy){
+        line(steel,7,10,11,14,3);box(gold,21,15,14,2)
+        cylinder(10,10,14,11,brass,plum,lemon)
+        for(let i=0;i<3;i++)box(wood,13+i*3,14,2,5)
+        stud(33,8)
+      }else{
+        box(ink,19,17,19,6);box(steel,21,17,17,2);box(blue,21,19,15,2)
+        box(brass,23,10,3,12);box(lemon,23,10,2,4)
+        for(let i=0;i<3;i++)box(ink,35,11+i*4,2,3)
+        plate(wood,15,19,13,5);box('df8354',15,19,12,2)
+        box(coral,32,8,2,2)
+      }
     }else if(id===1||id===3){
       const auto=id===3
       // Walnut grip, blued slide, brass cartridge and painted sights.
