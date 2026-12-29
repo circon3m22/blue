@@ -25773,14 +25773,14 @@ diffuseColor.a*=wetlandAlpha;`,
       if(hidden){if(W)qt.pause();else ct()}
       else ft()
     }
-    addEventListener('go2orientation',worldVisibility)
-    (document.addEventListener("visibilitychange",worldVisibility),
-      addEventListener("pageshow", () => {
-        ((Lt = !0), ft(), gt());
-      }),
-      addEventListener("pagehide", (ht) => {
-        ((Lt = !1), W || ct(), gt(), ht.persisted || (b.dispose(), g.dispose()));
-      }));
+    addEventListener('go2orientation',worldVisibility);
+    document.addEventListener("visibilitychange",worldVisibility);
+    addEventListener("pageshow", () => {
+      ((Lt = !0), ft(), gt());
+    });
+    addEventListener("pagehide", (ht) => {
+      ((Lt = !1), W || ct(), gt(), ht.persisted || (b.dispose(), g.dispose()));
+    });
     function J() {
       (lt.clear(), keyboard.reset(), Jt(), fe(), Pe(), Ze(), me(), (G = ut = !1), P.reset(ot, At));
     }
