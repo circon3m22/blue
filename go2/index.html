@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js"></script><link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=field1"></script><script src="./arsenal.js?v=sidearms5"></script>
+<script src="./phone.js?v=turn1"></script><link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=field1"></script><script src="./arsenal.js?v=sidearms5"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -580,7 +580,7 @@ body.landing #southBeachHud{visibility:hidden}
   <div id="launching" role="status" hidden>Загружаем остров<span>…</span></div>
  </div>
 </main>
-<script src="./shore.js?v=reel2"></script><script src="./title.js?v=pro1"></script>
+<script src="./shore.js?v=reel2"></script><script src="./title.js?v=turn1"></script>
 <script id="goatBootMonitor">
 (()=>{
  const byId=id=>document.getElementById(id)
@@ -25712,7 +25712,7 @@ diffuseColor.a*=wetlandAlpha;`,
       G = !1,
       ut = !1;
     function gt(ht = qt.paused) {
-      let Gt = Lt && !document.hidden && !ht && !Vi.contextLost;
+      let Gt = Lt && !document.hidden && !window.go2Portrait && !ht && !Vi.contextLost;
       (g.setVisible(Gt), b.setVisible(Gt));
     }
     function X(ht) {
@@ -25741,10 +25741,15 @@ diffuseColor.a*=wetlandAlpha;`,
       ht.isTrusted && !qt.paused && (W || iV(m.x, m.y, m.z, m.across) > 0.004) && R();
     }
     for (let ht of ["pointerdown", "click", "keydown"]) addEventListener(ht, _,true);
-    (document.addEventListener("visibilitychange", () => {
-      if(document.hidden&&W&&w.photo)Dt();
-      (gt(), document.hidden ? (W ? qt.pause() : ct()) : ft());
-    }),
+    function worldVisibility(){
+      const hidden=document.hidden||window.go2Portrait
+      if(hidden&&W&&w.photo)Dt()
+      gt()
+      if(hidden){if(W)qt.pause();else ct()}
+      else ft()
+    }
+    addEventListener('go2orientation',worldVisibility)
+    (document.addEventListener("visibilitychange",worldVisibility),
       addEventListener("pageshow", () => {
         ((Lt = !0), ft(), gt());
       }),
@@ -26738,7 +26743,7 @@ diffuseColor.a*=wetlandAlpha;`,
       if (((or = !1), Vi.contextLost)) return;
       let Gt = li(0, ht - Ne),
         te = uo(0.08, Gt / 1e3);
-      if (((Ne = ht), (!W && (document.hidden || !Lt)) || (W && qt.paused&&!landing) || (landing&&document.hidden))) {
+      if (((Ne = ht), window.go2Portrait || (!W && (document.hidden || !Lt)) || (W && qt.paused&&!landing) || (landing&&document.hidden))) {
         ps();
         return;
       }

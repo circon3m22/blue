@@ -18,21 +18,24 @@ const KordaTitle=(()=>{
     by('titleMusic').textContent=by('music').textContent
     by('titleGraphics').textContent='Графика · '+KordaPro.labels[mode]
   }
+  const hidden=()=>document.hidden||window.go2Portrait
   function play(){
-    if(active&&!film&&!document.hidden&&enabled())theme.play().catch(sync)
+    if(active&&!film&&!hidden()&&enabled())theme.play().catch(sync)
     else theme.pause()
     sync()
   }
   theme.onplaying=theme.onpause=sync
-  document.addEventListener('visibilitychange',()=>{
+  function visibility(){
     if(!active)return
-    if(document.hidden){theme.pause();cancelAnimationFrame(frame)}
+    if(hidden()){theme.pause();cancelAnimationFrame(frame)}
     else{
       if(film){if(unlock.hidden&&!silent)playFilm()}
       else play()
       animate()
     }
-  })
+  }
+  document.addEventListener('visibilitychange',visibility)
+  addEventListener('go2orientation',visibility)
   by('menuSound').onclick=()=>{
     if(!theme.paused||!enabled())by('music').click()
     play()
@@ -50,13 +53,13 @@ const KordaTitle=(()=>{
     stalled=0
     unlock.hidden=true
     theme.play().catch(error=>{
-      if(id!==revision||!film||document.hidden)return
+      if(id!==revision||!film||hidden())return
       if(error.name==='NotAllowedError')unlock.hidden=false
       else silent=true
     })
   }
   function tick(now){
-    if(!active||document.hidden)return
+    if(!active||hidden())return
     const dt=last?Math.max(0,now-last):0
     if(dt>=(film?15:32)||!last){
       last=now
@@ -90,7 +93,7 @@ const KordaTitle=(()=>{
     theme.pause();theme.loop=false;theme.volume=.79
     theme.src='./audio/reel.mp3'
     theme.onended=()=>{if(film)finish()}
-    if(!silent&&!document.hidden)playFilm()
+    if(!silent&&!hidden())playFilm()
     animate()
   }
   function finish(){
@@ -210,7 +213,7 @@ const KordaTitle=(()=>{
     if(!film&&!e.target.closest('#menuSound,#titleMusic,#replay'))play()
   })
   document.addEventListener('keydown',e=>{
-    if(!active)return
+    if(!active||hidden())return
     e.stopImmediatePropagation()
     const activate=e.code==='Space'||e.code==='Enter'
     if(film){
