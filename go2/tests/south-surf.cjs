@@ -49,3 +49,15 @@ test('a high wash leaves damp sand above the next smaller waves and drains gradu
   assert.equal(sandMoisture(1080,1.4,.75,1.74),0)
   for(const name of ['beach','surfCycle','swashHead','sandMoisture'])assert.ok(waves.coastShader.includes('float '+name+'('))
 })
+test('the wash bends over several metres without short kinks',()=>{
+  let bend=0
+  for(const wind of [0,1.74])for(let t=0;t<27;t+=.4){
+    const edge=x=>swashHead(x,surfCycle(x,t),wind)/.083
+    for(let x=1015;x<1255;x+=.5){
+      const offset=span=>Math.abs(edge(x)-(edge(x-span)+edge(x+span))/2)
+      assert.ok(offset(.5)<.01)
+      bend=Math.max(bend,offset(6))
+    }
+  }
+  assert.ok(bend>.3&&bend<1)
+})

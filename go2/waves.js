@@ -25,13 +25,12 @@ const IslandWaves=(()=>{
   function surfCycle(x,t){
     const u=x-1090.;
     return t*.125+.0056*u+.048*sin(.109*u)+.038*sin(.212*t+.064*u)
-      +.012*sin(.47*u+.32*sin(.27*t))+.004*sin(1.43*u);
+      +.004*sin(.31*u+.32*sin(.27*t));
   }
   // Crest elevations in metres. Only the envelope changes between waves.
   function surfHigh(x,turn,wind){
     const u=x-1090.;
-    return .343+.09*wind+.083*sin(1.83*turn+.052*u)+.042*cos(2.59*turn-.19*u)
-      +.017*sin(.76*u+turn)+.008*sin(2.62*u);
+    return .343+.09*wind+.083*sin(1.83*turn+.052*u)+.033*cos(2.59*turn-.15*u);
   }
   function swashHead(x,cycle,wind){
     const turn=floor(cycle);
