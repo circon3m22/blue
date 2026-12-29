@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>KNOPIK GO 2</title>
+<style>
+  body{margin:0;overflow:hidden;background:#100e26}
+  canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}
+</style>
+<canvas width="1920" height="1080"></canvas>
+<script src="assets.js"></script>
+<script src="engine.js"></script>
+<script src="layout.js"></script>
+<script src="logo.js"></script>
+<script>
+  // The parent owns playback, including pause, sound, replay and skip.
+  async function prepare(){
+    const canvas=document.querySelector('canvas')
+    const response=await fetch('./palette.rgb')
+    if(!response.ok)throw Error('Missing palette')
+    ASSETS.lut=new Uint8Array(await response.arrayBuffer())
+    const engine=await createEngine(canvas,ASSETS)
+    TEX=engine.tex
+    const draw=t=>engine.render(Math.min(t,DURATION-1e-4),SCENE,LOGO)
+    draw(0)
+    return draw
+  }
+  function release(){
+    document.querySelector('canvas').getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+</script>
+</html>

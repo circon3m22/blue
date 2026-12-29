@@ -6,6 +6,8 @@ const KordaTitle=(()=>{
   const theme=new Audio()
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   let film=false,view,frame=0,last=0,stalled=0,clock=0,silent=false,revision=0
+  const identTime=3,filmTime=identTime+12
+  let scene,drawScene,hold=false,timeout
   let page='titleActions',selected=game
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
@@ -29,7 +31,7 @@ const KordaTitle=(()=>{
     if(!active)return
     if(hidden()){theme.pause();cancelAnimationFrame(frame)}
     else{
-      if(film){if(unlock.hidden&&!silent)playFilm()}
+      if(film){if(unlock.hidden&&!silent&&!hold)playFilm()}
       else play()
       animate()
     }
@@ -58,6 +60,33 @@ const KordaTitle=(()=>{
       else silent=true
     })
   }
+  function prepareScene(){
+    const element=document.createElement('iframe')
+    element.id='introScene'
+    element.tabIndex=-1
+    element.setAttribute('aria-hidden','true')
+    element.hidden=true
+    scene=element
+    timeout=setTimeout(()=>{if(scene===element&&!drawScene)finish()},30000)
+    element.onload=async()=>{
+      try{
+        const draw=await element.contentWindow.prepare()
+        if(scene!==element)return
+        clearTimeout(timeout)
+        drawScene=draw
+        if(hold){
+          hold=false
+          if(!silent&&!hidden())playFilm()
+        }
+      }catch(error){
+        if(scene!==element)return
+        console.warn('GO 2 intro',error)
+        finish()
+      }
+    }
+    element.src='./intro/index.html'
+    opening.before(element)
+  }
   function tick(now){
     if(!active||hidden())return
     const dt=last?Math.max(0,now-last):0
@@ -65,15 +94,28 @@ const KordaTitle=(()=>{
       last=now
       if(film){
         if(!unlock.hidden)view.opening(0,true)
-        else{
+        else if(!hold){
           if(!silent){
             const time=theme.currentTime
             stalled=time>clock?0:stalled+dt
             clock=time
             if(stalled>3200){silent=true;theme.pause();revision++}
           }else clock+=dt/1000
-          if(clock>=12){finish();return}
-          view.opening(clock)
+          if(clock>=filmTime){finish();return}
+          if(clock<identTime)view.opening(Math.min(clock,2.65))
+          else if(drawScene){
+            scene.hidden=false
+            drawScene(clock-identTime)
+          }else{
+            // On slow connections keep the last BLUE frame and the musical
+            // cut together until the first frame has actually been rendered.
+            hold=true;clock=identTime
+            if(!silent){
+              theme.pause()
+              if(theme.seekable.length&&theme.seekable.end(0)>=identTime)theme.currentTime=identTime
+            }
+            view.opening(2.65)
+          }
         }
       }else view.menu(reduce.matches?0:now/1000,now)
     }
@@ -91,14 +133,19 @@ const KordaTitle=(()=>{
     title.classList.add('showReel')
     unlock.hidden=true;opening.hidden=false
     theme.pause();theme.loop=false;theme.volume=.79
-    theme.src='./audio/reel.mp3'
+    prepareScene()
+    theme.src='./audio/blue-intro.mp3'
     theme.onended=()=>{if(film)finish()}
     if(!silent&&!hidden())playFilm()
     animate()
   }
   function finish(){
     if(!film)return
-    revision++;film=false
+    revision++;film=false;hold=false
+    clearTimeout(timeout)
+    if(drawScene)scene.contentWindow.release()
+    scene.remove()
+    scene=drawScene=null
     theme.pause();theme.onended=null
     opening.hidden=true;title.classList.remove('showReel')
     theme.src='./audio/title.mp3';theme.loop=true;theme.volume=.57
@@ -203,11 +250,17 @@ const KordaTitle=(()=>{
       try{keys.forEach((key,i)=>mode.state[i]===null?localStorage.removeItem(key):write(key,mode.state[i]))}catch{}
       history.replaceState(null,'','./')
     }
-    if(!mode&&!get('go2.started')&&!get('go2.delivery.2'))history.replaceState(null,'','#arrival')
     window.goatBoot.watch()
     requestAnimationFrame(()=>requestAnimationFrame(()=>start(mode||'play')))
   }
-  game.onclick=()=>enter(false)
+  game.onclick=()=>{
+    if(returnToGame){enter(false);return}
+    const target=Campaign.destination()
+    if(!target.startsWith('#')){location.assign(target);return}
+    if(target==='#load-auto'){enter(read('auto'));return}
+    history.replaceState(null,'',target)
+    enter(false)
+  }
   by('titleFly').onclick=()=>enter('fly')
   title.addEventListener('pointerdown',e=>{
     if(!film&&!e.target.closest('#menuSound,#titleMusic,#replay'))play()

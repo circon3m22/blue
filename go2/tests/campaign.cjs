@@ -16,11 +16,14 @@ test('first opening clears only GO 2 progress once, then follows the winter chec
   const keys=['go2.save.auto','go2.save.manual','go2.delivery.2','go2.journal.1','go2.keep.1','go2.rescue.1','go2.started']
   const data=Object.fromEntries(keys.map(key=>[key,'old']))
   Object.assign(data,{'goat-snow-checkpoint':'old','go2.music':'off','go2-south-graphics':'3'})
-  assert.equal(boot(data).location.url,'./winter.html')
+  const first=boot(data)
+  assert.equal(first.location.url,undefined)
+  assert.equal(first.classes.has('boarding'),false)
+  assert.equal(first.api.destination(),'./winter.html')
   for(const key of keys)assert.equal(data[key],undefined)
   data['go2.winter.1']='chapter:wind'
   data['go2.save.manual']='fresh'
-  assert.equal(boot(data).location.url,'./winter.html#chapter:wind')
+  assert.equal(boot(data).api.destination(),'./winter.html#chapter:wind')
   assert.equal(data['go2.save.manual'],'fresh')
   assert.equal(data['goat-snow-checkpoint'],'old')
   assert.equal(data['go2.music'],'off')
@@ -32,9 +35,12 @@ test('the first island frame ends loading and subsequent visits restore the auto
   assert.ok(classes.has('boarding'))
   api.ready()
   assert.ok(!classes.has('boarding'))
-  assert.equal(boot(data).location.url,'#arrival')
+  assert.equal(boot(data).api.destination(),'#arrival')
   data['go2.save.auto']=JSON.stringify({p:[1,2,3],state:[null,null,null]})
-  assert.equal(boot(data).location.url,'#load-auto')
+  const menu=boot(data)
+  assert.equal(menu.location.url,undefined)
+  assert.equal(menu.classes.has('boarding'),false)
+  assert.equal(menu.api.destination(),'#load-auto')
 })
 test('selecting a mission removes the previous autosave but a reload preserves progress',()=>{
   for(let n=2;n<=6;n++){

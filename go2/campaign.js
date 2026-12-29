@@ -34,6 +34,7 @@ const Campaign=(()=>{
       return Number(id.slice(7))<=(data.next||2)
     }catch{return false}
   }
+  const linked=!!location.hash
   let hash=location.hash.slice(1)
   if(!winter&&!unlocked(hash)){
     hash=''
@@ -56,18 +57,24 @@ const Campaign=(()=>{
   if(winter&&!hash&&get(version)==='winter'&&valid(winterStages,get(checkpoint))){
     history.replaceState(null,'','#'+get(checkpoint))
   }
-  if(!winter&&!hash){
-    if(get(version)==='island'){
-      let slot
-      try{slot=JSON.parse(get('go2.save.auto'))}catch{}
-      const target=slot?.p?.length===3&&slot.p.every(Number.isFinite)&&slot.state?.length===3?'load-auto':get('go2.delivery.2')?'beach':'arrival'
-      history.replaceState(null,'','#'+target)
-    }else{
+  // Opening the root always shows the film and menu. Resolve the save only
+  // on Play, or when recovering from a link to a locked chapter.
+  function destination(){
+    if(get(version)!=='island'){
       const stage=get(checkpoint)
-      location.replace('./winter.html'+(valid(winterStages,stage)?'#'+stage:''))
+      return './winter.html'+(valid(winterStages,stage)?'#'+stage:'')
     }
+    let slot
+    try{slot=JSON.parse(get('go2.save.auto'))}catch{}
+    if(slot?.p?.length===3&&slot.p.every(Number.isFinite)&&slot.state?.length===3)return '#load-auto'
+    return get('go2.delivery.2')?'#beach':'#arrival'
   }
-  if(!winter){
+  if(!winter&&linked){
+    if(!hash){
+      const target=destination()
+      if(target.startsWith('#'))history.replaceState(null,'',target)
+      else location.replace(target)
+    }
     document.documentElement.classList.add('boarding')
     if(hash==='arrival')document.documentElement.classList.add('landfall')
   }
@@ -196,5 +203,5 @@ const Campaign=(()=>{
     e.stopImmediatePropagation()
     if(e.key==='Escape'){e.preventDefault();document.querySelector('#goSettings .leave').click()}
   },true)
-  return {settings,ready}
+  return {settings,ready,destination}
 })()
