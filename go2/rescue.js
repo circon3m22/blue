@@ -495,7 +495,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       const thrower=g.role==='grenadier'
       if(g.charge)g.charge.visible=g.wind||g.timer<1.6
       const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
-      if(world?.cover?.(g.p,p)||shot&&world?.blocked?.(g.p,g.wind?g.aim:p)){
+      if(world?.cover?.(g.p,p)||(shot||thrower)&&world?.blocked?.(g.p,g.wind?g.aim:p)){
         g.wind=false;g.timer=rest;continue
       }
       if(dist(p,center)>25){g.wind=false;continue}
@@ -526,7 +526,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(g.landed&&g.timer>.52)g.p.y=ground+.79
         else{
           g.landed=false
-          if(d<range&&g.timer<=0&&!(thrower&&world?.cover?.(g.p,p))){
+          if(d<range&&g.timer<=0){
             g.wind=true;g.timer=wind;g.aim=p.clone();g.aim.y=floor(p.x,p.z);g.from=g.p.clone();if(g.air)g.aim.addScaledVector(dir,-.62)
             KordaScore.combat()
           }else if(thrower&&d<4&&dist(g.p,center)<11){
@@ -823,7 +823,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
   }
   function signal(p,pin){
-    const mission=chapter()<=6&&!idle()||waypoint?.kind==='gate'
+    const mission=chapter()<=6&&!idle()||(!pin&&waypoint?.kind==='gate')
     const goal=mission?waypoint:pin?target(vec(pin[0],pin[1]),'Метка','pin'):waypoint
     const out={target:goal?.pos,hints:[],route:[],enemies:[],mission,pinned:!mission&&!!pin}
     if(goal&&dist(p,goal.pos)>.25){

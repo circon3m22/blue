@@ -4,7 +4,7 @@ const read=file=>require('node:fs').readFileSync(__dirname+'/../'+file+'.js','ut
 function boot(saved){
  const scene=new T.Scene(),nodes={},events={}
  const node=()=>({append(){},animate(){},querySelector:id=>nodes[id]??=node()})
- const api=require('node:vm').runInNewContext(['forest','islanders','voyage','skebob','rescue'].map(read).join('\n;')+';({buildVoyage,createRescue,ForestPost})',{
+ const api=require('node:vm').runInNewContext(['forest','islanders','voyage','blast','skebob','rescue'].map(read).join('\n;')+';({buildVoyage,createRescue,ForestPost})',{
   document:{getElementById:id=>nodes[id]??=node(),createElement:node},
   localStorage:{getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v},addEventListener:(k,fn)=>events[k]=fn,
   KordaScore:{combat(){}},EagleSight:{active:true}
@@ -25,7 +25,8 @@ function boot(saved){
    }
  }
  const rig=()=>({root:new T.Group(),pose(){}})
- const r=api.createRescue(T,scene,()=>2410,plane,{play(){}},()=>true,port,()=>new T.Group(),()=>true,()=>{},()=>{},world)
+ const sounds=[]
+ const r=api.createRescue(T,scene,()=>2410,plane,{play(kind){sounds.push(kind)}},()=>true,port,()=>new T.Group(),()=>true,()=>{},()=>{},world)
  r.models({sahur:rig,skebob:rig})
  let clock=0
  const hero=new T.Vector3()
@@ -33,7 +34,7 @@ function boot(saved){
  const visit=name=>{const [x,z]=world.sites[name];hero.set(x,0,z);tick()}
  const act=()=>{assert.equal(nodes.button.hidden,false,r.objectiveText());nodes.button.onclick();tick()}
  const clear=()=>{for(const g of r.guards){g.hp=0;r.struck(g)}tick()}
- return {r,hero,visit,act,clear,tick,world}
+ return {r,hero,visit,act,clear,tick,world,sounds}
 }
 test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
  const saved={'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:true,club:true,next:2,stage:-1})}
@@ -109,6 +110,10 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
  m.world.barbacan=()=>new T.Vector3(1200,0,1800);m.tick()
  assert.match(m.r.objectiveText(),/барбакана/)
  assert.equal(m.r.signal(m.hero).target.z,1800)
+ const pin=m.r.signal(m.hero,[33,99])
+ assert.equal(pin.pinned,true)
+ assert.equal(pin.target.z,99)
+ assert.ok(pin.route.length>1)
 })
 test('returning the medicine on the pier starts the forest mission without a second prompt',()=>{
  const saved={'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:false,club:true,stage:0})}
@@ -142,4 +147,21 @@ test('legacy course check at the journal advances durably to the sounder',()=>{
  m.visit('sounder');m.act();assert.equal(m.r.current.site,'landing')
  m.visit('landing');m.act();m.world.arrive()
  assert.equal(m.r.chapter,6)
+})
+
+test('the forest grenadier waits for a clear throw and leaves a live grenade behind',()=>{
+ const m=boot({'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:true,club:true,next:2,stage:-1})})
+ m.visit('port');m.act();m.visit('camp');m.clear();m.visit('fire')
+ const g=m.r.guards.find(o=>o.role==='grenadier')
+ assert.ok(g)
+ m.hero.copy(g.p);m.hero.x+=5
+ m.world.blocked=()=>true
+ for(let i=0;i<50;i++)m.tick()
+ assert.ok(!g.wind&&!m.sounds.includes('boom'))
+ m.world.blocked=()=>false
+ for(let i=0;i<96&&!m.sounds.includes('action2');i++)m.tick()
+ assert.ok(m.sounds.includes('action2'))
+ g.hp=0;m.r.struck(g)
+ for(let i=0;i<26;i++)m.tick()
+ assert.equal(m.sounds.filter(s=>s==='boom').length,1)
 })

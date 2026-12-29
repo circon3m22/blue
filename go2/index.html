@@ -557,11 +557,11 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <link rel="stylesheet" href="./eyrie.css?v=trail11">
 <script src="./skebob.js?v=raid2"></script>
 <script src="./grotto.js?v=2"></script><script src="./eyrie.js?v=trail11"></script>
-<script src="./keep.js?v=trail11"></script>
+<script src="./keep.js?v=prism2"></script>
 <script src="./forest.js?v=yard2"></script>
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=jaw4"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=trail11"></script>
+<script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=prism2"></script>
 <script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=plum2"></script><link rel="stylesheet" href="./locker.css?v=plum2">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=1"></script>
@@ -4902,6 +4902,9 @@ var{sin:Dl,cos:JA,PI:KI}=Math,yT=2102820,jA=11032621,Mg=14387267;function tc(i){
         Bombs.tick(t,0,true)
         for(const item of D)item.m.removeFromParent()
         D.length=0
+      },
+      sightCrabs(out){
+        for(const actor of T)if(actor.crab&&actor.root.visible&&canFight(actor))out.push(actor.p)
       },
       saveKit(){return {hp:E,ammo:W,slots:P.slice(),slot:st,reload:et}},
       loadKit(s){E=s.hp;P=Arsenal.clips;st=Arsenal.weapon;W=P[st];K=Ni[st];et=s.reload;Lt(0);xt()},showWeapon(nt){nt||(mt.muzzle.parent.visible=!1)},heal(){E=Bf(3,E+1),xt()},peaceful(nt){j=nt;for(let St of T)St.root.visible=canFight(St);Tt.visible=!1,y=null,b=1.05,nt&&(Os("#hurt").style.opacity=0,Os("#ret").hidden=!0),xt()},reload:qt,start(){!R&&!U&&(R=!0,O=null)},drag(nt,St){R&&(O={x:nt,z:St})},toss(){if(R&&Bombs.trigger(t)){R=U=!1;O=z=null;return}R&&(U=!0,R=!1)},cancel(){U=R=!1,O=z=null}}}var{sin:ss,cos:zo,hypot:wg,max:ec,min:vT}=Math,Uf=-1.52;function k2(i,t){let e=.16*ss(i*.52)+.18*zo(t*.53)+.055*ss(i+t)+ec(0,-t)*.072-ec(0,wg(i*.99,t+4)-14.8)*.72,n=wg(.84*i,t-8)+1.2*ss(i*.33)+.67*zo(.6*t+.23*i),s=-.23+.082*ss(.62*i+.47*t)+.058*zo(.72*t)-.135*ec(0,n-10)-.34*ec(0,n-19)-.68*ec(0,1-t);return ec(e,s)}var L2=i=>ec(0,vT(1,i)),vg=i=>L2(i)**2*(3-2*L2(i));function bg(i,t,e,n=k2(i,t)){let s=Uf-n,r=vg((2.7-s)/2.9),o=wg(.84*i,t-8),a=t+vg((t-3)/10)*.84*(o+8-t),c=.68*a+1.54*e+.51*ss(.43*i+.34*e)+.18*zo(.73*t-.49*i)-.71*r,l=ss(c-.39*zo(c)),u=.82+.17*ss(.59*e+.21*i)+.07*zo(.37*e-.52*t),h=.139*ss(.9*i-.87*t-2.37*e)+.061*zo(1.7*t-.69*i+3.26*e+ss(.73*i+.47*t)),f=.46*l+.1*(2*l*l-1),A=u*f*(1+.4*r)+h*(1-.64*r),d=1.54*e+16.8+.51*ss(.43*i+.34*e)-.54*ss(.33*i)+.025*(a-27),p=u*(.045+.425*ss(d+.28*zo(d)))+.017*ss(2.51*i+e),g=vg((1.32-s)/.99);return Uf+A+(p-A)*g}var ZA=`
@@ -26169,7 +26172,7 @@ diffuseColor.a*=wetlandAlpha;`,
             if(T){
               C.sightEnemies(cue.enemies);C.sightCollectibles(cue.hints)
               for(const g of eyrie.targets)cue.enemies.push(g.p)
-            }
+            }else v.combat("sightCrabs",cue.enemies)
             for(const h of Wilds.rooms)hint(h.x,h.z+h.d/2+.24)
             for(const h of Cedar.houses)hint(Cedar.X+h.door[0],Cedar.Z+h.door[1])
             for(const h of Cove.houses)hint(h.x,h.z+h.dir*3.23,Cove.deck)

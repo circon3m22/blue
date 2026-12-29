@@ -1352,10 +1352,11 @@ function createKeep(T,scene,art,api){
       }
     }else{
       const gates=doors.filter(d=>!locked(d))
-      if(!target)target=hints[0]
-      if(!target&&!save.end){
+      if(!save.end){
         const goals=['b1','b4','b6','b3!','c2','c0!','c5!','c7!','c9','c8!','l1','l0','l4','l2','l3!','g0','g7','g5!','g9','g8!','r0','r3','r5!']
         const want=goals.find(k=>!f[k])?.replace('!','')
+        // Optional supplies glow but never replace the required puzzle or exit.
+        if(want===R.id)target=hints[0]
         const seen=new Set([R.id]),queue=gates.map(d=>[d,d])
         for(let i=0;i<queue.length;i++){
           const [door,first]=queue[i],next=rooms[door.to]
