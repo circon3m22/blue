@@ -11,7 +11,7 @@ function boot(files,api,saved={}){
   const document={body:element(),createElement:element,querySelector:()=>null,
     getElementById:id=>elements[id]??=element()}
   document.getElementById('southMenu').hidden=true
-  const browser={document,innerWidth:844,innerHeight:390,setTimeout:f=>f(),
+  const browser={document,performance:{now:()=>1000},innerWidth:844,innerHeight:390,setTimeout:f=>f(),
     addEventListener:(name,f)=>events[name]=f,removeEventListener:name=>delete events[name],
     localStorage:{getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v}}
   return {api:runInNewContext(files.map(read).join('\n;')+'\n;'+api,browser),events,elements}
@@ -60,7 +60,9 @@ test('Ракушки dawn passes follow town coordinates and clean up once on fi
 })
 function beach(saved){
   const {api,events,elements}=boot(['arsenal.js','gear.js','stock.js','stalls.js','locker.js'],'({Arsenal,Locker})',saved)
-  const sites=new Proxy({},{get:()=>[860,900]}),awards=[]
+  const sites=new Proxy({market:[1404,2214,Math.atan(.5)],port:[1421,2258]},{
+    get:(obj,id)=>obj[id]??[860,900]
+  }),awards=[]
   const update=api.Locker.world(T,new T.Scene(),()=>new T.Group(),()=>0,sites,
     {X:0,Z:0},()=>20,()=>{},label=>awards.push(label))
   const p=new T.Vector3(1010,0,14)
@@ -68,6 +70,17 @@ function beach(saved){
   tick()
   return {p,tick,group:update.group,button:elements.supply,A:api.Arsenal,events,awards}
 }
+test('Rakushki merchant uses the town market, independently of the pier mission',()=>{
+  const {p,tick,group,button}=beach({})
+  const booth=group.children.find(m=>m.children.some(n=>n.name==='uzi'))
+  assert.deepEqual(booth.position.toArray(),[1404,0,2214])
+  assert.equal(booth.rotation.y,Math.atan(.5))
+  p.set(1423,0,2258);tick()
+  assert(button.hidden)
+  p.set(1405,0,2216);tick()
+  assert.equal(button.hidden,false)
+  assert.match(button.textContent,/Торговать/)
+})
 test('A broken barrel stays broken, with automatic pickup after reload',()=>{
   const saved={}
   const {A,p,tick,button}=beach(saved)

@@ -188,6 +188,11 @@ const Stalls=(()=>{
       return mesh
     }
     const counter=carved(({box,pole,bud,rod})=>{
+      if(id==='quay'){
+        // Match the sloping limestone paving on the fountain square.
+        box(0x9b8166,0,-.106,.063,5.24,.284,2.088)
+        for(let i=-3;i<=3;i++)box(i%2?0xd5c3a9:0xe1cba5,i*.752,.043,.063,.742,.066,2.126)
+      }
       box(timber,0,.42,.172,4.92,.84,1.63)
       // Dark slatted back and side panels isolate the stock from the road.
       for(let j=-12;j<=12;j++){
@@ -281,14 +286,20 @@ const Stalls=(()=>{
   // from the real merchandise, including the perspective of the upper row.
   function open(T,entry,from,hero,loot,save,finish){
     const model=entry.mesh,[,seller,...goods]=model.children
-    const base=goods.map(m=>m.position.y),origin=model.position,places=layout(entry.id)
+    // Aim the camera and touch targets along the same shop front, including
+    // the rotated street grid in Rakushki. Shelves are fixed while trading.
+    const at=(x,y,z)=>model.localToWorld(new T.Vector3(x,y,z))
+    const base=goods.map(m=>m.position.y),origin=at(0,0,0)
+    const places=layout(entry.id).map(({x,y,z})=>[
+      at(x,y-.115,z+.337),at(x+.384,y-.115,z+.337),at(x,y+.614,z)
+    ])
     const camera=new T.PerspectiveCamera(42,1,.05,1100)
     camera.focusPoint=origin.clone()
     camera.photo=true
     camera.shopFocus=new T.Vector2()
     const start=from.position.clone(),rotation=from.quaternion.clone()
-    const aim=origin.clone().add(new T.Vector3(0,1.51,0))
-    const end=origin.clone().add(new T.Vector3(0,3.59,6.1))
+    const aim=at(0,1.51,0)
+    const end=at(0,3.59,6.1)
     const before=hero.visible
     const layer=document.createElement('div')
     layer.id='streetMarket'
@@ -386,11 +397,8 @@ const Stalls=(()=>{
         tags[i].setAttribute('aria-pressed',String(on))
         // Reprint each tag at display resolution on its 3D plaque. The same
         // projected bounds catch taps on both the object and its price.
-        const {x,y,z}=places[i]
-        const point=new T.Vector3(x,y-.115,z+.337).add(origin).project(camera)
-        const right=new T.Vector3(x+.384,y-.115,z+.337).add(origin).project(camera)
+        const [point,right,worldTop]=places[i].map(p=>p.clone().project(camera))
         const width=(right.x-point.x)*innerWidth
-        const worldTop=new T.Vector3(x,y+.614,z).add(origin).project(camera)
         Object.assign(tags[i].style,{left:(point.x+1)*50+'%',top:(1-point.y)*50+'%',
           width:width+'px',height:Math.max(0,(worldTop.y-point.y)*innerHeight*.5+width*.12)+'px',
           fontSize:Math.min(23,width*.153)+'px'})

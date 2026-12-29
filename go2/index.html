@@ -554,7 +554,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=post3"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./rescue.js?v=fieldRow3"></script>
-<script src="./gear.js?v=sidearms5"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=3"></script><script src="./locker.js?v=display6"></script><link rel="stylesheet" href="./locker.css?v=counter">
+<script src="./gear.js?v=sidearms5"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=market4"></script><script src="./locker.js?v=market7"></script><link rel="stylesheet" href="./locker.css?v=counter">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
@@ -11047,6 +11047,8 @@ landPos=position;coastNormal=normal;`,
     function town(h,x,z){return [h.x+x*h.c+z*h.s,h.z-x*h.s+z*h.c]}
     // The promenade, potters' lane, market and municipal terrace. Coordinates
     // below are eastings / northings in metres from the foot of the pier.
+    // Replace the decorative east booth by the fountain with the real shop.
+    const market={x:4.8,z:-52.3,yaw:G2};
     const roads=[],squares=[[-.42,-48.65,16.98,10.05],[0,-80.23,16.22,5.63],[0,-9.41,10,6]];
     function lane(width,...knots){roads.push([width,...knots.map(([x,n])=>[x,-n])])}
     const streets=[
@@ -11569,7 +11571,7 @@ landPos=position;coastNormal=normal;`,
       if(shown&&shown.multi)shown.group.children[1].visible=shown.level>1.45;
     }
     function zone(x,z){const [u,v]=Nf(x,z);return abs(u)<86&&v<12&&v>-111}
-    return {zone,homes,openHomes:homes.filter(h=>!h.ruin),roads,squares,flights,paving,local,town,paved,level,lot,contact,floor,safe,draw,
+    return {zone,homes,market,openHomes:homes.filter(h=>!h.ruin),roads,squares,flights,paving,local,town,paved,level,lot,contact,floor,safe,draw,
       preview(h,open){
         if(h.ruin)return;
         if(open)approach=h;else if(approach===h)approach=null;
@@ -12970,8 +12972,9 @@ landPos=position;coastNormal=normal;`,
       [-35.9, -14.6, 0x9d543a],
       [-29, -34, 0x327b75],
       [22, -34, 0xd18c2d],
-      [4.8, -52.3, 0x417b83],
     ];
+    const stall=Harbour.market;
+    a.push([stall.x,stall.z+.07,2.58,1.02,0,Ws(stall.x,stall.z)+3.36]);
     for (const [x, z, paint] of booths) {
       if(inDoorway(x,z,1.64))continue;
       f(x, Ws(x, z), z);
@@ -25902,7 +25905,9 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     if(rescue.club)voyage.reinforce()
     for(let n=2;n<=rescue.chapter;n++)Arsenal.reward(n)
-    const supplies=Locker.world(be,c,CoveArt,questFloor,voyage.sites,Cedar,he,entry=>{
+    const {x:marketX,z:marketZ,yaw:marketYaw}=Harbour.market
+    const stallSites={...voyage.sites,market:[...Fl(marketX,marketZ),marketYaw]}
+    const supplies=Locker.world(be,c,CoveArt,questFloor,stallSites,Cedar,he,entry=>{
       if(landing)return
       yt()
       landing=Journey.trade(entry,w.camera,k().dog,()=>{

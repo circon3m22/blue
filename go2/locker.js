@@ -233,7 +233,9 @@ const Locker=(()=>{
       group.add(mesh);const entry={id,type,mesh,items,room};entries.push(entry);return entry
     }
     function near(id,type,[x,z],dx,dz,items){place(id,type,x+dx,z+dz,items)}
-    near('quay','shop',sites.port,2,0)
+    const [marketX,marketZ,marketYaw=0]=sites.market
+    const quay=place('quay','shop',marketX,marketZ,null)
+    if(quay)quay.mesh.rotation.y=marketYaw
     // The gate is at z=13 in the yard. Leave room inside it for the
     // 6.1 m camera approach as well as a clear path past the watchtower.
     near('wood','shop',sites.camp,4.65,-2.6)
@@ -388,7 +390,9 @@ const Locker=(()=>{
           const dwarf=entry.mesh.children[1]
           dwarf.pose(performance.now()*.001)
           dwarf.position.y=1.32+.023*Math.sin(performance.now()*.003)
-          dwarf.rotation.y=Math.max(-.55,Math.min(.55,(p.x-q.x)*.18))
+          const angle=entry.mesh.rotation.y
+          const across=(p.x-q.x)*Math.cos(angle)-(p.z-q.z)*Math.sin(angle)
+          dwarf.rotation.y=Math.max(-.55,Math.min(.55,across*.18))
         }
         if(entry.type==='barrel')continue
         if(entry.type==='drop'){

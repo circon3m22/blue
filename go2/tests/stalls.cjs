@@ -26,6 +26,10 @@ test('all nineteen merchandise designs fit the shelves and project onto separate
     const env=build(width,height)
     for(const id of ['quay','wood','north']){
       const mesh=env.Stalls.build(T,env.CoveArt,id)
+      if(id==='quay'){
+        mesh.position.set(1404.24,9.3,2213.74)
+        mesh.rotation.y=Math.atan(.5)
+      }
       const goods=mesh.children.slice(2)
       assert.equal(goods.length,10)
       assert.equal(new Set(goods.map(g=>g.name)).size,10)
@@ -42,6 +46,13 @@ test('all nineteen merchandise designs fit the shelves and project onto separate
       const film=env.Stalls.open(T,{id,mesh},from,hero,wallet,()=>saved++,()=>done=true)
       const camera=film.tick(1)
       assert(camera.shopFocus.y>.999)
+      const local=mesh.worldToLocal(camera.position.clone())
+      assert(local.distanceTo(new T.Vector3(0,3.59,6.1))<.0001)
+      for(const [i,{x,y,z}] of env.Stalls.layout(id).entries()){
+        const tag=env.panel.children[i+2].style
+        const world=mesh.localToWorld(new T.Vector3(x,y-.115,z+.337)).project(camera)
+        assert(Math.abs(parseFloat(tag.left)-(world.x+1)*50)<1e-6)
+      }
       assert(!hero.visible)
       const rect=env.panel.children.slice(2).map(({style})=>{
         const w=parseFloat(style.width),h=parseFloat(style.height)
