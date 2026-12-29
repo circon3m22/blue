@@ -91,10 +91,11 @@ const Campaign=(()=>{
     return '<path d="'+name+'" stroke="#2b1938" stroke-width="7" transform="translate(0 3)"/><path d="'+name+'" stroke="#2b1938" stroke-width="5"/><path d="'+name+'" fill="#fff3d4"/><path fill="#24172f" d="M162 0h90v4h5v42h-5v4h-90v-4h-5V4h5z"/><path fill="#e98622" d="M162 4h90v39h-90z"/><path fill="#ffd43f" d="M162 4h90v36h-90z"/><path fill="#fff39a" d="M162 4h90v2h-90z"/><path fill="#281933" d="'+go+'"/>'
   }
   // Preferences shared by the launcher, winter and island runtimes.
-  const values={master:100,music:100,look:100,invert:0}
+  const values={master:100,music:100,intro:100,look:100,vertical:100,swipe:100,invert:0,motion:1}
+  const limits={look:[25,200],vertical:[25,200],swipe:[50,175],invert:[0,1],motion:[0,1]}
   for(const key in values){
     const value=Number(get('go2.pref.'+key)??values[key])
-    const [min,max]=key==='look'?[25,200]:[0,key==='invert'?1:100]
+    const [min,max]=limits[key]||[0,100]
     if(Number.isFinite(value))values[key]=Math.max(min,Math.min(max,value))
   }
   const buses=new Map()
@@ -114,7 +115,7 @@ const Campaign=(()=>{
       if(ctx.state==='closed')buses.delete(ctx)
       else bus.gain.setTargetAtTime(value/100,ctx.currentTime,.025)
     }
-    if(key==='music'||key==='master')window.dispatchEvent(new Event('go2volume'))
+    if(['music','master','intro'].includes(key))window.dispatchEvent(new Event('go2volume'))
   }
   function settings(mode,back){
     const by=id=>document.getElementById(id)
@@ -131,7 +132,9 @@ const Campaign=(()=>{
     }
     panel.innerHTML=`<div class="preferences">
       <div class="mast"><svg role="img" aria-label="KNOPIK GO 2" viewBox="0 0 262 52">${brand()}</svg>
-      <button class="leave"><span aria-hidden="true">←</span> Выйти</button></div>
+      <button class="leave" aria-label="Закрыть настройки" title="Закрыть">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M0 0h3v2h2v2h2V2h2V0h3v3h-2v2H8v2h2v2h2v3H9v-2H7V8H5v2H3v2H0V9h2V7h2V5H2V3H0Z"/></svg>
+      </button></div>
       <div class="settingsBody">
         <nav aria-labelledby="goHeading"><h2 id="goHeading">Настройки</h2>
           ${Object.entries(categories).map(([id,[label,path]])=>`<button data-tab="${id}" aria-controls="prefs-${id}" aria-expanded="false">
@@ -140,7 +143,7 @@ const Campaign=(()=>{
         <div class="stage">
           <canvas width="256" height="256" class="scenery" aria-hidden="true"></canvas>
           ${Object.entries(categories).map(([id,[label]])=>`<section id="prefs-${id}" hidden aria-label="${label}">
-            <h3>${label}<button class="collapse" aria-label="Свернуть раздел">×</button></h3>
+            <h3>${label}<button class="collapse" aria-label="Свернуть раздел"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 1h2v2H5v2H3v1h10v2H3v1h2v2h2v2H5v-2H3V9H1V5h2V3h2Z"/></svg></button></h3>
             <div class="rows"></div></section>`).join('')}
         </div>
       </div></div>`
@@ -151,11 +154,12 @@ const Campaign=(()=>{
     contours.setAttribute('aria-hidden','true')
     panel.prepend(contours)
     const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+    panel.classList.toggle('still',!values.motion)
     let frame,last=0,active,closing=false
     function animate(now){
       if(!panel.open||active||closing)return
-      if(!last||now-last>=40){scenery.emblem(reduce.matches?0:now/1000);last=now}
-      if(!reduce.matches)frame=requestAnimationFrame(animate)
+      if(!last||now-last>=40){scenery.emblem(reduce.matches||!values.motion?0:now/1000);last=now}
+      if(!reduce.matches&&values.motion)frame=requestAnimationFrame(animate)
     }
     const tabs=[...panel.querySelectorAll('[data-tab]')]
     function select(tab){
@@ -178,7 +182,7 @@ const Campaign=(()=>{
       cancelAnimationFrame(frame)
       panel.classList.add('closing')
       const finish=()=>{panel.close();panel.remove();back()}
-      if(reduce.matches)finish()
+      if(reduce.matches||!values.motion)finish()
       else setTimeout(finish,165)
     }
     function collapse(){
@@ -195,9 +199,10 @@ const Campaign=(()=>{
       rows(id).insertAdjacentHTML('beforeend',html)
       return rows(id).lastElementChild
     }
-    function range(tab,key,label,min=0,max=100){
+    function range(tab,key,label){
+      const [min,max]=limits[key]||[0,100]
       const row=add(tab,`<label class="level"><span>${label}</span><output>${values[key]}%</output>
-        <input type="range" min="${min}" max="${max}" step="5" aria-label="${label}" value="${values[key]}" data-setting="${key}Level"></label>`)
+        <input type="range" min="${min}" max="${max}" step="1" aria-label="${label}" value="${values[key]}" data-setting="${key}Level"></label>`)
       const slider=row.querySelector('input')
       const paint=()=>{
         row.style.setProperty('--level',100*(values[key]-min)/(max-min)+'%')
@@ -232,7 +237,12 @@ const Campaign=(()=>{
     if(!title)proxy('audio',winter?'audio':'southAudio','Звук')
     proxy('audio',title?'titleMusic':'music','Музыка')
     range('audio','music','Громкость музыки')
-    proxy('video',winter?'fx':title?'titleGraphics':'southGraphics','Графика')
+    range('audio','intro','Громкость заставки')
+    const graphics=by(winter?'fx':title?'titleGraphics':'southGraphics')
+    const picker=add('video','<label class="profile">Графика<select data-setting="profile" aria-label="Графика"></select></label>').querySelector('select')
+    Object.entries(KordaPro.labels).forEach(([i,text])=>picker.add(new Option(text,i)))
+    picker.value=KordaPro.read()
+    picker.onchange=()=>graphics.setProfile(Number(picker.value))
     add('video','<small>MEDIUM — классические пиксели. PRO — лёгкая пикселизация, объёмный свет, детальные тени и отражения.</small>')
     if(!title)proxy('video',winter?'view':'southView','Камера')
     if(mode==='game')proxy('video','southCam','Фоторежим',true)
@@ -245,7 +255,13 @@ const Campaign=(()=>{
       root.addEventListener('fullscreenchange',sync)
       panel.addEventListener('close',()=>root.removeEventListener('fullscreenchange',sync),{once:true})
     }
-    range('controls','look','Чувствительность камеры',25,200)
+    range('controls','look','Камера по горизонтали')
+    range('controls','vertical','Камера по вертикали')
+    if(!KordaPro.desktop||navigator.maxTouchPoints)range('controls','swipe','Длина свайпа')
+    option('general','motion','Анимация меню',()=>values.motion?'Вкл':'Выкл',()=>{
+      change('motion',1-values.motion)
+      panel.classList.toggle('still',!values.motion)
+    })
     option('controls','invert','Инверсия по вертикали',()=>values.invert?'Вкл':'Выкл',()=>change('invert',1-values.invert))
     const hints=KordaPro.desktop?
       [['Движение','W A S D'],['Бег','Shift'],['Прыжок','Пробел'],['Орлиное зрение','F'],['Шприц','H'],['Рюкзак','I'],['Камера','C'],['Фоторежим','O']]:
@@ -327,5 +343,7 @@ const Campaign=(()=>{
   },true)
   return {settings,ready,destination,brand,master,
     get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
-    get lookX(){return values.look/100},get lookY(){return values.look/(values.invert?-100:100)}}
+    get introLevel(){return values.intro/100},get motion(){return !!values.motion},
+    get swipe(){return values.swipe/100},
+    get lookX(){return values.look/100},get lookY(){return values.vertical/(values.invert?-100:100)}}
 })()

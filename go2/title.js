@@ -25,7 +25,7 @@ const KordaTitle=(()=>{
   }
   const hidden=()=>document.hidden||window.go2Portrait
   function setVolume(){
-    theme.volume=Campaign.masterLevel*(film ? .79 : .57*Campaign.musicLevel)
+    theme.volume=Campaign.masterLevel*(film ? .79*Campaign.introLevel : .57*Campaign.musicLevel)
   }
   addEventListener('go2volume',setVolume)
   function play(){
@@ -50,9 +50,10 @@ const KordaTitle=(()=>{
     play()
   }
   by('titleMusic').onclick=()=>{by('music').click();play()}
-  by('titleGraphics').onclick=()=>{
-    mode=KordaPro.next(mode)
-    if(returnToGame)by('southGraphics').click()
+  by('titleGraphics').onclick=()=>by('titleGraphics').setProfile(KordaPro.next(mode))
+  by('titleGraphics').setProfile=profile=>{
+    mode=profile
+    if(returnToGame)by('southGraphics').setProfile(mode)
     write('go2-south-graphics',mode);sync()
   }
   // Play synchronously inside the first gesture. Waiting for the first
@@ -131,7 +132,7 @@ const KordaTitle=(()=>{
             view.opening(2.45)
           }
         }
-      }else if(!dt||!by('goSettings'))view.menu(reduce.matches?0:now/1000,now)
+      }else if(!dt||!by('goSettings'))view.menu(reduce.matches||!Campaign.motion?0:now/1000,now)
     }
     frame=requestAnimationFrame(tick)
   }

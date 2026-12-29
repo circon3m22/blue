@@ -93,10 +93,17 @@ def check(browser, mobile):
         if tab == 'audio':
             game.locator('[data-setting=musicLevel]').fill('60')
             assert game.evaluate('Math.abs(track.volume - .57*.60) < .001')
+        if tab == 'video':
+            game.locator('[data-setting=profile]').select_option('4')
+            assert game.evaluate('KordaPro.read() === 4')
         if tab == 'controls':
             game.locator('[data-setting=lookLevel]').fill('150')
+            game.locator('[data-setting=verticalLevel]').fill('85')
+            if mobile:
+                game.locator('[data-setting=swipeLevel]').fill('125')
+                assert game.evaluate('Campaign.swipe === 1.25')
             press('[data-setting=invert]')
-            assert game.evaluate('Campaign.lookX === 1.5 && Campaign.lookY === -1.5')
+            assert game.evaluate('Campaign.lookX === 1.5 && Campaign.lookY === -.85')
     press('#prefs-controls .collapse')
     assert game.locator('#goSettings .scenery').is_visible()
     press('#goSettings .leave')

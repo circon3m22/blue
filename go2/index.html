@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js?v=turn2"></script><link rel="stylesheet" href="./campaign.css?v=panels7"><script src="./campaign.js?v=duo1"></script><script src="./arsenal.js?v=satchel8"></script>
+<script src="./phone.js?v=turn2"></script><link rel="stylesheet" href="./campaign.css?v=tuning8"><script src="./campaign.js?v=tuning8"></script><script src="./arsenal.js?v=satchel8"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -517,7 +517,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=panels7"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=duo1"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=satchel8"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys6"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=panels7"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=duo1"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=satchel8"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=tuning8"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -576,7 +576,7 @@ body.landing #southBeachHud{visibility:hidden}
   <div id="launching" role="status" hidden>Загружаем остров<span>…</span></div>
  </div>
 </main>
-<script src="./shore.js?v=panels7"></script><script src="./title.js?v=rush3"></script>
+<script src="./shore.js?v=panels7"></script><script src="./title.js?v=tuning8"></script>
 <script id="goatBootMonitor">
 (()=>{
  const byId=id=>document.getElementById(id)
@@ -18084,6 +18084,7 @@ landPos=position;coastNormal=normal;`,
       (E !== pt && (st(), (E = pt), t.classList.toggle("photo", pt), g.setAttribute("aria-pressed", String(pt))), Y());
     }
     (rt({ fixed: !0, graphics: 1 }), g.setAttribute("aria-pressed", "false"));
+    m.setProfile=profile=>{if(V&&x)i.graphics(profile)}
     function preferences(on){
       e("pauseList").hidden=on;e("pauseOptions").hidden=!on
       e("southMenuTitle").textContent=on?"НАСТРОЙКИ":"ПАУЗА"
@@ -25866,9 +25867,9 @@ diffuseColor.a*=wetlandAlpha;`,
     function Dt() {
       keep?.inside || !W || qt.paused || (yt(), w.setPhoto(!w.photo), nt());
     }
-    function vt() {
+    function vt(profile=KordaPro.next(j)) {
       if (W) {
-        document.body.classList.remove("filmFrame");j=E=x=KordaPro.next(j);
+        document.body.classList.remove("filmFrame");j=E=x=profile;
         try {
           localStorage.setItem("go2-south-graphics", String(j));
         } catch {}
@@ -26496,7 +26497,7 @@ diffuseColor.a*=wetlandAlpha;`,
       run:down=>{et=down},
       jump:()=>{Q=true},
       roll:()=>{if(qt.combat.enabled)k().requestRoll()},
-      pan:dx=>w.pan(dx*Campaign.lookX,0)
+      swipe:()=>Campaign.swipe,pan:dx=>w.pan(dx*Campaign.lookX,0)
     })
     TouchPlay.button(rescue.med.button,rescue.med.button.onclick)
     let Qe,

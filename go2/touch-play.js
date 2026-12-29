@@ -21,7 +21,7 @@ const TouchPlay=(()=>{
       e.stopImmediatePropagation()
       if(!actions.enabled()){end(e);return}
       const dy=e.clientY-press.y,dx=e.clientX-press.x
-      if(!press.swiped&&Math.abs(dy)>Math.max(21,Math.min(38,innerHeight*.062))&&Math.abs(dy)>Math.abs(dx)*1.23){
+      if(!press.swiped&&Math.abs(dy)>Math.max(21,Math.min(38,innerHeight*.062))*(actions.swipe?.()??1)&&Math.abs(dy)>Math.abs(dx)*1.23){
         press.swiped=true
         if(dy<0)actions.jump()
         else actions.roll()
