@@ -53,7 +53,7 @@ function blueReel(canvas){
   }
   // Painted coast and lettering are baked once. The glints, beacon
   // and reflected scan lines all run on the audio clock.
-  let night,wordmark
+  let night,wordmark,letterMask
   function blueHarbour(){
     night=buffer(448,158,()=>{
       box(ramp(158,['#040822','#101c50','#184480','#278cc1','#76e4ec']),0,0,448,158)
@@ -88,19 +88,48 @@ function blueReel(canvas){
       box('#fffcca',67,101,7,4);box('#ffae60',70,117,1,3)
       box('#071638',50,127,17,11);box('#ffcf89',61,130,2,2)
     })
-    wordmark=buffer(180,63,()=>{
-      const rows=[[254,255,195,254,255,195,255,254],[192,192,192,192,192,192,255,255],
-        [195,195,195,195,195,195,255,126],[255,255,192,254,254,192,255,255]]
-      rows.forEach((letter,n)=>letter.forEach((bits,y)=>{
-        for(let i=0;i<8;i++)if(bits&(128>>i)){
-          box('#1955a5',n*46+i*5+1,y*5+3,5,5)
-          box(y<5?'#f4ffff':y<7?'#c3f6ff':'#83dfff',n*46+i*5+1,y*5,5,5)
-        }
-      }))
+    // One hand-lettered silhouette. The wave under the baseline runs
+    // through the L and finishes on a sharp crest under the E.
+    wordmark=buffer(236,102,()=>{
+      const letters=new Path2D([
+        'M0 0 H29 Q46 0 46 12 Q46 21 37 24 Q47 26 47 36 Q47 51 27 51 H0Z',
+        'M15 11 V20 H25 Q31 20 31 15.5 Q31 11 25 11Z',
+        'M15 30 V40 H26 Q32 40 32 35 Q32 30 26 30Z',
+        'M51 0 H67 V38 H92 L87 51 H51Z',
+        'M92 0 H108 V32 Q108 40 116 40 Q124 40 124 32 V0 H140 V32 Q140 53 116 53 Q92 53 92 32Z',
+        'M145 0 H190 L185 12 H161 V20 H184 L180 31 H161 V39 H190 L185 51 H145Z',
+        'M-1 67 Q50 50 121 56 Q170 60 196 51 Q175 67 114 63 Q48 59 -1 74Z'
+      ].join(' '))
+      letterMask=letters
+      ctx.save()
+      ctx.translate(30,18);ctx.transform(1,-.068,-.208,1,0,0)
+      ctx.lineJoin='round'
+      const edge=(dy,width,color)=>{
+        ctx.save();ctx.translate(0,dy)
+        ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(letters)
+        ctx.fillStyle=color;ctx.fill(letters,'evenodd');ctx.restore()
+      }
+      edge(4,8,'#051639')
+      edge(3,5,'#1064b9')
+      edge(0,5,'#092952')
+      const enamel=ramp(54,['#fffef1','#fffdf1','#d0f8ff','#65dafa'])
+      ctx.fillStyle=enamel;ctx.fill(letters,'evenodd')
+      ctx.clip(letters,'evenodd')
+      ctx.fillStyle='#ffcf64'
+      ctx.fillRect(-6,54,213,22)
+      ctx.fillStyle='#fff7be'
+      ctx.fill(new Path2D('M-3 68 Q49 49 121 56 Q172 60 201 48 Q175 63 120 58 Q42 55 -3 70'))
+      ctx.fillStyle='#ffffff'
+      ctx.fill(new Path2D('M-3 0 H193 V3 H-3Z M-2 21 Q81 36 196 13 V-3 H-2Z'))
+      ctx.restore()
       const glyph={P:[30,17,17,30,16,16,16],R:[30,17,17,30,20,18,17],E:[31,16,16,30,16,16,31],
         S:[15,16,16,14,1,1,30],N:[17,25,25,21,19,19,17],T:[31,4,4,4,4,4,4]}
+      for(const x of [37,184])box('#94dff6',x,96,15)
       Array.from('PRESENTS').forEach((letter,n)=>glyph[letter].forEach((bits,y)=>{
-        for(let i=0;i<5;i++)if(bits&(16>>i))box('#f3fcff',32+n*16+i,55+y)
+        for(let i=0;i<5;i++)if(bits&(16>>i)){
+          box('#16446a',60+n*16+i,94+y)
+          box('#f3fcff',60+n*16+i,93+y)
+        }
       }))
     })
   }
@@ -110,7 +139,7 @@ function blueReel(canvas){
     const clock=still?1.8:t
     const light=smooth((t-.18)/.95)
     const sweep=still?1:smooth((t-.2)/1.44)
-    const y=round(69+8*(1-(still?1:light)))
+    const y=round(39+8*(1-(still?1:light)))
     draw(night,0,0)
     const beam=ctx.createLinearGradient(71,103,360,104)
     beam.addColorStop(0,'#fffadfa6');beam.addColorStop(1,'#f3ffff00')
@@ -119,8 +148,26 @@ function blueReel(canvas){
     ctx.translate(-71,-103);ctx.fillStyle=beam;ctx.fill();ctx.restore()
     star(70,103,round(4+2*sin(clock*3)),cream)
     ctx.globalAlpha=light
-    draw(wordmark,134,y)
-    star(311,y+1,round(6*sin(PI*smooth((clock-1.1)/1.1))))
+    draw(wordmark,106,y)
+    // A narrow reflection crosses the bevels as the beacon turns.
+    if(!still&&clock>.48&&clock<1.78){
+      const x=-35+284*(clock-.48)/1.3
+      ctx.save()
+      ctx.translate(136,y+18);ctx.transform(1,-.068,-.208,1,0,0)
+      ctx.clip(letterMask,'evenodd')
+      const gleam=ctx.createLinearGradient(x-28,0,x+6,10)
+      gleam.addColorStop(0,'#fffada00')
+      gleam.addColorStop(.71,'#ffffffaa')
+      gleam.addColorStop(.75,'#ffffffef')
+      gleam.addColorStop(1,'#fffada00')
+      box(gleam,-2,0,201,76)
+      ctx.restore()
+    }
+    const glint=sin(PI*smooth((clock-1.03)/1.21))
+    if(glint>.1){
+      star(324,y+5,round(8*glint),cream)
+      star(315,y-2,round(2*glint),'#92ebff')
+    }
     ctx.globalAlpha=1
     // Reflect the sky and type in receding ripples, in the same canvas.
     box(ramp(252,['#67ceff','#247ebb','#143577','#071436','#040820']),0,158,448,94)
