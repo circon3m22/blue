@@ -801,7 +801,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   function signal(p,pin){
     const mission=chapter()<=6&&!idle()
     const goal=mission?waypoint:pin?target(vec(pin[0],pin[1]),'Метка','pin'):waypoint
-    const out={target:goal?.pos,hints:[],route:[],enemies:[],mission}
+    const out={target:goal?.pos,hints:[],route:[],enemies:[],mission,pinned:!mission&&!!pin}
     if(goal&&dist(p,goal.pos)>.25){
       trace(p,goal)
       out.heading=path.points.find(q=>dist(p,q)>(chapter()===3?1.38:2.25))||goal.pos

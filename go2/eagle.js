@@ -47,7 +47,7 @@ const EagleSight=(()=>{
     on=!on
     button.setAttribute('aria-pressed',String(on))
     root.classList.toggle('watch',on)
-    if(on){taught=true;notify('Орлиное зрение · фиолетовый след ведёт к цели',2.55)}
+    if(on){taught=true;notify('Фиолетовый путь — задание · Жёлтый — метка',2.55)}
     else tip.hidden=true
   }
   for(const name of ['pointerdown','pointerup','touchstart','touchend'])button.addEventListener(name,e=>e.stopPropagation())
@@ -59,9 +59,38 @@ const EagleSight=(()=>{
   // The keep has at most four live props in its courtyard and two in a room.
   // Use the depth/colour pass we already have: real surface glints do not need
   // overlay sprites, glow planes, new render targets or per-frame materials.
+  // Keep the HUD and the lens in sync, including the activation ripple.
+  function lens(r2){
+    const kick=4*amount*(1-amount),r=Math.sqrt(r2)
+    return amount*r2*(.11+.062*r2)+kick*r2*(.17+.11*Math.cos(21*r-10*amount))
+  }
+  const highlights=new Float32Array(24*4)
+  const highlightCount={value:0}
+  function tint(signal,player){
+    highlightCount.value=0
+    if(!signal||amount<.005)return
+    const list=[]
+    function collect(points,kind){
+      if(!points)return
+      for(const p of points){
+        const d=player.distanceToSquared(p)
+        if(d>48*48)continue
+        const c=screen(p,.55)
+        if(c&&c[0]>-70&&c[1]>-70&&c[0]<w+70&&c[1]<h+70)list.push({p,d,kind})
+      }
+    }
+    collect(signal.enemies,-1)
+    collect(signal.hints,1)
+    list.sort((a,b)=>a.kind-b.kind||a.d-b.d)
+    highlightCount.value=Math.min(24,list.length)
+    for(let i=0;i<highlightCount.value;i++){
+      const {p,kind}=list[i],j=i*4
+      highlights[j]=p.x;highlights[j+1]=p.y;highlights[j+2]=p.z;highlights[j+3]=kind
+    }
+  }
   const surfaceKinds={chest:1,key:1,food:1,relic:1,barrel:2,note:3,free:4,friend:4,torch:5}
   const keepSurfaces=new Float32Array(4*4)
-  const keepUniforms={keepSurfaces:{value:keepSurfaces},keepSurfaceCount:{value:0},keepLightClock:{value:0}}
+  const keepUniforms={highlights:{value:highlights},highlightCount,keepSurfaces:{value:keepSurfaces},keepSurfaceCount:{value:0},keepLightClock:{value:0}}
   let directMode=false
   const directProps=new Map()
   function restoreDirect(mesh,rec){mesh.material=rec.base;rec.mat.dispose();directProps.delete(mesh)}
@@ -83,7 +112,7 @@ const EagleSight=(()=>{
         const base=mesh.material,mat=base.clone();mesh.material=mat
         rec={base,mat,o};directProps.set(mesh,rec)
       }
-      const purple=(surfaceKinds[o.kind]||6)<=2?amount:0
+      const purple=amount
       const phase=((at*.285+o.p.x*.127+o.p.z*.237)%1+1)%1
       const pearl=ready?(reduce?.045:Math.max(0,1-Math.abs(phase-.39)*7)*.078)*(1-amount):0
       rec.mat.color.setRGB(1-purple*.48,1-purple*.79,1)
@@ -103,13 +132,18 @@ const EagleSight=(()=>{
       keepSurfaces[j+3]=sealed?-1:(surfaceKinds[o.kind]||6)
     }
   }
-  function hide(){root.hidden=true;last=0;amount=0;syncSurfaces(null)}
+  function hide(){root.hidden=true;last=0;amount=0;highlightCount.value=0;syncSurfaces(null)}
   function screen(p,dy=0){
     point.copy(p);point.y+=dy
     point.applyMatrix4(cam.matrixWorldInverse)
     if(point.z>=-cam.near)return null
     point.applyMatrix4(cam.projectionMatrix)
-    return [(1+point.x)*w/2,(1-point.y)*h/2]
+    let scale=1
+    if(amount&&!directMode&&Math.max(Math.abs(point.x),Math.abs(point.y))<=1.2){
+      const r2=.25*(point.x*point.x+point.y*point.y)
+      for(let i=0;i<3;i++)scale=1/(1-lens(Math.min(.5,r2*scale*scale)))
+    }
+    return [(1+point.x*scale)*w/2,(1-point.y*scale)*h/2]
   }
   function arrow(p,target){
     if(!target||p.distanceToSquared(target)<1.9)return
@@ -136,22 +170,20 @@ const EagleSight=(()=>{
     ctx.strokeStyle='#7612d2';ctx.lineWidth=5;ctx.stroke()
     ctx.strokeStyle='#f8caff';ctx.lineWidth=2;ctx.stroke();ctx.restore()
   }
-  function enemy(p){
-    const c=screen(p,.84)
-    if(!c||c[0]<-50||c[0]>w+50||c[1]<-50||c[1]>h+50)return
-    const base=screen(p),head=screen(p,1.7)
+  // Diffuse cues stay visible behind cover. Only the objective gets a reticle.
+  function glow(p,hostile){
+    const base=screen(p),head=screen(p,hostile?1.65:1.24)
     if(!base||!head)return
-    const size=Math.max(11,Math.min(50,Math.hypot(head[0]-base[0],head[1]-base[1])*.86))
-    ctx.save();ctx.translate(...c)
-    const light=ctx.createRadialGradient(0,0,0,0,0,size*1.35)
-    light.addColorStop(0,'#c644ffaf');light.addColorStop(.58,'#8e1ae874');light.addColorStop(1,'#8500ff00')
-    ctx.fillStyle=light;ctx.fillRect(-2*size,-2*size,4*size,4*size)
-    ctx.translate(0,-size-4)
-    ctx.beginPath();ctx.moveTo(-7,-5);ctx.lineTo(0,0);ctx.lineTo(7,-5)
-    ctx.lineWidth=6;ctx.strokeStyle='#490d78';ctx.stroke()
-    ctx.lineWidth=3;ctx.strokeStyle='#ec9fff';ctx.stroke();ctx.restore()
+    const x=(base[0]+head[0])*.5,y=(base[1]+head[1])*.5
+    if(x< -70||x>w+70||y< -70||y>h+70)return
+    const size=Math.max(11,Math.min(65,Math.hypot(head[0]-base[0],head[1]-base[1])*.91))
+    const light=ctx.createRadialGradient(x,y,0,x,y,size)
+    light.addColorStop(0,hostile?'#ff2638be':'#d069ffa6')
+    light.addColorStop(.55,hostile?'#e716294a':'#a230ff55')
+    light.addColorStop(1,hostile?'#ed0b2000':'#8500ff00')
+    ctx.fillStyle=light;ctx.fillRect(x-size,y-size,size*2,size*2)
   }
-  function path(points,fixed){
+  function path(points,fixed,pinned){
     if(!points?.length)return
     ctx.beginPath()
     let fresh=true
@@ -162,7 +194,7 @@ const EagleSight=(()=>{
       fresh=false
     }
     ctx.lineCap=ctx.lineJoin='round'
-    for(const [color,width] of [['#8e35fd5c',10],['#6a18bd',5],['#d98dff',3],['#fff2ff',1.65]]){
+    for(const [color,width] of pinned?[['#ffb20f61',10],['#ab6208',5],['#ffda36',3],['#fffbd9',1.65]]:[['#8e35fd5c',10],['#6a18bd',5],['#d98dff',3],['#fff2ff',1.65]]){
       if(width<2){ctx.setLineDash([4,13]);ctx.lineDashOffset=reduce||fixed?0:-at*23}
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()
     }
@@ -195,39 +227,61 @@ const EagleSight=(()=>{
       w=canvas.width=innerWidth;h=canvas.height=innerHeight
     }
     ctx.clearRect(0,0,w,h)
+    tint(signal,player)
     syncSurfaces(signal?.items,signal?.sealedChest)
     if(!signal)return
-    const {target,route,hints}=signal
+    const {target,route,hints,pinned,mission=true}=signal
     if(amount>.02){
       ctx.globalAlpha=amount
-      if(signal.enemies)for(const p of signal.enemies)enemy(p)
-      path(route,signal.fixedEnd)
-      if(target)marker(target,signal.fixedEnd)
-      if(hints)for(const p of hints)if(p!==target&&Math.hypot(p.x-player.x,p.z-player.z)<48)marker(p)
+      if(hints)for(const p of hints)if(Math.hypot(p.x-player.x,p.z-player.z)<48)glow(p,false)
+      if(signal.enemies)for(const p of signal.enemies)glow(p,true)
+      if(mission||pinned)path(route,signal.fixedEnd,pinned)
+      if(target&&mission)marker(target,signal.fixedEnd)
       ctx.globalAlpha=1
     }
-    arrow(player,signal.heading||target)
+    if(mission||pinned)arrow(player,signal.heading||target)
   }
   const shader=`
     uniform float eagle;
     vec2 sightUV(vec2 uv){
       vec2 d=uv-.5;
-      return uv-eagle*d*dot(d,d)*.072;
+      if(eagle<=.0)return uv;
+      float r2=dot(d,d),kick=4.*eagle*(1.-eagle);
+      float bend=eagle*r2*(.11+.062*r2);
+      if(kick>.0)bend+=kick*r2*(.17+.11*cos(21.*sqrt(r2)-10.*eagle));
+      return uv-d*bend;
     }
     vec3 sightInk(vec3 col){
       float y=dot(col,vec3(.2126,.7152,.0722));
-      float vignette=1.-.44*smoothstep(.04,.53,dot(screen-.5,screen-.5));
-      return mix(col,vec3(max(.018,(y-.38)*1.12+.405)*vignette),eagle);
+      float edge=smoothstep(.048,.51,dot(screen-.5,screen-.5));
+      float vignette=1.-.49*edge;
+      return mix(col,vec3(max(.018,(y-.38)*1.12+.405)*vignette)*mix(vec3(1.),vec3(.86,.82,1.12),edge),eagle);
     }`
   // Only the island postprocess includes this function. Pass the *visible*
   // surface reconstructed from its depth sample, not the HUD projection: a
   // hero or wall in front of a chest must never acquire its highlight.
   const keepShader=`
+    uniform int highlightCount;
+    uniform vec4 highlights[24];
     uniform int keepSurfaceCount;
     uniform vec4 keepSurfaces[4];
     uniform float keepLightClock;
     vec3 keepSurfaceInk(vec3 c,vec3 worldPos,bool actor){
-      if(keepSurfaceCount==0||actor)return c;
+      if(actor)return c;
+      if(eagle>.001){
+        for(int i=0;i<24;i++){
+          if(i>=highlightCount)break;
+          vec3 q=worldPos-highlights[i].xyz;
+          bool enemy=highlights[i].w<0.;
+          float r2=dot(q.xz,q.xz);
+          if(r2>.94||q.y>(enemy?2.36:2.55)||q.y<(enemy?-.76:.035))continue;
+          float weight=(1.-smoothstep(.23,.94,r2))*(enemy?smoothstep(-.76,-.15,q.y):smoothstep(.035,.18,q.y));
+          vec3 ink=enemy?vec3(1.,.045,.085):vec3(.64,.18,1.);
+          c=mix(c,ink*(.55+.58*c)+.19*c,eagle*weight*.86);
+          break;
+        }
+      }
+      if(keepSurfaceCount==0)return c;
       for(int i=0;i<4;i++){
         if(i>=keepSurfaceCount)break;
         vec4 item=keepSurfaces[i];
@@ -253,7 +307,7 @@ const EagleSight=(()=>{
         // A brief champagne reflection crosses the wood/metal/paper. The
         // resting surface remains natural; reduced motion uses a still glint.
         c+=vec3(.21,.156,.085)*streak*(1.-.60*lum)*(ready?1.:0.)*(1.-eagle);
-        if(k<=2.&&eagle>.001){
+        if(eagle>.001){
           float trim=k==1.?1.-smoothstep(.055,.105,abs(abs(p.x)-.49)):
             1.-smoothstep(.04,.087,min(abs(p.y-.15),abs(p.y-.89)));
           float top=smoothstep(k==1.?.70:.96,k==1.?.82:1.04,p.y);
