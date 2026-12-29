@@ -65,3 +65,17 @@ test('a short deliberate vertical flick is enough',()=>{
   canvas.fire('pointermove',1,564,94)
   assert.deepEqual(log,['run','jump'])
 })
+test('stick releases on an interrupted drag and ignores stale fingers',()=>{
+ const handlers={},out=[]
+ const touch=require('vm').runInNewContext(source+';TouchPlay',{document:{querySelector:()=>null,addEventListener(){}},
+  matchMedia:()=>({matches:true}),addEventListener:(k,fn)=>handlers[k]=fn})
+ const node={setPointerCapture(){},contains:t=>t===node}
+ touch.stick(node,()=>true,e=>out.push(e.pointerId),()=>out.push(0))
+ const down=pointerId=>node.onpointerdown({pointerId,pointerType:'touch',button:0,preventDefault(){}})
+ down(1);handlers.touchend({touches:[{target:node}]})
+ down(2);handlers.pointerup({pointerId:1})
+ handlers.touchcancel({touches:[]})
+ down(3);handlers.blur()
+ down(4);handlers.pointercancel({pointerId:4})
+ assert.deepEqual(out,[1,0,2,0,3,0,4,0])
+})

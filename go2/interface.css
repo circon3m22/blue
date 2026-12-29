@@ -153,3 +153,12 @@ body:not([data-beach-graphics="3"]) #filmHelp{display:none}
 @media (prefers-reduced-motion: reduce){
  #titleScene .titleLockup,#titleScene .titleLockup button{animation:none!important;transition:none}
 }
+/* Centre the 16:9 composition and bleed beyond the phone viewport. */
+@media (pointer:coarse),(hover:none){
+ #titleScene.showReel{overflow:hidden}
+ #titleScene.showReel :is(#reel,#introScene){
+  inset:50% auto auto 50%;transform:translate(-50%,-50%);
+  width:max(100vw,177.778dvh);height:max(56.25vw,100dvh)
+ }
+ #titleScene.showReel:has(#unlockReel:not([hidden])) #reel{inset:0;transform:none}
+}

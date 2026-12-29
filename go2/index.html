@@ -435,7 +435,7 @@ body.landing #southBeachHud{visibility:hidden}
 #folio.atlas #mapTip{color:#193953;background:#f1faffde;bottom:10px;left:12px;transform:none;text-shadow:1px 1px white}
 #folio.atlas button:disabled{opacity:.55}
 @media(max-height:500px){#folio.atlas .controls{bottom:12px}#folio.atlas #mapTip{font-size:12px}}
-</style><link rel="stylesheet" href="./interface.css?v=tap2"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
+</style><link rel="stylesheet" href="./interface.css?v=cover3"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
 <header><button id="home">Корда</button><select aria-label="Перелёт"><option>Перелететь…</option></select><button id="names">Метки</button><button id="low">К земле</button></header>
 <div id="hud" class="panel"></div>
 <div id="flightPrint" role="group" aria-label="Графика полёта (P)">
@@ -517,7 +517,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=panels7"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=duo1"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=satchel8"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=tuning8"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=panels7"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=duo1"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=satchel8"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=helm1"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -18021,7 +18021,7 @@ landPos=position;coastNormal=normal;`,
         Et = Vt / bt;
       ((c.style.transform = "translate(" + xt * kt + "px," + xt * Et + "px)"), i.move(kt, Et));
     }
-    let dt = Q(a, j, j, () => {
+    let dt = TouchPlay.stick(a,()=>V&&!x&&!E,j, () => {
         ((c.style.transform = ""), i.move(0, 0));
       }),
       mt = Q(

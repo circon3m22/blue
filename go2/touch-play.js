@@ -1,6 +1,39 @@
 // Each thumb owns a distinct pointer. Never reset the movement stick when a
 // secondary touch ends, even if the primary contact is still being held.
 const TouchPlay=(()=>{
+  // Keep the stick recoverable when Android / WebKit interrupts capture.
+  function stick(node,enabled,move,neutral){
+    let id=null,touch=false
+    function reset(){
+      const old=id
+      id=null
+      neutral()
+      if(old!==null&&node.hasPointerCapture?.(old))node.releasePointerCapture(old)
+    }
+    function finish(e){if(id===e.pointerId)reset()}
+    node.onpointerdown=e=>{
+      if(!enabled()||e.button!==0)return
+      e.preventDefault()
+      if(id!==null)reset()
+      id=e.pointerId
+      touch=e.pointerType==='touch'
+      try{node.setPointerCapture(id)}catch{reset();return}
+      move(e)
+    }
+    node.onpointermove=e=>{
+      if(id!==e.pointerId)return
+      if(!enabled()||e.buttons===0)reset()
+      else move(e)
+    }
+    node.onlostpointercapture=finish
+    for(const event of ['pointerup','pointercancel'])addEventListener(event,finish,true)
+    for(const event of ['blur','pagehide','go2orientation'])addEventListener(event,reset)
+    document.addEventListener('visibilitychange',reset)
+    for(const event of ['touchend','touchcancel'])addEventListener(event,e=>{
+      if(id!==null&&touch&&![...e.touches].some(t=>node.contains(t.target)))reset()
+    },true)
+    return reset
+  }
   function bind(canvas,actions){
     let press=null
     function end(e){
@@ -106,5 +139,5 @@ const TouchPlay=(()=>{
   }
   const eye=document.querySelector('#eagle button')
   if(eye)button(eye,eye.onclick)
-  return {bind,button,coach,mobile,winterAid}
+  return {stick,bind,button,coach,mobile,winterAid}
 })()
