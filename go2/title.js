@@ -4,8 +4,11 @@ const KordaTitle=(()=>{
   const title=by('titleScene'),game=by('gameStart'),opening=by('opening'),unlock=by('unlockReel')
   // Use one media element so the gesture that starts the film also unlocks the theme on iOS.
   const theme=new Audio()
+  theme.preload='auto'
+  const introTrack='./audio/blue-intro.mp3?v=flight2'
+  const menuTrack='./audio/title.mp3?v=afterdark1'
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
-  let film=false,view,frame=0,last=0,stalled=0,clock=0,silent=false,revision=0
+  let film=false,view,frame=0,last=0,clock=0,silent=false,revision=0
   const identTime=3,filmTime=identTime+12
   let scene,drawScene,hold=false,failed=false,timeout
   let page='titleActions',selected=game
@@ -29,7 +32,7 @@ const KordaTitle=(()=>{
   theme.onplaying=theme.onpause=sync
   function visibility(){
     if(!active)return
-    if(hidden()){theme.pause();cancelAnimationFrame(frame)}
+    if(hidden()){revision++;theme.pause();cancelAnimationFrame(frame)}
     else{
       if(film){if(unlock.hidden&&!silent&&!hold)playFilm()}
       else play()
@@ -48,16 +51,23 @@ const KordaTitle=(()=>{
     if(returnToGame)by('southGraphics').click()
     write('go2-south-graphics',mode);sync()
   }
-  // The media clock is authoritative. If the file cannot be decoded,
-  // continue with the visual clock alone.
+  // Play synchronously inside the first gesture. Waiting for the first
+  // packet can take seconds on a cold mobile connection. A buffering
+  // delay must never switch the film to a silent wall clock.
   function playFilm(){
     const id=++revision
-    stalled=0
+    if(theme.error)theme.load()
+    const playback=theme.play()
     unlock.hidden=true
-    theme.play().catch(error=>{
-      if(id!==revision||!film||hidden())return
-      if(error.name==='NotAllowedError')unlock.hidden=false
-      else silent=true
+    playback.catch(error=>{
+      if(id!==revision||!film||hidden()||hold)return
+      if(error.name==='NotAllowedError'||error.name==='AbortError'){
+        unlock.hidden=false
+        return
+      }
+      // A genuinely undecodable file must not block the rest of the game.
+      if(theme.error)silent=true
+      else unlock.hidden=false
     })
   }
   function prepareScene(){
@@ -96,14 +106,11 @@ const KordaTitle=(()=>{
         if(!unlock.hidden)view.horizon(now/1000)
         else if(hold)view.opening(2.45)
         else{
-          if(!silent){
-            const time=theme.currentTime
-            stalled=time>clock?0:stalled+dt
-            clock=time
-            if(stalled>3200){silent=true;theme.pause();revision++}
-          }else clock+=dt/1000
+          if(silent)clock+=dt/1000
+          else clock=theme.currentTime
           if(clock>=filmTime){finish();return}
-          if(clock<identTime)view.opening(clock)
+          if(clock===0)view.horizon(now/1000)
+          else if(clock<identTime)view.opening(clock)
           else if(failed){finish();return}
           else if(drawScene){
             scene.hidden=false
@@ -132,12 +139,13 @@ const KordaTitle=(()=>{
     tick(performance.now())
   }
   function intro(replay=false){
-    film=true;silent=failed=false;clock=stalled=0
+    film=true;silent=failed=false;clock=0
     title.classList.add('showReel')
     unlock.hidden=replay;opening.hidden=false
     theme.pause();theme.loop=false;theme.volume=.79
+    theme.src=introTrack
     prepareScene()
-    theme.src='./audio/blue-intro.mp3?v=depths'
+    theme.onerror=()=>{if(film&&unlock.hidden&&!hidden())silent=true}
     theme.onended=()=>{if(film)finish()}
     if(replay&&!hidden())playFilm()
     animate()
@@ -149,9 +157,9 @@ const KordaTitle=(()=>{
     if(drawScene)scene.contentWindow.release()
     scene.remove()
     scene=drawScene=null
-    theme.pause();theme.onended=null
+    theme.pause();theme.onended=theme.onerror=null
     opening.hidden=true;title.classList.remove('showReel')
-    theme.src='./audio/title.mp3';theme.loop=true;theme.volume=.57
+    theme.src=menuTrack;theme.loop=true;theme.volume=.57
     options('titleActions',false)
     animate();play()
   }
@@ -225,7 +233,7 @@ const KordaTitle=(()=>{
     if(!resume){intro();return}
     game.lastChild.textContent='ПРОДОЛЖИТЬ'
     options('titleActions',false)
-    theme.src='./audio/title.mp3';theme.loop=true;theme.volume=.57
+    theme.src=menuTrack;theme.loop=true;theme.volume=.57
     animate();play()
   }
   function dismiss(){

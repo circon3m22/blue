@@ -36,7 +36,9 @@
     const sync = ()=>history.replaceState(null,'',child.location.href)
     sync()
     child.addEventListener('hashchange',sync)
-    child.addEventListener('click',fullscreen,{once:true,capture:true})
+    // Fullscreen consumes transient activation. Let the game's button
+    // start audio first, then enter fullscreen as the click bubbles up.
+    child.addEventListener('click',fullscreen,{once:true})
   })
   addEventListener('go2orientation',fit)
   fit()
