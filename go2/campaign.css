@@ -5,28 +5,113 @@ html.boarding.landfall:before{content:"ЮЖНЫЙ ПЛЯЖ\AЗагружаем �
 html.boarding:after{content:"";margin:auto;width:165px;height:7px;top:136px;box-shadow:0 0 0 4px #23142e;background:linear-gradient(90deg,transparent 25%,#ffd248 25% 75%,transparent 75%) 0 0/200% 100% #74405e;animation:crossing 1.3s steps(14) infinite alternate}
 @keyframes crossing{to{background-position:100% 0}}
 html.boarding:has(#goatBoot:is([data-state=error],[data-state=timeout],[data-state=lost]))::before,html.boarding:has(#goatBoot:is([data-state=error],[data-state=timeout],[data-state=lost]))::after{display:none}
-#goSettings[open]{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;color:#fff4d7;background:linear-gradient(145deg,#19142a 10%,#42274d 64%,#6f3858);font:20px/1.1 Tiny,monospace;text-align:left}
-#goSettings::backdrop{background:#1c152d}
-#goSettings *{box-sizing:border-box;touch-action:manipulation}
-#goSettings .sheet{width:min(900px,100%);margin:auto;min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:max(18px,env(safe-area-inset-top)) max(5%,env(safe-area-inset-right),env(safe-area-inset-left)) max(20px,env(safe-area-inset-bottom))}
-#goSettings .mast,#goSettings .groups,#goSettings .journey{display:flex;align-items:center;gap:12px}
-#goSettings .groups{align-items:flex-start}
-#goSettings h2,#goSettings h3{margin:0;font:inherit;letter-spacing:1px}
-#goSettings h2{flex:1;font-size:clamp(20px,3vw,32px)}
-#goSettings h3{color:#ffdc82;font-size:16px;margin-bottom:8px}
-#goSettings section,#goSettings form{flex:1;margin:0;background:#20162f99;padding:14px;border:2px solid #86536e;box-shadow:0 4px #170e22}
-#goSettings section{display:grid;gap:7px}
-#goSettings section:only-child{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));grid-auto-flow:row}
-#goSettings form{flex:none}
-#goSettings section:only-child h3{grid-column:1/-1}
-#goSettings button,#goSettings select,#goSettings b{position:static;display:block;min-width:0;height:auto;min-height:42px;padding:8px 13px;border:2px solid #170f22;border-radius:0;background:#51355b;box-shadow:inset 0 2px #936581,0 3px #140e21;color:inherit;font:inherit;text-align:center;white-space:normal;cursor:pointer}
-#goSettings select{flex:1 1 0;width:100%;max-width:none;text-align:left}
-#goSettings select+select{flex:1.55}
-#goSettings b,#goSettings .launch{background:#ffcf42;color:#26152e;box-shadow:inset 0 3px #fff398,inset 0 -4px #e38728,0 3px #170c22}
-#goSettings :is(button,select):is(:hover,:focus-visible){outline:2px solid #ffd362;filter:brightness(1.16)}
-#goSettings small{display:block;color:#e3cbe3;margin-top:12px;font:14px/1.3 system-ui}
-@media(max-height:520px){#goSettings[open]{font-size:17px}#goSettings .sheet{gap:9px;padding-block:10px}#goSettings section,#goSettings form{padding:8px}#goSettings section{gap:4px}#goSettings h3{margin-bottom:3px}#goSettings :is(button,select,b){min-height:34px;padding:4px 8px}#goSettings small{font-size:12px;margin-top:7px}}
-@media(max-width:620px){#goSettings :is(.groups,.journey){display:grid;grid-template-columns:100%;gap:10px}#goSettings .mast{gap:6px}#goSettings b{display:none}#goSettings .sheet{justify-content:flex-start}}
 
-@media(min-width:621px){#goSettings section:only-child{grid-template-columns:repeat(3,1fr)}}
-#goSettings details{padding:9px;background:#291933;border:2px solid #86536e}#goSettings summary{cursor:pointer;color:#ffdc82}#goSettings details .journey{margin-top:10px}#goSettings .sheet:has(details[open]){justify-content:flex-start}
+/* The live scene stays behind the translucent, flat navigation layer. */
+#goSettings[open]{
+ --paper:#fff6dd;--sun:#ffda69;--sky:#97dbfc;--night:#0b1737;--row:#203f73;
+ position:fixed;inset:0;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;
+ padding:max(4dvh,env(safe-area-inset-top)) max(5vw,env(safe-area-inset-right),env(safe-area-inset-left)) max(4dvh,env(safe-area-inset-bottom));
+ margin:0;border:0;display:grid;place-items:center;overflow:hidden;background:none;color:var(--paper);
+ font:clamp(16px,min(2vw,3.3dvh),25px)/1.2 Tiny,monospace;text-align:left;overscroll-behavior:contain
+}
+#goSettings::backdrop{
+ background:#091b45db;-webkit-backdrop-filter:blur(19px);backdrop-filter:blur(19px);
+ animation:settingsBlur .32s ease-out both
+}
+#goSettings *{box-sizing:border-box;min-width:0;touch-action:manipulation}
+#goSettings [hidden]{display:none!important}
+#goSettings .contours{position:absolute;inset:0;width:100%;height:100%;opacity:.68;pointer-events:none;animation:settingsReveal .32s ease-out both}
+#goSettings .preferences{
+ position:relative;width:min(1120px,100%,158dvh);height:min(740px,100%,86dvh);
+ display:grid;grid-template-rows:auto minmax(0,1fr);gap:clamp(10px,4dvh,36px);
+ animation:settingsEnter .32s cubic-bezier(.2,.8,.2,1) both
+}
+#goSettings .mast{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #78c0ff42;padding-bottom:clamp(7px,2.2dvh,23px)}
+#goSettings .mast svg{width:min(34%,37dvh,320px);height:auto;display:block}
+#goSettings :is(button,select){
+ position:static;inset:auto;cursor:pointer;pointer-events:auto;
+ display:flex;align-items:center;gap:.65em;min-height:0;min-width:0;width:auto;height:auto;
+ border:none;border-radius:0;padding:.58em .76em;background:var(--row);color:inherit;
+ font:inherit;text-align:left;text-shadow:none;box-shadow:none;outline-offset:-3px;
+ clip-path:var(--ui-cut);white-space:normal
+}
+#goSettings button:active{translate:0 2px}
+#goSettings .mast .leave,#goSettings .launch{color:var(--night);background:var(--sun);font-size:.92em;justify-content:center}
+#goSettings .leave span{font:700 1em/1 monospace}
+#goSettings .settingsBody{display:grid;grid-template-columns:40% minmax(0,1fr);gap:7%;min-height:0}
+#goSettings nav{display:grid;gap:clamp(5px,1.3dvh,14px);align-content:center}
+#goSettings h2,#goSettings h3{margin:0;font:inherit}
+#goSettings h2{color:var(--paper);font-size:1.55em;letter-spacing:.04em;text-transform:uppercase;margin-bottom:.6em}
+#goSettings nav button{
+ width:100%;height:clamp(36px,9dvh,75px);gap:.9em;padding:0 1em;
+ background:#203f73;font-size:1.14em;clip-path:var(--ui-step)
+}
+#goSettings nav svg{width:1em;height:1em;fill:currentColor;color:var(--sky);shape-rendering:crispEdges}
+#goSettings nav i{margin-left:auto;width:.58em;height:.72em;background:currentColor;clip-path:polygon(0 0,40% 0,40% 20%,70% 20%,70% 40%,100% 40%,100% 60%,70% 60%,70% 80%,40% 80%,40% 100%,0 100%,0 80%,30% 80%,30% 60%,60% 60%,60% 40%,30% 40%,30% 20%,0 20%)}
+#goSettings nav button[aria-expanded=true],#goSettings button:focus-visible{background:var(--sun);color:var(--night)}
+#goSettings nav button:is([aria-expanded=true],:focus-visible) svg{color:inherit}
+#goSettings .stage{position:relative;min-height:0}
+#goSettings canvas.scenery{
+ position:absolute;inset:0;margin:auto;width:100%;height:auto;max-width:100%;max-height:100%;
+ aspect-ratio:1;object-fit:contain;pointer-events:none;image-rendering:pixelated;
+ animation:settingsReveal .32s ease-out both
+}
+#goSettings section{
+ position:absolute;inset:0;margin:auto;max-height:100%;height:max-content;
+ background:#101f44;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#6a9cdb transparent;
+ scrollbar-width:thin;clip-path:var(--ui-cut);animation:settingsReveal .25s ease-out both
+}
+#goSettings h3{
+ display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;
+ padding:.45em .7em .45em 1em;font-size:1.16em;background:#172e58;color:var(--sun)
+}
+#goSettings .collapse{height:1.65em;width:1.65em;min-height:32px;min-width:32px;padding:0;justify-content:center;color:var(--paper)}
+#goSettings .rows{padding:.86em;display:grid;gap:.58em;font-size:.92em}
+#goSettings :is(.option,.level){display:flex;width:100%;align-items:center;justify-content:space-between}
+#goSettings .level{position:relative;flex-wrap:wrap;padding:.3em .6em}
+#goSettings .level:before,#goSettings .level:after{
+ content:'';position:absolute;left:.6em;right:.6em;bottom:.91em;height:.28em;background:#466692;pointer-events:none
+}
+#goSettings .level:after{background:var(--sun);clip-path:inset(0 calc(100% - var(--level)) 0 0)}
+#goSettings input[type=range]::-webkit-slider-thumb{appearance:none;width:.65em;height:1.04em;border:0;border-radius:0;background:var(--sun)}
+#goSettings input[type=range]::-moz-range-thumb{width:.65em;height:1.04em;border:0;border-radius:0;background:var(--sun)}
+#goSettings output{color:var(--sun);text-align:right}
+#goSettings button:focus-visible output{color:inherit}
+#goSettings input[type=range]{display:block;width:100%;height:1.5em;margin:.2em 0 0;position:relative;z-index:1;appearance:none;background:transparent;font:inherit;cursor:pointer;touch-action:none}
+#goSettings :is(small,dl){display:block;font:normal .85em/1.35 Tiny,monospace;color:#b9daf6}
+#goSettings dl{display:grid;grid-template-columns:auto 1fr;gap:.42em .6em;padding:.1em .65em;margin:0}
+#goSettings dd{margin:0;text-align:right;color:var(--paper)}
+#goSettings .journey{display:grid;grid-template-columns:1fr auto;gap:.45em;margin:.56em 0}
+#goSettings select{width:100%;max-width:100%;display:block;padding:.52em;font-size:.94em;clip-path:none}
+#goSettings form{margin:0;padding:.4em}
+#goSettings form select:first-child{grid-column:1/-1}
+#goSettings summary{cursor:pointer;color:var(--sky);padding:.5em .4em}
+#goSettings details[open]{padding-bottom:.35em}
+@media(hover:hover){
+ #goSettings nav button:not([aria-expanded=true]):hover{background:#315991}
+ #goSettings .option:hover,#goSettings .collapse:hover{color:var(--night);background:var(--sun)}
+ #goSettings button:hover :is(output,svg){color:inherit}
+ #goSettings .leave:hover,#goSettings .launch:hover{background:#ffedaf}
+}
+@media(max-height:520px),(max-width:760px){
+ #goSettings[open]{font-size:clamp(14px,min(2.42vw,4.5dvh),19px)}
+ #goSettings .preferences{width:100%;height:100%;gap:2dvh}
+ #goSettings .mast svg{width:min(32%,46dvh)}
+ #goSettings h2{font-size:1.25em;margin-bottom:.3em}
+ #goSettings .settingsBody{grid-template-columns:37% minmax(0,1fr);gap:5%}
+ #goSettings nav button{font-size:1.06em;height:clamp(34px,11dvh,50px);padding:0 .7em;gap:.65em}
+ #goSettings .rows{gap:.42em;padding:.6em;font-size:1em}
+ #goSettings .level{padding:.14em .46em}
+ #goSettings .level:before,#goSettings .level:after{bottom:.75em;left:.46em;right:.46em}
+ #goSettings h3{padding:.28em .5em .28em .7em}
+ #goSettings .option,#goSettings .leave{padding:.52em .6em}
+}
+@media(max-height:300px){#goSettings h2{display:none}#goSettings nav{overflow-y:auto;align-content:safe center}}
+@keyframes settingsBlur{from{background:#091b4500;backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)}}
+@keyframes settingsEnter{from{opacity:0;transform:translateY(12px) scale(.98)}}
+@keyframes settingsReveal{from{opacity:0;transform:translateX(18px)}}
+#goSettings.closing .preferences{animation:settingsEnter .16s ease-in reverse both}
+#goSettings.closing::backdrop{animation:settingsBlur .16s ease-in reverse both}
+@media(prefers-reduced-motion:reduce){
+ #goSettings .preferences,#goSettings .contours,#goSettings::backdrop,#goSettings canvas.scenery,#goSettings section{animation:none}
+}

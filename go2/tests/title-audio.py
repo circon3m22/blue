@@ -78,6 +78,30 @@ def check(browser, mobile):
     assert any(c[:2] == ['sound', True] for c in cues)
     assert any(c[0] == 'collage' and 3 <= c[1] < 15 for c in cues)
     assert game.evaluate('track.loop && !track.muted && track.volume > 0')
+
+    def press(selector):
+        item = game.locator(selector)
+        item.tap() if mobile else item.click()
+
+    press('#titleOptions')
+    assert game.locator('#goSettings .scenery').is_visible()
+    for tab in ('audio','video','general','controls'):
+        press('[data-tab='+tab+']')
+        section = game.locator('#prefs-'+tab)
+        assert section.is_visible() and not game.locator('#goSettings .scenery').is_visible()
+        assert section.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+        if tab == 'audio':
+            game.locator('[data-setting=musicLevel]').fill('60')
+            assert game.evaluate('Math.abs(track.volume - .57*.60) < .001')
+        if tab == 'controls':
+            game.locator('[data-setting=lookLevel]').fill('150')
+            press('[data-setting=invert]')
+            assert game.evaluate('Campaign.lookX === 1.5 && Campaign.lookY === -1.5')
+    press('#prefs-controls .collapse')
+    assert game.locator('#goSettings .scenery').is_visible()
+    press('#goSettings .leave')
+    game.wait_for_selector('#goSettings',state='detached')
+    assert game.locator('#gameStart').is_visible()
     page.close()
 
 

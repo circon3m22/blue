@@ -26,7 +26,7 @@ const KordaScore = (() => {
   async function update() {
     if (!context) return
     const name = region==='siege'||region==='vault'&&fighting?'siege':fighting?'battle':region
-    output.gain.setTargetAtTime(enabled ? (name === 'island' ? .43 : .33) : 0, context.currentTime, .08)
+    output.gain.setTargetAtTime(enabled ? Campaign.musicLevel*(name === 'island' ? .43 : .33) : 0, context.currentTime, .08)
     if (!enabled || name === current?.name) { pending = null; return }
     if (pending === name) return
     pending = name
@@ -89,6 +89,7 @@ const KordaScore = (() => {
     if (!fighting) { fighting = true; update() }
     combatTimer = setTimeout(() => { fighting = false; update() }, 11000)
   }
+  addEventListener('go2volume',update)
   const button = document.querySelector('#music')
   function label() {
     button.textContent = 'Музыка · ' + (enabled ? 'вкл' : 'выкл')

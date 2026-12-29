@@ -82,78 +82,187 @@ const Campaign=(()=>{
     document.documentElement.classList.remove('boarding')
     try{localStorage.setItem(version,'island')}catch{}
   }
+  function brand(){
+    // BLUE pixel lettering, with the sequel lockup in sun yellow.
+    const glyph={K:[17,18,20,24,20,18,17],N:[17,25,21,19,17,17,17],O:[14,17,17,17,17,17,14],P:[30,17,17,30,16,16,16],I:[31,4,4,4,4,4,31],G:[14,17,16,23,17,17,14],2:[14,17,1,6,8,16,31]}
+    const pixels=(word,left,step,pitch=4)=>[...word].map((letter,i)=>glyph[letter].map((bits,y)=>
+      [0,1,2,3,4].map(x=>(bits&(16>>x))?'M'+(left+step*i+pitch*x)+' '+(9+4*y)+'h5v5h-5z':'').join('')).join('')).join('')
+    const name=pixels('KNOPIK',5,25),go=pixels('GO2',166,29,5)
+    return '<path d="'+name+'" stroke="#2b1938" stroke-width="7" transform="translate(0 3)"/><path d="'+name+'" stroke="#2b1938" stroke-width="5"/><path d="'+name+'" fill="#fff3d4"/><path fill="#24172f" d="M162 0h90v4h5v42h-5v4h-90v-4h-5V4h5z"/><path fill="#e98622" d="M162 4h90v39h-90z"/><path fill="#ffd43f" d="M162 4h90v36h-90z"/><path fill="#fff39a" d="M162 4h90v2h-90z"/><path fill="#281933" d="'+go+'"/>'
+  }
+  // Preferences shared by the launcher, winter and island runtimes.
+  const values={master:100,music:100,look:100,invert:0}
+  for(const key in values){
+    const value=Number(get('go2.pref.'+key)??values[key])
+    const [min,max]=key==='look'?[25,200]:[0,key==='invert'?1:100]
+    if(Number.isFinite(value))values[key]=Math.max(min,Math.min(max,value))
+  }
+  const buses=new Map()
+  function master(context){
+    if(!buses.has(context)){
+      const node=context.createGain()
+      node.gain.value=values.master/100
+      node.connect(context.destination)
+      buses.set(context,node)
+    }
+    return buses.get(context)
+  }
+  function change(key,value){
+    values[key]=value
+    try{localStorage.setItem('go2.pref.'+key,value)}catch{}
+    if(key==='master')for(const [ctx,bus] of buses){
+      if(ctx.state==='closed')buses.delete(ctx)
+      else bus.gain.setTargetAtTime(value/100,ctx.currentTime,.025)
+    }
+    if(key==='music'||key==='master')window.dispatchEvent(new Event('go2volume'))
+  }
   function settings(mode,back){
     const by=id=>document.getElementById(id)
+    if(by('goSettings'))return
     const panel=document.createElement('dialog')
     panel.id='goSettings'
     panel.dataset.screen=mode
     panel.setAttribute('aria-labelledby','goHeading')
-    panel.innerHTML=`<div class="sheet"><div class="mast"><b>GO 2</b><h2 id="goHeading">НАСТРОЙКИ</h2><button class="leave">Назад</button></div>
-      <div class="groups"></div><form><h3>ЭТАП ИГРЫ</h3><div class="journey"><select aria-label="Глава"></select><select aria-label="Этап"></select><button class="launch">Перейти ▸</button></div>
-      <small>Переход заменит текущий прогресс. Ручное сохранение останется.</small></form></div>`
-    const canvas=document.createElement('canvas')
-    canvas.className='scenery'
-    canvas.setAttribute('aria-hidden','true')
-    panel.prepend(canvas)
+    const categories={
+      general:['Общие','M1 2h3V0h2v2h9v2H6v2H4V4H1z M1 7h9V5h2v2h3v2h-3v2h-2V9H1z M1 12h4v-2h2v2h8v2H7v2H5v-2H1z'],
+      audio:['Звук','M0 6h3V5h2V3h2V2h1v12H7v-1H5v-2H3v-1H0zM10 5h2v6h-2zM13 3h1v2h2v6h-2v2h-1z'],
+      video:['Видео','M0 2h16v11H9v1h3v2H4v-2h3v-1H0z M2 4v7h12V4z'],
+      controls:['Управление','M2 3h12v2h2v8h-2v1h-2v-2H4v2H2v-1H0V5h2zM3 6v1H2v2h1v1h2V9h1V7H5V6zM9 8v2h2V8zM12 6v2h2V6z']
+    }
+    panel.innerHTML=`<div class="preferences">
+      <div class="mast"><svg role="img" aria-label="KNOPIK GO 2" viewBox="0 0 262 52">${brand()}</svg>
+      <button class="leave"><span aria-hidden="true">←</span> Выйти</button></div>
+      <div class="settingsBody">
+        <nav aria-labelledby="goHeading"><h2 id="goHeading">Настройки</h2>
+          ${Object.entries(categories).map(([id,[label,path]])=>`<button data-tab="${id}" aria-controls="prefs-${id}" aria-expanded="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>${label}<i></i></button>`).join('')}
+        </nav>
+        <div class="stage">
+          <canvas width="256" height="256" class="scenery" aria-hidden="true"></canvas>
+          ${Object.entries(categories).map(([id,[label]])=>`<section id="prefs-${id}" hidden aria-label="${label}">
+            <h3>${label}<button class="collapse" aria-label="Свернуть раздел">×</button></h3>
+            <div class="rows"></div></section>`).join('')}
+        </div>
+      </div></div>`
     document.body.append(panel)
-    const scenery=blueReel(canvas)
-    scenery.resize(false)
-    scenery.menu(2,performance.now()+500)
-    const icons={
-      sound:'M0 5H3V4H5V2H7V12H5V10H3V9H0Z M9 4H11V10H9Z M12 2H14V12H12Z',
-      music:'M3 2H13V11H12V12H9V9H11V5H5V12H4V13H0V10H3Z',
-      display:'M0 1H14V10H8V11H11V13H3V11H6V10H0ZM2 3V8H12V3Z',
-      view:'M0 5H2V3H4V2H10V3H12V5H14V9H12V11H10V12H4V11H2V9H0ZM3 5V9H5V10H9V9H11V5H9V4H5V5ZM6 5H8V9H6Z',
-      sun:'M6 0H8V3H6ZM6 11H8V14H6ZM0 6H3V8H0ZM11 6H14V8H11ZM4 5H5V4H9V5H10V9H9V10H5V9H4Z',
-      cloud:'M0 5H3V3H5V2H9V4H11V5H14V9H0ZM2 10H4V13H2ZM6 10H8V12H6ZM10 10H12V13H10Z',
-      arrow:'M2 1H5V3H7V5H9V6H11V8H9V9H7V11H5V13H2V10H4V8H6V6H4V4H2Z'
+    const canvas=panel.querySelector('canvas'),scenery=blueReel(canvas,true)
+    const contours=scenery.contours()
+    contours.className='contours'
+    contours.setAttribute('aria-hidden','true')
+    panel.prepend(contours)
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+    let frame,last=0,active,closing=false
+    function animate(now){
+      if(!panel.open||active||closing)return
+      if(!last||now-last>=40){scenery.emblem(reduce.matches?0:now/1000);last=now}
+      if(!reduce.matches)frame=requestAnimationFrame(animate)
     }
-    const symbols={audio:'sound',southAudio:'sound',music:'music',titleMusic:'music',southGraphics:'display',titleGraphics:'display',fx:'display',southView:'view',view:'view',daySetting:'sun',rainSetting:'cloud'}
-
-    const close=()=>{panel.close();panel.remove();back()}
-    panel.querySelector('.leave').onclick=close
-    panel.oncancel=e=>{e.preventDefault();close()}
-    const groups=panel.querySelector('.groups')
-    function group(name,ids){
-      const section=document.createElement('section')
-      section.innerHTML='<h3>'+name+'</h3>'
-      for(const id of ids){
-        const source=by(id)
-        if(!source||source.hidden)continue
-        const proxy=document.createElement('button')
-        proxy.dataset.setting=id
-        proxy.innerHTML='<svg viewBox="0 0 14 14" aria-hidden="true"><path fill-rule="evenodd" d="'+icons[symbols[id]||'arrow']+'"/></svg><span></span><output></output>'
-        const label=()=>{
-          const text=['view','southView'].includes(id)
-          ?'Камера · '+(source.classList.contains('on')?'сверху':'3D')
-          :['audio','southAudio'].includes(id)
-          ?'Звук · '+(source.getAttribute('aria-pressed')==='true'?'выкл':'вкл')
-          :source.textContent.trim()||source.getAttribute('aria-label')||
-           (symbols[id]==='display'?'Графика · '+KordaPro.labels[KordaPro.read()]:'Музыка')
-          const [name,...value]=text.split(' · ')
-          proxy.querySelector('span').textContent=name
-          proxy.querySelector('output').textContent=value.join(' · ')
-        }
-        label()
-        proxy.onclick=()=>{
-          if(['southCam','southExit','titleFly','peace'].includes(id)){
-            panel.close();panel.remove();source.click()
-          }else{source.click();label()}
-        }
-        section.append(proxy)
+    const tabs=[...panel.querySelectorAll('[data-tab]')]
+    function select(tab){
+      if(closing)return
+      cancelAnimationFrame(frame)
+      if(active===tab)tab=null
+      active=tab
+      for(const button of tabs){
+        button.setAttribute('aria-expanded',String(tab===button))
+        const section=by('prefs-'+button.dataset.tab)
+        section.hidden=tab!==button
+        if(!section.hidden)section.scrollTop=0
       }
-      groups.append(section)
+      canvas.hidden=!!active
+      if(!active){last=0;animate(performance.now())}
     }
-    if(mode==='winter')group('ЗВУК И ЭКРАН',['audio','music','fx','view'])
-    else if(mode==='title')group('ЗВУК И ЭКРАН',['titleMusic','titleGraphics','titleFly'])
-    else{
-      group('ЗВУК И ЭКРАН',['southAudio','music','southGraphics','southView','southCam'])
-      group('МИР',['daySetting','rainSetting','southPeace','southExit'])
+    function close(){
+      if(closing)return
+      closing=true
+      cancelAnimationFrame(frame)
+      panel.classList.add('closing')
+      const finish=()=>{panel.close();panel.remove();back()}
+      if(reduce.matches)finish()
+      else setTimeout(finish,165)
     }
-    const help=document.createElement('small')
-    help.textContent=KordaPro.desktop?'Пробел — прыжок    ·    F — зоркий глаз    ·    O — фото    ·    P — графика':'PRO даёт объёмный свет, мягкие тени и отражения. При низкой частоте кадров выбери «Пиксели».'
-    groups.after(help)
-    const [region,stage]=panel.querySelectorAll('select')
+    function collapse(){
+      if(!active)return close()
+      const tab=active
+      select(null);tab.focus({preventScroll:true})
+    }
+    for(const tab of tabs)tab.onclick=()=>select(tab)
+    for(const button of panel.querySelectorAll('.collapse'))button.onclick=collapse
+    panel.querySelector('.leave').onclick=close
+    panel.oncancel=e=>{e.preventDefault();collapse()}
+    const rows=id=>by('prefs-'+id).querySelector('.rows')
+    function add(id,html){
+      rows(id).insertAdjacentHTML('beforeend',html)
+      return rows(id).lastElementChild
+    }
+    function range(tab,key,label,min=0,max=100){
+      const row=add(tab,`<label class="level"><span>${label}</span><output>${values[key]}%</output>
+        <input type="range" min="${min}" max="${max}" step="5" aria-label="${label}" value="${values[key]}" data-setting="${key}Level"></label>`)
+      const slider=row.querySelector('input')
+      const paint=()=>{
+        row.style.setProperty('--level',100*(values[key]-min)/(max-min)+'%')
+        row.querySelector('output').textContent=values[key]+'%'
+      }
+      slider.oninput=()=>{change(key,slider.valueAsNumber);paint()}
+      paint()
+    }
+    function option(tab,id,name,read,run){
+      const button=add(tab,`<button class="option" data-setting="${id}"><span>${name}</span><output></output></button>`)
+      const label=()=>{button.querySelector('output').textContent=read()}
+      button.onclick=()=>{run();label()}
+      label()
+      return label
+    }
+    function proxy(tab,id,name,leave=false){
+      const source=by(id)
+      if(!source||source.hidden)return
+      const value=()=>{
+        if(leave)return '→'
+        if(id==='view'||id==='southView')return source.classList.contains('on')?'Сверху':'3D'
+        if(id==='audio'||id==='southAudio')return source.getAttribute('aria-pressed')==='true'?'Выкл':'Вкл'
+        return source.textContent.split(' · ').slice(1).join(' · ')||'→'
+      }
+      option(tab,id,name,value,()=>{
+        if(leave){cancelAnimationFrame(frame);panel.close();panel.remove()}
+        source.click()
+      })
+    }
+    const title=mode==='title'
+    range('audio','master','Общая громкость')
+    if(!title)proxy('audio',winter?'audio':'southAudio','Звук')
+    proxy('audio',title?'titleMusic':'music','Музыка')
+    range('audio','music','Громкость музыки')
+    proxy('video',winter?'fx':title?'titleGraphics':'southGraphics','Графика')
+    add('video','<small>PRO включает объёмный свет, детальные тени и отражения. Для высокой частоты кадров выбери «Пиксели».</small>')
+    if(!title)proxy('video',winter?'view':'southView','Камера')
+    if(mode==='game')proxy('video','southCam','Фоторежим',true)
+    const root=location.ancestorOrigins?.[0]===location.origin?window.parent.document:document
+    if(root.fullscreenEnabled){
+      const sync=option('video','fullscreen','На весь экран',()=>root.fullscreenElement?'Вкл':'Выкл',()=>{
+        const result=root.fullscreenElement?root.exitFullscreen():root.documentElement.requestFullscreen()
+        result.then(sync,()=>{add('video','<small>Браузер заблокировал полноэкранный режим.</small>')})
+      })
+      root.addEventListener('fullscreenchange',sync)
+      panel.addEventListener('close',()=>root.removeEventListener('fullscreenchange',sync),{once:true})
+    }
+    range('controls','look','Чувствительность камеры',25,200)
+    option('controls','invert','Инверсия по вертикали',()=>values.invert?'Вкл':'Выкл',()=>change('invert',1-values.invert))
+    const hints=KordaPro.desktop?
+      [['Движение','W A S D'],['Бег','Shift'],['Прыжок','Пробел'],['Орлиное зрение','F'],['Шприц','H'],['Рюкзак','I'],['Камера','C'],['Фоторежим','O']]:
+      [['Движение','Левый стик'],['Бег','Удерживай справа'],['Прыжок','Смахни вверх справа'],['Перекат','Смахни вниз справа'],['Рюкзак','Нажми на портрет']]
+    add('controls','<dl>'+hints.map(([what,key])=>'<dt>'+what+'</dt><dd>'+key+'</dd>').join('')+'</dl>')
+    if(mode==='game'){
+      proxy('general','daySetting','Время')
+      proxy('general','rainSetting','Погода')
+      proxy('general','southPeace','Без врагов')
+    }
+    if(!winter)proxy('general',title?'titleFly':'southExit','Свободная камера',true)
+    const chapters=add('general',`<details><summary>Этап игры</summary><form><div class="journey"><select aria-label="Глава"></select>
+      <select aria-label="Этап"></select><button class="launch">Перейти →</button></div>
+      <small>Переход заменит текущий прогресс. Ручное сохранение останется.</small></form></details>`)
+    chapters.open=innerHeight>540
+    const form=chapters.querySelector('form')
+    const [region,stage]=form.querySelectorAll('select')
     region.add(new Option('Зимний пролог','winter'))
     region.add(new Option('Остров Корда','island'))
     region.value=winter?'winter':'island'
@@ -176,7 +285,7 @@ const Campaign=(()=>{
       if(valid(list,current))stage.value=current
     }
     region.onchange()
-    panel.querySelector('form').onsubmit=e=>{
+    form.onsubmit=e=>{
       e.preventDefault()
       if(!unlocked(stage.value))return
       if(!confirm('Перейти на этап «'+stage.selectedOptions[0].text+'» и заменить текущий прогресс?'))return
@@ -194,14 +303,29 @@ const Campaign=(()=>{
       creative.querySelector('small').textContent=Arsenal.give(id)?
         Arsenal.catalog[id][0]+' · в рюкзаке '+Arsenal.qty(id):'Уже есть'
     }
-    creative.ontoggle=()=>{if(creative.open)creative.scrollIntoView({block:'nearest'})}
-    panel.querySelector('.sheet').append(creative)
+    for(const entry of [creative,chapters])entry.ontoggle=()=>{
+      if(entry.open&&entry.closest('dialog[open]'))entry.scrollIntoView({block:'nearest'})
+    }
+    rows('general').append(creative)
     panel.showModal()
+    animate(performance.now())
   }
   window.addEventListener('keydown',e=>{
     if(!document.getElementById('goSettings'))return
     e.stopImmediatePropagation()
-    if(e.key==='Escape'){e.preventDefault();document.querySelector('#goSettings .leave').click()}
+    if(e.key==='Escape'){
+      e.preventDefault()
+      const panel=document.getElementById('goSettings')
+      if(!e.repeat)(panel.querySelector('section:not([hidden]) .collapse')||panel.querySelector('.leave')).click()
+    }
+    const nav=e.target.closest?.('[data-tab]')
+    if(nav&&['ArrowUp','ArrowDown'].includes(e.key)){
+      e.preventDefault()
+      const buttons=[...document.querySelectorAll('#goSettings [data-tab]')]
+      buttons[(buttons.indexOf(nav)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
+    }
   },true)
-  return {settings,ready,destination}
+  return {settings,ready,destination,brand,master,
+    get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
+    get lookX(){return values.look/100},get lookY(){return values.look/(values.invert?-100:100)}}
 })()

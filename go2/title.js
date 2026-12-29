@@ -24,6 +24,10 @@ const KordaTitle=(()=>{
     by('titleGraphics').textContent='Графика · '+KordaPro.labels[mode]
   }
   const hidden=()=>document.hidden||window.go2Portrait
+  function setVolume(){
+    theme.volume=Campaign.masterLevel*(film ? .79 : .57*Campaign.musicLevel)
+  }
+  addEventListener('go2volume',setVolume)
   function play(){
     if(active&&!film&&!hidden()&&enabled())theme.play().catch(sync)
     else theme.pause()
@@ -127,7 +131,7 @@ const KordaTitle=(()=>{
             view.opening(2.45)
           }
         }
-      }else view.menu(reduce.matches?0:now/1000,now)
+      }else if(!dt||!by('goSettings'))view.menu(reduce.matches?0:now/1000,now)
     }
     frame=requestAnimationFrame(tick)
   }
@@ -142,7 +146,7 @@ const KordaTitle=(()=>{
     film=true;silent=failed=false;clock=0
     title.classList.add('showReel')
     unlock.hidden=replay;opening.hidden=false
-    theme.pause();theme.loop=false;theme.volume=.79
+    theme.pause();theme.loop=false;setVolume()
     theme.src=introTrack
     prepareScene()
     theme.onerror=()=>{if(film&&unlock.hidden&&!hidden())silent=true}
@@ -159,7 +163,7 @@ const KordaTitle=(()=>{
     scene=drawScene=null
     theme.pause();theme.onended=theme.onerror=null
     opening.hidden=true;title.classList.remove('showReel')
-    theme.src=menuTrack;theme.loop=true;theme.volume=.57
+    theme.src=menuTrack;theme.loop=true;setVolume()
     options('titleActions',false)
     animate();play()
   }
@@ -178,12 +182,7 @@ const KordaTitle=(()=>{
   }
   for(const name of ['pointerover','focusin'])title.addEventListener(name,e=>highlight(e.target.closest('button')))
 
-  // BLUE pixel lettering, with the sequel lockup in sun yellow.
-  const glyph={K:[17,18,20,24,20,18,17],N:[17,25,21,19,17,17,17],O:[14,17,17,17,17,17,14],P:[30,17,17,30,16,16,16],I:[31,4,4,4,4,4,31],G:[14,17,16,23,17,17,14],2:[14,17,1,6,8,16,31]}
-  const pixels=(word,left,step,pitch=4)=>[...word].map((letter,i)=>glyph[letter].map((bits,y)=>
-    [0,1,2,3,4].map(x=>(bits&(16>>x))?'M'+(left+step*i+pitch*x)+' '+(9+4*y)+'h5v5h-5z':'').join('')).join('')).join('')
-  const name=pixels('KNOPIK',5,25),go=pixels('GO2',166,29,5)
-  by('brand').innerHTML='<path d="'+name+'" stroke="#2b1938" stroke-width="7" transform="translate(0 3)"/><path d="'+name+'" stroke="#2b1938" stroke-width="5"/><path d="'+name+'" fill="#fff3d4"/><path fill="#24172f" d="M162 0h90v4h5v42h-5v4h-90v-4h-5V4h5z"/><path fill="#e98622" d="M162 4h90v39h-90z"/><path fill="#ffd43f" d="M162 4h90v36h-90z"/><path fill="#fff39a" d="M162 4h90v2h-90z"/><path fill="#281933" d="'+go+'"/>'
+  by('brand').innerHTML=Campaign.brand()
   const keys=['go2.rescue.1','go2.delivery.2','go2.journal.1']
   function save(slot,data){
     try{
@@ -233,7 +232,7 @@ const KordaTitle=(()=>{
     if(!resume){intro();return}
     game.lastChild.textContent='ПРОДОЛЖИТЬ'
     options('titleActions',false)
-    theme.src=menuTrack;theme.loop=true;theme.volume=.57
+    theme.src=menuTrack;theme.loop=true;setVolume()
     animate();play()
   }
   function dismiss(){

@@ -1,8 +1,8 @@
 // The same island is seen through the closing aperture and the menu numeral.
 // All distances below are in virtual pixels. No extra WebGL context at boot.
-function blueReel(canvas){
+function blueReel(canvas,transparent=false){
   const {PI,sin,cos,min,max,abs,round,floor,sqrt}=Math
-  const screen=canvas.getContext('2d',{alpha:false})
+  const screen=canvas.getContext('2d',{alpha:transparent})
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   const ink='#100e26',cream='#fff0cc',gold='#ffd146'
   const clamp=x=>max(0,min(1,x))
@@ -401,13 +401,18 @@ function blueReel(canvas){
   }
   function pointer(x,y){px=x;py=y}
   let atlas,portrait
-  function chart(w,h,x,y){
+  function chart(w,h,x,y,flat=false){
     return buffer(w,h,()=>{
-      box(ramp(h,['#14112e','#191439','#100e27']),0,0,w,h)
+      if(!flat)box(ramp(h,['#14112e','#191439','#100e27']),0,0,w,h)
       for(let j=0;j<h;j++)for(let i=0;i<w;i++){
         const d=Math.hypot((i-x)*.84,j-y)
         const u=d+7*cos(j*.054+i*.018)+6*sin(i*.04+j*.04)+3*cos(.078*i-.055*j)
-        if(u%10<.94&&d>84)box('#44356839',i,j)
+        if(u%10<.94&&d>84)box(flat?'#82b9ff15':'#44356839',i,j)
+      }
+      if(flat){
+        for(let i=0;i<70;i++)box('#b0e6ff65',rand(i)*w,rand(i+5)*h)
+        for(const [a,b] of [[.06,.31],[.9,.85],[.47,.66],[.82,.22]])star(w*a,h*b,2,'#b3ddff96')
+        return
       }
       const g=ctx.createRadialGradient(x,y,5,x,y,h*.66)
       g.addColorStop(0,'#ff577736');g.addColorStop(.7,'#6e35bd25');g.addColorStop(1,'#6e35bd00')
@@ -442,5 +447,9 @@ function blueReel(canvas){
     screen.imageSmoothingEnabled=false
     atlas=null
   }
-  return {resize,opening,menu,select,pointer,horizon}
+  function emblem(t){
+    ctx.clearRect(0,0,256,256)
+    portal(0,t,128,121+sin(t*1.3)*1.6,224,0,0)
+  }
+  return {resize,opening,menu,select,pointer,horizon,emblem,contours:()=>chart(600,340,432,185,true)}
 }
