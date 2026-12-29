@@ -47,7 +47,9 @@ const IslandWaves=(()=>{
     const fraction=max(0.,min(1.,(high-bed)/(.16+high)));
     const drained=.4+.6*(.5-sin(asin(1.-2.*fraction)/3.));
     const dry=max(0.,age-drained);
-    return smoothstep(-.012,.013,peak-bed)*(1.-smoothstep(0.,3.,dry))*exp(-.59*dry);
+    // At the leading edge 32% of head clearance is visible water.
+    // Wait for that sheet to pass the water shader's 1 mm discard.
+    return smoothstep(.004,.016,peak-bed)*(1.-smoothstep(0.,3.,dry))*exp(-.59*dry);
   }
   function sandMoisture(x,cycle,bed,wind){
     return max(max(sandTrace(x,cycle,bed,wind,0.),sandTrace(x,cycle,bed,wind,1.)),

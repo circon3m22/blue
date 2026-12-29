@@ -335,6 +335,7 @@ const Locker=(()=>{
     }
     A.scatter=scatter
     A.drop=enemy=>{
+      if(enemy.crab)return
       fall(enemy)
       if(enemy.id01===0)return // The sentry has his own quest pickup.
       const loot=enemy.air?{smoke:1}:Math.random()<.22?{frag:1}:{ammo:4+Math.floor(Math.random()*7)}

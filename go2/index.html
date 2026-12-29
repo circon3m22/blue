@@ -549,7 +549,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
-<script src="./waves.js?v=jaw4"></script>
+<script src="./waves.js?v=wash5"></script>
 <script src="./squall.js?v=front2"></script><script src="./landing.js?v=dusk1"></script>
 <link rel="stylesheet" href="./keep.css?v=fieldRow2">
 <script src="./keep-plan.js?v=sewer-keep-halls-4"></script>
@@ -563,7 +563,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=jaw4"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=jaw4"></script>
-<script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=satchel8"></script><link rel="stylesheet" href="./locker.css?v=satchel8">
+<script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=shore9"></script><link rel="stylesheet" href="./locker.css?v=satchel8">
 <script src="./score.js?v=panels7"></script>
 <script src="./matter.js?v=1"></script>
 
@@ -9757,10 +9757,9 @@ landPos=position;coastNormal=normal;`,
       // exposed film catches a sharp sky reflection, then it soaks away.
       if(landPos.y<.72 && landPos.y>-.36 && mask>.0){
         float turn=surfCycle(x,coastClock);
-        float head=swashHead(x,turn,weather.x);
-        float heightHere=landPos.y+.003*ridge+.004*stain;
-        surfDamp=sandMoisture(x,turn,heightHere,weather.x);
-        surfFilm=surfDamp*(1.-smoothstep(.0,.19,heightHere-head));
+        surfDamp=sandMoisture(x,turn,landPos.y,weather.x);
+        // Old wet grains cannot reflect a new crest before it arrives.
+        surfFilm=smoothstep(.86,1.,surfDamp);
         vec3 saturated=dune*vec3(.51,.46,.41)+vec3(.012,.017,.024);
         dune=mix(dune,saturated,surfDamp);
       }

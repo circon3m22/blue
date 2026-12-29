@@ -61,3 +61,16 @@ test('the wash bends over several metres without short kinks',()=>{
   }
   assert.ok(bend>.3&&bend<1)
 })
+test('a rising crest cannot darken exposed sand ahead of the visible film',()=>{
+  for(const x of [1018,1080,1138,1205])for(const wind of [0,1.74]){
+    for(let i=1;i<2000;i++){
+      const now=i*.013,turn=surfCycle(x,now)
+      if(turn%1>=.4)continue
+      const bed=swashHead(x,turn,wind)+.002
+      if(bed<0)continue
+      assert(beach(x,-bed/.083,now,bed,wind)<bed)
+      const last=sandMoisture(x,surfCycle(x,now-.013),bed,wind)
+      assert(sandMoisture(x,turn,bed,wind)<=last+1e-6)
+    }
+  }
+})
