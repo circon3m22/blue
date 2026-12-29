@@ -536,6 +536,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./cape-west.js?v=reef3"></script>
 <script src="./cape-east.js?v=talus4"></script>
 <script src="./cape-explore.js?v=reef3"></script>
+<script src="./strata.js?v=1"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
@@ -5812,7 +5813,7 @@ function survey(){
     if (d) {
       let p = zn(n / 110 + 13, t / 135 - 7),
         m = 0.063 * n - 0.029 * t + 1.9 * s + 0.55 * r + 1.35 * $r(t * 0.021 + n * 0.008) + 1.85 * p,
-        A = 5 + (0.5 + 0.5 * $r(m + 0.57 * $r(m))) * (12 + 7 * p) + s * 6 + r * 2;
+        A = 8.3 + (0.5 + 0.5 * $r(m + 0.33 * $r(m))) * (5.4 + 3.6 * p) + s * 4.5 + r * 1.3;
       ((i += d * (A + 0.54 * (14 + 0.038 * (2300 - t) - i))), (ua[e] = 255 * d));
     }
     return i;
@@ -5950,7 +5951,9 @@ function survey(){
           }
           if (ua[i]) {
             let M = ks(0.53 + l * 0.57);
-            u(213 + 28 * M, 153 + 55 * M, 87 + 59 * M, ua[i] / 255);
+            const dry=ua[i]/255;
+            u(154+29*M,158+14*M,74+21*M,oe(dry*2.5));
+            u(213+28*M,153+55*M,87+59*M,oe((dry-.39)/.61));
           }
           u(214 - (52 * ua[i]) / 255, 168 - (50 * ua[i]) / 255, 103 - (31 * ua[i]) / 255, 0.88 * oe(Di[i] * 1.35));
           let x = (0.65 + V * 0.5 + l * 0.1 + i0() * 0.065) * (1 - 0.34 * oe((A - 0.63) / 0.72));
@@ -5986,7 +5989,7 @@ const rs=64,Se=769,Hs=897,Ue=4/3,cn=new Float32Array(Se*Hs),xOrigin=mapX(-200),z
     let changed=false;
     function id(i,j){
       if(!(i%n||j%n))return i/n+j/n*stride;
-      const key=i+size*j;
+      const key=2*i+(2*size+1)*2*j;
       if(cache.has(key))return cache.get(key);
       const u=p+i/n,w=d+j/n,x=xOrigin+u*Ue,z=zOrigin+w*Ue,a=m.length/3;
       m.push(x,Mn(x,z),z);v.push((u+.5)/Se,(w+.5)/Hs);cache.set(key,a);return a;
@@ -5997,6 +6000,9 @@ const rs=64,Se=769,Hs=897,Ue=4/3,cn=new Float32Array(Se*Hs),xOrigin=mapX(-200),z
         idx.push(r,r+stride,r+1,r+1,r+stride,r+stride+1);continue;
       }
       changed=true;
+      if(!i||!j||i===rs-1||j===rs-1){
+        Strata.stitch(idx,id,i,j,rs,n);continue;
+      }
       for(let b=0;b<n;b++)for(let a=0;a<n;a++){
         const I=i*n+a,J=j*n+b,A=id(I,J),B=id(I+1,J),C=id(I,J+1),D=id(I+1,J+1);
         idx.push(A,C,B,B,C,D);
@@ -8035,12 +8041,16 @@ function kl(x,z){
   })();
   const Amber=(()=>{
     const {sin,cos,hypot,abs,min,max,PI}=Math, X=mapX(1580),Z0=mapZ(1950);
+    // One continuous exposure field for soil, ground cover and simulation.
+    // The dry side of the marsh fades through grass before the first dunes.
+    const exposure=new Uint8Array(Se*Hs)
     function mask(x,z){
       const u=x-X,v=z-Z0;
-      if(abs(u)>123||abs(v)>92||sc(x,z))return 0;
+      if(abs(u)>140||abs(v)>109)return 0;
       const d=hypot((u+.21*v)/105,(v-.12*u)/78);
-      return je((1.11-d+.17*(Ed(884,x*.044,z*.044)-.5))/.39)
-        *je((123-abs(u))/12)*je((92-abs(v))/11);
+      const rim=.14*(Ed(884,x*.044,z*.044)-.5)+.063*(Ed(61,x*.097,z*.079)-.5);
+      const apron=fenGrid?je(fenSample(fenGrid.fringe,x,z)/24):1;
+      return je((1.165-d+rim)/.57)*apron;
     }
     function field(x,z){
       const u=x-X,v=z-Z0;
@@ -8057,26 +8067,26 @@ function kl(x,z){
         crests.push([i*36+(j%2)*16+rand()*9,j*27+rand()*8,s,rand()*4]);
       }
       for(let j=0;j<Hs;j++){
-        const z=zOrigin+j*Ue;if(abs(z-Z0)>92)continue;
+        const z=zOrigin+j*Ue;if(abs(z-Z0)>109)continue;
         for(let i=0;i<Se;i++){
           const x=xOrigin+i*Ue,k=i+j*Se,m=mask(x,z)*je((cn[k]-2)/6);if(!m)continue;
-          duneWeights[k]=surface[k*4]=Math.round(255*m);
+          duneWeights[k]=exposure[k]=Math.round(255*m);
           const u=x-X,v=z-Z0,wind=.968*u+.25*v,cross=.968*v-.25*u;
           let dune=0;
           for(const [a,b,s,p] of crests){
-            const w=(cross-b)/(17*s);
+            const w=(cross-b)/(20*s);
             if(abs(w)>=1)continue;
             // Crescent horns trail east; the slip face is steeper than the stoss side.
             const d=(wind-a-13*s*w*w-1.6*sin(w*4+p))/s;
-            const face=d<0?je((d+26)/26):je(1-d/12.1);
-            const ridge=face*(1-w*w)**1.37*s*3.49;
+            const face=d<0?je((d+26)/26):je(1-d/17.5);
+            const ridge=face*(1-w*w)**1.37*s*2.08;
             const blend=max(.64-abs(ridge-dune),0);
             if(ridge>0)dune=max(dune,ridge)+blend*blend*.39*je(min(ridge,dune)/.47);
           }
           const hummock=.67*(Ed(718,x*.061,z*.066)-.5)+.17*sin(.14*v+.2*u);
           const cover=field(x,z);
           surface[k*4+2]=Math.round(255*cover);
-          cn[k]+=m*((1-.54*cover)*dune+.36*sin(.23*wind+.9*sin(.12*cross))+.28*sin(.095*v)-.73+hummock);
+          cn[k]+=m*((1-.72*cover)*dune+.15*sin(.2*wind+.9*sin(.12*cross))+.16*sin(.095*v)-.41+.48*hummock);
         }
       }
       for(const [a,b,r,s] of basins){
@@ -8216,11 +8226,12 @@ function kl(x,z){
         m.name=labels[k];m.frustumCulled=false;m.castShadow=k<=1||k===4||k===7;m.receiveShadow=k<9;
         scene.add(m);return m;
       }
-      for(let i=0;i<3750;i++){
-        const x=X+rand()*224-112,z=Z0+rand()*172-86;
+      for(let i=0;i<5260;i++){
+        const x=X+rand()*280-140,z=Z0+rand()*218-109;
         if(mask(x,z)<rand()||hypot(x-X,z-Z0)<2.6)continue;
         const y=Mn(x,z),p=rand(),s=.49+rand()*.77;
-        const k=p<.024?0:p<.049?1:p<.143?2:p<.81?3:p<.87?4:5;
+        const k=p<.024?0:p<.049?1:p<.143?2:p<.755?3:p<.88?4:5;
+        if(y<1.6||Wilds.trail(x,z)<2.4||Cove.nearby(x,z)||Harbour.zone(x,z))continue;
         if(k<2&&solid.some(t=>hypot(t.x-x,t.z-z)<6))continue;
         if(k<4&&Ed(125,x*.096,z*.096)<.26&&field(x,z)<.24)continue;
         const r={x,z,k,s,y,angle:rand()*6.28,collar:(k===4?1.02:.24)*s};
@@ -8230,9 +8241,10 @@ function kl(x,z){
       }
       // Tussocks gather in sheltered pockets, away from exposed slip faces.
       const fields=tm(30145);
-      for(let j=0;j<19700;j++){
-        const x=X+240*fields()-120,z=Z0+180*fields()-90;
-        if(mask(x,z)<.025||sinkField(x,z)>.025||Mn(x,z)<1.9)continue;
+      for(let j=0;j<25100;j++){
+        const x=X+280*fields()-140,z=Z0+218*fields()-109;
+        const belt=mask(x,z)
+        if(!belt||fields()>je(belt/.25)||sinkField(x,z)>.025||Mn(x,z)<1.9||Wilds.trail(x,z)<1.3)continue;
         const cover=field(x,z);
         if(cover<.16||fields()>cover)continue;
         rows.push({k:3,x,z,y:Mn(x,z),s:.34+fields()*.61,angle:fields()*1.41,cover});
@@ -8296,7 +8308,7 @@ function kl(x,z){
         for(const m of pools)if(m?.visible){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
       };
     }
-    return {mask,field,sculpt,create,silhouettes(add){
+    return {mask,field,exposure,sculpt,create,silhouettes(add){
       for(const r of distant){
         const {x,y,z,k,s,cover}=r;
         const h=k===0?3.6:k===1?2.45:k===3?.92:.82;
@@ -8592,7 +8604,7 @@ function kl(x,z){
       for(let j=2;j<Hs-2;j++)for(let i=2;i<Se-2;i++){
         const k=i+j*Se,x=xOrigin+i*Ue,z=zOrigin+j*Ue;
         let y=cn[k];
-        if(sc(x,z)||p0(x,z)||Cove.nearby(x,z)||Amber.mask(x,z)>.01)continue;
+        if(sc(x,z)||p0(x,z)||Cove.nearby(x,z))continue;
         const n=distance(x,z,light),strength=cliff(x,z);
         const rock=Ed(318,x*.065,z*.056),rib=Ed(79,x*.21,z*.17)-.5;
         if(n<79)continue;
@@ -8611,7 +8623,7 @@ function kl(x,z){
           if(id){if(d<43)y+=(53-y)*je((43-d)/10)}
           else if(d<54)y=ground(dx,dz,y);
         }
-        cn[k]=y;
+        cn[k]=gy(y,cn[k],je(Amber.mask(x,z)/.41));
       }
       shoreline();
     }
@@ -9623,6 +9635,8 @@ function kl(x,z){
  CapeExplore.paint(pixels,surface,cn,xOrigin,zOrigin,Ue,Se,Hs);
  const lightMap=reliefLight(pixels,surface,forest);
  islandSurvey={soil:pixels,light:lightMap.image.data,lightMap,surface,forest};
+ const dryBelt=new In(Amber.exposure,Se,Hs,be.RedFormat);
+ dryBelt.minFilter=dryBelt.magFilter=be.LinearFilter;dryBelt.needsUpdate=true;
  const soils=new In(surface,Se,Hs);
  soils.minFilter=soils.magFilter=be.LinearFilter;soils.needsUpdate=true;
 
@@ -9631,7 +9645,7 @@ function kl(x,z){
       n = new Re({ map: e });
     n.onBeforeCompile = (d) => {
       Object.assign(d.uniforms,alpineAir.powder,skyCycle.shared);
-      d.uniforms.footLight=footLight;d.uniforms.skyAccess={value:lightMap};d.uniforms.groundTiles={value:details};d.uniforms.fenSoils={value:soils};
+      d.uniforms.dryBelt={value:dryBelt};d.uniforms.footLight=footLight;d.uniforms.skyAccess={value:lightMap};d.uniforms.groundTiles={value:details};d.uniforms.fenSoils={value:soils};
       ((d.uniforms.quay = { value: t }),
         (d.uniforms.coastClock = d0),
         (d.uniforms.waterDetail = { value: Ul() }),
@@ -9649,7 +9663,7 @@ landPos=position;coastNormal=normal;`,
     ${skyCycle.uniforms}${rainWater}${SouthCoast.shared}uniform sampler2D quay;uniform float coastClock;
     ${Pl}
     ${Lf}
-    uniform sampler2D groundTiles,fenSoils,skyAccess,snowMarks; uniform vec2 snowCenter; uniform vec3 footLight;
+    uniform sampler2D groundTiles,fenSoils,skyAccess,snowMarks,dryBelt; uniform vec2 snowCenter; uniform vec3 footLight;
     vec3 printAt(vec2 uv,vec2 cell,vec2 dx,vec2 dy){
       vec2 s=vec2(1./3.,.5);
       vec2 p=(cell+.03125+fract(uv)*.9375)*s;
@@ -9769,11 +9783,11 @@ landPos=position;coastNormal=normal;`,
     vec2 distort=vec2(grain(bank*.28),grain(bank*.193+4.4));
     vec2 groundUV=(bank+landPos.y*vec2(.31,-.48)+.33*distort)/6.45;
     vec2 gradX=dFdx(groundUV),gradY=dFdy(groundUV);
-    vec3 plane=cross(dFdx(landPos),dFdy(landPos));
-    float flatness=abs(plane.y)/max(.000001,length(plane));
+    vec3 surveyNormal=normalize(coastNormal+vec3(0.,1.e-7,0.));
+    float flatness=abs(surveyNormal.y);
     if(bank.y<2125.&&fen<.01&&height>4.){
       // Long wind-carved mineral bands and hard planes on the lit face.
-      vec3 normalRidge=normalize(plane);
+      vec3 normalRidge=surveyNormal;
       if(bank.x<920.&&bank.y<1930.){
         ${Ridge.nests.map(([x,z,y])=>`{
           vec2 chamber=vec2(${x.toFixed(3)},${z.toFixed(3)})-bank;
@@ -9800,8 +9814,9 @@ landPos=position;coastNormal=normal;`,
       diffuseColor.rgb*=1.+.18*soil.r*grain(st*6.)*closeup;
       diffuseColor.rgb*=1.+soil.g*(relief+.05*tufts);
     }
-    if(bank.y>2220.&&bank.y<2455.&&bank.x>1160.&&bank.x<1415.&&fen<.01&&soil.r>.001){
-      float aeolian=soil.r;
+    float exposureDry=texture2D(dryBelt,vMapUv).r;
+    if(exposureDry>.001){
+      float aeolian=smoothstep(.32,.94,exposureDry+.13*grain(bank*.18)+.045*tufts);
       vec2 wind=vec2(dot(bank,vec2(.968,.25)),dot(bank,vec2(-.25,.968)));
       vec3 slope=normalize(coastNormal);
       float drift=grain(wind*.118);
@@ -9818,7 +9833,7 @@ landPos=position;coastNormal=normal;`,
       float fresh=smoothstep(.28,.8,.58+grain(bank*.067)+.15*tufts-.16*aeolian);
       vec3 straw=mix(vec3(.54,.376,.128),vec3(.157,.306,.064),fresh);
       ochre=mix(ochre,straw*(.84+.27*shadow+.36*tufts+.17*drift),hay*.93);
-      float sink=smoothstep(.01,.94,soil.g+.15*tufts);
+      float sink=smoothstep(.01,.94,soil.g+.15*tufts)*smoothstep(.0,.08,soil.g);
       if(sink>0.){
         float swirl=sin(sink*17.+3.3*tufts+coastClock*1.76);
         vec3 slurry=mix(vec3(.64,.319,.082),vec3(.232,.105,.054),sink);
@@ -9827,15 +9842,16 @@ landPos=position;coastNormal=normal;`,
         slurry+=vec3(.53,.33,.15)*bubbles*smoothstep(.39,.91,sin(coastClock*2.+81.*grain(floor(bank*1.77))));
         ochre=mix(ochre,slurry,sink);
       }
-      float fringe=4.*aeolian*(1.-aeolian);
-      vec3 scrub=mix(vec3(.33,.31,.095),vec3(.43,.354,.152),.5+drift);
-      diffuseColor.rgb=mix(mix(diffuseColor.rgb,ochre,aeolian),scrub*(1.+tufts*.23),fringe*.44);
+      float steppe=smoothstep(.0,.43,exposureDry);
+      vec3 scrub=mix(vec3(.175,.251,.061),vec3(.5,.375,.122),clamp(.24+exposureDry*.64+drift+.31*tufts,0.,1.));
+      vec3 grass=scrub*(.81+.22*shadow+.18*tufts+.31*textureGain);
+      diffuseColor.rgb=mix(mix(diffuseColor.rgb,grass,steppe*.88),ochre,aeolian);
       sandWeight=max(sandWeight,aeolian*(1.-hay));
     }
-    if(fen<.84&&landPos.y<69.&&sandWeight<.11){
+    if(fen<.84&&landPos.y<69.&&sandWeight<.34){
       vec3 nf=normalize(coastNormal+vec3(0.,.0001,0.));
       float incline=1.-mix(flatness,max(0.,nf.y),.52);
-      float cliffMix=smoothstep(.105,.38,incline+.061*tufts)*(1.-smoothstep(39.,69.,landPos.y));
+      float cliffMix=(1.-smoothstep(.02,.34,sandWeight))*smoothstep(.105,.38,incline+.061*tufts)*(1.-smoothstep(39.,69.,landPos.y));
       float splash=1.-smoothstep(.72,2.4,landPos.y+.21*tufts);
       if(cliffMix>.001){
         vec2 faceUV=vec2(dot(bank,vec2(.71,.56)),landPos.y+.18*bank.x-.11*bank.y);
@@ -9863,7 +9879,7 @@ landPos=position;coastNormal=normal;`,
     float warmth=clamp(dot(facing,vec3(-.54,.73,.4)),0.,1.);
     vec3 sky=texture2D(skyAccess,vMapUv).rgb;
     float sunMask=sky.r*sky.b;
-    vec3 surfaceN=normalize(mix(facing,normalize(plane*sign(plane.y)+vec3(0.,1.e-9,0.)),.24));
+    vec3 surfaceN=surveyNormal;
     float ndl=max(0.,dot(surfaceN,sunAxis));
     ndl=mix(ndl,.38,dayPhase.z*.53);
     float cloudShade=smoothstep(.04,.44,grain(bank*.018+coastClock*vec2(.008,-.004))+.23*grain(bank*.042));
@@ -9975,6 +9991,7 @@ landPos=position;coastNormal=normal;`,
         g = Oi(d / ((Se - 1) / 8 + 1)) * 8;
       (r.setXYZ(d, p * Ue + xOrigin, pn(0, cn[p + g * Se]), g * Ue + zOrigin), o.setXY(d, (p + 0.5) / Se, (g + 0.5) / Hs));
     }
+    s.setAttribute("normal",new de(Strata.normals(r.array,Mn),3));
     let a = new re(s, n),
       c = new ge();
     i.add(a, c);
@@ -10016,42 +10033,10 @@ landPos=position;coastNormal=normal;`,
         let S = new re(g, n),
           w = g.boundingBox,
           T = w.max.x > 997 && w.min.x < 1274 && w.max.z > 2410 && w.min.z < 2810;
-        if (
-          (c.add(S),
-          u.push({ geo: g, top: M, southern: T }),
-          (M > 0))
-        ) {
-          let C = new Float32Array(m.length);
-          for (let V = 1; V < C.length; V += 3) C[V] = 1;
-          if (T) {
-            const normal = new Z();
-            for (let idx = 0; idx < m.length; idx += 3) {
-              const x = m[idx],
-                z = m[idx + 2];
-              if (x < beachLeft || x > beachRight || z < he(x) - 103 || z > he(x)) continue;
-              normal
-                .set(Mn(x - 4, z) - Mn(x + 4, z), 8, Mn(x, z - 4) - Mn(x, z + 4))
-                .normalize()
-                .toArray(C, idx);
-            }
-          }
-          if(g.sandDetail||w.min.z<2450){
-            const normal=new Z();
-            for(let idx=0;idx<m.length;idx+=3){
-              const x=m[idx],z=m[idx+2];
-              if(z<2410||duneWeights[Math.round((x-xOrigin)/Ue)+Math.round((z-zOrigin)/Ue)*Se])
-                normal.set(Mn(x-.63,z)-Mn(x+.63,z),1.26,Mn(x,z-.63)-Mn(x,z+.63)).normalize().toArray(C,idx);
-            }
-          }
-          if(g.caveOutside){
-            const normal=new Z(),B=CapeWest.bounds;
-            for(let idx=0;idx<m.length;idx+=3){
-              const x=m[idx],z=m[idx+2];
-              if(x<B[0]-4||x>B[1]+4||z<B[2]-4||z>B[3]+4)continue;
-              normal.set(Mn(x-.63,z)-Mn(x+.63,z),1.26,Mn(x,z-.63)-Mn(x,z+.63)).normalize().toArray(C,idx);
-            }
-          }
-          g.setAttribute("normal", new de(C, 3));
+        c.add(S);
+        u.push({ geo: g, top: M, southern: T });
+        g.setAttribute("normal",new de(Strata.normals(m,Mn),3));
+        if(M>0){
           let D = new re(g, new Ua({ color:0x322649, opacity:.545, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
           ((D.receiveShadow = !0), (D.visible = !1), c.add(D), (u.at(-1).shade = D));
         }

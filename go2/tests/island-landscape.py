@@ -72,7 +72,7 @@ def main():
     threading.Thread(target=server.serve_forever,daemon=True).start()
     errors=[]
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path=os.getenv('CHROME'),args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage','--mute-audio'])
+        browser=pw.chromium.launch(executable_path=os.getenv('CHROME'),args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage','--disable-accelerated-2d-canvas','--mute-audio'])
         page=browser.new_page(viewport={'width':640,'height':360},reduced_motion='reduce',is_mobile=TITLE_START,has_touch=TITLE_START)
         # Count native submissions across passes rather than Three's last postprocess triangle.
         page.add_init_script("""(()=>{let calls=0,triangles=0,instances=0;
@@ -87,7 +87,7 @@ def main():
         })()""".replace("MAP_COUNT_ONLY", "true" if COUNT_ONLY else "false"))
         page.on('pageerror',lambda e: errors.append(str(e)))
         page.on('console',lambda m: errors.append(m.text[:600]) if m.type=='error' and ('Shader' in m.text or 'WebGL' in m.text) else None)
-        page.route('**/index.html*',lambda route:route.fulfill(content_type='text/html',body=html))
+        page.route('http://127.0.0.1:%s/index.html*'%server.server_port,lambda route:route.fulfill(content_type='text/html',body=html))
         page.set_default_timeout(100000)
         tab=page
         base='http://127.0.0.1:%s/'%server.server_port
