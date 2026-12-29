@@ -539,7 +539,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
-<script src="./waves.js?v=surf1"></script>
+<script src="./waves.js?v=surf2"></script>
 <script src="./squall.js?v=front2"></script><script src="./landing.js?v=passage2"></script>
 <link rel="stylesheet" href="./keep.css?v=fieldRow2">
 <script src="./keep-plan.js?v=sewer-keep-halls-4"></script>
@@ -4999,13 +4999,11 @@ function z2(x,z,height){
   function $A(i, t, e, n = N2(dn(i, t))) {
     return IslandWaves.beach(i,dn(i,t),e,n,skyCycle.rain.x);
   }
-  function O2(i, t, e, n, s) {
-    let r = $A(i.x, i.z, e, n),
-      o = ($A(i.x, i.z, e + 0.04, n) - r) * 25,
-      a = Pf(-1.36,Sg(2.36,1.43*r+.57*o+.52*Pf(0,r-.16)-.065))*(s?.74:.93),
-      c = xs(i.x),
-      l = _2(1 + c * c);
-    ((i.x += (t * a * c) / l), (i.z -= (t * a) / l));
+  function O2(p,dt,time,bed,swimming) {
+    const speed=IslandWaves.current(p.x,dn(p.x,p.z),time,bed,skyCycle.rain.x);
+    const slope=xs(p.x),distance=dt*speed*(swimming?.74:.93)/_2(1+slope*slope);
+    p.x+=distance*slope;
+    p.z-=distance;
   }
   var Lf = `
  ${ZA}
@@ -9718,7 +9716,7 @@ landPos=position;coastNormal=normal;`,
     }
 
     ${Z2}
-    float sandWeight=0.;
+    float sandWeight=0.,surfDamp=0.,surfFilm=0.;
     float x=landPos.x;
     if(x>997.&&x<1274.&&landPos.z>2410.){
       float depth=beachLine(x)-landPos.z;
@@ -9731,11 +9729,17 @@ landPos=position;coastNormal=normal;`,
       float gust=sin(8.*depth+2.*sin(x*.55)+.65*stain+2.*grain(bank*.09));
       vec3 dune=mix(vec3(.667,.514,.303),vec3(.94,.83,.562),.51+.27*breaks);
       dune*=1.+.066*stain+.058*fleck+.087*scatter+.012*gust;
-      float wash=beachWave(x,beachMargin(bank),coastClock,landPos.y);
-      float damp=1.-smoothstep(.11,.58,landPos.y-.19*wash+.03*ridge);
-      vec3 wetSand=vec3(.63,.491,.322)*(1.+.09*stain+.054*fleck);
-      wetSand+=vec3(.071,.115,.126)*smoothstep(.082,.41,wash+.12*ridge+.09);
-      dune=mix(dune,wetSand,damp);
+      // Dark grains retain water across smaller sets. Only the freshly
+      // exposed film catches a sharp sky reflection, then it soaks away.
+      if(landPos.y<.72 && landPos.y>-.36 && mask>.0){
+        float turn=surfCycle(x,coastClock);
+        float head=swashHead(x,turn,weather.x);
+        float heightHere=landPos.y+.009*ridge+.012*stain;
+        surfDamp=sandMoisture(x,turn,heightHere,weather.x);
+        surfFilm=surfDamp*(1.-smoothstep(.0,.19,heightHere-head));
+        vec3 saturated=dune*vec3(.51,.46,.41)+vec3(.012,.017,.024);
+        dune=mix(dune,saturated,surfDamp);
+      }
       float ripple=sin(12.*depth+1.9*sin(.85*x)+stain*1.35);
       vec3 seabed=vec3(.899,.805,.604)*(1.+.064*ripple+.059*stain+.029*fleck);
       dune=mix(dune,seabed,1.-smoothstep(-.31,.04,landPos.y));
@@ -9941,18 +9945,18 @@ landPos=position;coastNormal=normal;`,
       }
     }
     // Shaded wet sand and wind-rippled rain pools collect on near-level ground.
-    float wetShore=sandWeight*(1.-smoothstep(.15,.83,landPos.y+.17*tufts));
+    float wetShore=sandWeight*(.34*surfDamp+.66*surfFilm);
     float wetness=max(wetShore,weather.y*smoothstep(.04,.77,surfaceN.y)*(1.-smoothstep(66.,89.,landPos.y)));
     if(wetness>.01&&closeup>.01){
       float hollow=grain(bank*.58)+.31*tufts;
       float puddle=smoothstep(.12,.29,hollow)*smoothstep(.942,.998,surfaceN.y)*weather.y;
       vec2 ripple=dropWave(bank,coastClock);
       vec3 wetN=normalize(mix(surfaceN,vec3(0.,1.,0.),puddle)+vec3(ripple.x,0.,ripple.y)*.112);
-      vec3 ray=reflect(normalize(landPos-cameraPosition),wetN);
+      vec3 ray=reflect(-waterView(landPos),wetN);
       float streak=pow(max(0.,dot(ray,sunAxis)),65.);
       float frost=pow(1.-clamp(dot(wetN,ray),0.,1.),4.);
       vec3 mirror=waterSky(ray)*(.14+.42*frost)*sky.b+vec3(.66,.53,.27)*streak;
-      vec3 surface=diffuseColor.rgb*(.824-.08*puddle)+mirror*(.32+.67*puddle)+.048*length(ripple);
+      vec3 surface=diffuseColor.rgb*(.824-.08*puddle)+mirror*(.32+.67*puddle+.66*surfFilm)+.048*length(ripple);
       diffuseColor.rgb=mix(diffuseColor.rgb,surface,wetness*closeup);
     }
     float woods=exp(-dot((bank-vec2(1118.,2240.))/vec2(139.,98.),(bank-vec2(1118.,2240.))/vec2(139.,98.)));
@@ -13975,23 +13979,32 @@ landPos=position;coastNormal=normal;`,
       float crestFlash=pow(clamp(ripples.b+.29*fine.y,0.,1.),9.)*smoothstep(.18,.78,ripples.a);
       c+=vec3(.34,.61,.79)*crestFlash*nearField*(.16+.84*F);
       c+=vec3(.021,.19,.175)*thickness*(1.-nv)*smoothstep(.2,.82,face);
-      vec2 front=normalize(vec2(-beachSlope(q.x),1.));
-      vec2 flow=q+.34*swellN.xz+.186*fine;
-      vec4 foam=texture2D(waterDetail,flow*.165+vec2(.028,.115)*time);
-      vec4 spray=texture2D(waterDetail,flow*.38+vec2(-.043,.156)*time);
-      float lace=(1.-smoothstep(.025,.25,foam.b))*(.44+.56*spray.a);
-      float cells=1.-smoothstep(.008,.127,spray.b);
-      float flecks=.38*foam.a+.23*spray.a+.27*lace+.18*cells;
-      float edge=depth+.19*(foam.a-.5)+.086*fine.x;
-      float lip=1.-smoothstep(.018,.056+.09*spray.a,edge);
-      float sheet=1.-smoothstep(.01,.43+.21*thickness,edge);
-      float steepness=wave/max(.26,depth-wave);
-      float breaker=smoothstep(.23,.59,steepness+.27*dot(-swellN.xz,front)+.15*(foam.a-.5));
-      breaker*=1.-smoothstep(1.15,3.8,depth);
-      float roll=smoothstep(.08,.38,wave+.25*dot(swellN.xz,front));
-      float remnant=roll*(1.-smoothstep(.4,2.,depth))*smoothstep(.22,.62,foam.a+.23*lace);
-      float froth=churn+sheet*.49+breaker*.57+.32*remnant+squall.y*roll*.62;
-      flecks+=.11*cells+.068*lace;
+      // Carry the foam with the water rather than scrolling a noise map.
+      // Moving the sample point seaward transports the texture up the sand.
+      float turn=surfCycle(q.x,time);
+      float head=swashHead(q.x,turn,weather.x);
+      float uprush=1.-smoothstep(.33,.51,fract(turn));
+      float washZone=1.-smoothstep(.14,.74,-bed);
+      float surge=mix(.73*wave,head*8.6,washZone);
+      vec2 flow=q+seaward*surge+.24*swellN.xz+.115*fine;
+      vec4 foam=texture2D(waterDetail,flow*.156+vec2(.009,.013)*time);
+      vec4 spray=texture2D(waterDetail,flow*.36+vec2(-.014,.021)*time+.048*foam.rg);
+      float lace=(1.-smoothstep(.026,.26,foam.b))*(.44+.56*spray.a);
+      float cells=1.-smoothstep(.014,.15,spray.b);
+      float flecks=.38*foam.a+.23*spray.a+.34*lace+.28*cells;
+      // The crest spills where wave height reaches the depth limit.
+      // Leave patches of broken foam on the trailing face and in the wash.
+      float faceSlope=dot(-swellN.xz,seaward);
+      float steepness=(wave-.027)/max(.25,-bed);
+      float spill=smoothstep(.22,.48,steepness+.48*faceSlope+.14*(foam.a-.5));
+      spill*=smoothstep(.18,.52,-bed)*(1.-smoothstep(1.05,2.1,-bed));
+      float trail=smoothstep(.055,.34,steepness-.65*faceSlope)*(1.-smoothstep(.66,1.85,-bed));
+      float edge=depth+.038*(foam.a-.5)+.018*fine.x;
+      float lip=(1.-smoothstep(.004,.033+.028*spray.a,edge))*(.32+.68*uprush);
+      float sheet=(1.-smoothstep(.016,.24,edge))*washZone;
+      float wash=sheet*(.17+.55*uprush+.28*lace);
+      float roll=smoothstep(.08,.38,wave-.25*faceSlope);
+      float froth=churn+wash+.98*spill+.29*trail+squall.y*roll*.59;
       if(hasImpact>.0) for(int i=0;i<4;i++){
         vec4 hit=impacts[i];float age=time-hit.z;
         if(age>=.0&&age<2.8){
@@ -14000,8 +14013,10 @@ landPos=position;coastNormal=normal;`,
           froth+=wake*(1.-age/2.8)*1.45;
         }
       }
-      float coverage=smoothstep(.53,1.03,flecks+.52*froth)*min(1.,froth*2.6);
-      float whites=clamp(coverage+.86*lip+.39*lace*min(froth,1.),0.,1.);
+      float coverage=smoothstep(.6,1.12,flecks+.55*froth)*min(1.,froth*1.52);
+      float whites=clamp(coverage+.81*lip+.35*lace*min(froth,1.),0.,1.);
+      // A veneer at the tip still transmits the beach colour between bubbles.
+      c=mix(c,mix(under*vec3(.86,.95,1.),reflected,.13+.47*F),.79*sheet*nearField*detail);
       vec3 salt=mix(vec3(.57,.823,.866),vec3(.99,1.,1.),smoothstep(.25,.86,flecks+.17*lip+.09*wave));
       c=mix(c,salt,whites);
       // A widening plume of brackish water and a broken foam line at each river mouth.
@@ -14020,7 +14035,7 @@ landPos=position;coastNormal=normal;`,
       float broken=sin(bottom.y*3.22+time*1.29+fine.x)*cos(bottom.x*3.8-time*.93+fine.y);
       c+=vec3(.097,.18,.142)*smoothstep(.783,.964,broken)*nearField*exp(-.51*travel);
       cut*=1.-smoothstep(310.,610.,cameraPosition.y);
-      gl_FragColor=vec4(lagoonLight(c),cut);
+      gl_FragColor=vec4(lagoonLight(c),cut*mix(.24+.74*whites,1.,smoothstep(.002,.063,depth)));
       #include <colorspace_fragment>
     }`,
       });

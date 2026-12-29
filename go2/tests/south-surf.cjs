@@ -1,0 +1,51 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const waves=require('node:vm').runInThisContext(fs.readFileSync(require.resolve('../waves.js'),'utf8')+';IslandWaves')
+const {beach,surfCycle,swashHead,sandMoisture,current}=waves
+const shelf=s=>s<0?-.083*s:-.094*s-.085*Math.max(0,s-9)
+
+test('each swell takes about eight seconds and slows to a stop before ebbing',()=>{
+  for(const x of [1020,1080,1106,1197,1242]){
+    let start=0,previous=surfCycle(x,0)
+    for(let i=1;i<=2000;i++){
+      const time=i/50,cycle=surfCycle(x,time)
+      if(Math.floor(cycle)>Math.floor(previous)){
+        if(start)assert.ok(time-start>7.3&&time-start<8.8)
+        start=time
+      }
+      const speed=(swashHead(x,cycle,0)-swashHead(x,previous,0))*50/.083
+      assert.ok(speed<3.8&&speed> -2.6)
+      previous=cycle
+    }
+    const head=t=>swashHead(x,t,0)
+    assert.ok(head(.4)>head(.3)&&head(.4)>head(.5))
+    assert.ok(Math.abs(head(.401)-head(.399))<.00002)
+  }
+})
+test('continuous wash from the surf zone to the sand, even in storm conditions',()=>{
+  for(const x of [1030,1080,1203])for(const wind of [0,1.74])for(let t=0;t<27;t+=.17){
+    let wet=false
+    const head=swashHead(x,surfCycle(x,t),wind)
+    for(let s=-9;s<17;s+=.2){
+      const bed=shelf(s),level=beach(x,s,t,bed,wind)
+      assert.ok(Number.isFinite(level))
+      if(s<1.9)assert.equal(level>bed,head>bed)
+      if(wet)assert.ok(level>bed)
+      wet=level>bed
+    }
+    assert.ok(wet)
+  }
+  assert.ok(current(1080,1.8,3,-.17,0)>0)
+  assert.ok(current(1080,1.8,5,-.17,0)<0)
+  assert.equal(current(1080,-8,3,shelf(-8),0),0)
+})
+test('a high wash leaves damp sand above the next smaller waves and drains gradually',()=>{
+  const wet=phase=>sandMoisture(1080,phase,.389,0)
+  assert.ok(wet(1.4)>.99)
+  assert.ok(wet(1.95)>.6)
+  assert.ok(wet(2.4)<wet(1.95)&&wet(2.4)>wet(3.4)&&wet(3.4)>0)
+  assert.ok(Math.abs(wet(1.99999)-wet(2.00001))<.001)
+  assert.equal(sandMoisture(1080,1.4,.75,1.74),0)
+  for(const name of ['beach','surfCycle','swashHead','sandMoisture'])assert.ok(waves.coastShader.includes('float '+name+'('))
+})
