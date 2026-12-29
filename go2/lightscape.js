@@ -55,12 +55,12 @@ function particleTerrain(T,heights,w,h,x,z,step){
 function islandLight(T,clock){
  const pulses=Array.from({length:3},()=>({point:new T.Vector4(),until:0,start:0,power:0,kind:''}))
  const uniforms={islandClock:clock,lamps:{value:pulses.map(p=>p.point)},lightCount:{value:0}}
- function flash(kind,p){
+ function flash(kind,p,source){
    if(!p||!Number.isFinite(p.x+p.y+p.z))return
    const warm=kind==='fire',blast=kind==='boom',white=kind==='flash'
    const slot=pulses.reduce((a,b)=>a.until<=b.until?a:b)
    const seconds=white?.32:warm?4.7:blast?.54:.135
-   slot.start=clock.value;slot.until=slot.start+seconds;slot.kind=kind
+   slot.source=source;slot.start=clock.value;slot.until=slot.start+seconds;slot.kind=kind
    slot.point.set(p.x,p.y+(warm?.62:blast?.92:.28),p.z,0)
    slot.power=white?-4:warm?.83:blast?2.45:.61
  }
@@ -70,7 +70,8 @@ function islandLight(T,clock){
      const dt=clock.value-p.start
      const f=Math.max(0,1-dt/(p.until-p.start||1))
      const flutter=.81+.11*Math.cos(23*dt)+.08*Math.sin(13*dt)
-     p.point.w=p.kind==='fire'?p.power*flutter*Math.min(1,f*4):p.power*f*f
+     if(p.source)p.point.copy(p.source)
+     p.point.w=p.kind==='fire'?(p.source?.w??1)*p.power*flutter*Math.min(1,f*4):p.power*f*f
      if(Math.abs(p.point.w)>.001)live++
    }
    uniforms.lightCount.value=live
