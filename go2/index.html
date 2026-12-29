@@ -553,7 +553,7 @@ body.landing #southBeachHud{visibility:hidden}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=post3"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./rescue.js?v=fieldRow3"></script>
-<script src="./gear.js?v=sidearms5"></script><script src="./stalls.js?v=2"></script><script src="./locker.js?v=sidearms5"></script><link rel="stylesheet" href="./locker.css?v=market">
+<script src="./gear.js?v=sidearms5"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=3"></script><script src="./locker.js?v=display6"></script><link rel="stylesheet" href="./locker.css?v=counter">
 <script src="./score.js?v=talus4"></script>
 <script src="./matter.js?v=1"></script>
 <main id="titleScene" aria-label="Главное меню" hidden>
@@ -17876,7 +17876,7 @@ landPos=position;coastNormal=normal;`,
       return ((g = m = null), K === 0 ? x("mouse", st) : b("mouse", st), !0);
     }
     function z(lt) {
-      return !e() || !Number.isInteger(lt) || lt < 0 || lt > 3 ? !1 : (y.pick(lt), !0);
+      return !e() || !Number.isInteger(lt) || lt < 0 || lt >= Ni.length ? !1 : (y.pick(lt), !0);
     }
     function W(lt) {
       return !e() || !lt || !Number.isFinite(lt) ? !1 : (y.scroll(lt), !0);
@@ -18743,7 +18743,7 @@ landPos=position;coastNormal=normal;`,
       l = new en({
         uniforms: {
           ...alpineAir.uniforms,...daylight.uniforms,...skyCycle.shared,
-          canopyAtlas:{value:islandSurvey.lightMap},proMode:{value:false},photoPrint:{value:false},proProjection:{value:new $t()},cinematic:{value:false},oversample:{value:false},
+          canopyAtlas:{value:islandSurvey.lightMap},shopFocus:{value:new Qt()},proMode:{value:false},photoPrint:{value:false},proProjection:{value:new $t()},cinematic:{value:false},oversample:{value:false},
           islandGrid:{value:new ve(xOrigin-Ue*.5,zOrigin-Ue*.5,1/(Se*Ue),1/(Hs*Ue))},
           ...EagleSight.keepUniforms,eagle:{value:0},lightUV:{value:new Z},inkStrength:{value:.7},
           clipNear: { value: 0.06 },
@@ -18797,6 +18797,26 @@ landPos=position;coastNormal=normal;`,
  ${alpineAir.shader}
  ${go2Lens}
  uniform highp sampler3D inks;
+ uniform vec2 shopFocus;
+ // A depth-tested disc in linear colour. Foreground taps are rejected so a
+ // bright lamp or a shelf cannot smear over the far side of the silhouette.
+ vec3 streetBokeh(vec3 sharp,float amount){
+   vec2 stepUV=vec2(px.x/px.y,1.)*(amount*.021);
+   mat2 spin=mat2(-.737369,.67549,-.67549,-.737369);
+   vec2 d=vec2(.8,.6);
+   vec3 light=sharp;
+   float total=1.;
+   for(int i=0;i<14;i++){
+     vec2 st=clamp(v+d*stepUV*sqrt((float(i)+.5)/14.),vec2(0.),vec2(1.));
+     float distanceToTap=linearDepth(texture2D(depth,st).r);
+     vec3 tap=texture2D(img,st).rgb;
+     float w=smoothstep(shopFocus.x-.06,shopFocus.x+.15,distanceToTap);
+     w*=1.+min(1.2,dot(tap,vec3(.21,.72,.07))*.63);
+     total+=w;light+=tap*w;
+     d=spin*d;
+   }
+   return mix(sharp,light*(.84/total),min(1.,amount*2.7));
+ }
  float z(vec2 d){float zEye=linearDepth(texture2D(depth,v+px*d).r);return ortho?zEye:zEye/clipNear;}
  void main(){
  vec2 scan=sightUV(screen);
@@ -18816,6 +18836,8 @@ landPos=position;coastNormal=normal;`,
  if(cinematic)col=resolveEdges(col);
  float sampleDepth=texture2D(depth,v).r;
  float z0=linearDepth(sampleDepth);
+ float defocus=shopFocus.y*smoothstep(shopFocus.x,shopFocus.x+2.35,z0);
+ if(defocus>.008)col=streetBokeh(col,defocus);
  vec4 eyeHit=inverseView*vec4(2.*v-1.,2.*sampleDepth-1.,1.);
  vec3 worldPos=eyeHit.xyz/max(eyeHit.w,.00001);
  col=relight(col,worldPos);
@@ -18897,6 +18919,7 @@ landPos=position;coastNormal=normal;`,
    float lagoon=smoothstep(.04,.31,min(col.g,col.b)-col.r);
    line*=1.-.96*lagoon;crease*=1.-.82*lagoon;sun*=1.-.78*lagoon;
  }
+ line*=1.-defocus;sun*=1.-defocus;crease*=1.-defocus;
  col*=1.-(cinematic?.036:.13)*crease;
  if(cinematic)line*=.32;
  col=mix(col,vec3(.113,.087,.19),line*(character?.62:.39));
@@ -19022,6 +19045,8 @@ landPos=position;coastNormal=normal;`,
       l.uniforms.proMode.value=pro;
       l.uniforms.proProjection.value.copy(C.projectionMatrixInverse);
       l.uniforms.photoPrint.value=!!C.photo&&!C.cinema;
+      if(C.shopFocus)l.uniforms.shopFocus.value.copy(C.shopFocus);
+      else l.uniforms.shopFocus.value.set(0,0);
       l.uniforms.cinematic.value=filmMode;
       l.uniforms.eagle.value=EagleSight.value;
       l.uniforms.inkStrength.value=filmMode?.15:T===2?.94:.61;

@@ -6,7 +6,7 @@ const T=createRequire(__dirname+'/../../games/goat/package.json')('three')
 const read=file=>require('node:fs').readFileSync(__dirname+'/../'+file,'utf8')
 function boot(files,api,saved={}){
   const events={},elements={}
-  const element=()=>({style:{},classList:{add(){},remove(){}},querySelector:()=>element(),
+  const element=()=>({getContext:()=>({save(){},restore(){},translate(){},fillRect(){},fillText(){}}),style:{},classList:{add(){},remove(){}},querySelector:()=>element(),
     replaceChildren(){},append(node){elements[node.id]=node},remove(){}})
   const document={body:element(),createElement:element,querySelector:()=>null,
     getElementById:id=>elements[id]??=element()}
@@ -59,7 +59,7 @@ test('Ракушки dawn passes follow town coordinates and clean up once on fi
   }
 })
 function beach(saved){
-  const {api,events,elements}=boot(['arsenal.js','gear.js','stalls.js','locker.js'],'({Arsenal,Locker})',saved)
+  const {api,events,elements}=boot(['arsenal.js','gear.js','stock.js','stalls.js','locker.js'],'({Arsenal,Locker})',saved)
   const sites=new Proxy({},{get:()=>[860,900]}),awards=[]
   const update=api.Locker.world(T,new T.Scene(),()=>new T.Group(),()=>0,sites,
     {X:0,Z:0},()=>20,()=>{},label=>awards.push(label))
@@ -113,7 +113,7 @@ test('The sentry has a separate quest drop. Bodies remain and loose gear is coll
 })
 test('Every weapon, throwable and wearable has a distinct pixel glyph',()=>{
   const {api}=boot(['gear.js'],'GearKit')
-  const ids=[0,1,2,3,4,5,6,7,8,'ammo','cap','helm','coat','hide','steel','gold','boots','snow']
+  const ids=[0,1,2,3,4,5,6,7,8,'revolver','volley','ammo','cap','helm','coat','hide','steel','gold','boots','snow']
   const icons=ids.map(id=>api.icon(id))
   assert.equal(new Set(icons).size,ids.length)
   for(const svg of icons){

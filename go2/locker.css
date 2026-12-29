@@ -49,5 +49,20 @@ body.winter #folio button:not(.use){background:#423051}
 #streetMarket{position:fixed;inset:0;z-index:15;touch-action:none;color:#fff4d0;font:clamp(13px,2.3vw,20px) Tiny,monospace;text-shadow:1px 2px 2px #121427}
 #streetMarket output{position:absolute;bottom:max(4vh,env(safe-area-inset-bottom));width:100%;text-align:center;pointer-events:none;text-shadow:2px 2px #281f32,-1px -1px #281f32,0 1px 6px #000}
 #streetMarket button{position:absolute;background:transparent;box-shadow:none;border:0;padding:0;min-width:0;min-height:0;cursor:pointer}
-#streetMarket .goods{transform:translate(-50%,-50%)}
+#streetMarket .goods{transform:translate(-50%,calc(-100% + var(--plaque)*.5));font-family:Tiny,monospace}
+#streetMarket .goods span{
+ display:none;position:absolute;inset:auto 0 0;height:var(--plaque);align-items:center;justify-content:space-between;
+ padding:0 4%;background:#291d29;color:#fff4ce;line-height:1;text-shadow:0 1px #0e1321;pointer-events:none;white-space:nowrap
+}
+#streetMarket.focused .goods span{display:flex}
+#streetMarket .goods b{display:flex;align-items:center;gap:.22em;color:#ffce5c;font-weight:400}
+#streetMarket .goods b:before{content:"";width:.43em;height:.69em;background:#ffc130;box-shadow:inset 1px 2px #fff3a2,1px 1px #cc622e}
+#streetMarket .goods[aria-pressed=true] span{background:#ffcf61;color:#2d1b25;text-shadow:none}
+#streetMarket .goods[aria-pressed=true] b{color:#2d1b25}
+#streetMarket .goods[aria-pressed=true] b:before{background:#ae4d21;box-shadow:inset 1px 1px #e27935}
+body #streetMarket output{
+ bottom:max(1.4vh,env(safe-area-inset-bottom));width:max-content;max-width:92vw;box-sizing:border-box;
+ left:50%;transform:translateX(-50%);padding:.29em .92em;background:#171627ee;font-size:clamp(11px,min(2vw,4.2vh),19px);
+ line-height:1.1;clip-path:var(--ui-cut);text-wrap:balance
+}
 #streetMarket .leave{right:max(12px,env(safe-area-inset-right));top:max(6px,env(safe-area-inset-top));width:48px;height:48px;font:32px Tiny,monospace;color:#fff;text-shadow:2px 2px #231935}

@@ -227,7 +227,7 @@ const Locker=(()=>{
     function place(id,type,x,z,items,y=floor(x,z),room=false){
       if(id&&A.state.opened[id]===true)return
       if(type==='barrel'&&A.state.opened[id]==='broken')type='drop'
-      const mesh=type==='shop'?Stalls.build(T,art,id,dress):models[type].clone()
+      const mesh=type==='shop'?Stalls.build(T,art,id):models[type].clone()
       mesh.position.set(x,y,z);mesh.castShadow=true
       if(type==='drop')mesh.rotation.y=.48
       group.add(mesh);const entry={id,type,mesh,items,room};entries.push(entry);return entry
@@ -235,7 +235,7 @@ const Locker=(()=>{
     function near(id,type,[x,z],dx,dz,items){place(id,type,x+dx,z+dz,items)}
     near('quay','shop',sites.port,2,0)
     // The gate is at z=13 in the yard. Leave room inside it for the
-    // 4.6 m camera approach as well as a clear path past the watchtower.
+    // 6.1 m camera approach as well as a clear path past the watchtower.
     near('wood','shop',sites.camp,4.65,-2.6)
     place('north','shop',cedar.X+31,cedar.Z+3,null)
     const stashes=[
@@ -386,6 +386,7 @@ const Locker=(()=>{
         entry.mesh.visible=entry.room===inside&&d<140
         if(shop&&on&&d<32){
           const dwarf=entry.mesh.children[1]
+          dwarf.pose(performance.now()*.001)
           dwarf.position.y=1.32+.023*Math.sin(performance.now()*.003)
           dwarf.rotation.y=Math.max(-.55,Math.min(.55,(p.x-q.x)*.18))
         }
