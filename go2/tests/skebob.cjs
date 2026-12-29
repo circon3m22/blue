@@ -68,3 +68,40 @@ test('nest music follows the player across each entrance, cave and battle',()=>{
   eyrie.inside=true;tick(.05);eyrie.fighting=true;tick(.05)
   assert.deepEqual(cues,['echoes','talons'])
 })
+const T=require('node:module').createRequire(__dirname+'/../../games/goat/package.json')('three')
+const api=vm.runInNewContext(['blast','skebob'].map(name=>fs.readFileSync(require.resolve('../'+name+'.js'),'utf8')).join('\n;')+';({hostileBombs,SkebobFlight})')
+test('grenade has an arc, fixed warning, delayed single hit, sidestep and cancellation',()=>{
+  let hits=0,blasts=0
+  const scene=new T.Scene(),hero=new T.Vector3(),hand=new T.Vector3(-6,0,0)
+  const bombs=api.hostileBombs(T,scene,()=>0,s=>{if(s==='boom')blasts++})
+  const step=dt=>bombs.tick(hero,dt,()=>hits++)
+  const q=bombs.launch(hand,hero)
+  hero.x=4
+  step(.42)
+  assert.ok(q.bomb.position.y>2&&q.mark.visible&&q.mark.position.x===0)
+  step(.94);assert.equal(blasts,0)
+  step(.13);assert.equal(blasts,1);assert.equal(hits,0)
+  assert.ok(!q.bomb.visible&&!q.mark.visible)
+  bombs.launch(hand,hero)
+  step(1.48);step(.09);assert.equal(hits,1)
+  bombs.launch(hand,hero);bombs.clear();step(2);assert.equal(hits,1)
+})
+test('a loaded bird releases from altitude, then climbs while the bomb continues independently',()=>{
+  const scene=new T.Scene(),hero=new T.Vector3(),flock=[]
+  const bombs=api.hostileBombs(T,scene,()=>0,()=>{})
+  let release,hits=0
+  const drop=bombs.launch
+  bombs.launch=(...args)=>release=drop(...args)
+  for(let i=0;i<2;i++){
+    const root=new T.Group()
+    flock.push({root,p:root.position,aim:new T.Vector3(),pose(){},ring:new T.Group()})
+  }
+  api.SkebobFlight.launch(flock,2,bombs)
+  assert.equal(flock[1].flight.move.name,'bomber')
+  for(let i=0;i<400&&!release;i++)api.SkebobFlight.tick(flock,hero,.05,.05*i,()=>0,()=>{},null,()=>{})
+  assert.ok(release?.air&&release.from.y>4&&flock[1].flight.stage==='climb')
+  assert.ok(!flock[1].payload.visible)
+  api.SkebobFlight.hide(flock[1])
+  for(let i=0;i<38;i++)bombs.tick(hero,.05,()=>hits++)
+  assert.equal(hits,1)
+})

@@ -398,7 +398,9 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(idle())return
     audio.play(q.kind==='start'?'medicine':'chest',player,.52);save()
   }
+  const bombs=hostileBombs(T,root,floor,(...args)=>audio.play(...args))
   const specs={
+    grenadier:[4,2.1,11,.88,3.8,0xe06129,'Гренадёр'],
     scout:[3,3.2,1.65,.42,1.1,0x528e68,'Лазутчик'],
     spear:[4,2.25,2.86,.8,1.55,0x347898,'Копейщик'],
     gun:[3,1.8,9,1.1,2.8,0x73569d,'Стрелок'],
@@ -419,7 +421,14 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       const grip=g.grip
       if(grip&&role!=='scout'){
         grip.clear()
-        if(role==='spear'){
+        if(role==='grenadier'){
+          const charge=bombs.payload()
+          charge.position.y=.24;grip.add(charge);g.charge=charge
+          for(const x of [-.24,0,.24]){
+            part(g.root,iron,x,1.08,-.41,.2,.39,.2)
+            part(g.root,red,x,1.1,-.41,.22,.094,.22)
+          }
+        }else if(role==='spear'){
           part(grip,0x775033,0,.73,0,.077,2.18,.077)
           part(grip,0xc7e3ed,0,1.85,0,.21,.21,.08).rotation.z=.785
           part(grip,red,0,1.64,0,.14,.12,.13)
@@ -482,6 +491,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       if(g.gearStun){g.wind=false;g.timer=.55;continue}
       const [,speed,range,wind,rest,,title]=specs[g.role]
       const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
+      const thrower=g.role==='grenadier'
+      if(g.charge)g.charge.visible=g.wind||g.timer<1.6
       const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
       if(dist(p,center)>25){g.wind=false;continue}
       g.timer-=dt;g.hit-=dt
@@ -489,8 +500,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       if(g.wind){
         const t=Math.max(0,g.timer/wind)
         g.ring.visible=true;g.ring.material.color.setHex(t<.32?0xffdb53:0xf44331)
-        g.ring.position.copy(shot||g.air?g.aim:g.p);g.ring.position.y+=.105
-        g.ring.scale.setScalar(shot?.91:g.air?1.32:range)
+        g.ring.position.copy(thrower||shot||g.air?g.aim:g.p);g.ring.position.y+=.105
+        g.ring.scale.setScalar(thrower?2.16:shot?.91:g.air?1.32:range)
         if(shot){
           const muzzle=g.p.clone();muzzle.y+=.93
           g.ray.visible=true;g.ray.position.lerpVectors(muzzle,g.aim,.5)
@@ -499,7 +510,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(g.air)g.p.lerpVectors(g.from,g.aim,1-t*t).y+=.74
         swing=1.48*Math.sin((1-t)*Math.PI)
         if(g.timer<=0){
-          if(dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
+          if(thrower){
+            bombs.launch(g.p,g.aim)
+            if(g.charge)g.charge.visible=false
+          }else if(dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
           if(shot)audio.play('pop',g.p,.74,.92)
           g.wind=false;g.timer=rest;g.landed=g.air
         }
@@ -508,10 +522,12 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(g.landed&&g.timer>.52)g.p.y=ground+.79
         else{
           g.landed=false
-          if(d<range&&g.timer<=0){
+          if(d<range&&g.timer<=0&&!(thrower&&world?.cover?.(g.p,p))){
             g.wind=true;g.timer=wind;g.aim=p.clone();g.aim.y=floor(p.x,p.z);g.from=g.p.clone();if(g.air)g.aim.addScaledVector(dir,-.62)
             KordaScore.combat()
-          }else if(d>(shot?5:1.04)){
+          }else if(thrower&&d<4&&dist(g.p,center)<11){
+            g.p.addScaledVector(dir,-dt*speed*.84)
+          }else if(d>(thrower?7:shot?5:1.04)){
             g.p.addScaledVector(dir,dt*(g.hit>0?-2:speed))
             for(const other of live)if(other!==g&&dist(g.p,other.p)<.95)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2)
           }
@@ -547,7 +563,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         world.checkpoint?.()
       }
       if(state.stage===1){
-        const q=fight('fire','hammer','scout','gun')
+        const q=fight('fire','hammer','scout','grenadier')
         if(q)return choice(q)
         step(2,'Двор свободен. Открой клетку у дома лесника.')
       }
@@ -564,13 +580,13 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       const west=go('west','Открыть западный вентиль'),east=go('east','Открыть восточный вентиль')
       const gate=state.valves===1?east:state.valves===2?west:
         phase.endsWith('/east')?east:phase.endsWith('/west')?west:dist(p,west.pos)<=dist(p,east.pos)?west:east
-      const q=gate===east?fight('east','gun','spear','wing'):fight('west','spear','scout')
+      const q=gate===east?fight('east','grenadier','spear','wing'):fight('west','spear','scout')
       return q||[gate]
     }
     if(n===4){
       if(s===3)return [go('sands','Забрать линзу')]
       const name=mirrors[s]
-      const battleGoal=fight(name,...[['scout','wing'],['gun','spear'],['hammer','gun','wing']][s])
+      const battleGoal=fight(name,...[['scout','wing'],['gun','spear'],['hammer','grenadier','wing']][s])
       if(battleGoal)return battleGoal
       if(dist(p,at(name))<4){
         state.turn=((state.turn||0)+dt*(1.55+.24*s))%8
@@ -657,10 +673,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
           flock.push(Object.assign(g,{p:g.root.position,raid:true,air:true,ring,aim:new T.Vector3()}))
         }
       }
-      SkebobFlight.launch(flock,size)
+      SkebobFlight.launch(flock,size,bombs)
       nextRaid=70+Math.random()*76
       KordaScore.combat()
-      say('Налёт скебобов! Уклоняйся от пикирования.',2.6)
+      say('Скебобы! Уходи из красного круга.',2.6)
     }
     SkebobFlight.tick(flock,p,dt,clock,floor,()=>command('hurt'),world?.cover,
       (...args)=>audio.play(...args))
@@ -670,8 +686,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   let waypoint=null
   function update(p,heading,time,active,inland,indoor,quiet){
     root.visible=active;panel.hidden=!active;player=p;peace=quiet
-    if(!active){reachable=false;return}
+    if(!active){bombs.clear();reachable=false;return}
     const dt=Math.max(0,Math.min(.08,time-previous));previous=clock=time
+    if(indoor||peace)bombs.clear()
+    else if(canAct())bombs.tick(p,dt,()=>command('hurt'))
     raids(p,dt,indoor||chapter()===5&&!idle())
     if(captain?.visible)captain.rotation.z=.021*Math.sin(time*1.7)
     const flash=(time-impact)/.31

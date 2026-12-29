@@ -17,14 +17,22 @@ const SkebobFlight=(()=>{
     g.flight.stage='climb'
     g.flight.time=0
   }
-  function launch(flock,count){
+  const bomber={name:'bomber',height:5.5,wind:.56,radius:2.54}
+  function launch(flock,count,bombs){
     const angle=Math.random()*2*PI,first=Math.floor(Math.random()*moves.length)
-    const wave={lock:0}
+    const wave={lock:0,bombs}
+    const drop=count>1?1:Math.random()<.32?0:-1
     flock.forEach((g,i)=>{
       hide(g)
       if(i>=count)return
+      const loaded=bombs&&i%4===drop
+      if(loaded&&!g.payload){
+        g.payload=bombs.payload();g.payload.position.y=-.33
+        g.payload.scale.setScalar(1.46);g.root.add(g.payload)
+      }
+      if(g.payload)g.payload.visible=!!loaded
       g.flight={wave,stage:'queued',time:-i*2.35,bearing:angle+i*2.4,
-        move:moves[(first+i)%moves.length],age:0,turn:i%2?1:-1}
+        move:loaded?bomber:moves[(first+i)%moves.length],age:0,turn:i%2?1:-1}
     })
   }
   function tick(flock,hero,dt,clock,floor,hurt,covered,play){
@@ -60,7 +68,7 @@ const SkebobFlight=(()=>{
         if(d<6.4&&!wave.lock&&!blocked&&p.y<hero.y+move.height+2){
           f.stage='strike';f.time=0;f.start=p.clone()
           aim.copy(hero);aim.y=max(hero.y-.3,floor(hero.x,hero.z))
-          wave.lock=move.wind+.94
+          wave.lock=move.wind+(move===bomber?1.87:.94)
           root.rotation.y=Math.atan2(x,z)
         }
       }else if(f.stage==='strike'){
@@ -70,6 +78,18 @@ const SkebobFlight=(()=>{
         const t=min(1,f.time/move.wind),u=max(0,(t-.48)/.52)
         ring.visible=true;ring.position.copy(aim);ring.position.y+=.1
         ring.scale.setScalar(move.radius*(.94+.06*t))
+        if(move===bomber){
+          // Release on the approach and fly straight through, above the blast.
+          p.lerpVectors(f.start,aim,.51*t)
+          p.y=f.start.y+.16*sin(PI*t)
+          if(t===1){
+            wave.bombs.launch(p,aim,true)
+            ring.visible=g.payload.visible=false
+            f.stage='climb';f.time=0
+          }
+          g.pose(clock*16,false)
+          continue
+        }
         p.lerpVectors(f.start,aim,move.name==='sweep'?u:u*u)
         p.y+=.7*u*u+(move.name==='slam'?1.65*sin(PI*t):0)
         p.y=max(p.y,floor(p.x,p.z)+.62)
@@ -91,3 +111,88 @@ const SkebobFlight=(()=>{
   }
   return {launch,tick,interrupt,hide}
 })()
+
+// Separate from the thrower's attack state: a released bomb completes its
+// flight even if the thrower dies or is stunned. Reuse meshes between raids.
+function hostileBombs(T,parent,floor,play){
+  const pool=[]
+  let blasts,body,stripe,fuse
+  function payload(){
+    body??=new T.DodecahedronGeometry(.216)
+    stripe??=new T.CylinderGeometry(.209,.209,.081,10)
+    fuse??=new T.BoxGeometry(.091,.123,.091)
+    const group=new T.Group()
+    const shell=new T.Mesh(body,new T.MeshLambertMaterial({color:0x352941}))
+    const band=new T.Mesh(stripe,new T.MeshBasicMaterial({color:0xff4821}))
+    const spark=new T.Mesh(fuse,new T.MeshBasicMaterial({color:0xffdf6c}))
+    spark.position.y=.216
+    group.add(shell,band,spark)
+    return group
+  }
+  function slot(){
+    const bomb=payload(),mark=new T.Group()
+    const ring=new T.Mesh(new T.RingGeometry(.94,1,44),new T.MeshBasicMaterial({
+      color:0xff3925,transparent:true,opacity:.94,depthWrite:false,side:T.DoubleSide}))
+    const fill=new T.Mesh(new T.CircleGeometry(1,44),ring.material.clone())
+    fill.material.opacity=.2
+    mark.add(fill,ring);mark.rotation.x=-Math.PI/2
+    parent.add(bomb,mark)
+    const q={bomb,mark,ring,fill,from:new T.Vector3(),p:new T.Vector3(),live:false}
+    pool.push(q)
+    return q
+  }
+  function launch(origin,target,air=false){
+    const q=pool.find(o=>!o.live)||slot()
+    q.from.copy(origin);q.from.y+=air?-.3:1.38
+    q.p.copy(target);q.p.y=floor(target.x,target.z)+.11
+    q.radius=air?2.54:2.16
+    q.flight=air?1.06:.86
+    q.fuse=q.flight+(air?.28:.59)
+    q.air=air;q.age=0;q.live=true;q.seed=Math.random()*13
+    q.bomb.position.copy(q.from);q.bomb.scale.setScalar(air?1.46:1)
+    // Tilt the warning disc with the slope at the landing point.
+    const {x,z}=q.p,r=q.radius
+    const normal=new T.Vector3(floor(x-r,z)-floor(x+r,z),2*r,floor(x,z-r)-floor(x,z+r)).normalize()
+    q.mark.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),normal)
+    q.mark.position.copy(q.p);q.mark.scale.setScalar(q.radius)
+    q.ring.material.color.setHex(0xff3925)
+    q.fill.scale.setScalar(.05)
+    q.bomb.visible=q.mark.visible=true
+    play('action2',origin,.5,air?.67:1.18)
+    return q
+  }
+  function clear(){
+    for(const q of pool)q.live=q.bomb.visible=q.mark.visible=false
+    blasts?.clear()
+  }
+  function tick(hero,dt,hurt){
+    blasts?.clear()
+    let n=0
+    for(const q of pool){
+      if(!q.live)continue
+      const {bomb,ring,fill,p}=q
+      q.age+=dt
+      const t=Math.min(1,q.age/q.flight),remaining=q.fuse-q.age
+      if(remaining>0){
+        bomb.position.lerpVectors(q.from,p,t)
+        bomb.position.y+=t*(1-t)*(q.air?Math.max(0,q.from.y-p.y):9.2)
+        const bounce=Math.max(0,1-(q.age-q.flight)/.31)
+        if(t===1)bomb.position.y+=.09+.28*Math.sin(Math.PI*bounce)
+        bomb.rotation.x=9*q.age;bomb.rotation.z=3*t
+        ring.material.color.setHex(remaining<.34?0xffde57:0xff3925)
+        fill.scale.setScalar(q.age/q.fuse)
+        fill.material.opacity=.1+.19*(q.age/q.fuse)+.07*Math.sin(q.age*26)
+        continue
+      }
+      if(bomb.visible){
+        bomb.visible=q.mark.visible=false
+        play('boom',p,.58,q.air?.81:1.16)
+        if(Math.hypot(hero.x-p.x,hero.z-p.z)<q.radius&&Math.abs(hero.y-p.y)<1.86)hurt()
+      }
+      if(remaining< -1.65){q.live=false;continue}
+      blasts??=grenadeClouds(T,parent)
+      blasts.draw(n++,{p,age:-remaining,seed:q.seed})
+    }
+  }
+  return {payload,launch,clear,tick}
+}

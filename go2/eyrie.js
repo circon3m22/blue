@@ -328,10 +328,11 @@ function createEyrie(T,scene,art,castle,api){
     for(let i=0;i<6;i++)flock.push(unit(outside,new T.Vector3(),'wing'))
     flock.forEach(SkebobFlight.hide)
   }
+  const bombs=hostileBombs(T,outside,api.floor,api.play)
   function raid(){
-    SkebobFlight.launch(flock,flock.length)
+    SkebobFlight.launch(flock,flock.length,bombs)
     raidDelay=39;activeFight=clock+5;api.music()
-    say('Налёт на перевале · уклоняйся от пикирования!')
+    say('Налёт! Следи за бомбами и уходи из круга.')
   }
   let route,fromCell,gate
   function navigate(){
@@ -496,6 +497,7 @@ function createEyrie(T,scene,art,castle,api){
   },true)
   function tick(p,dt,walking){
     hero=p
+    if(inside||!walking||api.peace())bombs.clear()
     if(!walking){if(inside)close();outside.visible=false;ui.hidden=true;return}
     if(api.paused())return
     if(!chart.hidden)return
@@ -541,11 +543,13 @@ function createEyrie(T,scene,art,castle,api){
       outside.visible=mountain
       ui.hidden=true
       raidDelay=max(0,raidDelay-dt)
+      if(!mountain||s.done)bombs.clear()
       if(!mountain){flock.forEach(SkebobFlight.hide);return}
       if(!above.length)prepare()
       for(const fire of fires)fire.scale.y=.94+.15*sin(clock*11)+.13*cos(clock*7)
       if(api.peace()||s.done)flock.forEach(SkebobFlight.hide)
       else{
+        bombs.tick(p,dt,()=>{if(!api.dodge())api.hurt()})
         if(p.y>48&&!raidDelay)raid()
         SkebobFlight.tick(flock,p,dt,clock,api.floor,()=>{if(!api.dodge())api.hurt()},api.cover,api.play)
         if(flock.some(g=>g.hp&&g.root.visible))activeFight=clock+3
