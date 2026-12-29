@@ -271,5 +271,48 @@ const WinterWilds=(()=>{
     }
     interior(room)
   }
-  return {lodge,forest,path,trail,slide,pace,fall,lostSkis,creek}
+  // Snow tiles come in 6 and 12 survey-unit steps. Use centred differences
+  // on the live snow, and a common physical footprint along shared edges.
+  function normals(pos,out,x0,z0,n,step,units,height,left,right,top,bottom){
+    const row=n+1
+    for(let j=max(0,top-1);j<=min(n,bottom+1);j++)
+    for(let i=max(0,left-1);i<=min(n,right+1);i++){
+      const index=i+j*row,x=x0+i*step,z=z0+j*step
+      const edge=!i||i===n||!j||j===n
+      const dx=edge?height(x-6,z)-height(x+6,z):pos.getY(index-1)-pos.getY(index+1)
+      const dz=edge?height(x,z-6)-height(x,z+6):pos.getY(index-row)-pos.getY(index+row)
+      const dy=2*(edge?6:step)/units,inv=1/hypot(dx,dy,dz)
+      out.setXYZ(index,dx*inv,dy*inv,dz*inv)
+    }
+    // A fine edge lies on the coarse chord. Its lighting must follow
+    // the same linear interpolation, including after a partial snow update.
+    if(step===6)for(let k=1;k<n;k+=2)
+      for(const [index,stride] of [[k,1],[n*row+k,1],[k*row,row],[k*row+n,row]])
+        for(let axis=0;axis<3;axis++){
+          const a=index*3+axis,b=stride*3
+          out.array[a]=(out.array[a-b]+out.array[a+b])*.5
+        }
+  }
+  // Old roots hang from the open joints under the snow cornice.
+  function roots(tri,a,b,seed){
+    const x=(a[0]+b[0])*.5,y=(a[1]+b[1])*.5,z=(a[2]+b[2])*.5
+    const radius=hypot(x,z)||1,ux=x/radius,uz=z/radius
+    for(let k=0;k<3;k++){
+      const phase=seed*3.4+k*2.7
+      let old
+      for(let j=0;j<=7;j++){
+        const f=j/7,t=(k-1)*.17+sin(phase+f*6)*.09,h=.32*sin(f*2.5)-.04
+        const X=x+ux*h-uz*t,Z=z+uz*h+ux*t,Y=y+.03-f*(.61+.28*cos(phase))
+        const r=.042-.036*f
+        const ring=[[X-uz*r,Y,Z+ux*r],[X+ux*r,Y,Z+uz*r],[X+uz*r,Y,Z-ux*r]]
+        if(old)for(let i=0;i<3;i++){
+          const next=(i+1)%3,tint=[0x56352a,0x966848,0x412b2a][i]
+          tri(old[i],old[next],ring[i],tint)
+          tri(ring[i],old[next],ring[next],tint)
+        }
+        old=ring
+      }
+    }
+  }
+  return {lodge,forest,path,trail,slide,pace,fall,lostSkis,creek,normals,roots}
 })()

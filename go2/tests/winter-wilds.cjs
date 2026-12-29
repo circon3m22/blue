@@ -63,3 +63,26 @@ test('ski spill starts where the player fell and settles at the pickup point',()
   pose(1.35); assert.ok(ski.position.xyz[1]>3.2)
   pose(2); assert.deepEqual(ski.position.xyz,[12,3.074,24])
 })
+test('the edge of a fresh or partially updated snow tile matches the coarser one',()=>{
+  let notch=0
+  const height=(x,z)=>Math.sin(x*.15+z*.09)+notch*Math.exp(-((z-12)**2)/20)
+  function tile(x,step){
+    const n=48/step,row=n+1,array=new Float32Array(row*row*3)
+    const pos={getY:i=>height(x+(i%row)*step,Math.floor(i/row)*step)}
+    const out={array,setXYZ:(k,...v)=>array.set(v,k*3)}
+    const update=(a=0,b=n,c=0,d=n)=>wild.normals(pos,out,x,0,n,step,36,height,a,b,c,d)
+    update()
+    return {normal:(i,j)=>array.slice((j*row+i)*3,(j*row+i+1)*3),update}
+  }
+  const fine=tile(0,6),coarse=tile(48,12)
+  function check(){
+    for(let i=0;i<=4;i++)assert.deepEqual(fine.normal(8,2*i),coarse.normal(0,i))
+    for(let i=0;i<4;i++)for(let axis=0;axis<3;axis++)
+      assert.ok(Math.abs(fine.normal(8,2*i+1)[axis]-(coarse.normal(0,i)[axis]+coarse.normal(0,i+1)[axis])/2)<1e-6)
+  }
+  check()
+  notch=.31
+  fine.update(7,8,1,3)
+  coarse.update(0,1,1,1)
+  check()
+})
