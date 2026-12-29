@@ -62,7 +62,6 @@ body #folio[open] :is(button.on,button.use,button[aria-pressed=true],button:focu
 }
 .crossingCaption.location{transform:none;left:5vw;bottom:12vh;border-left:5px solid var(--ui-key);clip-path:var(--ui-step);letter-spacing:.08em;text-transform:uppercase}
 body.sailing .playCrossing{color:var(--ui-night);background:var(--ui-key);border:0;pointer-events:auto;z-index:5;bottom:15vh}
-body.sailing #skip{clip-path:var(--ui-cut);border:0;background:#100e26bf;color:var(--ui-text)}
 
 /* Shared instrument faces and highlighted actions. Keep the existing touch boxes. */
 body #southBeachHud #southMenu section,
@@ -72,7 +71,7 @@ body.winter #menu section,body #folio[open]:not(.atlas),body #citadel section,bo
 }
 body #folio[open] .tiles i,body #wheel .hub{background:#132037ed;box-shadow:var(--ui-edge);color:var(--ui-text)}
 body #folio[open] .tiles i:focus-within{box-shadow:inset 0 0 0 2px var(--ui-key)}
-body #landfall button,body #streetMarket .leave,body #flightPrint button,body.sailing #skip{
+body #streetMarket .leave,body #flightPrint button{
  clip-path:var(--ui-cut);border:0;border-radius:0;color:var(--ui-text);background:var(--ui-card);box-shadow:var(--ui-edge)
 }
 body.winter #speech,body #landfall p,body .crossingCaption{color:var(--ui-text);text-shadow:1px 2px #0a1125;background-color:#0e1426e6;clip-path:var(--ui-cut)}

@@ -5,28 +5,29 @@ function coastFilm(T,duration,name,lines,frame,finish){
   cam.photo=true;cam.cinema=true
   const overlay=document.createElement('div')
   overlay.id='landfall'
-  overlay.innerHTML='<button>Пропустить</button><span></span><p></p>'
+  overlay.innerHTML='<span></span><p></p>'
   overlay.style.boxShadow='inset 0 4vh #090c19,inset 0 -4vh #090c19'
   document.body.append(overlay)
   const title=overlay.querySelector('span'),sub=overlay.querySelector('p')
   title.textContent=name;sub.style.bottom='5.4vh';sub.style.fontSize='clamp(12px,1.88vw,17px)'
-  let age=0,skip=false,finished=false,lastLine
+  let age=0,finished=false,lastLine
   const receiver=name.startsWith("ЮЖНЫЙ")
-  const bypass=()=>{skip=true}
-  function key(e){
-    if(['Escape','Enter','Space'].includes(e.code)&&!e.repeat)bypass()
-    e.stopImmediatePropagation();e.preventDefault()
-  }
-  overlay.querySelector('button').onclick=bypass
+  function key(e){e.stopImmediatePropagation();e.preventDefault()}
+  overlay.style.backgroundColor='#000'
   addEventListener('keydown',key,true)
   document.body.classList.add('landing')
   const ease=(a,b)=>{const u=Math.min(1,Math.max(0,(age-a)/(b-a)));return u*u*(3-2*u)}
   return {tick(dt,time){
     if(finished)return null
-    age=skip?duration:age+dt
+    age+=dt
     if(age>=duration){
       finished=true
-      if(receiver)globalThis.FieldRadio?.hide()
+      if(receiver){
+        globalThis.FieldRadio?.hide()
+        overlay.remove()
+        document.body.classList.add('ashore-ready')
+        setTimeout(()=>document.body.classList.remove('ashore-ready'),1050)
+      }
       removeEventListener('keydown',key,true)
       document.body.classList.remove('landing')
       overlay.replaceChildren();overlay.style.pointerEvents='none'
@@ -45,7 +46,12 @@ function coastFilm(T,duration,name,lines,frame,finish){
     }
     title.style.opacity=String(1-ease(2,3))
     overlay.style.backgroundColor='rgba(6,11,23,'+Math.max(1-ease(0,1.3),ease(duration-.75,duration))+')'
-    frame(cam,age,ease,dt,time)
+    if(receiver){
+      const bars=4*(1-ease(duration-2.2,duration))
+      overlay.style.boxShadow='inset 0 '+bars+'vh #090c19,inset 0 -'+bars+'vh #090c19'
+      overlay.style.backgroundColor='rgba(0,0,0,'+(1-ease(.35,2.4))+')'
+    }
+    const shot=frame(cam,age,ease,dt,time)
     if(cam.harbourPass){
       title.textContent='РАКУШКИ'
       title.style.cssText='left:6%;top:auto;bottom:12%;letter-spacing:.23em;font-size:clamp(20px,4vw,48px);color:#fff3cb'
@@ -54,10 +60,10 @@ function coastFilm(T,duration,name,lines,frame,finish){
     if(cam.harbourCut&&age>15&&age<16.8)
       overlay.style.backgroundColor='rgba(16,14,31,'+(ease(15,15.8)*(1-ease(15.8,16.8)))+')'
     cam.updateProjectionMatrix();cam.updateMatrixWorld()
-    return cam
+    return shot?.isCamera?shot:cam
   }}
 }
-function southLanding(T,scene,player,shore,ground,audio,finish){
+function southLanding(T,scene,player,shore,ground,audio,finish,rig){
   const x=1080,z=shore(x)-4.8,y=ground(x,z),p=player.p
   const radio=new T.Group(),cube=new T.BoxGeometry()
   function part(color,x,y,z,w,h,d){
@@ -72,17 +78,21 @@ function southLanding(T,scene,player,shore,ground,audio,finish){
   part(0x181b30,-.07,.34,0,.033,.36,.04)
   scene.add(radio)
   player.combat('setActive',false)
-  let ring=1.6
-  const film=coastFilm(T,24,'ЮЖНЫЙ ПЛЯЖ  ·  05:48',[
+  const lead=5.8,aim=new T.Vector3(x,y+1.04,z)
+  const tilt=new T.Vector3(1,0,0),turn=new T.Vector3(0,1,0)
+  let ring=1.6,crane
+  const film=coastFilm(T,lead+24,'ЮЖНЫЙ ПЛЯЖ  ·  05:48',[
     [5.4,'Черемша · Кнопик! Ответь! Ты цел?'],
     [8.6,'Кнопик · Кажется, да… Я на песке. А ты где?'],
     [12,'Черемша · В Ракушках. Меня подобрали рыбаки.'],
     [15.6,'Черемша · Проверь берег. Может, ящики с лекарствами вынесло на пляж.'],
     [20,'Черемша · Жду на пирсе. Осторожнее там, у пальм видели сахуров.']
-  ],(cam,t,ease,dt,time)=>{
+  ].map(([at,line])=>[at+lead,line]),(cam,age,fade,dt,time)=>{
+    const t=Math.max(0,age-lead),ease=(a,b)=>fade(a+lead,b+lead)
+    let shot=cam
     const stow=ease(20.8,22.3),up=ease(2.75,4.94),lift=ease(4.35,5.51)*(1-stow),pull=ease(16,24)
     p.set(x-.12*(1-up),y+.34*(1-up)-.24*Math.sin(up*Math.PI),z)
-    player.dog.rotation.set(0,.35+.38*up+1.79*ease(13,16)-2.46*ease(19.8,22),-1.47*(1-up),'YXZ')
+    player.dog.rotation.set(0,.35+.38*up+1.79*ease(13,16)-2.46*ease(19.8,22)+(Math.PI-.06)*ease(21.3,23.85),-1.47*(1-up),'YXZ')
     player.seatedPose(t,0,0,lift,up)
     const yaw=player.dog.rotation.y-.68
     const sand=1-lift-stow,reach=.55*lift+.37*stow
@@ -92,7 +102,11 @@ function southLanding(T,scene,player,shore,ground,audio,finish){
     radio.rotation.set(-1.5*sand,.49+yaw,.18*sand)
     lamp.material.color.setHex(t<5&&Math.sin(t*14)<0?0x197068:0x9fffea)
     if(t>ring&&t<5){audio.play('signal',p,.29,1.45);ring+=1.46}
-    if(t<5.24){
+    if(age<lead){
+      const u=1-fade(0,lead)
+      cam.position.set(x+6.6+16*u,y+2.1+10*u*u,z+4.4+19*u)
+      cam.lookAt(x+.3-9*u,y+.48+.64*u,z-4*u)
+    }else if(t<5.24){
       const pan=ease(0,5.24)
       cam.position.set(x+6.6-2.7*pan,y+2.1-.66*pan,z+4.4-.9*pan)
       cam.lookAt(x+.3,y+.48+.31*pan,z)
@@ -104,12 +118,25 @@ function southLanding(T,scene,player,shore,ground,audio,finish){
       const pan=ease(13.2,18)
       cam.position.set(x-3.24+1.62*pan,y+2.24,z-5.3)
       cam.lookAt(x+2.23,y+1.24,z+2.19)
+    }else if(rig){
+      // End on the live lens, including the player's aspect ratio and zoom.
+      if(!crane){rig.fixedMode(true);rig.reset(p)}
+      const target=rig.frame(p,0,true)
+      crane??=target.clone()
+      crane.copy(target);crane.fixedView=true
+      const u=1-ease(18,23.94)
+      crane.position.sub(aim).applyAxisAngle(tilt,.34*u).applyAxisAngle(turn,-.4*u).add(aim)
+      crane.lookAt(aim)
+      crane.zoom=target.zoom*(1+1.05*u)
+      crane.updateProjectionMatrix()
+      shot=u?crane:target
     }else{
       cam.position.set(x-6.4+3.4*pull,y+3.84+8*pull,z+6.7+6.7*pull)
       cam.lookAt(x+2.2-pull,y+.86,z-1.74)
     }
-    cam.updateMatrixWorld()
-    player.update(cam.position,time,dt,true,0,cam.rotation.x,0,0,false,false,{photo:true,frame:()=>cam})
+    shot.updateMatrixWorld()
+    player.update(shot.position,time,dt,true,0,shot.rotation.x,0,0,false,false,{photo:true,frame:()=>shot})
+    return shot
   },()=>{
     scene.remove(radio);cube.dispose();radio.children.forEach(m=>m.material.dispose())
     p.set(x,y,z);player.dog.rotation.set(0,Math.PI,0);player.seatedPose(0,0,0)

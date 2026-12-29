@@ -11,13 +11,13 @@ function boot(files,api,saved={}){
   const document={body:element(),createElement:element,querySelector:()=>null,
     getElementById:id=>elements[id]??=element()}
   document.getElementById('southMenu').hidden=true
-  const browser={document,performance:{now:()=>1000},innerWidth:844,innerHeight:390,setTimeout:f=>f(),
+  const browser={document,history:{replaceState(){}},performance:{now:()=>1000},innerWidth:844,innerHeight:390,setTimeout:f=>f(),
     addEventListener:(name,f)=>events[name]=f,removeEventListener:name=>delete events[name],
     localStorage:{getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v}}
   return {api:runInNewContext(files.map(read).join('\n;')+'\n;'+api,browser),events,elements}
 }
 const key=code=>({code,stopImmediatePropagation(){},preventDefault(){}})
-test('Ракушки dawn passes follow town coordinates and clean up once on finish or skip',()=>{
+test('Ракушки dawn passes follow town coordinates and ignore skip keys and clean up once on finish',()=>{
   for(const skip of [false,true]){
     const {api,events}=boot(['squall.js','landing.js'],'pierEnding')
     const scene=new T.Scene(),dog=new T.Group(),friend=new T.Group()
@@ -47,7 +47,7 @@ test('Ракушки dawn passes follow town coordinates and clean up once on fi
         assert.ok(cam.matrixWorld.elements.every(Number.isFinite))
         assert.ok(cam.haze>0&&cam.haze<.004)
       }
-      if(skip&&t===23){events.keydown(key('Escape'));break}
+      if(skip&&t===23)for(const code of ['Escape','Space','Enter'])events.keydown(key(code))
     }
     assert.equal(ended,0)
     assert.equal(film.tick(1,elapsed+1),null)
@@ -144,4 +144,53 @@ test('a fallen enemy closes its eyes and darkens without changing live pool memb
   assert(fallen.scale.y<.1&&fallen.material.color.r<.8)
   assert.equal(eye.scale.y,1)
   assert.equal(eye.material.color.r,1)
+})
+
+test('arrival returns the live lens without black or a skip control',()=>{
+  const {api,events,elements}=boot(['landing.js'],'southLanding')
+  const scene=new T.Scene(),target=new T.OrthographicCamera(-12,12,6,-6,.1,80)
+  const player={dog:new T.Group(),p:new T.Vector3(),combat(){},seatedPose(){},update(){}}
+  const rig={fixedMode(){},reset(p){
+    target.position.copy(p).add(new T.Vector3(0,21.04,25))
+    target.lookAt(p.x,p.y+1.04,p.z)
+    target.zoom=1.27;target.updateProjectionMatrix()
+  },frame:()=>target}
+  let ended=0
+  const film=api(T,scene,player,()=>100,()=>1,{play(){}},()=>ended++,rig)
+  assert.doesNotMatch(elements.landfall.innerHTML,/button/)
+  for(const keyCode of ['Escape','Enter','Space'])events.keydown(key(keyCode))
+  assert(film.tick(.01,0).isPerspectiveCamera)
+  assert(film.tick(24,24).isOrthographicCamera)
+  const last=film.tick(5.78,29.79)
+  assert.equal(last,target)
+  assert.equal(ended,0)
+  assert.equal(elements.landfall.style.backgroundColor,'rgba(0,0,0,0)')
+  assert.equal(film.tick(.02,29.81),null)
+  assert.equal(ended,1)
+  assert.equal(scene.children.length,0)
+  assert.equal(events.keydown,undefined)
+})
+
+test('winter valley renders every shot, then releases the set and preserves shared paint',()=>{
+  const root={style:{setProperty(k,v){this[k]=v}}}
+  const opening=runInNewContext(read('winter-opening.js')+';WinterOpening',
+    {document:{documentElement:root},innerWidth:844,innerHeight:390})
+  const paint=new T.MeshBasicMaterial()
+  let released=0,frames=0
+  paint.addEventListener('dispose',()=>assert.fail('shared paint disposed'))
+  const update=opening.start(T,()=>{
+    const shape=new T.BoxGeometry()
+    shape.addEventListener('dispose',()=>released++)
+    return shape
+  },paint)
+  const draw=(scene,mode,camera)=>{
+    assert(camera.matrixWorld.elements.every(Number.isFinite))
+    frames++
+  }
+  for(const dt of [.1,4,4,8,4])assert(update(dt,draw,0,{tick(){}}))
+  assert.equal(root.style['--opening-black'],0)
+  assert.equal(update(1,draw,0,{tick(){}}),false)
+  assert.equal(root.style['--mist'],1)
+  assert.equal(frames,6)
+  assert.equal(released,7)
 })

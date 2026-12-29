@@ -26,9 +26,9 @@
    for(const d of k.doors)assert(walkable.some(([x,z])=>Math.hypot(x-d.x,z-d.z)<(d.stairs?1:1.75)),'no path to '+d.to)
    for(const o of k.items)assert(walkable.some(([x,z])=>Math.hypot(x+a.x-o.p.x,z+a.z-o.p.z)<1.9),'no path to '+o.id)
  }
- async function skipFilm(){
-   document.querySelector('#landfall button')?.click()
-   for(let i=0;i<60&&document.body.classList.contains('landing');i++)
+ async function waitFilm(){
+   assert(!document.querySelector('#landfall button'),'unexpected skip button')
+   for(let i=0;i<5400&&document.body.classList.contains('landing');i++)
      await new Promise(resolve=>requestAnimationFrame(resolve))
    assert(!document.body.classList.contains('landing'),'cutscene did not return control')
    run(2)
@@ -82,7 +82,7 @@
      if(o.kind==='free'){
        const seq=k.roomId==='b4'?[0]:[1,0,1]
        for(const n of seq)document.querySelectorAll('#citadel section button')[n].click()
-       await skipFilm()
+       await waitFilm()
      }
      if(o.kind.startsWith('p')){
        for(const n of o.kind.slice(1))document.querySelectorAll('#citadel section button')[+n-1].click()
@@ -123,7 +123,7 @@
  k.tick(C.p,.06,true)
  assert(k.targets.includes(patrol[0])&&patrol[0].hp===hp,'reset on retreat')
  click();await clear()
- move(-15,25);click();await skipFilm();assert(k.roomId==='b8','drain');await clear()
+ move(-15,25);click();await waitFilm();assert(k.roomId==='b8','drain');await clear()
  let routes='b9 b10 b11 b10 b9 b5 b1 b0 b1 b2 b6 b5 b4 b5 b6 b7 b3 c3 c2 c1 c0 c4 c5 c6 c7 c11 c10 c9 c8 l8 l9 l5 l6 l7 l11 l10 l9 l5 l1 l0 l4 l0 l1 l2 l3 g3 g7 g11 g10 g6 g2 g1 g0 g4 g5 g9 g8 r8 r4 r0 r4 r8 r9 r10 r11 r7 r3 r7 r11 r10 r9 r5'
  for(const id of routes.split(' ')){
    const d=k.doors.find(d=>d.to===id)

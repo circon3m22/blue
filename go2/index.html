@@ -359,11 +359,12 @@ body:not(.walking)>#stick:before{content:"";position:absolute;inset:8px;backgrou
 }
 </style>
 <style>
-body.landing #southBeachHud{visibility:hidden}
+body.landing :is(#southBeachHud,#eagle,#fieldTools){visibility:hidden}
+body.ashore-ready :is(#southBeachHud,#eagle,#fieldTools){animation:ashoreHud .9s ease-out both}
+@keyframes ashoreHud{from{opacity:0}}
 #landfall{position:fixed;inset:0;z-index:7;touch-action:none;color:#fff4d0;font:clamp(15px,2.1vw,18px) Tiny,monospace;text-shadow:1px 2px 2px #121427}
 #landfall span{position:absolute;top:5%;left:4%;letter-spacing:1px}
 #landfall p{position:absolute;bottom:max(4vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:4px 8px;text-align:center;background:#0b1528b8;margin:0}
-#landfall button{position:absolute;right:12px;top:max(8px,env(safe-area-inset-top));padding:5px 9px;font:inherit;color:inherit;background:#131f37ad;border:2px solid #252b44}
 #rescue{margin-top:5px;width:fit-content;max-width:min(310px,80vw);font:16px/1.14 Tiny,monospace}
 #southBeachHud #rescue .panel{display:flex;gap:7px;align-items:center;padding:5px 8px;background:#1a2138ec}
 #southBeachHud #rescue [hidden]{display:none!important}
@@ -528,7 +529,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=panels7"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=ink10"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=satchel8"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=helm1"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=dusk1"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=ink10"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=satchel8"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=helm1"></script>
 <script src="./timber.js"></script>
 <script src="./world-stream.js?v=1"></script>
 <script src="./cheremsha.js"></script>
@@ -549,7 +550,7 @@ body #southBeachHud #rescue .panel{justify-content:center;text-wrap:balance}
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=1"></script>
 <script src="./waves.js?v=jaw4"></script>
-<script src="./squall.js?v=front2"></script><script src="./landing.js?v=passage2"></script>
+<script src="./squall.js?v=front2"></script><script src="./landing.js?v=dusk1"></script>
 <link rel="stylesheet" href="./keep.css?v=fieldRow2">
 <script src="./keep-plan.js?v=sewer-keep-halls-4"></script>
 <script src="./stone-light.js?v=2"></script><script src="./keep-art.js?v=arches2"></script>
@@ -18097,7 +18098,7 @@ landPos=position;coastNormal=normal;`,
         N && (H ? e("southResume") : document.querySelector("canvas")).focus({ preventScroll: !0 }));
     }
     function pauseMenu(){
-      if(!V||x)return
+      if(!V||x||document.body.classList.contains("landing"))return
       at(true,false)
       KordaTitle.show(i.snapshot)
     }
@@ -27037,7 +27038,7 @@ diffuseColor.a*=wetlandAlpha;`,
       location.hash === "#arrival" && (Yt(true,false,null),R(),
         landing=southLanding(be,c,v,he,Mn,g,()=>{
           landing=null;rescue.ashore();yt();w.reset(v.p,false,!w.fixed);v.refreshView(w,dt);nt();snapshot("auto")
-        })),
+        },w)),
       location.hash === "#shells" && Yt(!0, !0, null),
       location.hash==="#camp" && visitWild(3),
       location.hash==="#castle" && visitWild(7),

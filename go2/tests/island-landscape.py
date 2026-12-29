@@ -109,9 +109,9 @@ def main():
 
         page.wait_for_function("['ready','error','lost'].includes(document.querySelector('#goatBoot')?.dataset.state)")
         assert page.locator('#goatBoot').get_attribute('data-state')=='ready', (page.locator('#goatBootDetail').inner_text(),errors)
-        if TITLE_START and page.locator('#landfall button').is_visible():
-            page.locator('#landfall button').tap()
-            page.wait_for_function("!document.body.classList.contains('landing')")
+        if TITLE_START:
+            assert page.locator('#landfall button').count()==0
+            page.wait_for_function("!document.body.classList.contains('landing')",timeout=120000)
         survey=page.evaluate('landQA.survey()')
         print('survey',json.dumps(survey,ensure_ascii=False),flush=True)
         assert not survey['faults'],survey['faults']
