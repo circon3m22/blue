@@ -1174,6 +1174,7 @@ function revealContinueError(id,fromContinue){
 }
 async function launch(id,action,fromContinue=false,effectTarget=null){
   if(!builds[id]||installing.has(id)||launching.has(id)||!authReady)return;
+  if(action==='play'&&[...launching.values()].includes('play'))return;
   if(!user){openDrawer('acc');return}
   if(!hasAccess(id))return;
   const owner=user.id;
@@ -1200,10 +1201,13 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
         let effectTimeout;
         try{
           const reduced=calm||matchMedia('(prefers-reduced-motion: reduce)').matches;
-          if(!reduced)await Promise.race([
-            Promise.resolve(globalThis.BluePlayFX.pulse(effectTarget,{reduced})).catch(()=>{}),
-            new Promise(resolve=>{effectTimeout=setTimeout(resolve,420)})
-          ]);
+          if(!reduced){
+            const completed=await Promise.race([
+              Promise.resolve(globalThis.BluePlayFX.pulse(effectTarget,{reduced})).catch(()=>{}),
+              new Promise(resolve=>{effectTimeout=setTimeout(resolve,5500)})
+            ]);
+            if(completed===false)return;
+          }
         }catch{/* An unavailable renderer must never block launch. */}
         finally{clearTimeout(effectTimeout);}
       }
@@ -1381,7 +1385,7 @@ prev.onclick=()=>go(i-1);next.onclick=()=>go(i+1);
 q('#shelfAction').onclick=e=>openDetail({transferFocus:e.detail===0});
 dots.onclick=e=>{const k=[...dots.children].indexOf(e.target);if(k>-1)go(k)};
 addEventListener('keydown',e=>{
-  if(root.classList.contains('blue-gated'))return;
+  if(root.classList.contains('blue-gated')||window.BluePlayFX?.active)return;
   if(!intro.hidden){
     dismissIntro();
     if(e.key==='Enter'||e.key===' '||e.key==='Escape'){e.preventDefault();return}
@@ -1440,7 +1444,7 @@ stage.addEventListener('click',e=>{
   const k=+t.dataset.k;
   k===i?openDetail({transferFocus:e.detail===0}):go(k);
 });
-q('#cont').onclick=()=>launch(last,'play',true);
+q('#cont').onclick=()=>launch(last,'play',true,q('#cont'));
 
 /* геймпад */
 const keys=q('#keys'),K0=keys.innerHTML,held={};let rep=0,drawerRepeat=0,polling=false;
@@ -1465,6 +1469,12 @@ function poll(){
         else if(dir&&!rep)moveWelcome(dir);
       }
       held[0]=b(0);held[1]=b(1);rep=dir?now+380:0;
+      requestAnimationFrame(poll);
+      return;
+    }
+    if(window.BluePlayFX?.active){
+      if(b(1)&&!held[1])window.BluePlayFX.cancel();
+      held[0]=b(0);held[1]=b(1);
       requestAnimationFrame(poll);
       return;
     }

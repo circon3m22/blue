@@ -229,3 +229,23 @@ kbd{border:0;color:#ccc}
   0%,76%{opacity:1}
   100%{opacity:0}
 }
+
+/* The launch dialog owns input until navigation or cancellation. */
+.play-intro{
+  position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;
+  margin:0;padding:0;overflow:hidden;border:0;background:#915bff;color:white;outline:none;
+  --mark:min(36vmin,300px)
+}
+.play-intro::backdrop{background:transparent}
+.play-intro[open]{display:grid;place-items:center}
+.play-intro>*{grid-area:1/1;position:absolute;pointer-events:none}
+.play-iris{inset:0;background:black}
+.play-intro canvas,.play-sparks{width:calc(3.9 * var(--mark));height:calc(3.9 * var(--mark))}
+.play-sparks{fill:currentColor}
+.play-forms{display:grid;place-items:center;width:var(--mark);height:var(--mark)}
+.play-forms svg{grid-area:1/1;width:100%;height:100%;overflow:visible}
+.play-forms .gaze{animation:none}
+.play-intro span{
+  top:calc(50% + .26 * var(--mark));font:750 calc(.21 * var(--mark))/1 var(--disp);
+  letter-spacing:-.06em;opacity:0
+}

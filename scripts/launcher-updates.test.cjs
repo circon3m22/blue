@@ -518,7 +518,7 @@ test('service worker redirects legacy AURA navigations and records the new compa
   assert.equal(await compatible.page(),'old');
 });
 
-test('Play waits for the brief shader, but skips it for reduced motion and unavailable games', async ()=>{
+test('Play waits for the launch animation, but skips it for reduced motion and unavailable games', async ()=>{
   let end, started=0;
   const f=launcherView({effect:()=>{started++;return new Promise(resolve=>{end=resolve})}});
   const launch=f.q('#play').onclick();
@@ -539,6 +539,17 @@ test('Play waits for the brief shader, but skips it for reduced motion and unava
   assert.deepEqual(missing.navigations,[]);
 });
 
+
+test('Continue uses its own launch origin and cancelling the animation cancels navigation', async ()=>{
+  const seen=[];
+  const f=launcherView({effect:button=>{seen.push(button);return false}});
+  await f.q('#cont').onclick();
+  await f.q('#play').onclick();
+  assert.deepEqual(seen,[f.q('#cont'),f.q('#play')]);
+  assert.deepEqual(f.navigations,[]);
+  assert.equal(f.q('#cont').disabled,false);
+  assert.equal(f.q('#play').disabled,false);
+});
 
 test('a prior release with a missing file is not installed and opens the repair card', async ()=>{
   const f=await fixture({auraProtocol:2,oldAuraProtocol:2});
