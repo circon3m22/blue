@@ -88,3 +88,27 @@ test('a saved four-slot loadout gains two empty magazines and keeps grenade icon
  assert.equal(boot(data).clips[4],5)
  assert.equal(boot(data).clips[5],0)
 })
+test('the shore and inland attack loops both finish a shot and start their cooldown',()=>{
+ const T=require('three'),code=require('node:fs').readFileSync(__dirname+'/../index.html','utf8')
+ for(const inland of [false,true])for(const slot of [1,3,4,5]){
+   const a=boot(),shot=[],effects=[]
+   a.give(a.guns[slot]);a.give('ammo',18);a.reload(slot,6)
+   const start=code.indexOf(inland?'function Kt(_) {':'function G(nt){\n const St=lt')
+   const end=code.indexOf(inland?'function jt(_) {':'function ut(nt){',start)
+   assert(start>0&&end>start)
+   const muzzle={getWorldPosition:()=>new T.Vector3(1,.8,1)}
+   const audio=s=>{effects.push(s)}
+   const particles=()=>{effects.push('shell')}
+   const world={frighten:()=>{effects.push('birds')}}
+   const cfg={interval:.51},mt=inland?a.clips:{core:null}
+   const env={Arsenal:a,Q:inland?muzzle:audio,lt:inland?1:muzzle,mt,et:{core:null},Hi:T.Vector3,Qn:T.Vector3,
+     j:slot,st:slot,t:{},m:new T.Vector3(),n:()=>new T.Mesh(),V:0,B:0,N:particles,bt:particles,
+     O:audio,keep:null,A:world,p:world,F:shot,k:shot,P:a.clips,K:cfg,dt:cfg,Lt(){},Nt(){}}
+   const fire=require('node:vm').runInNewContext('('+code.slice(start,end)+')',env)
+   fire(new T.Vector3(1,.8,6))
+   assert.equal(shot.length,slot===5?3:1)
+   assert.equal(inland?env.V:env.B,cfg.interval)
+   assert.equal(inland?env.L:env.W,6-shot.length)
+   assert.equal(effects.length,3)
+ }
+})

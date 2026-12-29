@@ -22881,12 +22881,13 @@ void main(){
       if(!Arsenal.shoot(j,J,ct,t,n,et.core,F)){Ut();return}
       const yt=n(t,16761163,...J.clone().addScaledVector(ct,-.26),.035,.035,.086)
       N(yt,new Hi(ct.z*2,2+Math.random()*.65,-ct.x*2),.53,12)
-      (O(j===3||j===5?"rattle":"pop",m.clone(),j===3?.56:.91,j===3?1.27:j===4?.72:j===5?.82:1),
-        !keep?.inside&&A.frighten(J, 6),
-        (lt = 0),
-        (V = dt.interval),
-        (L=mt[j]) || Ut(),
-        Nt(0));
+      O(j===3||j===5?"rattle":"pop",m.clone(),j===3?.56:.91,j===3?1.27:j===4?.72:j===5?.82:1)
+      if(!keep?.inside)A.frighten(J,6)
+      lt=0
+      V=dt.interval
+      L=mt[j]
+      if(!L)Ut()
+      Nt(0)
     }
     function jt(_) {
       let J = !1,
