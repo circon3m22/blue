@@ -15,6 +15,13 @@ const KordaPro=(()=>{
   function cell(width,height,winter=false){
     return Math.max(1,Math.round(Math.min(height/(winter?372:334),width/206)))
   }
+  // Blend across print grid boundaries instead of halving both dimensions
+  // on a one-pixel resize. MEDIUM shades once per output texel.
+  function medium(w,h,winter=false){
+    const target=Math.min(h/(winter?372:334),w/206)
+    const whole=Math.floor(target),blend=Math.max(0,Math.min(1,(target-whole-.25)*2))
+    return Math.max(1,whole+blend,Math.sqrt(w*h/840000),Math.max(w,h)/4096)
+  }
   function supersample(renderer,width,height){
     const limit=renderer.capabilities.maxTextureSize
     const budget=renderer.economy?840000:desktop?6200000:2560000
@@ -254,5 +261,5 @@ const KordaPro=(()=>{
       return col;
     }
   `
-  return {labels,desktop,read,next,scale,cell,supersample,shadow,penumbra,surfaces,coating,shader}
+  return {labels,desktop,read,next,scale,cell,medium,supersample,shadow,penumbra,surfaces,coating,shader}
 })()

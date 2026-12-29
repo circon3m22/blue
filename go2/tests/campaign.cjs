@@ -90,3 +90,25 @@ test('explicit stage selection starts locked chapters without touching manual sa
  }
  assert.equal(boot({}).api.resolution,.9)
 })
+test('loading a legacy winter slot discards future island state and updates the automatic slot',()=>{
+ const path='/blue/go2/winter.html'
+ const data={'go2.campaign.1':'island','go2.save.manual':JSON.stringify({winter:'chapter:journal',date:114,arsenal:{bag:{tea:3}}})}
+ const future=['go2.keep.1','go2.delivery.2','go2.journal.1','go2.rescue.1','go2.save.auto','go2.started']
+ for(const k of future)data[k]='{"next":7,"end":true}'
+ const {api}=boot(data,'#chapter:journal','?manual=114',path)
+ for(const k of future)assert.equal(data[k],undefined)
+ assert.equal(JSON.parse(data['go2.armory.1']).bag.tea,3)
+ assert.equal(api.winterAuto().winter,'chapter:journal')
+ assert.match(api.winterAuto().place,/Рация/)
+ assert.ok(api.winterAuto().date>0)
+ api.ready()
+ assert.equal(boot(data).api.destination(),'#arrival')
+ assert.equal(api.winterAuto(),undefined)
+})
+test('selected nests require the castle victory and stay unlocked on reload',()=>{
+ for(const data of [{},{'go2.campaign.1':'island','go2.keep.1':'{"end":true}'}]){
+   boot(data,'#nests','?chapterStart=select')
+   assert.equal(JSON.parse(data['go2.keep.1']).end,true)
+   assert.equal(boot(data,'#nests').location.url,undefined)
+ }
+})

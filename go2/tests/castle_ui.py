@@ -33,7 +33,7 @@ with sync_playwright() as pw:
  context=b.new_context(viewport=dict(width=844,height=390),has_touch=True);p=context.new_page();p.set_default_timeout(120000)
  errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
  expose(p)
- p.goto(url+'#castle',wait_until='domcontentloaded');p.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden')
+ p.goto(url+'?chapterStart=select#castle',wait_until='domcontentloaded');p.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden')
  p.locator('#keepAct').tap()
  p.locator('#citadel section').wait_for(state='visible')
  dialog=p.locator('#citadel section').inner_text();print('chapter',dialog,flush=True)

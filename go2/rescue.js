@@ -98,6 +98,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         // Pick up the authored trail at the nearest forward bend.
         const lanes=world.lanes?.[chapter()===2?'camp':goal.site]
         if(lanes?.length){
+          path.curveType='catmullrom';path.tension=0
           // Project onto segments. Choosing the nearest vertex points back
           // to a bend for the first half of each long stretch.
           let best=72,next=0,x=0,z=0
@@ -494,6 +495,9 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       const thrower=g.role==='grenadier'
       if(g.charge)g.charge.visible=g.wind||g.timer<1.6
       const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
+      if(world?.cover?.(g.p,p)||shot&&world?.blocked?.(g.p,g.wind?g.aim:p)){
+        g.wind=false;g.timer=rest;continue
+      }
       if(dist(p,center)>25){g.wind=false;continue}
       g.timer-=dt;g.hit-=dt
       let swing=0
@@ -633,7 +637,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(bit){
       mask|=bit
       const count=(mask&1)+((mask>>1)&1)+((mask>>2)&1)
-      if(count===3){mask=15;state.dead=31;if(drop){drop.m.visible=false;drop=null}for(const g of team){g.hp=0;g.root.visible=false}}
+      if(count===3){if(!state.club){state.club=true;delete state.clubDrop;world?.reinforce?.()}mask=15;state.dead=31;if(drop){drop.m.visible=false;drop=null}for(const g of team){g.hp=0;g.root.visible=false}}
       say(count===3?"Все лекарства целы! Иди на пирс Ракушек.":"Ящики с лекарствами · "+count+"/3",4)
     }
     if(kind==="finish"){
@@ -758,9 +762,11 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
           state.club?'Осталось сахуров · '+living.length:'Отбейся от сахура','walk'))
       }else quest=remaining.map(o=>({...o,name:'Забрать лекарства',kind:'box'}))
     }
+    const bell=chapter()===6&&!idle()?quest[0]:null
+    const gate=chapter()>6&&world?.barbacan?.()
     if(quest.length>1)quest.sort((a,b)=>dist(p,a.pos)-dist(p,b.pos))
     const keepCrate=waypoint?.kind==='box'&&quest.find(q=>q.bit===waypoint.bit)
-    waypoint=keepCrate||quest[0]||null
+    waypoint=gate?target(gate,'Доберись до южного барбакана','gate'):bell||keepCrate||quest[0]||null
     for(const box of ward){
       const opened=!!(state.opened&1<<box.j)
       box.lid.rotation.x=opened?-1.35:0
@@ -772,7 +778,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     action.hidden=!reachable
     if(reachable&&current.kind==='club'&&range<1.8){act();return}
     if(reachable)action.textContent="E · "+(current.name)
-    const objective=waypoint&&chapter()<=6
+    const objective=waypoint&&(chapter()<=6||waypoint.kind==='gate')
     panel.hidden=time>=until&&!state.med&&!reachable&&!objective
     notice.hidden=time>=until&&!objective
     label.textContent=time<until?message:objective?objectiveText()+' · '+Math.round(dist(p,waypoint.pos))+' м':''
@@ -817,7 +823,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
   }
   function signal(p,pin){
-    const mission=chapter()<=6&&!idle()
+    const mission=chapter()<=6&&!idle()||waypoint?.kind==='gate'
     const goal=mission?waypoint:pin?target(vec(pin[0],pin[1]),'Метка','pin'):waypoint
     const out={target:goal?.pos,hints:[],route:[],enemies:[],mission,pinned:!mission&&!!pin}
     if(goal&&dist(p,goal.pos)>.25){
@@ -853,9 +859,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     return out
   }
   function objectiveText(){
+    if(waypoint?.kind==='gate')return waypoint.name
     if(!world||chapter()>6)return ''
     const n=chapter(),s=state.stage
-    if(n===6&&!idle())return 'Звон · '+(state.notes||0)+'/4 · Низкий → высокий → средний → высокий'
+    if(n===6&&!idle())return 'Следующий тон · '+notes[melody[state.notes||0]]+' · '+(state.notes||0)+'/4 · Низкий → высокий → средний → высокий'
     const progress=n===3&&s<2?'Вентили '+(state.valves?'1':'0')+'/2':
       n===4&&s<3?'Зеркало '+(s+1)+'/3':titles[n]
     return idle()?number()+' · '+titles[n]:progress+' · '+(waypoint?.name||'')

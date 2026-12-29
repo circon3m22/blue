@@ -414,6 +414,17 @@ function createEyrie(T,scene,art,castle,api){
     oldTop=api.fixed();entered=i;checkpoint=i
     inside=stage.visible=true;outside.visible=false
     underground();chart.hidden=true
+    const saved=state()
+    if(restore&&[3,4,5].includes(saved.checkpoint)&&(saved.saved&(1<<(saved.checkpoint-3)))){
+      checkpoint=saved.checkpoint
+      api.checkpoint(pos(...rooms[checkpoint].slice(0,2)))
+    }
+    if(!saved.done&&saved.kingHP>0&&saved.kingHP<=kingHealth){
+      boss.hp=saved.kingHP
+      boss.phase=boss.hp<=12?3:boss.hp<=24?2:1
+      boss.fury=boss.phase>1;boss.volley=boss.phase===2;boss.pulse=boss.phase===3
+      boss.timer=1.6
+    }
     api.change(true)
     if(!restore)api.travel(pos(...rooms[i].slice(0,2)),true)
     else api.forceTop()
@@ -430,13 +441,31 @@ function createEyrie(T,scene,art,castle,api){
     pending=null;api.change(false)
   }
   function freeChick(i){
-    state().saved|=1<<i;castle.persist();checkpoint=i+3;cages[i].visible=false
+    state().saved|=1<<i;state().checkpoint=checkpoint=i+3;castle.persist();cages[i].visible=false
     api.checkpoint(pos(...rooms[checkpoint].slice(0,2)))
     api.heal();api.coin();api.play('chest',hero,.68,1.12)
     barrier.visible=locked()
     say('Птенец спасён · здоровье восстановлено')
   }
+  let result
+  function reunion(){
+    if(!document.body||!document.createElement)return
+    result=document.createElement('dialog')
+    result.id='flockResult'
+    result.innerHTML='<strong>Стая свободна</strong><p></p><button>Продолжить исследование</button>'
+    result.querySelector('p').textContent=summary()
+    result.querySelector('button').onclick=()=>result.close()
+    result.onclose=()=>{result.remove();result=null;api.stop()}
+    result.onkeydown=e=>e.stopPropagation()
+    document.body.append(result)
+    api.stop();result.showModal()
+  }
+  function summary(){
+    const count=[1,2,4].filter(bit=>state().saved&bit).length
+    return 'Птенцы в гнёздах · '+count+' / 3  —  Реликвии замка · '+Object.keys(castle.data.loot||{}).length+' / 5'
+  }
   function struck(g){
+    if(g.king){state().kingHP=g.hp;castle.persist()}
     if(g.king&&g.hp>0&&(g.hp<=12&&g.phase<3||g.hp<=24&&g.phase<2)){
       g.phase=g.hp<=12?3:2
       g.fury=true;g.timer=.61;g.wind=0;g.ring.visible=false
@@ -449,9 +478,10 @@ function createEyrie(T,scene,art,castle,api){
     if(g.tag)state().dead[g.tag]=true
     if(g.king){
       wave.cancel();g.wind=0;shards.visible=false;shatter=0
-      state().done=true;activeFight=0
+      state().done=true;activeFight=0;castle.persist()
       api.play('signal',hero,.85,1);api.coin();api.heal()
       say('Белый Клюв повержен · стая свободна!',6)
+      reunion()
       for(const guard of under)if(guard.tag.startsWith('court')){
         guard.root.visible=guard.ring.visible=false
         guard.hp=0;state().dead[guard.tag]=true
@@ -499,7 +529,7 @@ function createEyrie(T,scene,art,castle,api){
     hero=p
     if(inside||!walking||api.peace())bombs.clear()
     if(!walking){if(inside)close();outside.visible=false;ui.hidden=true;return}
-    if(api.paused())return
+    if(api.paused()||result)return
     if(!chart.hidden)return
     pending=null;button.hidden=true;bar.hidden=true
     clock+=dt;lightTime.value=clock
@@ -532,7 +562,7 @@ function createEyrie(T,scene,art,castle,api){
         task.textContent=wave.active||boss.pulse?'Перепрыгни ледяную волну':boss.gearStun?'Вожак оглушён':boss.volley?'Ледопад · уходи из круга':'Уклоняйся от удара'
       }else if(s.done&&room===11){
         label.textContent='KNOPIK GO 2 · Свободная стая'
-        task.textContent=clock<until?notice:'Птенцы вернулись в гнёзда. Реликвии замка · '+Object.keys(castle.data.loot||{}).length+' / 5'
+        task.textContent=clock<until?notice:summary()
       }else if(clock<until)task.textContent=notice
       else if(s.done)task.textContent='Финал · пещеры свободны'
       else if(count<3)task.textContent='Освободи птенцов · '+count+' / 3'
@@ -562,7 +592,7 @@ function createEyrie(T,scene,art,castle,api){
         if(!castle.data.end){task.textContent='Сначала освободи замок';continue}
         const guarded=!s.done&&!api.peace()&&above.some(g=>g.hp&&dist(g.home,door(i))<7&&!flock.includes(g))
         if(d<3.65&&!guarded)offer('Войти в пещеры',()=>enter(i))
-        task.textContent=guarded?'Одолей охрану у входа':'Вход под скальным сводом'
+        task.textContent=s.done?summary():guarded?'Одолей охрану у входа':'Вход под скальным сводом'
       }
       if(ui.hidden&&clock<until){ui.hidden=false;label.textContent='Два Клыка';task.textContent=notice}
     }
@@ -588,7 +618,7 @@ function createEyrie(T,scene,art,castle,api){
   return {stage,tick,trace,collide,signal,map,struck,enter,exit,close,
     floor:()=>origin.y,revive(){wave.cancel();boss.wind=0;boss.timer=1.4;api.travel(pos(...rooms[checkpoint].slice(0,2)),true);say('Ты вернулся к безопасному залу')},
     get targets(){return (inside?under:outside.visible?above:[]).filter(g=>g.root.visible&&g.hp)},
-    get inside(){return inside},get active(){return inside},get frozen(){return !chart.hidden},
+    get inside(){return inside},get active(){return inside},get frozen(){return !!result||!chart.hidden},
     get patrolling(){return outside.visible&&!state().done&&hero.y>48},
     get fighting(){return activeFight>clock},get data(){return castle.data},
     get roomId(){return 'burrow'+entered},get name(){return 'Пещеры скебобов'},

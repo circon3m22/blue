@@ -79,9 +79,9 @@ body #fieldTools #sightButton[aria-pressed=true]{color:white;background:#723a9f;
 body #fieldTools button:active,body #southBeachHud #southTouchActions button:active,body #flightPrint button:active{
  box-shadow:inset 0 3px #0005,inset 0 0 0 2px var(--ui-key)
 }
-body :is(#fieldTools,#goSettings,#southBeachHud,#menu,#folio,#wheel,#citadel,#eyrie,#landfall,#streetMarket) button:focus-visible{
- outline:2px solid var(--ui-aqua);outline-offset:-4px
-}
+/* Keyboard and touch should never paint a native focus ring over the HUD. */
+*:focus,*:focus-visible{outline:none!important}
+*{-webkit-tap-highlight-color:transparent}
 body #fieldRadio:not([hidden]){
  display:flex;position:fixed;z-index:125;bottom:max(7vh,env(safe-area-inset-bottom));left:50%;
  transform:translateX(-50%);align-items:center;gap:12px;width:min(562px,64vw);
@@ -117,3 +117,17 @@ body #titleScene .titleLockup{--key:var(--ui-key);color:var(--ui-text)}
 body #titleScene .titleLockup button::before{box-shadow:inset 0 2px #fff3,inset 0 -4px #07122e73}
 body #titleScene :is(#replay,#menuSound){color:var(--ui-aqua)}
 body #titleScene :is(#slots,#preferences) button:not(:hover,:focus-visible){color:var(--ui-text);background:#121c32e6;clip-path:var(--ui-step)}
+
+/* The button owns the touch target. Its inset face retains the pixel scale. */
+@media(pointer:coarse){
+ body #southBeachHud #southHeaderActions :is(#journal,#southPause),body.winter header #pause{
+  box-sizing:border-box;position:relative;width:44px;height:44px;min-width:44px;min-height:44px;
+  padding:0;background:transparent;clip-path:none;box-shadow:none;border:0;display:grid;place-items:center
+ }
+ body #southBeachHud #southHeaderActions :is(#journal,#southPause)::before,body.winter header #pause::before{
+  content:"";position:absolute;inset:5px;pointer-events:none;background:var(--ui-card);border:2px solid var(--ui-night);clip-path:var(--ui-cut);box-shadow:var(--ui-edge)
+ }
+ body #southBeachHud #southHeaderActions :is(#journal,#southPause) svg,body.winter header #pause svg{position:relative;width:24px;height:24px}
+}
+body:has(#eyrie:not([hidden])) #rescue .panel{visibility:hidden}
+body #citadel section button:focus-visible{background:var(--ui-key);color:var(--ui-night)}

@@ -28,7 +28,7 @@ class Quiet(SimpleHTTPRequestHandler):
 
 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=root))
 threading.Thread(target=server.serve_forever, daemon=True).start()
-url = f'http://127.0.0.1:{server.server_port}/go2/#castle'
+url = f'http://127.0.0.1:{server.server_port}/go2/?chapterStart=select#castle'
 html = (root / 'go2/index.html').read_text().replace('const seeds=makeBreeze',
     'window.qa={keep,get C(){return C},get w(){return w},Bombs};const seeds=makeBreeze')
 html = html.replace('    function Et(_, J, ct = !1, ft = null, yt = null',

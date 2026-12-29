@@ -23,9 +23,10 @@ const KordaScore = (() => {
     }
     return tracks.get(name)
   }
+  const desired=()=>region==='siege'||region==='vault'&&fighting?'siege':fighting?'battle':region
   async function update() {
     if (!context) return
-    const name = region==='siege'||region==='vault'&&fighting?'siege':fighting?'battle':region
+    const name=desired()
     output.gain.setTargetAtTime(enabled ? Campaign.musicLevel*(name === 'island' ? .43 : .33) : 0, context.currentTime, .08)
     if (!enabled || name === current?.name) { pending = null; return }
     if (pending === name) return
@@ -36,7 +37,7 @@ const KordaScore = (() => {
     if (!buffer) {
       // A missed first download used to silence a region until the next crossing.
       setTimeout(() => {
-        if (enabled && region === name && context.state !== 'closed') update()
+        if (enabled && desired() === name && context.state !== 'closed') update()
       }, 5000)
       return
     }

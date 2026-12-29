@@ -166,7 +166,11 @@ const Arsenal=(()=>{
     if(!catalog[id]||!catalog[id][1]||coins<catalog[id][1]||!give(id))return 0
     return catalog[id][1]
   }
-  const api={catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drinkTea,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  function landSpeed(running,drag,boots=true){
+    const brush=state.wear.body==='coat'?1:1-drag
+    return brush*(running&&state.teaUntil>Date.now()?1.18:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
+  }
+  const api={landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drinkTea,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

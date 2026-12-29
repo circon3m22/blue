@@ -159,12 +159,12 @@ with sync_playwright() as pw:
  errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
  expose(p)
  if '--render' not in sys.argv:p.add_init_script("for(let n of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])WebGL2RenderingContext.prototype[n]=()=>{}")
- p.goto(url+'#castle',wait_until='domcontentloaded');p.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden')
+ p.goto(url+'?chapterStart=select#castle',wait_until='domcontentloaded');p.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden')
  cdp=p.context.new_cdp_session(p);go,path=walker(p,cdp)
  # Use a realistic state just after infiltration, in which the player started
  # the campaign and got the external gates open, and has not seen b9.
  p.evaluate("""()=>{const k=qa.keep;k.data.started=true;k.data.flags['out!']=true;k.data.flags.watch=true;k.data.flags.cart=true;k.enter('b8','out')}""")
- frames(p,5);print('baseline',tag,state(p),flush=True)
+ frames(p,5);assert state(p)['room']=='b8';print('baseline',tag,state(p),flush=True)
  move_to_obj(p,'b8',go,path);ui_action(p,'Прочесть');do_talk(p)
  print('read note',state(p)['used'],flush=True)
  move_to_obj(p,'b8-cask',go,path);ui_action(p,'Разбить бочку')
@@ -190,13 +190,14 @@ with sync_playwright() as pw:
  gate(p,'b5',go,path)
  gate(p,'b9',go,path)
  assert not state(p)['items'],state(p)
- p.locator('#southPause').tap();p.locator('#saveSlot').tap();assert p.locator('#saveSlot').inner_text()=='Игра сохранена';p.goto(url+'?fixture='+tag,wait_until='domcontentloaded');p.locator('#titleLoad').tap();p.locator('#manual').tap();p.wait_for_function('window.qa?.keep?.roomId==="b9"')
+ p.locator('#southPause').tap();p.locator('#saveSlot').tap();assert p.locator('#saveSlot').inner_text()=='Игра сохранена';p.evaluate("localStorage.setItem('go2.ident.seen','1')");p.goto(url+'?fixture='+tag,wait_until='domcontentloaded');p.locator('#titleLoad').tap();p.locator('#manual').tap();p.wait_for_function('window.qa?.keep?.roomId==="b9"')
  assert not state(p)['items']
  # A separate cleared checkpoint at the base of a flight lets us exercise
  # both directions with normal input; no staged movement up its steps.
  p.evaluate("""()=>{const k=qa.keep;k.data.flags['b3!']=true;k.data.flags['c3!']=true;k.data.seen.b3=k.data.seen.c3=true;
     const plan=keepPlan().rooms;['b3','c3'].forEach(id=>[...plan[id].army].forEach((_,i)=>k.data.dead[id+'.'+i]=true));k.enter('b3',null)}""")
  frames(p,5);gate(p,'c3',go,path);gate(p,'b3',go,path)
- print('PASS: native progression, death/revive, chest/barrels, map/orientation, save and reload',tag,errors,state(p),flush=True)
+ assert state(p)['room']=='b3'
+ print('PASS: staged keyboard and touch progression, death/revive, chest/barrels, map/orientation, save and reload',tag,errors,state(p),flush=True)
  assert not errors,errors
  b.close()

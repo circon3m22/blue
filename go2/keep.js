@@ -32,7 +32,7 @@ function createKeep(T,scene,art,api){
       osc.frequency.setValueAtTime(n,start);osc.frequency.exponentialRampToValueAtTime(n*(strong?.33:.92),start+.23)
       gain.gain.setValueAtTime((strong?.13:.052)*.32**i,start)
       gain.gain.exponentialRampToValueAtTime(.0001,start+.39)
-      osc.connect(gain).connect(ctx.destination);osc.start(start);osc.stop(start+.4)
+      osc.connect(gain).connect(Campaign.master(ctx));osc.start(start);osc.stop(start+.4)
     }
   }
   function panel(title,body,actions){
@@ -42,6 +42,7 @@ function createKeep(T,scene,art,api){
     for(const [text,fn] of actions){
       const b=document.createElement('button');b.textContent=text;b.onclick=fn;popup.append(b)
     }
+    popup.querySelector("button")?.focus({preventScroll:true})
     dialog=actions.length===1?actions[0][1]:()=>{}
     api.stop()
   }
@@ -104,11 +105,25 @@ function createKeep(T,scene,art,api){
   const canAct=()=>active&&!api.paused()
   btn.onclick=()=>{if(canAct()&&!dialog){const action=pending;pending=null;btn.hidden=true;action?.()}}
   addEventListener('keydown',e=>{
-    if(!canAct()||e.repeat)return
+    if(!canAct()||e.ctrlKey||e.altKey||e.metaKey)return
     if(dialog){
-      if(e.code==='Escape'&&popup.querySelectorAll('button').length>1)close()
-      else if(['KeyE','Enter','Space'].includes(e.code))dialog()
-    }else if(e.code==='KeyE')btn.click()
+      const buttons=[...popup.querySelectorAll('button')]
+      e.stopImmediatePropagation()
+      e.preventDefault()
+      if(e.code==='Tab'){
+        const index=buttons.indexOf(document.activeElement)
+        buttons[(index+(e.shiftKey?-1:1)+buttons.length)%buttons.length]?.focus()
+        return
+      }
+      if(e.repeat)return
+      if(e.code==='Escape'&&buttons.length>1)close()
+      else if(['KeyE','Enter','Space'].includes(e.code)){
+        const active=buttons.includes(document.activeElement)?document.activeElement:buttons[0]
+        active?.click()
+      }
+      return
+    }else if(e.repeat)return
+    else if(e.code==='KeyE')btn.click()
     else if(e.code==='KeyH')med.button.click()
     else if(e.code==='KeyM')map()
     else return
@@ -604,7 +619,7 @@ function createKeep(T,scene,art,api){
     const alarm=phase>0||alive.some(g=>!g.gearStun&&(distance(g.p,hero)<(g.big?20:9)||g.hit>0))
     if(alarm||alive.some(g=>g.alert))tension=clock+4
     for(const [i,g] of alive.entries()){
-      if(g.gearStun){g.alert=false;g.wind=0;g.timer=.55;continue}
+      if(g.gearStun||api.cover?.(g.p,hero)){g.alert=false;g.wind=0;g.timer=.55;continue}
       const [,,speed,range]=stats[g.role],role=g.role
       const d=distance(g.p,hero),ranged=range>6
       g.timer-=dt;g.hit-=dt;g.wind=max(0,g.wind-dt);g.alert||=alarm
@@ -1233,7 +1248,15 @@ function createKeep(T,scene,art,api){
         abs((hero.x-p.x)*d.dz+(hero.z-p.z)*d.dx)<.98&&
         forward>-.36
       if(!inDoor||dialog)continue
-      if(key){say('Нужно · '+rooms[key.replace('!','')].name,.85);continue}
+      if(key){
+        const tasks=d.lock.split(' ').map(k=>{
+          const room=rooms[k.replace('!','')]
+          const action=k.endsWith('!')?'Зачисти':k==='r0'||k==='r3'?'Останови колокол':
+            ({note:'Прочти дневник',key:'Забери ключ',free:'Освободи пленника',lever:'Потяни рычаг',p213:'Спусти воду',p312:'Реши головоломку'})[room.prop]||'Осмотри'
+          return save.flags[k]?'✓ '+Array.from(room.name).join('\u0336')+'\u0336':action+' · '+room.name
+        })
+        say(tasks.join('  /  '),1.6);continue
+      }
       if(!clear(R.id)&&!save.seen[d.to]&&d.to!=='out'){say('Сначала одолей стражу',.85);continue}
       const shared=!d.stairs&&d.to!=='out'
       if(shared&&forward<.681)continue // door marker lies 0.68 m inside its wall

@@ -34,7 +34,6 @@
 @media(max-width:530px){.locker{grid-template-columns:1fr}.locker .doll{display:grid;grid-template-columns:1fr 1fr;gap:3px}.doll .turntable{grid-row:1/4;align-self:center}.doll .stats{grid-row:4;grid-column:1/-1}#folio .doll button{margin:0}}
 #southBeachHud #shieldCount:not([hidden]){display:grid;place-items:center;min-width:24px;height:26px;padding-bottom:3px;background:#86ead8;color:#18233b;font:17px Tiny;clip-path:polygon(0 10%,50% 0,100% 10%,100% 65%,50% 100%,0 65%)}
 #southBeachHud #toss{position:relative}
-#folio .locker .tiles button:focus-visible,#folio .locker button:hover{outline:2px solid #ffdc72}
 #folio .locker .tiles button:active{transform:translateY(2px)}
 body.winter #portrait{pointer-events:auto;cursor:pointer}
 body.winter #folio{background:#2b1d38;color:#ffedc5;border:3px solid #20152a;outline:2px solid #ffc84e;font:18px Tiny;touch-action:pan-y}

@@ -9,3 +9,10 @@
 #eyrie:has(canvas:not([hidden])) :is(section,button){display:none}
 #eyrie progress{margin-top:4px}
 #eyrie button{z-index:1}
+#flockResult{
+ font:clamp(16px,3.8vmin,26px)/1.4 Tiny,monospace;text-align:center;
+ padding:1.2em 1.8em;background:#191934;color:#fff4ce;border:4px solid #8e739e;box-shadow:0 6px #100e26;max-width:85vw
+}
+#flockResult::backdrop{background:#0b0c23a8}
+#flockResult strong{display:block;color:#ffda73;font-size:1.4em}
+#flockResult button{display:block;margin:1em auto 0;padding:.55em 1em;color:#201832;background:#ffcd55;font:inherit;border:0}

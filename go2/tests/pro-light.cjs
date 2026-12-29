@@ -63,3 +63,13 @@ test('wet surfaces only write reflectivity in the PRO colour pass',()=>{
   assert.equal(shader.uniforms.proSurfaces.value,true)
   assert.match(shader.fragmentShader,/#include <opaque_fragment>\s+if\(proSurfaces\)gl_FragColor.a=1.-clamp\(wet\*ice/)
 })
+test('MEDIUM bounds scene pixels across the former 500px step',()=>{
+ const {medium}=load(true)
+ const cost=(w,h)=>Math.round(w*.9/medium(w,h))*Math.round(h*.9/medium(w,h))
+ assert.equal(cost(844,390),760*351)
+ for(const w of [844,1520,4096])for(let h=499;h<=502;h++){
+   assert.ok(Math.abs(cost(w,h)/cost(w,h-1)-1)<.025)
+   assert.ok(cost(w,h)<840000)
+ }
+ assert.ok(cost(390,844)<=cost(844,390))
+})

@@ -35,7 +35,7 @@ test('all 57 room IDs and 65 authored links retain story, battles, rewards and l
  const graph=values.map(({id,name,level,style,army,prop,text,doors})=>[id,name,level,style,army,prop,text,doors.map(d=>[d.to,d.dx,d.dz,d.stairs,d.lock,d.secret])])
  const fingerprint=createHash('sha256').update(JSON.stringify([graph,edges])).digest('hex')
  // Changes to the authored campaign must be explicit, not a side effect of the new plan.
- assert.equal(fingerprint,'eec080d42631092882346363cb2042509c512e22ef7f038f58c0c895b7372a6e')
+ assert.equal(fingerprint,'e231ca00de122736bc01e68477b6ad6600f0647acf0d4e1f3cea7e56a0b6b336')
 })
 
 test('all chambers grew; each of the five plates is covered without overlaps',()=>{

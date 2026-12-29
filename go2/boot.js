@@ -1,0 +1,75 @@
+
+(()=>{
+ const winter=location.pathname.endsWith("/winter.html")
+ const byId=id=>document.getElementById(id)
+ const panel=byId('goatBoot'),title=byId('goatBootTitle'),hint=byId('goatBootHint'),detail=byId('goatBootDetail'),retry=byId('goatBootReload')
+ let canvas
+ const messages={
+  script:['Не удалось запустить карту','Браузер остановил код до запуска 3D.'],
+  webgl:['Не удалось запустить WebGL 2','Включите аппаратное ускорение и перезапустите браузер. Если не помогло, обновите браузер или драйвер видеокарты.'],
+  scene:['Не удалось подготовить карту','Ошибка возникла после запуска 3D, до первого кадра.'],
+  frame:['Не удалось показать карту','Ошибка возникла при отрисовке первого кадра.'],
+  shader:['Не удалось нарисовать карту','Не удалось собрать графическую программу.'],
+  restore:['Не удалось восстановить 3D','Попробуйте перезагрузить карту.']
+ }
+ const codes={script:'GOAT-BOOT',webgl:'GOAT-WEBGL2',scene:'GOAT-SCENE',frame:'GOAT-FIRST-FRAME',shader:'GOAT-SHADER',restore:'GOAT-RESTORE'}
+ let stage='script',ready=false,failed=false,lost=false,timer=null
+ function show(state,line,help='',reason=''){
+  panel.dataset.state=state;panel.hidden=false
+  title.textContent=line;hint.textContent=help;hint.hidden=!help
+  detail.textContent=reason;detail.hidden=!reason
+  byId('bootExit').hidden=retry.hidden=state==='loading'
+ }
+ const needsFrame=()=>!ready&&!failed&&!lost
+ function cancelWait(){
+  if(timer===null)return
+  clearTimeout(timer);timer=null
+ }
+ function watch(){
+  cancelWait()
+  if((!winter&&KordaTitle.active)||document.hidden||!needsFrame()||panel.dataset.state==='timeout')return
+  timer=setTimeout(()=>{
+   timer=null
+   if(!document.hidden&&needsFrame())show('timeout','Карта пока не нарисовалась','Можно подождать ещё или перезагрузить карту.','GOAT-FIRST-FRAME-TIMEOUT')
+  },15000)
+ }
+ function fail(code,error,afterReady=false){
+  if(!needsFrame()&&!(afterReady&&code==='shader'&&ready&&!failed&&!lost))return
+  const [line,help]=messages[code]||messages.script
+  const short=String(error&&error.message||error||'').trim().split(/\r?\n/,1)[0].slice(0,120)
+  failed=true;cancelWait()
+  show('error',line,help,[codes[code]||codes.script,short].filter(Boolean).join(' · '))
+ }
+ retry.addEventListener('click',()=>window.location.reload())
+ window.addEventListener('unhandledrejection',e=>fail(stage,e.reason))
+ window.addEventListener('error',e=>{if(e.message)fail(stage,e.error||e.message)})
+ function onLost(e){
+  e.preventDefault();lost=true;ready=false;cancelWait()
+  show('lost','3D временно недоступна','Графический контекст потерян. Карта попробует восстановиться.','GOAT-CONTEXT-LOST')
+ }
+ function onRestored(){
+  stage='restore';lost=false;failed=false;ready=false
+  show('loading','Восстанавливаем карту Корды…');watch()
+ }
+ function watchCanvas(next){
+  if(next===canvas)return
+  canvas?.removeEventListener('webglcontextlost',onLost)
+  canvas?.removeEventListener('webglcontextrestored',onRestored)
+  canvas=next
+  canvas?.addEventListener('webglcontextlost',onLost)
+  canvas?.addEventListener('webglcontextrestored',onRestored)
+ }
+ // Bind only after renderer construction: rejected canvases cannot change status.
+ document.addEventListener('visibilitychange',watch)
+ window.goatBoot={
+  watch,stage:code=>{if(stage!=='restore')stage=code},fail,watchCanvas,
+  failAfterFrame:error=>fail('shader',error,true),
+  get needsFrame(){return needsFrame()},
+  get contextLost(){return lost||failed},
+  frame(calls,contextLost){
+   if(!needsFrame()||!(calls>0)||contextLost)return
+   ready=true;cancelWait();panel.dataset.state='ready';panel.hidden=true;if(!winter){KordaTitle.ready();Campaign.ready()}
+  }
+ }
+ watch()
+})()

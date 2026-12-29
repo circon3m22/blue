@@ -2,6 +2,7 @@
 (async ()=>{
  const {keep:k,C}=qa
  const assert=(test,s)=>{if(!test)throw new Error(k.roomId+' '+s+' '+citadel.innerText)}
+ assert(k.roomId==='out'&&!k.data.end&&document.getElementById('goatBoot').dataset.state==='ready','expected playable castle gate')
  const move=(x,z)=>{const a=k.origin;C.p.set(x+a.x,a.y,z+a.z);k.collide(C.p);C.p.y=k.floor(C.p.x,C.p.z)??a.y}
  const run=(n=1)=>{for(let i=0;i<n;i++)k.tick(C.p,.06,true)}
  const click=()=>{run();assert(!keepAct.hidden,'no action');keepAct.click();run(7)}

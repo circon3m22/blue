@@ -5,6 +5,9 @@ const TreeSurface=(()=>{
   const painted=new WeakSet()
   function atlas(T){
     if(texture)return texture
+    const n=512
+    const pixels=globalThis.SurfaceCache?.take('trees')||paint()
+    function paint(){
     const n=512,canvas=document.createElement('canvas')
     canvas.width=canvas.height=n
     const ctx=canvas.getContext('2d')
@@ -32,6 +35,8 @@ const TreeSurface=(()=>{
       const k=4*(y*n+x),u=x*2*Math.PI/n,v=y*2*Math.PI/n
       const grain=u+.024*Math.sin(3*v+u*5)+.013*Math.sin(7*v-4*u)
       pixels[k+1]=Math.round(125+24*Math.sin(grain*17)+25*Math.sin(grain*47+Math.sin(v*4))+32*Math.sin(grain*76)+rand()*28)
+    }
+    return pixels
     }
     texture=new T.DataTexture(new Uint8Array(pixels.buffer),n,n)
     texture.wrapS=texture.wrapT=T.RepeatWrapping

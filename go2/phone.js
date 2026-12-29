@@ -1,9 +1,10 @@
 // The shell waits for the real landscape viewport before loading either world.
 ;(()=>{
   const shell=location.pathname.endsWith('/landscape.html')
-  const vertical=()=>innerWidth<innerHeight
-  if(window===top&&!shell&&(vertical()||matchMedia('(pointer:coarse)').matches||
-      navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<900)){
+  const mobile=matchMedia('(pointer:coarse)').matches||
+      navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<900&&!matchMedia('(pointer:fine)').matches
+  const vertical=()=>mobile&&innerWidth<innerHeight
+  if(window===top&&!shell&&mobile){
     const url=new URL('./landscape.html',location.href)
     url.searchParams.set('page',location.pathname.endsWith('/winter.html')?'winter':'island')
     url.searchParams.set('query',location.search)

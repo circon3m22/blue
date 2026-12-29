@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     page.route('**/keep.js*', lambda r: r.fulfill(content_type='application/javascript', body=keep))
     if '--fast' in sys.argv:
         page.add_init_script("for(let n of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])WebGL2RenderingContext.prototype[n]=()=>{}")
-    page.goto(url + '#castle', wait_until='domcontentloaded')
+    page.goto(url + '?chapterStart=select#castle', wait_until='domcontentloaded')
     page.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden')
     result = page.evaluate((root / 'tests' / 'route.js').read_text())
     print(result, flush=True)
@@ -43,6 +43,7 @@ with sync_playwright() as pw:
     page.locator('#southPause').click()
     page.locator('#saveSlot').click()
     assert page.locator('#saveSlot').inner_text()=='Игра сохранена'
+    page.evaluate("localStorage.setItem('go2.ident.seen','1')")
     page.goto(url, wait_until='domcontentloaded')
     page.locator('#titleLoad').click()
     page.locator('#manual').click()

@@ -35,6 +35,29 @@ const Campaign=(()=>{
     }catch{return false}
   }
   const winterPoint=id=>winterStages.find(([key])=>key===id)
+  const stamp='go2.winter.date'
+  function markWinter(stage){
+    localStorage.setItem(checkpoint,stage)
+    localStorage.setItem(stamp,String(Date.now()))
+  }
+  function winterAuto(){
+    const point=winterPoint(get(checkpoint))
+    if(point&&get(version)==='winter')return {winter:point[0],place:'Пролог · '+point[1],date:Number(get(stamp))}
+  }
+  function restoreWinter(data){
+    // Winter precedes the island. Even legacy slots must start with a clean coast.
+    const keys=[...progress,checkpoint,version,stamp],before=keys.map(get)
+    try{
+      progress.forEach(k=>localStorage.removeItem(k))
+      if(data.arsenal)localStorage.setItem('go2.armory.1',JSON.stringify(data.arsenal))
+      markWinter(data.winter)
+      localStorage.setItem(version,'winter')
+    }catch(error){
+      keys.forEach(k=>localStorage.removeItem(k))
+      before.forEach((v,i)=>{if(v!==null)localStorage.setItem(keys[i],v)})
+      throw error
+    }
+  }
   function saveWinter(){
     const [stage,name]=winterPoint(get(checkpoint))||winterPoint(location.hash.slice(1))||winterStages[0]
     try{
@@ -46,9 +69,7 @@ const Campaign=(()=>{
     try{
       const data=JSON.parse(get('go2.save.manual'))
       if(winterPoint(data?.winter)&&String(data.date)===new URLSearchParams(location.search).get('manual')){
-        localStorage.setItem(checkpoint,data.winter)
-        localStorage.setItem(version,'winter')
-        if(data.arsenal)localStorage.setItem('go2.armory.1',JSON.stringify(data.arsenal))
+        restoreWinter(data)
         history.replaceState(null,'',location.pathname+'#'+data.winter)
       }
     }catch{}
@@ -68,7 +89,8 @@ const Campaign=(()=>{
     if(!winter&&hash!=='arrival'&&hash!=='beach'){
       const next=Number(hash.slice(7))||7
       try{
-        if(next===7&&keep&&!stageSelection)localStorage.setItem('go2.keep.1',keep)
+        if(hash==='nests'&&stageSelection)localStorage.setItem('go2.keep.1',JSON.stringify({end:true,started:true,bossHP:0,flags:{'r5!':true}}))
+        else if(next===7&&keep&&!stageSelection)localStorage.setItem('go2.keep.1',keep)
         localStorage.setItem('go2.rescue.1','15')
         localStorage.setItem('go2.delivery.2',JSON.stringify({done:true,club:true,dead:31,next,stage:-1}))
       }catch{}
@@ -322,7 +344,7 @@ const Campaign=(()=>{
       buttons[(buttons.indexOf(nav)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
     }
   },true)
-  return {get resolution(){return values.resolution/100},winterPoint,saveWinter,settings,ready,destination,brand,master,
+  return {get resolution(){return values.resolution/100},winterPoint,saveWinter,markWinter,winterAuto,settings,ready,destination,brand,master,
     get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
     get introLevel(){return values.intro/100},get motion(){return !!values.motion},
     get swipe(){return values.swipe/100},

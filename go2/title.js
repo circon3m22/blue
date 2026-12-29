@@ -182,6 +182,7 @@ const KordaTitle=(()=>{
   }
   function finish(){
     if(!film)return
+    try{localStorage.setItem('go2.ident.seen','1')}catch{}
     revision++;film=false;hold=false
     clearTimeout(timeout)
     if(drawScene)scene.contentWindow.release()
@@ -218,6 +219,7 @@ const KordaTitle=(()=>{
   }
   function read(slot){
     try{
+      if(slot==='auto'&&Campaign.winterAuto())return Campaign.winterAuto()
       const data=JSON.parse(get('go2.save.'+slot))
       if(data?.winter&&Campaign.winterPoint(data.winter))return data
       if(data?.p?.length===3&&data.p.every(Number.isFinite)&&data.state?.length===keys.length)return data
@@ -247,10 +249,10 @@ const KordaTitle=(()=>{
       button.disabled=!data
       button.textContent=slot==='auto'?'Автосохранение':'Ручное сохранение'
       const note=document.createElement('small')
-      note.textContent=data?data.place+' · '+new Date(data.date).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Пусто'
+      note.textContent=data&&!data.date?data.place:data?data.place+' · '+new Date(data.date).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Пусто'
       button.append(note)
       button.onclick=()=>{
-        if(data.winter){location.assign('./winter.html?manual='+data.date+'#'+data.winter);return}
+        if(data.winter){location.assign('./winter.html'+(slot==='manual'?'?manual='+data.date:'')+'#'+data.winter);return}
         if(winter){location.assign('./#load-'+slot);return}
         if(returnToGame){history.replaceState(null,'','./#load-'+slot);location.reload();return}
         enter(data)
@@ -268,7 +270,8 @@ const KordaTitle=(()=>{
     by('launching').hidden=true
     document.body.classList.add('at-title')
     if(!winter)by('southBeachHud').inert=true
-    if(!resume){intro();return}
+    if(!resume&&!get('go2.ident.seen')){intro();return}
+    if(!resume){options();theme.src=menuTrack;theme.loop=true;setVolume();animate();play();return}
     game.lastChild.textContent='ПРОДОЛЖИТЬ'
     options()
     theme.src=menuTrack;theme.loop=true;setVolume()

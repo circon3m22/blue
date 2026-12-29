@@ -98,10 +98,17 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
  assert.equal(m.r.chapter,6)
  m.visit('north');m.act()
  m.visit('middle');m.act();assert(!m.r.finale)
- for(const site of ['low','high','middle','high']){
+ for(const [site,next] of [['low','high'],['high','middle'],['middle','high'],['high',null]]){
    m=boot(saved);m.visit(site);m.act()
+   if(next){
+     const goal=m.r.signal(m.hero).target
+     assert.deepEqual([goal.x,goal.z],m.world.sites[next].slice(0,2))
+   }
  }
  assert(m.r.finale)
+ m.world.barbacan=()=>new T.Vector3(1200,0,1800);m.tick()
+ assert.match(m.r.objectiveText(),/барбакана/)
+ assert.equal(m.r.signal(m.hero).target.z,1800)
 })
 test('returning the medicine on the pier starts the forest mission without a second prompt',()=>{
  const saved={'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:false,club:true,stage:0})}

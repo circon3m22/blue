@@ -133,3 +133,17 @@ test('tea is stored, persists across reloads and extends an active boost only on
  assert.equal(boot(data).qty('tea'),0)
  assert.equal(boot(data).state.teaUntil,end+180000)
 })
+test('coastal and inland land speed bonuses expire and ignore brush with a coat',()=>{
+ const a=boot()
+ const speed=()=>Number((8.8*a.landSpeed(true,0)).toFixed(4))
+ assert.equal(speed(),8.8)
+ a.outfit.feet='boots'
+ assert.equal(speed(),9.68)
+ a.state.teaUntil=Date.now()+10000
+ assert.equal(speed(),11.4224)
+ a.state.teaUntil=0
+ assert.equal(speed(),9.68)
+ assert.equal(a.landSpeed(false,.24),.76)
+ a.outfit.body='coat'
+ assert.equal(a.landSpeed(false,.24),1)
+})
