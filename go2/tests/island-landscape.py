@@ -2,7 +2,7 @@
 CHROME=/path/to/chrome python go2/tests/island-landscape.py
 Optional GO2_ROOT, GO2_QA_OUTPUT (screenshots and measured counts), GO2_QA_SCENES.
 GO2_COUNT_ONLY=1 profiles submissions with suppressed rasterization (not a visual test).
-GO2_QA_TITLE_START=1 taps through the actual splash and Play, as a new mobile player.
+GO2_QA_TITLE_START=1 taps through the actual splash and Play, as a mobile player returning to the island.
 Scenes are staged using the game's own authored checkpoint/region handlers; boot,
 input, visibility, game logic, artefacts and shaders remain the real game.
 """
@@ -89,10 +89,23 @@ def main():
         page.on('console',lambda m: errors.append(m.text[:600]) if m.type=='error' and ('Shader' in m.text or 'WebGL' in m.text) else None)
         page.route('**/index.html*',lambda route:route.fulfill(content_type='text/html',body=html))
         page.set_default_timeout(100000)
-        page.goto(('http://127.0.0.1:%s/index.html'%server.server_port)+('' if TITLE_START else '#mangroves'),wait_until='domcontentloaded')
+        tab=page
+        base='http://127.0.0.1:%s/'%server.server_port
         if TITLE_START:
-            if page.locator('#skipReel').is_visible():page.locator('#skipReel').tap()
+            tab.route(base,lambda route:route.fulfill(content_type='text/html',body=html))
+            tab.add_init_script("localStorage.setItem('go2.campaign.1','island')")
+            tab.set_viewport_size({'width':360,'height':640})
+            tab.goto(base+'landscape.html?page=island')
+            tab.wait_for_selector('#turnDevice[open]')
+            assert tab.locator('iframe').get_attribute('src') is None
+            tab.set_viewport_size({'width':640,'height':360})
+            page=tab.wait_for_selector('iframe').content_frame()
+            page.locator('#unlockReel').tap()
+            page.wait_for_selector('#introScene')
+            assert page.locator('#skipReel').count()==0
             page.locator('#gameStart').tap()
+        else:
+            page.goto(base+'index.html#mangroves',wait_until='domcontentloaded')
 
         page.wait_for_function("['ready','error','lost'].includes(document.querySelector('#goatBoot')?.dataset.state)")
         assert page.locator('#goatBoot').get_attribute('data-state')=='ready', (page.locator('#goatBootDetail').inner_text(),errors)
@@ -122,7 +135,7 @@ def main():
             s=page.evaluate('landQA.state()')
             assert s['webgl2'] and len(s['p'])==3 and all(isinstance(v,(int,float)) for v in s['p']+s['camera']),s
             assert s['frame']>0 and s['programs']>2,s
-            if OUT and not COUNT_ONLY: page.screenshot(path=str(OUT/(name+'.png')),timeout=100000)
+            if OUT and not COUNT_ONLY: tab.screenshot(path=str(OUT/(name+'.png')),timeout=100000)
             report[name]=s
             print(name,json.dumps(s,ensure_ascii=False),flush=True)
         # Send actual native key input and ensure the active character can move.
@@ -131,7 +144,7 @@ def main():
             # Evidence capture hides the HUD with CSS; restore it for a real tap.
             page.add_style_tag(content='#southBeachHud{visibility:visible!important}')
             stick=page.locator('#southPad').bounding_box();assert stick, 'mobile joystick missing'
-            cdp=page.context.new_cdp_session(page)
+            cdp=tab.context.new_cdp_session(tab)
             tx=stick['x']+stick['width']/2;ty=stick['y']+stick['height']/2
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'id':1,'x':tx,'y':ty}]})
             cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'id':1,'x':tx-stick['width']*.28,'y':ty-stick['height']*.26}]})

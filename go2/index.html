@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js?v=turn1"></script><link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=present1"></script><script src="./arsenal.js?v=sidearms5"></script>
+<script src="./phone.js?v=turn2"></script><link rel="stylesheet" href="./campaign.css?v=pack1"><script src="./campaign.js?v=present1"></script><script src="./arsenal.js?v=sidearms5"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -436,7 +436,7 @@ body.landing #southBeachHud{visibility:hidden}
 #folio.atlas #mapTip{color:#193953;background:#f1faffde;bottom:10px;left:12px;transform:none;text-shadow:1px 1px white}
 #folio.atlas button:disabled{opacity:.55}
 @media(max-height:500px){#folio.atlas .controls{bottom:12px}#folio.atlas #mapTip{font-size:12px}}
-</style><link rel="stylesheet" href="./interface.css?v=present1"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
+</style><link rel="stylesheet" href="./interface.css?v=tap2"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
 <header><button id="home">Корда</button><select aria-label="Перелёт"><option>Перелететь…</option></select><button id="names">Метки</button><button id="low">К земле</button></header>
 <div id="hud" class="panel"></div>
 <div id="flightPrint" role="group" aria-label="Графика полёта (P)">
@@ -521,7 +521,7 @@ body.landing #southBeachHud{visibility:hidden}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=4"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=3"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys5"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys6"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=5"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=2"></script><script src="./pro-light.js?v=3"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=keys5"></script><link rel="stylesheet" href="./touch-play.css?v=fieldRow2"><script src="./touch-play.js?v=keys6"></script>
 <script src="./timber.js"></script>
 <script src="./cheremsha.js"></script>
 <script src="./inland-ecology.js?v=glades1"></script>
@@ -559,8 +559,7 @@ body.landing #southBeachHud{visibility:hidden}
 <main id="titleScene" aria-label="Главное меню" hidden>
  <canvas id="reel" aria-hidden="true"></canvas>
  <div id="opening" hidden aria-label="BLUE PRESENTS · вступительный ролик">
-  <button id="unlockReel" hidden>▶  Начать со звуком</button>
-  <button id="skipReel">Пропустить <span>▸▸</span></button>
+  <button id="unlockReel" hidden>Нажмите, чтобы продолжить</button>
  </div>
  <button id="replay" aria-label="Повторить заставку" title="Повторить заставку"><svg viewBox="0 0 16 16"><path d="M5 1h7v1h2v2h1v2h1v5h-1v2h-2v1h-2v1H6v-1H4v-2H3v-2h2v1h1v1h2v1h3v-1h1v-1h1V9h1V6h-1V5h-1V4h-1V3H6v1H5v1h3v2H1V1h2v2h1V2h1Z"/></svg></button>
  <button id="menuSound" aria-label="Музыка"><svg viewBox="0 0 16 16"><path d="M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1Z"/><path class="loud" d="M10 5h1v1h1v4h-1v1h-1V9h1V7h-1zM12 3h1v1h1v2h1v4h-1v2h-1v1h-1v-2h1V5h-1z"/><path class="quiet" d="M10 6h1v1h2V6h1v2h-1v1h1v2h-1v-1h-2v1h-1V9h1V8h-1z"/></svg></button>
@@ -580,7 +579,7 @@ body.landing #southBeachHud{visibility:hidden}
   <div id="launching" role="status" hidden>Загружаем остров<span>…</span></div>
  </div>
 </main>
-<script src="./shore.js?v=menu3"></script><script src="./title.js?v=present1"></script>
+<script src="./shore.js?v=tap2"></script><script src="./title.js?v=tap2"></script>
 <script id="goatBootMonitor">
 (()=>{
  const byId=id=>document.getElementById(id)

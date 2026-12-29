@@ -7,7 +7,7 @@ const KordaTitle=(()=>{
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   let film=false,view,frame=0,last=0,stalled=0,clock=0,silent=false,revision=0
   const identTime=3,filmTime=identTime+12
-  let scene,drawScene,hold=false,timeout
+  let scene,drawScene,hold=false,failed=false,timeout
   let page='titleActions',selected=game
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
@@ -49,7 +49,7 @@ const KordaTitle=(()=>{
     write('go2-south-graphics',mode);sync()
   }
   // The media clock is authoritative. If the file cannot be decoded,
-  // keep the film skippable and use the visual clock alone.
+  // continue with the visual clock alone.
   function playFilm(){
     const id=++revision
     stalled=0
@@ -67,7 +67,6 @@ const KordaTitle=(()=>{
     element.setAttribute('aria-hidden','true')
     element.hidden=true
     scene=element
-    timeout=setTimeout(()=>{if(scene===element&&!drawScene)finish()},30000)
     element.onload=async()=>{
       try{
         const draw=await element.contentWindow.prepare()
@@ -81,7 +80,8 @@ const KordaTitle=(()=>{
       }catch(error){
         if(scene!==element)return
         console.warn('GO 2 intro',error)
-        finish()
+        failed=true
+        if(hold)finish()
       }
     }
     element.src='./intro/index.html'
@@ -90,11 +90,12 @@ const KordaTitle=(()=>{
   function tick(now){
     if(!active||hidden())return
     const dt=last?Math.max(0,now-last):0
-    if(dt>=(film?15:32)||!last){
+    if(dt>=(film&&unlock.hidden?15:32)||!last){
       last=now
       if(film){
-        if(!unlock.hidden)view.opening(0,true)
-        else if(!hold){
+        if(!unlock.hidden)view.horizon(now/1000)
+        else if(hold)view.opening(2.65)
+        else{
           if(!silent){
             const time=theme.currentTime
             stalled=time>clock?0:stalled+dt
@@ -103,6 +104,7 @@ const KordaTitle=(()=>{
           }else clock+=dt/1000
           if(clock>=filmTime){finish();return}
           if(clock<identTime)view.opening(Math.min(clock,2.65))
+          else if(failed){finish();return}
           else if(drawScene){
             scene.hidden=false
             drawScene(clock-identTime)
@@ -110,6 +112,7 @@ const KordaTitle=(()=>{
             // On slow connections keep the last BLUE frame and the musical
             // cut together until the first frame has actually been rendered.
             hold=true;clock=identTime
+            timeout=setTimeout(finish,30000)
             if(!silent){
               theme.pause()
               if(theme.seekable.length&&theme.seekable.end(0)>=identTime)theme.currentTime=identTime
@@ -128,15 +131,15 @@ const KordaTitle=(()=>{
     view.resize(film)
     tick(performance.now())
   }
-  function intro(){
-    film=true;silent=!enabled();clock=stalled=0
+  function intro(replay=false){
+    film=true;silent=failed=false;clock=stalled=0
     title.classList.add('showReel')
-    unlock.hidden=true;opening.hidden=false
+    unlock.hidden=replay;opening.hidden=false
     theme.pause();theme.loop=false;theme.volume=.79
     prepareScene()
     theme.src='./audio/blue-intro.mp3'
     theme.onended=()=>{if(film)finish()}
-    if(!silent&&!hidden())playFilm()
+    if(replay&&!hidden())playFilm()
     animate()
   }
   function finish(){
@@ -152,11 +155,8 @@ const KordaTitle=(()=>{
     options('titleActions',false)
     animate();play()
   }
-  opening.onclick=e=>{
-    if(e.target.closest('#skipReel'))finish()
-    else if(!unlock.hidden)playFilm()
-  }
-  by('replay').onclick=intro
+  opening.onclick=()=>{if(!unlock.hidden&&!hidden())playFilm()}
+  by('replay').onclick=()=>intro(true)
   addEventListener('resize',()=>{if(active&&view)animate()})
   title.addEventListener('pointermove',e=>{
     if(!film&&!reduce.matches)view?.pointer(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1)
@@ -270,13 +270,8 @@ const KordaTitle=(()=>{
     e.stopImmediatePropagation()
     const activate=e.code==='Space'||e.code==='Enter'
     if(film){
-      if(activate||e.code==='Escape'){
-        e.preventDefault()
-        if(!e.repeat){
-          if(!unlock.hidden&&activate&&e.target!==by('skipReel'))playFilm()
-          else finish()
-        }
-      }
+      if(activate||e.code==='Escape')e.preventDefault()
+      if(activate&&!e.repeat&&!unlock.hidden)playFilm()
       return
     }
     if(e.code==='Escape'){e.preventDefault();options();return}

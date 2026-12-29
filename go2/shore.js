@@ -581,6 +581,23 @@ function blueReel(canvas){
     }
     ctx.restore()
   }
+  // A single illustrated shoreline for the touch prompt and rotate screen.
+  // Only the middle 224 pixels are visible on the narrow screen.
+  function horizon(time,narrow=false){
+    const t=reduce.matches?0:time
+    ctx.save()
+    if(narrow)ctx.translate(-112,0)
+    sea(0,t)
+    const x=narrow?112:0
+    draw(edge,x,32)
+    box('#211433',x,251,165,1)
+    draw(back,x+51,143+sin(t*2.7)*.8,47,56)
+    for(let i=0;i<18;i++){
+      const a=x+rand(i+65)*108,b=162+rand(i)*42+sin(t+i)*6
+      box(i%2?gold:cream,a,b,1,1+sin(i+2*t))
+    }
+    ctx.restore()
+  }
   // The lens closes on the horizon, then pulls back into the cut-out 2.
   function opening(t,waiting=false){
     ctx.save()
@@ -654,5 +671,5 @@ function blueReel(canvas){
     screen.imageSmoothingEnabled=false
     atlas=null
   }
-  return {resize,opening,menu,select,pointer}
+  return {resize,opening,menu,select,pointer,horizon}
 }

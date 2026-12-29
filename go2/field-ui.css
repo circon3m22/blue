@@ -109,7 +109,7 @@ body.winter #menu section,body #folio[open]:not(.atlas),body #citadel section,bo
 body #goSettings .sheet :is(section,form,details):focus-within{border-left-color:var(--ui-aqua)}
 body #folio[open] .tiles i,body #wheel .hub{background:#132037ed;box-shadow:var(--ui-edge);color:var(--ui-text)}
 body #folio[open] .tiles i:focus-within{box-shadow:inset 0 0 0 2px var(--ui-key)}
-body #landfall button,body #streetMarket .leave,body #skipReel,body #flightPrint button,body.sailing #skip{
+body #landfall button,body #streetMarket .leave,body #flightPrint button,body.sailing #skip{
  clip-path:var(--ui-cut);border:0;border-radius:0;color:var(--ui-text);background:var(--ui-card);box-shadow:var(--ui-edge)
 }
 body.winter #speech,body #landfall p,body .crossingCaption{color:var(--ui-text);text-shadow:1px 2px #0a1125;background-color:#0e1426e6;clip-path:var(--ui-cut)}

@@ -12,41 +12,57 @@
     location.replace(url)
     return
   }
-  let notice
+  let notice,art,frame,previous=0
+  function paint(now){
+    if(!notice.open)return
+    if(!art&&typeof blueReel==='function')art=blueReel(notice.querySelector('canvas'))
+    if(art&&(!previous||now-previous>=50)){
+      art.horizon(now/1000,true)
+      previous=now
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    }
+    frame=requestAnimationFrame(paint)
+  }
   function rotate(){
     if(!notice){
+      const style=document.createElement('link')
+      style.rel='stylesheet'
+      style.href='./turn.css?v=2'
+      document.head.append(style)
       notice=document.createElement('dialog')
       notice.id='turnDevice'
       notice.setAttribute('aria-labelledby','turnPrompt')
       notice.oncancel=e=>e.preventDefault()
-      notice.innerHTML=`<style>
-        @font-face{font-family:Turn;src:url(./turn.woff2)}
-        #turnDevice{margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;
-          background:radial-gradient(ellipse at center,#402956,#211731 74%);color:#fff1ca;text-align:center;
-          font:clamp(25px,8vw,48px)/1 Turn,monospace;text-shadow:0 4px #171126;outline:0}
-        #turnDevice[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em}
-        #turnDevice::backdrop{background:#211731}
-        #turnDevice svg{width:4.5em;fill:#ffd137;filter:drop-shadow(0 5px #171126)}
-        #turnDevice g{transform-origin:32px 32px;transform:rotate(-90deg)}
-        @media(prefers-reduced-motion:no-preference){
-          #turnDevice g{animation:turnPhone 2.8s ease-in-out infinite}
-          @keyframes turnPhone{0%,15%{transform:none}55%,88%{transform:rotate(-90deg)}88%{opacity:1}95%{opacity:0}100%{opacity:0;transform:none}}
-        }
-      </style>
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <path d="M56 22h-4v-6h-4v-4h-6V8h-4l6-6h-6l-9 8 9 8h6l-6-6h3v4h5v4h3v5h7Z"/>
-        <g><path fill="#fff1ca" fill-rule="evenodd" d="M22 14h20v2h2v32h-2v2H22v-2h-2V16h2Zm2 4v24h16V18Z"/>
-        <path fill="#402956" d="M30 44h4v3h-4Z"/><path d="M26 38v-4h4v-4h4v3h4v5Z"/></g>
-      </svg><div id="turnPrompt">Поверните устройство</div>`
+      notice.innerHTML=`<canvas width="224" height="252" aria-hidden="true"></canvas>
+        <div class="turnCopy">
+          <svg viewBox="0 0 96 80" aria-hidden="true">
+            <path d="M37 9h6V6h19v3h8v4h6v5h5v7h4v11h-5V26h-4v-6h-5v-4h-5v-3H43v3h-6v4L26 12 37 4Z"/>
+            <path d="M10 15h2v4h4v2h-4v4h-2v-4H6v-2h4ZM76 60h3v5h5v3h-5v5h-3v-5h-5v-3h5Z"/>
+            <g>
+              <path fill="#fff3cf" d="M36 17h24v2h3v42h-3v2H36v-2h-3V19h3Z"/>
+              <path fill="#302251" d="M37 21h22v34H37ZM45 57h6v3h-6Z"/>
+              <path fill="#9455b4" d="M39 23h18v30H39Z"/>
+              <path fill="#f27187" d="M39 36h18v17H39Z"/>
+              <path d="M44 38h2v-2h5v2h2v7h-9Z"/>
+              <path fill="#48235f" d="M39 42h3v3h7v-2h4v-3h4v13H39Z"/>
+              <path fill="#ffb772" d="M44 46h7v1h-7ZM46 49h4v1h-4Z"/>
+            </g>
+          </svg>
+          <div id="turnPrompt">Поверните <span>устройство</span></div>
+        </div>`
       document.body.append(notice)
     }
-    if(!notice.open)notice.showModal()
+    if(!notice.open){
+      notice.showModal()
+      previous=0
+      frame=requestAnimationFrame(paint)
+    }
   }
   function update(){
     const blocked=vertical()
     if(window===top&&document.body){
       if(blocked)rotate()
-      else notice?.close()
+      else if(notice?.open){cancelAnimationFrame(frame);notice.close()}
     }
     if(window.go2Portrait===blocked)return
     window.go2Portrait=blocked

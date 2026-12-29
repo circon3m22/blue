@@ -1,0 +1,33 @@
+@font-face{font-family:Turn;src:url(./turn.woff2)}
+#turnDevice{
+ margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;
+ background:radial-gradient(ellipse at 50% 43%,#4a2965,transparent 58%),linear-gradient(#120e2c,#271749 48%,#47237c);
+ color:#fff1ca;text-align:center;outline:0;overflow:hidden;
+ font:clamp(20px,min(9.3vw,6.8dvh),62px)/1 Turn,monospace;text-shadow:0 .09em #231636;
+}
+#turnDevice::backdrop{background:#120e2c}
+#turnDevice canvas{
+ position:absolute;bottom:0;left:0;width:100%;height:min(112.5vw,55dvh);
+ object-fit:cover;object-position:50% 60%;image-rendering:pixelated;
+ mask-image:linear-gradient(transparent,#000 22%);-webkit-mask-image:linear-gradient(transparent,#000 22%)
+}
+#turnDevice::before{
+ content:"";position:absolute;inset:0 0 42%;opacity:.6;
+ background:radial-gradient(circle,#fffbd4 1px,transparent 1.4px) 2px 6px/81px 119px,
+ radial-gradient(circle,#b9a2ff 1px,transparent 1.5px) 8px 21px/131px 97px
+}
+#turnDevice .turnCopy{
+ position:absolute;inset:max(env(safe-area-inset-top),1dvh) 0 auto;height:49%;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.6dvh
+}
+#turnDevice svg{width:min(52vw,28dvh);fill:#ffd143;filter:drop-shadow(0 5px #1c1436)}
+#turnDevice g{transform-origin:48px 40px;transform:rotate(-90deg)}
+#turnPrompt{margin:0;color:#fff4d5;font:inherit}
+#turnPrompt span{display:block;color:#ffda56}
+@media(prefers-reduced-motion:no-preference){
+ #turnDevice g{animation:turnPhone 3.4s ease-in-out infinite}
+ @keyframes turnPhone{
+  0%,15%{transform:none;opacity:1}50%,85%{transform:rotate(-90deg);opacity:1}
+  94%{transform:rotate(-90deg);opacity:0}95%,100%{transform:none;opacity:0}
+ }
+}

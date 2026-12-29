@@ -79,25 +79,27 @@ body:not([data-beach-graphics="3"]) #filmHelp{display:none}
 #introScene{position:absolute;inset:0;pointer-events:none;border:0}
 #titleScene.showReel :is(#reel,#introScene){width:min(100vw,177.778dvh);height:min(56.25vw,100dvh);margin:auto}
 #titleScene.showReel :is(.titleLockup,#menuSound,#replay){display:none}
-#titleScene #opening{position:absolute;inset:0;cursor:pointer}
+#titleScene.showReel:has(#unlockReel:not([hidden])) #reel{
+ width:100%;height:100%;object-fit:cover;object-position:24% 54%
+}
+#titleScene #opening{position:absolute;inset:0}
+#titleScene #opening:has(#unlockReel:not([hidden])){cursor:pointer;background:linear-gradient(transparent 62%,#100e26c4)}
 #titleScene #unlockReel{
- position:absolute;white-space:nowrap;top:69%;left:50%;transform:translateX(-50%);
- padding:.54em .92em .6em;background:var(--key);color:#171129;
- font-size:clamp(16px,min(4.6dvh,3.8vw),32px);clip-path:var(--cutout)
+ position:absolute;white-space:nowrap;bottom:10%;left:50%;transform:translateX(-50%);
+ padding:.54em .94em .65em;gap:.56em;color:#251834;background:#ffd143;
+ font-size:clamp(16px,min(5.1dvh,4.7vw),36px);clip-path:var(--cutout);
+ box-shadow:inset 0 3px #fff3a7,inset 0 -5px #db742e
 }
-#titleScene #skipReel{
- position:absolute;bottom:max(4dvh,env(safe-area-inset-bottom));right:max(4vw,env(safe-area-inset-right));
- padding:.55em .75em;background:#100e2699;gap:.42em;
- font-size:clamp(15px,min(2.65dvh,4.7vw),24px);color:#fff3dd
-}
-#skipReel span{color:var(--key)}
+#unlockReel::before{content:"";width:.55em;height:.75em;background:currentColor;
+ clip-path:polygon(0 0,33% 0,33% 14%,66% 14%,66% 29%,100% 29%,100% 71%,66% 71%,66% 86%,33% 86%,33% 100%,0 100%)}
+#titleScene #unlockReel:active{transform:translate(-50%,3px)}
 #titleScene :is(#replay,#menuSound){
  position:absolute;top:max(5.5dvh,env(safe-area-inset-top));right:max(4.7vw,env(safe-area-inset-right));
  justify-content:center;width:clamp(38px,6dvh,58px);aspect-ratio:1
 }
 #titleScene #replay{margin-right:clamp(42px,7dvh,72px)}
 #titleScene :is(#replay,#menuSound) svg{width:53%}
-#titleScene :is(#replay,#menuSound,#skipReel):hover{color:var(--key)}
+#titleScene :is(#replay,#menuSound):hover{color:var(--key)}
 #menuSound[aria-pressed=true] .quiet,#menuSound[aria-pressed=false] .loud{display:none}
 #titleScene .titleLockup{
  position:absolute;top:52%;left:max(10.2vw,env(safe-area-inset-left));width:min(39.5vw,81dvh);
