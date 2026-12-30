@@ -548,7 +548,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=door2"></script>
-<script src="./waves.js?v=ebb6"></script>
+<script src="./waves.js?v=shoal7"></script>
 <script src="./squall.js?v=rose1"></script><script src="./landing.js?v=qa-1318c456adc9"></script>
 <link rel="stylesheet" href="./keep.css?v=trail11">
 <script src="./keep-plan.js?v=trail11"></script>
@@ -9940,8 +9940,8 @@ landPos=position;coastNormal=normal;`,
         float turn=surfCycle(x,coastClock);
         surfDamp=sandMoisture(x,turn,landPos.y,weather.x);
         // Old wet grains cannot reflect a new crest before it arrives.
-        surfFilm=smoothstep(.86,1.,surfDamp);
-        vec3 saturated=dune*vec3(.51,.46,.41)+vec3(.012,.017,.024);
+        surfFilm=smoothstep(.78,.995,surfDamp)*clamp(.81+.16*stain+.09*fleck,.45,1.);
+        vec3 saturated=dune*vec3(.46,.395,.33)+vec3(.015,.021,.032);
         dune=mix(dune,saturated,surfDamp);
       }
       float ripple=sin(12.*depth+1.9*sin(.85*x)+stain*1.35);
@@ -14216,32 +14216,29 @@ for(let j=iz-90;j<=iz+90;j++){
       float crestFlash=pow(clamp(ripples.b+.29*fine.y,0.,1.),9.)*smoothstep(.18,.78,ripples.a);
       c+=vec3(.34,.61,.79)*crestFlash*nearField*(.16+.84*F);
       c+=vec3(.021,.19,.175)*thickness*(1.-nv)*smoothstep(.2,.82,face);
-      // Carry the foam with the water rather than scrolling a noise map.
-      // Moving the sample point seaward transports the texture up the sand.
+      // Break at the travelling crest. In the shallows transport bubbles
+      // with the advancing and draining sheet, including the turn at high wash.
       float turn=surfCycle(q.x,time);
       float head=swashHead(q.x,turn,weather.x);
-      float uprush=smoothstep(0.,.09,fract(turn))*(1.-smoothstep(.33,.51,fract(turn)));
-      float washZone=1.-smoothstep(.14,.74,-bed);
-      float surge=mix(.73*wave,head*8.6,washZone);
-      vec2 flow=q+seaward*surge+.24*swellN.xz+.115*fine;
-      vec4 foam=texture2D(waterDetail,flow*.156+vec2(.009,.013)*time);
-      vec4 spray=texture2D(waterDetail,flow*.36+vec2(-.014,.021)*time+.048*foam.rg);
-      float lace=(1.-smoothstep(.026,.26,foam.b))*(.44+.56*spray.a);
+      float uprush=smoothstep(.0,.11,fract(turn))*(1.-smoothstep(.31,.53,fract(turn)));
+      float washZone=1.-smoothstep(.18,.63,-bed);
+      float phase=shorePhase(turn,margin);
+      vec2 flow=q+seaward*mix(1.42*wave,head*10.4,washZone)+.16*swellN.xz+.065*fine;
+      vec4 foam=texture2D(waterDetail,flow*.132+vec2(.007,.009)*time);
+      vec4 spray=texture2D(waterDetail,flow*.41+vec2(-.012,.013)*time+.055*foam.rg);
+      float lace=1.-smoothstep(.016,.21,foam.b+.038*fine.x);
       float cells=1.-smoothstep(.014,.15,spray.b);
       float flecks=.38*foam.a+.23*spray.a+.34*lace+.28*cells;
-      // The crest spills where wave height reaches the depth limit.
-      // Leave patches of broken foam on the trailing face and in the wash.
-      float faceSlope=dot(-swellN.xz,seaward);
-      float steepness=(wave-.027)/max(.25,-bed);
-      float spill=smoothstep(.22,.48,steepness+.48*faceSlope+.14*(foam.a-.5));
-      spill*=smoothstep(.18,.52,-bed)*(1.-smoothstep(1.05,2.1,-bed));
-      float trail=smoothstep(.055,.34,steepness-.65*faceSlope)*(1.-smoothstep(.66,1.85,-bed));
-      float edge=depth+.014*(foam.a-.5)+.005*fine.x;
-      float lip=(1.-smoothstep(.004,.033+.028*spray.a,edge))*(.32+.68*uprush);
-      float sheet=(1.-smoothstep(.016,.24,edge))*washZone;
-      float wash=sheet*(.17+.55*uprush+.28*lace);
-      float roll=smoothstep(.08,.38,wave-.25*faceSlope);
-      float froth=churn+wash+.98*spill+.29*trail+squall.y*roll*.59;
+      float age=fract(phase+.19+.079*(foam.a-.5)+.028*fine.y)-.19;
+      float zone=smoothstep(.16,.42,-bed)*(1.-smoothstep(.82,1.87,-bed));
+      float spill=zone*smoothstep(-.126,-.035,age)*(1.-smoothstep(.006,.129,age));
+      float trail=zone*smoothstep(-.04,.074,age)*(1.-smoothstep(.08,.47,age));
+      float edge=depth+.012*(foam.a-.5)+.004*fine.x;
+      float lip=(1.-smoothstep(.003,.018+.022*spray.a,edge))*(.31+.69*uprush);
+      float sheet=(1.-smoothstep(.016,.17,edge))*washZone;
+      float wash=sheet*(.12+.55*uprush+.31*lace);
+      float roll=smoothstep(.12,.39,wave);
+      float froth=churn+wash+spill*(.73+.45*foam.a)+trail*(.15+.46*lace)+squall.y*roll*.42;
       if(hasImpact>.0) for(int i=0;i<4;i++){
         vec4 hit=impacts[i];float age=time-hit.z;
         if(age>=.0&&age<2.8){

@@ -17,10 +17,9 @@ const IslandWaves=(()=>{
   function envelope(u,tide){
     return .82+.135*cos(.39*tide-.071*u)+.105*cos(.57*tide+.058*u);
   }
-  // At the shoreline (s=0, shoal=1), phase pi/2 is the run-up
-  // maximum at 40% of a turn. Low-pass short ripples at the waterline.
+  // Run-up peaks at 40% of a turn. Vary arrival time along the bay.
   function surfCycle(x,t){
-    return .15+(incoming(x-1090.,tideClock(t))+.2465*(sqrt(17.)-2.)+.56)/6.2831853;
+    return .15+(incoming(x-1090.,tideClock(t))+1.08334)/6.2831853;
   }
   function surfHigh(x,turn,wind){
     const u=x-1090.;
@@ -55,38 +54,43 @@ const IslandWaves=(()=>{
     return max(max(sandTrace(x,cycle,bed,wind,0.),sandTrace(x,cycle,bed,wind,1.)),
       max(sandTrace(x,cycle,bed,wind,2.),sandTrace(x,cycle,bed,wind,3.)));
   }
-  function beach(x,s,t,bed,wind){
-    const along=x-1090.;
-    const depth=max(0.,-bed);
-    const cycle=surfCycle(x,t);
-    const head=swashHead(x,cycle,wind);
-    // The thin tongue follows the beach grade. Above its tip the mesh
-    // stays below the terrain, including on steep banks at the river mouth.
-    const film=bed+(head-bed)*(.32+.46*smoothstep(0.,.63,depth));
-    if(depth<=.18)return film;
-    const tide=tideClock(t);
-    const shoal=1.-smoothstep(.15,3.8,depth);
-    const phase=.2465*(s-2.+sqrt((s-2.)*(s-2.)+13.))+incoming(along,tide)+.56*shoal;
-    const group=envelope(along,tide);
-    const front=sin(phase-.28*shoal*cos(phase));
-    const crest=front+(.16+.13*shoal)*(2.*front*front-1.);
-    const crossSea=.113*sin(.235*along+.72*s+2.71*tide)+.046*sin(.81*along+1.23*s+3.72*tide);
-    const deep=group*(.376+.146*shoal)*crest+crossSea*(1.-.49*shoal);
-    const swash=group*(.035+.333*sin(phase+.24*cos(phase)))+.024*cos(.89*along+tide);
-    const swell=(deep+(swash-deep)*smoothstep(-.73,.11,bed))*(1.+.22*wind);
-    // Keep a connected film even in the trough of a breaking wave.
-    const blend=smoothstep(.18,.59,depth);
-    return film+(max(swell,bed+.035)-film)*blend;
+  // Travel time in turns. Integrate inverse shallow-water speed over the
+  // sloping shelf, then approach the deep-water wavelength offshore.
+  function shorePhase(cycle,s){
+    const run=max(0.,s-1.6);
+    return cycle-.4+.244*(sqrt(run+1.5)-sqrt(1.5))+.023*run;
   }
-  // Signed current along the beach normal. A draining sheet can carry a
-  // wading character seaward even while the surface is above mean sea level.
+  function beach(x,s,t,bed,wind){
+    const cycle=surfCycle(x,t);
+    const depth=max(0.,-bed);
+    const crestTime=shorePhase(cycle,s);
+    const head=swashHead(x,cycle+(crestTime+.4-cycle)*smoothstep(.18,.48,depth),wind);
+    // A thinning film on the upslope. The toe stays attached to the bed.
+    const film=bed+(head-bed)*(.27+.51*smoothstep(0.,.54,depth));
+    if(depth<=.18)return film;
+    const phase=6.2831853*crestTime;
+    const shoal=1.-smoothstep(.48,2.4,depth);
+    const u=x-1090.;
+    const group=envelope(u,tideClock(t));
+    // Steep leading face, rounded spilling crest and a long trailing trough.
+    const skew=phase+.32*shoal*(cos(phase)-1.);
+    const ridge=cos(skew);
+    const shape=ridge+(.12+.1*shoal)*(2.*ridge*ridge-1.);
+    const height=group*(.29+.082*wind)*(.95+.22*shoal);
+    const limit=.48*depth;
+    const amplitude=height*limit/sqrt(height*height+limit*limit);
+    const chop=.052*sin(.47*u+.92*s+2.35*t)+.028*cos(.72*u-.53*s-1.67*t);
+    const swell=amplitude*shape+chop*(1.-shoal)+.031*shoal;
+    return film+(swell-film)*smoothstep(.18,.61,depth);
+  }
   function current(x,s,t,bed,wind){
     const h=beach(x,s,t,bed,wind)
-    const dh=(beach(x,s,t+.04,bed,wind)-h)*25
-    const bore=dh*2.7
-    const swell=1.43*h+.57*dh+.52*max(0,h-.16)-.065
-    if(h-bed<=.018)return 0
-    return max(-1.36,min(2.36,bore+(swell-bore)*smoothstep(.15,.85,-bed)))*smoothstep(.018,.28,h-bed)
+    if(h-bed<=.012)return 0
+    const rate=(beach(x,s,t+.035,bed,wind)-beach(x,s,t-.035,bed,wind))/.07
+    const sheet=rate*3.8
+    const drift=h*1.52+rate*.39-.046
+    const velocity=sheet+(drift-sheet)*smoothstep(.19,.89,-bed)
+    return max(-1.28,min(2.12,velocity))*smoothstep(.012,.19,h-bed)
   }
   // An impulse displaces water in both directions. The slower trailing
   // packet spreads out and loses energy as the circumference grows.
@@ -135,5 +139,5 @@ const IslandWaves=(()=>{
       return x
     }
   }
-  return {beach,current,surfCycle,swashHead,sandMoisture,ocean,spring,impulse,coastShader:[tideClock,incoming,envelope,surfCycle,surfHigh,swashHead,sandTrace,sandMoisture,beach,impulse].map(shader).join('\n'),oceanShader:shader(ocean)}
+  return {beach,current,surfCycle,swashHead,sandMoisture,ocean,spring,impulse,coastShader:[tideClock,incoming,envelope,surfCycle,surfHigh,swashHead,sandTrace,sandMoisture,shorePhase,beach,impulse].map(shader).join('\n'),oceanShader:shader(ocean)}
 })()

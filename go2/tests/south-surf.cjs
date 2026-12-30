@@ -86,3 +86,21 @@ test('fresh stains wait for the backwash even under a transparent advancing shee
     }
   }
 })
+
+test('the same breaker advances inland and slows on the shallow shelf',()=>{
+  const peaks=[]
+  for(const s of [13,10,7,5,3,2]){
+    // Ignore the receding tail of the preceding wave at the start of the sample.
+    const level=i=>beach(1080,s,i/100,shelf(s),0)
+    let best=-Infinity,at=0
+    for(let i=100;i<575;i++){
+      const h=level(i)
+      if(h>best&&h>=level(i-1)&&h>level(i+1)){best=h;at=i/100}
+    }
+    assert.ok(at>0)
+    peaks.push(at)
+    assert.ok(best<.61*Math.abs(shelf(s)))
+  }
+  for(let i=1;i<peaks.length;i++)assert.ok(peaks[i]>peaks[i-1])
+  assert.ok((peaks[4]-peaks[2])/4>(peaks[1]-peaks[0])/3)
+})
