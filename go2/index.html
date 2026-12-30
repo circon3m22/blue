@@ -563,7 +563,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=qa-68b35c053436"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-fc6fe46744ca"></script>
-<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./townsfolk.js?v=qa-7c792558c2a6"></script><script src="./bay.js?v=qa-cfac1be27346"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f67148ab5297"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-fcc61074ee3f"></script><script src="./locker.js?v=qa-4fcd1fe2eb1c"></script><link rel="stylesheet" href="./locker.css?v=qa-43e3a6a96cf5">
+<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./townsfolk.js?v=qa-7c792558c2a6"></script><script src="./bay.js?v=qa-19d2ab68f863"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f67148ab5297"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-fcc61074ee3f"></script><script src="./locker.js?v=qa-4fcd1fe2eb1c"></script><link rel="stylesheet" href="./locker.css?v=qa-43e3a6a96cf5">
 <script src="./score.js?v=qa-615d1ec71970"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -13620,6 +13620,25 @@ for(let j=iz-139;j<=iz+139;j++){
     const bayDraw=ShellBay.decorate(be,s,CoveArt,(x,z)=>Mn(...Fl(x,z)),Eg,ed(53216),c,Harbour.roads)
     const locals=Townsfolk.create(be,s,CoveArt,Harbour,Ws,c,a,skyCycle)
     Harbour.locals=locals
+    // Add the two surveyed rows after every original planting/prop pass:
+    // this keeps the seeded original vineyard and all other gardens intact.
+    // C() uses the exact old vine mesh, far LOD, wind, bending and collision
+    // root index. Exclude the native pavement, foundations, rigid props
+    // and existing trees at the edges of the new fruit terraces.
+    const vineClear=(x,z,pad)=>{
+      if(Harbour.lot(x,z,pad+.32)||Harbour.paved(x,z,pad+.27))return false;
+      if(c.some(([u,v,r])=>Math.hypot(u-x,v-z)<r+pad+.21))return false;
+      for(const [u,v,w,d,angle] of a){
+        const dx=x-u,dz=z-v,k=ys(angle||0),n=mi(angle||0);
+        if(Math.abs(dx*k-dz*n)<w+pad&&Math.abs(dz*k+dx*n)<d+pad)return false;
+      }
+      const [wx,wz]=Fl(x,z);
+      const near=t=>(wx-t.x)**2+(wz-t.z)**2<(t.collar+pad+.27)**2;
+      if(Wilds.trail(wx,wz)<2.05+pad)return false;
+      return !Wilds.search(wx,wz,4,near)&&!islandSurvey?.forest?.block(wx,wz,4,near)&&
+        !islandSurvey?.groves?.block(wx,wz,4,near);
+    };
+    for(const {x,z} of ShellBay.vineyardRows(Ws,vineClear))C(x,z,"vine");
     function breeze(camera) {
       let t = d0.value;
       locals.tick(camera,t);bayDraw(camera,t)
@@ -18007,7 +18026,7 @@ for(let j=iz-139;j<=iz+139;j++){
       get story(){return !!D},hideWalker(){r.visible=W.visible=false},
       portContact(pos){
         const [x,z]=Nf(pos.x,pos.z);
-        if(Math.abs(x)<102&&Math.abs(z)<126){B??=By(i);B.contact(pos)}
+        if(Math.abs(x)<102&&Math.abs(z)<126||ShellBay.vineyardArea(x,z)){B??=By(i);B.contact(pos)}
       },
       depart(){return {p:p.clone(),yaw:r.rotation.y,velocity:d.clone(),jump:R,lift:F,kit:D?.saveKit()}},
       arrive(state){

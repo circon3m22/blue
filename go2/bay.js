@@ -157,6 +157,71 @@ const ShellBay=(()=>{
     // The global water mesh follows the actual seabed on both sides.
     return eye=>{quay.visible=eye.lengthSq()<180*180}
   }
+  // Surveyed fruit terraces in the same quay-local coordinates as the old
+  // vineyard. Reproject both marked aerial outlines onto the actual ground.
+  // Keep the existing vineyard, houses and access lanes.
+  const vineyardPlots=[
+    {name:'Северо-западная терраса',polygon:[
+      [-96.62,-88.65],[-99.62,-93.66],[-99.73,-98.81],[-98.49,-103.13],[-96.33,-109.6],
+      [-94.63,-123.93],[-86.49,-133.49],[-74.98,-143.27],[-63.49,-149.86],[-47.07,-162.46],
+      [-39.97,-163.49],[-34.36,-161.42],[-32.52,-155.32],[-39.85,-146.62],[-50.66,-132.86],
+      [-57.09,-123.91],[-58.56,-117.71],[-58.93,-111.52],[-59.74,-107.36],[-61.56,-104.99],
+      [-64.99,-101.24],[-68.34,-97.28],[-71.3,-93.93],[-73.73,-90.53],[-75.97,-87.11],
+      [-78.41,-84.2],[-81.06,-82.15],[-83.9,-80.66],[-86.57,-80.03],[-89.49,-80.22],
+      [-91.32,-81.29],[-93.91,-84.26]
+    ]},
+    {name:'Западная терраса',polygon:[
+      [-74.89,-71.25],[-70.07,-75.91],[-62.57,-77.97],[-53.77,-78.20],[-50.12,-75.37],
+      [-46.59,-70.44],[-46.43,-64.75],[-49.87,-61.41],[-55.03,-60.42],[-64.00,-59.62],
+      [-69.37,-59.27],[-72.09,-59.67],[-73.29,-61.07],[-74.57,-64.73],[-75.09,-68.17]
+    ]},
+  ]
+  function vineyardContains(poly,x,z){
+    let inside=false;
+    for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+      const [a,b]=poly[i],[c,d]=poly[j];
+      if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside;
+    }
+    return inside;
+  }
+  const vineyardBounds=vineyardPlots.map(({polygon})=>({
+    polygon,x0:Math.min(...polygon.map(p=>p[0])),x1:Math.max(...polygon.map(p=>p[0])),
+    z0:Math.min(...polygon.map(p=>p[1])),z1:Math.max(...polygon.map(p=>p[1]))
+  }));
+  function vineyardArea(x,z){
+    return vineyardBounds.some(p=>x>=p.x0&&x<=p.x1&&z>=p.z0&&z<=p.z1&&vineyardContains(p.polygon,x,z));
+  }
+  // Existing trellis sections are 1.76 m long with 3.46 m aisle spacing.
+  // Reserve the entire foliage envelope before asking the native planter to
+  // instantiate a section. Trim individual ends around curved lanes/trees.
+  // These placements are computed once when the port is built.
+  function vineyardRows(ground,clear){
+    const sections=[];
+    for(const plot of vineyardPlots){
+      const poly=plot.polygon,x0=Math.ceil(Math.min(...poly.map(v=>v[0]))),
+        x1=Math.max(...poly.map(v=>v[0])),z0=Math.ceil(Math.min(...poly.map(v=>v[1]))),
+        z1=Math.max(...poly.map(v=>v[1]));
+      for(let z=z0+1.6,row=0;z<z1-1.6;z+=3.46,row++){
+        const runs=[];let run=[];
+        for(let x=x0+1.4;x<x1-1.4;x+=1.76){
+          // Even at maximum native size (1.13), these points cover the whole
+          // grape canopy. Extra border distance protects the stone paths.
+          const envelope=[[-1.42,-.75],[-1.42,.75],[1.42,-.75],[1.42,.75],[-1.42,0],[1.42,0],[0,-.75],[0,.75],[0,0]];
+          const level=ground(x,z);
+          const safe=Number.isFinite(level)&&level>.65&&envelope.every(([u,v])=>
+            vineyardContains(poly,x+u,z+v)&&clear(x+u,z+v,u===0&&v===0? .6:.38)&&
+            Math.abs(ground(x+u,z+v)-level)<.57);
+          if(safe)run.push({x,z,row,plot:plot.name});
+          else if(run.length){runs.push(run);run=[]}
+        }
+        if(run.length)runs.push(run);
+        // Keep real rows rather than a scattering of individual trellises.
+        // Isolated vines at a very narrow corner are intentionally omitted.
+        for(const row of runs)if(row.length>=2)sections.push(...row);
+      }
+    }
+    return sections;
+  }
   function gardens(parent,art,plant,ground,H,solids,rand){
     // Choose vacant pockets once per island seed. Keep lanes and door fans free.
     const sites=[[-35,-16],[-50,-23],[-53,-48],[-31,-49],[25,-23],[46,-48],
@@ -206,5 +271,5 @@ const ShellBay=(()=>{
     },'Скверы Ракушек')
     parent.add(group)
   }
-  return {gardens,homes,names,shoreHeight,clearView,decorate,plazaY,rock,breakwater}
+  return {vineyardPlots,vineyardArea,vineyardContains,vineyardRows,gardens,homes,names,shoreHeight,clearView,decorate,plazaY,rock,breakwater}
 })()
