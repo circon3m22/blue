@@ -468,10 +468,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       state.fallen=state.gates?.[name]||0
     }
     if(peace||!roles.length||state.fallen===(1<<roles.length)-1){if(phase){release();say('Путь свободен!',1)}return null}
-    if(dist(p,center)>34&&phase)release()
+    if(dist(p,center)>(chapter()===2?64:34)&&phase)release()
     if(key!==phase){
       if(phase)release()
-      if(dist(p,center)>(chapter()===2?24:14)||!make||!bird)return [go(name,
+      if(dist(p,center)>(chapter()===2?54:14)||!make||!bird)return [go(name,
         chapter()===2?'Доберись до Лесного стана':chapter()===3?(name==='west'?'Западный вентиль':'Восточный вентиль'):chapter()===5?'Вернись к глубиномеру':'Зеркало '+(state.stage+1)+' из 3','walk')]
       phase=key
       roles.forEach((role,i)=>{
@@ -565,6 +565,12 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(n>6){
       const dock=dist(p,at('landing'))<5?'landing':'boat'
       return dist(p,at(dock))<5?[go(dock,dock==='landing'?'В Ракушки':'В Пасть','ferry')]:[]
+    }
+    // A player who followed the road straight to the occupied post can
+    // start the rescue by radio without backtracking to the pier.
+    if(n===2&&idle()&&inland&&!peace&&dist(p,at('camp'))<32){
+      interact({kind:'start'})
+      return campaign(p,dt,inland)
     }
     if(idle()){
       const q=go(starts[n],['','Осмотреть берег','Поговорить с Черемшой','Ответить фонарщику','Установить линзу','Поговорить с Черемшой','Передать Инею запись'][n],'start')

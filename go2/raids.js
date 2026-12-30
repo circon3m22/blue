@@ -149,7 +149,7 @@ const SahurRaids=(()=>{
         if(!c.lid)furnish(c)
         c.lid.rotation.x=data.taken?-1.98:0
         c.flag.visible=data.dead!==c.full
-        c.troops.visible=!peace&&d<47
+        c.troops.visible=!peace
         if(data.dead===c.full){
           if(!data.taken&&p.distanceTo(c.chest)<2.64)action={kind:'raid',name:'Забрать припасы',pos:c.chest,camp:c}
           continue
@@ -160,7 +160,10 @@ const SahurRaids=(()=>{
             if(data.dead&1<<j)return
             const g=api.fighter(role,c.troops)
             g.camp=c;g.bit=1<<j;g.hp=api.hp(role);g.wind=false;g.hit=0;g.timer=.38+j*.43
-            g.home=c.pos(j*2.4+.22,3.29)
+            // One sentry watches the open approach, the others patrol the yard.
+            g.bearing=j*2.4+.22;g.radiusHome=j===0?6.7:3.34
+            g.home=c.pos(g.bearing,g.radiusHome)
+            g.root.rotation.y=g.bearing+data.turn
             g.p.copy(g.home);g.root.visible=true;c.units.push(g)
           })
         }
@@ -169,12 +172,15 @@ const SahurRaids=(()=>{
         }else if(d>25)c.alert=false
         const live=c.units.filter(g=>g.hp)
         for(const g of live){
+          g.root.visible=true
+          if(d>47)continue // keep the distant sentry visible without running combat AI
           enemies.push(g)
           if(!dt)continue
           if(c.alert)api.fight(g,live,p,dt,center)
           else{
             g.wind=g.ray.visible=g.ring.visible=false
-            const dir=g.home.clone().sub(g.p);dir.y=0
+            const angle=data.turn+g.bearing+.32*Math.sin(api.clock()*.49+g.bit)
+            const dir=g.home.set(center.x+Math.sin(angle)*g.radiusHome,g.p.y,center.z+Math.cos(angle)*g.radiusHome).clone().sub(g.p)
             const len=dir.length()
             if(len>.1){
               g.root.rotation.y=Math.atan2(dir.x,dir.z)

@@ -14,7 +14,7 @@ function setup(state={}){
       const root=new T.Group()
       group.add(root)
       return {role,root,p:root.position,ring:{},ray:{},pose(){}}
-    },hp:()=>3,fight(){},reward:loot=>rewards.push(loot)})
+    },hp:()=>3,clock:()=>2,fight(){},reward:loot=>rewards.push(loot)})
   return {state,world,rewards}
 }
 test('five distinct dry sites, reachable courtyard loot, no rewards before clearing or duplicates on reload',()=>{
@@ -65,4 +65,20 @@ test('random layouts stay separated and reuse saved positions and orientations',
       assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>60)
     }
   }
+})
+test('occupied camps render sentries at building range and resume patrol after peaceful mode',()=>{
+ const {world}=setup()
+ for(const c of world.camps){
+   const p=c.center.clone();p.x+=90
+   world.update(p,.05,true,false)
+   assert.ok(c.group.visible&&c.troops.visible)
+   assert.equal(c.units.length,c.roles.length)
+   assert.ok(c.units.every(g=>g.root.visible))
+   assert.ok(c.units[0].p.distanceTo(c.center)>6)
+   world.update(p,.05,true,true)
+   assert.ok(!c.troops.visible)
+   p.x-=65
+   world.update(p,.05,true,false)
+   assert.ok(world.enemies.some(g=>g.camp===c))
+ }
 })

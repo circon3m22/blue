@@ -346,7 +346,7 @@ function createEyrie(T,scene,art,castle,api){
     if(flock.includes(g))return
     const d=dist(hero,p)
     const released=!inside&&state().done&&g.type!=='guard'
-    const live=g.hp&&!released&&!api.peace()&&d<38&&(!king||!locked())
+    const live=g.hp&&!released&&!api.peace()&&d<(!inside&&g.type==='guard'?110:38)&&(!king||!locked())
     g.root.visible=!!live
     ring.visible=false
     if(!live||g.gearStun){

@@ -547,7 +547,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./strata.js?v=1"></script><script src="./outcrops.js?v=1"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
-<script src="./cedar.js?v=1"></script>
+<script src="./cedar.js?v=door2"></script>
 <script src="./waves.js?v=ebb6"></script>
 <script src="./squall.js?v=rose1"></script><script src="./landing.js?v=rose1"></script>
 <link rel="stylesheet" href="./keep.css?v=trail11">
@@ -561,7 +561,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./forest.js?v=yard2"></script>
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=pilot3"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./raids.js?v=yard1"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=pilot3"></script>
+<script src="./raids.js?v=duty2"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=duty2"></script>
 <script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=plum3"></script><link rel="stylesheet" href="./locker.css?v=plum3">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=spark2"></script>
@@ -6471,13 +6471,10 @@ function kl(x,z){
       const p=player||camera.position;
       root.visible=Math.hypot(p.x-X,p.z-Z0,p.y)<235;
       if(!root.visible)return;
-      const eye=camera.position;
+      const occupied=player&&Cove.room(p.x,p.z);
       for(const h of houses){
-        const atDoor=player&&Math.abs(h.x-p.x)<3.8&&Math.abs(h.z-p.z)<3.7;
-        const behind=player&&Math.abs(h.x-p.x)<4.4&&(p.z-h.z)*h.dir>2.65&&(p.z-h.z)*h.dir<5&&h.dir*(eye.z-h.z)<0;
-        h.roof.visible=!(atDoor||behind);
-        h.shell.visible=h.roof.visible;
-        h.inside.visible=!h.roof.visible||Math.hypot(h.x-p.x,h.z-p.z)<22;
+        h.roof.visible=h.shell.visible=h!==occupied;
+        h.inside.visible=h===occupied;
       }
     };
   }
@@ -9432,7 +9429,7 @@ function kl(x,z){
         for(const g of towns)g.visible=hypot(g.position.x-p.x,g.position.z-p.z)<670;
         post(t,!!rescue?.campCleared);
         for(const {room:r,roof,front} of houses){
-          const near=walking&&abs(p.x-r.x)<r.w/2+.5&&abs(p.z-r.z)<r.d/2+.53;
+          const near=walking&&contains(r,p);
           front.visible=roof.visible=!near;
         }
       };
@@ -9448,7 +9445,8 @@ function kl(x,z){
       if(cliff(x,z)>.42&&z>2500)return x<1100?"Западный мыс":"Восточный мыс";
       return "";
     }
-    function room(p){return rooms.find(r=>abs(p.x-r.x)<r.w/2+.24&&abs(p.z-r.z)<r.d/2+.34)}
+    function contains(r,p){return abs(p.x-r.x)<r.w/2&&abs(p.z-r.z)<r.d/2}
+    function room(p){return rooms.find(r=>contains(r,p))}
     function contact(p){
       search(p.x,p.z,4,t=>{
         if(timber.removed(t.x,t.z))return;
@@ -11187,7 +11185,7 @@ landPos=position;coastNormal=normal;`,
         }
       }
     }
-    let inside=null,root,shown=null,approach=null;
+    let inside=null,root,shown=null;
     function safe(p){const [x,z]=Nf(p.x,p.z);return abs(x)<85&&z>-110&&z<39&&(J2(x,z)||paved(x,z,.15)||lot(x,z,.7))}
     function floor(x,z){
       const [a,b]=Nf(x,z);
@@ -11205,8 +11203,8 @@ landPos=position;coastNormal=normal;`,
       let [u,v]=local(h,x,z);
       const {l,r,door}=h,entry=!h.ruin&&abs(u-door)<(h.i===25?1.12:.66);
       if(h!==inside){
-        if(!entry||v<l-.45||v>l+.15){
-          if(entry&&v>l+.15)return [x,z];
+        if(!entry||v<l-.45||v>=l){
+          if(entry&&v>=l)return [x,z];
           if(r-abs(u)<l-abs(v))u=Math.sign(u||1)*(r+.45);
           else v=Math.sign(v||1)*(l+.45);
           return town(h,u,v);
@@ -11214,7 +11212,7 @@ landPos=position;coastNormal=normal;`,
         h.level=0;inside=h;
       }
       u=min(r-.41,max(-r+.41,u));v=max(-l+.41,v);
-      if(entry&&v>l+.15&&h.level<.1){inside=null;return [x,z]}
+      if(entry&&v>=l&&h.level<.1){inside=null;return [x,z]}
       if(!entry||h.level>1)v=min(l-.39,v);
       const stair=-l+1.79,progress=max(0,min(1,(u+r-1)/(2*r-2)));
       if(h.multi&&v<stair){
@@ -11519,8 +11517,7 @@ landPos=position;coastNormal=normal;`,
     }
     const hidden=new $t().makeScale(0,0,0);
     function draw(cam){
-      const focus=inside||(topFrame.active&&approach);
-      const next=focus&&cam.distanceTo(focus.group?.position||cam)<70?focus:null;
+      const next=inside;
       if(next!==shown){
         if(shown){shown.group.visible=false;mask(shown,false);shown.doorArt.visible=true}
         if(next)next.doorArt.visible=false;
@@ -11531,17 +11528,7 @@ landPos=position;coastNormal=normal;`,
     }
     function zone(x,z){const [u,v]=Nf(x,z);return abs(u)<86&&v<12&&v>-111}
     return {zone,homes,market,openHomes:homes.filter(h=>!h.ruin),roads,squares,flights,paving,local,town,paved,level,lot,contact,floor,safe,draw,
-      preview(h,open){
-        if(h.ruin)return;
-        if(open)approach=h;else if(approach===h)approach=null;
-        if(h===shown)return;
-        if(open&&!h.group)furnish(h);
-        if(h.group){
-          h.group.visible=open;
-          if(h.multi)h.group.children[1].visible=false;
-        }
-      },
-      bind(g){root=g},clear(){if(inside)inside.level=0;inside=approach=null},get room(){return inside}};
+      bind(g){root=g},clear(){if(inside)inside.level=0;inside=null},get room(){return inside}};
   })();
   // Evaluate the surface normal in metres on every physics substep. Keep lateral
   // steering, but remove uphill drive and apply a downslope component above 43°.
@@ -11750,11 +11737,10 @@ landPos=position;coastNormal=normal;`,
         const far=root.position.distanceToSquared(eye)>87*87;
         root.visible=(!far||topFrame.ultra)&&!inside;
         if(house.sign)house.sign.visible=root.visible;
-        if(far){hinge.amount=halves[0].rotation.y=halves[1].rotation.y=0;Harbour.preview(house,false);continue}
+        if(far){hinge.amount=halves[0].rotation.y=halves[1].rotation.y=0;continue}
         const [u,v]=Harbour.local(house,x,z);
         const near=inside||v>house.l-.23&&Math.hypot(u-house.door,v-house.l)<(house.i===25?3.7:2.62);
         hinge.amount+=(Number(near)-hinge.amount)*(1-Math.exp(-elapsed*(near?10:4)));
-        Harbour.preview(house,near||hinge.amount>.018);
         const turn=hinge.amount*1.52;
         halves[0].rotation.y=turn;halves[1].rotation.y=-turn;
       }
@@ -14381,7 +14367,7 @@ landPos=position;coastNormal=normal;`,
       let E = null;
       for (let b of l) {
         let [B, q] = b.local(D.x, D.z),
-          y = (us(B) < 1.79 && q > -1.42 && q < 1.53) || (us(B) < 0.66 && q >= 1.53 && q < 1.91),
+          y = us(B) < 1.79 && q > -1.42 && q < 1.53,
           I = y || (us(B) < 0.96 && q > 1.39 && q < 2.68);
         (I !== b.approach && b.approach !== void 0 && c.play("action2", b.base.position, 0.19, 0.76),
           (b.approach = I),
@@ -14389,8 +14375,8 @@ landPos=position;coastNormal=normal;`,
           (b.door.position.x = b.open * 1.19),
           (b.door.visible = b.open < 0.92));
         let F = x - b.base.rotation.y;
-        (T(b.roof, !(y||I&&topFrame.active)),
-          T(b.front, !(y||I&&topFrame.active) || Ho(F) < 0.12),
+        (T(b.roof, !y),
+          T(b.front, !y || Ho(F) < 0.12),
           T(b.back, !y || Ho(F) > -0.12),
           T(b.left, !y || to(F) > -0.12),
           T(b.right, !y || to(F) < 0.12),

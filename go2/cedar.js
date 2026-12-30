@@ -121,7 +121,7 @@ function createCedar(T,scene,art,plan,api){
   }
   function room(x,z){
     if(!plan.near(x,z))return null;
-    return houses.find(h=>abs(x-X-h.x)<h.u+.13&&abs(z-Z-h.z)<h.v+.13);
+    return houses.find(h=>abs(x-X-h.x)<h.u&&abs(z-Z-h.z)<h.v);
   }
   function mesh(parent,title,build,x=0,y=0,z=0){
     const m=art(build,"Дом · "+title);m.position.set(x,y,z);parent.add(m);m.castShadow=true;return m;
@@ -544,7 +544,7 @@ function createCedar(T,scene,art,plan,api){
     const current=walker&&room(walker.x,walker.z);
     for(const h of houses){
       h.shell.visible=h!==current;
-      h.inside.visible=h===current||hypot(view.x-X-h.x,view.z-Z-h.z)<31;
+      h.inside.visible=h===current;
     }
     sparks.visible=glow.visible=dist<75&&!current;
     glow.material.opacity=.52+.074*sin(time*17)+.046*cos(time*11.31);
