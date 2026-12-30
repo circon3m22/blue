@@ -1,22 +1,22 @@
 /* Local album: no changes to world/HUD/photo camera. */
 #go2PhotoGallery{
- --album-paper:#fff1cf;--album-gold:#ffcf38;--album-night:#17152c;--album-line:#584969;
+ --album-paper:#fff1cf;--album-gold:#ffcf38;--album-night:#191431;--album-line:#483863;
  box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:clamp(10px,2.1vmin,22px);
  width:min(940px,calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));
  max-width:none;height:min(690px,calc(100dvh - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
- max-height:none;overflow:hidden;border:2px solid #8a759b;border-radius:4px;
+ max-height:none;overflow:hidden;border:0;clip-path:var(--ui-cut);border-radius:0;
  box-shadow:0 6px #100d23,inset 0 2px #fff1cf15;background:var(--album-night);color:var(--album-paper);
- font:600 14px/1.26 system-ui,sans-serif;
+ font:17px/1.1 Tiny,monospace;
  -webkit-tap-highlight-color:transparent;
 }
 #go2PhotoGallery[open]{display:flex;flex-direction:column;gap:8px}
 #go2PhotoGallery[hidden],#go2PhotoGallery [hidden]{display:none!important}
-#go2PhotoGallery::backdrop{background:#100c24c9}
+#go2PhotoGallery::backdrop{background:#100c24bf;backdrop-filter:blur(9px)}
 #go2PhotoGallery *{box-sizing:border-box;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #go2PhotoGallery button,#go2PhotoGallery a{
  display:flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;
- font:700 13px/1.16 system-ui,sans-serif;letter-spacing:.015em;text-decoration:none;text-align:center;
- padding:7px 10px;border:1px solid var(--album-line);border-radius:4px;color:var(--album-paper);
+ font:17px/1.1 Tiny,monospace;letter-spacing:.015em;text-decoration:none;text-align:center;
+ padding:7px 10px;border:1px solid var(--album-line);border-radius:0;color:var(--album-paper);
  background:#2b2541;box-shadow:0 3px #100d23;cursor:pointer;
 }
 #go2PhotoGallery :is(button,a):focus-visible{outline:2px solid var(--album-gold);outline-offset:2px}
@@ -24,7 +24,7 @@
 #go2PhotoGallery button:disabled{opacity:.55;cursor:default}
 #go2PhotoGallery .photo-album-head{display:flex;justify-content:space-between;align-items:center;flex:none;gap:12px;padding-bottom:7px;border-bottom:1px solid var(--album-line)}
 #go2PhotoGallery h2{margin:0;color:var(--album-gold);font:clamp(19px,4.2vmin,32px)/1.08 Tiny,monospace;letter-spacing:.02em}
-#go2PhotoGallery #photoAlbumInfo{margin:4px 0 0;color:#c5b6d2;font-size:12px}
+#go2PhotoGallery #photoAlbumInfo{margin:4px 0 0;color:#c5b6d2;font-size:15px}
 #go2PhotoGallery #photoAlbumClose span{font-size:23px;font-weight:400;line-height:1}
 #go2PhotoGallery #photoAlbumGrid{
  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));grid-auto-rows:max-content;align-content:start;gap:10px;
@@ -38,10 +38,10 @@
  position:relative;display:grid;place-items:center;width:100%;min-height:64px;flex:none;aspect-ratio:16/9;background:#120d23;overflow:hidden;color:#a89bb9;font:12px monospace;
 }
 #go2PhotoGallery .photo-album-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
-#go2PhotoGallery .photo-album-caption{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:8px;min-height:36px;font-size:11px;color:#d9cbe7}
-#go2PhotoGallery .photo-album-caption small{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--album-gold);font-weight:700}
+#go2PhotoGallery .photo-album-caption{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:8px;min-height:36px;font-size:14px;color:#d9cbe7}
+#go2PhotoGallery .photo-album-caption small{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--album-gold);font-weight:700}
 #go2PhotoGallery .photo-empty{
- grid-column:1/-1;min-height:110px;text-align:center;align-self:center;justify-self:center;padding:22px;border:1px dashed var(--album-line);border-radius:4px;color:#cfc0dc;
+ grid-column:1/-1;min-height:110px;text-align:center;align-self:center;justify-self:center;padding:22px;border-radius:0;color:#cfc0dc;
 }
 #go2PhotoGallery .photo-empty strong{color:var(--album-paper);font-size:16px}
 #go2PhotoGallery .photo-empty p{margin:8px 0 0;font-weight:400}
@@ -49,24 +49,24 @@
  flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(154px,25%,200px);gap:10px;
 }
 #go2PhotoGallery .photo-album-preview{
- min-width:0;min-height:0;background:#100c20;border:1px solid var(--album-line);border-radius:4px;overflow:hidden;
- display:grid;place-items:center;
+ min-width:0;min-height:0;background:#100c20;border:1px solid var(--album-line);border-radius:0;overflow:hidden;
+ display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);place-items:center;
 }
-#go2PhotoGallery .photo-album-preview img{position:static;display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+#go2PhotoGallery .photo-album-preview img{position:static;display:block;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
 #go2PhotoGallery .photo-album-actions{
  display:flex;flex-direction:column;align-items:stretch;gap:7px;overflow-y:auto;min-height:0;padding:2px 4px 5px;
 }
-#go2PhotoGallery #photoAlbumMetadata{white-space:pre-line;margin:2px 0 3px;font-size:12px;line-height:1.35;color:#cfc0dc}
+#go2PhotoGallery #photoAlbumMetadata{white-space:pre-line;margin:2px 0 3px;font-size:15px;line-height:1.35;color:#cfc0dc}
 #go2PhotoGallery .photo-primary{background:var(--album-gold);color:#20172e;border-color:#ffe8a0}
 #go2PhotoGallery .photo-danger{color:#ffd4d0;background:#4a253f;border-color:#a56572}
 #go2PhotoGallery #photoAlbumConfirm{
- padding:6px;border:1px solid #a56572;background:#2e1b31;border-radius:4px;display:grid;gap:6px
+ padding:6px;border:1px solid #a56572;background:#2e1b31;border-radius:0;display:grid;gap:6px
 }
-#go2PhotoGallery #photoAlbumConfirm p{font-size:12px;margin:0;color:#ffd4d0}
-#go2PhotoGallery #photoAlbumStatus{flex:none;color:#b9e6d5;font-size:12px;margin:0;min-height:0}
+#go2PhotoGallery #photoAlbumConfirm p{font-size:15px;margin:0;color:#ffd4d0}
+#go2PhotoGallery #photoAlbumStatus{flex:none;color:#b9e6d5;font-size:15px;margin:0;min-height:0}
 #go2PhotoGallery #photoAlbumStatus:empty{display:none}
 #go2PhotoGallery #photoAlbumStatus.photo-error{color:#ffb4a8}
-#go2PhotoGallery .photo-album-local{font-size:11px;color:#b7a9c5;margin:0;flex:none}
+#go2PhotoGallery .photo-album-local{font-size:14px;color:#b7a9c5;margin:0;flex:none}
 @media (max-height:440px){
  #go2PhotoGallery[open]{gap:5px}
  #go2PhotoGallery .photo-album-head{padding-bottom:4px}
@@ -93,8 +93,8 @@ html.go2-album-open,html.go2-album-open body{touch-action:pan-y}
 #go2PhotoStatus{
  position:fixed;z-index:84;left:50%;bottom:max(14px,calc(env(safe-area-inset-bottom) + 10px));transform:translateX(-50%);
  max-width:calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));width:max-content;
- align-items:center;gap:8px;padding:7px 8px;background:#1f1933eb;border:1px solid #8a759b;border-radius:4px;
- color:#fff1cf;font:600 12px/1.26 system-ui,sans-serif;box-shadow:0 3px #100d23;
+ align-items:center;gap:8px;padding:7px 8px;background:#1f1933eb;border:1px solid #8a759b;border-radius:0;
+ color:#fff1cf;font:17px/1.1 Tiny,monospace;box-shadow:0 3px #100d23;
 }
 #go2PhotoStatus:not([hidden]),body[data-beach-view="photo"] > #go2PhotoStatus:not([hidden]){display:flex!important}
 #go2PhotoStatus[hidden],#go2PhotoStatus [hidden]{display:none!important}
@@ -104,21 +104,50 @@ html.go2-album-open,html.go2-album-open body{touch-action:pan-y}
 #go2PhotoMessage{min-width:0;max-width:min(53vw,420px)}
 #go2PhotoStatus :is(button,a){
  display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:5px 9px;
- text-decoration:none;font:700 12px/1.15 system-ui,sans-serif;flex:none;
- border:1px solid #9985a9;border-radius:3px;color:#fff1cf;background:#2c2543;box-shadow:none;
+ text-decoration:none;font:17px/1.1 Tiny,monospace;flex:none;
+ border:1px solid #9985a9;border-radius:0;color:#fff1cf;background:#2c2543;box-shadow:none;
 }
 #go2PhotoStatus #go2PhotoDismiss{font-size:25px;font-weight:400;line-height:1}
 #go2PhotoStatus #go2PhotoDownload{background:#ffcf38;color:#22182e;border-color:#ffe8a0}
-#go2PhotoHint{display:none!important;pointer-events:none;position:fixed;z-index:83;
- top:max(8px,calc(env(safe-area-inset-top) + 5px));left:50%;transform:translateX(-50%);
- width:max-content;max-width:min(96vw,900px);padding:5px 8px;
- border:1px solid #826e9266;border-radius:4px;background:#1a142bb0;color:#fff4d4;
- font:600 11px/1.26 system-ui,sans-serif;text-align:center
+body:is([data-beach-view="photo"],.flying) > #go2PhotoGallery[open],
+body:is([data-beach-view="photo"],.flying):not(.at-title) > #go2PhotoTools{display:flex!important}
+#go2PhotoTools{
+ display:none;position:fixed;z-index:83;align-items:center;gap:8px;pointer-events:none;
+ top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));
 }
-body[data-beach-view="photo"]:not(.at-title) > #go2PhotoHint,body.flying:not(.at-title) > #go2PhotoHint{display:block!important}
-body:has(#go2PhotoGallery[open]) > #go2PhotoHint{display:none!important}
+#go2PhotoTools button,#go2PhotoHint,#go2PhotoGallery :is(button,a),#go2PhotoStatus{
+ clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px)
+}
+#go2PhotoTools button{
+ display:flex;align-items:center;justify-content:center;gap:9px;min-width:46px;height:46px;
+ padding:0 10px 3px;border:0;background:#191431ef;color:#fff1cf;box-shadow:inset 0 -4px #0e0a20;
+ font:20px/1 Tiny,monospace;cursor:pointer;pointer-events:auto;touch-action:manipulation
+}
+#go2PhotoTools #go2OpenAlbum{padding-inline:15px}
+#go2OpenAlbum svg{color:#c7aff3}
+#go2PhotoHint{margin:auto;padding:7px 12px;color:#fff1cf;background:#191431cf;font:17px/1.1 Tiny,monospace;text-align:center}
 #go2PhotoHint .photo-hint-touch{display:none}
+#go2PhotoTools #go2Shutter,#go2PhotoTools button:is(:hover,:focus-visible),
+#go2PhotoGallery :is(button,a):is(:hover,:focus-visible){
+ color:#241630;background:#ffcd50;box-shadow:inset 0 -4px #cf872d
+}
+#go2OpenAlbum:is(:hover,:focus-visible) svg,#go2PhotoGallery .photo-album-tile:is(:hover,:focus-visible) .photo-album-caption,
+#go2PhotoGallery .photo-album-tile:is(:hover,:focus-visible) small{color:inherit}
+#go2PhotoTools button:active{transform:translateY(2px)}
+#go2PhotoGallery #photoAlbumClose{background:transparent;color:#fff1cf;border:0;box-shadow:none}
+#go2PhotoGallery #photoAlbumClose:is(:hover,:focus-visible){color:#ffcd50}
+#go2PhotoGallery .photo-empty{margin-top:5vh}
+#go2PhotoGallery .photo-empty strong{font:23px/1 Tiny,monospace;color:#ffcd50}
+#go2PhotoGallery .photo-album-actions{scrollbar-width:thin;scrollbar-color:#ad94d5 transparent}
 @media (pointer:coarse),(hover:none){
  #go2PhotoHint .photo-hint-desktop{display:none}
  #go2PhotoHint .photo-hint-touch{display:inline}
+}
+@media(max-width:750px){
+ #go2PhotoHint{display:none}
+ #go2PhotoTools #go2Shutter{margin-left:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+ #go2PhotoGallery[open],#go2PhotoTools{animation:albumIn .2s ease-out}
+ @keyframes albumIn{from{opacity:0;transform:translateY(8px)}}
 }

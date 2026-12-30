@@ -1,6 +1,6 @@
 """Real browser + IndexedDB gallery regression. CHROME=/path/to/chromium python go2/tests/photo-gallery.py.
 The PNG fixture is synthetic test data; this test deliberately doesn't change
-or launch the player's world or inspect anyone's real saves."""
+or load a real player's world or inspect anyone's real saves."""
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
@@ -38,9 +38,18 @@ save="""async(n)=>{
  const id=await KordaPhotoGallery.save(blob,{quality:'PRO',createdAt:1700000000000+n,width:1280,height:720});
  return {id,digest,size:blob.size};
 }"""
+# Stub only the heavy world renderer. Exercise the real menu, album and controls.
+def isolate_world(ctx):
+ script=(D/'title.js').read_text().replace('start=fn', '''start=mode=>{
+   if(mode!=='photo')throw Error('wrong launch mode')
+   dismiss()
+   document.body.dataset.beachView='photo'
+ }''')
+ ctx.route('**/title.js*',lambda r:r.fulfill(content_type='application/javascript',body=script))
 with sync_playwright() as pw:
  b=pw.chromium.launch(**opts)
  ctx=b.new_context(viewport={'width':568,'height':262},is_mobile=True,has_touch=True,accept_downloads=True)
+ isolate_world(ctx)
  ctx.add_init_script(seed)
  # A test-only share API stub: never posts any files or invokes an OS sheet.
  ctx.add_init_script("""Object.defineProperty(navigator,'canShare',{configurable:true,value:x=>x.files?.length===1});
@@ -52,7 +61,9 @@ with sync_playwright() as pw:
  f.locator('#titleGallery').wait_for(state='visible')
  title=f.locator('#titleGallery').bounding_box();exit=f.locator('#titleExit').bounding_box();print('TITLE',title,exit,flush=True)
  assert title and title['height']>=44 and exit['y']+exit['height']<=262, (title,exit)
- f.locator('#titleGallery').tap();f.locator('#go2PhotoGallery[open]').wait_for(state='visible')
+ f.locator('#titleGallery').tap();f.locator('#go2OpenAlbum').wait_for()
+ tab.screenshot(path=str(proof/"toolbar.png"))
+ f.locator('#go2OpenAlbum').tap();f.locator('#go2PhotoGallery[open]').wait_for(state='visible')
  f.wait_for_function("document.querySelector('#photoAlbumGrid .photo-empty')")
  tab.screenshot(path=str(proof/'go2-album-empty.png'))
  f.locator('#photoAlbumClose').tap();assert not f.locator('#go2PhotoGallery').is_visible()
@@ -73,7 +84,7 @@ with sync_playwright() as pw:
  with tab.expect_event('framenavigated',predicate=lambda q:q==f,timeout=60000):
   tab.evaluate("document.querySelector('iframe').contentWindow.location.reload()")
  f=active_frame(tab);print('RELOADED',f.url,flush=True)
- f.locator('#titleGallery').wait_for(state='visible');f.locator('#titleGallery').tap();print('GALLERY REOPEN',f.url,flush=True)
+ f.locator('#titleGallery').wait_for(state='visible');f.locator('#titleGallery').tap();f.locator('#go2OpenAlbum').tap();print('GALLERY REOPEN',f.url,flush=True)
  f.wait_for_function("document.querySelectorAll('.photo-album-tile').length===16")
  print('TILES',f.locator('.photo-album-tile').count(),flush=True)
  f.wait_for_function("Array.from(document.querySelectorAll('.photo-album-thumb img')).some(i=>i.complete&&i.naturalWidth)",timeout=20000)
@@ -107,15 +118,15 @@ with sync_playwright() as pw:
  f.locator('#photoAlbumDelete').tap();f.locator('#photoAlbumYes').scroll_into_view_if_needed();f.locator('#photoAlbumYes').tap()
  f.wait_for_function("document.querySelectorAll('.photo-album-tile').length===15")
  f.locator('#photoAlbumClose').tap()
- assert f.locator('#titleGallery').is_visible()
+ assert f.locator('#go2OpenAlbum').is_visible()
  f.wait_for_function("!document.documentElement.classList.contains('go2-album-open')")
- assert f.evaluate("KordaTitle.active")
+ assert f.evaluate("!KordaTitle.active")
  assert f.evaluate("localStorage['go2.save.manual']")== 'fixture-manual-unchanged'
  assert f.evaluate("localStorage['go2.rescue.1']")=='7'
  # One more genuine reload tests committed deletion, not just DOM removal.
  with tab.expect_event('framenavigated',predicate=lambda q:q==f,timeout=60000):
   tab.evaluate("document.querySelector('iframe').contentWindow.location.reload()")
- f=active_frame(tab);f.locator('#titleGallery').tap()
+ f=active_frame(tab);f.locator('#titleGallery').tap();f.locator('#go2OpenAlbum').tap()
  f.wait_for_function("document.querySelectorAll('.photo-album-tile').length===15")
  f.locator('#photoAlbumClose').tap()
  print('MOBILE PASS: confirmation cancel/confirm, committed deletion across reload, unchanged synthetic campaign values',flush=True)
@@ -123,6 +134,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(**opts)
  # Separate desktop profile and a genuine mouse/keyboard, not a larger touch viewport.
  pc=b.new_context(viewport={'width':960,'height':540},is_mobile=False,has_touch=False,accept_downloads=True)
+ isolate_world(pc)
  pc.add_init_script(seed)
  desktop=pc.new_page();desktop.on('pageerror',lambda e:errors.append(str(e)))
  desktop.route('**/*.mp3*',lambda r:r.abort())
@@ -130,16 +142,16 @@ with sync_playwright() as pw:
  d.locator('#titleGallery').wait_for(state='visible')
  assert d.evaluate("navigator.maxTouchPoints===0")
  for n in range(3):d.evaluate(save,n)
- d.locator('#titleGallery').click();d.wait_for_function("document.querySelectorAll('.photo-album-tile').length===3")
+ d.locator('#titleGallery').click();d.locator('#go2OpenAlbum').click();d.wait_for_function("document.querySelectorAll('.photo-album-tile').length===3")
  # Reopen synchronously before the old native "close" event is delivered.
  d.evaluate("async()=>{document.querySelector('#go2PhotoGallery').close();await KordaPhotoGallery.open();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}")
  assert d.evaluate("KordaPhotoGallery.isOpen&&document.documentElement.classList.contains('go2-album-open')&&document.querySelectorAll('.photo-album-tile').length===3")
  desktop.screenshot(path=str(proof/'go2-album-desktop.png'))
  d.locator('.photo-album-tile').first.focus()
  desktop.keyboard.press('Space');d.locator('#photoAlbumDetail').wait_for(state='visible')
- assert d.evaluate("KordaPhotoGallery.isOpen&&KordaTitle.active")
+ assert d.evaluate("KordaPhotoGallery.isOpen&&!KordaTitle.active")
  desktop.keyboard.press('Escape')
- d.wait_for_function("!KordaPhotoGallery.isOpen&&KordaTitle.active&&document.activeElement?.id==='titleGallery'")
+ d.wait_for_function("!KordaPhotoGallery.isOpen&&!KordaTitle.active&&document.activeElement?.id==='go2OpenAlbum'")
  print('PASS gallery local persistence, real touch scroll, original PNG, quota, share, confirmed deletion and keyboard',errors,flush=True)
  assert not errors,errors
  b.close()

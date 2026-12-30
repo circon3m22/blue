@@ -149,14 +149,14 @@ const KordaPhotoGallery=(()=>{
     if(dialog)return;
     document.body.insertAdjacentHTML('beforeend',`<dialog id="go2PhotoGallery" aria-labelledby="photoAlbumTitle">
       <div class="photo-album-head">
-        <div><h2 id="photoAlbumTitle">ФОТОГАЛЕРЕЯ</h2><p id="photoAlbumInfo" aria-live="polite">Снимки на этом устройстве</p></div>
-        <button id="photoAlbumClose" type="button" aria-label="Закрыть галерею">Закрыть <span aria-hidden="true">×</span></button>
+        <div><h2 id="photoAlbumTitle">ГАЛЕРЕЯ</h2><p id="photoAlbumInfo" aria-live="polite">Снимки на этом устройстве</p></div>
+        <button id="photoAlbumClose" type="button" aria-label="Закрыть галерею"><svg aria-hidden="true" viewBox="0 0 12 12" width="21" height="21" fill="currentColor"><path d="M1 1h2v2h2v2h2V3h2V1h2v2H9v2H7v2h2v2h2v2H9V9H7V7H5v2H3v2H1V9h2V7h2V5H3V3H1Z"/><path d="M4 4h4v4H4Z"/></svg></button>
       </div>
       <section id="photoAlbumGrid" aria-label="Сохранённые снимки"></section>
       <section id="photoAlbumDetail" hidden aria-label="Просмотр снимка">
         <div class="photo-album-preview"><img id="photoAlbumOriginal" alt="Сохранённый снимок игры"></div>
         <div class="photo-album-actions">
-          <button type="button" id="photoAlbumBack">← К снимкам</button>
+          <button type="button" id="photoAlbumBack">К снимкам</button>
           <p id="photoAlbumMetadata"></p>
           <a id="photoAlbumDownload" class="photo-primary" download>Скачать PNG</a>
           <a id="photoAlbumFull" target="_blank" rel="noopener">Оригинал</a>
@@ -220,7 +220,7 @@ const KordaPhotoGallery=(()=>{
       text(info,items.length+' / '+MAX_PHOTOS+' · '+size(items.reduce((sum,item)=>sum+item.bytes,0)));
       if(!items.length){
         const empty=el('div','photo-empty');const title=el('strong');text(title,'Здесь пока нет снимков');
-        const hint=el('p');text(hint,'Откройте фоторежим в игре и сделайте снимок. Он появится здесь.');
+        const hint=el('p');text(hint,'Нажмите на значок камеры, чтобы сохранить первый кадр.');
         empty.append(title,hint);grid.append(empty);
       }
       const pendingThumbs=new WeakMap();
@@ -291,10 +291,27 @@ const KordaPhotoGallery=(()=>{
 // no download starts before they press its link.
 ;(()=>{
   let panel,link,label,close,timer=null,url=null;
-  document.body.insertAdjacentHTML('beforeend',`<aside id="go2PhotoHint" aria-label="Управление фоторежимом">
-    <span class="photo-hint-desktop">Удерживать мышь — ракурс · колесо — зум · Shift/Пробел — высота · F — снимок · Esc — выход</span>
-    <span class="photo-hint-touch">Провести — ракурс · щипок — зум · удержать — снимок · двойной тап — выход</span>
-  </aside>`);
+  document.body.insertAdjacentHTML('beforeend',`<nav id="go2PhotoTools" aria-label="Фоторежим">
+    <button id="go2OpenAlbum" type="button" aria-haspopup="dialog">
+      <svg aria-hidden="true" viewBox="0 0 16 16" width="23" height="23" fill="currentColor"><path fill-rule="evenodd" d="M2 1h14v12H2ZM4 3v8h10V3ZM5 10V9h1V7h2V6h1v2h2V7h1v2h1v1ZM11 4h2v2h-2ZM0 4h1v10h12v1H0Z"/></svg>ГАЛЕРЕЯ
+    </button>
+    <div id="go2PhotoHint">
+      <span class="photo-hint-desktop">Мышь · ракурс　 Колесо · зум　 Shift / Пробел · высота</span>
+      <span class="photo-hint-touch">Свайп · ракурс　 Щипок · зум</span>
+    </div>
+    <button id="go2Shutter" type="button" aria-label="Сделать снимок (F)" title="Сделать снимок (F)">
+      <svg aria-hidden="true" viewBox="0 0 16 16" width="26" height="26" fill="currentColor"><path fill-rule="evenodd" d="M1 4h4V2h6v2h4v10H1ZM6 6v1H5v4h1v1h4v-1h1V7h-1V6ZM7 8h2v2H7ZM12 5h2v1h-2Z"/></svg>
+    </button>
+    <button id="go2ExitPhoto" type="button" aria-label="Выйти из фоторежима (Esc)"><svg aria-hidden="true" viewBox="0 0 12 12" width="21" height="21" fill="currentColor"><path d="M1 1h2v2h2v2h2V3h2V1h2v2H9v2H7v2h2v2h2v2H9V9H7V7H5v2H3v2H1V9h2V7h2V5H3V3H1Z"/><path d="M4 4h4v4H4Z"/></svg></button>
+  </nav>`);
+  const album=document.getElementById('go2OpenAlbum');
+  album.onclick=()=>{album.focus({preventScroll:true});KordaPhotoGallery.open()};
+  document.getElementById('go2Shutter').onclick=()=>document.dispatchEvent(new Event('go2capture'));
+  document.getElementById('go2ExitPhoto').onclick=()=>document.dispatchEvent(new Event('go2exitphoto'));
+  // Keep the native dialog's Escape and keyboard navigation local to the album.
+  window.addEventListener('keydown',e=>{
+    if(KordaPhotoGallery.isOpen)e.stopImmediatePropagation();
+  },true);
   function reset(){
     if(timer!==null){clearTimeout(timer);timer=null}
     if(link){link.hidden=true;link.removeAttribute('href')}
