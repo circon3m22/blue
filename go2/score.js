@@ -5,6 +5,29 @@ const KordaScore = (() => {
   let enabled = true
   try { enabled = localStorage.getItem('go2.music') !== 'off' } catch {}
   const tracks = new Map()
+  // Only free-roam cues alternate. Keep combat and scripted cues deterministic.
+  const paired = new Set(['island','harbour','mangrove','marsh','dunes','winter',
+    'meadow','coast','canopy','vault','echoes','dawn'])
+  const nextTake = new Map()
+  const alternate = name => name+'-b'
+  let timer
+  function rotate(track) {
+    clearTimeout(timer)
+    if (!paired.has(track.name) || !enabled || track !== current) return
+    const check = () => {
+      if (!enabled || track !== current || context.state === 'closed') return
+      // An AudioContext pauses with the app, while a wall timer can keep running.
+      const duration=track.source.buffer.duration
+      const left=duration-(context.currentTime-track.start)%duration
+      if (left<=1.5 && desired()===track.name) {
+        update(true)
+        return
+      }
+      if (left<=8 && desired()===track.name) prepare(nextTake.get(track.name))
+      timer=setTimeout(check,Math.max(150,1000*(left>8?left-8:left-1.5)))
+    }
+    check()
+  }
   function prepare(name) {
     if (!context || !enabled) return
     if (!tracks.has(name)) {
@@ -24,25 +47,39 @@ const KordaScore = (() => {
     return tracks.get(name)
   }
   const desired=()=>region==='siege'||region==='vault'&&fighting?'siege':fighting?'battle':region
-  async function update() {
+  async function update(advance=false) {
     if (!context) return
     const name=desired()
     output.gain.setTargetAtTime(enabled ? Campaign.musicLevel*(name === 'island' ? .43 : .33) : 0, context.currentTime, .08)
-    if (!enabled || name === current?.name) { pending = null; return }
-    if (pending === name) return
-    pending = name
-    const buffer = await prepare(name)
-    if (pending !== name || context.state === 'closed') return
-    pending = null
-    if (!buffer) {
-      // A missed first download used to silence a region until the next crossing.
-      setTimeout(() => {
-        if (enabled && desired() === name && context.state !== 'closed') update()
-      }, 5000)
+    if (!enabled) { clearTimeout(timer); pending=null; return }
+    const same=current?.name===name
+    if (same && advance!==true) {
+      if (pending?.name!==name) { pending=null; rotate(current) }
       return
     }
-    const now = context.currentTime
-    const fade = name === 'fracture' || name === 'voyage' ? .16 : .85
+    if (pending?.name===name) return
+    const request=pending={name}
+    const pair=paired.has(name)
+    let take=pair ? nextTake.get(name) || alternate(name) : name
+    let buffer=await prepare(take)
+    if (pending!==request || context.state==='closed') return
+    if (!buffer && pair && !same) {
+      take=take===name?alternate(name):name
+      buffer=await prepare(take)
+      if (pending!==request || context.state==='closed') return
+    }
+    pending=null
+    if (!buffer) {
+      // The playing take loops safely through an offline transition.
+      clearTimeout(timer)
+      timer=setTimeout(()=>{
+        if(enabled && desired()===name && context.state!=='closed')update(same)
+      },5000)
+      return
+    }
+    clearTimeout(timer)
+    const now=context.currentTime
+    const fade = same ? 1.5 : (name === 'fracture' || name === 'voyage') ? .16 : .85
     if (current) {
       current.gain.setTargetAtTime(0, now, fade / 4)
       current.source.stop(now + fade * 1.5)
@@ -54,7 +91,11 @@ const KordaScore = (() => {
     channel.gain.value = 0
     channel.gain.setTargetAtTime(1, now, fade / 3)
     source.start()
-    current = {name,source,gain:channel.gain}
+    current = {name,source,gain:channel.gain,start:now}
+    if (pair) {
+      nextTake.set(name,take===name?alternate(name):name)
+      rotate(current)
+    }
   }
   function bind(ctx,destination,initial='island') {
     context=ctx
@@ -70,7 +111,7 @@ const KordaScore = (() => {
     const dawn = ['waking','clean','equip','approach','descent','river','crossing','crossed'].includes(stage)
     const ice = stage === 'crossing' && river && !river.finished && river.age >= 0
     enter(ice ? 'fracture' : dawn ? 'dawn' : 'winter')
-    if (stage === 'sleeping') prepare('dawn')
+    if (stage === 'sleeping') prepare(nextTake.get('dawn')||alternate('dawn'))
     if (stage === 'river' || stage === 'crossing') prepare('fracture')
     if (stage === 'crossed') prepare('voyage')
   }
