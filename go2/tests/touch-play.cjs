@@ -1,7 +1,8 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const source=require('fs').readFileSync(__dirname+'/../touch-play.js','utf8')
-function setup(){
+function setup(holdMs){
+  const timers=new Set(),flush=()=>{for(const f of timers)f();timers.clear()}
   const target=()=>{
     const handlers={}
     return {addEventListener:(key,fn)=>handlers[key]=fn,setPointerCapture(){},
@@ -9,12 +10,13 @@ function setup(){
   }
   const doc=target(),canvas=target(),sight=target(),med=target()
   const touch=require('vm').runInNewContext(source+';TouchPlay',{document:{...doc,querySelector:()=>null},matchMedia:()=>({matches:true}),
+    setTimeout:fn=>{timers.add(fn);return fn},clearTimeout:fn=>timers.delete(fn),
     innerWidth:800,innerHeight:400,performance,addEventListener(){}})
   const log=[]
-  touch.bind(canvas,{enabled:()=>true,run:on=>log.push(on?'run':'stop'),jump:()=>log.push('jump'),roll:()=>log.push('roll'),pan:()=>log.push('pan')})
+  touch.bind(canvas,{holdMs,enabled:()=>true,run:on=>log.push(on?'run':'stop'),jump:()=>log.push('jump'),roll:()=>log.push('roll'),pan:()=>log.push('pan')})
   touch.button(sight,()=>log.push('eye'))
   touch.button(med,()=>log.push('med'))
-  return {touch,canvas,sight,med,doc,log}
+  return {touch,canvas,sight,med,doc,log,flush}
 }
 test('right thumb can hold sprint during taps, and one swipe produces only one action',()=>{
   const {canvas,sight,med,log}=setup()
@@ -78,4 +80,35 @@ test('stick releases on an interrupted drag and ignores stale fingers',()=>{
  down(3);handlers.blur()
  down(4);handlers.pointercancel({pointerId:4})
  assert.deepEqual(out,[1,0,2,0,3,0,4,0])
+})
+test('winter flicks, slow swipes and taps never start sprint',()=>{
+ const {canvas,log,flush}=setup(145)
+ canvas.fire('pointerdown',1,620,180)
+ canvas.fire('pointermove',1,620,132)
+ assert.deepEqual(log,['jump'])
+ flush()
+ canvas.fire('pointerup',1)
+ canvas.fire('pointerdown',2,620,180)
+ canvas.fire('pointermove',2,622,192)
+ flush()
+ canvas.fire('pointermove',2,622,250)
+ canvas.fire('pointerup',2)
+ canvas.fire('pointerdown',3,620,180)
+ canvas.fire('pointerup',3)
+ flush()
+ assert.deepEqual(log,['jump','roll'])
+})
+test('winter hold survives minor drift and other buttons, and cancels cleanly',()=>{
+ const {canvas,log,doc,med,flush}=setup(145)
+ canvas.fire('pointerdown',1,630,180)
+ doc.fire('visibilitychange')
+ flush()
+ canvas.fire('pointerdown',2,630,180)
+ canvas.fire('pointermove',2,634,182)
+ assert.deepEqual(log,[])
+ flush()
+ med.fire('pointerdown',3)
+ canvas.fire('pointermove',2,634,251)
+ canvas.fire('lostpointercapture',2)
+ assert.deepEqual(log,['run','med','roll','stop'])
 })

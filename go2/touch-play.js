@@ -38,8 +38,10 @@ const TouchPlay=(()=>{
     let press=null
     function end(e){
       if(!press||e&&e.pointerId!==press.id)return
+      if(press.timer!=null)clearTimeout(press.timer)
+      const running=press.running
       press=null
-      actions.run(false)
+      if(running)actions.run(false)
     }
     function down(e){
       if(e.pointerType!=='touch'||!actions.enabled()||e.clientX<innerWidth*.5)return
@@ -47,13 +49,26 @@ const TouchPlay=(()=>{
       press={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,swiped:false}
       canvas.setPointerCapture(e.pointerId)
       e.stopImmediatePropagation()
-      actions.run(true)
+      const finger=press
+      function sprint(){
+        if(press!==finger||finger.swiped||!actions.enabled())return
+        finger.running=true
+        actions.run(true)
+      }
+      if(actions.holdMs)finger.timer=setTimeout(sprint,actions.holdMs)
+      else sprint()
     }
     function move(e){
       if(!press||e.pointerId!==press.id)return
       e.stopImmediatePropagation()
       if(!actions.enabled()){end(e);return}
       const dy=e.clientY-press.y,dx=e.clientX-press.x
+      // A slow swipe can start moving before it reaches the action threshold.
+      // Reserve that contact for the gesture, without delaying the action.
+      if(press.timer!=null&&!press.running&&Math.hypot(dx,dy)>9){
+        clearTimeout(press.timer)
+        press.timer=null
+      }
       if(!press.swiped&&Math.abs(dy)>Math.max(21,Math.min(38,innerHeight*.062))*(actions.swipe?.()??1)&&Math.abs(dy)>Math.abs(dx)*1.23){
         press.swiped=true
         if(dy<0)actions.jump()
