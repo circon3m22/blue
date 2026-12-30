@@ -562,7 +562,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=qa-68b35c053436"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-fc6fe46744ca"></script>
-<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./bay.js?v=qa-53fd8e4aaf2b"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-9aa53132d520"></script><link rel="stylesheet" href="./locker.css?v=qa-08e9499f6e06">
+<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./bay.js?v=qa-498e9c66f344"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-9aa53132d520"></script><link rel="stylesheet" href="./locker.css?v=qa-08e9499f6e06">
 <script src="./score.js?v=qa-615d1ec71970"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -9312,7 +9312,7 @@ for(let j=-3;j<=2;j++){
         }
         return indices.length<full.length?new bo(indices,1):null;
       }
-      const mat=new en({side:De,transparent:true,depthWrite:false,uniforms:{...skyCycle.shared,clock:d0,detail:{value:Ul()},swimmer},
+      const mat=new en({side:De,transparent:true,depthWrite:false,uniforms:{...skyCycle.shared,clock:d0,detail:{value:Ul()},quayFace:{value:ShellBay.breakwater(be)},swimmer},
         vertexShader:`
         uniform vec4 weather;
         ${IslandWaves.oceanShader}
@@ -9346,6 +9346,7 @@ for(let j=-3;j<=2;j++){
         varying vec3 sea;
         varying vec2 breaker,seaSlope;
         ${skyCycle.uniforms}${rainWater}
+        uniform sampler2D quayFace;
         uniform vec3 swimmer;
         uniform sampler2D detail;
         uniform float clock;
@@ -9426,6 +9427,18 @@ for(let j=-3;j<=2;j++){
             float lip=1.-smoothstep(.008,.066+.042*pores,depth+.029*(bubbles.a-.5));
             float cap=smoothstep(.095,.234,sea.y)*(1.-smoothstep(.28,1.34,depth));
             float froth=lip*(.4+.54*pores)+cap*(.13+.66*pores)+.18*pores*(1.-smoothstep(.11,.38,depth));
+            if(abs(port.x)<96.&&port.y<19.){
+              float faceZ=texture2D(quayFace,vec2((port.x+96.)/192.,.5)).r*25.5-9.;
+              if(faceZ> -8.96){
+                float gap=port.y-faceZ;
+                if(gap<-.13)discard;
+                float age=fract(turn);
+                float strike=smoothstep(.19,.38,age)*(1.-smoothstep(.38,.86,age));
+                float bounce=1.-smoothstep(.06,.43,abs(gap-2.7*max(0.,age-.38)));
+                float fringe=1.-smoothstep(.0,.32+1.12*strike,gap+.16*ripple.x);
+                froth=max(froth,(.36+.65*pores)*(fringe*(.55+strike)+bounce*.75*strike));
+              }
+            }
             white=mix(white,froth,inlet);
             tint=mix(tint,tint*vec3(.66,.83,.94),inlet);
           }
@@ -11420,7 +11433,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
     stairs(0,4.68,15.2,2.92,4.98,[6,6],.434,1.92);
     stairs(-22.4,2.86,20.25,2.68,4.94,[6,6],.393,1.15);
     stairs(14,2.59,21.65,2.97,4.96,[11],.39,0);
-    stairs(0,4.86,34.65,5.16,8.22,[9,9],.35,1.52);
+    stairs(0,4.86,34.65,5.16,ShellBay.plazaY,[9,9],.35,1.52);
     for(const [x,w] of [[-63,2.88],[-19.45,2.92],[10.4,2.72],[56,3.02]]){
       stairs(x,w,40.5,6.12,9.40,[9,10],.375,2.6);
     }
@@ -11450,7 +11463,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         const [hi,b]=contour[j],[lo,a]=contour[j-1];
         if(n<=hi){
           const terrace=je((12-abs(x))/5)*je((n-33)/9)*je((53-n)/2);
-          const middle=5.16+3.06*je((n-34.65)/7.82)+1.18*je((n-42.5)/11);
+          const middle=5.16+(ShellBay.plazaY-5.16)*je((n-34.65)/7.82);
           return (a+(b-a)*max(0,(n-lo)/(hi-lo)))*(1-terrace)+terrace*middle;
         }
       }
@@ -11502,6 +11515,8 @@ for(let j=iz-139;j<=iz+139;j++){
         y+=(16.7-y)*je((n-74)/3.3)*je((86-n)/(3-1.1*plaza));
         y+=(9.4-y)*je((3.3-abs(n-55))/1.66);
         y+=(5.04-y)*je((3.23-abs(n-30))/2);
+        const marketBlend=je((10.2-abs(u+.3))/1.85)*je((n-41.7)/1.88)*je((56-n)/1.6)
+        y+=(ShellBay.plazaY-y)*marketBlend
         for(const f of flights){
         {const checkpoint=TerrainWork.checkpoint();if(checkpoint)await checkpoint;}
 
@@ -11542,6 +11557,7 @@ for(let j=iz-139;j<=iz+139;j++){
       const h=lot(a,b,.17);
       if(h&&!h.ruin)return h.base+.115+(h===inside?h.level:0);
       const step=paving(a,b);if(step!==null)return step;
+      if(abs(a+.3)<=7.8&&abs(b+48.9)<=5.3&&(a>=-4.5||b<=-46.25))return ShellBay.plazaY+.018;
       if(abs(a)<2.6&&b>=-9&&b< -7)return Tg(-7)+(Mn(x,z)-Tg(-7))*je((-b-7)/2);
       return null;
     }
@@ -12990,7 +13006,8 @@ for(let j=iz-139;j<=iz+139;j++){
         }
         h=0;
         if(r>.79)c.push([x,z,r*1.02]);
-        if(j===2&&r>.67)impact.push([x,z+.9*r,r]);
+        ShellBay.rock(x,y,z,r)
+        if(y+.82*r>.1&&r>.72)impact.push([x,z+.84*r,r]);
       }
     }
     const spray=new Le(new Bn(1,5,3),new Re({color:0xe4fff6,transparent:true,opacity:.83,depthWrite:false}),impact.length*9);
@@ -13002,8 +13019,9 @@ for(let j=iz-139;j<=iz+139;j++){
       }
       for(const [x,z,r] of impact){
         if((x-camera.x)**2+(z-camera.z)**2+camera.y**2>78**2)continue;
-        const phase=(t*.336+11+x*.053+Math.sin(x*.35)*.117)%1;
-        const breaking=Math.min(1,phase*1.82),burst=(phase-.47)/.53;
+        const cycle=t*.185+.008*x+.061*Math.sin(.23*x+.42*t)
+        const phase=cycle-Math.floor(cycle)
+        const breaking=Math.min(1,phase*2.7),burst=(phase-.36)/.64;
         const pulse=Math.sin(Math.PI*phase);
         for(let j=-1;j<2;j++)drop(x+j*.48,.18+.18*pulse,z+3.9*(1-breaking)+.25*Math.sin(x+j+t),.6*pulse,.085*pulse,.29*pulse);
         if(burst<=0)continue;
@@ -13050,7 +13068,7 @@ for(let j=iz-139;j<=iz+139;j++){
       (d(F, 0, 0.29, 2.94, 2.2, 0.95, 0.18), g(oi, 0, 2.93, -1.7, 0.07, 5.7), c.push([q, y, 1.6]));
     }
     // A shell fountain. The tiles share the port's opaque instance batches.
-    const basinY=Ws(-3,-48);
+    const basinY=ShellBay.plazaY+.018;
     f(-3,basinY,-48);
     const tauH=Math.PI*2;
     g(0x4e4c54,0,.11,0,2.67,.33)
@@ -13594,7 +13612,7 @@ for(let j=iz-139;j<=iz+139;j++){
       }
       swallows.push(bird);
     }
-    const bayDraw=ShellBay.decorate(be,s,CoveArt,(x,z)=>Mn(...Fl(x,z)),Eg,ed(53216),c)
+    const bayDraw=ShellBay.decorate(be,s,CoveArt,(x,z)=>Mn(...Fl(x,z)),Eg,ed(53216),c,Harbour.roads)
     function breeze(camera) {
       let t = d0.value;
       bayDraw(camera,t)

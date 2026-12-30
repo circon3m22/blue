@@ -33,18 +33,64 @@ const ShellBay=(()=>{
   function clearView(x,z){
     return cottages.some(([a,b])=>Math.hypot(x-a,z-b)<11.5||Math.hypot(x-a+2,z-b-7)<10)
   }
-  function decorate(T,root,art,ground,coast,random,solids){
+  const plazaY=9.4
+  // Sample the seaward envelope of emergent boulders at 10 cm intervals.
+  // Empty samples leave the beach, pier and gaps between rock groups open.
+  const profile=new Uint8Array(1920)
+  let wall
+  function rock(x,y,z,r){
+    const h=y+.82*r
+    if(h<.08)return
+    const width=1.28*r*min(1,Math.sqrt(h/r))
+    for(let i=max(0,Math.floor((x-width+96)*10));i<min(profile.length,(x+width+96)*10);i++){
+      const u=((i+.5)*.1-96-x)/width
+      if(abs(u)>=1)continue
+      const front=z+.83*r*Math.sqrt(1-u*u)
+      profile[i]=max(profile[i],min(255,Math.round((front+9)*10)))
+    }
+  }
+  function breakwater(T){
+    if(!wall){
+      wall=new T.DataTexture(profile,profile.length,1,T.RedFormat)
+      wall.minFilter=wall.magFilter=T.NearestFilter
+      wall.needsUpdate=true
+    }
+    return wall
+  }
+  function decorate(T,root,art,ground,coast,random,solids,roads){
     const quay=art(({box,rod,pole,bud,tri})=>{
       const stone=[0xd9b486,0xc79972,0xe3c598,0xb68765]
+      // Limestone setts. Inset joints and the glazed medallion sit above the bed.
+      const y0=plazaY+.018
+      box(0x83604f,-.3,plazaY-.081,-50.225,15.6,.18,7.95)
+      box(0x83604f,1.5,plazaY-.081,-44.925,12,.18,2.65)
+      // Retain the terrace over the workshop and the east stair cutting.
+      for(const [x,z,len,angle] of [[-6.3,-46.25,3.6,0],[-4.5,-44.925,2.65,PI/2],[7.5,-47,6.8,PI/2],[5,-43.6,5,0]]){
+        const n=Math.ceil(len/.82)
+        for(let l=0;l<n;l++)for(let j=0;j<9;j++){
+          const offset=(l+.5)*len/n-len/2
+          box(stone[(j*3+l)%4],x+cos(angle)*offset,plazaY-.225-j*.45,z-sin(angle)*offset,len/n-.008,.444,.22,0,angle)
+        }
+      }
+      const palette=[0xe7d2ab,0xe5ca9f,0xeed6aa,0xdac398,0xe4cfae]
+      for(let row=0;row<20;row++)for(let col=0;col<26;col++){
+        const X=-7.8+col*.6,Z=-53.935+row*.53
+        if(row>=15&&col<6||hypot(X+3,Z+48)<2.06)continue
+        const border=col===0||row===0||col===25||row===19
+        const c=border?(col+row)%2?0x33797d:0x5d9b93:palette[(row*37+col*13+row*col)%5]
+        const a=[X-.289,y0,Z-.255],b=[X+.289,y0,Z-.255],d=[X-.289,y0,Z+.255],e=[X+.289,y0,Z+.255]
+        tri(c,a,e,b);tri(c,a,d,e)
+        if(!border&&row%3===0&&col%3===0)box(0xb87544,X,y0+.004,Z,.142,.006,.142,0,PI/4)
+      }
       // Curved mosaic and eight compass points around the central basin.
       for(let j=0;j<96;j++){
         const a=j*PI/48,x=sin(a),z=cos(a)
         for(let band=0;band<3;band++){
           const r=2.78+band*.21,X=-3+x*r,Z=-48+z*r
-          box(band===1?j%3?0x39878a:0x245365:0xe9cf9a,X,ground(X,Z)+.047,Z,.21,.062,.197,0,a)
+          box(band===1?j%3?0x39878a:0x245365:0xe9cf9a,X,plazaY+.046,Z,.21,.062,.197,0,a)
         }
         if(!(j%12)){
-          const point=(r,w)=>{const u=-3+r*x+w*z,v=-48+r*z-w*x;return [u,ground(u,v)+.085,v]}
+          const point=(r,w)=>{const u=-3+r*x+w*z,v=-48+r*z-w*x;return [u,plazaY+.053,v]}
           tri(0x418888,point(3.28,-.33),point(4.19,0),point(3.28,0))
           tri(0x275666,point(3.28,.33),point(4.19,0),point(3.28,0))
         }
@@ -55,27 +101,27 @@ const ShellBay=(()=>{
         for(const z of [-47.82,-46.18])box(0x594638,x,y+.215,z,.42,.49,.156)
         for(let j=0;j<2;j++)box(0xa56643,x+Math.sign(x)*.24,y+.74+j*.19,-47,.09,.16,2.38)
       }
-      // Brick kerbs with inset glazed bands, bollards, lanterns and mooring lines.
-      for(let i=-85;i<=87;i++){
-        const z=-9.56-.55*Math.sin(i*.14)
-        for(const s of [-1,1]){
-          const v=z+s*1.94,y=ground(i,v)
-          box(stone[(i+88)%4],i,y+.018,v,.976,.128,.39)
-          box(i%2?0x397477:0xc49156,i,y+.082,v,.94,.045,.106)
-        }
-        if(abs(i)<5||abs(i)%12)continue
-        const v=z+2.41,y=ground(i,v)
+      // The road mask already contains kerbs and their intersection cutouts.
+      // Set lamp posts from that very same surveyed centreline.
+      const [, ...knots]=roads[0]
+      let last
+      for(let i=-72;i<=84;i+=12){
+        if(!i){last=null;continue}
+        const j=knots.findIndex(([x])=>x>=i)
+        const [x0,z0]=knots[j-1],[x1,z1]=knots[j]
+        const v=z0+(z1-z0)*(i-x0)/(x1-x0)+2.53,y=ground(i,v)
         pole(0x473b38,i,y+1.27,v,.068,2.55,.068)
         pole(0x936743,i,y+.16,v,.167,.37,.167)
         box(0xe4ac61,i,y+2.56,v,.274,.44,.274)
         for(const a of [-1,1])for(const b of [-1,1])box(0x413b39,i+.15*a,y+2.56,v+.15*b,.043,.47,.043)
         box(0x365357,i,y+2.83,v,.46,.106,.46)
-        if(i!==-84&&i!==12)for(let k=0;k<8;k++){
-          const knot=n=>[i-12+1.5*n,y+2.36-.61*sin(n*PI/8),v]
+        if(last)for(let k=0;k<8;k++){
+          const knot=n=>[i-12+1.5*n,last.y+(y-last.y)*n/8+2.36-.61*sin(n*PI/8),last.v+(v-last.v)*n/8]
           rod(0x624533,knot(k),knot(k+1),.019)
           const [u,h,w]=knot(k)
           if(k%2)bud(0xffcc79,u,h-.114,w,.074,.12,.074)
         }
+        last={y,v}
       }
       for(let i=0;i<275;i++){
         const village=i<106,x=village?-95+random()*55:random()*171-84
@@ -105,8 +151,9 @@ const ShellBay=(()=>{
       }
     },'Ракушки · набережная и рыбацкий берег')
     root.add(quay)
+    if(wall)wall.needsUpdate=true
     // The global water mesh follows the actual seabed on both sides.
     return eye=>{quay.visible=eye.lengthSq()<180*180}
   }
-  return {homes,names,shoreHeight,clearView,decorate}
+  return {homes,names,shoreHeight,clearView,decorate,plazaY,rock,breakwater}
 })()
