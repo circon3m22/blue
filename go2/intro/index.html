@@ -7,15 +7,15 @@
   canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}
 </style>
 <canvas width="1920" height="1080"></canvas>
-<script src="assets.js?v=scene5"></script>
-<script src="engine.js?v=scene5"></script>
-<script src="layout.js?v=scene5"></script>
-<script src="logo.js?v=scene5"></script>
+<script src="assets.js?v=classic-f6f7714"></script>
+<script src="engine.js?v=classic-f6f7714"></script>
+<script src="layout.js?v=classic-f6f7714"></script>
+<script src="logo.js?v=classic-f6f7714"></script>
 <script>
   // The parent owns playback, including pause, sound and deliberate replay.
   async function prepare(){
     const canvas=document.querySelector('canvas')
-    const response=await fetch('./palette.rgb?v=scene5')
+    const response=await fetch('./palette.rgb?v=classic-f6f7714')
     if(!response.ok)throw Error('Missing palette')
     ASSETS.lut=new Uint8Array(await response.arrayBuffer())
     const engine=await createEngine(canvas,ASSETS)

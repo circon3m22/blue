@@ -25,7 +25,6 @@ const LOGO = (() => {
   const grad = v => v < .5 ? [255, lerp(238, 195, v*2), lerp(184, 100, v*2)] : [lerp(255, 243, v*2-1), lerp(195, 122, v*2-1), lerp(100, 92, v*2-1)];
 
   return function draw(c, t) {
-
     if (t < 10.74) return;
     const morph = seg(t, 10.8, 11.3), box = seg(t, 10.96, 11.22), foil = 1 - smooth(seg(t, 10.74, 10.98));
     // неоновое свечение вокруг плашки и мягкий ореол

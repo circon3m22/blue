@@ -1,214 +1,194 @@
 'use strict';
-/* Один непрерывный пролёт по коридору: пляж → болото → пустыня → дорога к замку → тронный зал.
-   Мир общий: одно небо, одна земля, замок на горизонте. Координаты — настоящие, мировые. */
-const GY = -3;                                   // высота земли
-const FOG = [.93, .45, .44];                     // цвет дымки у горизонта
-const smoother = u => { u = clamp(u); return u*u*u*(u*(u*6 - 15) + 10); };
-const C = { ink: [.075,.05,.14], plum: [.26,.14,.35], gold: [1,.82,.4], cream: [1,.94,.8], coral: [.95,.48,.36], teal: [.18,.41,.45], berry: [.72,.26,.42] };
+/* Раскадровка. Каждый объект задаётся так, как выглядит в момент, когда камера «стоит» у своей сцены:
+   L(сцена, картинка, d — расстояние до камеры, x/y — позиция на экране −1…1, h — доля высоты кадра). */
 
-/* ---------------- камера: профиль скорости без рывков ---------------- */
-const Z_END = -108, T_END = 8.15, BACK = [8.25, 10.68];
-const CAM = (() => {
-  const N = 996, dt = T_END/N;
-  const make = V => { const keys = [[0,.5],[.9,1.6],[1.35,4],[2.7,V],[6.2,V],[7.55,4],[T_END,0]];
-    const v = t => { let i = 0; while (i < keys.length - 2 && t > keys[i+1][0]) i++;
-      const [a, p] = keys[i], [b, q] = keys[i+1]; return lerp(p, q, smooth((t - a)/(b - a))); };
-    const d = [0]; for (let i = 1; i <= N; i++) d.push(d[i-1] + v((i - .5)*dt)*dt); return d; };
-  const d0 = make(0)[N], d1 = make(1)[N], tab = make((16 - Z_END - d0)/(d1 - d0));
-  const fwd = t => { const u = clamp(t/dt, 0, N), i = Math.min(N - 1, Math.floor(u)); return 16 - lerp(tab[i], tab[i+1], u - i); };
-  const z = t => t <= BACK[0] ? fwd(Math.min(t, T_END)) : lerp(Z_END, 16, smoother(seg(t, BACK[0], BACK[1])));
-  const when = q => { for (let i = 0; i <= N; i++) if (16 - tab[i] <= q) return i*dt; return T_END; };
-  return { z, when };
-})();
+const STATION = [-6, -26, -46, -66, -88];       // где камера останавливается (по Z)
+const MID = [-16, -36, -56, -77];               // где одна сцена растворяется в следующей
+const BGS = ['bg_beach', 'bg_swamp', 'bg_desert', 'bg_castle', 'bg_sky'];
 
-/* внутри «двойки» внутренняя камера движется медленнее — мир сразу виден крупно */
+const camZ = spline([[0,16],[.45,15.6],[1.2,13.2],[1.62,7],[2.02,-3],[2.6,-6.6],[3.2,-9],[3.72,-22],[4.1,-26],[4.62,-28.6],
+  [5.14,-43],[5.5,-46],[6.0,-48.6],[6.45,-62],[6.8,-66],[7.12,-70],[7.7,-86.2],[8.25,-87.5],[9.2,-88.6],   // пролёт вперёд
+  [9.45,-80],[9.75,-46],[10.02,-10],[10.28,5],[10.55,14.6],[10.85,16],[12,16]]);                       // быстро назад
+const camRoll = spline([[0,0],[1.3,0],[1.8,.06],[2.4,-.02],[3.5,.05],[4.2,-.012],[5,-.055],[5.6,0],[6.5,.045],[7,-.012],[7.7,-.022],[8.4,0],[9.45,.09],[10,-.09],[10.55,0],[12,0]]);
+const SHAKES = [[5.30,.5],[5.55,.5],[5.83,1.3],[7.68,1.0],[11.27,.55]];
+
+/* внутри «двойки» мир всегда виден крупно: внутренняя камера движется медленнее внешней */
 const inner = z => { const x = z + 6; return x <= 0 ? z : -6 + .22*x + .78*(1 - Math.exp(-x)); };
 
 function camera(t) {
-  t = clamp(t, 0, 12);
-  const z = CAM.z(t);
-  const env = smooth(seg(t, 2.1, 3.4))*(1 - smooth(seg(t, 6.6, 7.9))) + .5*smooth(seg(t, 8.5, 9.2))*(1 - smooth(seg(t, 9.8, 10.5)));
-  const x = .75*Math.sin(t*1.25 - 1.2)*env, y = .22*Math.sin(t*1.7 + .4)*env;
-  const speed = Math.abs(CAM.z(t + 1/120) - CAM.z(Math.max(0, t - 1/120)))*60;
-  return { t, z, zi: inner(z), x, y, roll: .022*Math.sin(t*1.1)*env, speed, tan: TAN, blur: clamp((speed - 28)/1100, 0, .055) };
+  const z = camZ(t), env = smooth(seg(t, 1.9, 2.5))*(1 - smooth(seg(t, 9.9, 10.4)));
+  let x = Math.sin(t*1.9)*.24*env, y = Math.sin(t*2.6 + 1)*.13*env, amp = 0;
+  for (const [at, k] of SHAKES) if (t >= at) amp += k*Math.exp(-(t - at)*13);
+  x += Math.sin(t*190)*amp*.085; y += Math.cos(t*163)*amp*.07;
+  const speed = Math.abs(camZ(t + 1/120) - camZ(t - 1/120))*60;
+  return { z, zi: inner(z), x, y, roll: camRoll(t), blur: clamp((speed - 16)/620, 0, .17) };
 }
 
-/* ---------------- объекты мира ---------------- */
+function background(t, cam) {
+  const z = cam.zi; let i = 0, p = 0;
+  while (i < 4) { p = smooth((MID[i] + 3.5 - z)/7); if (p < 1) break; i++; p = 0; }
+  const zoom = k => clamp(1.02 + (STATION[k] + 3 - z)*.022, 1, 1.3);
+  const j = p > 0 ? i + 1 : i;
+  return { a: BGS[i], b: BGS[j], p, za: zoom(i), zb: zoom(j), water: i <= 1 ? 1 : 0 };
+}
+
+/* ---------------- слои ---------------- */
 const LAYERS = [];
-/* O(картинка, x, y центра, z, высота) */
-function O(tex, x, y, z, H, o = {}) { const s = { id: LAYERS.length, tex, x, y, z, H, ...o }; LAYERS.push(s); return s; }
-/* G(…) — объект, стоящий на земле */
-function G(tex, x, z, H, o = {}) { return O(tex, x, GY + H/2 - (o.sink || 0), z, H, o); }
-const A = (fps, off = 0) => ({ anim: fps, off });
+function L(st, tex, d, x, y, h, o = {}) { LAYERS.push({ st, tex, d, x, y, h, ...o }); }
+const A = (fps, off = 0) => ({ anim: fps, off });                        // покадровая анимация (лист 4×2)
+const bob = (x, y, f, ph = 0) => ({ bob: [x, y, f, ph] });
+const C = { ink: [.075,.05,.14], plum: [.26,.14,.35], berry: [.72,.26,.42], coral: [.95,.48,.36], gold: [1,.82,.4], cream: [1,.94,.8], teal: [.18,.41,.45] };
+const tint = (c, k) => ({ tint: C[c], tk: k });
+const between = (t, a, b) => t >= a && t < b;
 
-/* стены коридора: идут без разрывов, соседние локации перемешиваются на стыках */
-const biome = z => z > -20 ? 0 : z > -40 ? 1 : z > -58 ? 2 : z > -76 ? 5 : z > -92 ? 3 : 4;   // 5 — снежный перевал
-let k = 0;
-for (let z = -.5; z > -118; z -= 2.3) for (const s of [-1, 1]) {
-  k++; const r = i => rnd(k*13 + i), q = () => ({ flip: s > 0 });
-  const zz = z - r(1)*1.4, b = biome(zz + (r(2) - .5)*7), x = s*(6 + r(3)*1.4), far = s*(10 + r(4)*5);
-  if (b === 0) {
-    G(['palm0','palm1','palm2','palm3'][k % 4], x + s*.6, zz, 8 + r(5)*3, { ...q(), sway: .025 });
-    G(['bush','flower_c','flower_y','bush'][(k*3) % 4], s*(4 + r(6)), zz - .9, 1.5 + r(7), q());
-    G(['palm2','palm3','palm0'][k % 3], far, zz - 1, 7 + r(8)*4, q());
-  } else if (b === 1) {
-    if (k % 3 !== 0) G('mangrove', x + s*.8, zz, 7.5 + r(5)*2.5, q());
-    G('reeds', s*(4.2 + r(6)), zz - .7, 2 + r(7)*1.2, { ...q(), sway: .04 });
-    G('mangrove', far, zz - 1.2, 7 + r(8)*3, { flip: s < 0 });
-    if (k % 4 === 1) O('lantern', s*4.2, 1.7, zz - .4, 2.6, { sway: .1 });
-  } else if (b === 2) {
-    G('rock1', s*(4.6 + r(5)*1.6), zz, 1.3 + r(6)*1.9, q());
-    if (k % 3 === 0) G('flag', s*(5.6 + r(7)), zz - .5, 6.2, { ...q(), sway: .035 });
-    G('rock1', far, zz - 1, 3 + r(8)*3.5, q());
-    if (k % 3 === 1) G('bush', s*(6.5 + r(9)*2), zz - 1, 1.6, q());
-  } else if (b === 5) {                                   // перевал: снежные ели, валуны и пики стеной
-    G(k % 2 ? 'snow_pine' : 'snow_pine2', x + s*.3, zz, 6.5 + r(5)*3.5, q());
-    G('snow_rock', s*(4.4 + r(6)*1.2), zz - .9, 1 + r(7)*1.3, q());
-    if (k % 3 === 0) G(k % 2 ? 'snow_peak' : 'snow_peak2', s*(12.5 + r(8)*5), zz - 2, 13 + r(9)*7, { ...q(), fog: .7 });
-    G('snow_pine', far - s*.5, zz - 1.4, 8 + r(10)*4, { flip: s < 0 });
-  } else if (b === 3) {
-    if (k % 2 === 0) { G('column', x, zz, 8.6, q()); O('a_flame', x - s*.75, 1.1, zz + .1, 1.2, A(16, k)); }
-    else G('flag', s*(6.4 + r(5)), zz, 6.6, { ...q(), sway: .035 });
-    G('bush', s*(4.6 + r(6)), zz - .8, 1.2 + r(7)*.6, q());
-    G('palm3', far, zz - 1, 8 + r(8)*3, q());
-  } else {
-    G('column', s*5.9, zz, 9.6, q()); O('a_flame', s*5.1, .7, zz + .1, 1.3, A(16, k + 3));
-    if (k % 2) O('flag', s*7.6, 1.2, zz - .9, 7, { ...q(), sway: .03 });
-    G('column', s*10.5, zz - 1.4, 11, { flip: s < 0 });
-  }
+/* 0 — тропики (их видно внутри цифры с самого начала) */
+L(0,'sun', 9.8, 0,-.02,1.0, { near: 4.5, nearW: 2.5 });
+for (const [tx, x, y, r, h] of [['crown0',-.36,-.04,1.15,.46],['crown0',-.4,-.34,1.8,.42],['crown1',.36,-.04,-1.15,.46],['crown1',.4,-.34,-1.8,.42]])
+  L(0, tx, 9.4, x, y, h, { rot: r, sway: .05 });
+L(0,'palm0', 8.6, -.86,-.04,1.5, { sway: .025 });
+L(0,'palm1', 8.8, .88,-.07,1.45, { sway: .022, flip: true });
+L(0,'palm2', 10.5, -.56,-.18,.82, { sway: .02 });
+L(0,'palm3', 10.5, .6,-.14,.86, { sway: .02 });
+L(0,'bush', 7.8, -.68,-.84,.38);  L(0,'bush', 7.7, .68,-.86,.38, { flip: true });
+const duck = (cam) => smooth((-7.6 - cam.zi)/3.6);
+L(0,'dog_front', 8, 0,-.33,.8, { ...bob(0,.018,5), shadow: true, near: 2, f: (t, cam) => ({ y: -.33 - duck(cam)*1.5 }) });
+L(0,'icon1', 7.9, .17,-.43,.16, { rot: .25, ...bob(0,.02,5), shadow: true, near: 2, f: (t, cam) => ({ y: -.43 - duck(cam)*1.5 }) });
+L(0,'chest', 7.5, .28,-.76,.28, { shadow: true });
+L(0,'flower_c', 7.4, -.38,-.83,.46);  L(0,'flower_y', 7.3, .46,-.87,.42);
+L(0,'flower_y', 7.6, -.86,-.66,.46);  L(0,'flower_c', 7.2, .88,-.64,.52);
+L(0,'coin', 7, -.6,.56,.17, { ...bob(0,.03,3), shadow: true });  L(0,'coin', 7, .62,.6,.13, { ...bob(0,.03,3,2), shadow: true });
+L(0,'coin', 8.6, -.24,.76,.09, bob(0,.03,3,4));
+for (const [x, y, h, i] of [[-.3,.54,.14,0],[.34,.72,.1,3],[.54,.38,.075,5]])
+  L(0,'a_bird', 7.5, x, y, h, { ...A(14, i), f: t => ({ x: x + (t - 2)*.09 }) });
+L(0,'flower_c', 3.4, 1.05,.56,.62, { rot: -.5 });
+L(0,'bush', 3.3, -1.18,-.9,.68, { rot: .4 });
+L(0,'crown1', 3.8, -1.08,.92,.56, { rot: 2.4, ...tint('ink', .35) });
+L(0,'crown0', 3.6, 1.12,-.86,.56, { rot: -2.2, ...tint('ink', .35) });
+
+/* 1 — болота */
+L(1,'mangrove', 11.2, -.3,-.1,.82, tint('teal', .35));  L(1,'mangrove', 11.4, .36,-.06,.74, { flip: true, ...tint('teal', .35) });
+L(1,'mangrove', 9.6, -.76,.02,1.58, { shadow: true });  L(1,'mangrove', 9.4, .82,.05,1.62, { flip: true, shadow: true });
+L(1,'lantern', 8, -.36,.62,.44, { sway: .07 });  L(1,'lantern', 8.2, .4,.72,.36, { sway: .09 });
+L(1,'a_walk', 8.4, -.3,-.4,.66, { ...A(12), shadow: true, ...bob(.012,.012,6) });
+L(1,'a_walk', 8.6, .24,-.48,.5, { ...A(12, 3), flip: true, shadow: true });
+L(1,'reeds', 7.5, -.2,-.9,.46, { sway: .03 });  L(1,'reeds', 7.6, .56,-.86,.54, { sway: .04, flip: true });  L(1,'reeds', 7.4, -.76,-.84,.6, { sway: .035 });
+L(1,'a_bird', 7, .62,.1,.7, { ...A(11), shadow: true, f: t => ({ x: lerp(1.5, .56, back(seg(t, 3.55, 4.3), 1.2)) - seg(t, 4.3, 5)*.1, y: .1 + Math.sin(t*7)*.03 }) });
+L(1,'a_swing', 5, -.95,-.55,1.15, { ...A(10), shadow: true, f: t => ({ x: lerp(-1.6, -.9, back(seg(t, 3.7, 4.25))) }) });
+L(1,'reeds', 3.5, 1.08,-.72,1.05, { flip: true, ...tint('ink', .5) });
+L(1,'lantern', 3.6, -1.02,.68,.72, { sway: .1 });
+L(1,'mangrove', 4, 1.3,.18,1.7, tint('ink', .55));
+
+/* 2 — пустыня, схватка */
+const KX = t => lerp(-1.0, -.46, smooth(seg(t, 4.75, 5.28)));
+const SHOTS = [5.30, 5.55, 5.80];
+const recoil = t => SHOTS.reduce((s, a) => s + (t >= a ? Math.max(0, 1 - (t - a)/.12) : 0), 0);
+L(2,'rock1', 11, -.22,-.32,.2, { flip: true });
+L(2,'flag', 9.6, -.9,.02,1.15, { sway: .035 });  L(2,'flag', 9.6, .92,.02,1.15, { flip: true, sway: .035 });
+L(2,'rock1', 9, -.78,-.6,.44, { shadow: true });  L(2,'rock1', 9, .8,-.64,.4, { flip: true, shadow: true });
+L(2,'a_walk', 9.6, .74,-.27,.46, { ...A(12, 2), shadow: true });
+L(2,'a_swing', 8, .44,-.36,.74, { ...A(12), shadow: true, f: t => { const hit = SHOTS.some(a => between(t, a + .06, a + .12));
+  return { x: .44 + recoil(t - .06)*.025, tk: hit ? .75 : 0, tint: C.cream }; } });
+L(2,'a_dogrun', 8, -.46,-.37,.74, { flip: true, shadow: true, f: t => ({ x: KX(t) - recoil(t)*.02, frame: t < 5.28 ? Math.floor(t*14) % 8 : 0 }), anim: 14 });
+L(2,'icon1', 7.9, -.27,-.43,.19, { shadow: true, f: t => ({ x: KX(t) + .19 - recoil(t)*.035, rot: recoil(t)*.35 }) });
+for (const a of SHOTS) {
+  L(2,'flash', 7.8, -.1,-.39,.24, { f: t => ({ hide: !between(t, a, a + .07), x: KX(t) + .33, h: .24 - (t - a)*1.2 }) });
+  L(2,'white', 7.85, 0,-.39,.014, { ar: 10, ...tint('cream', .62), f: t => ({ hide: !between(t, a, a + .09), x: lerp(KX(t) + .36, .36, seg(t, a, a + .09)) }) });
 }
+L(2,'a_burst', 7.6, .43,-.22,.95, { f: t => ({ hide: !between(t, 5.83, 6.3), frame: Math.floor(seg(t, 5.83, 6.3)*7.99) }), anim: 1 });
+L(2,'icon4', 6, 0,.2,.26, { shadow: true, f: t => ({ x: lerp(-.3, .22, seg(t, 4.9, 6.3)), y: .08 + Math.sin(seg(t, 4.9, 6.3)*2.6)*.5, rot: t*7 }) });
+L(2,'icon5', 6.6, -.14,.66,.25, { rot: -.3, sway: .25, ...bob(0,.04,4), shadow: true });
+L(2,'icon3', 6.2, .84,.62,.22, { rot: .2, sway: .15, ...bob(0,.04,3,1), shadow: true });
+L(2,'icon2', 6.6, -.86,.56,.3, { rot: -.5, sway: .2, ...bob(0,.04,3,3), shadow: true });
+L(2,'icon7', 7, .58,.74,.15, { rot: .4, sway: .3, shadow: true });
+L(2,'icon6', 6.8, -.56,.76,.14, { rot: -.6, sway: .3, shadow: true });
+L(2,'icon4', 3.4, -1.0,.34,.46, { spin: 2.4 });
+L(2,'icon5', 3.2, 1.08,-.55,.62, { spin: -1.8 });
+for (let i = 0; i < 3; i++) L(2,'a_bird', 10, .1 + i*.18, .5 + (i % 2)*.14, .09 - i*.012, { ...A(13, i*2), ...tint('plum', .6), f: t => ({ x: .5 + i*.17 - (t - 5.2)*.22 }) });
 
-/* арки и медальон стоят поперёк пути — камера проходит сквозь них */
-G('arch', 0, -75.5, 11.5, { fog: .6 });
-G('arch', 0, -83.5, 11.5, { fog: .6 });
-O('medallion', 0, .25, -88, 7.4);
-O('a_bird', -2.15, .1, -88.1, 2.2, { ...A(12), flip: true });
-O('a_bird', 2.15, .1, -88.1, 2.2, A(12, 4));
-G('arch', 0, -93, 12.5);
+/* 3 — арки замка и золотой медальон со скебобами */
+L(3,'column', 10, -.86,0,1.7, { shadow: true });  L(3,'column', 10, .86,0,1.7, { flip: true, shadow: true });
+L(3,'arch', 8.6, 0,.02,2.1, { shadow: true });
+L(3,'medallion', 7, 0,0,1.04, { shadow: true, ...bob(0,.012,3) });
+L(3,'a_bird', 6.9, -.245,0,.36, { ...A(9), flip: true, shadow: true, ...bob(.012,.03,4) });
+L(3,'a_bird', 6.9, .245,0,.36, { ...A(9, 4), shadow: true, ...bob(.012,.03,4,3) });
+L(3,'arch', 5.4, 0,.12,3.15, tint('ink', .28));
+for (const [x, y, h, d] of [[-.7,.62,.17,6.2],[.72,.6,.17,6.2],[-.3,.76,.1,9],[.3,.78,.1,9]]) L(3,'coin', d, x, y, h, { ...bob(0,.035,4,x*9), shadow: true });
+for (const x of [-.62, .62]) L(3,'a_flame', 7.9, x,-.66,.34, { ...A(16, x > 0 ? 3 : 0) });
+L(3,'flag', 3.8, -1.16,-.18,1.65, tint('ink', .3));  L(3,'flag', 3.8, 1.16,-.18,1.65, { flip: true, ...tint('ink', .3) });
 
-/* пляж: монеты, сундук, птицы */
-G('chest', 3.5, -13, 1.7);
-for (const [x, y, z, i] of [[-3.3,1.4,-9,0],[3.4,1.9,-14,1],[-2.9,2.2,-19,2]]) O('coin', x, y, z, 1.05, { sway: .25, f: t => ({ y: y + Math.sin(t*4 + i*2)*.18 }) });
-for (const [x, y, z, i] of [[-2.6,1.7,-13,0],[2.2,2.6,-17,3],[.7,2.2,-24,5]]) O('a_bird', x, y, z, .95, { ...A(14, i), f: t => ({ z: z - Math.max(0, t - 1.6)*2.4 }) });
+/* 4 — главная картина */
+L(4,'sun', 16, 0,.14,1.34);
+L(4,'king', 12.5, 0,.3,.92, { ...tint('plum', .38), shadow: true, f: t => ({ y: lerp(-.3, .32, back(seg(t, 7.4, 8.35), 1.1)) + Math.sin(t*2.2)*.012 }) });
+L(4,'castle', 11, 0,-.36,.52, { shadow: true });
+L(4,'flag', 10.4, -.8,-.14,.92, { sway: .03 });  L(4,'flag', 10.4, .8,-.14,.92, { flip: true, sway: .03 });
+L(4,'palm2', 9.6, -1.06,-.08,1.36, { sway: .02, ...tint('ink', .42) });  L(4,'palm3', 9.6, 1.06,-.1,1.36, { sway: .02, ...tint('ink', .42) });
+L(4,'a_walk', 9, -.74,-.5,.36, { ...A(8), shadow: true });  L(4,'a_walk', 9, .74,-.52,.36, { ...A(8, 4), flip: true, shadow: true });
+L(4,'rocks', 8.3, 0,-.92,.54, { shadow: true });
+L(4,'rock1', 8.2, -.66,-.88,.38, tint('plum', .5));  L(4,'rock1', 8.2, .7,-.88,.38, { flip: true, ...tint('plum', .5) });
+L(4,'a_swing', 8.1, -.45,-.52,.48, { ...A(9), shadow: true });
+L(4,'a_walk', 8.1, .45,-.55,.48, { ...A(9, 2), flip: true, shadow: true });
+L(4,'dog_front', 7.7, 0,-.43,.66, { shadow: true, ...bob(0,.012,4) });
+L(4,'icon1', 7.65, .15,-.44,.15, { rot: .75, shadow: true, ...bob(0,.014,4) });
+L(4,'chest', 7.4, -.27,-.83,.22, { shadow: true });
+L(4,'icon2', 7.4, .3,-.79,.17, { rot: -.45, shadow: true });
+for (const [x, y, h, i] of [[-.63,-.76,.34,0],[.61,-.78,.3,3],[-.17,-.93,.22,5],[.24,-.91,.2,2]]) L(4,'a_flame', 7.5, x, y, h, A(15, i));
+L(4,'coin', 7.2, .7,.5,.27, { shadow: true, sway: .08, f: t => ({ h: .27*back(seg(t, 7.95, 8.25), 2.4) }) });
+L(4,'coin', 7.4, -.73,.56,.15, { shadow: true, ...bob(0,.03,3,1) });
+for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, x = s*(.3 + .11*i), y = .45 + .32*rnd(i);
+  L(4,'a_bird', 9.4, x, y, .07 + .035*rnd(i+3), { ...A(12, i), flip: s < 0, ...tint('ink', .65), f: t => ({ x: x + s*(t - 8)*.05, y: y + Math.sin(t*3 + i)*.03 }) }); }
+L(4,'bush', 5.5, -1.14,-1.02,.52);  L(4,'bush', 5.5, 1.14,-1.02,.52, { flip: true });
+L(4,'flower_c', 5, -.94,-1.0,.34);  L(4,'flower_y', 5, .96,-1.0,.32);
 
-/* болото: Сахуры на мостках и скебоб, пересекающий путь */
-G('a_walk', -3.5, -26, 3.2, A(11));  G('a_walk', 3.6, -30.5, 3.2, { ...A(11, 3), flip: true });  G('a_walk', -3.7, -36, 3.1, A(11, 5));
-const tBird = CAM.when(-20);
-O('a_bird', 7, 1.2, -32, 3, { ...A(14), f: t => ({ x: lerp(8, -8, seg(t, tBird, tBird + 1.9)), y: 1.3 + Math.sin(t*4)*.3 }) });
+/* светлячки, пыль, искры */
+for (const [st, n, col, sz, vy] of [[0,26,'gold',.009,.05],[1,44,'gold',.011,.08],[2,34,'cream',.008,.01],[3,26,'coral',.01,.14],[4,56,'gold',.01,.16]])
+  for (let i = 0; i < n; i++) { const s = st*101 + i*7, x = rnd(s)*2.2 - 1.1, y = rnd(s+1)*2 - 1;
+    L(st,'white', 4 + rnd(s+2)*7, x, y, sz*(.6 + rnd(s+3)), { ...tint(col, .62), part: true,
+      f: t => ({ x: x + Math.sin(t*2 + i)*.03 + (st === 2 ? -((t*.35 + rnd(s+4)) % 2.2) + 1.1 : 0),
+                 y: ((y + 1 + t*vy*(1 + rnd(s+5))) % 2) - 1, a: .45 + .55*Math.abs(Math.sin(t*3.3 + i*1.7)) }) }); }
 
-/* пустыня: перестрелка на ходу и летящее оружие */
-const SHOTS = [CAM.when(-35.5), CAM.when(-38.5), CAM.when(-41.5)], tHit = SHOTS[2] + .05;
-G('a_swing', 2.9, -52, 3.5, { ...A(12), f: t => ({ tk: SHOTS.some(a => t >= a + .05 && t < a + .11) ? .7 : 0, tint: C.cream }) });
-G('a_walk', -3.6, -49, 3.1, A(11, 2));
-O('a_burst', 2.9, -.9, -51.8, 4.2, { near: 1, f: t => ({ hide: t < tHit || t > tHit + .5 || t > BACK[0], frame: Math.floor(seg(t, tHit, tHit + .5)*7.99) }), anim: 1 });
-for (const [tex, x, y, z, H, spin] of [['icon4',-3.1,1.3,-43,1.1,1.6],['icon5',3.3,1.8,-46,1.3,-1.2],['icon3',-3.4,2.1,-50,1.1,.5],['icon2',3.5,.6,-41,1.5,.7],['icon7',-2.6,2.7,-55,.9,1.4],['icon6',2.5,2.6,-56,.9,-1.6]])
-  O(tex, x, y, z, H, { spin });
-
-/* тронный зал: стража вдоль ковра */
-for (let i = 0; i < 4; i++) for (const s of [-1, 1]) G(i % 2 ? 'a_swing' : 'a_walk', s*(3.6 + (i % 2)*.2), -97.5 - i*4.4, 3.2, { ...A(9, i*2 + s), flip: s > 0 });
-
-/* финал: Кнопик и стража перед королём; замок и закат за его спиной */
-G('king', 0, -126, 9.2, { fog: .3 });
-G('rocks', 0, -122, 2.4);
-for (const s of [-1, 1]) {
-  G('a_swing', s*2.5, -117.2, 3.1, { ...A(9, s + 1), flip: s > 0 });
-  G('a_walk', s*4.3, -119, 2.9, { ...A(9, s + 4), flip: s > 0 });
-  G('column', s*6.6, -122, 11, { flip: s > 0 });
-  G('flag', s*5, -124, 8, { flip: s > 0, sway: .03 });
-  G('palm0', s*9.2, -121, 10, { flip: s > 0 });
-  O('a_flame', s*3.6, GY + .75, -116.2, 1.5, A(16, s + 2));
-  O('a_flame', s*1.6, GY + .5, -114.6, 1, A(16, s + 5));
-  G('flower_c', s*3.3, -114.2, 1.2, { flip: s > 0 });
-  O('coin', s*3.9, 1.9, -118, 1.25, { sway: .2 });
-}
-G('chest', -1.9, -115, 1.15);
-G('castle', 0, -160, 27, { far: true, fog: .45 });
-
-/* Кнопик не бежит, а стоит в трёх местах: у входа, в перестрелке и перед королём.
-   only(d) — виден только вблизи, чтобы вдали не маячил второй Кнопик */
-const only = (z, far) => cam => smooth((far - (cam.zi - z))/6);
-const stand = (x, z, far) => { const v = far ? only(z, far) : () => 1;
-  G('dog_gun', x, z, 2.75, { f: (t, cam) => ({ a: v(cam), y: GY + 1.37 + Math.sin(t*5 + z)*.035 }) }); };
-stand(-1.8, -9);                                   // у входа — его видно внутри «двойки»
-stand(0, -115.5, 30);                               // финал — перед королём
-
-/* перестрелка в пустыне: стоит слева и стреляет в Сахура */
-const KD = { x: -2.6, z: -48 }, seen = only(KD.z, 22);
-const kick_ = t => SHOTS.reduce((s, a) => s + (t >= a ? Math.max(0, 1 - (t - a)/.12) : 0), 0);
-G('dog_side_gun', KD.x, KD.z, 2.75, { flip: true, f: (t, cam) => ({ a: seen(cam), x: KD.x - kick_(t)*.16, rot: kick_(t)*.07 }) });
-for (const a of SHOTS) O('flash', KD.x + 1.05, GY + 1.17, KD.z + .2, 1.0, { near: 1, f: (t, cam) => ({ hide: t < a || t > a + .08, a: seen(cam), H: 1.0 - (t - a)*5 }) });
-
-/* перевал: стая скебобов срывается с дороги, идёт снег */
-for (let i = 0; i < 7; i++) { const x = (rnd(i + 90) - .5)*5, z = -66 - rnd(i + 95)*5, s_ = x < 0 ? -1 : 1;
-  O('a_bird', x, GY + .9, z, 1.6, { ...A(15, i), flip: s_ < 0, f: (t, cam) => { const u = smooth((24 - (cam.zi - z))/14);
-    return { x: x + s_*u*(1.6 + rnd(i)*3), y: GY + .9 + u*(2.2 + rnd(i + 3)*2.6) }; } }); }
-for (let i = 0; i < 170; i++) {
-  const x = (rnd(i*7 + 3) - .5)*16, z = -54 - rnd(i*7 + 4)*26, sp = 1.3 + rnd(i*7 + 5)*1.6, y0 = rnd(i*7 + 6)*9;
-  O('white', x, 0, z, .05 + rnd(i*7 + 8)*.08, { part: true, tint: C.cream, tk: .65,
-    f: t => ({ x: x + Math.sin(t*2 + i)*.35, y: GY + ((y0 - t*sp) % 9 + 9) % 9, a: .85 }) });
-}
-
-/* пыльца и искры вдоль всего пути */
-for (let i = 0; i < 260; i++) {
-  const x = (rnd(i*5) - .5)*13, y = GY + .4 + rnd(i*5+1)*6, z = 4 - rnd(i*5+2)*122;
-  O('white', x, y, z, .035 + rnd(i*5+3)*.05, { part: true, tint: i % 3 ? C.gold : C.cream, tk: .65,
-    f: t => ({ x: x + Math.sin(t*1.8 + i)*.25, y: y + Math.sin(t*1.3 + i*2)*.3, a: .4 + .5*Math.abs(Math.sin(t*3 + i)) }) });
-}
-
-/* ---------------- проекция на экран ---------------- */
-let TEX = null;
+/* ---------------- проекция слоёв на экран ---------------- */
+let TEX = null;   // задаётся после загрузки картинок
 function sprites(t, cam) {
-  t = cam.t;
   const out = [], cr = Math.cos(cam.roll), sr = Math.sin(cam.roll);
   for (const s of LAYERS) {
-    let o = s;
-    if (s.f) o = { ...s, ...s.f(t, cam) };
-    if (o.hide || o.H <= 0) continue;
-    const dist = cam.zi - o.z;
-    if (dist < .5 || (!s.far && dist > 70)) continue;
-    const k = 540/(dist*cam.tan), sx = (o.x - cam.x)*k, sy = (o.y - cam.y)*k;
-    const tx = TEX[s.tex];
+    const vis = s.st === 0 ? 1 : smooth((MID[s.st-1] + 3.5 - cam.zi)/7);
+    if (vis <= 0) continue;
+    const dist = cam.zi - (STATION[s.st] - s.d);
+    if (dist < .5) continue;
+    const o = s.f ? { ...s, ...s.f(t, cam) } : s;
+    if (o.hide || o.h <= 0) continue;
+    const tx = TEX[s.tex], hh = s.d*TAN;
+    let wx = o.x*hh*ASPECT, wy = o.y*hh;
+    if (s.bob) { wx += Math.sin(t*s.bob[2] + s.bob[3])*s.bob[0]*hh; wy += Math.cos(t*s.bob[2] + s.bob[3])*s.bob[1]*hh; }
+    const k = 540/(dist*TAN);
+    const sx = (wx - cam.x)*k, sy = (wy - cam.y)*k;
+    const atlas = s.anim !== undefined;
     let uv = [0, 0, 1, 1], ar = tx.w/tx.h;
-    if (s.anim !== undefined) { const fr = o.frame !== undefined ? o.frame : Math.floor(t*s.anim + (s.off || 0)) % 8;
+    if (atlas) { const fr = o.frame !== undefined ? o.frame : Math.floor(t*s.anim + (s.off || 0)) % 8;
       uv = [(fr % 4)*.25, .5 - Math.floor(fr/4)*.5, .25, .5]; ar = (tx.w/4)/(tx.h/2); }
-    if (o.flip) uv = [uv[0] + uv[2], uv[1], -uv[2], uv[3]];
-    const half = o.H/2*k, halfW = half*ar;
-    const x = 960 + cr*sx - sr*sy, y = 540 + sr*sx + cr*sy, reach = Math.hypot(half, halfW) + 60;
-    if (x + reach < 0 || x - reach > 1920 || y + reach < 0 || y - reach > 1080 || half > 3600) continue;
-    const rot = (o.rot || 0) + (s.spin || 0)*t + (s.sway ? Math.sin(t*2.4 + s.z)*s.sway : 0) + cam.roll;
-    // воздушная перспектива: даль тонет в цвете неба, ничего не появляется внезапно
-    let tk = o.tk || 0, col = o.tint || [1,1,1];
-    const haze = smooth((dist - 13)/48)*(s.fog ?? .88);
-    if (!o.tk && haze > .01) { tk = haze; col = FOG; }
-    const coc = s.part ? 0 : clamp((4.6 - dist)/3.8)*30 + (s.far ? 0 : clamp((dist - 24)/40)*4);
-    out.push({ id: s.id, part: s.part, tex: s.tex, x, y, hw: halfW, hh: half, rot, uv, dist, tint: col, tk, coc,
-      a: (o.a === undefined ? 1 : o.a)*(s.far ? 1 : smooth((70 - dist)/14))*smooth((dist - (s.near || .5))/1.7),
-      shadow: 0 });
+    if (s.ar) ar = s.ar;
+    if (s.flip) uv = [uv[0] + uv[2], uv[1], -uv[2], uv[3]];
+    const half = o.h*hh*k, halfW = half*ar;
+    const x = 960 + cr*sx - sr*sy, y = 540 + sr*sx + cr*sy, reach = Math.hypot(half, halfW);
+    if (x + reach < 0 || x - reach > 1920 || y + reach < 0 || y - reach > 1080 || half > 6000) continue;
+    const rot = (o.rot || 0) + (s.spin || 0)*t + (s.sway ? Math.sin(t*2.3 + s.x*9)*s.sway : 0) + cam.roll;
+    out.push({ tex: s.tex, x, y, hw: halfW, hh: half, rot, uv, dist, tint: o.tint || [1,1,1], tk: o.tk || 0,
+      a: (o.a === undefined ? 1 : o.a)*vis*smooth((dist - (s.near || .5))/(s.nearW || 1.9)), shadow: s.shadow ? clamp(k/16, 5, 18) : 0 });
   }
   return out.sort((p, q) => q.dist - p.dist);
 }
 
-/* ---------------- боке, портал, вспышки ---------------- */
-function bokeh(t) {
-  const out = [], logo = smooth(seg(t, 10.8, 11.3)), world = smooth(seg(t, 2.2, 3))*(1 - smooth(seg(t, 9.6, 10.2)));
-  const cols = [C.gold, C.coral, C.cream, C.berry];
-  for (let i = 0; i < 16 && world > 0; i++)
-    out.push({ x: ((rnd(i+7)*2100 - 100) + Math.sin(t*.7 + i)*70), y: (rnd(i+31)*1200 + t*(25 + rnd(i)*40)) % 1200 - 60, r: 10 + rnd(i+3)**2*34, col: cols[i % 3], a: .11*world });
-  if (logo > 0) for (let i = 0; i < 22; i++)
-    out.push({ x: rnd(i+40)*1920 + Math.sin(t*.9 + i)*40, y: (rnd(i+80)*1080 + t*(14 + rnd(i)*30)) % 1180 - 50, r: 8 + rnd(i+9)**2*40, col: cols[i % 4], a: .15*logo });
-  return out;
-}
-const leak = () => [0, 0];
-const UNIT = 9/213;
+/* ---------------- портал, вспышки ---------------- */
+const UNIT = 9/213;   // размер единицы цифры «2» в мире
 function portal(t, cam) {
-  if (t >= 10.74) return { scale: UNIT, solid: -1, foil: 0, rays: .18*smooth(seg(t, 11.15, 11.45)) };
+  if (t >= 10.74) return { scale: UNIT, solid: -1, foil: 0, rays: .2*smooth(seg(t, 11.15, 11.45)) };
   if (cam.z <= .15) return null;
-  const grow = t < .42 ? .075*back(seg(t, .03, .32), 2.2) : lerp(.075, 1, back(seg(t, .42, 1.1), 1.2));
-  const rays = t < 5 ? smooth(seg(t, .2, .45))*(1 - smooth(seg(t, .9, 1.5))) : .5*smooth(seg(t, 10.2, 10.45))*(1 - seg(t, 10.55, 10.74));
-  return { scale: UNIT*Math.max(grow, .0001), solid: smooth(seg(t, 10.54, 10.73)), foil: 1, rays };
+  const grow = t < .45 ? .075*back(seg(t, .04, .34), 2.2) : lerp(.075, 1, back(seg(t, .45, 1.12), 1.25));
+  const rays = t < 5 ? smooth(seg(t, .22, .46))*(1 - smooth(seg(t, .95, 1.55))) : .55*smooth(seg(t, 10.2, 10.45))*(1 - seg(t, 10.55, 10.74));
+  return { scale: UNIT*Math.max(grow, .0001), solid: smooth(seg(t, 10.55, 10.73)), foil: 1, rays };
 }
 const pulse = (t, at, k, d) => t >= at ? k*Math.exp(-(t - at)*d) : 0;
-const flash = t => pulse(t, .44, .28, 9) + pulse(t, 11.27, .14, 10);
-const fade = t => smooth(seg(t, 0, .12));
+const flash = t => pulse(t, .46, .5, 13) + pulse(t, 7.68, .32, 12) + pulse(t, 11.27, .22, 13);
+const fade = t => smooth(seg(t, 0, .1));
 
-const SCENE = { camera, sprites, portal, flash, fade, bokeh, leak };
+const SCENE = { camera, background, sprites, portal, flash, fade };

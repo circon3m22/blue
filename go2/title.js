@@ -43,7 +43,7 @@ const KordaTitle=(()=>{
   // Use one media element so the gesture that starts the film also unlocks the theme on iOS.
   const theme=new Audio()
   theme.preload='auto'
-  const introTrack='./audio/blue-intro.mp3?v=scene5'
+  const introTrack='./audio/blue-intro.mp3?v=classic-f6f7714'
   const menuTrack='./audio/title.mp3?v=afterdark1'
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   let film=false,view,frame=0,last=0,clock=0,silent=false,revision=0
@@ -142,7 +142,7 @@ const KordaTitle=(()=>{
         if(hold)finish(false)
       }
     }
-    element.src='./intro/index.html?v=scene5'
+    element.src='./intro/index.html?v=classic-f6f7714'
     opening.before(element)
   }
   function tick(now){
@@ -157,7 +157,7 @@ const KordaTitle=(()=>{
           if(silent)clock+=dt/1000
           else clock=theme.currentTime
           // A first shader compilation can stall the entire frame across
-          // the cut. Start from the prepared portal frame, even in this case.
+          // the cut. Start from the prepared collage frame, even in this case.
           if(scene?.hidden && drawScene && clock>identTime+.08 && !failed){
             if(!silent && theme.seekable.length && theme.seekable.end(0)>=identTime){
               theme.currentTime=identTime
