@@ -11460,6 +11460,30 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       }
       return null;
     }
+    // A town stair cheek is a low coping or an iron rail, not a wall to the sky.
+    // Test only on overlap with that cheek. Never route a player into the side of
+    // a house, across an unsafe drop, or through a tall newel on the main stairs.
+    function clearsCheek(run,side,n,feet,jump){
+      const section=run.sections.find(s=>n>=s.n&&n<=s.end);
+      if(!section)return false; // ends are open straight ahead, with the original apron
+      const x=run.x+side*run.width*.5,z=-n,step=paving(run.x,z);
+      if(step===null)return false;
+      let low=step,high=step;
+      for(const inset of [.23,.76]){
+        const u=x+side*inset;
+        if(lot(u,z,.38))return false;
+        const surface=floor(...Fl(u,z))??Ws(u,z);
+        if(!Number.isFinite(surface)||surface<.4||Math.abs(surface-step)>.85)return false;
+        low=Math.min(low,surface);high=Math.max(high,surface);
+      }
+      const u=(n-section.n)/(section.end-section.n);
+      const bed=section.y+(section.high-section.y)*u;
+      const main=run.x===0;
+      if(main&&run.sections.some(s=>s.count&&(Math.abs(n-s.n)<.39||Math.abs(n-s.end)<.39)))return false;
+      const top=bed+(main?.969:.337);
+      // A low kerb can be stepped over; a higher iron rail requires a real jump.
+      return (!main&&Math.max(top,high)-low<=.46) || (jump>.06&&feet+.04>=Math.max(top,high));
+    }
     const contour=[[6,2.21],[11,2.37],[26.8,4.98],[32.5,5.04],[40.5,6.12],
       [51,9.4],[59,9.4],[77,16.7],[83.4,16.7],[86,17.78],[102,17.78],[109,20.2]];
     function grade(x,n){
@@ -11896,7 +11920,7 @@ for(let j=iz-139;j<=iz+139;j++){
       if(shown&&shown.multi)shown.group.children[1].visible=shown.level>1.45;
     }
     function zone(x,z){const [u,v]=Nf(x,z);return abs(u)<96&&v<12&&v>-125||u> -99&&u< -32&&v>57&&v<102}
-    return {zone,homes,market,openHomes:homes.filter(h=>!h.ruin),roads,squares,flights,paving,local,town,paved,level,lot,contact,floor,safe,draw,
+    return {zone,homes,market,openHomes:homes.filter(h=>!h.ruin),roads,squares,flights,paving,clearsCheek,local,town,paved,level,lot,contact,floor,safe,draw,
       bind(g){root=g},clear(){if(inside)inside.level=0;inside=null},get room(){return inside}};
   })();
   // Evaluate the surface normal in metres on every physics substep. Keep lateral
@@ -13523,7 +13547,7 @@ for(let j=iz-139;j<=iz+139;j++){
           }
         }
         const start=sections[0],end=sections.at(-1);
-        a.push([x+X,-(start.n+end.end)*.5,.137,(end.end-start.n)*.5,0,end.high+1]);
+        a.push([x+X,-(start.n+end.end)*.5,.137,(end.end-start.n)*.5,0,end.high+1,run,side]);
         if(main){
           for(const s of sections.filter(v=>v.count))for(const [n,y] of [[s.n,s.y],[s.end,s.high]]){
             d(0xb79a79,X,y+.11,-n,.39,1.73,.39);
@@ -13769,7 +13793,7 @@ for(let j=iz-139;j<=iz+139;j++){
         F.castShadow = L < (topFrame.ultra?96:topFrame.active?topFrame.radius+70:36);
       })
     }
-    function b(q, y = !0) {
+    function b(q, y = !0, stairJump = null) {
       let [I, F] = Nf(q.x, q.z);
       Cove.limit(q);
       if(y)[I,F]=Harbour.contact(I,F,true);
@@ -13791,13 +13815,14 @@ for(let j=iz-139;j<=iz+139;j++){
           }
         }
       }
-      for (let [R, U, L, k, O, z] of a) {
+      for (let [R, U, L, k, O, z, stair, side] of a) {
         if(y&&aBuilding.has(R+U*512))continue;
         if (!y && q.y > z) continue;
         let W = (I - R) * ys(O) - (F - U) * mi(O),
           et = (F - U) * ys(O) + (I - R) * mi(O),
           Q = L + 0.37 - Kf(W),
           j = k + 0.37 - Kf(et);
+        if(Q>0&&j>0&&stair&&stairJump!==null&&y&&Harbour.clearsCheek(stair,side,-F,q.y,stairJump))continue;
         Q <= 0 ||
           j <= 0 ||
           (Q < j
@@ -17867,7 +17892,7 @@ for(let j=iz-139;j<=iz+139;j++){
       for (let _ = 0; _ < Ot; _++) {
         slipping=skid(p,d,at/Ot,!U);
         if (((p.x += (d.x * at) / Ot), (p.z += (d.z * at) / Ot), q)) {
-          B.contact(p);
+          B.contact(p,true,R);
           continue;
         }
         if(L){
@@ -18024,9 +18049,9 @@ for(let j=iz-139;j<=iz+139;j++){
         }
       },
       get story(){return !!D},hideWalker(){r.visible=W.visible=false},
-      portContact(pos){
+      portContact(pos,stairJump=null){
         const [x,z]=Nf(pos.x,pos.z);
-        if(Math.abs(x)<102&&Math.abs(z)<126||ShellBay.vineyardArea(x,z)){B??=By(i);B.contact(pos)}
+        if(Math.abs(x)<102&&Math.abs(z)<126||ShellBay.vineyardArea(x,z)){B??=By(i);B.contact(pos,true,stairJump)}
       },
       depart(){return {p:p.clone(),yaw:r.rotation.y,velocity:d.clone(),jump:R,lift:F,kit:D?.saveKit()}},
       arrive(state){
@@ -25330,7 +25355,7 @@ diffuseColor.a*=wetlandAlpha;`,
         }
       }
       islandSurvey.outcrops.contact(w);
-      rescue?.raidsOnLand?.contact(w);cedar.contact(w);Wilds.contact(w);Cove.contact(w);Ridge.rail(w);voyage.contact(w);port(w);Cove.limit(w);
+      rescue?.raidsOnLand?.contact(w);cedar.contact(w);Wilds.contact(w);Cove.contact(w);Ridge.rail(w);voyage.contact(w);port(w,I);Cove.limit(w);
     }
     function Ut(qt, Lt, G) {
       let ut = Mv(1, G / 4),

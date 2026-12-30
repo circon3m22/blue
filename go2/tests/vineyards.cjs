@@ -48,5 +48,5 @@ test('vineyards reuse existing planted mesh, spatial collision, wind and far LOD
  assert(src.includes('kind==="vine"?.237'));
  assert(src.includes('simpler.set(id, botanical(kind, variant, true))'));
  assert(src.includes('Brush.bend(shrubPose'));
- assert(src.includes('||ShellBay.vineyardArea(x,z)){B??=By(i);B.contact(pos)}'));
+ assert.match(src,/\|\|ShellBay\.vineyardArea\(x,z\)\)\{B\?\?=By\(i\);B\.contact\(pos(?:,[^)]*)?\)\}/);
 });
