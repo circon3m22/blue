@@ -43,7 +43,13 @@ test('production planting preserves obstacle footprint, tree heights, route excl
   const Cedar=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../cedar.js'),'utf8')+';cedarPlan()');
   const ForestPost=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../forest.js'),'utf8')+';ForestPost')
   const SahurRaids=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../raids.js'),'utf8')+';SahurRaids')
-  const ctx={SahurRaids,Cedar,ForestPost,camp:[3440/3,6788/3],InlandEcology:E,CapeExplore:{reserved:()=>false},nearCrossing:()=>block,distance:()=>1000,trail:()=>8,rocks,trees,rows:queue,
+  const ShellBay=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../bay.js'),'utf8')+';ShellBay');
+  // Use the actual reciprocal port/world transforms, not an identity stub.
+  const start=text.indexOf('  var _f ='),end=text.indexOf('\n  function Gs(',start);
+  assert.ok(start>0&&end>start);
+  const {Fl,Nf}=vm.runInNewContext(text.slice(start,end)+';({Fl,Nf})');
+  assert.match(text,/<script src="\.\/bay.js[^"]*"><\/script>/);
+  const ctx={ShellBay,Nf,SahurRaids,Cedar,ForestPost,camp:[3440/3,6788/3],InlandEcology:E,CapeExplore:{reserved:()=>false},nearCrossing:()=>block,distance:()=>1000,trail:()=>8,rocks,trees,rows:queue,
     tiles,heights,Mn:()=>20,Ridge:{bank:()=>false,nearSpan:()=>false,roads:new Map(),index:()=>3},fort:[0,0],light:[0,0],jaw:[0,0],
     mapX:x=>x,mapZ:z=>z,sc:()=>wet,p0:()=>false,meadow:()=>2,...Object.fromEntries(['floor','abs','max','min','hypot'].map(k=>[k,Math[k]]))};
   const add=vm.runInNewContext(text.slice(a,b)+';add',ctx);
@@ -64,5 +70,23 @@ test('production planting preserves obstacle footprint, tree heights, route excl
     wet=true; add(1051,2226,k,1,5,24);assert.equal(queue.at(-1).k,k);
     wet=false;add(1051,2226,k,1,5,1.5);assert.equal(queue.at(-1).k,k);
   }
+  // Shell Bay's cottage sightlines must reject tall trees in world space,
+  // while retaining low planting and an adjacent tree outside the clearing.
+  const [u,v]=ShellBay.homes.at(-3);
+  const inside=Fl(u,v),outside=Fl(u-16,v);
+  assert.ok(ShellBay.clearView(u,v));assert.ok(!ShellBay.clearView(u-16,v));
+  for(const [world,local] of [[inside,[u,v]],[outside,[u-16,v]]]){
+    const [x,z]=Nf(...world);
+    assert.ok(Math.hypot(x-local[0],z-local[1])<1e-8);
+  }
+  for(const source of [0,1,2,3,4]){
+    const before=queue.length;
+    add(...inside,source,1,0,24);assert.equal(queue.length,before);
+    add(...outside,source,1,0,24);assert.equal(queue.length,before+1);
+    assert.ok(trees.includes(queue.at(-1)));
+  }
+  const before=queue.length;
+  add(...inside,6,1,0,24);assert.equal(queue.length,before+1);
+  assert.ok(!trees.includes(queue.at(-1)));
   block=true;const size=queue.length;add(1051,2226,0,1,4,24);assert.equal(queue.length,size);
 });
