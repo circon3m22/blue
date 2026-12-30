@@ -16,7 +16,7 @@ const FieldBook=(()=>{
     bruguiera:'Бругиера','ember-cypress':'Болотный кипарис','tidal-arch':'Арочный мангр','veil-willow':'Ива',
     'lightning-snag':'Сухостой','stilt-pandan':'Пандан','silver-buttonwood':'Серебристый конокарпус',
     'bog-paperbark':'Бумажное дерево','bog-larch':'Болотная лиственница'}
-  const fauna={rabbit:'Кролик',hare:'Заяц',owl:'Сова',ptarmigan:'Куропатка',raven:'Ворон',toad:'Жаба',
+  const fauna={iguana:'Игуана',squirrel:'Белка',hedgehog:'Ёж',swallow:'Ласточка',sparrow:'Воробей',rabbit:'Кролик',hare:'Заяц',owl:'Сова',ptarmigan:'Куропатка',raven:'Ворон',toad:'Жаба',
     lizard:'Ящерица',crab:'Краб',purple:'Фиолетовый краб',butterfly:'Бабочка',firefly:'Светлячок'}
   const enemies={sahur:'Сахур',scout:'Лазутчик',spear:'Копейщик',hammer:'Молотобоец',gun:'Стрелок',
     grenadier:'Гренадёр',captain:'Капитан Гром',chief:'Старшина',watch:'Дозорный',guard:'Страж гнезда',

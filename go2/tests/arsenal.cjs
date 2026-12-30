@@ -164,3 +164,13 @@ test('crafting spends real ingredients once and persists the resulting drink',()
  assert.equal(b.qty('berry')+b.qty('apple'),0)
  assert.equal(b.qty('tea'),1)
 })
+test('a fresh ordinary sahur survives precisely one club strike, even with Zhivchik',()=>{
+ const a=boot()
+ for(const energy of [0,20])for(const hp of [3,4,6]){
+  a.state.energy=energy
+  const g={hp}
+  g.hp-=a.melee(g,3)
+  assert.ok(g.hp>0)
+  assert.ok(g.hp-a.melee(g,3)<=0)
+ }
+})

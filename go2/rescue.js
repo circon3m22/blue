@@ -435,12 +435,12 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     wing:[2,4.2,4,.78,2.5,0xffab42,'Скебоб']
   }
   function fighter(role,parent=band){
-    const air=role==='wing',g=air?bird():make()
+    const air=role==='wing',g=air?bird():make(role)
     g.air=air;g.role=role;g.p=g.root.position
     if(!air){
       const size=role==='captain'?1.31:role==='hammer'?1.13:1
       g.root.scale.setScalar(size)
-      part(g.root,specs[role][5],0,1.56,0,.81,.145,.81)
+
       if(role==='captain'){
         for(let i=-1;i<=1;i++)part(g.root,0xffd251,i*.26,1.76,.31,.12,.33-.08*Math.abs(i),.13)
       }

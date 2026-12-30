@@ -268,11 +268,17 @@ const Locker=(()=>{
         box(gold,0,.73,0,.34,.037,.24)
       }
     })
+    models.carcass=art(({box,pole})=>{
+      box(0x883342,0,.14,0,.41,.235,.29)
+      box(0xd96852,-.04,.22,0,.27,.12,.258)
+      pole(0xf8dfb2,.178,.274,0,.046,.26,.046,0,0,-.8)
+      for(const z of [-.04,.04])box(0xffe6cd,.268,.357,z,.111,.094,.084)
+    })
     const entries=[]
     function place(id,type,x,z,items,y=floor(x,z),room=false){
       if(id&&A.state.opened[id]===true)return
       if(type==='barrel'&&A.state.opened[id]==='broken')type='drop'
-      const mesh=type==='shop'?Stalls.build(T,art,id):models[type].clone()
+      const mesh=type==='shop'?Stalls.build(T,art,id):models[items?.carcass?'carcass':type].clone()
       mesh.position.set(x,y,z);mesh.castShadow=true
       if(type==='drop')mesh.rotation.y=.48
       group.add(mesh);const entry={id,type,mesh,items,room};entries.push(entry);return entry
@@ -347,7 +353,10 @@ const Locker=(()=>{
     }
     A.scatter=scatter
     A.drop=enemy=>{
-      if(enemy.crab)return
+      if(enemy.crab||enemy.rabbit||enemy.wild){
+        scatter(enemy.p||enemy.root.position,{carcass:1})
+        return
+      }
       fall(enemy)
       if(enemy.id01===0)return // The sentry has his own quest pickup.
       const loot=enemy.air?{smoke:1}:Math.random()<.22?{frag:1}:{ammo:4+Math.floor(Math.random()*7)}

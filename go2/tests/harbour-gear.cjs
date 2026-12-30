@@ -206,12 +206,15 @@ test('winter valley renders every shot, then releases the set and preserves shar
   assert.equal(frames,6)
   assert.equal(released,7)
 })
-test('neither crab variant leaves a collectible or awards ammo',()=>{
+test('both crab variants yield only a carcass, sellable once',()=>{
   const {A,p,tick,awards,group}=beach({})
   const count=group.children.length,bag=JSON.stringify(A.state.bag)
   for(const purple of [false,true])A.drop({crab:true,purple,p,root:new T.Group()})
   for(let i=0;i<60;i++)tick()
   assert.equal(group.children.length,count)
+  assert.equal(A.qty('carcass'),2)
+  assert.equal(A.sellGame(),4)
+  assert.equal(A.sellGame(),0)
   assert.equal(JSON.stringify(A.state.bag),bag)
   assert.deepEqual(awards,[])
 })

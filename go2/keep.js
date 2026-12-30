@@ -455,7 +455,7 @@ function createKeep(T,scene,art,api){
     const big='JCWGK'.includes(role)
     let g=pool.find(v=>v.role===role&&!v.busy)
     if(!g){
-      g=api.enemy();g.role=role;g.keep=true
+      g=api.enemy(role);g.role=role;g.keep=true
       g.root.add(design.gear(role,false))
       if(g.grip){g.grip.clear();g.grip.add(design.gear(role,true))}
       g.root.scale.setScalar(role==='K'?1.91:big?1.39:role==='h'?1.19:1)

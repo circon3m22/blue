@@ -621,7 +621,7 @@ function createCedar(T,scene,art,plan,api){
       [11,-7,11,3,"spear"],[3,7,-6,8,"watch"],
       [-5,1,-5,-6,"chief"],[-14,-8,-14,5,"spear"],[-16,4,-16,8,"watch"]
     ]){
-      const g=api.enemy(),p=g.root.position;
+      const g=api.enemy(type),p=g.root.position;
       p.set(X+x,at(x,z),Z+z);
       Object.assign(g,{cedar:true,p,home:p.clone(),post:new T.Vector3(X+a,at(a,b),Z+b),
         hp:type==="chief"?7:type==="spear"?4:3,type,wind:0,timer:.62+rand(),hit:0,back:false,aim:p.clone()});

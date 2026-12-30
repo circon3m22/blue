@@ -109,3 +109,4 @@ body #folio.satchel[open] button:focus-visible{outline:none;color:var(--gold);ba
  body #folio.satchel[open]{animation:openPack .18s ease-out}
  @keyframes openPack{from{opacity:0;transform:translateY(8px)}}
 }
+#streetMarket button.sellGame{left:max(12px,env(safe-area-inset-left));top:12px;padding:10px 14px;background:#ffcf56;color:#261738;font:inherit;clip-path:var(--ui-cut)}

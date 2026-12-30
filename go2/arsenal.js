@@ -4,6 +4,7 @@ const Arsenal=(()=>{
   const catalog={
     // Keep the old item key so existing purchases become bottles.
     tea:['Живчик',18,1,'20 с · скорость +40% · урон ×2 · защита от одного удара'],
+    carcass:['Тушка',0,1,'Скупщик в лавке · 2 дублона'],
     berry:['Клюква',0,1,'3 ягоды → 1 шприц'],
     apple:['Гнилое яблоко',0,1,'1 яблоко → 1 Живчик'],
     club:['Дубинка',0,1,'Ближний бой · ломает деревья'],
@@ -192,6 +193,22 @@ const Arsenal=(()=>{
     }
     api.note?.(earned.join('  ·  '))
   }
+  function sellGame(){
+    const n=qty('carcass')
+    if(!n)return 0
+    delete state.bag.carcass;persist()
+    return 2*n
+  }
+  const lastClubHit=new WeakMap()
+  function melee(target,damage,from){
+    api.impact?.(from,target)
+    const powerHit=power(damage)
+    if(target.air||target.wild||target.worm||target.crab||target.rabbit||target.king||target.hp>6)return powerHit
+    if(target.hp<2||lastClubHit.get(target)===target.hp)return powerHit
+    const dealt=Math.min(target.hp-1,Math.max(Math.ceil(target.hp/2),powerHit))
+    lastClubHit.set(target,target.hp-dealt)
+    return dealt
+  }
   function buy(id,coins){
     if(!catalog[id]||!catalog[id][1]||coins<catalog[id][1]||!give(id))return 0
     return catalog[id][1]
@@ -200,7 +217,7 @@ const Arsenal=(()=>{
     const brush=state.wear.body==='coat'?1:1-drag
     return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
   }
-  const api={craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

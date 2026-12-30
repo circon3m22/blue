@@ -316,6 +316,19 @@ const Stalls=(()=>{
       info.textContent=name+(count>1?' ×'+count:'')+' · '+(note||desc+' · Ещё раз — '+verb.toLowerCase()+' за '+price)+'　◈ '+balance()
     }
     info.textContent=shops[entry.id][0]+' · Выбери товар　◈ '+balance()
+    if(Arsenal.qty('carcass')){
+      const sell=document.createElement('button')
+      sell.className='sellGame'
+      sell.textContent='Скупщик · Продать тушки ×'+Arsenal.qty('carcass')+'   ◈ '+2*Arsenal.qty('carcass')
+      sell.onclick=()=>{
+        if(leaving||age<.85)return
+        const coins=Arsenal.sellGame()
+        if(!coins)return
+        loot.Дублон=balance()+coins;save();sell.remove()
+        info.textContent='Продано · +'+coins+' ◈';GearKit.sound('pick')
+      }
+      layer.append(sell)
+    }
     function pick(i){
       if(leaving||age<.85)return
       const id=goods[i].name
