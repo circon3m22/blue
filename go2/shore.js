@@ -420,10 +420,12 @@ function blueReel(canvas,transparent=false){
       for(let i=0;i<w*h/1150;i++)box(i%4?'#988be283':'#ffe1b9bd',rand(i)*w,rand(i+5)*h)
     })
   }
+  let desktopSpan=0
   function menu(t,now){
     const w=canvas.width,h=canvas.height
-    const x=portrait?w*.5:w*.73,y=portrait?h*.264:h*.49
-    const size=portrait?min(w*.83,h*.435):min(w*.402,h*.79)
+    const span=desktopSpan*w
+    const x=portrait?w*.5:span?w*.5+span*.23:w*.73,y=portrait?h*.264:h*.49
+    const size=portrait?min(w*.83,h*.435):span?span*.402:min(w*.402,h*.79)
     atlas??=chart(w,h,x,y)
     draw(atlas,0,0)
     for(let i=0;i<22;i++){
@@ -442,6 +444,10 @@ function blueReel(canvas,transparent=false){
   }
   function resize(reel){
     const aspect=innerWidth/innerHeight
+    // Measure the actual CSS column once per resize, including the desktop cap.
+    const column=canvas.parentElement?.querySelector('.titleLockup')
+    desktopSpan=!reel&&column&&getComputedStyle(column).getPropertyValue('--menu-unit')
+      ?column.getBoundingClientRect().width/(.395*innerWidth):0
     portrait=aspect<1
     canvas.width=reel?448:portrait?260:min(960,round(302*aspect))
     canvas.height=reel?252:portrait?min(660,round(260/aspect)):round(canvas.width/aspect)

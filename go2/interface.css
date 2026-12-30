@@ -181,3 +181,32 @@ body.at-title #titleScene .titleLockup button{white-space:nowrap}
 }
 #helm b{grid-row:span 2;width:24px;height:24px;background:#ffca53;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
 #helm small{color:#a7dce5}
+
+/* Desktop menus use a centred spread. Keep the backdrop and intro full bleed. */
+@media (hover:hover) and (pointer:fine) and (min-width:900px) and (min-height:520px) and (orientation:landscape){
+ :root{
+  --menu-unit:min(.8vw,1.42dvh,13px);
+  --menu-type:clamp(19px,calc(2.45 * var(--menu-unit)),30px);
+  --menu-line:clamp(41px,calc(4.65 * var(--menu-unit)),60px);
+  --menu-gap:clamp(4px,calc(.55 * var(--menu-unit)),8px)
+ }
+ #titleScene:not(.showReel){--row:var(--menu-line);font-size:var(--menu-type)}
+ #titleScene .titleLockup,#goSettings nav{
+  left:calc(50% - 40 * var(--menu-unit));width:calc(39.5 * var(--menu-unit))
+ }
+ #titleScene .titleLockup{top:50%;gap:calc(2.5 * var(--menu-unit))}
+ #titleScene :is(#titleActions,#preferences,#slots),#goSettings nav{gap:var(--menu-gap)}
+ #titleScene :is(#replay,#menuSound){width:44px}
+ #titleScene #replay{margin-right:50px}
+ #goSettings[open]{--rh:var(--menu-line);font-size:clamp(16px,calc(1.84 * var(--menu-unit)),21px)}
+ #goSettings nav{font-size:var(--menu-type)}
+ #goSettings #goHeading{margin-bottom:calc(1.95 * var(--menu-unit))}
+ #goSettings .stage{
+  inset:0 auto 0 calc(50% + var(--menu-unit));margin:auto 0;
+  width:calc(43 * var(--menu-unit));height:min(78dvh,620px)
+ }
+ #goSettings .mast .leave{width:44px;height:44px}
+ #goSettings .leave svg{width:21px}
+ body #folio.satchel[open]{width:min(870px,85vw,143dvh);font-size:clamp(15px,2.1dvh,18px)}
+ body #go2PhotoGallery{width:min(840px,85vw);height:min(600px,87dvh)}
+}
