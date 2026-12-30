@@ -22,7 +22,7 @@ const KordaTitle=(()=>{
    <button id="titleGallery"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1 2h14v12H1ZM3 4v8h10V4ZM4 10l3-4 3 3 2-1v3H4ZM10 5h2v2h-2Z"/></svg>ФОТОРЕЖИМ</button>
    <button id="titleExit"><svg viewBox="0 0 16 16"><path d="M1 1h9v3H8V3H3v10h5v-1h2v3H1Zm5 6h6V4h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-1V9H6Z"/></svg>ВЫЙТИ</button>
   </div>
-  <div id="slots" hidden><button id="newGame">НОВАЯ ИГРА</button><button id="auto"></button><button id="manual"></button><button id="loadBack" class="sun">Назад</button></div>
+  <div id="slots" hidden><button id="newGame">НОВАЯ ИГРА</button><button id="auto"></button><button id="manual"></button><button id="previous" hidden></button><button id="loadBack" class="sun">Назад</button></div>
   <div id="preferences" hidden>
    <button id="titleMusic"></button><button id="titleGraphics"></button>
    <button id="titleFly">Свободная камера</button><button onclick="location.assign('./winter.html')">Зимний пролог</button><button id="titleBack" class="sun">Назад</button>
@@ -247,18 +247,19 @@ const KordaTitle=(()=>{
     saveButton.lastChild.textContent=ok?'Игра сохранена':'Не сохранено'
   }
   by('newGame').onclick=()=>{
-    if(confirm('Начать заново с зимнего пролога? Текущий прогресс и автосохранение будут заменены. Ручное сохранение останется.'))winterTrip(Campaign.route('./winter.html?chapterStart=select#intro:approach'))
+    if(confirm('Начать заново с зимнего пролога? Текущий прогресс и автосохранение будут заменены. Ручное сохранение останется.'))winterTrip(Campaign.route('./winter.html?chapterStart=new#intro:approach'))
   }
   by('titleLoad').onclick=()=>{
-    for(const slot of ['auto','manual']){
+    for(const slot of ['auto','manual','previous']){
       const button=by(slot),data=read(slot)
+      if(slot==='previous')button.hidden=!data
       button.disabled=!data
-      button.textContent=slot==='auto'?'Автосохранение':'Ручное сохранение'
+      button.textContent=slot==='auto'?'Автосохранение':slot==='previous'?'До выбора этапа':'Ручное сохранение'
       const note=document.createElement('small')
       note.textContent=data&&!data.date?data.place:data?data.place+' · '+new Date(data.date).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Пусто'
       button.append(note)
       button.onclick=()=>{
-        if(data.winter){winterTrip(Campaign.route('./winter.html'+(slot==='manual'?'?manual='+data.date:'')+'#'+data.winter));return}
+        if(data.winter){winterTrip(Campaign.route('./winter.html'+(slot==='auto'?'':'?manual='+data.date+'&slot='+slot)+'#'+data.winter));return}
         if(winter){location.assign(Campaign.route('./#load-'+slot));return}
         if(returnToGame){history.replaceState(null,'',Campaign.route('./#load-'+slot));location.reload();return}
         enter(data)
@@ -342,7 +343,7 @@ const KordaTitle=(()=>{
   },true)
   return {mount(fn){
      start=fn
-     const slot=location.hash.match(/^#load-(auto|manual)$/)?.[1]
+     const slot=location.hash.match(/^#load-(auto|manual|previous)$/)?.[1]
      if(slot){active=true;enter(read(slot))}
      else if(active)show()
      else fn(false)

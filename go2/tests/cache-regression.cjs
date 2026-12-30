@@ -59,8 +59,8 @@ test('the mobile wrapper passes release and retry identity into the real island/
   child.location=dst;listeners.load({currentTarget:frame});assert.equal(mirrored,dst.href);
   const html=read(file);
   assert.match(html,/src="\.\/boot\.js\?v=pass8"/);
-  assert.match(html,/src="\.\/campaign\.js\?v=pass8"/);
-  assert.match(html,/src="\.\/title\.js\?v=pass8"/);
+  assert.match(html,/src="\.\/campaign\.js\?v=pass9"/);
+  assert.match(html,/src="\.\/title\.js\?v=pass9"/);
  }
 });
 test('phone entry forwards the actual query as a single encoded wrapper parameter',()=>{

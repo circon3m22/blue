@@ -67,7 +67,7 @@ const Campaign=(()=>{
   }
   if(winter&&new URLSearchParams(location.search).has('manual')){
     try{
-      const data=JSON.parse(get('go2.save.manual'))
+      const data=JSON.parse(get(new URLSearchParams(location.search).get('slot')==='previous'?'go2.save.previous':'go2.save.manual'))
       if(winterPoint(data?.winter)&&String(data.date)===new URLSearchParams(location.search).get('manual')){
         restoreWinter(data)
         history.replaceState(null,'',route(location.pathname+'#'+data.winter))
@@ -91,7 +91,22 @@ const Campaign=(()=>{
   if(new URLSearchParams(location.search).has('chapterStart')&&valid(winter?winterStages:islandStages,hash)){
     // Reset on the destination page, after the old pagehide autosave.
     const keep=get('go2.keep.1')
-    reset(false)
+    const carry={}
+    if(stageSelection){
+      // The departing page has now written its final snapshot. Store it separately
+      // before replacing mission checkpoints, even when skipping between worlds.
+      const last=winterAuto()
+      let arsenal
+      try{arsenal=JSON.parse(get('go2.armory.1'))}catch{}
+      const snapshot=last?JSON.stringify({...last,arsenal}):get('go2.save.auto')
+      if(snapshot)localStorage.setItem('go2.save.previous',snapshot)
+      let book
+      try{book=JSON.parse(get('go2.delivery.2'))}catch{}
+      for(const field of ['med','opened','outposts'])if(book?.[field]!=null)carry[field]=book[field]
+      for(const key of ['go2.rescue.1','go2.delivery.2','go2.keep.1','go2.started','go2.save.auto',checkpoint])localStorage.removeItem(key)
+      localStorage.setItem(version,winter?'winter':'island')
+      if(Object.keys(carry).length)localStorage.setItem('go2.delivery.2',JSON.stringify({...carry,stage:-1}))
+    }else reset(false)
     history.replaceState(null,'',route(location.pathname+'#'+hash))
     if(!winter&&hash!=='arrival'&&hash!=='beach'){
       const next=Number(hash.slice(7))||7
@@ -105,7 +120,7 @@ const Campaign=(()=>{
         }
         else if(next===7&&keep&&!stageSelection)localStorage.setItem('go2.keep.1',keep)
         localStorage.setItem('go2.rescue.1','15')
-        localStorage.setItem('go2.delivery.2',JSON.stringify({done:true,club:true,dead:31,next,stage:-1}))
+        localStorage.setItem('go2.delivery.2',JSON.stringify({...carry,done:true,club:true,dead:31,next,stage:-1}))
       }catch{}
     }
   }
@@ -297,7 +312,7 @@ const Campaign=(()=>{
     stage.value='./'+(winter?'winter.html':'')+'?chapterStart=select#'+(winter?get(checkpoint)||winterStages[0][0]:hash||'arrival')
     if(!stage.value)stage.selectedIndex=0
     chapters.querySelector('button').onclick=()=>{
-      if(confirm('Перейти к выбранному этапу? Текущий прогресс и автосохранение будут заменены. Ручное сохранение останется.'))location.assign(route(stage.value))
+      if(confirm('Перейти к выбранному этапу? Этап начнётся сначала. Рюкзак и находки останутся. Предыдущая точка будет доступна в меню загрузки.'))location.assign(route(stage.value))
     }
     const root=location.ancestorOrigins?.[0]===location.origin?window.parent.document:document
     if(root.fullscreenEnabled){

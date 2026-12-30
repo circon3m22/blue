@@ -133,3 +133,18 @@ test('selecting a chapter replaces a completed run including cave checkpoints',(
    else assert.deepEqual(JSON.parse(data['go2.delivery.2']),{done:true,club:true,dead:31,next:Number(id.slice(7))||7,stage:-1})
  }
 })
+test('stage jumps carry inventory, exploration and camp loot, and back up the old position',()=>{
+ const snapshot=JSON.stringify({p:[4,5,6],state:[null,null,null]})
+ const carry={opened:5,med:3,outposts:[{dead:3,taken:true}]}
+ const data={'go2.campaign.1':'island','go2.save.auto':snapshot,'go2.save.manual':'mine',
+  'go2.journal.1':'map','go2.armory.1':'{"bag":{"tea":2}}','go2.delivery.2':JSON.stringify({...carry,stage:3,valves:3})}
+ boot(data,'#mission3','?chapterStart=select')
+ assert.equal(data['go2.save.previous'],snapshot)
+ assert.equal(data['go2.save.manual'],'mine')
+ assert.equal(data['go2.journal.1'],'map')
+ assert.equal(JSON.parse(data['go2.armory.1']).bag.tea,2)
+ assert.deepEqual(JSON.parse(data['go2.delivery.2']),{...carry,stage:-1,next:3,done:true,club:true,dead:31})
+ boot(data,'#intro:approach','?chapterStart=new','/blue/go2/winter.html')
+ assert.equal(data['go2.armory.1'],undefined)
+ assert.equal(data['go2.delivery.2'],undefined)
+})
