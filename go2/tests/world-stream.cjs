@@ -96,3 +96,35 @@ test('incremental terrain matches full LOD, shadow, sand and cave decisions thro
   assert.ok(total<600*tiles.length*.6)
   console.log('Terrain distance checks:',total,'of',600*tiles.length)
 })
+
+test('port candidates preserve every visible batch, mesh LOD, shadow and unbending through moves and modes',()=>{
+  const far=1000,records=Array.from({length:534},(_,i)=>({id:i,detail:i%3,shrubs:i%8===0,m:{boundingSphere:new T.Sphere(new T.Vector3((i%31-15)*7,Math.sin(i)*10,(Math.floor(i/31)-8)*9),.8+i%6)}}))
+  const stream=api.portBatches(records),states=new Map()
+  function decision(b,p,v,prev){
+    const L=p.distanceTo(b.m.boundingSphere.center)-b.m.boundingSphere.radius
+    return {visible:v.ultra||(v.active?L<v.radius+70:b.detail===2?L<48:!b.detail||L<85),
+      lod:v.ultra||v.active||L<(b.shrubs?14:32),
+      shadow:L<(v.ultra?96:v.active?v.radius+70:36),
+      bent:!!b.shrubs&&L<15}
+  }
+  const viewpoints=[
+    [far,0,far,{active:true,radius:28,ultra:false}],
+    [far+2,0,far+10,{active:true,radius:28,ultra:false}],
+    [3,0,-12,{active:true,radius:28,ultra:false}],
+    [111,0,10,{active:true,radius:16,ultra:false}],
+    [3,0,0,{active:true,radius:90,ultra:false}],
+    [3,30,0,{active:false,radius:24,ultra:false}],
+    [far,0,far,{active:false,radius:24,ultra:false}],
+    [far+2,0,far+8,{active:false,radius:24,ultra:false}],
+    [2,0,4,{active:true,radius:300,ultra:true}],
+    [-110,4,50,{active:false,radius:20,ultra:true}],
+    [far,0,far,{active:false,radius:20,ultra:true}],
+    [far+5,0,far+10,{active:false,radius:20,ultra:true}]
+  ]
+  for(let i=0;i<viewpoints.length;i++){
+    const [x,y,z,view]=viewpoints[i],p=point(x,y,z)
+    const n=stream(p,view,b=>states.set(b.id,decision(b,p,view,states.get(b.id))))
+    for(const b of records)assert.deepEqual(states.get(b.id),decision(b,p,view),`batch ${b.id} at ${i}`)
+    if([1,7,11].includes(i))assert.equal(n,0,'no work in a remote stable mode')
+  }
+})

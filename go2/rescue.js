@@ -2,7 +2,7 @@
 function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,icon,world){
   const key='go2.rescue.1',root=new T.Group(),panel=document.getElementById('rescue')
   const label=panel.querySelector('span'),notice=panel.querySelector('.panel'),action=panel.querySelector('button')
-  const replay=document.getElementById('rescueReplay')
+  const replay=document.getElementById('rescueReplay'),touch=globalThis.matchMedia?.('(pointer:coarse),(hover:none)')
   let mask=0,current=null,reachable=false,until=0,message='',clock=0
   try{mask=Number(localStorage.getItem(key))&15}catch{}
   if(mask!==15)mask&=7
@@ -406,7 +406,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(idle())return
     audio.play(q.kind==='start'?'medicine':'chest',player,.52);save()
   }
-  const bombs=hostileBombs(T,root,floor,(...args)=>audio.play(...args))
+  const bombs=hostileBombs(T,root,floor,(...args)=>audio.play(...args),(a,b)=>world?.blocked?.(a,b))
   const specs={
     grenadier:[4,2.1,11,.88,3.8,0xe06129,'Гренадёр'],
     scout:[3,3.2,1.65,.42,1.1,0x528e68,'Лазутчик'],
@@ -478,7 +478,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(state.fallen&1<<i)return
         const index=pool.findIndex(g=>g.role===role)
         const g=index<0?fighter(role):pool.splice(index,1)[0]
-        g.landed=false
+        g.landed=false;g.wallRoute=null
         g.hp=specs[role][0];g.id01=30+i;g.hit=0;g.timer=.5+i*.48;g.wind=false
         g.p.copy(center)
         const line=name==='east'||name==='west'
@@ -506,8 +506,15 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const thrower=g.role==='grenadier'
     if(g.charge)g.charge.visible=g.wind||g.timer<1.6
     const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
-    if(world?.cover?.(g.p,p)||(shot||thrower)&&world?.blocked?.(g.p,g.wind?g.aim:p)){
+    const melee=!shot&&!thrower
+    const blocked=!!world?.blocked?.(g.p,p)
+    if(world?.cover?.(g.p,p)||!melee&&world?.blocked?.(g.p,g.wind?g.aim:p)){
       g.wind=false;g.timer=rest;return
+    }
+    if(melee&&blocked&&g.wind){g.wind=false;g.timer=rest}
+    const move=(axis,step)=>{
+      if(!g.air&&world?.guardWalk)world.guardWalk(g.p,axis.x*step,axis.z*step)
+      else g.p.addScaledVector(axis,step)
     }
     if(dist(p,center)>25){g.wind=false;return}
     g.timer-=dt;g.hit-=dt
@@ -528,7 +535,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(thrower){
           bombs.launch(g.p,g.aim)
           if(g.charge)g.charge.visible=false
-        }else if(dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
+        }else if(!world?.blocked?.(g.p,p)&&dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
         if(shot)audio.play('pop',g.p,.74,.92)
         g.wind=false;g.timer=rest;g.landed=g.air
       }
@@ -537,14 +544,18 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       if(g.landed&&g.timer>.52)g.p.y=ground+.79
       else{
         g.landed=false
-        if(d<range&&g.timer<=0){
+        if(!blocked&&d<range&&g.timer<=0){
           g.wind=true;g.timer=wind;g.aim=p.clone();g.aim.y=floor(p.x,p.z);g.from=g.p.clone();if(g.air)g.aim.addScaledVector(dir,-.62)
           KordaScore.combat()
         }else if(thrower&&d<4&&dist(g.p,center)<11){
-          g.p.addScaledVector(dir,-dt*speed*.84)
-        }else if(d>(thrower?7:shot?5:1.04)){
-          g.p.addScaledVector(dir,dt*(g.hit>0?-2:speed))
-          for(const other of live)if(other!==g&&dist(g.p,other.p)<.95)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2)
+          move(dir,-dt*speed*.84)
+        }else if(blocked||d>(thrower?7:shot?5:1.04)){
+          if(g.hit<=0&&!g.air&&world?.guardSteer){
+            world.guardSteer(g,p,dir,clock)
+            if(dir.lengthSq())g.root.rotation.y=Math.atan2(dir.x,dir.z)
+          }
+          move(dir,dt*(g.hit>0?-2:speed))
+          for(const other of live)if(other!==g&&dist(g.p,other.p)<.95)move(g.p.clone().sub(other.p).normalize(),dt*2)
         }
         g.p.y+=((floor(g.p.x,g.p.z)+(g.air?3.5+.34*Math.sin(clock*6):0))-g.p.y)*Math.min(1,dt*10)
       }
@@ -807,7 +818,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     reachable=!!current&&["raid","chest","box","club","finish","start","task","decoy","ferry"].includes(current.kind)&&range<2.6&&Math.abs(p.y-current.pos.y)<3
     action.hidden=!reachable
     if(reachable&&current.kind==='club'&&range<1.8){act();return}
-    if(reachable)action.textContent="E · "+(current.name)
+    if(reachable)action.textContent=(touch?.matches?"":"E · ")+current.name
     const objective=waypoint&&(chapter()<=6||waypoint.kind==='gate')&&(!nest||dist(p,nest)>15)
     panel.hidden=time>=until&&!state.med&&!reachable&&!objective
     notice.hidden=time>=until&&!objective

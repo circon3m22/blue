@@ -1,7 +1,7 @@
 
 (()=>{
  const winter=location.pathname.endsWith("/winter.html")
- const build='R3'
+ const build='R4'
  const byId=id=>document.getElementById(id)
  const panel=byId('goatBoot'),title=byId('goatBootTitle'),hint=byId('goatBootHint'),detail=byId('goatBootDetail'),retry=byId('goatBootReload')
  let canvas
@@ -17,6 +17,9 @@
  const codes={script:'GOAT-BOOT',webgl:'GOAT-WEBGL2',scene:'GOAT-SCENE',frame:'GOAT-FIRST-FRAME',render:'GOAT-DRAW',shader:'GOAT-SHADER',restore:'GOAT-RESTORE'}
  let stage='script',ready=false,failed=false,lost=false,timer=null
  function show(state,line,help='',reason=''){
+  // The winter opening draws a blackout above the entire body stacking context.
+  // Suspend that artwork while recovery controls must be reachable (including restore).
+  if(winter&&state!=='loading')document.documentElement.classList.add('boot-interrupted')
   panel.dataset.state=state;panel.hidden=false
   title.textContent=line;hint.textContent=help;hint.hidden=!help
   detail.textContent=reason;detail.hidden=!reason
@@ -77,7 +80,9 @@
   get contextLost(){return lost||failed},
   frame(calls,contextLost){
    if(!needsFrame()||!(calls>0)||contextLost)return
-   ready=true;cancelWait();panel.dataset.state='ready';panel.hidden=true;if(!winter){
+   ready=true;cancelWait();panel.dataset.state='ready';panel.hidden=true;
+   if(winter)document.documentElement.classList.remove('boot-interrupted')
+   if(!winter){
      const commit=()=>{KordaTitle.ready();Campaign.ready()}
      if(window.go2Standby){
        window.addEventListener('go2land',()=>{window.go2Standby=false;commit()},{once:true})

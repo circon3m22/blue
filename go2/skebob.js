@@ -114,7 +114,7 @@ const SkebobFlight=(()=>{
 
 // Separate from the thrower's attack state: a released bomb completes its
 // flight even if the thrower dies or is stunned. Reuse meshes between raids.
-function hostileBombs(T,parent,floor,play){
+function hostileBombs(T,parent,floor,play,blocked){
   const pool=[]
   let blasts,body,stripe,fuse
   function payload(){
@@ -187,7 +187,7 @@ function hostileBombs(T,parent,floor,play){
       if(bomb.visible){
         bomb.visible=q.mark.visible=false
         play('boom',p,.58,q.air?.81:1.16)
-        if(Math.hypot(hero.x-p.x,hero.z-p.z)<q.radius&&Math.abs(hero.y-p.y)<1.86)hurt()
+        if(Math.hypot(hero.x-p.x,hero.z-p.z)<q.radius&&Math.abs(hero.y-p.y)<1.86&&!blocked?.(p,hero))hurt()
       }
       if(remaining< -1.65){q.live=false;continue}
       blasts??=grenadeClouds(T,parent)

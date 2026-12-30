@@ -13,6 +13,6 @@ globalThis.SurfaceCache=(()=>{
       if(bytes.byteLength===size)data.set(name,new Uint8Array(bytes))
     }catch{}finally{clearTimeout(timer)}
   }
-  const ready=Promise.all([load('trees',512*512*4),load('ground',1536*1024*4)])
-  return {ready,take(name){const pixels=data.get(name);data.delete(name);return pixels}}
+  let job
+  return {get ready(){return job??=Promise.all([load('trees',512*512*4),load('ground',1536*1024*4)])},take(name){const pixels=data.get(name);data.delete(name);return pixels}}
 })()

@@ -50,6 +50,6 @@ test('the game references the native relief and procedural models, without extra
   assert.match(game,/<script src="\.\/mountain-art\.js\?v=[^"]+"><\/script>/);
   assert.match(game,/RidgeNature\.relief\(x,z,y,fold,scar,verge\[k\]\)/);
   assert.match(game,/RidgeNature\.model\(k,lod,\{tri\}\)/);
-  assert.match(game,/Ridge\.massif\(\);Ridge\.finishPasses\(\)/);
+  assert.match(game,/await Ridge\.massif\(\);await Ridge\.finishPasses\(\)/);
   assert.match(game,/const key=k\*3\+lod/);
 });

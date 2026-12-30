@@ -7,7 +7,7 @@
  const run=(n=1)=>{for(let i=0;i<n;i++)k.tick(C.p,.06,true)}
  const click=()=>{run();assert(!keepAct.hidden,'no action');keepAct.click();run(7)}
  const talk=()=>{let n=0;while(!document.querySelector('#citadel section').hidden&&++n<15)document.querySelector('#citadel section button').click();run(2)}
- const phases=new Set(),visited=new Set()
+ const phases=new Set(),visited=new Set(),barrels=new Set()
  let elapsed=30
  // Flood-fill the walkable portion at half-metre resolution using the game's
  // collision solver. Every reachable exit must have space for interaction.
@@ -28,7 +28,10 @@
    for(const o of k.items)assert(walkable.some(([x,z])=>Math.hypot(x+a.x-o.p.x,z+a.z-o.p.z)<1.9),'no path to '+o.id)
  }
  async function waitFilm(){
-   assert(!document.querySelector('#landfall button'),'unexpected skip button')
+   if(document.body.classList.contains('landing')){
+     const skip=document.querySelector('#landfall .go2-skip')
+     assert(skip?.tagName==='BUTTON'&&!skip.hidden&&!skip.disabled,'cutscene lacks skip action')
+   }
    for(let i=0;i<5400&&document.body.classList.contains('landing');i++)
      await new Promise(resolve=>requestAnimationFrame(resolve))
    assert(!document.body.classList.contains('landing'),'cutscene did not return control')
@@ -72,8 +75,8 @@
    assert(k.data.flags[room.id+'!'],'not cleared')
    if(room.id==='r5'){talk();return}
    talk()
-   for(const o of k.items){
-     if(k.data.used[o.id])continue
+   for(const o of [...k.items]){
+     if(k.data.used[o.id]||o.kind==='barrel'||o.caskLoot)continue
      assert(k.signal().items.includes(o),'unmarked usable '+o.kind)
      move(o.p.x-k.origin.x,o.p.z-k.origin.z+1);click()
      if(o.kind==='lever'&&['g0','g7','r0','r3'].includes(k.roomId)){
@@ -89,6 +92,37 @@
        for(const n of o.kind.slice(1))document.querySelectorAll('#citadel section button')[+n-1].click()
      }
      talk();assert(k.data.used[o.id],o.id+' not used');assert(!k.signal()?.items.includes(o)&&k.signal()?.sealedChest!==o,'used prop highlighted')
+   }
+   // A cask is not an E-button action. Its original hit sphere must be
+   // defeated by the same club used for the guards and the drop must be
+   // picked up by proximity after its animation, exactly once.
+   for(const cask of k.items.filter(o=>o.kind==='barrel'||o.caskLoot)){
+     if(k.data.used[cask.id])continue
+     const ammo=Arsenal.qty('ammo')
+     if(cask.kind==='barrel'){
+       assert(!k.data.flags[cask.id]&&cask.hp===1,'new cask already destroyed '+cask.id)
+       assert(k.signal().items.includes(cask),'unmarked breakable cask '+cask.id)
+       move(cask.p.x-k.origin.x,cask.p.z-k.origin.z+1.05);run(1)
+       assert(keepAct.hidden||keepAct.textContent!=='','cask wrongly exposes blank action')
+       C.attack('equip',2)
+       let n=0
+       while(cask.hp&&n++<100){
+         C.dog.rotation.y=Math.atan2(cask.p.x-C.p.x,cask.p.z-C.p.z)
+         k.tick(C.p,.06,true);elapsed+=.06
+         C.combatStep(.06,elapsed,qa.w.camera,{fire:true,cursor:{manual:false,x:0,y:0},touch:true})
+       }
+       assert(!cask.hp&&!cask.group.visible&&k.data.flags[cask.id],'club did not break cask '+cask.id)
+     }
+     if(!k.data.used[cask.id]){
+       const drop=k.items.find(o=>o.id===cask.id&&o.caskLoot)
+       assert(drop&&drop.group.visible,'missing cask drop '+cask.id)
+       move(drop.p.x-k.origin.x,drop.p.z-k.origin.z);run(15)
+       assert(k.data.used[cask.id]&&!drop.group.visible,'cask drop not collected '+cask.id)
+       run(15)
+     }
+     assert(Arsenal.qty('ammo')===ammo+6,'cask grants wrong or duplicate ammo '+cask.id)
+     assert(k.signal().items.every(o=>o.id!==cask.id),'consumed cask still highlighted '+cask.id)
+     barrels.add(cask.id)
    }
  }
  // Advance only sight time, keeping combat paused during the recharge test.
@@ -123,18 +157,28 @@
  assert(patrol.every(g=>g.root.visible&&g.root.parent),'despawn on retreat')
  k.tick(C.p,.06,true)
  assert(k.targets.includes(patrol[0])&&patrol[0].hp===hp,'reset on retreat')
- click();await clear()
+ click();talk();await clear()
  move(-15,25);click();await waitFilm();assert(k.roomId==='b8','drain');await clear()
  let routes='b9 b10 b11 b10 b9 b5 b1 b0 b1 b2 b6 b5 b4 b5 b6 b7 b3 c3 c2 c1 c0 c4 c5 c6 c7 c11 c10 c9 c8 l8 l9 l5 l6 l7 l11 l10 l9 l5 l1 l0 l4 l0 l1 l2 l3 g3 g7 g11 g10 g6 g2 g1 g0 g4 g5 g9 g8 r8 r4 r0 r4 r8 r9 r10 r11 r7 r3 r7 r11 r10 r9 r5'
  for(const id of routes.split(' ')){
    const d=k.doors.find(d=>d.to===id)
    assert(d,'no door to '+id)
+   if(!visited.has(id))console.log('castle: visiting '+id)
    move(d.x+d.dx*.76,d.z+d.dz*.76);run(8)
    assert(k.roomId===id,'expected '+id)
    if(id==='l9'&&!visited.has(id)){const data=JSON.parse(JSON.stringify(k.data));k.restore('l9',data,C.p);run();k.map();assert(document.querySelector('.keepGrid').children.length>=2,'map');[...document.querySelectorAll('#citadel section button')].find(e=>e.textContent==='Вернуться').click()}
    if(visited.has(id))assert(!k.targets.some(g=>g.hp&&g.keep),'respawn')
    await clear()
  }
+ const expectedCasks=Object.values(keepPlan().rooms).filter(r=>r.id!=='r5'&&r.style!=='roof').map(r=>r.id+'-cask')
+ // A multi-target club swing against a nearby guard can already break a cask
+ // and the subsequent fight movement can collect it before the explicit cask
+ // subtest. Every authored cask must have BOTH a destroyed and pickup record.
+ const opportunistic=expectedCasks.filter(id=>!barrels.has(id))
+ const missing=expectedCasks.filter(id=>!k.data.flags[id]||!k.data.used[id])
+ assert(!missing.length&&[...barrels].every(id=>expectedCasks.includes(id)),'missing cask or pickup '+missing.join(','))
+ assert(barrels.size>0,'no isolated cask pickup award verified')
+ console.log('castle: verified all '+expectedCasks.length+' casks; combat incidental: '+opportunistic.join(','))
  assert(visited.size===58&&phases.size===3&&k.data.end&&k.roomId==='out','final')
- return {defeated:Object.keys(k.data.dead).length,revives:k.data.attempts,locations:visited.size,phases:[...phases],loot:Object.keys(k.data.loot),exit:k.roomId}
+ return {defeated:Object.keys(k.data.dead).length,revives:k.data.attempts,locations:visited.size,phases:[...phases],loot:Object.keys(k.data.loot),barrels:[...barrels],opportunisticCasks:opportunistic,exit:k.roomId}
 })

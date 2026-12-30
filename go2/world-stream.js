@@ -164,5 +164,39 @@ const WorldStream=(()=>{
       }
     }
   }
-  return {forest,instances,terrain}
+  // Static port batches live in their root-local coordinates. Index the
+  // conservative XZ extent of each bounding sphere, then perform the exact
+  // original 3D test on candidates. Include the old candidate set for one
+  // update so falling shadows, LODs and bent shrubs reset when leaving a cell.
+  function portBatches(batches,cellSize=32){
+    const index=new Map(),near=new Set(),previous=new Set(),work=new Set()
+    const bucket=(x,z)=>x+":"+z
+    for(const entry of batches){
+      const {center,radius}=entry.m.boundingSphere
+      for(let z=Math.floor((center.z-radius)/cellSize);z<=Math.floor((center.z+radius)/cellSize);z++)
+        for(let x=Math.floor((center.x-radius)/cellSize);x<=Math.floor((center.x+radius)/cellSize);x++){
+          const key=bucket(x,z)
+          if(!index.has(key))index.set(key,[])
+          index.get(key).push(entry)
+        }
+    }
+    let mode
+    return (pos,view,update)=>{
+      const next=view.ultra?2:view.active?1:0
+      const range=next===2?96:next===1?Math.max(18,view.radius+70):85
+      near.clear();work.clear()
+      for(let z=Math.floor((pos.z-range)/cellSize);z<=Math.floor((pos.z+range)/cellSize);z++)
+        for(let x=Math.floor((pos.x-range)/cellSize);x<=Math.floor((pos.x+range)/cellSize);x++)
+          for(const entry of index.get(bucket(x,z))||[])near.add(entry)
+      // Defaults depend on camera mode, not on camera position. Initialize
+      // *every* batch on transition, even offscreen, preserving orbit/Ultra
+      // silhouettes and the original always-visible detail-0 objects.
+      if(next!==mode){for(const entry of batches)work.add(entry);mode=next}
+      else{for(const entry of previous)work.add(entry);for(const entry of near)work.add(entry)}
+      for(const entry of work)update(entry)
+      previous.clear();for(const entry of near)previous.add(entry)
+      return work.size
+    }
+  }
+  return {forest,instances,terrain,portBatches}
 })()

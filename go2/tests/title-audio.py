@@ -60,10 +60,9 @@ def check(browser, mobile):
     page.add_init_script(probe)
     page.on('pageerror', lambda e: print(e))
     page.goto(f'http://127.0.0.1:{server.server_port}/', wait_until='commit')
-    game = page
-    if mobile:
-        page.wait_for_url('**/landscape.html*', wait_until='commit')
-        game = page.wait_for_selector('iframe').content_frame()
+    # Desktop and touch both use the persistent landscape shell now.
+    page.wait_for_url('**/landscape.html*', wait_until='commit')
+    game = page.wait_for_selector('iframe').content_frame()
     button = game.locator('#unlockReel')
     if mobile:
         button.tap()

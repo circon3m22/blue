@@ -15,6 +15,12 @@ const KordaPro=(()=>{
   function cell(width,height,winter=false){
     return Math.max(1,Math.round(Math.min(height/(winter?372:334),width/206)))
   }
+  // Desktop PRO uses a finer, continuous print grid, not a larger GPU
+  // framebuffer. Keep the existing mobile and photo/free-camera ink grid.
+  function gameplayCell(width,height,winter=false){
+    if(!desktop)return cell(width,height,winter)
+    return Math.max(1,height/720,width/1280)
+  }
   // Blend across print grid boundaries instead of halving both dimensions
   // on a one-pixel resize. MEDIUM shades once per output texel.
   function medium(w,h,winter=false){
@@ -261,7 +267,7 @@ const KordaPro=(()=>{
       return col;
     }
   `
-  return {labels,desktop,read,next,scale,cell,medium,supersample,shadow,penumbra,surfaces,coating,shader}
+  return {labels,desktop,read,next,scale,cell,gameplayCell,medium,supersample,shadow,penumbra,surfaces,coating,shader}
 })()
 // Specialize render profiles before compiling the full-screen shader. A
 // MEDIUM frame never enables the PRO branch, so it needn't compile its

@@ -85,6 +85,26 @@
  #titleScene:has(#saveSlot:not([hidden])):has(#titleGallery){--row:clamp(27px,8.5dvh,39px)}
 }
 #titleScene .titleLockup #titleGallery{min-height:44px}
+/* Keep each touch target full-size. Only the rows scroll on a short screen;
+   the logo and backdrop retain their existing placement and artwork. */
+@media (orientation:landscape) and (max-height:430px) and (pointer:coarse),
+       (orientation:landscape) and (max-height:430px) and (hover:none){
+ #titleScene:has(#titleGallery),#titleScene:has(#saveSlot:not([hidden])):has(#titleGallery){--row:44px}
+ #titleScene:not(.showReel) .titleLockup{
+  top:50%;max-height:calc(100dvh - max(10px,env(safe-area-inset-top)) - max(10px,env(safe-area-inset-bottom)));
+  display:flex;flex-direction:column;align-items:flex-start;
+ }
+ #titleScene .titleLockup h1{flex:none}
+ #titleScene .titleLockup :is(#titleActions,#preferences,#slots){
+  min-height:0;overflow-y:auto;overflow-x:hidden;grid-auto-rows:max-content;overscroll-behavior:contain;
+  padding-right:1em;scrollbar-width:thin;scrollbar-color:#b29cda transparent;
+ }
+ #titleScene .titleLockup button{min-height:44px}
+ html:has(body.at-title #titleScene:not(.showReel):not([hidden])),
+ body.at-title:has(#titleScene:not(.showReel):not([hidden])),
+ #titleScene:not(.showReel),#titleScene:not(.showReel) .titleLockup,
+ #titleScene:not(.showReel) .titleLockup *{touch-action:pan-y}
+}
 /* The game suppresses browser gestures globally while playing. Only while
    this real modal is open allow its own scroll containers to pan. */
 html.go2-album-open,html.go2-album-open body{touch-action:pan-y}

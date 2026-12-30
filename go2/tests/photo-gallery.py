@@ -59,8 +59,25 @@ with sync_playwright() as pw:
  errors=[];tab.on('pageerror',lambda e:errors.append(str(e)))
  tab.goto(url,wait_until='domcontentloaded',timeout=120000);f=active_frame(tab)
  f.locator('#titleGallery').wait_for(state='visible')
- title=f.locator('#titleGallery').bounding_box();exit=f.locator('#titleExit').bounding_box();print('TITLE',title,exit,flush=True)
- assert title and title['height']>=44 and exit['y']+exit['height']<=262, (title,exit)
+ # A short landscape viewport uses full touch rows and a bounded scroll area.
+ # Verify the bottom controls after a real touch drag, not just CSS min-height.
+ menu=f.locator('#titleActions')
+ row_heights=menu.evaluate('(e)=>Array.from(e.querySelectorAll("button:not([hidden])"),b=>[b.id,b.getBoundingClientRect().height])')
+ assert row_heights and all(h>=44 for _,h in row_heights),row_heights
+ hit=lambda selector:f.locator(selector).evaluate('(b)=>{let r=b.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest("button")===b}')
+ if not hit('#titleExit'):
+  r=menu.bounding_box();x=r['x']+r['width']*.45;y=r['y']+r['height']*.85
+  before=menu.evaluate('e=>e.scrollTop')
+  cdp=ctx.new_cdp_session(tab)
+  cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'id':1,'x':x,'y':y}]})
+  for i in range(1,11):
+   cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'id':1,'x':x,'y':y-i*r['height']*.066}]});tab.wait_for_timeout(18)
+  cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});tab.wait_for_timeout(350)
+  assert menu.evaluate('e=>e.scrollTop')>before
+ assert hit('#titleExit') and hit('#titleGallery'),row_heights
+ f.locator('#gameStart').press('ArrowUp')
+ assert f.evaluate('document.activeElement?.id')=='titleExit' and hit('#titleExit')
+ print('TITLE',row_heights,'scroll',menu.evaluate('e=>e.scrollTop'),'Exit hit',hit('#titleExit'),flush=True)
  f.locator('#titleGallery').tap();f.locator('#go2OpenAlbum').wait_for()
  tab.screenshot(path=str(proof/"toolbar.png"))
  f.locator('#go2OpenAlbum').tap();f.locator('#go2PhotoGallery[open]').wait_for(state='visible')

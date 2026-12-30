@@ -95,3 +95,16 @@ test('MEDIUM shader excludes the PRO routines at compile time, PRO source stays 
   compat.specialize(material,true);assert.equal(material.fragmentShader,full);assert.equal(updates,2)
   compat.specialize(material,false);assert.equal(material.fragmentShader,medium);assert.equal(updates,3)
 })
+
+test('desktop gameplay PRO print grid has no coarse CSS resize cliffs and leaves mobile/photo grid intact',()=>{
+  const desktop=load(false),touch=load(true)
+  assert.equal(desktop.gameplayCell(1920,1080),1.5)
+  assert.deepEqual([Math.round(1920*.9/desktop.gameplayCell(1920,1080)),Math.round(1080*.9/desktop.gameplayCell(1920,1080))],[1152,648])
+  assert.equal(desktop.cell(1920,1080),3) // free camera/photo remain on original grid
+  for(const [w,h] of [[844,390],[932,430],[1024,768],[640,500],[640,501]])
+    for(const winter of [true,false])assert.equal(touch.gameplayCell(w,h,winter),touch.cell(w,h,winter))
+  for(let h=334;h<2160;h++){
+    let a=desktop.gameplayCell(1920,h),b=desktop.gameplayCell(1920,h+1)
+    assert.ok(b/a<1.005)
+  }
+})

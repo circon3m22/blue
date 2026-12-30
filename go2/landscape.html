@@ -32,7 +32,7 @@
   }
   // Audio belongs to the persistent shell. Reserve the next chapter's
   // context during the real Play / board gesture, before fullscreen.
-  let winterAudio,islandAudio,coast,arrival,ready=false,finished=false,timeout
+  let winterAudio,islandAudio,coast,arrival,ready=false,finished=false
   function sound(winter){
     const Context=window.AudioContext||window.webkitAudioContext
     if(!Context)return
@@ -56,21 +56,29 @@
     if(matchMedia('(pointer:coarse)').matches)child.addEventListener('click',fullscreen,{once:true})
   }
   function reveal(){
-    if(!finished||!ready||!coast)return
-    clearTimeout(timeout)
+    // The film is over, but the same island document may still be preparing
+    // terrain/shaders. Promote it once instead of destroying its partial work
+    // and loading it again 3.5 seconds later. Removing the winter iframe here
+    // also releases the old 3D world before the new first frame when possible.
+    if(!finished||!coast)return
     const previous=frame
     frame=coast;coast=null
     frame.removeAttribute('data-standby')
     frame.style.opacity=''
+    const child=frame.contentWindow
+    child.go2Standby=false
     fit()
-    frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('go2land'))
     previous.remove()
     winterAudio?.close().catch(()=>{})
     winterAudio=null
+    // If already rendered, boot.js installed a one-shot commit listener.
+    // If still loading, its first valid frame now commits directly. In both
+    // cases any already-created standby audio bus can unmute immediately.
+    child.dispatchEvent(new child.Event('go2land'))
     bind(frame);frame.focus()
   }
   function fallback(){
-    coast?.remove();coast=null
+    if(!arrival)return
     winterAudio?.close().catch(()=>{})
     winterAudio=null
     frame.contentWindow.location.replace(arrival)
@@ -97,9 +105,9 @@
       ready=true;reveal()
     },
     arrive(){
+      if(finished)return
       finished=true
       if(!coast)return fallback()
-      if(!ready)timeout=setTimeout(fallback,3500)
       reveal()
     }
   }

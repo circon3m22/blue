@@ -3,6 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const root=process.env.GO2||path.resolve(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
+const {createHash}=require('node:crypto');
+const cache=file=>'qa-'+createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex').slice(0,12);
 const routeSource=read('campaign.js').match(/  function route\(target\)\{[\s\S]*?\n  \}/)?.[0];
 assert.ok(routeSource);
 const route=(href,target)=>vm.runInNewContext(routeSource+';route(target)',{URL,location:{href},target});
@@ -58,9 +60,9 @@ test('the mobile wrapper passes release and retry identity into the real island/
   assert.equal(dst.searchParams.get('v'),'old');assert.equal(dst.searchParams.get('go2.r'),'R3');assert.equal(dst.searchParams.get('go2.retry'),'123');assert.equal(dst.hash,'#beach');
   child.location=dst;listeners.load({currentTarget:frame});assert.equal(mirrored,dst.href);
   const html=read(file);
-  assert.match(html,/src="\.\/boot\.js\?v=pass8"/);
+  assert.ok(html.includes(`src="./boot.js?v=${cache('boot.js')}"`));
   assert.match(html,/src="\.\/campaign\.js\?v=pass9"/);
-  assert.match(html,/src="\.\/title\.js\?v=pass9"/);
+  assert.ok(html.includes(`src="./title.js?v=${cache('title.js')}"`));
  }
 });
 test('phone entry forwards the actual query as a single encoded wrapper parameter',()=>{
@@ -74,21 +76,22 @@ test('phone entry forwards the actual query as a single encoded wrapper paramete
  assert.equal(dst.pathname,'/blue/go2/landscape.html');
  assert.equal(dst.searchParams.get('query'),target.search);assert.equal(dst.hash,target.hash);
 });
-test('the beach stays offscreen until both the first render and end of the voyage',()=>{
+test('a finished voyage promotes exactly one prepared document even when its first frame is late',()=>{
  const script=read('landscape.html').match(/<script>\s+let frame = document.querySelector[\s\S]*?<\/script>/)[0].replace(/^<script>|<\/script>$/g,'')
  for(const early of [false,true]){
-  const events=[]
-  const make=()=>({
+  const events=[],navigations=[]
+  const make=name=>({
    style:{},addEventListener(){},hasAttribute(k){return k in this},
    setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]},
-   remove(){events.push('remove')},focus(){events.push('focus')},
-   contentWindow:{Event:class{constructor(type){this.type=type}},location:new URL('https://example.test/blue/go2/#arrival'),
-     addEventListener(){},dispatchEvent(e){events.push(e.type)}}
+   remove(){events.push('remove:'+name)},focus(){events.push('focus:'+name)},
+   contentWindow:{Event:class{constructor(type){this.type=type}},location:new URL('https://example.test/blue/go2/#arrival'),go2Standby:true,
+     addEventListener(){},dispatchEvent(e){events.push(e.type);assert.equal(this.go2Standby,false)}}
   })
-  const frame=make(),coast=make(),window={go2Portrait:false}
+  const frame=make('winter'),coast=make('island'),window={go2Portrait:false}
+  frame.contentWindow.location.replace=url=>navigations.push(url)
   vm.runInNewContext(script,{URL,URLSearchParams,window,location:new URL('https://example.test/blue/go2/landscape.html?page=winter'),
-   document:{querySelector:()=>frame,createElement:()=>coast,body:{append(el){assert.equal(el,coast)}}},
-   addEventListener(){},history:{replaceState(){}},matchMedia:()=>({matches:false}),setTimeout:()=>1,clearTimeout(){}})
+   document:{querySelector:()=>frame,createElement:()=>coast,body:{append(el){assert.equal(el,coast);events.push('append:island')}}},
+   addEventListener(){},history:{replaceState(){}},matchMedia:()=>({matches:false})})
   const trip=window.go2Journey
   trip.prepare('/blue/go2/?v=release#arrival')
   assert.equal(coast.src,'/blue/go2/?v=release#arrival')
@@ -96,14 +99,29 @@ test('the beach stays offscreen until both the first render and end of the voyag
   trip.rendered(frame.contentWindow)
   assert.equal(trip.loading,true)
   if(early)trip.rendered(coast.contentWindow)
-  else trip.arrive()
   assert.equal(coast.inert,true)
   assert.equal(coast.style.opacity,'0')
-  assert.deepEqual(events,[])
-  if(early)trip.arrive()
-  else trip.rendered(coast.contentWindow)
-  assert.deepEqual(events,['go2land','remove','focus'])
+  assert.deepEqual(events,['append:island'])
+  trip.arrive()
+  assert.deepEqual(events,['append:island','remove:winter','go2land','focus:island'])
   assert.equal(coast.inert,false)
+  assert.equal(coast.contentWindow.go2Standby,false)
   assert.equal(trip.loading,false)
+  // Late first-frame notification and repeated arrival cannot cause another
+  // island load, second commit, or removal of the promoted iframe.
+  if(!early)trip.rendered(coast.contentWindow)
+  trip.arrive()
+  assert.deepEqual(events,['append:island','remove:winter','go2land','focus:island'])
+  assert.deepEqual(navigations,[])
  }
 })
+
+// Changed runtime assets in this release must resolve to the exact content.
+test('revised scripts and styles use a consistent content-based URL',()=>{
+ const files=["boot.js", "crossing.js", "forest.js", "landing.js", "locker.js", "photo-gallery.css", "pro-light.js", "rescue.js", "scene-skip.css", "skebob.js", "surface-cache.js", "terrain-work.js", "title.js", "world-stream.js"];
+ for(const name of files){
+  const refs=['index.html','winter.html','landscape.html'].filter(file=>read(file).includes('./'+name));
+  assert.ok(refs.length,`missing ${name}`);
+  for(const file of refs)assert.ok(read(file).includes(`./${name}?v=${cache(name)}"`),`${name} has a stale version in ${file}`);
+ }
+});

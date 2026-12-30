@@ -35,7 +35,7 @@ test('production planting preserves obstacle footprint, tree heights, route excl
   const text=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
   assert.match(text,/<script src="\.\/inland-ecology.js[^"]*"><\/script>/);
   const a=text.indexOf('    function add(x,z,k,s,a,y=Mn(x,z))');
-  const b=text.indexOf('    function populate(pixels,surface)',a);
+  const b=a+text.slice(a).search(/    (?:async )?function populate\(pixels,surface\)/);
   assert.ok(a>0&&b>a);
   const queue=[],rocks=[],trees=[],tiles=new Map();
   let block=false,wet=false;

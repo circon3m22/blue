@@ -236,7 +236,7 @@ const Locker=(()=>{
   }
   function world(T,scene,art,floor,sites,cedar,shore,trade,acquire){
     const group=new T.Group();scene.add(group)
-    const button=document.createElement('button')
+    const button=document.createElement('button'),touch=globalThis.matchMedia?.('(pointer:coarse),(hover:none)')
     button.id='supply';button.hidden=true;document.getElementById('southBeachHud').append(button)
     const models={}
     for(const type of ['chest','barrel','cache','drop'])models[type]=art(({box,pole})=>{
@@ -451,7 +451,7 @@ const Locker=(()=>{
       if(target&&document.querySelector(priority))target=null
       button.hidden=!target
       if(target){
-        const text='E · '+({shop:'Торговать',chest:'Открыть сундук',cache:'Открыть тайник'}[target.type])
+        const text=(touch?.matches?'':'E · ')+({shop:'Торговать',chest:'Открыть сундук',cache:'Открыть тайник'}[target.type])
         if(button.textContent!==text)button.textContent=text
       }
     }

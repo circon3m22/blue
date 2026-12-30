@@ -150,16 +150,51 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
  const caption=document.createElement('div'),fade=document.querySelector('#fadeWinter')
  caption.className='crossingCaption';document.body.append(caption)
  let drift=0,clock=0,index=0,cue=0,last='',step=0,ended=false,waiting=location.hash==='#voyage'
+ let play,skipRequested=false,boarded=false
+ // A replay launched from an island save is not a new arrival. Preserve
+ // the expedition and its bag rather than resetting it to the beach again.
+ const replayTarget=waiting&&typeof Campaign!=='undefined'&&Campaign.destination()
+ const returnRoute=typeof replayTarget==='string'&&replayTarget.startsWith('#')?'./'+replayTarget:null
  function embark(){
+   if(boarded)return
+   boarded=true
+   if(returnRoute)return
+   try{if(typeof Campaign!=='undefined')Campaign.markWinter('voyage')}catch{}
    if(!globalThis.go2Journey)return
    Arsenal.restore()
    globalThis.go2Journey.prepare(Campaign.route('./#arrival'))
  }
+ function start(){
+   waiting=false;play?.remove();embark()
+ }
+ const skip=document.createElement('button')
+ skip.type='button';skip.className='go2-skip crossingSkip';skip.textContent='Пропустить ›'
+ skip.setAttribute('aria-label','Пропустить сцену')
+ function requestSkip(){
+   if(ended||skipRequested)return
+   if(waiting)start()
+   skipRequested=true;skip.disabled=true
+ }
+ skip.onclick=e=>{e.stopPropagation();requestSkip()}
+ document.body.append(skip)
+ function skipKey(e){
+   if(e.repeat||!(e.code==='Escape'||e.target===skip&&['Space','Enter'].includes(e.code)))return
+   e.stopImmediatePropagation();e.preventDefault();requestSkip()
+ }
+ addEventListener('keydown',skipKey,true)
+ function arrive(){
+   if(ended)return
+   ended=true;caption.remove();skip.remove();play?.remove()
+   removeEventListener('keydown',skipKey,true)
+   globalThis.FieldRadio?.hide()
+   if(returnRoute)location.replace(Campaign.route(returnRoute))
+   else island()
+ }
  if(!waiting)embark()
  if(waiting){
-   const play=document.createElement('button')
+   play=document.createElement('button')
    play.className='playCrossing';play.textContent='▶  Путь на Корду'
-   play.onclick=()=>{waiting=false;play.remove();embark()}
+   play.onclick=start
    document.body.append(play)
  }
  // Loose medicine cases inherit the deck transform at release, then drift
@@ -177,6 +212,13 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
  }
  function update(dt,cam){
    if(ended)return
+   if(skipRequested){
+     // The same handoff used by the last natural frame, without racing the
+     // hidden island's preparation or advancing the old winter controller.
+     while(index<scenes.length)scenes[index++].sun.shadow.dispose()
+     arrive()
+     return
+   }
    if(waiting)dt=0
    // If the island is still compiling shaders, keep the underwater shot
    // alive instead of holding a black frame or advancing the beach dialogue.
@@ -185,7 +227,7 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
    while(clock>=scenes[index].end){
      const old=scenes[index++]
      old.sun.shadow.dispose()
-     if(index===scenes.length){ended=true;caption.remove();island();return}
+     if(index===scenes.length){arrive();return}
    }
    const {scene,sun,fill,practical,from,to,end}=scenes[index]
    const start=index?scenes[index-1].end:0

@@ -7,7 +7,7 @@ const read=file=>require('node:fs').readFileSync(__dirname+'/../'+file,'utf8')
 function boot(files,api,saved={}){
   const events={},elements={}
   const element=()=>({getContext:()=>({save(){},restore(){},translate(){},fillRect(){},fillText(){}}),style:{},classList:{add(){},remove(){}},querySelector:()=>element(),
-    replaceChildren(){},append(node){elements[node.id]=node},remove(){}})
+    replaceChildren(){},setAttribute(){},append(node){elements[node.id||node.className]=node},remove(){}})
   const document={body:element(),createElement:element,querySelector:()=>null,
     getElementById:id=>elements[id]??=element()}
   document.getElementById('southMenu').hidden=true
@@ -17,15 +17,16 @@ function boot(files,api,saved={}){
   return {api:runInNewContext(files.map(read).join('\n;')+'\n;'+api,browser),events,elements}
 }
 const key=code=>({code,stopImmediatePropagation(){},preventDefault(){}})
-test('Ракушки dawn passes follow town coordinates and ignore skip keys and clean up once on finish',()=>{
+test('Ракушки dawn passes follow town coordinates and clean up once on natural finish or skip',()=>{
   for(const skip of [false,true]){
-    const {api,events}=boot(['squall.js','landing.js'],'pierEnding')
+    const {api,events,elements}=boot(['squall.js','landing.js'],'pierEnding')
     const scene=new T.Scene(),dog=new T.Group(),friend=new T.Group()
     friend.position.set(1431,1.48,2281)
     dog.position.set(1432,1.48,2280)
     const start=dog.position.clone()
     let ended=0
     const film=api(T,scene,friend,dog,{play(){}},()=>ended++,(x,z)=>[1431-z,2281+x])
+    assert.equal(elements['go2-skip'].type,'button')
     let elapsed=0
     for(const t of [3,14,17,23,29,33]){
       const cam=film.tick(t-elapsed,t)
@@ -47,7 +48,11 @@ test('Ракушки dawn passes follow town coordinates and ignore skip keys an
         assert.ok(cam.matrixWorld.elements.every(Number.isFinite))
         assert.ok(cam.haze>0&&cam.haze<.004)
       }
-      if(skip&&t===23)for(const code of ['Escape','Space','Enter'])events.keydown(key(code))
+      if(skip&&t===23){
+        for(const code of ['Escape','Space','Enter'])events.keydown(key(code))
+        elements['go2-skip'].onclick({stopPropagation(){}})
+        break
+      }
     }
     assert.equal(ended,0)
     assert.equal(film.tick(1,elapsed+1),null)
@@ -146,7 +151,8 @@ test('a fallen enemy closes its eyes and darkens without changing live pool memb
   assert.equal(eye.material.color.r,1)
 })
 
-test('arrival returns the live lens without black or a skip control',()=>{
+test('arrival returns the live lens without black, with an optional accessible skip',()=>{
+ for(const skipAt of [null,.01,24]){
   const {api,events,elements}=boot(['landing.js'],'southLanding')
   const scene=new T.Scene(),target=new T.OrthographicCamera(-12,12,6,-6,.1,80)
   const player={dog:new T.Group(),p:new T.Vector3(),combat(){},seatedPose(){},update(){}}
@@ -156,19 +162,30 @@ test('arrival returns the live lens without black or a skip control',()=>{
     target.zoom=1.27;target.updateProjectionMatrix()
   },frame:()=>target}
   let ended=0
+  const active=[];player.combat=(...a)=>active.push(a)
   const film=api(T,scene,player,()=>100,()=>1,{play(){}},()=>ended++,rig)
-  assert.doesNotMatch(elements.landfall.innerHTML,/button/)
-  for(const keyCode of ['Escape','Enter','Space'])events.keydown(key(keyCode))
+  assert.equal(elements['go2-skip'].type,'button')
   assert(film.tick(.01,0).isPerspectiveCamera)
-  assert(film.tick(24,24).isOrthographicCamera)
-  const last=film.tick(5.78,29.79)
-  assert.equal(last,target)
-  assert.equal(ended,0)
-  assert.equal(elements.landfall.style.backgroundColor,'rgba(0,0,0,0)')
-  assert.equal(film.tick(.02,29.81),null)
+  if(skipAt!==.01)assert(film.tick(24,24).isOrthographicCamera)
+  if(skipAt===null){
+    const last=film.tick(5.78,29.79)
+    assert.equal(last,target)
+    assert.equal(ended,0)
+    assert.equal(elements.landfall.style.backgroundColor,'rgba(0,0,0,0)')
+    assert.equal(film.tick(.02,29.81),null)
+  }else{
+    events.keydown(key('Escape'))
+    elements['go2-skip'].onclick({stopPropagation(){}})
+    assert.equal(ended,0)
+    assert.equal(film.tick(.02,skipAt+.02),null)
+  }
+  assert.equal(film.tick(.02,30),null)
+  assert.deepEqual(player.p.toArray(),[1080,1,95.2])
+  assert.deepEqual(active,[['setActive',false],['setActive',true]])
   assert.equal(ended,1)
   assert.equal(scene.children.length,0)
   assert.equal(events.keydown,undefined)
+ }
 })
 
 test('winter valley renders every shot, then releases the set and preserves shared paint',()=>{

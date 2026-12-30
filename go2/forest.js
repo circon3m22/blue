@@ -134,5 +134,130 @@ const ForestPost=(()=>{
       red.rotation.y=safe.rotation.y=.28+.13*sin(t*2.4)
     }
   }
-  return {cage,radio,patrol,build,grade,approach}
+  function trace(walls,a,b,pad=0){
+    let nearest=1
+    for(const w of walls){
+      // Skip distant solids without allocating slab triples (the open island).
+      if(Math.min(a.x,b.x)>w.x+w.w+pad||Math.max(a.x,b.x)<w.x-w.w-pad||
+         Math.min(a.z,b.z)>w.z+w.d+pad||Math.max(a.z,b.z)<w.z-w.d-pad||
+         Math.min(a.y,b.y)>w.top||Math.max(a.y,b.y)<(w.bottom??-Infinity))continue
+      // A projectile uses its actual height, not an extra character offset.
+      const bounds=[
+        [a.x,b.x,w.x-w.w-pad,w.x+w.w+pad],
+        [a.y,b.y,w.bottom??-Infinity,w.top],
+        [a.z,b.z,w.z-w.d-pad,w.z+w.d+pad]
+      ]
+      let near=0,far=nearest
+      for(const [from,to,lo,hi] of bounds){
+        const d=to-from
+        if(Math.abs(d)<1e-10){if(from<lo||from>hi){far=-1;break}continue}
+        const u=(lo-from)/d,v=(hi-from)/d
+        near=Math.max(near,Math.min(u,v));far=Math.min(far,Math.max(u,v))
+        if(near>far)break
+      }
+      if(near<=far)nearest=near
+    }
+    return nearest
+  }
+  const radius=.34,clearance=.055
+  function foot(p){return {x:p.x,y:p.y+.15,z:p.z}}
+  // Local, static obstacles of authored settlements. Most of the island has
+  // none: the broad-phase means no search on open ground.
+  function nearWalls(walls,a,b,pad=0){
+    return walls.filter(w=>
+      Math.min(a.x,b.x)<=w.x+w.w+pad&&Math.max(a.x,b.x)>=w.x-w.w-pad&&
+      Math.min(a.z,b.z)<=w.z+w.d+pad&&Math.max(a.z,b.z)>=w.z-w.d-pad)
+  }
+  function inside(w,p,margin){
+    return p.y<=(w.top+1e-6)&&p.y>=(w.bottom??-Infinity)&&
+      Math.abs(p.x-w.x)<w.w+margin&&Math.abs(p.z-w.z)<w.d+margin
+  }
+  // Recover a centre already inside its clearance band (e.g. pooled actors or
+  // a suddenly displaced target). Never jump across the whole obstacle; try
+  // the closest free face of the solid first.
+  function stand(walls,p,pad=radius){
+    let q={...p}
+    for(let i=0;i<8;i++){
+      const b=walls.find(w=>inside(w,q,pad))
+      if(!b)return q
+      const options=[
+        {...q,x:b.x-b.w-pad-clearance},{...q,x:b.x+b.w+pad+clearance},
+        {...q,z:b.z-b.d-pad-clearance},{...q,z:b.z+b.d+pad+clearance}
+      ].sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))
+      q=options.find(a=>!walls.some(w=>inside(w,a,pad)))||options[0]
+    }
+    return q
+  }
+  function walk(walls,p,dx,dz){
+    const from=foot(p),to={...from,x:from.x+dx,z:from.z+dz}
+    const nearby=nearWalls(walls,from,to,radius+.15)
+    if(!nearby.length){p.x+=dx;p.z+=dz;return}
+    const a=stand(nearby,from),b={...a,x:a.x+dx,z:a.z+dz}
+    p.x=a.x;p.z=a.z
+    // Swept radius prevents tunnelling even during a long frame or crowd push.
+    const advance=(x,z)=>{
+      const start={x:p.x,y:a.y,z:p.z},end={...start,x:start.x+x,z:start.z+z}
+      const span=Math.hypot(x,z)
+      let t=trace(nearby,start,end,radius)
+      if(t<1)t=Math.max(0,t-.004/Math.max(.004,span))
+      p.x+=x*t;p.z+=z*t
+      return t
+    }
+    const moved=advance(b.x-a.x,b.z-a.z)
+    // Let actors slide along a wall, but never into it.
+    if(moved<1){const x=dx*(1-moved),z=dz*(1-moved);advance(x,0);advance(0,z)}
+  }
+  function route(walls,from,target){
+    const a=foot(from),b=foot(target)
+    if(trace(walls,a,b,radius)===1)return [b]
+    const nearby=nearWalls(walls,a,b,10).filter(w=>w.top>=Math.min(a.y,b.y)&&(w.bottom??-Infinity)<=Math.max(a.y,b.y))
+    const y=a.y,goal=stand(nearby,{...b,y})
+    // Convex corner waypoints of the expanded obstacles. The visibility graph
+    // uses the same swept geometry as movement, so gaps that fit an enemy
+    // (the authored doorways) stay open and arbitrary shortcuts stay blocked.
+    const nodes=[stand(nearby,a),goal]
+    for(const w of nearby)for(const x of [-1,1])for(const z of [-1,1]){
+      const q={x:w.x+x*(w.w+radius+clearance),y,z:w.z+z*(w.d+radius+clearance)}
+      if(!nearby.some(other=>inside(other,q,radius)))nodes.push(q)
+    }
+    const n=nodes.length,dist=Array(n).fill(Infinity),prev=Array(n).fill(-1),visited=Array(n).fill(false)
+    const length=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+    dist[0]=0
+    for(let i=0;i<n;i++){
+      let k=-1,best=Infinity
+      for(let j=0;j<n;j++){
+        const cost=dist[j]+length(nodes[j],goal)
+        if(!visited[j]&&cost<best){k=j;best=cost}
+      }
+      if(k<0)return []
+      if(k===1){
+        const path=[]
+        for(let j=k;j!==0;j=prev[j])path.unshift(nodes[j])
+        return path
+      }
+      visited[k]=true
+      for(let j=1;j<n;j++)if(!visited[j]){
+        const d=dist[k]+length(nodes[k],nodes[j])
+        if(d<dist[j]&&trace(nearby,nodes[k],nodes[j],radius)===1){dist[j]=d;prev[j]=k}
+      }
+    }
+    return []
+  }
+  function steer(walls,g,target,dir,clock){
+    const a=foot(g.p),b=foot(target)
+    if(trace(walls,a,b,radius)===1){g.wallRoute=null;return true}
+    let nav=g.wallRoute
+    if(!nav||Math.hypot(nav.x-b.x,nav.z-b.z)>.65&&clock>nav.next||clock>nav.expire){
+      nav=g.wallRoute={x:b.x,z:b.z,next:clock+.35,expire:clock+1.25,points:route(walls,g.p,target)}
+    }
+    while(nav.points.length&&Math.hypot(nav.points[0].x-a.x,nav.points[0].z-a.z)<.16)nav.points.shift()
+    let goal=nav.points[0]
+    if(!goal){dir.set(0,0,0);return false}
+    // Locally simplify once the next turn becomes visible; keep the cached
+    // path otherwise rather than solving a new graph in every combat frame.
+    if(nav.points.length>1&&trace(walls,a,nav.points[1],radius)===1){nav.points.shift();goal=nav.points[0]}
+    dir.set(goal.x-a.x,0,goal.z-a.z).normalize()
+    return true
+  }
+  return {cage,radio,patrol,build,grade,approach,trace,walk,route,steer}
 })()
