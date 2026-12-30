@@ -24,7 +24,7 @@ const FieldBook=(()=>{
     wing:'Скебоб',bomber:'Скебоб-бомбардировщик',blue:'Синий скебоб',king:'Король скебобов',worm:'Болотный червь',
     m:'Дружинник',g:'Щитоносец',b:'Лучник',w:'Заклинатель',a:'Тень',e:'Гвардеец',J:'Ключник',
     C:'Комендант',W:'Звездочёт',G:'Маршал',K:'Король Сахур'}
-  const weapons=['club','pistol','uzi','revolver','volley','frag','fire','smoke','flash','c4']
+  const weapons=['club','pistol','uzi','revolver','volley','carbine','twin','frag','fire','smoke','flash','c4']
   function flush(){
     if(!dirty)return
     try{localStorage.setItem(key,JSON.stringify({ids:[...seen],places}));dirty=false}catch{}

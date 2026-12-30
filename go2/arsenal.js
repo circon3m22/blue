@@ -1,6 +1,6 @@
 // One magazine per gun, shared by every walker and combat scene.
 const Arsenal=(()=>{
-  const key='go2.armory.1', guns=['paw','pistol','club','uzi','revolver','volley'], throws=['frag','fire','smoke','flash','c4']
+  const key='go2.armory.1', guns=['paw','pistol','club','uzi','revolver','volley','carbine','twin'], throws=['frag','fire','smoke','flash','c4']
   const craftCost=5
   const catalog={
     // Keep the old item key so existing purchases become bottles.
@@ -14,6 +14,11 @@ const Arsenal=(()=>{
     uzi:['УЗИ',32,1,'9 мм · магазин на 32'],
     revolver:['Револьвер',26,1,'Точный выстрел · урон 3 · барабан на 6'],
     volley:['Тройник',30,1,'Залп веером · до 3 патронов за раз'],
+    carbine:['Карабин «Риф»',38,1,'Точный дальний бой · урон 2 · магазин на 12'],
+    twin:['Обрез «Шквал»',34,1,'Ближний бой · 5 дробин за выстрел · 2 заряда'],
+    beret:['Берет портового мастера',0,1,'Голова · шерстяной берет','head',0,'913858'],
+    stripe:['Тельняшка',0,1,'Одежда · матросский воротник','body',0,'e7e2c8'],
+    slicker:['Штормовка',0,1,'Одежда · защита от кустов','body',0,'dfa52e'],
     ammo:['Патроны 9 мм',3,20,'Для всего огнестрельного оружия'],
     frag:['Осколочная',4,1,'Взрыв по площади'],
     fire:['Коктейль Молотова',3,1,'Оставляет огонь'],
@@ -70,7 +75,7 @@ const Arsenal=(()=>{
     persist()
     return true
   }
-  const patterns={cap:2,coat:4,boots:3}
+  const patterns={cap:2,coat:4,boots:3,beret:2,stripe:3,slicker:5}
   function sew(id){
     const cost=patterns[id]
     if(!Number.isInteger(cost)||qty('hemp')<cost||qty(id))return false
@@ -144,6 +149,7 @@ const Arsenal=(()=>{
   }
   function volley(i){
     const n=spend(i,i===5?3:1)
+    if(i===7&&n)return [0,-.076,.076,-.155,.155]
     // Keep the first round on the crosshair, including a partial magazine.
     return [0,-.139,.139].slice(0,n)
   }
@@ -162,7 +168,7 @@ const Arsenal=(()=>{
       const w=i===4?.053:.034
       const m=box(scene,16768324,...origin,w,w,i===4?.94:i===5?.49:.68)
       m.material=core;m.lookAt(origin.clone().add(dir))
-      shots.push({m,p:origin.clone(),dir,life:i===5?.42:.75,damage:i===4?3:1,speed:i===4?43:32})
+      shots.push({m,p:origin.clone(),dir,life:i===7?.28:i===5?.42:.75,damage:i===6?2:i===4?3:1,speed:i===6?52:i===4?43:32})
     }
     return spread.length
   }
@@ -190,7 +196,25 @@ const Arsenal=(()=>{
     }
     for(const z of [.158,.518])box(triple,brass,0,.136,z,.294,.122,.042)
     box(triple,0x955033,0,.051,.345,.21,.076,.243)
+    const rifle=group(parent),short=group(parent)
+    for(const gun of [rifle,short]){
+      const long=gun===rifle,wood=long?0x824227:0x9b5430
+      box(gun,wood,0,.005,-.022,.113,.246,.136).rotation.x=.29
+      box(gun,dark,0,.119,.122,.151,.133,.39)
+      box(gun,wood,0,.078,.35,.168,.083,.32)
+      for(const z of [.206,.46])box(gun,brass,0,.111,z,.178,.141,.029)
+      for(const x of long?[0]:[-.055,.055]){
+        tube(gun,steel,x,.149,.48,.052,.052,long?.69:.36,10).rotation.x=Math.PI/2
+        tube(gun,dark,x,.149,long?.811:.65,.06,.06,.04,10).rotation.x=Math.PI/2
+      }
+    }
+    box(rifle,0x854829,0,.092,-.198,.115,.139,.321)
+    box(rifle,steel,0,-.041,.121,.092,.225,.124).rotation.x=-.19
+    box(rifle,dark,0,.209,.122,.063,.078,.15)
+    tube(rifle,dark,0,.268,.122,.061,.061,.302,10).rotation.x=Math.PI/2
+    tube(rifle,0x64ced5,0,.268,.277,.047,.047,.011,10).rotation.x=Math.PI/2
     return (slot,load,remaining)=>{
+      rifle.visible=slot===6;short.visible=slot===7
       cylinder.visible=slot===4;triple.visible=slot===5
       if(slot===4)drum.rotation.z=load*Math.PI*2+Math.min(1,remaining*7)*Math.PI/3
     }
@@ -236,7 +260,7 @@ const Arsenal=(()=>{
     return catalog[id][1]
   }
   function landSpeed(running,drag,boots=true){
-    const brush=state.wear.body==='coat'?1:1-drag
+    const brush=['coat','slicker'].includes(state.wear.body)?1:1-drag
     return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
   }
   const api={craftCost,patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,

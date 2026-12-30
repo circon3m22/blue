@@ -16,6 +16,13 @@ const Locker=(()=>{
     for(const [id,[,,,,slot,,hex]] of Object.entries(items)){
       const c=parseInt(hex,16),dark=0x392b27,trim=id==='steel'||id==='helm'?0xbac1bd:0xb98d51
       if(slot==='head')mount(head,id,({pole,box,bud})=>{
+        if(id==='beret'){
+          pole(0x482337,0,.327,0,.454,.083,.423)
+          bud(c,-.066,.429,-.014,.537,.161,.463,0,0,.14)
+          bud(0x66223e,-.044,.578,0,.055,.047,.05)
+          box(0xe4b84f,.213,.398,.395,.098,.098,.038,0,0,.785)
+          return
+        }
         bud(c,0,.32,0,.46,.217,.43)
         pole(dark,0,.326,0,.468,.066,.433)
         box(trim,0,.34,.438,.098,.103,.034)
@@ -30,6 +37,34 @@ const Locker=(()=>{
         }
       })
       if(slot==='body')mount(body,id,({pole,bud,box})=>{
+        if(id==='stripe'){
+          const navy=0x284978
+          for(let j=0;j<9;j++){
+            const y=.196-j*.052,r=.353-.93*y*y
+            pole(j%2?navy:c,0,y,0,r,.053,r*.9)
+          }
+          box(navy,0,.125,-.278,.467,.237,.067)
+          for(const d of [-1,1]){
+            bud(c,d*.314,.137,0,.116,.126,.177)
+            box(0xb13732,d*.091,.137,.299,.058,.254,.052,0,0,-d*.76)
+          }
+          bud(0xc03c32,0,.034,.33,.06,.061,.039)
+          return
+        }
+        if(id==='slicker'){
+          const seam=0x97562a
+          pole(c,0,-.013,0,.364,.465,.322)
+          pole(seam,0,-.246,0,.373,.039,.334)
+          bud(c,0,.167,-.254,.34,.175,.209)
+          pole(0xffcb53,0,.185,0,.382,.103,.341)
+          for(const d of [-1,1]){
+            bud(c,d*.331,.136,0,.123,.138,.166)
+            box(seam,d*.184,-.068,.283,.137,.033,.076,0,d*.45,d*.18)
+          }
+          box(seam,0,0,.321,.056,.466,.024)
+          for(let j=0;j<4;j++)bud(0xffe6af,0,.145-j*.105,.342,.023,.023,.017)
+          return
+        }
         bud(c,0,0,0,.336,.316,.295)
         pole(dark,0,-.116,0,.339,.084,.307)
         pole(c,0,.151,0,.347,.123,.306)

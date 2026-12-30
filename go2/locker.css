@@ -140,7 +140,7 @@ body #folio.satchel[open] button:focus-visible{outline:none;color:var(--gold);ba
 }
 body.winter #shieldCount:not([hidden]){left:0}
 
-#folio.satchel .patterns{display:flex;grid-row:1/4;grid-column:2;align-items:center;gap:3px}
-body #folio.satchel[open] .patterns button{display:flex;align-items:center;background:var(--gold);color:#241733;padding:3px;min-height:40px}
+#folio.satchel .patterns{display:flex;max-width:31vw;overflow-x:auto;touch-action:pan-x;grid-row:1/4;grid-column:2;align-items:center;gap:3px}
+body #folio.satchel[open] .patterns button{flex:none;display:flex;align-items:center;background:var(--gold);color:#241733;padding:3px;min-height:40px}
 body #folio.satchel[open] .patterns button:disabled{background:#342950;color:#b29fc8}
 #folio .patterns svg{width:clamp(25px,5vw,46px)}

@@ -118,7 +118,14 @@ const Townsfolk=(()=>{
         }
       }))
     }
-    return {rig,pose(t,walk,work,look){
+    return {rig,strike(t){
+      const swing=max(0,min(1,(t-.44)*4))
+      body.rotation.y=.62-1.42*swing
+      body.rotation.x=-.24+.63*swing
+      arms[1].rotation.x=-2.9+1.75*swing
+      arms[0].rotation.x=-.34-.72*swing
+      head.rotation.y=-body.rotation.y*.65
+    },pose(t,walk,work,look){
       const step=sin(t),swing=work*sin(t*.71)
       body.position.y=abs(step)*walk*.051+.012*cos(t*.43)
       body.rotation.y=step*walk*.12;body.rotation.x=work*(.16+.1*swing)
@@ -236,7 +243,38 @@ const Townsfolk=(()=>{
       lanterns.instanceMatrix.needsUpdate=true
     }
     const tune=[0,7,10,14,12,10,7,null,3,7,12,15,14,null,10,7,-2,5,9,12,10,9,5,null,0,7,10,14,12,7,0,null]
+    // Only direct attacks provoke residents. They never enter the aim-assist list.
+    let counter=null
+    function* targets(){
+      if(!layer.visible)return
+      for(const a of residents){
+        if(!a.body?.rig.visible||(a.indoor?a.h!==H.room:!!H.room))continue
+        a.p??=new T.Vector3()
+        a.body.rig.getWorldPosition(a.p)
+        a.civilian=true
+        yield a
+      }
+    }
+    function provoke(a){
+      if(counter)return false
+      counter={a,age:0,room:H.room}
+      return true
+    }
+    function retaliate(dt,hero){
+      if(!counter)return false
+      const {a,room}=counter
+      if(room!==H.room||!layer.visible||hero.distanceTo(a.p)>50){counter=null;return false}
+      counter.age+=dt
+      const rig=a.body.rig
+      const local=layer.worldToLocal(hero.clone())
+      rig.rotation.y=Math.atan2(local.x-a.x,local.z-a.z)
+      a.body.strike(counter.age/.4)
+      if(counter.age<.4)return false
+      counter=null
+      return a.p
+    }
     function advance(a,dt,eye){
+      if(counter?.a===a)return
       const o=a.outing,points=o?o.path:a.paths[a.leg],j=o?o.index:a.index
       const resting=a.wait>0
       if(resting)a.wait-=dt
@@ -290,7 +328,7 @@ const Townsfolk=(()=>{
       time+=dt;visiting.clear();festivities()
       for(const a of residents)advance(a,dt,eye)
     }
-    return {tick,visiting,residents,get event(){return event},get graph(){return graph}}
+    return {tick,visiting,residents,targets,provoke,retaliate,resetFight(){counter=null},get event(){return event},get graph(){return graph}}
   }
   return {create,people,network,model}
 })()

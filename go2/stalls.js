@@ -1,17 +1,17 @@
 // The shelves, carved tags, merchant and wares live on the street.
 const Stalls=(()=>{
   const shops={
-    quay:['Медный якорь · Боцман',0xa4343d,0xfbc176,'uzi','coat','cap','volley','fire'],
+    quay:['Медный якорь · Боцман',0xa4343d,0xfbc176,'uzi','coat','cap','volley','carbine'],
     wood:['Под лисичкой · Боровик',0x156958,0xf4bc53,'revolver','hide','boots','flash','fire'],
     north:['Полярная звезда · Иней',0x384d8c,0xacebff,'c4','snow','helm','gold','steel']
   }
   const dark=0x291e32,brass=0xffbd51,bone=0xffe6bc
-  const titles={pistol:'Пистолет',ammo:'9 мм ×20',frag:'Оскол.',smoke:'Дым',tea:'Живчик',uzi:'УЗИ',fire:'Огонь',
+  const titles={carbine:'Карабин',twin:'Обрез',pistol:'Пистолет',ammo:'9 мм ×20',frag:'Оскол.',smoke:'Дым',tea:'Живчик',uzi:'УЗИ',fire:'Огонь',
     flash:'Вспышка',revolver:'Револьв.',volley:'Тройник',c4:'С4',coat:'Куртка',cap:'Кепка',helm:'Шлем',
     boots:'Сапоги',hide:'Кожа',snow:'Снегоступы',gold:'Панцирь',steel:'Кольчуга'}
   function layout(id){
     const [,,,feature,...upper]=shops[id]
-    return ['ammo','pistol',feature,'frag','smoke','tea',...upper].map((key,i)=>{
+    return ['ammo',id==='wood'?'twin':'pistol',feature,'frag','smoke','tea',...upper].map((key,i)=>{
       const high=i>=6
       return {key,high,x:(high?[-2.00,-1.19,1.19,2][i-6]:(i-2.5)*.81),y:high?1.794:1.041,z:high?-.018:.715}
     })

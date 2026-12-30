@@ -20,7 +20,7 @@ function build(width,height){
   const api=vm.runInNewContext([art,...['arsenal.js','stock.js','stalls.js'].map(read),'({CoveArt,Stalls,Arsenal})'].join('\n;'),ctx)
   return {...api,events,get panel(){return panel}}
 }
-test('all nineteen merchandise designs fit the shelves and project onto separate tappable tags',()=>{
+test('all twenty-one merchandise designs fit the shelves and project onto separate tappable tags',()=>{
   const keys=new Set()
   for(const [width,height] of [[720,332],[640,360],[1024,768]]){
     const env=build(width,height)
@@ -79,5 +79,6 @@ test('all nineteen merchandise designs fit the shelves and project onto separate
       assert(hero.visible&&done&&!env.events.keydown)
     }
   }
-  assert.equal(keys.size,19)
+  assert.equal(keys.size,21)
+  for(const key of ['carbine','twin','cap','fire'])assert.ok(keys.has(key))
 })

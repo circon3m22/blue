@@ -85,7 +85,7 @@ const StockArt=(()=>{
       rod(rim,[.179,h+.089,.065],[r+.049,.423,.065],.029)
       rod(iron,[r+.05,.426,0],[r+.009,.199,0],.039)
       ring(lemon,-.144,h+.047,.109,.105,.019)
-    }else if(['pistol','uzi','volley','revolver'].includes(key)){
+    }else if(['pistol','uzi','volley','revolver','carbine','twin'].includes(key)){
       const auto=key==='uzi',rev=key==='revolver',triple=key==='volley'
       const l=triple?1.13:rev?1.01:.91
       // Grip scales, guard, hammer, port, sights and a bored muzzle.
@@ -122,7 +122,17 @@ const StockArt=(()=>{
         rod(iron,[-.33,.429,0],[-.586,.328,0],.03)
         box(ink,-.584,.319,0,.067,.233,.131)
       }
-      if(triple){
+      if(key==='carbine'){
+        box(oak,-.44,.36,0,.31,.16,.12,0,0,.23)
+        box(iron,.048,.253,0,.12,.19,.115)
+        rod(ink,[-.265,.658,0],[.177,.658,0],.062)
+        box(iron,-.071,.575,0,.143,.1,.11)
+        rod(iron,[.39,.454,0],[.72,.454,0],.041)
+      }else if(key==='twin'){
+        box(oak,.235,.318,0,.436,.116,.166)
+        for(const y of [.4,.51])rod(iron,[.11,y,0],[.603,y,0],.054)
+        box(gold,.374,.439,0,.044,.252,.204)
+      }else if(triple){
         for(let j=-1;j<=1;j++){
           rod(iron,[.162,.431+j*.085,0],[.634,.431+j*.085,0],.053)
           rod(sky,[.205,.459+j*.085,.039],[.612,.459+j*.085,.039],.017)

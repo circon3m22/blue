@@ -62,13 +62,13 @@ test('shops require funds and do not charge twice for intact equipment',()=>{
  assert.equal(a.buy('ammo',3),3)
  assert.equal(a.qty('ammo'),20)
 })
-test('a saved four-slot loadout gains two empty magazines and keeps grenade icon IDs',()=>{
+test('a saved four-slot loadout gains four empty magazines and keeps grenade icon IDs',()=>{
  const T=require('three'),data={}
  const old=boot(data)
  old.give('pistol');old.give('ammo',30);old.reload(1,17);old.select(1)
  old.state.clips.length=4;old.persist()
  const a=boot(data)
- assert.deepEqual([...a.clips],[0,17,0,0,0,0])
+ assert.deepEqual([...a.clips],[0,17,0,0,0,0,0,0])
  assert.equal(a.weapon,1)
  assert.equal(a.gunIcon(4),'revolver')
  assert.equal(a.gunIcon(5),'volley')
@@ -90,7 +90,7 @@ test('a saved four-slot loadout gains two empty magazines and keeps grenade icon
 })
 test('the shore and inland attack loops both finish a shot and start their cooldown',()=>{
  const T=require('three'),code=require('node:fs').readFileSync(__dirname+'/../index.html','utf8')
- for(const inland of [false,true])for(const slot of [1,3,4,5]){
+ for(const inland of [false,true])for(const slot of [1,3,4,5,6,7]){
    const a=boot(),shot=[],effects=[]
    a.give(a.guns[slot]);a.give('ammo',18);a.reload(slot,6)
    const start=code.indexOf(inland?'function Kt(_) {':'function G(nt){\n const St=lt')
@@ -106,9 +106,9 @@ test('the shore and inland attack loops both finish a shot and start their coold
      O:audio,keep:null,A:world,p:world,F:shot,k:shot,P:a.clips,K:cfg,dt:cfg,Lt(){},Nt(){}}
    const fire=require('node:vm').runInNewContext('('+code.slice(start,end)+')',env)
    fire(new T.Vector3(1,.8,6))
-   assert.equal(shot.length,slot===5?3:1)
+   assert.equal(shot.length,slot===5?3:slot===7?5:1)
    assert.equal(inland?env.V:env.B,cfg.interval)
-   assert.equal(inland?env.L:env.W,6-shot.length)
+   assert.equal(inland?env.L:env.W,6-(slot===5?3:1))
    assert.equal(effects.length,3)
  }
 })
@@ -196,4 +196,40 @@ test('legacy worn armour regains missing durability without repairing damaged ge
  a.absorb();assert.equal(a.protection,2)
  a.restore({bag:{gold:1},clips:[],wear:{body:'gold'}})
  assert.equal(a.protection,10)
+})
+test('new clothes are sewn once, equip independently and survive a reload',()=>{
+ const data={},a=boot(data)
+ a.give('hemp',10)
+ for(const id of ['beret','stripe','slicker']){
+  assert.equal(a.sew(id),true)
+  assert.equal(a.sew(id),false)
+  a.wear(id)
+ }
+ assert.equal(a.qty('hemp'),0)
+ const b=boot(data)
+ assert.equal(b.outfit.head,'beret')
+ assert.equal(b.outfit.body,'slicker')
+ assert.equal(b.landSpeed(false,.25),1)
+ b.wear('stripe')
+ assert.equal(b.landSpeed(false,.25),.75)
+ assert.equal(b.protection,0)
+})
+test('new guns share reserves and retain their own clips and selection',()=>{
+ const a=boot(),T=require('three'),shots=[]
+ a.give('ammo',14)
+ for(const i of [6,7]){
+  assert.ok(a.buy(a.guns[i],40))
+  a.select(i)
+  a.reload(i,i===6?12:2)
+  a.shoot(i,new T.Vector3(),new T.Vector3(0,0,1),null,()=>new T.Mesh(),null,shots)
+ }
+ assert.equal(a.qty('ammo'),0)
+ assert.equal(shots[0].damage,2)
+ assert.equal(shots.length,6)
+ assert.equal(new Set(shots.map(s=>s.dir.x)).size,5)
+ assert.ok(shots[0].life*shots[0].speed>4*shots[1].life*shots[1].speed)
+ const b=boot()
+ b.restore(JSON.parse(JSON.stringify(a.state)))
+ assert.equal(b.weapon,7)
+ assert.deepEqual([...b.clips.slice(6)],[11,1])
 })

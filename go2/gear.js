@@ -56,6 +56,24 @@ const GearKit=(()=>{
       oval(wine,20,28,12,8);oval('ed8133',19,27,11,8)
       oval('ffbf55',19,24,9,6);oval('ffbf55',14,28,5,4);oval('ffbf55',24,28,5,4)
       line('ffe8ac',13,24,18,20,2);box(white,15,22,3,2)
+    }else if(id==='carbine'||id==='twin'){
+      const long=id==='carbine'
+      line(ink,12,18,6,26,8);line(wood,12,18,6,26,6)
+      line('dc8855',11,18,5,26,2)
+      rim(8,14,22,9,iron,deep,light)
+      if(long){
+        rim(13,8,13,5,steel,deep,light);box(ink,17,12,4,3);box(foam,25,9,2,3)
+        rim(27,15,12,4,iron,deep,steel);rim(16,21,6,8,iron,deep,steel)
+        rim(22,18,9,5,wood,plum,gold)
+      }else{
+        for(const y of [12,18])rim(15,y,21,6,steel,deep,light)
+        rim(14,22,15,5,wood,plum,brass);box(brass,23,12,3,11)
+      }
+      stud(10,17)
+    }else if(id==='beret'){
+      oval(wine,18,18,15,9);oval('b84860',17,16,14,7)
+      plate(plum,7,23,26,6);box(wine,15,6,4,4);line('ea7b78',6,16,13,11,2)
+      oval(gold,26,19,4,4);stud(25,18)
     }else if(id==='revolver'||id==='volley'){
       const heavy=id==='revolver'
       line(ink,14,17,7,30,9);line(wood,14,18,8,30,6)
@@ -220,9 +238,9 @@ const GearKit=(()=>{
         }
       }
     }else{
-      const [base,low,hi]={coat:['ae4d35','6c312b','d07e52'],hide:['945838','523327','cf9661'],
+      const [base,low,hi]={stripe:['ebe6ce','2a476d','ffffff'],slicker:['e6a530','905129','ffd965'],coat:['ae4d35','6c312b','d07e52'],hide:['945838','523327','cf9661'],
         steel:['75818b','394652','bdc7c7'],gold:['a0854c','55422f','d6b475']}[id]
-      const coat=id==='coat'
+      const coat=id==='coat'||id==='slicker'
       rim(9,9,22,25,base,low,hi)
       for(const x of [4,26]){
         rim(x,8,10,coat?19:10,base,low,hi)
@@ -238,7 +256,11 @@ const GearKit=(()=>{
         line(low,11,y,19,y+3,2);line(hi,19,y+3,28,y,2)
       }
       if(id==='hide'){line(wood,11,13,26,25,4);stud(17,18);stud(22,22)}
-      if(coat){box(ink,19,15,2,17);for(const y of [18,22,26,30])box(lemon,20,y,2,2)}
+      if(id==='slicker'){rim(11,5,18,8,base,low,hi);box(low,15,8,10,5)}
+      if(id==='stripe'){
+        for(let y=16;y<33;y+=4)box(low,10,y,20,2)
+        for(const d of [-1,1])line(red,19+d*6,10,19,18,2)
+      }else if(coat){box(ink,19,15,2,17);for(const y of [18,22,26,30])box(lemon,20,y,2,2)}
       else strap(9,26,22)
     }
     const colors=new Map()
