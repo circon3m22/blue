@@ -165,3 +165,13 @@ test('the forest grenadier waits for a clear throw and leaves a live grenade beh
  for(let i=0;i<26;i++)m.tick()
  assert.equal(m.sounds.filter(s=>s==='boom').length,1)
 })
+test('the reef sample can be taken first and survives a reload before the logbook',()=>{
+ const saved={'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:true,next:5,stage:1,finds:0})}
+ let m=boot(saved)
+ m.visit('core');m.act()
+ m=boot(saved);m.visit('core')
+ assert.equal(m.r.current.site,'journal')
+ m.visit('journal');m.act()
+ m.visit('sounder');m.clear();m.act()
+ assert.equal(m.r.current.site,'landing')
+})

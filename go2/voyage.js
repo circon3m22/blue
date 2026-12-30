@@ -144,23 +144,36 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   const moorings=[port(0,41),[J-27,K+7]]
   span(J-23,K+7,true,11,2.7,u=>1.69+.02*u,'Пасть · причал спасателей',[0,11])
   model(J,0,K,'Пасть · Каменные клыки',({bud,rod,box,tri})=>{
-    const stone=[0x243343,0x344759,0x566477,0x3e5366,0x839090,0x606a72,0x95a3a2]
+    const stone=[0x182938,0x243849,0x2b4051,0x45596b,0x586776,0x74818a,0x99a6a4]
     function spire(x,z,r,h,lean,seed){
       teeth.push([x,z,r])
+      const count=h>8?13:9
+      const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k)
+      const strata=[[-2,.78],[.16,1.04],[.52,1.02],[.64,1],[.97,.94],
+        ...[[.28,.98],[.42,.89],[.448,.93],[.48,.9],[.66,.81],[.71,.71],[.88,.59],[1,.34]].map(([t,w])=>[.97+(h-.97)*t,w])]
       let last
-      for(const [j,l] of [0,.28,.44,.47,.68,.89,1].entries()){
-        const ring=[]
-        for(let i=0;i<8;i++){
-          const a=i*Math.PI/4+seed,w=r*(1+.14*Math.sin(seed+7*i))*(1-.55*l*l-(j===6?.21:0))
-          ring.push([x+l*l*lean+w*Math.cos(a),-4+(h+4)*l+.28*Math.sin(i+seed)+l*.52*Math.cos(2*a),z+w*.85*Math.sin(a)+.21*l*r])
+      for(const [j,[level,width]] of strata.entries()){
+        const t=Math.max(0,level/h),ring=[]
+        for(let i=0;i<count;i++){
+          const a=(i+.13*Math.sin(17*i+seed))*Math.PI*2/count+seed
+          const column=.11*Math.sin(seed+7*i)+.055*Math.cos(23*i)
+          const w=r*width*(1+column+.042*Math.sin(3*j+seed+2*i))
+          const ridge=(.05+.28*t)*Math.sin(i+seed)+t*.068*h*Math.cos(a*2)
+          ring.push([x+t*t*lean+w*Math.cos(a),level+ridge,z+w*.85*Math.sin(a)+.21*t*r])
         }
-        for(let i=0;i<8;i++){
-          const n=(i+1)%8
-          if(last){
-            const color=stone[j===3?4:j===6?5:j-1]
-            tri(color,last[i],ring[i],ring[n]);tri(color,last[i],ring[n],last[n])
+        if(last)for(let i=0;i<count;i++){
+          const n=(i+1)%count,A=last[i],B=ring[i],C=ring[n],D=last[n]
+          const shade=Math.sin(seed+i*4.85+j*.38)
+          const base=j<3?1:j===3?4:j===6||j===10?2:j===7?5:j>10?5:3
+          const k=base+(shade>.54?1:shade<-.63?-1:0)
+          tri(stone[k],A,B,C);tri(stone[k],A,C,D)
+          if(j===12)tri(i%3?0xa9aea3:0x859395,B,C,[x+lean,h+.29,z+.21*r])
+          if(j>=5&&j!==7&&j!==8&&shade>.29){
+            // Fine dark splits and broken quartz veins on the exposed facet.
+            const lip=v=>[v[0]+.018*(v[0]-x-lean*t*t),v[1],v[2]+.018*(v[2]-z-.21*r*t)]
+            tri(j===9?0xb3b6a8:0x172734,lip(mix(A,B,.11)),lip(mix(B,C,.07)),lip(mix(B,C,.15)))
           }
-          if(j===6)tri(stone[6],ring[i],ring[n],[x+lean,h+.68,z+.21*r])
+          if(j===2&&i%3===0)bud(0x28504e,...B,.25,.13,.27)
         }
         last=ring
       }
@@ -302,31 +315,88 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
       }
     })
   }
-  const cutter=model(moorings[0][0],.16,moorings[0][1],"Катер Черемши",({box,bud,rod})=>{
-    for(let i=-5;i<=5;i++){
-      const w=1.48-.033*i*i
-      box(0x155068,i*.56,.31,0,.585,.82,w*2)
-      box(rope,i*.56,.77,0,.585,.13,w*2)
-      for(const s of [-1,1])box(0xaa4931,i*.56,.96,s*w,.58,.4,.085)
-    }
-    box(0xffedbd,-.64,1.43,0,2.29,1.2,1.85)
-    box(0xad402b,-.64,2.13,0,2.58,.22,2.12)
-    for(const s of [-1,1])for(let i=0;i<3;i++)box(0x294760,-1.34+.69*i,1.69,s*.94,.59,.56,.064)
-    rod(tar,[-.71,2,0],[-.71,3.54,0],.06)
-    box(0x26374a,.52,1.69,0,.09,.62,1.56)
-    box(0x303743,-3.1,.38,0,.51,1.11,.84)
-    box(0xbb4632,-3.1,.87,0,.52,.19,.87)
+  // Open rescue launch. Longitudinal stations describe a continuous
+  // V bottom, chine, painted waterline, flared bow and inboard coaming.
+  const cutter=model(moorings[0][0],.16,moorings[0][1],"Катер Черемши",({box,bud,rod,tri,pole})=>{
+    const navy=0x143348,teal=0x14768a,ivory=0xffedc4,red=0xe55430,rubber=0x212737
+    const frames=[[-2.8,1.05,0],[-2.45,1.24,0],[-1.3,1.31,0],[.6,1.32,.03],[1.53,1.18,.09],[2.28,.88,.18],[2.96,.39,.33],[3.3,.04,.45]]
+    const quad=(color,a,b,c,d)=>{tri(color,a,b,c);tri(color,a,c,d)}
+    const paint=[navy,teal,ivory,red,ivory,navy,0xc58245,teal]
     for(const side of [-1,1]){
-      for(let i=0;i<4;i++){
-        const a=i*.7
-        rod(rope,[a,1,1.34*side],[a,1.32,1.34*side],.034)
-        rod(rope,[a,1.32,1.34*side],[a+.7,1.32,(i===3?.67:1.34)*side],.038)
-        bud(tar,-2.36+i*.86,.64,side*1.46,.21,.36,.19)
+      let last
+      for(const [x,w,lift] of frames){
+        const section=[[0,-.55],[.8,-.19],[.94,.26],[.96,.34],[1,.55],[1,.79],[1.025,.87],[.90,.87],[.84,.6]]
+          .map(([k,y])=>[x,y+lift,side*k*w])
+        if(last){
+          for(let i=0;i<paint.length;i++)quad(paint[i],last[i],section[i],section[i+1],last[i+1])
+          const y=x>1.53?7:8
+          quad(x>1.53?ivory:oak,last[y],section[y],[x,section[y][1],0],[last[y][0],last[y][1],0])
+          rod(rope,last[6],section[6],.038)
+          if(x>1.5){
+            const rail=p=>[p[0],p[1]+.32,p[2]*.94]
+            rod(ivory,section[6],rail(section[6]),.026)
+            rod(ivory,rail(last[6]),rail(section[6]),.029)
+          }
+        }
+        last=section
       }
-      bud(side>0?0x48ffcd:0xfe4635,-.51,2.31,side,.093,.092,.093)
+      for(let i=0;i<3;i++){
+        const x=-2.21+i*1.14
+        rod(rope,[x,.9,side*1.21],[x,.63,side*1.4],.036)
+        bud(rubber,x,.5,side*1.39,.14,.26,.115)
+        pole(0x7d8f96,x,.52,side*1.39,.138,.059,.12)
+      }
+      box(ivory,1.21,.97,side*1.16,.31,.14,.18)
+      box(side>0?0x49ffb1:0xff3527,1.21,1.075,side*1.16,.24,.085,.14)
+      for(const x of [-2.46,1.44])rod(navy,[x-.15,.97,side*1.1],[x+.15,.97,side*1.1],.047)
     }
-    bud(gold,-.71,3.55,0,.13,.18,.13)
+    box(teal,-2.8,.34,0,.1,1.03,2.1)
+    box(rope,-2.8,.87,0,.14,.08,2.15)
+    for(let i=-5;i<=5;i++)box(i%2?0xa66642:0xc0824d,-.58,.64,i*.187,4.27,.065,.179)
+    // Upholstered helm, instrument binnacle and raked windscreen.
+    pole(navy,-.23,.81,0,.105,.36,.105)
+    box(rubber,-.23,.96,0,.59,.12,.76)
+    box(0xc04528,-.23,1.04,0,.57,.105,.75)
+    for(const side of [-1,1])box(ivory,-.27,1.1,side*.37,.55,.13,.06)
+    box(0x125467,.62,1.01,0,.55,.7,1.37)
+    box(ivory,.61,1.39,0,.61,.12,1.52)
+    box(navy,.34,1.44,0,.15,.25,1.25,0,0,.28)
+    for(const side of [-1,1]){
+      for(let j=0;j<2;j++)bud(j?gold:0x78f9e1,.245,1.46,side*(.35+.14*j),.031,.057,.058)
+      rod(ivory,[.89,1.42,.74*side],[.7,1.89,.68*side],.034)
+      box(0x36748a,.81,1.62,side*.35,.035,.43,.69,0,0,.36)
+      box(0x95dcdb,.746,1.79,side*.35,.043,.047,.69,0,0,.36)
+    }
+    rod(navy,[.7,1.89,-.72],[.7,1.89,.72],.041)
+    rod(brass,[.19,1.4,0],[.44,1.38,0],.054)
+    // Outboard, stern locker, life ring and coiled line.
+    box(ivory,-1.99,.86,0,.65,.41,1.79)
+    box(red,-1.99,1.08,0,.68,.09,1.85)
+    for(let j=0;j<16;j++){
+      const point=k=>[-1.99+.264*Math.cos(k*Math.PI/8),1.2,.51+.264*Math.sin(k*Math.PI/8)]
+      rod(j%4?red:ivory,point(j),point(j+1),.084)
+      for(let i=0;i<3;i++){
+        const loop=k=>[2.04+.215*Math.cos(k*Math.PI/8),1.096+i*.041,.215*Math.sin(k*Math.PI/8)]
+        rod(rope,loop(j),loop(j+1),.025)
+      }
+    }
+    box(rubber,-3.02,.16,0,.31,1.14,.36)
+    box(navy,-3.09,.77,0,.64,.76,.76)
+    box(red,-3.09,.97,0,.66,.2,.77)
+    box(0x4c6071,-3.09,1.18,0,.56,.09,.66)
+    for(let i=0;i<4;i++)box(rubber,-3.422,.58+i*.066,0,.027,.035,.56)
+    rod(ivory,[-2.44,.86,-1],[-2.44,1.98,-1],.031)
+    bud(gold,-2.44,2,-1,.066,.094,.066)
   })
+  const wheel=art(({rod,bud})=>{
+    const point=i=>[0,.25*Math.sin(i*Math.PI/8),.25*Math.cos(i*Math.PI/8)]
+    for(let i=0;i<16;i++){
+      rod(0x31273a,point(i),point(i+1),.034)
+      if(i%4===0)rod(brass,[0,0,0],point(i),.021)
+    }
+    bud(gold,0,0,0,.058,.068,.068)
+  },'Штурвал')
+  wheel.position.set(.13,1.41,0);cutter.add(wheel);cutter.userData.wheel=wheel
   const [lensX,lensZ]=sites.sands
   model(lensX,terrain(lensX,lensZ),lensZ,'Телеграф · приёмная линза',({box,pole,bud})=>{
     pole(oak,0,.54,0,.18,1.08,.18)

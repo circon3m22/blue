@@ -433,7 +433,7 @@ body.ashore-ready :is(#southBeachHud,#eagle,#fieldTools){animation:ashoreHud .9s
 #folio.atlas #mapTip{color:#193953;background:#f1faffde;bottom:10px;left:12px;transform:none;text-shadow:1px 1px white}
 #folio.atlas button:disabled{opacity:.55}
 @media(max-height:500px){#folio.atlas .controls{bottom:12px}#folio.atlas #mapTip{font-size:12px}}
-</style><link rel="stylesheet" href="./interface.css?v=compact1"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
+</style><link rel="stylesheet" href="./interface.css?v=helm4"><body><canvas tabindex="-1"></canvas><div id="tags"></div><div id="aim">+</div><div id="info"></div>
 <header><button id="home">Корда</button><select aria-label="Перелёт"><option>Перелететь…</option></select><button id="names">Метки</button><button id="low">К земле</button></header>
 <div id="hud" class="panel"></div>
 <div id="flightPrint" role="group" aria-label="Графика полёта (P)">
@@ -559,9 +559,9 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./grotto.js?v=2"></script><script src="./eyrie.js?v=cages2"></script>
 <script src="./keep.js?v=prism2"></script>
 <script src="./forest.js?v=yard2"></script>
-<script src="./islanders.js?v=1"></script><script src="./voyage.js?v=jaw4"></script>
+<script src="./islanders.js?v=1"></script><script src="./voyage.js?v=pilot3"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./raids.js?v=yard1"></script><script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=cages2"></script>
+<script src="./raids.js?v=yard1"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=pilot3"></script>
 <script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=plum3"></script><link rel="stylesheet" href="./locker.css?v=plum3">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=1"></script>
@@ -24931,6 +24931,25 @@ diffuseColor.a*=wetlandAlpha;`,
     return {
       p: w,
       dog: A,
+      pilotPose(time,helm,heel,pitch){
+        if(time==null){Ut(0,0,0);return}
+        V.rotation.set(0,0,0);V.position.y=.79
+        m.position.set(0,.54,0)
+        m.rotation.set(.08-pitch*.28,0,-helm*.1)
+        d.position.set(0,.616,.035)
+        d.rotation.set(-.04+.025*Math.sin(time*2.7),-.29*helm,heel*.46)
+        p.rotation.set(.28,.92+.15*Math.sin(time*2.3),.12)
+        for(let i=0;i<2;i++){
+          const side=i?1:-1
+          v[i].position.y=.336;v[i].position.z=.04
+          v[i].rotation.x=-1.24
+          M[i].position.set(M[i].position.x,.21,0)
+          M[i].scale.setScalar(1)
+          M[i].rotation.set(-1.54+side*.36*helm,0,-side*.1)
+          S[i].scale.y=Math.max(.07,Math.min(1,Math.abs(time%3.8-3)*13))
+          g[i].rotation.x=.1*Math.sin(time*6+i)-.1
+        }
+      },
       get arena(){return u?.arena},
       depart(){return {p:w.clone(),yaw:A.rotation.y,velocity:T.clone(),jump:I,lift:F,kit:u.battle.saveKit(),capeLayer:w.capeLayer}},
       arrive(state){
@@ -26195,13 +26214,14 @@ diffuseColor.a*=wetlandAlpha;`,
         document.body.dataset.swamp=T.id;qt.setCombatRegion(T.id);qt.setCombatActive(true)
         F().activate(T);C.arrive(state);C.setPeace(qt.peaceful)
       }
+      C.cancel();C.attack("showWeapon",false)
     }
     voyage.disembark=home=>{
       yt()
       const [x,z]=voyage.sites[home?'boat':'landing']
       C.dog.rotation.set(0,0,0)
       voyage.travel(new Z(x,questFloor(x,z),z))
-      C.refresh(w,dt);nt()
+      C.pilotPose(null);C.refresh(w,dt);nt()
     }
     voyage.checkpoint=()=>{if(T)C.checkpointHere()};
     voyage.travel=target=>{

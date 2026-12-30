@@ -323,7 +323,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         "Черемша · Рыжик не вышел на связь. Я видел у стана сахуров. Проверь, что там.",
         "Фонарщик · Под настилом уже вода. Открой оба вентиля на мостках, потом запусти насос между ними.",
         "Рыжик · Ветер крутит зеркала. Зафиксируй луч на следующей башне, когда он станет золотым.",
-        "Черемша · С «Ласточки» пришёл сигнал бедствия. Катер у конца пирса. Ты за штурвал.",
+        "Черемша · Сигнал «Ласточки» идёт с Пасти. Обогни мыс на катере. Буйки отмечают глубокую воду.",
         "Иней · У замка тот же гул. Ответь колоколами по записи глубиномера."
       ][n])
       if(n>1){state.med++;save()}
@@ -368,15 +368,21 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }else if(n===5){
       if(s===0){
         world.sail(false,()=>{
-          step(1,"Черемша · Я привяжу катер. Поищи журнал у кормы.")
+          step(1,"Черемша · Я привяжу катер. Осмотри корму и свежий скол у мачты.")
           film('ПАСТЬ','landing',['Кнопик · Видишь полосу на борту? Вода была гораздо выше.','Черемша · Или дно было ниже. Проверь, что записал капитан.'],'journal')
         })
       }else if(s<4){
         const i=evidence.indexOf(q.site)
         state.finds|=1<<i
-        if(i===0)step(2,"04:08. Девять метров под килем. Курс верный. Проверь свежий скол за мачтой.")
-        if(i===1)step(3,"Кнопик · На сколе ещё нет ракушек. Сейчас проверю запись глубиномера.")
-        if(i===2)step(6,"04:10 — толчок. 04:12 — под килем метр. Риф поднялся до удара. Отнеси запись на катер.")
+        if(i===2){
+          step(6,"Черемша · Забирай ленту. Жду у причала на западе.")
+          film('ЗАПИСЬ ГЛУБИНОМЕРА','sounder',['Кнопик · В 04:10 первый толчок. Через две минуты под килем всего метр!','Черемша · Корабль шёл верным курсом. Это риф поднялся со дна.'],'core')
+        }else{
+          const both=(state.finds&3)===3
+          const clue=i===0?'04:08 · Под килем девять метров. Курс верный.':'Кнопик · На сколе нет ни одной ракушки. Камень раскололся совсем недавно.'
+          step(both?3:2,clue)
+          if(both)film('СЛЕД НА РИФЕ',q.site,[clue,'Черемша · Глубиномер ещё работает! Он у правого борта. Слышишь скебобов?'],'sounder')
+        }
       }else if(s===4){
         step(5,"Черемша · Мне нужна сама лента. Сними её с глубиномера.")
       }else if(s===5&&q.site==='journal'){
@@ -466,7 +472,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(key!==phase){
       if(phase)release()
       if(dist(p,center)>(chapter()===2?24:14)||!make||!bird)return [go(name,
-        chapter()===2?'Доберись до Лесного стана':chapter()===3?(name==='west'?'Западный вентиль':'Восточный вентиль'):'Зеркало '+(state.stage+1)+' из 3','walk')]
+        chapter()===2?'Доберись до Лесного стана':chapter()===3?(name==='west'?'Западный вентиль':'Восточный вентиль'):chapter()===5?'Вернись к глубиномеру':'Зеркало '+(state.stage+1)+' из 3','walk')]
       phase=key
       roles.forEach((role,i)=>{
         if(state.fallen&1<<i)return
@@ -489,7 +495,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(!live.length){release();return null}
     for(const g of guards)fightGuard(g,live,p,dt,center)
     const closest=live.reduce((a,b)=>dist(p,a.p)<dist(p,b.p)?a:b)
-    return [{...go(name,(chapter()===2?(state.stage?'Зачисти двор':'Обойди дозор к рации или сразись'):'Устрани охрану')+' · '+live.length,'walk'),pos:closest.p}]
+    return [{...go(name,(chapter()===2?(state.stage?'Зачисти двор':'Обойди дозор к рации или сразись'):chapter()===5?'Отбейся от скебобов':'Устрани охрану')+' · '+live.length,'walk'),pos:closest.p}]
   }
   function fightGuard(g,live,p,dt,center){
     g.ring.visible=g.ray.visible=false
@@ -615,16 +621,18 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     if(s===0)return [go('boat','Сесть за штурвал')]
     if(s<4){
-      const i=evidence.findIndex((_,j)=>!(state.finds&1<<j))
-      if(i===2&&(phase||dist(p,at('sounder'))<4)){
-        timer+=dt
+      const clues=[]
+      if(!(state.finds&1))clues.push(go('journal','Прочитать судовой журнал'))
+      if(!(state.finds&2))clues.push(go('core','Исследовать свежий скол'))
+      if(clues.length)return clues
+      if(phase||dist(p,at('sounder'))<6){
         if(!state.echoes){
           const q=fight('sounder','wing','wing')
           if(q)return q
           state.echoes=true;save()
         }
       }
-      return [go(evidence[i],['Прочитать журнал','Взять образец свежего скола','Снять ленту глубиномера'][i])]
+      return [go('sounder','Снять ленту глубиномера')]
     }
     if(s===4)return [go('landing','Обсудить улики')]
     if(s===5){
@@ -884,7 +892,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const n=chapter(),s=state.stage
     if(n===6&&!idle())return 'Следующий тон · '+notes[melody[state.notes||0]]+' · '+(state.notes||0)+'/4 · Низкий → высокий → средний → высокий'
     const progress=n===3&&s<2?'Вентили '+(state.valves?'1':'0')+'/2':
-      n===4&&s<3?'Зеркало '+(s+1)+'/3':titles[n]
+      n===4&&s<3?'Зеркало '+(s+1)+'/3':n===5&&s>0&&s<4?'Улики '+(s-1)+'/3':titles[n]
     return idle()?number()+' · '+titles[n]:progress+' · '+(waypoint?.name||'')
   }
   const med={

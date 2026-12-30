@@ -210,3 +210,13 @@ body.at-title #titleScene .titleLockup button{white-space:nowrap}
  body #folio.satchel[open]{width:min(870px,85vw,143dvh);font-size:clamp(15px,2.1dvh,18px)}
  body #go2PhotoGallery{width:min(840px,85vw);height:min(600px,87dvh)}
 }
+
+#thrustLever:not([hidden]){
+ position:fixed;right:max(7vw,env(safe-area-inset-right));bottom:max(7vh,env(safe-area-inset-bottom));
+ z-index:12;display:grid;gap:4px;width:clamp(70px,10vw,106px);touch-action:none;user-select:none;
+ font-size:clamp(12px,1.7vw,17px);color:#fff3d4;text-align:center;line-height:1.15
+}
+#thrustLever span{display:grid;place-content:center;height:clamp(49px,16vh,78px);
+ background:#101a31dc;border:2px solid #ffffff47;box-shadow:inset 0 -4px #0005;pointer-events:none}
+#thrustLever[data-gear=ahead] span:first-child{background:#ffcb54;color:#271c30}
+#thrustLever[data-gear=astern] span:last-child{background:#bc4939}
