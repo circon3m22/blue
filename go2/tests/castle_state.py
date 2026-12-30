@@ -18,7 +18,7 @@ keep=(src/'keep.js').read_text().replace('return {stage,tick,','return {enter,ge
 def expose(p):
  p.route('**/index.html*',lambda r:r.fulfill(content_type='text/html',body=html));p.route('**/keep.js*',lambda r:r.fulfill(content_type='application/javascript',body=keep))
 def game(p):
- print('navigating',flush=True);p.goto(url+'?chapterStart=select#castle',wait_until='domcontentloaded',timeout=160000);p.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden',timeout=150000);print('ready',flush=True)
+ print('navigating',flush=True);p.goto(url+'?chapterStart=select#castle',wait_until='domcontentloaded',timeout=160000);p.wait_for_function('window.qa?.keep?.roomId==="out" && qa.keep.data.started',timeout=150000);print('ready',flush=True)
 def frames(p,n):
  p.evaluate('(n)=>new Promise(r=>{const f=()=>--n?requestAnimationFrame(f):r();requestAnimationFrame(f)})',n)
 with sync_playwright() as pw:

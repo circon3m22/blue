@@ -43,7 +43,7 @@ with sync_playwright() as pw:
 
     page.goto(url + '?chapterStart=select#castle', wait_until='domcontentloaded')
     game=world()
-    game.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden')
+    game.wait_for_function('window.qa?.keep?.roomId==="out" && qa.keep.data.started')
     result = game.evaluate((root / 'tests' / 'route.js').read_text())
     print(result, flush=True)
     assert result['revives'] >= 1 and len(result['loot']) == 5

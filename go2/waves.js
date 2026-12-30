@@ -7,9 +7,9 @@ const IslandWaves=(()=>{
     return u*u*(3-2*u)
   }
   // Korda's refracted swell. Run the entire wave train on one clock,
-  // stretched to ~4.8 s per crest to give the sheet time to drain.
+  // stretched to ~5.05 s per crest to give the sheet time to drain.
   function tideClock(t){
-    return .60*t;
+    return .568*t;
   }
   function incoming(u,tide){
     return 2.19*tide+.20*sin(.195*u+.31*tide)+.24*sin(.118*u-.43*tide);
@@ -58,36 +58,42 @@ const IslandWaves=(()=>{
   // sloping shelf, then approach the deep-water wavelength offshore.
   function shorePhase(cycle,s){
     const run=max(0.,s-1.6);
-    return cycle-.4+.244*(sqrt(run+1.5)-sqrt(1.5))+.023*run;
+    // The breaking crest reaches the toe before the run-up stops.
+    // 1/sqrt(g*h) gives the delay per metre over the sloping bar.
+    return cycle-.255+.241*(sqrt(run+1.85)-sqrt(1.85))+.019*run;
   }
   function beach(x,s,t,bed,wind){
     const cycle=surfCycle(x,t);
     const depth=max(0.,-bed);
     const crestTime=shorePhase(cycle,s);
-    const head=swashHead(x,cycle+(crestTime+.4-cycle)*smoothstep(.18,.48,depth),wind);
+    const head=swashHead(x,cycle+.17*smoothstep(.15,.37,depth),wind);
     // A thinning film on the upslope. The toe stays attached to the bed.
     // A shallow hydraulic jump runs up behind the tip. It collapses on
     // reversal instead of raising the entire wetted beach at once.
     const age=cycle-floor(cycle);
     const run=max(0.,head-bed);
-    const front=(1.-smoothstep(.21,.49,age))*smoothstep(.0,.08,age);
-    const curl=run*(1.-smoothstep(.04,.23,run))*.57*front;
-    const film=bed+(head-bed)*(.32+.45*smoothstep(0.,.54,depth))+curl;
-    if(depth<=.18)return film;
+    const front=smoothstep(.02,.16,age)*(1.-smoothstep(.22,.42,age));
+    const drain=smoothstep(.4,.68,age)*(1.-smoothstep(.84,1.,age));
+    const curl=run*exp(-9.8*run)*1.32*front;
+    const film=bed+(head-bed)*(.255+.44*smoothstep(0.,.54,depth)-.105*drain)+curl;
+    if(depth<=.16)return film;
     const phase=6.2831853*crestTime;
     const shoal=1.-smoothstep(.48,2.4,depth);
     const u=x-1090.;
     const group=envelope(u,tideClock(t));
     // Steep leading face, rounded spilling crest and a long trailing trough.
-    const skew=phase+.51*shoal*(cos(phase)-1.);
+    const skew=phase+.39*shoal*(cos(phase)-1.);
     const ridge=cos(skew);
     const shape=ridge+(.12+.1*shoal)*(2.*ridge*ridge-1.);
     const height=group*(.46+.104*wind)*(1.+.26*shoal);
-    const limit=.5*depth;
+    const limit=.463*depth;
     const amplitude=height*limit/sqrt(height*height+limit*limit);
     const chop=.052*sin(.47*u+.92*s+2.35*t)+.028*cos(.72*u-.53*s-1.67*t);
     const swell=amplitude*shape+chop*(1.-shoal)+.031*shoal;
-    return film+(swell-film)*smoothstep(.18,.61,depth);
+    // Merge the bore into the film over several metres. Never uncouple
+    // the wet edge from the elevation used for buoyancy and wet sand.
+    const arrival=smoothstep(.16,.47,depth);
+    return film+(swell-film)*arrival;
   }
   function current(x,s,t,bed,wind){
     const h=beach(x,s,t,bed,wind)

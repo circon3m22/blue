@@ -13,6 +13,47 @@ function keepExteriorPlan(){
     towers:[[-24,-23,4.6,27],[-24,21,4.6,18],[-13,-11,3.48,30],[-6,21,3.08,14],
     [24,-23,4.6,27],[24,21,4.6,18],[13,-11,3.48,30],[6,21,3.08,14]],entrance:[0,31]};
 }
+// World-space collision is independent of the interior room and quest UI.
+function keepPerimeter(X,Z){
+  const plan=keepExteriorPlan()
+  const west=X+plan.curtains[0][0],east=X+plan.curtains[1][0]
+  const north=Z+plan.curtains[4][1],south=Z+plan.curtains[2][1]+.55
+  const towers=plan.towers.map(([x,z,r])=>[X+x,Z+z,r+.24])
+  function push(p,r=.32){
+    if(Math.abs(p.x-X)>32||Math.abs(p.z-Z)>32)return
+    if(p.x>west-r&&p.x<east+r&&p.z>north-r&&p.z<south+r){
+      const d=Math.min(p.x-west,east-p.x,p.z-north,south-p.z)
+      if(d===p.x-west)p.x=west-r
+      else if(d===east-p.x)p.x=east+r
+      else p.z=d===p.z-north?north-r:south+r
+    }
+    for(const [x,z,radius] of towers){
+      const dx=p.x-x,dz=p.z-z
+      const d=Math.hypot(dx,dz)
+      if(d<radius+r&&d>0){
+        p.x=x+dx*(radius+r)/d;p.z=z+dz*(radius+r)/d
+      }
+    }
+  }
+  function trace(a,b){
+    if(Math.min(a.x,b.x)>X+30||Math.max(a.x,b.x)<X-30||Math.min(a.z,b.z)>Z+28||Math.max(a.z,b.z)<Z-30)return 1
+    const dx=b.x-a.x,dz=b.z-a.z
+    let enter=0,exit=1
+    for(const [p,v,lo,hi] of [[a.x,dx,west,east],[a.z,dz,north,south]]){
+      if(!v){if(p<lo||p>hi)exit=-1;continue}
+      const u=(lo-p)/v,w=(hi-p)/v
+      enter=Math.max(enter,Math.min(u,w));exit=Math.min(exit,Math.max(u,w))
+    }
+    let hit=enter<=exit?enter:1
+    const l=dx*dx+dz*dz
+    if(l)for(const [x,z,r] of towers){
+      const u=a.x-x,v=a.z-z,t=-(u*dx+v*dz),disc=t*t-l*(u*u+v*v-r*r)
+      if(disc>=0&&t+Math.sqrt(disc)>=0)hit=Math.min(hit,Math.max(0,(t-Math.sqrt(disc))/l))
+    }
+    return hit
+  }
+  return {push,trace}
+}
 function keepArt(T,art){
   const {sin,cos,PI}=Math,tau=PI*2,ink=0x272235,iron=0x485064,gold=0xf5b548,red=0xaa2e43,fire=0xffdb77,
     slate=0x3e4563,oak=0x743f32,wood=0xb46a3b,cream=0xffdda1,leaf=0x438760

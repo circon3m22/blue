@@ -56,7 +56,7 @@ with sync_playwright() as pw:
             WebGL2RenderingContext.prototype[n]=function(...args){if(!window.noDraw)f.apply(this,args)}
         }''')
     page.goto(url, wait_until='domcontentloaded')
-    page.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden')
+    page.wait_for_function('window.qa?.keep?.roomId==="out" && qa.keep.data.started')
     page.evaluate('''()=>{qa.keep.enter('b9',null);let p=qa.C.p,a=qa.keep.origin;
         p.set(a.x,a.y,a.z+1);qa.w.reset(p)}''')
     page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')

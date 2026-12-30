@@ -43,9 +43,20 @@ const FieldBook=(()=>{
     if(!g.hp||g.root?.visible===false||!g.p||Math.hypot(g.p.x-p.x,g.p.z-p.z)>19)return
     if(g.crab)return mark(g.purple?'purple':'crab')
     if(g.rabbit)return mark(g.species||'rabbit')
+    if(g.king||g.type==='king')return mark('king')
+    if(g.type==='blue')return mark('blue')
     if(g.air||g.flight||g.role==='wing')return mark(g.flight?.move?.name==='bomber'?'bomber':'wing')
     const role=g.keep?({s:'spear',h:'hammer'}[g.role]||g.role):g.role||g.type
     mark(g.worm?'worm':Object.hasOwn(enemies,role)?role:'sahur')
+  }
+  let structures=[]
+  function buildings(rows){
+    structures=rows
+    for(const row of rows)places[row.id]=row.name
+    dirty=true;flush()
+  }
+  function visit(p){
+    for(const row of structures)if(!seen.has(row.id)&&(row.x-p.x)**2+(row.z-p.z)**2<=row.r**2)mark(row.id)
   }
   function journal(homes,capes,stamps,claims,extras={}){
     places={...places,...Object.fromEntries([...homes.map(h=>['home'+h.i,h.name]),...capes.map(l=>['cape'+l.id,l.label])]),...extras}
@@ -66,26 +77,31 @@ const FieldBook=(()=>{
     'bog-larch','iguana','squirrel','hedgehog','swallow','sparrow','rabbit','hare','owl','ptarmigan',
     'raven','toad','lizard','crab','purple','butterfly','firefly'
   ]
-  const shapes=[null,null,null,
-    'M2 2h3v2h6V2h3v10h-2v2H4v-2H2ZM4 7v2h3V7Zm5 0v2h3V7ZM6 11v1h4v-1Z',
-    '', 'M7 1h2v2h2v2h2v2h2v2h-2v6H9v-5H7v5H3V9H1V7h2V5h2V3h2Z']
   function art(id,group,i){
     if(group<3){
       const tile=specimens.indexOf(id)
       return '<i class="specimen" aria-hidden="true" style="background-position:'+((tile%10)*100/9)+'% '+(Math.floor(tile/10)*100/8)+'%"></i>'
     }
+    if(group===3){
+      const tile=Object.keys(enemies).indexOf(id)
+      return '<i class="specimen enemy" aria-hidden="true" style="background-position:'+((tile%6)*20)+'% '+(Math.floor(tile/6)*25)+'%"></i>'
+    }
     if(group===4)return GearKit.icon(Arsenal.guns.includes(id)?Arsenal.gunIcon(Arsenal.guns.indexOf(id)):4+Arsenal.throws.indexOf(id))
     const color=group===5?'#ffce60':['#fe696f','#ed9777','#c290ff'][i%3]
-    let path=shapes[group]
-    if(['wing','bomber','blue','king'].includes(id))path='M1 4h3v2h2V3h4v3h2V4h3v5h-3v2h-2v2H6v-2H4V9H1ZM7 5v2h2V5Z'
-    if(group===5&&id.startsWith('cape'))path='M1 6h2V4h3V2h4v2h3v2h2v8H1ZM3 8v1h4v2h2V9h4V8Z'
+    const path=group===5?'M7 1h2v2h2v2h2v2h2v2h-2v6H9v-5H7v5H3V9H1V7h2V5h2V3h2Z':'M1 6h2V4h3V2h4v2h3v2h2v8H1ZM3 8v1h4v2h2V9h4V8Z'
     return '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" fill="'+color+'" d="'+path+'"/><path fill="#fff6c7" opacity=".8" d="M6 3h3v1H6Z"/><path fill="#261941" opacity=".3" d="M4 12h8v1H4Z"/></svg>'
   }
   function open(){
     if(document.getElementById('fieldBook'))return
     inventory(Arsenal.state.bag)
-    const groups=[flora,trees,fauna,enemies,Object.fromEntries(weapons.map(id=>[id,Arsenal.catalog[id][0]])),places]
-    const labels=['Растения','Деревья','Животные','Враги','Оружие','Места']
+    const buildings={},island={}
+    for(const [id,name] of Object.entries(places)){
+      const structure=/^(home\d+|house:|structure-|raid-|fortress$|keeper-house$|shell-fountain$|bogfort$|landmark:(8|mill)$)/.test(id)
+      if(structure)buildings[id]=name
+      else island[id]=name
+    }
+    const groups=[flora,trees,fauna,enemies,Object.fromEntries(weapons.map(id=>[id,Arsenal.catalog[id][0]])),buildings,island]
+    const labels=['Растения','Деревья','Животные','Враги','Оружие','Постройки','Остров']
     const dialog=document.createElement('dialog')
     dialog.id='fieldBook';dialog.setAttribute('aria-label','Коллекции')
     dialog.innerHTML='<header>КОЛЛЕКЦИИ <small></small><button aria-label="Закрыть">×</button></header><nav></nav><section></section>'
@@ -103,7 +119,7 @@ const FieldBook=(()=>{
       tab.onclick=()=>{
         for(const t of tabs.children)t.setAttribute('aria-pressed',String(t===tab))
         list.replaceChildren();list.scrollTop=0
-        if(!ids.length)list.textContent='Посетите дома Ракушки и тайники на южных мысах.'
+        if(!ids.length)list.textContent=n===5?'Исследуй постройки острова.':'Исследуй остров.'
         for(const id of [...found,...ids.filter(k=>!seen.has(k))]){
           const card=document.createElement('article'),known=seen.has(id)
           if(known)card.innerHTML=art(id,n,ids.indexOf(id))
@@ -129,5 +145,5 @@ const FieldBook=(()=>{
       if(rows)for(const r of rows)if(!seen.has(r.id)&&(p.x-r.x)**2+(p.z-r.z)**2<72)mark(r.id)
     }
   }
-  return {mark,has:id=>seen.has(id),actor,inventory,journal,open,survey,plant}
+  return {mark,has:id=>seen.has(id),actor,inventory,journal,buildings,visit,open,survey,plant}
 })()

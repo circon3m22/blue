@@ -156,7 +156,7 @@
  assert(patrol.every(g=>g.root.visible&&g.root.parent),'despawn on retreat')
  k.tick(C.p,.06,true)
  assert(k.targets.includes(patrol[0])&&patrol[0].hp===hp,'reset on retreat')
- click();talk();await clear()
+ run(2);assert(k.data.started&&!k.frozen,'gate should start without modal dialogue');await clear()
  move(-15,25);click();await waitFilm();assert(k.roomId==='b8','drain');await clear()
  let routes='b9 b10 b11 b10 b9 b5 b1 b0 b1 b2 b6 b5 b4 b5 b6 b7 b3 c3 c2 c1 c0 c4 c5 c6 c7 c11 c10 c9 c8 l8 l9 l5 l6 l7 l11 l10 l9 l5 l1 l0 l4 l0 l1 l2 l3 g3 g7 g11 g10 g6 g2 g1 g0 g4 g5 g9 g8 r8 r4 r0 r4 r8 r9 r10 r11 r7 r3 r7 r11 r10 r9 r5'
  for(const id of routes.split(' ')){

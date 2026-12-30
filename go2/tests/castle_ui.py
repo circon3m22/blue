@@ -16,7 +16,7 @@ class Server(SimpleHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Server,directory=src));threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/index.html'
 html=(src/'index.html').read_text().replace('const seeds=makeBreeze','window.qa={keep,get C(){return C},get w(){return w},snapshot};const seeds=makeBreeze')
-keep=(src/'keep.js').read_text().replace('return {stage,tick,','return {enter,get R(){return R},get doors(){return doors},get items(){return props},get origin(){return origin},stage,tick,')
+keep=(src/'keep.js').read_text().replace('return {stage,tick,','return {enter,story,get R(){return R},get doors(){return doors},get items(){return props},get origin(){return origin},stage,tick,')
 def expose(p):
  p.route('**/index.html*',lambda r:r.fulfill(content_type='text/html',body=html));p.route('**/keep.js*',lambda r:r.fulfill(content_type='application/javascript',body=keep));p.route('**/*.mp3*',lambda r:r.abort())
 def state(p,selectors):
@@ -33,8 +33,8 @@ with sync_playwright() as pw:
  context=b.new_context(viewport=dict(width=844,height=390),has_touch=True);p=context.new_page();p.set_default_timeout(120000)
  errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
  expose(p)
- p.goto(url+'?chapterStart=select#castle',wait_until='domcontentloaded');p.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden')
- p.locator('#keepAct').tap()
+ p.goto(url+'?chapterStart=select#castle',wait_until='domcontentloaded');p.wait_for_function('window.qa?.keep?.roomId==="out" && qa.keep.data.started')
+ p.evaluate("""qa.keep.story([['Черемша','Проверка связи.']])""")
  p.locator('#citadel section').wait_for(state='visible')
  dialog=p.locator('#citadel section').inner_text();print('chapter',dialog,flush=True)
  bg=p.context.new_page();bg.bring_to_front();bg.wait_for_timeout(250)

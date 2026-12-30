@@ -122,6 +122,16 @@
           pole(damaged?0x4a3733:wood,x,h*.49,z,.13,h,.13);rod(dark,[x,.28,z],[x*.16,h,z*.98],.049);
         }
         if(!damaged){deck(A,w,d,h,pal,r);for(const s of [-1,1]){box(light,s*w*.46,h+.43,0,.075,.09,d);box(light,0,h+.43,s*d*.46,w,.09,.075);}
+          // Pegged braces and rope lashings carry the weight of the lookout deck.
+          for(const side of [-1,1]){
+            for(const z of [-d*.42,d*.42]){
+              const x=side*w*.42;
+              rod(light,[x,h-.82,z],[x*.33,h-.06,z],.063);
+              for(const y of [h-.22,h-.14,.39])pole(0xcaa569,x,y,z,.15,.062,.15);
+              box(0x5f5045,x,.135,z,.36,.27,.39)
+            }
+            rod(wood,[side*w*.42,.4,-d*.42],[side*w*.42,h-.26,d*.42],.06)
+          }
           const lid=h+1.52;for(const x of [-w*.43,w*.43])for(const z of [-d*.39,d*.39])pole(wood,x,h+.71,z,.083,1.46,.083);
           roof(A,pal,r,w*1.13,d*1.1,lid,.56,false);lamp(A,-w*.40,h+.95,d*.36);
           for(let k=0;k<8;k++)box(light,0,.24+k*h*.115,d*.44,.65,.075,.09);

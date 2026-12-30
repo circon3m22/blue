@@ -51,7 +51,7 @@ with sync_playwright() as pw:
  p.add_init_script("""window.noDraw=true;for(let n of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){const f=WebGL2RenderingContext.prototype[n];WebGL2RenderingContext.prototype[n]=function(...args){if(!window.noDraw)f.apply(this,args)}}""")
  def boot():
   p.goto(url+'?chapterStart=select#castle',wait_until='domcontentloaded',timeout=120000);print('url',p.url,flush=True)
-  p.wait_for_function('window.qa?.keep?.roomId==="out" && !keepAct.hidden',timeout=60000)
+  p.wait_for_function('window.qa?.keep?.roomId==="out" && qa.keep.data.started',timeout=60000)
   print('READY',p.evaluate('({room:qa.keep.roomId,pos:qa.C.p.toArray(),state:qa.keep.data})'),flush=True)
 
  try:
@@ -124,7 +124,7 @@ with sync_playwright() as pw:
    s=now();obj=next(x for x in s['items'] if x[0]==id);s=path(obj[1],obj[2],1.45)
    print('NATIVE_ACTION',id,s['action'],flush=True);assert s['action'];p.keyboard.press('e');return now()
   # Native movement, combat and E interaction. Only the camera projection is read for aiming.
-  p.keyboard.press('e');speak();fight()
+  fight()
   action('drainLever');go(now()['a'][0]-15,now()['a'][2]+24.8,rad=.44,t=22,threshold=lambda s:s['action']=='Спуститься в канализацию')
   p.keyboard.press('e');p.wait_for_function("qa.keep.roomId==='b8' && !document.body.classList.contains('landing')",timeout=35000)
   print('NATIVE_INFILTRATION',now()['r'],flush=True)

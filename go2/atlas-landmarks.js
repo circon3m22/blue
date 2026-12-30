@@ -5,6 +5,60 @@ globalThis.IslandAtlas=(()=>{
   function rect(g,x,z,w,d,color){g.fillStyle=color;g.fillRect(x-w/2,z-d/2,w,d)}
   function oval(g,x,z,r,color){g.fillStyle=color;g.beginPath();g.arc(x,z,r,0,TAU);g.fill()}
   function poly(g,points,color){g.fillStyle=color;g.beginPath();points.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.closePath();g.fill()}
+  // These coordinates come from the same world objects as the raid AI.
+  // Never reroll sites when opening a map or the field book.
+  function districts(g,camps,voyage){
+    function roof(x,z,r,c){
+      oval(g,x+.35,z+.52,r+.16,'#34283488')
+      oval(g,x,z,r,'#473036');oval(g,x,z,r*.87,c)
+      for(let j=0;j<8;j++){
+        const a=j*TAU/8,tip=t=>[x+Math.cos(t)*r*.83,z+Math.sin(t)*r*.83]
+        poly(g,[[x,z],tip(a),tip(a+.57)],j<3?'#46233748':'#ffe6a945')
+      }
+      oval(g,x,z,r*.24,'#633f39')
+    }
+    for(const c of camps){
+      const {x,z}=c.data
+      oval(g,x,z,c.radius,'#a37b4c88')
+      for(const {p,r,kind,data,angle} of c.structures){
+        g.save();g.translate(p.x,p.z);g.rotate(-angle)
+        if(!data.hp){
+          rect(g,0,0,r*1.6,r*1.3,'#574943')
+          rect(g,-r*.38,r*.2,r*.46,r*.38,'#988467')
+        }else if(kind==='tent')roof(0,0,r,'#c89152')
+        else{
+          const hue={tower:'#526878',store:'#b48749',barracks:'#903e32'}[kind]||'#b85f38'
+          rect(g,0,0,r*1.92,r*1.61,'#452f36');rect(g,0,0,r*1.72,r*1.43,hue)
+          rect(g,0,-r*.34,r*1.72,r*.68,'#ffeac159')
+          rect(g,0,r*.78,.83,.3,'#ffd57b')
+        }
+        g.restore()
+      }
+      oval(g,x,z,1.3,'#574145');oval(g,x,z,.64,'#ffb943')
+      rect(g,c.chest.x,c.chest.z,1.48,.88,'#f8cb6a')
+    }
+    const [x,z]=voyage.sites.bogfort
+    oval(g,x,z,11.76,'#80775688')
+    for(const [u,v] of voyage.palisade)oval(g,u,v,.43,'#573339')
+    for(const [u,v,r] of voyage.garrison)roof(u,v,r,r>3?'#bfa55c':'#708357')
+  }
+  function buildings(houses,camps,voyage,fort,mill,beacon,fountain){
+    const rows=houses.filter(h=>h.door).map(h=>({
+      id:h.stamp!=null?'home'+h.stamp:'house:house-loot-v1:'+h.id.replace('-',':'),name:h.group+' · '+h.name,x:h.x,z:h.z,r:Math.max(h.w,h.d)*.5+3
+    }))
+    function add(id,name,[x,z],r=10){rows.push({id,name,x,z,r})}
+    add('fortress','Замок сахуров',fort,40)
+    add('landmark:8','Северный маяк',beacon,14)
+    add('keeper-house','Дом смотрителя',[beacon[0]-10,beacon[1]-4],6)
+    add('landmark:mill','Старая мельница',mill,13)
+    add('shell-fountain','Фонтан Ракушек',fountain,7)
+    add('structure-port','Пирс Ракушек',voyage.sites.port,12)
+    add('structure-sluice','Главный шлюз',voyage.sites.sluice,9)
+    add('structure-camp','Лесной стан',voyage.sites.camp,13)
+    add('bogfort','Чёрная кочка · гарнизон',voyage.sites.bogfort,15)
+    for(const c of camps)add('raid-'+c.id,(c.spec.size==='large'?'Крепость · ':'Аванпост · ')+c.name,[c.data.x,c.data.z],c.radius+6)
+    return rows
+  }
   function castle(g,x,z,plan){
     g.save();g.translate(x,z);
     const [fx,fz,fw,fd]=plan.foundation;
@@ -73,7 +127,7 @@ globalThis.IslandAtlas=(()=>{
       x:h.x,z:h.z,w:h.w,d:h.d,a:0,color:'#9d5631',door:[h.x,h.z+h.d/2+.85]});
     for(const [i,h] of beach.cottages().entries()){
       const [x,z]=h.point(0,0),[dx,dz]=h.point(0,1);
-      rows.push({id:'beach-'+i,group:'Дикий пляж',name:'Домик '+(i+1),x,z,w:5.4,d:4.7,
+      rows.push({id:'beach-'+i,group:'Дикий пляж',name:h.name||'Домик '+(i+1),x,z,w:5.4,d:4.7,
         a:Math.atan2(dx-x,dz-z),color:'#c85a38',door:h.point(0,1.8)});
     }
     return rows;
@@ -175,5 +229,5 @@ globalThis.IslandAtlas=(()=>{
   // Overview mode intentionally fits the whole atlas while the world
   // discovery state is left untouched. Returning restores the earlier view.
   function overview(w,h){return {cx:w/2,cy:h/2,zoom:1}}
-  return {castle,castleHit,houses,houseHit,wreck,lighthouse,mill,nest,marker,overview};
+  return {districts,buildings,castle,castleHit,houses,houseHit,wreck,lighthouse,mill,nest,marker,overview};
 })();

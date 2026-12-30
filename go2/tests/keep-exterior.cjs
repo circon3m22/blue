@@ -42,3 +42,19 @@ test('walls enclose all four sides and the raised grille leaves the drain visibl
     assert.ok(face.point.z<23.65&&face.point.z>23.3)
   }
 })
+test('the outside walls and towers stop movement and shots independently of mission state',()=>{
+  const shell=vm.runInNewContext(read('keep-art.js')+';keepPerimeter(100,200)')
+  const at=(x,z)=>({x:100+x,z:200+z})
+  for(const [x,z] of [[26,0],[-26,0],[0,-26],[0,23],[28,21],[-28,-23]]){
+    const p=at(x,z),a=at(x*1.5,z*1.5)
+    shell.push(p)
+    assert.ok(Math.hypot(p.x-100,p.z-200)>Math.hypot(x,z))
+    assert.ok(shell.trace(a,at(x,z))<1)
+  }
+  for(const p of [at(0,31),at(-12.31,24.76),at(-15,24.4)]){
+    const start={...p}
+    shell.push(p)
+    assert.deepEqual(p,start)
+    assert.equal(shell.trace(at(0,28),p),1)
+  }
+})

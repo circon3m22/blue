@@ -20,7 +20,7 @@ def check(browser, engine, viewport, server):
     ctx = browser.new_context(viewport={'width': w, 'height': h},
                               is_mobile=True, has_touch=True, device_scale_factor=2)
     ctx.add_init_script("""localStorage.setItem('go2.ident.v5.seen','1');
-    localStorage.setItem('go2.fieldbook.1',JSON.stringify({ids:['crab','squirrel','fern'],places:{}}));
+    localStorage.setItem('go2.fieldbook.1',JSON.stringify({ids:['crab','squirrel','fern','king'],places:{}}));
     window.qaDraws=0; const orig=CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage=function(...args){
       if(this.canvas.id==='reel')++window.qaDraws;return orig.apply(this,args)
@@ -61,11 +61,13 @@ def check(browser, engine, viewport, server):
         p.wait_for_timeout(200)
         assert section.evaluate('s=>s.scrollTop')>0, 'swipe starting on a specimen was swallowed'
     tabs=book.locator('nav button')
-    assert tabs.count()==6
+    assert tabs.count()==7
+    assert 'Постройки' in tabs.nth(5).inner_text()
     for i in range(tabs.count()):
         tabs.nth(i).tap()
         assert tabs.nth(i).get_attribute('aria-pressed')=='true'
         assert section.inner_text().strip()
+        if i==3: assert section.locator('.specimen.enemy').count()==1
     tabs.nth(2).tap()
     assert 'Белка' in section.inner_text() and 'Краб' in section.inner_text()
     p.set_viewport_size({'width':h,'height':w})

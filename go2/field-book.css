@@ -44,3 +44,5 @@ body #fieldBook[open]{
  /* Touch synthesizes hover before click. Keep the whole visible target under the finger. */
  #titleScene .titleLockup #titleBook:is(.selected,:active){transform:none}
 }
+
+#fieldBook article .specimen.enemy{background-image:url('./enemy-previews.png?v=1');background-size:600% 500%}

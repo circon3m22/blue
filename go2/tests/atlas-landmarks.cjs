@@ -76,3 +76,20 @@ test('registry derives every settlement roof, distinct IDs and exterior door tra
  assert.equal(art.houseHit([[0,0,rows[2]]],0,4,1).id,'cedar-0');
  assert.equal(art.houseHit([[0,0,rows[2]]],50,0,1),null);
 });
+test('outpost layout follows saved sites, construction damage and stable field book keys',()=>{
+  const tower={p:{x:52,z:38},kind:'tower',data:{hp:9},r:1.8,angle:.61}
+  const camp={id:'north',data:{x:41,z:33},spec:{size:'large'},name:'Север',chest:{x:40,z:31},radius:22,structures:[tower]}
+  const voyage={sites:{port:[0,1],camp:[2,3],sluice:[4,5],bogfort:[6,7]},palisade:[],garrison:[]}
+  const draw=()=>{
+    const {ctx,calls,stack}=canvas()
+    art.districts(ctx,[camp],voyage)
+    assert.equal(stack.length,0)
+    assert.ok(calls.some(([f,x,z])=>f==='translate'&&x===52&&z===38))
+    return calls.map(c=>c.at(-1))
+  }
+  assert.ok(draw().includes('#526878'))
+  tower.data.hp=0
+  assert.ok(!draw().includes('#526878'))
+  const rows=art.buildings([],[camp],voyage,[1,2],[4,3],[2,1],[9,9])
+  assert.ok(rows.some(row=>row.id==='raid-north'&&row.x===41&&row.z===33))
+})
