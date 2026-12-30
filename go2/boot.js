@@ -9,10 +9,11 @@
   webgl:['Не удалось запустить WebGL 2','Включите аппаратное ускорение и перезапустите браузер. Если не помогло, обновите браузер или драйвер видеокарты.'],
   scene:['Не удалось подготовить карту','Ошибка возникла после запуска 3D, до первого кадра.'],
   frame:['Не удалось показать карту','Ошибка возникла при отрисовке первого кадра.'],
+  render:['Не удалось показать карту','Кадр не был выведен на экран.'],
   shader:['Не удалось нарисовать карту','Не удалось собрать графическую программу.'],
   restore:['Не удалось восстановить 3D','Попробуйте перезагрузить карту.']
  }
- const codes={script:'GOAT-BOOT',webgl:'GOAT-WEBGL2',scene:'GOAT-SCENE',frame:'GOAT-FIRST-FRAME',shader:'GOAT-SHADER',restore:'GOAT-RESTORE'}
+ const codes={script:'GOAT-BOOT',webgl:'GOAT-WEBGL2',scene:'GOAT-SCENE',frame:'GOAT-FIRST-FRAME',render:'GOAT-DRAW',shader:'GOAT-SHADER',restore:'GOAT-RESTORE'}
  let stage='script',ready=false,failed=false,lost=false,timer=null
  function show(state,line,help='',reason=''){
   panel.dataset.state=state;panel.hidden=false
@@ -34,7 +35,7 @@
   },15000)
  }
  function fail(code,error,afterReady=false){
-  if(!needsFrame()&&!(afterReady&&code==='shader'&&ready&&!failed&&!lost))return
+  if(!needsFrame()&&!(afterReady&&(code==='shader'||code==='render')&&ready&&!failed&&!lost))return
   const [line,help]=messages[code]||messages.script
   const short=String(error&&error.message||error||'').trim().split(/\r?\n/,1)[0].slice(0,120)
   failed=true;cancelWait()
@@ -63,7 +64,7 @@
  document.addEventListener('visibilitychange',watch)
  window.goatBoot={
   watch,stage:code=>{if(stage!=='restore')stage=code},fail,watchCanvas,
-  failAfterFrame:error=>fail('shader',error,true),
+  failAfterFrame:(error,code='shader')=>fail(code,error,true),
   get needsFrame(){return needsFrame()},
   get contextLost(){return lost||failed},
   frame(calls,contextLost){
