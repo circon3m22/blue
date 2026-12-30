@@ -11,15 +11,21 @@ function canvas(){
   return {calls,ctx:base,stack};
 }
 test('castle footprint shares all eight actual exterior towers and gate clearance',()=>{
-  assert.deepEqual(plan.roof,[0,-6,56,40]);
+  assert.deepEqual(plan.foundation,[0,-2,54,48]);
+  assert.equal(plan.halls.length,5);assert.equal(plan.courts.length,2);assert.equal(plan.curtains.length,6);
   assert.deepEqual(plan.towers,[[-24,-23,4.6,27],[-24,21,4.6,18],[-13,-11,3.48,30],[-6,21,3.08,14],
     [24,-23,4.6,27],[24,21,4.6,18],[13,-11,3.48,30],[6,21,3.08,14]]);
   assert.ok(plan.entrance[1]>28.7);
+  assert.ok(art.castleHit(0,-18,plan));assert.ok(art.castleHit(-27,-24,plan));assert.ok(!art.castleHit(0,31,plan));
   const x=(2050+2160)/3,z=(790+5128)/3,{ctx,calls,stack}=canvas();
   art.castle(ctx,x,z,plan);
   assert.deepEqual(calls[1].slice(0,3),['translate',x,z]);assert.equal(stack.length,0);
   for(const [tx,tz,r] of plan.towers)assert(calls.some(([kind,a,b,c])=>kind==='arc'&&a===tx&&b===tz&&Math.abs(c-(r+.6))<1e-8));
-  assert(calls.some(([kind,a,b,w,d,color])=>kind==='fillRect'&&w===56&&d===40&&a===-28&&b===-26&&color==='#525571'));
+  assert(!calls.some(([kind,a,b,w,d,color])=>kind==='fillRect'&&w===56&&d===40&&color==='#525571'));
+  for(const [x,z] of plan.halls)assert(calls.some(([kind,a,b])=>kind==='translate'&&a===x&&b===z));
+  for(const [x,z,w,d] of plan.courts)assert(calls.some(([kind,a,b,c,e,color])=>kind==='fillRect'&&Math.abs(a-(x-w/2))<1e-8&&Math.abs(b-(z-d/2))<1e-8&&color==='#77717e'));
+  assert.match(code('keep-art.js'),/hall\(\.\.\.plan.halls\[0\]\)/);
+  assert.match(code('keep-art.js'),/curtain\(\.\.\.plan.curtains\[4\]\)/);
 });
 test('native footprints for wreck, lighthouse cottage, mill and nests draw finite primitive geometry',()=>{
   const {ctx,calls,stack}=canvas(),roof=[];
@@ -52,4 +58,21 @@ test('whole-island view sizes are valid and no fog/discovery state is touched',(
   assert.match(index,/const visible=i=>available\(i\)/);
   assert.match(index,/points\.forEach\(\(\[name\],i\)=>\{\s*if\(!available\(i\)\)return/);
   assert.match(index,/poi\[5\]\|\|poi\.slice\(1,3\)/);
+});
+
+test('registry derives every settlement roof, distinct IDs and exterior door transforms, including rotated beach huts',()=>{
+ const rows=JSON.parse(JSON.stringify(art.houses({
+  Harbour:{homes:[{i:0,x:20,z:20,a:0,r:3,l:4,door:1,name:'Дом'},{i:1,x:0,z:0,a:0,r:3,l:4,door:0,ruin:true}],town:(h,x,z)=>[h.x+x,h.z+z]},Fl:(x,z)=>[x+100,z+200],G2:0,
+  Cedar:{X:500,Z:600,name:'Кедровый Звон',houses:[{i:0,x:10,z:20,w:8,d:6,a:Math.PI/2,s:1,c:0,door:[13,20],label:'Кузня'}]},
+  Cove:{houses:[{id:0,x:70,z:80,dir:-1,room:'Чайная'}]},
+  Wilds:{rooms:[{id:0,x:90,z:100,w:10,d:8,name:'Стан'}]},
+  beach:{cottages:()=>[{point:(u,v)=>[110+v*1.23,120-u*1.23]}]}
+ })));
+ assert.equal(rows.length,6);assert.equal(new Set(rows.map(r=>r.id)).size,6);
+ assert.deepEqual(rows[0].door,[121,225]);assert.equal(rows[1].door,null);
+ assert.deepEqual(rows[2].door,[513.85,620]);assert.deepEqual(rows[3].door,[70,76.2]);
+ assert.deepEqual(rows[4].door,[90,104.85]);assert.deepEqual(rows[5].door,[112.214,120]);assert.equal(rows[5].a,Math.PI/2);
+ assert.equal(art.houseHit([[0,0,rows[2]],[8,0,rows[3]]],7,0,1).id,'cove-0');
+ assert.equal(art.houseHit([[0,0,rows[2]]],0,4,1).id,'cedar-0');
+ assert.equal(art.houseHit([[0,0,rows[2]]],50,0,1),null);
 });

@@ -553,8 +553,8 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./squall.js?v=rose1"></script><script src="./landing.js?v=qa-1318c456adc9"></script>
 <link rel="stylesheet" href="./keep.css?v=trail11">
 <script src="./keep-plan.js?v=trail11"></script>
-<script src="./stone-light.js?v=2"></script><script src="./keep-art.js?v=blackkeep1"></script>
-<script src="./atlas-landmarks.js?v=yard1"></script>
+<script src="./stone-light.js?v=2"></script><script src="./keep-art.js?v=qa-9d40340419b9"></script>
+<script src="./atlas-landmarks.js?v=qa-7375d6b30fc6"></script>
 <link rel="stylesheet" href="./eyrie.css?v=qa-66c345bb7eda">
 <script src="./skebob.js?v=qa-f52fbe13a954"></script>
 <script src="./grotto.js?v=2"></script><script src="./afterglow.js?v=qa-e03f69f89646"></script><script src="./eyrie.js?v=qa-2e69900caa9c"></script>
@@ -10639,7 +10639,6 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
     pier(Wilds.planks,2.76)
     for(const b of voyage.routes)pier([[b.x,b.z],[b.x+b.dx*b.length,b.z+b.dz*b.length]],b.width)
     for(const path of Cedar.lanes)line(path.map(([x,z])=>[x+Cedar.X,z+Cedar.Z]),2.4,"#e7be86")
-    for(const h of Cedar.houses)roof(h.x+Cedar.X,h.z+Cedar.Z,h.w,h.d,h.a,h.i%3?"#464962":"#ac4829")
     roof(Cedar.X-10,Cedar.Z-2,5.6,5.6,0,"#363746")
     for(const path of Ridge.trails)line(path.map(([x,z])=>[mapX(x),mapZ(z)]),1.25,"#ffe4a1ac")
     line(Ridge.flow.map(p=>[p.x,p.z]),2.6,"#68cfd2")
@@ -10649,13 +10648,11 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
     line(stream,4,"#3eaabe");line(stream,1.2,"#a6eee0")
     const b=SouthCoast.bridge;pier([[b.x-5,b.z],[b.x+5,b.z]],2)
     for(const [width,...knots] of Harbour.roads)line(knots.map(p=>Fl(...p)),width,"#edcb90")
-    for(const p of Harbour.homes)roof(...Fl(p.x,p.z),2*p.r,2*p.l,p.a+G2)
     pier([Fl(0,-7),Fl(0,35)],4.8);pier([Fl(-11,34),Fl(11,34)],4)
-    for(const p of Wilds.rooms)roof(p.x,p.z,p.w,p.d,0,p.z<2100?"#625273":"#9d5631")
     const {X:x,Z0:z}=Cove
     pier([[x-30,z],[x+30,z]],3)
-    for(const p of Cove.houses){pier([[p.x,z],[p.x,p.z]],2);roof(p.x,p.z,7,6,0,"#90513b")}
-    for(const p of beach.cottages())roof(p.x,p.z,5.4,4.7)
+    for(const p of Cove.houses)pier([[p.x,z],[p.x,p.z]],2);
+    for(const h of IslandAtlas.houses({Harbour,Fl,G2,Cedar,Cove,Wilds,beach}))roof(h.x,h.z,h.w,h.d,h.a,h.color);
     for(const hull of voyage.wrecks)IslandAtlas.wreck(g,hull);
     IslandAtlas.castle(g,...Wilds.sites[1],keepExteriorPlan());
     IslandAtlas.mill(g,...Wilds.millSite);
@@ -10862,7 +10859,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       const canvas=panel.querySelector("canvas"),ctx=canvas.getContext("2d"),W=360,H=416,X=613,Y=1618;
       const rx=x=>(x-X)/3,ry=z=>(z-Y)/3;
       chart??=aerialChart(X,Y,W,H);
-      const housePins=[],placeHits=[];
+      const housePins=[],placeHits=[],houses=IslandAtlas.houses({Harbour,Fl,G2,Cedar,Cove,Wilds,beach:islandSurvey.beach});
       // Landmark position is the real authored model; optional destination
       // is its walkable entrance, never the interior solid or open sea.
       const fort=Wilds.sites[1],gate=keepExteriorPlan().entrance,beacon=[mapX(1198),mapZ(115)];
@@ -10925,17 +10922,16 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         const pinX=sx(rx(where.x)),pinY=sy(ry(where.z));
         const compassY=h<501?104:124;
         const boxes=[[pinX,pinY,11,12],[w-39,compassY,30,39]];
-        if(street)for(const house of Harbour.openHomes){
-          const [a,b]=Fl(house.x,house.z)
-          if(!openAt(a,b))continue
-          const x=sx(rx(a)),y=sy(ry(b))
-          housePins.push([x,y,house])
-          if(stamps.has(house.i)){
-            ctx.fillStyle="#173352";ctx.fillRect(x-4,y-4,9,9)
-            ctx.fillStyle="#ffda62";ctx.fillRect(x-2,y-2,5,5)
-          }
-        }
         clouds.draw(ctx,(X+3*(cx-w/(2*scale)))/step,(Y+3*(cy-h/(2*scale)))/step,scale*step/3);
+        if(street)for(const house of houses){
+          if(!house.door||!openAt(house.x,house.z))continue;
+          const x=sx(rx(house.x)),y=sy(ry(house.z));
+          if(x<8||x>w-8||y<(titleClear(x)?12:62)||y>h-24)continue;
+          housePins.push([x,y,house]);
+          ctx.fillStyle="#173352";ctx.fillRect(x-3,y-3,7,7);
+          ctx.fillStyle=house.stamp!==undefined&&stamps.has(house.stamp)?"#ffda62":"#e6d9bb";
+          ctx.fillRect(x-1,y-1,3,3);
+        }
         if(destination&&!rescue?.inMission&&!keep?.active){
           const x=sx(rx(destination[0])),y=sy(ry(destination[1]));
           boxes.push([x+7,y-12,13,16]);
@@ -11047,7 +11043,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       status();
       canvas.tabIndex=0
       canvas.setAttribute('aria-label','Карта. Стрелки — перемещение, плюс и минус — масштаб, Home — к игроку, Enter — метка, Delete — снять метку, Tab — список мест.')
-      const list=document.createElement('select'),choices=new Map();
+      const list=document.createElement('select'),choices=new Map(),choiceCenters=new Map();
       list.setAttribute('aria-label','Поставить метку')
       list.setAttribute('aria-describedby','mapTip')
       list.style.cssText='position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:46vw;min-height:44px;z-index:3;font:inherit;background:#211e39;color:#fff4cc'
@@ -11055,24 +11051,26 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       points.forEach(([name],i)=>{
         if(!available(i))return;
         const value='point-'+i,point=points[i];
-        choices.set(value,point[5]||point.slice(1,3));list.add(new Option(name,value))
+        choices.set(value,point[5]||point.slice(1,3));choiceCenters.set(value,point.slice(1,3));list.add(new Option(name,value))
       });
-      const houses=document.createElement('optgroup');houses.label='Ракушки · дома';
-      for(const house of Harbour.openHomes){
-        const [x,z]=Fl(house.x,house.z);
-        if(!openAt(x,z))continue;
-        const value='house-'+house.i;
-        choices.set(value,Fl(...Harbour.town(house,house.door,house.l+1)));
-        houses.append(new Option(house.name,value));
+      const settlements=new Map();
+      for(const house of houses){
+        if(!house.door||!openAt(house.x,house.z))continue;
+        if(!settlements.has(house.group)){
+          const group=document.createElement('optgroup');group.label=house.group+' · дома';settlements.set(house.group,group);
+        }
+        const value='house-'+house.id;
+        choices.set(value,house.door);choiceCenters.set(value,[house.x,house.z]);
+        settlements.get(house.group).append(new Option(house.name,value));
       }
-      if(houses.children.length)list.append(houses);
+      for(const group of settlements.values())list.append(group);
       list.add(new Option('Снять метку','clear'))
       list.onchange=()=>{
         const value=list.value;
         if(value==='clear'){if(setPin(null))redraw();return}
         const next=choices.get(value);
         if(!next||!setPin(next))return;
-        cx=rx(next[0]);cy=ry(next[1]);constrain();redraw()
+        const center=choiceCenters.get(value)||next;cx=rx(center[0]);cy=ry(center[1]);constrain();redraw()
       }
       panel.append(list)
       atlasKey=e=>{
@@ -11113,13 +11111,16 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         if(tap&&e.type==="pointerup"){
           const u=cx+(e.x-canvas.width/2)/scale,v=cy+(e.y-canvas.height/2)/scale;
           if(u>=0&&v>=0&&u<W&&v<H){
-            if(destination&&Math.hypot(u-rx(destination[0]),v-ry(destination[1]))*scale<28){
+            if(destination&&Math.abs(u-rx(destination[0]))*scale<7&&Math.abs(v-ry(destination[1]))*scale<9){
               if(setPin(null))redraw();tap=null;return
             }
-            const pin=housePins.find(([x,y])=>Math.hypot(e.x-x,e.y-y)<Math.min(16,scale*1.41));
-            if(pin){
-              const h=pin[2];
-              if(setPin(Fl(...Harbour.town(h,h.door,h.l+1)),h.name))redraw();tap=null;return
+            const house=IslandAtlas.houseHit(housePins,e.x,e.y,scale/3);
+            if(house){
+              if(setPin(house.door,house.name))redraw();tap=null;return
+            }
+            const castleIndex=points.findIndex(p=>p[3]==='castle');
+            if(scale>5.5&&castleIndex>=0&&available(castleIndex)&&IslandAtlas.castleHit(X+u*3-points[castleIndex][1],Y+v*3-points[castleIndex][2],keepExteriorPlan())){
+              const poi=points[castleIndex];if(setPin(poi[5],poi[0]))redraw();tap=null;return
             }
             const hit=placeHits.find(([x,y,r,d])=>Math.abs(e.x-x)<=r&&Math.abs(e.y-y)<=d);
             const poi=hit?points[hit[4]]:points[labels.find(([,x,y,i])=>available(i)&&(!points[i][6]||scale>4.5)&&Math.hypot(x-u,y-v)*scale<14)?.[3]];

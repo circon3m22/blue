@@ -7,26 +7,37 @@ globalThis.IslandAtlas=(()=>{
   function poly(g,points,color){g.fillStyle=color;g.beginPath();points.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.closePath();g.fill()}
   function castle(g,x,z,plan){
     g.save();g.translate(x,z);
-    const [cx,cz,w,d]=plan.roof;
-    // The footprint and eight towers come from the same exterior plan as
-    // the real castle, including the open southern gate and side galleries.
-    rect(g,0,2,w+5,d+13,'#23283999');
-    for(const s of [-1,1]){
-      rect(g,s*27+2,1,5,55,'#252a3ba0');
-      rect(g,s*27,-1,3.8,52,'#49394c');
-      rect(g,s*27-.6,-1,1.4,52,'#d3c4b8');
-      rect(g,s*15,23,19,3.8,'#49394c');
-      rect(g,s*15,22.4,18,1.6,'#ad9ba3');
+    const [fx,fz,fw,fd]=plan.foundation;
+    // The foundation and exposed courts are stone, NOT a single roof.
+    rect(g,fx+2,fz+3,fw+2,fd+2,'#23283999');
+    rect(g,fx,fz,fw,fd,'#494653');
+    for(const [cx,cz,w,d] of plan.courts){
+      rect(g,cx,cz,w,d,'#77717e');
+      for(let j=0;j<4;j++)rect(g,cx,cz-d/2+(j+.5)*d/4,w-.3,.35,'#9b909c');
     }
-    rect(g,cx,cz,w+2,d+2,'#30354f');
-    rect(g,cx,cz,w,d,'#525571');
-    rect(g,cx,cz-d*.22,w,d*.56,'#85849d');
-    for(let i=1;i<8;i++){
-      const dz=-d/2+i*d/8;
-      rect(g,cx,cz+dz,w-2,.62,i<4?'#a0a0b7':'#343951');
+    for(const [cx,cz,a,len] of plan.curtains){
+      g.save();g.translate(cx,cz);g.rotate(-a);
+      rect(g,0,-1.69,len,3.3,'#45495c');
+      rect(g,0,-1.78,len,2.72,'#74778b');
+      rect(g,0,0,len,1.05,'#b1acb9');
+      for(let j=0;j<Math.round(len/2);j++)
+        rect(g,len*((j+.5)/Math.round(len/2)-.5),0,1.21,1.06,'#d0c6c4');
+      g.restore();
     }
-    rect(g,cx,cz,w-2,1.4,'#c7c3ca');
-    rect(g,cx,cz+d*.34,w-3,1.1,'#393b54');
+    // Hipped roofs use the exact same hall dimensions and ridge orientation
+    // as the exterior mesh, including its 0.8 m eaves.
+    for(const [cx,cz,w,d,h,rise,alongZ] of plan.halls.slice().sort((a,b)=>a[4]+a[5]-b[4]-b[5])){
+      g.save();g.translate(cx,cz);if(alongZ)g.rotate(Math.PI/2);
+      const width=(alongZ?d:w)+1.6,depth=(alongZ?w:d)+1.6;
+      const r=width/2,b=depth/2,k=Math.max(w,d)*.33;
+      rect(g,.65,.65,width+.5,depth+.5,'#30354f');
+      poly(g,[[-r,-b],[r,-b],[k,0],[-k,0]],'#85849d');
+      poly(g,[[-r,b],[r,b],[k,0],[-k,0]],'#525571');
+      poly(g,[[-r,-b],[-r,b],[-k,0]],'#6c7086');
+      poly(g,[[r,-b],[r,b],[k,0]],'#373e55');
+      rect(g,0,0,k*2+.6,.37,'#aabbb5');
+      g.restore();
+    }
     for(const [tx,tz,r] of plan.towers){
       oval(g,tx+2,tz+3,r+1.4,'#232739a0');
       oval(g,tx,tz,r+1.4,'#493a51');
@@ -38,8 +49,53 @@ globalThis.IslandAtlas=(()=>{
     }
     rect(g,0,22.8,6.6,2.4,'#6e442e');
     rect(g,0,24,3.2,1.1,'#d9b178');
-    poly(g,[[0,-12],[5,-10],[0,-8]],'#b84b47');
+    // Central bell lantern and its spire sit on the great hall.
+    oval(g,0,-3.3,2.9,'#30354f');oval(g,0,-3.3,2.25,'#838ca0');
+    oval(g,0,-3.3,.7,'#efc374');
     g.restore();
+  }
+  // One registry feeds both baked roof footprints and interactive destinations.
+  // Entries retain the authored transform and true exterior door coordinates;
+  // no undiscovered building ever enters the visible marker/list.
+  function houses({Harbour,Fl,G2,Cedar,Cove,Wilds,beach}){
+    const rows=[];
+    for(const h of Harbour.homes){
+      const [x,z]=Fl(h.x,h.z);
+      rows.push({id:'port-'+h.i,group:'Ракушки',name:h.name||'Дом',x,z,w:h.r*2,d:h.l*2,a:h.a+G2,
+        color:h.ruin?'#756d69':'#c85a38',door:h.ruin?null:Fl(...Harbour.town(h,h.door,h.l+1)),stamp:h.i});
+    }
+    for(const h of Cedar.houses)rows.push({id:'cedar-'+h.i,group:Cedar.name,name:h.label,
+      x:Cedar.X+h.x,z:Cedar.Z+h.z,w:h.w,d:h.d,a:h.a,color:h.i%3?'#464962':'#ac4829',
+      door:[Cedar.X+h.door[0]+h.s*.85,Cedar.Z+h.door[1]+h.c*.85]});
+    for(const h of Cove.houses)rows.push({id:'cove-'+h.id,group:'Тихая Заводь',name:h.room,
+      x:h.x,z:h.z,w:7,d:6,a:h.dir>0?0:Math.PI,color:'#90513b',door:[h.x,h.z+h.dir*3.8]});
+    for(const h of Wilds.rooms)rows.push({id:'forest-'+h.id,group:'Лесной стан',name:h.name,
+      x:h.x,z:h.z,w:h.w,d:h.d,a:0,color:'#9d5631',door:[h.x,h.z+h.d/2+.85]});
+    for(const [i,h] of beach.cottages().entries()){
+      const [x,z]=h.point(0,0),[dx,dz]=h.point(0,1);
+      rows.push({id:'beach-'+i,group:'Дикий пляж',name:'Домик '+(i+1),x,z,w:5.4,d:4.7,
+        a:Math.atan2(dx-x,dz-z),color:'#c85a38',door:h.point(0,1.8)});
+    }
+    return rows;
+  }
+  function houseHit(pins,x,y,metresToPixels){
+    // Nearest roof centre wins, including closely clustered port buildings.
+    // Use real rotated footprint, plus a small touch tolerance.
+    let best=null,dist=Infinity;
+    for(const p of pins){
+      const [cx,cy,h]=p,dx=(x-cx)/metresToPixels,dz=(y-cy)/metresToPixels;
+      const c=Math.cos(h.a),s=Math.sin(h.a),u=dx*c-dz*s,v=dx*s+dz*c;
+      const pad=Math.min(2.4,5/metresToPixels);
+      if(Math.abs(u)>h.w/2+pad||Math.abs(v)>h.d/2+pad)continue;
+      const d=dx*dx+dz*dz;
+      if(d<dist){best=h;dist=d}
+    }
+    return best;
+  }
+  function castleHit(x,z,plan){
+    const [cx,cz,w,d]=plan.foundation;
+    if(Math.abs(x-cx)<=w/2&&Math.abs(z-cz)<=d/2)return true;
+    return plan.towers.some(([tx,tz,r])=>Math.hypot(x-tx,z-tz)<=r+1);
   }
   function wreck(g,ship){
     const {x,z,yaw,side=1}=ship;
@@ -119,5 +175,5 @@ globalThis.IslandAtlas=(()=>{
   // Overview mode intentionally fits the whole atlas while the world
   // discovery state is left untouched. Returning restores the earlier view.
   function overview(w,h){return {cx:w/2,cy:h/2,zoom:1}}
-  return {castle,wreck,lighthouse,mill,nest,marker,overview};
+  return {castle,castleHit,houses,houseHit,wreck,lighthouse,mill,nest,marker,overview};
 })();

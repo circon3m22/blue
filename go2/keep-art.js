@@ -1,6 +1,16 @@
 // Shared exterior footprint: local metres relative to the actual keep origin.
 function keepExteriorPlan(){
-  return {roof:[0,-6,56,40],towers:[[-24,-23,4.6,27],[-24,21,4.6,18],[-13,-11,3.48,30],[-6,21,3.08,14],
+  return {
+    foundation:[0,-2,54,48],
+    // x,z,width,depth,eave,rise,ridge runs north-south
+    halls:[[0,-18.1,39,11.9,19,7.4,false],[-17,2,8.5,23,16.3,6.6,true],
+      [17,2,8.5,23,16.3,6.6,true],[0,-3.3,20,17.4,28.5,10.3,false],
+      [0,10.1,12.4,8.6,18.3,5.6,false]],
+    curtains:[[-26.8,-1,-Math.PI/2,44,12.4,false],[26.8,-1,Math.PI/2,44,12.4,false],
+      [-15,23,0,18,10.55,true],[15,23,0,18,10.55,true],[0,-26.85,Math.PI,48,13.63,false],
+      [0,22.69,0,12,12.72,true]],
+    courts:[-1,1].map(k=>[k*14,16.68,14.04,6.08]),
+    towers:[[-24,-23,4.6,27],[-24,21,4.6,18],[-13,-11,3.48,30],[-6,21,3.08,14],
     [24,-23,4.6,27],[24,21,4.6,18],[13,-11,3.48,30],[6,21,3.08,14]],entrance:[0,31]};
 }
 function keepArt(T,art){
@@ -210,7 +220,7 @@ function keepArt(T,art){
       }
       // The galleries frame two sunken courts. Each roof has a usable
       // silhouette from the overhead camera as well as a readable elevation.
-      box(lead,0,.49,-2,54,3,48)
+      const [fx,fz,fw,fd]=plan.foundation;box(lead,fx,.49,fz,fw,3,fd)
       function hall(x,z,w,d,h,rise,alongZ=false){
         ring(x,z,w,d,(f,length,i)=>{
           f.wall(length,1,h,0x848191)
@@ -238,9 +248,9 @@ function keepArt(T,art){
           }
         })
       }
-      hall(0,-18.1,39,11.9,19,7.4)
+      hall(...plan.halls[0])
       for(const k of [-1,1]){
-        hall(k*17,2,8.5,23,16.3,6.6,true)
+        hall(...plan.halls[k<0?1:2])
         for(const z of [-18,1,7]){
           const x=k*(z<0?15.6:18.55),y=z<0?27:23
           box(basalt,x,y-2.1,z,1.42,6.5,1.66)
@@ -248,7 +258,7 @@ function keepArt(T,art){
           box(charcoal,x,y+1.15,z,1.39,.18,1.66)
         }
       }
-      hall(0,-3.3,20,17.4,28.5,10.3)
+      hall(...plan.halls[3])
       // Bell lantern over the great hall.
       pole(basalt,0,40,-3.3,2.14,4.2,2.14)
       for(let j=0;j<8;j++){
@@ -259,8 +269,8 @@ function keepArt(T,art){
       spire(0,-3.3,2.9,42.19,9.3)
       pennant(0,51.57,-3.3,6.1)
       // East and west stair courts connect to the covered wall walks.
-      for(const k of [-1,1]){
-        const x=14*k
+      for(const [x] of plan.courts){
+        const k=Math.sign(x)
         for(let i=0;i<6;i++)for(let j=0;j<4;j++)
           box((i+j)%2?0x545365:0x5e596a,x+k*(i-2.5)*2.34,2,14.4+j*1.52,2.29,.19,1.46)
         for(let j=0;j<15;j++){
@@ -276,7 +286,7 @@ function keepArt(T,art){
         }
       }
       // Southern transept and the rose above the portcullis.
-      hall(0,10.1,12.4,8.6,18.3,5.6)
+      hall(...plan.halls[4])
       const rose=face(0,14.95,0)
       function rosette(z,y,r){
         for(const [col,depth,rad] of [[charcoal,0,1.14],[edge,.14,1.06],[voids,.29,.94]]){
@@ -314,16 +324,16 @@ function keepArt(T,art){
 
       }
       for(const k of [-1,1]){
-        curtain(k*26.8,-1,k*PI/2,44,12.4)
-        curtain(k*15,23,0,18,10.55,true)
+        curtain(...plan.curtains[k<0?0:1])
+        curtain(...plan.curtains[k<0?2:3])
         const f=face(k*15,23,0)
         for(const u of [-5.6,5.6])f.pier(u,8.2)
         for(const u of [-3.1,3.1])f.standard(u,6.69,2.24,4.42)
         f.lancet(0,6.42,.76,2.19,0xffb564)
       }
-      curtain(0,-26.85,PI,48,13.63)
+      curtain(...plan.curtains[4])
       // Two-storey gatehouse with a recessed oak door and raised iron grate.
-      curtain(0,22.69,0,12,12.72,true)
+      curtain(...plan.curtains[5])
       box(voids,0,3.1,22.78,6.19,6.2,.19)
       for(let i=-6;i<=6;i++){
         const x=i*.44,h=4.22+Math.sqrt(8.42-x*x)

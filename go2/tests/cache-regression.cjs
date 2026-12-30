@@ -118,7 +118,7 @@ test('a finished voyage promotes exactly one prepared document even when its fir
 
 // Changed runtime assets in this release must resolve to the exact content.
 test('revised scripts and styles use a consistent content-based URL',()=>{
- const files=["house-loot.js","interface.css","townsfolk.js","eyrie.css","afterglow.js","eyrie.js","jungle.js","bay.js","sahur.js","fauna.js","field-book.js","field-book.css","forage.js","field-ui.css","touch-play.js","meadow.js","arsenal.js", "campaign.js", "eagle.css", "gear.js", "prologue.js", "raids.js", "stalls.js", "stock.js", "boot.js", "crossing.js", "forest.js", "landing.js", "locker.js", "photo-gallery.css", "pro-light.js", "rescue.js", "skebob.js", "surface-cache.js", "terrain-work.js", "title.js", "world-stream.js"];
+ const files=["atlas-landmarks.js","keep-art.js","house-loot.js","interface.css","townsfolk.js","eyrie.css","afterglow.js","eyrie.js","jungle.js","bay.js","sahur.js","fauna.js","field-book.js","field-book.css","forage.js","field-ui.css","touch-play.js","meadow.js","arsenal.js", "campaign.js", "eagle.css", "gear.js", "prologue.js", "raids.js", "stalls.js", "stock.js", "boot.js", "crossing.js", "forest.js", "landing.js", "locker.js", "photo-gallery.css", "pro-light.js", "rescue.js", "skebob.js", "surface-cache.js", "terrain-work.js", "title.js", "world-stream.js"];
  for(const name of files){
   const refs=['index.html','winter.html','landscape.html'].filter(file=>read(file).includes('./'+name));
   assert.ok(refs.length,`missing ${name}`);
