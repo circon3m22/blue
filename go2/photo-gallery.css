@@ -144,6 +144,11 @@ body:is([data-beach-view="photo"],.flying):not(.at-title) > #go2PhotoTools{displ
  font:20px/1 Tiny,monospace;cursor:pointer;pointer-events:auto;touch-action:manipulation
 }
 #go2PhotoTools #go2OpenAlbum{padding-inline:15px}
+#go2OpenAlbum kbd{display:none}
+@media (hover:hover) and (pointer:fine){
+ #go2OpenAlbum kbd{display:inline-block;padding:1px 5px;border:1px solid currentColor;font:14px/1.1 Tiny,monospace}
+}
+.go2-album-open #go2PhotoGallery,.go2-album-open #go2PhotoGallery::backdrop{cursor:default}
 #go2OpenAlbum svg{color:#c7aff3}
 #go2PhotoHint{margin:auto;padding:7px 12px;color:#fff1cf;background:#191431cf;font:17px/1.1 Tiny,monospace;text-align:center}
 #go2PhotoHint .photo-hint-touch{display:none}

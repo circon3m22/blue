@@ -292,8 +292,8 @@ const KordaPhotoGallery=(()=>{
 ;(()=>{
   let panel,link,label,close,timer=null,url=null;
   document.body.insertAdjacentHTML('beforeend',`<nav id="go2PhotoTools" aria-label="Фоторежим">
-    <button id="go2OpenAlbum" type="button" aria-haspopup="dialog">
-      <svg aria-hidden="true" viewBox="0 0 16 16" width="23" height="23" fill="currentColor"><path fill-rule="evenodd" d="M2 1h14v12H2ZM4 3v8h10V3ZM5 10V9h1V7h2V6h1v2h2V7h1v2h1v1ZM11 4h2v2h-2ZM0 4h1v10h12v1H0Z"/></svg>ГАЛЕРЕЯ
+    <button id="go2OpenAlbum" type="button" aria-haspopup="dialog" aria-keyshortcuts="G" title="Открыть галерею (G)">
+      <svg aria-hidden="true" viewBox="0 0 16 16" width="23" height="23" fill="currentColor"><path fill-rule="evenodd" d="M2 1h14v12H2ZM4 3v8h10V3ZM5 10V9h1V7h2V6h1v2h2V7h1v2h1v1ZM11 4h2v2h-2ZM0 4h1v10h12v1H0Z"/></svg>ГАЛЕРЕЯ<kbd aria-hidden="true">G</kbd>
     </button>
     <div id="go2PhotoHint">
       <span class="photo-hint-desktop">Мышь · ракурс　 Колесо · зум　 Shift / Пробел · высота</span>
