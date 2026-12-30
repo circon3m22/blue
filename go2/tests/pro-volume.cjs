@@ -90,3 +90,39 @@ test('emissive objects use camera coordinates and clear when changing scenes or 
   draw()
   assert(air.uniforms.airEnabled.value)
 })
+test('PRO diffuses HDR highlights at two scales and releases both on switching back',()=>{
+  const {draw,air,renderer,original,light}=rig()
+  const color=new T.Texture(),u=air.uniforms
+  draw({color})
+  assert.equal(renderer.calls,3)
+  assert.equal(renderer.target,original)
+  assert.equal(u.proSun.value,light.shadow.map.texture)
+  assert.deepEqual(u.sunFromView.value,renderer.pass.shadowFromView.value)
+  assert(u.bloomEnabled.value)
+  const near=u.proBloom.value,wide=u.proHalo.value
+  assert.deepEqual([near.image.width,near.image.height,wide.image.width,wide.image.height],[203,102,68,34])
+  const strength=u.sunStrength.value
+  draw({color,clouds:.9},840,420)
+  assert(u.sunStrength.value<strength)
+  assert.equal(u.proBloom.value,near)
+  assert.equal(u.proHalo.value,wide)
+  assert.deepEqual([near.image.width,wide.image.height],[210,35])
+  renderer.shadowMap.enabled=false
+  draw({color,indoor:true})
+  assert(u.bloomEnabled.value&&u.proIndoor.value)
+  assert.equal(u.sunStrength.value,0)
+  assert.equal(u.proSun.value,null)
+  air.disable()
+  assert(!u.bloomEnabled.value)
+  assert.equal(u.proBloom.value,null)
+  assert.equal(u.proHalo.value,null)
+})
+test('failed diffusion restores the target and leaves no previous-frame glow',()=>{
+  const {draw,renderer,air,original}=rig()
+  const color=new T.Texture()
+  draw({color})
+  renderer.render=()=>{throw new Error('device lost')}
+  assert.throws(()=>draw({color}),/device lost/)
+  assert.equal(renderer.target,original)
+  assert(!air.uniforms.bloomEnabled.value)
+})

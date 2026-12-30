@@ -528,7 +528,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=trail11"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=trail11"></script><script src="./pro-light.js?v=trail11"></script><script src="./pro-volume.js?v=1"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=prism1"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=helm1"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=fieldRow2"><link rel="stylesheet" href="./field-ui.css?v=trail11"><script src="./meadow.js?v=1"></script><script src="./canopy.js?v=2"></script><script src="./tree-surface.js?v=trail11"></script><script src="./pro-light.js?v=light3"></script><script src="./pro-volume.js?v=light3"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=prism1"></script><link rel="stylesheet" href="./touch-play.css?v=tuning8"><script src="./touch-play.js?v=helm1"></script>
 <script src="./timber.js"></script>
 <script src="./world-stream.js?v=1"></script>
 <script src="./cheremsha.js"></script>
@@ -18899,9 +18899,9 @@ landPos=position;coastNormal=normal;`,
  vec2 dx=vec2(3.*px.x,0.),dy=vec2(0.,3.*px.y);
  vec3 halo=.25*(texture2D(img,v+dx).rgb+texture2D(img,v-dx).rgb+
                texture2D(img,v+dy).rgb+texture2D(img,v-dy).rgb);
- if(!character)col+=(alpine?vec3(.058,.024,.016):mix(vec3(.041,.045,.039),vec3(.052,.031,.023),dusk))*smoothstep(.48,.91,dot(halo,vec3(.3,.6,.1)));
+ if(!character&&!proMode)col+=(alpine?vec3(.058,.024,.016):mix(vec3(.041,.045,.039),vec3(.052,.031,.023),dusk))*smoothstep(.48,.91,dot(halo,vec3(.3,.6,.1)));
  // Warm light scattering across a few neighbouring pixels. Keep the hero crisp.
- if(!character){
+ if(!character&&!proMode){
    vec2 reach=px*clamp(.016/px.y,4.,9.);
    vec3 field=.25*(texture2D(img,v+reach).rgb+texture2D(img,v-reach).rgb+
        texture2D(img,v+reach*vec2(-1.,1.)).rgb+texture2D(img,v+reach*vec2(1.,-1.)).rgb);
@@ -18929,8 +18929,8 @@ landPos=position;coastNormal=normal;`,
    line*=1.-.96*lagoon;crease*=1.-.82*lagoon;sun*=1.-.78*lagoon;
  }
  line*=1.-defocus;sun*=1.-defocus;crease*=1.-defocus;
- col*=1.-(cinematic?.036:.13)*crease;
- if(cinematic)line*=.32;
+ col*=1.-(proMode?.065:cinematic?.036:.13)*crease;
+ if(proMode)line*=.64;else if(cinematic)line*=.32;
  col=mix(col,vec3(.113,.087,.19),line*(character?.62:.39));
  if(character){
    // Warm copper key against the cold shadows. No bloom in the silhouette.
@@ -18960,7 +18960,7 @@ landPos=position;coastNormal=normal;`,
  vec3 graded=texture(inks,(key+.5)/32.).rgb;
  vec3 printColor=mix(graded,block,character?.24:inkStrength);
 
- vec3 paper=mix(printColor,col,cinematic?.91:character?.72:mix(.63,.34,inkStrength));
+ vec3 paper=mix(printColor,col,proMode?(character?.86:.82):cinematic?.91:character?.72:mix(.63,.34,inkStrength));
  // Atmospheric perspective in metres. Leave flight, the sky and the overhead map clear.
  if(!character && !ortho && z0<clipFar*.998){
    float nearAir=1.-exp(-max(0.,z0-7.)*.022);
@@ -19059,7 +19059,7 @@ landPos=position;coastNormal=normal;`,
       else l.uniforms.shopFocus.value.set(0,0);
       l.uniforms.cinematic.value=filmMode;
       l.uniforms.eagle.value=EagleSight.value;
-      l.uniforms.inkStrength.value=filmMode?.15:T===2?.94:.61;
+      l.uniforms.inkStrength.value=pro?.22:filmMode?.15:T===2?.94:.61;
       const hdr=pro&&i.extensions.has("EXT_color_buffer_float")&&!i.economy;
       const fmt=hdr?be.HalfFloatType:be.UnsignedByteType;
       if(s.texture.type!==fmt){s.dispose();s.texture.type=fmt}
@@ -19121,7 +19121,7 @@ landPos=position;coastNormal=normal;`,
         h="air";
         try{
           air.draw(i,w,C,s.depthTexture,Math.round(e.x*quality),Math.round(e.y*quality),{
-            indoor:keep?.inside,clouds:skyCycle.rain.w,forest:skyCycle.region.x,
+            color:s.texture,indoor:keep?.inside,clouds:skyCycle.rain.w,forest:skyCycle.region.x,
             sources:keep?.inside?keep.stage.userData.hazeSources:undefined,
             pulses:daylight.uniforms.lamps.value
           });

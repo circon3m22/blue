@@ -100,7 +100,36 @@ const KordaPro=(()=>{
     uniform mat4 proProjection,proClip;
     uniform vec3 proKey,proTint;
     uniform highp sampler2D proAir;
-    uniform bool airEnabled;
+    uniform bool airEnabled,bloomEnabled,proIndoor;
+    uniform highp sampler2D proSun,proBloom,proHalo;
+    uniform mat4 sunFromView;
+    uniform vec3 proUp;
+    uniform float sunStrength;
+    #include <packing>
+    // The same shadow projection as the fog. Fade to neutral lighting where
+    // the moving shadow atlas ends, including in wide travelling shots.
+    float sunTap(vec3 q,vec2 offset){
+      float depthAt=unpackRGBAToDepth(texture2D(proSun,q.xy+offset));
+      return smoothstep(-.00042,.00012,depthAt-q.z);
+    }
+    float visibilityAt(vec3 p,vec3 n){
+      if(sunStrength<=0.)return .5;
+      vec3 q=(sunFromView*vec4(p+n*.034,1.)).xyz;
+      vec3 edge=abs(q-.5);
+      float border=max(edge.z,max(edge.x,edge.y));
+      if(border>=.5)return .5;
+      vec2 d=vec2(1.38,.67)/vec2(textureSize(proSun,0));
+      vec2 e=vec2(-d.y,d.x);
+      float lit=.25*(sunTap(q,d)+sunTap(q,-d)+sunTap(q,e)+sunTap(q,-e));
+      return mix(lit,.5,smoothstep(.415,.5,border));
+    }
+    vec3 diffusion(highp sampler2D layer){
+      vec2 d=vec2(.82)/vec2(textureSize(layer,0));
+      vec2 e=vec2(d.x,-d.y);
+      vec3 c=.36*texture2D(layer,v).rgb+.16*(texture2D(layer,v+d).rgb+
+        texture2D(layer,v-d).rgb+texture2D(layer,v+e).rgb+texture2D(layer,v-e).rgb);
+      return 4.*c*c;
+    }
     // Bilateral reconstruction. A nearby shoulder must not inherit haze
     // from a bright clearing behind it, even at a one-pixel silhouette.
     vec3 inScattering(float eye){
@@ -229,30 +258,35 @@ const KordaPro=(()=>{
         float fade=1.-smoothstep(68.,125.,eye);
         // Keep transparent water above the depth of the seabed luminous.
         fade*=1.-.72*smoothstep(.04,.34,min(col.g,col.b)-col.r);
-        col*=exp(-vec3(.082,.076,.065)*${desktop?1:2}.*ao*fade);
-        col+=sqrt(col)*bounceLight*${desktop?".043":".086"}*fade;
+        col*=exp(-vec3(.129,.116,.099)*${desktop?1:2}.*ao*fade);
+        col+=sqrt(col)*bounceLight*${desktop?".061":".122"}*fade;
         // Fresnel catches on grazing facets. Link the rim to the actual
         // sun direction and the local occlusion, including in top view.
         vec3 viewDir=ortho?vec3(0.,0.,1.):normalize(-p);
         float grazing=1.-clamp(dot(n,viewDir),0.,1.);
         float key=max(0.,dot(proKey,n));
-        float exposure=fade/(1.+.42*ao);
+        float lit=visibilityAt(p,n);
+        float exposure=fade/(1.+${desktop?".42":".84"}*ao);
         vec3 reflected=reflect(-viewDir,n);
-        float flash=pow(max(0.,dot(reflected,proKey)),48.);
-        col+=proTint*exposure*key*(.26*grazing*grazing*sqrt(col)+flash*(.021+.58*gloss));
+        float sky=smoothstep(-.12,.8,dot(proUp,reflected));
+        float fresnel=grazing*grazing;
+        // Skylight in the shade, direct light on the exposed side only.
+        vec3 shadow=vec3(.65,.78,.96);
+        vec3 direct=vec3(1.)+vec3(.52,.36,.15)*(.32+.68*key);
+        col*=mix(vec3(1.),mix(shadow,direct,lit),sunStrength*fade);
+        float flash=pow(clamp(dot(reflected,proKey),0.,1.),mix(24.,86.,gloss));
+        col+=proTint*lit*exposure*key*(.56*fresnel*sqrt(col)+flash*(.032+1.24*gloss));
+        if(!proIndoor)col+=vec3(.14,.26,.42)*sky*gloss*exposure*sunStrength*(.13+.87*fresnel);
       }
-      // Scatter only highlights, before tone mapping the linear HDR buffer.
-      vec3 glow=vec3(0.);
-      for(int k=0;k<16;k++){
-        float f=(float(k)+.5)/16.;
-        vec3 sampleLight=texture2D(img,v+dir*texel*(2.+f*f*.027/texel.y)).rgb;
-        glow+=min(max(sampleLight-.78,vec3(0.)),vec3(3.))*(1.-.63*f);
-        dir=spin*dir;
+      col+=inScattering(eye);
+      if(bloomEnabled){
+        vec3 nearGlow=diffusion(proBloom),farGlow=diffusion(proHalo);
+        vec3 glow=nearGlow*.15+farGlow*vec3(.24,.205,.18);
+        col+=glow*(proIndoor?1.32:1.)/(1.+col);
       }
-      col+=glow*.009+inScattering(eye);
       float y=dot(col,vec3(.2126,.7152,.0722));
       float toe=1.-smoothstep(.055,.34,y);
-      col*=1.082-vec3(.247,.208,.161)*toe;
+      col*=1.135-vec3(.375,.304,.227)*toe;
       col+=sqrt(col)*vec3(.009,.013,.021)*toe;
       float peak=max(col.r,max(col.g,col.b));
       float shoulder=max(0.,peak-.58);
