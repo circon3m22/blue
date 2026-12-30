@@ -42,7 +42,7 @@ const FieldBook=(()=>{
   function actor(g,p){
     if(!g.hp||g.root?.visible===false||!g.p||Math.hypot(g.p.x-p.x,g.p.z-p.z)>19)return
     if(g.crab)return mark(g.purple?'purple':'crab')
-    if(g.rabbit)return mark('rabbit')
+    if(g.rabbit)return mark(g.species||'rabbit')
     if(g.air||g.flight||g.role==='wing')return mark(g.flight?.move?.name==='bomber'?'bomber':'wing')
     const role=g.keep?({s:'spear',h:'hammer'}[g.role]||g.role):g.role||g.type
     mark(g.worm?'worm':Object.hasOwn(enemies,role)?role:'sahur')
@@ -53,23 +53,31 @@ const FieldBook=(()=>{
     for(const id of claims)mark('cape'+id)
     dirty=true;flush()
   }
-  // Pixel silhouettes, shaded with the same three inks as the inventory.
-  const shapes=[
-    'M7 6h2v4h2V8h4v3h-2v2H9v2H7v-3H4v-2H2V7h3v2h2Z M6 1h4v1h2v3h-2v2H6V5H4V2h2Z',
-    'M7 1h2v2h2v2h2v2h-2v1h2v2h2v2H9v3H7v-3H1v-2h2V8h2V7H3V5h2V3h2Z',
-    'M5 1h2v5h2V1h2v2h1v4h2v5h-2v2H4v-2H2V7h2V3h1ZM4 8v2h2V8Zm6 0v2h2V8Z',
+  // Row-major 96px portraits baked from the island and winter models.
+  // Stable IDs keep a sorted or partially discovered book on the right tile.
+  const specimens=[
+    'rose','fern','flower','coastGrass','hemp','fan','bells','yarrow','panicle','berry',
+    'sage','azalea','rosemary','vine','grass','shrub','gentian','edelweiss','heather','water-spangles',
+    'saltwort','peat-tussock','bogbean','ghost-caps','fen-iris','cotton-grass','water-lily','sun-cup','brackish-sedge','sphagnum',
+    'mire-grass','cattail','marsh-fern','spruce','silverFir','birch','rowan','beachPine','maple','dwarf',
+    'frost','almond','hibiscus','coconut','kapok','banana','banyan','pandan','ironwood','treeFern',
+    'apple','pine','fir','tree','palm','oak','orange','cypress','larch','red-mangrove',
+    'saltwind-shelf-mangrove','black-mangrove','bruguiera','ember-cypress','tidal-arch','veil-willow','lightning-snag','stilt-pandan','silver-buttonwood','bog-paperbark',
+    'bog-larch','iguana','squirrel','hedgehog','swallow','sparrow','rabbit','hare','owl','ptarmigan',
+    'raven','toad','lizard','crab','purple','butterfly','firefly'
+  ]
+  const shapes=[null,null,null,
     'M2 2h3v2h6V2h3v10h-2v2H4v-2H2ZM4 7v2h3V7Zm5 0v2h3V7ZM6 11v1h4v-1Z',
     '', 'M7 1h2v2h2v2h2v2h2v2h-2v6H9v-5H7v5H3V9H1V7h2V5h2V3h2Z']
   function art(id,group,i){
+    if(group<3){
+      const tile=specimens.indexOf(id)
+      return '<i class="specimen" aria-hidden="true" style="background-position:'+((tile%10)*100/9)+'% '+(Math.floor(tile/10)*100/8)+'%"></i>'
+    }
     if(group===4)return GearKit.icon(Arsenal.guns.includes(id)?Arsenal.gunIcon(Arsenal.guns.indexOf(id)):4+Arsenal.throws.indexOf(id))
-    if(id==='berry'||id==='apple'||id==='hemp')return GearKit.icon(id)
-    const colors=[['#ed7eae','#9ca2ff','#ffbf53','#6eeac5'],['#7cd480','#54c9a7','#bac75f'],['#ffc985','#ef9167','#95ccff'],['#fe696f','#ed9777','#c290ff'],[],['#ffce60']]
-    const color=colors[group][i%colors[group].length]
+    const color=group===5?'#ffce60':['#fe696f','#ed9777','#c290ff'][i%3]
     let path=shapes[group]
-    if(['palm','coconut','pandan','banana','treeFern'].includes(id))path='M7 15V7H5v2H3v2H1V7h2V5h3V4H2V2h5v1h2V2h5v2h-4v1h3v2h2v4h-2V9h-2V7H9v8Z'
-    else if(group===1&&!['fir','pine','spruce','silverFir','beachPine','larch','dwarf','frost','cypress'].includes(id))path='M7 15v-4H3V9H1V5h2V3h2V1h6v2h2v2h2v4h-2v2H9v4Z'
-    if(['crab','purple'].includes(id))path='M1 3h2v2h2V3h1v4H4v1h8V7h-2V3h1v2h2V3h2v4h-1v5h1v2h-2v-2H3v2H1v-2h1V7H1ZM5 9v1h1V9Zm5 0v1h1V9Z'
-    if(['wing','bomber','blue','king','sparrow','ptarmigan','raven','swallow','owl'].includes(id))path='M1 4h3v2h2V3h4v3h2V4h3v5h-3v2h-2v2H6v-2H4V9H1ZM7 5v2h2V5Z'
+    if(['wing','bomber','blue','king'].includes(id))path='M1 4h3v2h2V3h4v3h2V4h3v5h-3v2h-2v2H6v-2H4V9H1ZM7 5v2h2V5Z'
     if(group===5&&id.startsWith('cape'))path='M1 6h2V4h3V2h4v2h3v2h2v8H1ZM3 8v1h4v2h2V9h4V8Z'
     return '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" fill="'+color+'" d="'+path+'"/><path fill="#fff6c7" opacity=".8" d="M6 3h3v1H6Z"/><path fill="#261941" opacity=".3" d="M4 12h8v1H4Z"/></svg>'
   }

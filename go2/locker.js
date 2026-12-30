@@ -147,8 +147,8 @@ const Locker=(()=>{
   function render(host,loot,choose,medKit){
     if(typeof blueReel==='function'){
       chart??=blueReel(document.createElement('canvas'),true).contours()
-      chart.className='packChart'
-      host.prepend(chart)
+      chart.className='packChart';
+      (host.closest('dialog')||host).prepend(chart)
     }
     const el=document.createElement('div')
     el.className='locker';host.append(el)
@@ -181,18 +181,18 @@ const Locker=(()=>{
       }
       const doses=Number(document.querySelector('#useMed b')?.textContent||0)
       const wallet=Number(loot['Дублон']||0)
-      const metric=(label,icon,count)=>'<span title="'+label+'" aria-label="'+label+' · '+count+'">'+icon+count+'</span>'
+      const metric=(label,icon,count)=>'<span title="'+label+'" aria-label="'+label+' · '+count+'">'+icon+'<small>'+label+'</small><b>'+count+'</b></span>'
       const glyph=(color,d)=>'<svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path fill="'+color+'" d="'+d+'"/></svg>'
       const med=glyph('#ff5464','M0 13h3v-3h2V8h2V6h2V4h2V2h2V0h2v3h-1v2h2v2h-3V6l-7 7H3v2H0z')
       const shield=glyph('#d0b9ff','M2 2h4V1h4v1h4v8h-2v2h-2v2H6v-2H4v-2H2zM5 5v4h2v2h2V9h2V5z')
       const empty={head:'cap',body:'coat',feet:'boots'}
       el.innerHTML=`<div class="doll"><div class="turntable"></div>
-        <div class="reserves">${metric('Дублоны','◈',wallet)}${metric('Защита',shield,A.protection)}${metric('Патроны',art('ammo'),A.qty('ammo'))}${metric('Шприцы',med,doses)}${metric('Живчик',art('tea'),A.qty('tea'))}</div>
         <div class="loadout">${Object.entries(A.slots).map(([k,label])=>{
           const id=A.outfit[k],title=id?items[id][0]:label
           return '<button data-wear="'+k+'" title="'+title+'" aria-label="'+title+'" data-id="'+(id||'')+'" '+(!id?'disabled':'')+'>'+art(id||empty[k])+'</button>'
         }).join('')}</div></div>
         <div class="stock">
+        <div class="reserves">${metric('Дублоны','<i>◈</i>',wallet)}${metric('Защита',shield,A.protection)}${metric('Патроны',art('ammo'),A.qty('ammo'))}${metric('Шприцы',med,doses)}${metric('Живчик',art('tea'),A.qty('tea'))}</div>
         <div class="tiles">
         ${owned.map(id=>'<button data-id="'+id+'" aria-label="'+items[id][0]+'" aria-pressed="'+(selected===id)+'">'+art(id)+'<small>'+(Object.values(A.outfit).includes(id)||A.guns[A.weapon]===id?'✓':A.qty(id)>1?A.qty(id):'')+'</small></button>').join('')}
         ${'<i aria-hidden="true"></i>'.repeat(Math.max(0,36-owned.length))}
