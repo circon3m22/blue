@@ -92,6 +92,26 @@ body:not([data-beach-graphics="3"]) #filmHelp{display:none}
 #unlockReel::before{content:"";width:.55em;height:.75em;background:currentColor;
  clip-path:polygon(0 0,33% 0,33% 14%,66% 14%,66% 29%,100% 29%,100% 71%,66% 71%,66% 86%,33% 86%,33% 100%,0 100%)}
 #titleScene #unlockReel:active{transform:translate(-50%,3px)}
+/* Only the real intro fault exposes retry/menu; buffering keeps the reel
+   active and cannot advance the mandatory film. */
+#introStatus{
+ position:absolute;bottom:max(4dvh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ width:max-content;max-width:min(86vw,560px);box-sizing:border-box;padding:.65em .9em;
+ background:#100e26d9;color:#fff0d2;text-align:center;text-wrap:balance;
+ font:clamp(14px,2.4dvh,21px)/1.3 Tiny,monospace;pointer-events:none
+}
+#opening:has(#introFailure:not([hidden])) #introStatus{bottom:calc(max(4dvh,env(safe-area-inset-bottom)) + 58px)}
+#titleScene #introFailure{
+ position:absolute;bottom:max(4dvh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ display:flex;gap:.45em;justify-content:center;max-width:90vw
+}
+#titleScene #introFailure button{
+ min-height:44px;background:#ffcf38;color:#251834;padding:.5em .8em;white-space:nowrap;
+ font:clamp(15px,2.9dvh,22px)/1 Tiny,monospace;clip-path:var(--cutout)
+}
+#titleScene #introFailure button+button{background:#352a56;color:#fff0d2}
+#titleScene #introFailure button:focus-visible{outline:2px solid #fff3a7;outline-offset:-4px}
+
 #titleScene :is(#replay,#menuSound){
  position:absolute;top:max(5.5dvh,env(safe-area-inset-top));right:max(4.7vw,env(safe-area-inset-right));
  justify-content:center;width:clamp(38px,6dvh,58px);aspect-ratio:1

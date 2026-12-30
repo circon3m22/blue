@@ -16,6 +16,11 @@ const KordaTitle=(()=>{
  <canvas id="reel" aria-hidden="true"></canvas>
  <div id="opening" hidden aria-label="BLUE GAMES PRESENTS · вступительный ролик">
   <button id="unlockReel" hidden>Нажмите, чтобы продолжить</button>
+  <div id="introStatus" role="status" hidden></div>
+  <div id="introFailure" hidden>
+   <button id="introRetry">Повторить заставку</button>
+   <button id="introExit">В меню</button>
+  </div>
  </div>
  <button id="replay" aria-label="Повторить заставку" title="Повторить заставку"><svg viewBox="0 0 16 16"><path d="M5 1h7v1h2v2h1v2h1v5h-1v2h-2v1h-2v1H6v-1H4v-2H3v-2h2v1h1v1h2v1h3v-1h1v-1h1V9h1V6h-1V5h-1V4h-1V3H6v1H5v1h3v2H1V1h2v2h1V2h1Z"/></svg></button>
  <button id="menuSound" aria-label="Музыка"><svg viewBox="0 0 16 16"><path d="M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1Z"/><path class="loud" d="M10 5h1v1h1v4h-1v1h-1V9h1V7h-1zM12 3h1v1h1v2h1v4h-1v2h-1v1h-1v-2h1V5h-1z"/><path class="quiet" d="M10 6h1v1h2V6h1v2h-1v1h1v2h-1v-1h-2v1h-1V9h1V8h-1z"/></svg></button>
@@ -46,9 +51,12 @@ const KordaTitle=(()=>{
   const introTrack='./audio/blue-intro.mp3?v=classic-f6f7714'
   const menuTrack='./audio/title.mp3?v=afterdark1'
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
-  let film=false,view,frame=0,last=0,clock=0,silent=false,revision=0
+  let film=false,view,frame=0,last=0,clock=0,revision=0
   const identTime=3,filmTime=identTime+12
-  let scene,drawScene,hold=false,failed=false,audioFailed=false,timeout
+  let scene,drawScene,hold=false,faulted=false,recovering=false,cutSeeked=false
+  let sceneWait=0,stallAge=0,lastMedia=0,audioAttempts=0,audioAbort,audioUrl
+  const status=by('introStatus'),failure=by('introFailure')
+  const message=text=>{if(status.textContent!==text)status.textContent=text;if(status.hidden!==!text)status.hidden=!text}
   let page='titleActions',selected=game,bookOpen=false
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
@@ -76,7 +84,7 @@ const KordaTitle=(()=>{
     if(!active)return
     if(hidden()){revision++;theme.pause();cancelAnimationFrame(frame)}
     else{
-      if(film){if(unlock.hidden&&!silent&&!hold)playFilm()}
+      if(film){if(unlock.hidden&&!faulted&&!recovering&&!hold)playFilm()}
       else play()
       animate()
     }
@@ -94,24 +102,83 @@ const KordaTitle=(()=>{
     if(returnToGame)by('southGraphics').setProfile(mode)
     write('go2-south-graphics',mode);sync()
   }
-  // Play synchronously inside the first gesture. Waiting for the first
-  // packet can take seconds on a cold mobile connection. A buffering
-  // delay must never switch the film to a silent wall clock.
+  // A media element may stay in HAVE_CURRENT_DATA forever without raising
+  // an error (the HTTP stream or decoder stopped after the opening frames).
+  // Do not advance the mandatory visual reel from wall time in this state.
+  function releaseScene(){
+    const oldScene=scene
+    scene=drawScene=null
+    if(!oldScene)return
+    oldScene.onload=oldScene.onerror=null
+    try{oldScene.contentWindow?.release?.()}catch(error){console.warn('GO 2 intro cleanup',error)}
+    oldScene.remove()
+  }
+  function releaseAudio(){
+    audioAbort?.abort();audioAbort=null
+    if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=null}
+  }
+  function failIntro(text){
+    if(!film||faulted)return
+    revision++;faulted=true;recovering=hold=false
+    theme.onended=theme.onerror=null;theme.pause();theme.removeAttribute('src');theme.load()
+    cancelAnimationFrame(frame);releaseAudio();releaseScene()
+    unlock.hidden=true;failure.hidden=false
+    message(text)
+    view?.opening(2.45)
+    by('introRetry').focus({preventScroll:true})
+  }
+  async function recoverAudio(reason){
+    if(!film||faulted||recovering)return
+    if(audioAttempts++){
+      failIntro('Звук заставки недоступен. Повторите загрузку или вернитесь в меню.')
+      return
+    }
+    console.warn('GO 2 intro audio stalled:',reason)
+    revision++;recovering=true;hold=false;unlock.hidden=true;theme.pause()
+    message('Восстанавливаем звук заставки…')
+    const controller=new AbortController()
+    audioAbort=controller
+    const timeout=setTimeout(()=>controller.abort(),12000)
+    try{
+      // The sound is only 348 KB. Download a complete copy instead of
+      // trusting the stalled media/range stream or moving the timeline.
+      const res=await fetch(introTrack,{signal:controller.signal,cache:'reload'})
+      if(!res.ok)throw Error('audio HTTP '+res.status)
+      const blob=await res.blob()
+      if(!blob.size)throw Error('empty audio')
+      if(audioAbort!==controller||!film||faulted)return
+      audioUrl=URL.createObjectURL(blob)
+      theme.src=audioUrl
+      audioAbort=null
+      clock=lastMedia=stallAge=0;cutSeeked=false
+      if(scene)scene.hidden=true
+      recovering=false;message('')
+      if(!hidden())playFilm()
+      animate()
+    }catch(error){
+      if(audioAbort===controller&&film&&!faulted){
+        console.warn('GO 2 intro audio recovery',error)
+        failIntro('Не удалось восстановить звук заставки. Повторите загрузку или вернитесь в меню.')
+      }
+    }finally{clearTimeout(timeout)}
+  }
+  // Start synchronously inside the gesture, also on iOS. A slow cold
+  // response is not a failure until the bounded stall watchdog expires.
   function playFilm(){
-    if(!film)return
+    if(!film||faulted||recovering)return
     const id=++revision
+    lastMedia=theme.currentTime;stallAge=0
     if(theme.error)theme.load()
     const playback=theme.play()
     unlock.hidden=true
+    message('')
     playback.catch(error=>{
-      if(id!==revision||!film||hidden()||hold)return
-      if(error.name==='NotAllowedError'||error.name==='AbortError'){
+      if(id!==revision||!film||hidden()||hold||recovering||faulted)return
+      if(error.name==='NotAllowedError'||error.name==='AbortError'&&!theme.error){
         unlock.hidden=false
         return
       }
-      // A genuinely undecodable file must not block the rest of the game.
-      if(theme.error){silent=true;audioFailed=true}
-      else unlock.hidden=false
+      recoverAudio(error.name||'play failed')
     })
   }
   function prepareScene(){
@@ -125,23 +192,25 @@ const KordaTitle=(()=>{
       try{
         const canvas=element.contentDocument?.querySelector('canvas')
         canvas?.addEventListener('webglcontextlost',()=>{
-          if(scene===element&&film){failed=true;finish(false)}
+          if(scene===element&&film)failIntro('Графический контекст заставки потерян. Повторите загрузку.')
         },{once:true})
         const draw=await element.contentWindow.prepare()
-        if(scene!==element)return
-        clearTimeout(timeout)
+        if(scene!==element||faulted)return
         drawScene=draw
         if(hold){
-          hold=false
-          if(!silent&&!hidden())playFilm()
+          hold=false;clock=identTime
+          if(!recovering){
+            try{cutSeeked=true;theme.currentTime=identTime}catch(error){recoverAudio('seek after loading');return}
+            if(!hidden())playFilm()
+          }
         }
       }catch(error){
-        if(scene!==element)return
+        if(scene!==element||faulted)return
         console.warn('GO 2 intro',error)
-        failed=true
-        if(hold)finish(false)
+        failIntro('Не удалось загрузить графику заставки. Повторите загрузку или вернитесь в меню.')
       }
     }
+    element.onerror=()=>{if(scene===element)failIntro('Не удалось загрузить заставку. Повторите загрузку.')}
     element.src='./intro/index.html?v=classic-f6f7714'
     opening.before(element)
   }
@@ -151,42 +220,58 @@ const KordaTitle=(()=>{
     if(dt>=(film&&unlock.hidden?15:32)||!last){
       last=now
       if(film){
-        if(!unlock.hidden)view.horizon(now/1000)
+        if(faulted){view.opening(2.45);return}
+        if(!drawScene){
+          sceneWait+=dt
+          if(sceneWait>45000){failIntro('Графика заставки не загрузилась. Повторите загрузку или вернитесь в меню.');return}
+        }
+        if(recovering){if(clock<identTime)view.opening(clock)}
+        else if(!unlock.hidden)view.horizon(now/1000)
         else if(hold)view.opening(2.45)
         else{
-          if(silent)clock+=dt/1000
-          else clock=theme.currentTime
-          // A first shader compilation can stall the entire frame across
-          // the cut. Start from the prepared collage frame, even in this case.
-          if(scene?.hidden && drawScene && clock>identTime+.08 && !failed){
-            if(!silent && theme.seekable.length && theme.seekable.end(0)>=identTime){
-              theme.currentTime=identTime
-              clock=identTime
-            }else if(silent)clock=identTime
+          const media=theme.currentTime
+          if(Math.abs(media-lastMedia)>.014){lastMedia=media;stallAge=0;message('')}
+          else stallAge+=dt
+          if(stallAge>10000){
+            recoverAudio('playback clock stopped');return requestNext()
           }
-          if(clock>=filmTime){finish(!failed&&!audioFailed&&!!drawScene&&!scene.hidden);return}
+          if(stallAge>1500)message('Буферизация заставки…')
+          clock=media
           if(clock===0)view.horizon(now/1000)
           else if(clock<identTime)view.opening(clock)
-          else if(failed){finish(false);return}
-          else if(drawScene){
-            if(scene.hidden)scene.hidden=false // prepare() already painted frame zero
-            else try{drawScene(clock-identTime)}catch(error){console.warn('GO 2 intro frame',error);finish(false);return}
-          }else{
-            // On slow connections keep the last BLUE frame and the audio
-            // cut together until the first frame has actually been rendered.
+          else if(!drawScene){
+            // Preserve the cut: pause at BLUE and wait for actual textures.
             hold=true;clock=identTime
-            timeout=setTimeout(()=>finish(false),30000)
-            if(!silent){
-              theme.pause()
-              if(theme.seekable.length&&theme.seekable.end(0)>=identTime)theme.currentTime=identTime
-            }
+            theme.pause()
+            message('Загружаем графику заставки…')
             view.opening(2.45)
+          }else if(scene.hidden){
+            // Even if shader compilation consumed wall time, the collage
+            // must begin with its original first frame, not jump ahead.
+            if(!cutSeeked&&clock>identTime+.08){
+              cutSeeked=true
+              try{theme.currentTime=identTime;clock=identTime;lastMedia=identTime;stallAge=0;if(theme.paused)playFilm()}
+              catch(error){recoverAudio('seek at collage')}
+              return requestNext()
+            }
+            // Some Chromium media engines report zero or remain seeking
+            // while resetting the clock. Keep BLUE visible until the seek
+            // really settles, never expose a static collage during it.
+            if(theme.seeking){view.opening(2.45);return requestNext()}
+            if(clock>identTime+.65){recoverAudio('collage seek did not settle');return requestNext()}
+            scene.hidden=false
+          }else if(clock>=filmTime){finish(true);return}
+          else try{drawScene(clock-identTime)}catch(error){
+            console.warn('GO 2 intro frame',error)
+            failIntro('Не удалось отрисовать заставку. Повторите загрузку или вернитесь в меню.')
+            return
           }
         }
       }else view.menu(reduce.matches||!Campaign.motion?0:now/1000,now)
     }
-    frame=requestAnimationFrame(tick)
+    requestNext()
   }
+  function requestNext(){frame=requestAnimationFrame(tick)}
   function animate(){
     cancelAnimationFrame(frame)
     if(bookOpen)return
@@ -196,44 +281,42 @@ const KordaTitle=(()=>{
     tick(performance.now())
   }
   function intro(replay=false){
-    if(film)return
-    film=true;silent=failed=audioFailed=hold=false;clock=0
+    if(film&&!faulted)return
+    film=true;faulted=recovering=hold=cutSeeked=false
+    clock=sceneWait=stallAge=lastMedia=audioAttempts=0
+    failure.hidden=true;message('')
     title.classList.add('showReel')
     unlock.hidden=replay;opening.hidden=false
     theme.pause();theme.loop=false;setVolume()
     theme.src=introTrack
     prepareScene()
-    theme.onerror=()=>{if(film&&theme.error&&unlock.hidden&&!hidden()){audioFailed=true;silent=true}}
-    // A short/failed media stream must never count as a finished reel.
-    // Finish the remaining visual timeline on the monotonic render clock.
+    theme.onerror=()=>{
+      if(film&&theme.error&&unlock.hidden&&!hidden()&&!recovering&&!faulted)
+        recoverAudio('media error '+theme.error.code)
+    }
     theme.onended=()=>{
-      if(film&&theme.ended){clock=Math.max(clock,theme.currentTime);if(clock+0.1<filmTime)audioFailed=true;silent=true}
+      if(film&&theme.ended&&theme.currentTime+.12<filmTime&&!recovering&&!faulted)
+        recoverAudio('truncated audio')
     }
     if(replay&&!hidden())playFilm()
     animate()
   }
   function finish(watched){
     if(!film)return
-    // Only the normal completion of the full visual timeline is viewed.
-    // A removed/failed frame or interrupted playback has an exit to the
-    // menu, but must be replayed automatically on a later first visit.
+    // A genuine load/render error exposes recovery; it never records a
+    // successful viewing. The next fresh entry still requires the reel.
     if(watched)try{localStorage.setItem('go2.ident.v5.seen','1')}catch{}
-    revision++;film=false;hold=false
-    clearTimeout(timeout)
-    const oldScene=scene
-    scene=drawScene=null
-    if(oldScene){
-      oldScene.onload=null
-      try{oldScene.contentWindow?.release?.()}catch(error){console.warn('GO 2 intro cleanup',error)}
-      oldScene.remove()
-    }
+    revision++;film=false;faulted=recovering=hold=false
+    releaseAudio();releaseScene()
     theme.onended=theme.onerror=null;theme.pause()
-    opening.hidden=true;title.classList.remove('showReel')
+    message('');failure.hidden=true;opening.hidden=true;title.classList.remove('showReel')
     theme.src=menuTrack;theme.loop=true;setVolume()
     options('titleActions')
     animate();play()
   }
-  opening.onclick=()=>{if(!unlock.hidden&&!hidden())playFilm()}
+  opening.onclick=()=>{if(!unlock.hidden&&!hidden()&&!faulted)playFilm()}
+  by('introRetry').onclick=e=>{e.stopPropagation();if(faulted)intro(true)}
+  by('introExit').onclick=e=>{e.stopPropagation();if(faulted)finish(false)}
   by('replay').onclick=()=>intro(true)
   addEventListener('resize',()=>{if(active&&view)animate()})
   title.addEventListener('pointermove',e=>{
@@ -378,7 +461,10 @@ const KordaTitle=(()=>{
       if(activate||e.code==='Escape')e.preventDefault()
       // Only the deliberate first audio-unlock gesture is accepted.
       // No key advances or ends the film before the normal timeline end.
-      if(activate&&!e.repeat&&!unlock.hidden)playFilm()
+      if(activate&&!e.repeat){
+        if(faulted&&failure.contains(document.activeElement))document.activeElement.click()
+        else if(!unlock.hidden)playFilm()
+      }
       return
     }
     if(e.code==='Escape'){e.preventDefault();if(!e.repeat){if(returnToGame&&page==='titleActions')enter(false);else options()}return}
