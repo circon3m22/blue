@@ -104,3 +104,19 @@ test('the same breaker advances inland and slows on the shallow shelf',()=>{
   for(let i=1;i<peaks.length;i++)assert.ok(peaks[i]>peaks[i-1])
   assert.ok((peaks[4]-peaks[2])/4>(peaks[1]-peaks[0])/3)
 })
+
+test('both sides of Shell Bay have a continuous advancing and receding waterline',()=>{
+  for(const [u,v] of [[0,0],[-68,69]]){
+    const x=1423.33333+(2*u+v)/Math.sqrt(5),z=2262.66667+(2*v-u)/Math.sqrt(5)
+    const levels=Array.from({length:601},(_,i)=>waves.ocean(x,z,i/60,0,.1,0))
+    assert.ok(Math.max(...levels)>.14&&Math.min(...levels)<.05)
+    for(let i=1;i<levels.length;i++)assert.ok(Math.abs(levels[i]-levels[i-1])<.006)
+  }
+})
+test('newly exposed sand stays dark all the way to the receding edge',()=>{
+  for(let turn=0;turn<10;turn++)for(let i=43;i<81;i++){
+    const cycle=turn+i/100,bed=swashHead(1080,cycle,0)+.003
+    if(bed>.01&&swashHead(1080,turn+.4,0)-bed>.02)
+      assert.ok(sandMoisture(1080,cycle,bed,0)>.9)
+  }
+})

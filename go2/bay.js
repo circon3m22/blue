@@ -17,9 +17,21 @@ const ShellBay=(()=>{
   function strand(x){return 66.8+1.24*sin(x*.21)+.74*cos(x*.43)+max(0,x+59)*.3}
   function smooth(x){x=min(1,max(0,x));return x*x*(3-2*x)}
   function shoreHeight(x,z,base){
-    const d=z-strand(x),m=smooth((x+99)/9)*smooth((-x-32)/12)*smooth((d+9)/5)*smooth((102-z)/10)
-    const y=d<0?.21*d:2.33*min(1,d/12)+.073*sin(x*.82)*sin(d*.67)*smooth((12-d)/3)
-    return base+(y-base)*m
+    const d=z-strand(x),inlet=smooth((x+115)/24)*smooth((-x-16)/28)
+    const blend=inlet*smooth((d+16)/11)*smooth((121-z)/25)
+    if(!blend)return base
+    // Gently lift the dunes inland. Only level the individual foundations.
+    const swell=.24*sin(x*.32+z*.13)+.18*cos(z*.53-x*.14)
+    let y=d<0?.195*d:2.33*(1-Math.exp(-d/7.9))+.034*max(0,d-12)+swell*smooth(d/10)
+    for(const [cx,cz,w,h] of cottages){
+      const edge=Math.hypot(max(0,abs(x-cx)-w/2),max(0,abs(z-cz)-h/2))
+      y+=(2.33-y)*(1-smooth((edge-1.6)/5.5))
+    }
+    return base+(y-base)*blend
+  }
+  const cottages=homes.slice(-3)
+  function clearView(x,z){
+    return cottages.some(([a,b])=>Math.hypot(x-a,z-b)<11.5||Math.hypot(x-a+2,z-b-7)<10)
   }
   function decorate(T,root,art,ground,coast,random,solids){
     const quay=art(({box,rod,pole,bud,tri})=>{
@@ -93,49 +105,8 @@ const ShellBay=(()=>{
       }
     },'Ракушки · набережная и рыбацкий берег')
     root.add(quay)
-    // A rolling crest over the surveyed seabed. A thin foam fringe breaks up
-    // and drains on the return stroke, leaving a translucent film on the sand.
-    const clock={value:0},waves=[]
-    for(const village of [false,true]){
-      const geo=new T.PlaneGeometry(1,1,village?108:304,32),pos=geo.attributes.position
-      for(let i=0;i<pos.count;i++){
-        const x=(village?-67:0)+pos.getX(i)*(village?53:172),d=pos.getY(i)*13+4
-        const z=village?strand(x)-d:coast(x)+d
-        pos.setXYZ(i,x,ground(x,z),z)
-      }
-      const mat=new T.ShaderMaterial({uniforms:{clock},side:T.DoubleSide,transparent:true,depthWrite:false,
-        vertexShader:`
-          uniform float clock; varying vec4 sea;varying vec2 coastUV;
-          void main(){
-            coastUV=vec2(position.x,position.z);float d=uv.y*13.-2.5;
-            float a=position.x;
-            float phase=clock*1.03+d*.76+.33*sin(a*.17)+.14*sin(a*.37-clock*.24);
-            float rise=.5+.5*cos(phase);
-            float crest=pow(rise,6.);
-            float surface=.036+.12*rise+.29*crest;
-            sea=vec4(surface-position.y,crest,d,phase);
-            vec3 p=position;p.y=max(p.y+.027,surface);
-            gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-          }`,
-        fragmentShader:`
-          varying vec4 sea;varying vec2 coastUV;uniform float clock;
-          float hash(vec2 p){return fract(sin(dot(p,vec2(31.7,79.1)))*4375.13);}
-          void main(){
-            float grain=hash(floor(coastUV*13.+vec2(.0,clock*1.1)));
-            float v=sin(sea.w*7.+sea.z*2.)*.13;
-            float foam=smoothstep(.48,.91,sea.y+v+.34*(grain-.5))*(1.-smoothstep(.7,5.7,sea.z))
-              +1.-smoothstep(.02,.31,abs(sea.x));
-            float alpha=smoothstep(-.05,.08,sea.x)*(1.-smoothstep(4.,10.,sea.z));
-            gl_FragColor=vec4(mix(vec3(.045,.399,.44),vec3(.88,1.,.945),clamp(foam,0.,1.)),alpha*(.23+(.37+.39*grain)*clamp(foam,0.,1.)));
-          }`})
-      const mesh=new T.Mesh(geo,mat)
-      mesh.renderOrder=3;root.add(mesh);waves.push(mesh)
-    }
-    return (eye,time)=>{
-      clock.value=time
-      quay.visible=eye.lengthSq()<180*180
-      waves.forEach((m,i)=>m.visible=abs(eye.z-(i?73:0))<92&&abs(eye.x+(i?66:0))<140)
-    }
+    // The global water mesh follows the actual seabed on both sides.
+    return eye=>{quay.visible=eye.lengthSq()<180*180}
   }
-  return {homes,names,shoreHeight,decorate}
+  return {homes,names,shoreHeight,clearView,decorate}
 })()

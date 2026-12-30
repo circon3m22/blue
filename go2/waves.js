@@ -47,7 +47,7 @@ const IslandWaves=(()=>{
     const dry=max(0.,age-drained);
     // Record a new stain only as the film retreats from this elevation.
     // The advancing translucent mesh and terrain interpolate different beds.
-    const exposed=smoothstep(0.,.024,age-drained);
+    const exposed=smoothstep(0.,.0004,age-drained);
     return exposed*smoothstep(.004,.016,high-bed)*(1.-smoothstep(0.,3.,dry))*exp(-.59*dry);
   }
   function sandMoisture(x,cycle,bed,wind){
@@ -108,6 +108,21 @@ const IslandWaves=(()=>{
   }
   // Directional swell trains travel at independent gravity-wave speeds.
   // The shorter cross sea meets the longer swell at the wreck.
+  // Local coordinates match Fl/Nf. Both shores share the same tide;
+  // the depth gradient reverses the propagation on the fishing side.
+  function bayWeight(u,v){
+    const town=(1.-smoothstep(80.,108.,max(u,-u)))*smoothstep(-18.,-7.,v)*(1.-smoothstep(16.,32.,v));
+    const village=smoothstep(-114.,-89.,u)*(1.-smoothstep(-46.,-17.,u))*smoothstep(42.,60.,v)*(1.-smoothstep(80.,99.,v));
+    return max(town,village);
+  }
+  function bayCycle(u,v,t){
+    return t*.185+.008*u+.061*sin(.23*u+.42*t)+.18*smoothstep(27.,48.,v);
+  }
+  function bayHead(turn,wind){
+    const age=turn-floor(turn);
+    const high=.29+.06*sin(floor(turn)*1.78)+.054*wind;
+    return -.115+(.115+high)*(smoothstep(0.,.38,age)-smoothstep(.38,1.,age));
+  }
   function ocean(x,z,t,b,bed,wind){
     const dx=x-1476.666667;
     const dz=z-2602.666667;
@@ -127,7 +142,21 @@ const IslandWaves=(()=>{
     const h=((1.-.63*shoal)*mainSea+reef*rogue+shoal*surf+fetch*swell)*(1.+.34*wind);
     const limit=.19+.39*max(0.,-bed);
     const ratio=h/limit;
-    return h/sqrt(1.+ratio*ratio);
+    const openSea=h/sqrt(1.+ratio*ratio);
+    if(x<1290.||x>1570.||z<2180.||z>2410.)return openSea;
+    const u=(2.*(x-1423.33333)-(z-2262.66667))*.4472135955;
+    const v=((x-1423.33333)+2.*(z-2262.66667))*.4472135955;
+    const weight=bayWeight(u,v);
+    if(weight<=0.)return openSea;
+    const turn=bayCycle(u,v,t);
+    const depth=max(0.,-bed);
+    const film=bed+(bayHead(turn,wind)-bed)*(.43+.48*smoothstep(.04,.52,depth));
+    const phase=6.2831853*(turn-.38+.104*b);
+    const crest=cos(phase+.31*(cos(phase)-1.));
+    const inletSwell=(.21+.047*wind)*(crest+.23*(2.*crest*crest-1.));
+    const nearSea=film+(max(bed+.03,inletSwell)-film)*smoothstep(.15,.64,depth);
+    return openSea+(nearSea-openSea)*weight;
+
   }
   function shader(fn){
     return fn.toString().replace(/^function (\w+)\(([^)]*)\)/,(_,name,args)=>
@@ -145,5 +174,5 @@ const IslandWaves=(()=>{
       return x
     }
   }
-  return {beach,current,surfCycle,swashHead,sandMoisture,ocean,spring,impulse,coastShader:[tideClock,incoming,envelope,surfCycle,surfHigh,swashHead,sandTrace,sandMoisture,shorePhase,beach,impulse].map(shader).join('\n'),oceanShader:shader(ocean)}
+  return {beach,current,surfCycle,swashHead,sandMoisture,ocean,spring,impulse,bayShader:[bayWeight,bayCycle,bayHead].map(shader).join('\n'),coastShader:[bayWeight,bayCycle,bayHead,tideClock,incoming,envelope,surfCycle,surfHigh,swashHead,sandTrace,sandMoisture,shorePhase,beach,impulse].map(shader).join('\n'),oceanShader:[bayWeight,bayCycle,bayHead,ocean].map(shader).join('\n')}
 })()
