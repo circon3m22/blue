@@ -4771,9 +4771,10 @@ function I2(register,equip,enabled,busy){
     s.previous=active
     s.title.textContent=s.names[active]
     s.title.style.fontSize=s.names[active].length>10?'.86em':'1em'
-    s.note.textContent=s.bomb?(active===4&&Bombs.armed?'Подорвать':Arsenal.qty(Arsenal.throws[active])+' шт. · '+s.info[active]):
-      !Arsenal.allowed(active)?'Не найдено':Ni[active].capacity?Arsenal.clips[active]+' / '+Arsenal.qty('ammo'):s.info[active]
-    if(s.hover>=0)GearKit.sound('tick',active)
+    const id=s.ids[active]
+    s.note.textContent=s.bomb?(active===4&&Bombs.armed?'Подорвать':Arsenal.qty(Arsenal.throws[active])+' шт. · '+s.info[id]):
+      Ni[id].capacity?Arsenal.clips[id]+' / '+Arsenal.qty('ammo'):s.info[id]
+    if(s.hover>=0)GearKit.sound('tick',id)
   }
   let fade
   function hidePreview(){
@@ -4788,21 +4789,24 @@ function I2(register,equip,enabled,busy){
   function show(bomb,event,preview=false){
     if(session||!enabled()||document.querySelector("#citadel section:not([hidden])"))return
     hidePreview()
-    const names=bomb?Journey.bombs:Ni.map(w=>w.name),equipped=bomb?Journey.bomb:current
+    const ids=(bomb?Journey.bombs:Ni).map((_,i)=>i).filter(i=>bomb||Arsenal.allowed(i))
+    if(!ids.length)return
+    const names=ids.map(id=>bomb?Journey.bombs[id]:Ni[id].name)
+    const equipped=Math.max(0,ids.indexOf(bomb?Journey.bomb:current))
     const size=Math.min(innerWidth-24,innerHeight-24,Math.max(300,Math.min(innerWidth,innerHeight)*.78),382)
     const clamp=(v,n)=>Math.max(size/2+12,Math.min(n-size/2-12,v))
     const x=clamp(event?event.clientX:innerWidth/2,innerWidth)
     const y=clamp(event?event.clientY:innerHeight/2,innerHeight)
     const slots=names.map((name,i)=>{
       const a=tau*i/names.length
-      const empty=bomb?!Arsenal.qty(Arsenal.throws[i])&&!(i===4&&Bombs.armed):!Arsenal.allowed(i)
-      return '<div class="slot '+(empty?'locked ':'')+(i===equipped?'equipped':'')+'" style="left:'+(50+35*Math.sin(a))+'%;top:'+(50-35*Math.cos(a))+'%">'+GearKit.icon(bomb?i+4:Arsenal.gunIcon(i))+'</div>'
+      const empty=bomb&&!Arsenal.qty(Arsenal.throws[i])&&!(i===4&&Bombs.armed)
+      return '<div class="slot '+(empty?'locked ':'')+(i===equipped?'equipped':'')+'" style="left:'+(50+35*Math.sin(a))+'%;top:'+(50-35*Math.cos(a))+'%">'+GearKit.icon(bomb?i+4:Arsenal.gunIcon(ids[i]))+'</div>'
     }).join('')
     wheel.innerHTML='<div class="orbit"><canvas width="112" height="112"></canvas>'+slots+
       '<div class="hub" aria-live="polite"><small>'+(bomb?'ГРАНАТЫ':'ОРУЖИЕ')+'</small><span></span><em></em></div></div>'
     wheel.firstChild.style.cssText='left:'+x+'px;top:'+y+'px;--diameter:'+size+'px'
     const info=bomb?['Взрыв','Огонь · 4,7 с','Дым · 7 с','Слепота · 10 с',Bombs.armed?'Подорвать':'Два нажатия']:Ni.map(w=>w.range?'Урон '+w.damage:w.capacity+' патр.')
-    const disc={bomb,names,info,equipped,x,y,size,hover:-1,id:event?.pointerId,start:event,
+    const disc={bomb,ids,names,info,equipped,x,y,size,hover:-1,id:event?.pointerId,start:event,
       nodes:wheel.querySelectorAll('.slot'),title:wheel.querySelector('span'),note:wheel.querySelector('em'),canvas:wheel.querySelector('canvas')}
     paint(disc)
     if(preview){
@@ -4833,9 +4837,9 @@ function I2(register,equip,enabled,busy){
   function commit(e){
     if(!session||session.id!==e.pointerId)return
     move(e)
-    const {hover,bomb}=session
+    const {hover,bomb,ids}=session
     cancel(hover>=0&&enabled())
-    if(hover>=0&&enabled())(bomb?Journey.choose:pick)(hover)
+    if(hover>=0&&enabled())(bomb?Journey.choose:pick)(ids[hover])
   }
   register(by('weapon'),e=>{
     press=e;timer=setTimeout(()=>show(false,e),280)
@@ -4868,11 +4872,11 @@ function I2(register,equip,enabled,busy){
     if(e.code==='Escape'||e.code==='Tab')cancel()
     else if(session.id==null){
       const i=Number(e.key)-1
-      if(session.names[i]){const bomb=session.bomb;cancel(true);(bomb?Journey.choose:pick)(i)}
+      if(session.names[i]){const {bomb,ids}=session;cancel(true);(bomb?Journey.choose:pick)(ids[i])}
       else if(e.key.startsWith('Arrow')){
         const s=session,n=s.names.length
         s.hover=((s.hover<0?s.equipped:s.hover)+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1)+n)%n;paint(s)
-      }else if(e.key==='Enter'){const {bomb,hover}=session;cancel(hover>=0);if(hover>=0)(bomb?Journey.choose:pick)(hover)}
+      }else if(e.key==='Enter'){const {bomb,hover,ids}=session;cancel(hover>=0);if(hover>=0)(bomb?Journey.choose:pick)(ids[hover])}
     }
   },true)
   addEventListener('blur',cancel)
