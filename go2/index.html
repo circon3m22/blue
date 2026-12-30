@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><script src="./surface-cache.js?v=qa-22c61517960f"></script><script src="./terrain-work.js?v=qa-b88145b7df25"></script><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-35773cde7871"></script><link rel="stylesheet" href="./field-book.css?v=qa-7375ba7616dd"><script src="./field-book.js?v=qa-66ca9fcf587f"></script><script src="./arsenal.js?v=qa-a9c69ed92982"></script>
+<script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-35773cde7871"></script><link rel="stylesheet" href="./field-book.css?v=qa-7375ba7616dd"><script src="./field-book.js?v=qa-db4c874d4b0b"></script><script src="./arsenal.js?v=qa-a9c69ed92982"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -561,8 +561,8 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./forest.js?v=qa-b8270bac3719"></script>
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=pilot3"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-88d91999639f"></script>
-<script src="./bay.js?v=qa-52689f340dee"></script><script src="./sahur.js?v=qa-e3e19f279c15"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-29804ae7853b"></script><link rel="stylesheet" href="./locker.css?v=qa-1875d58be970">
+<script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-0f009dab6e3e"></script>
+<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./bay.js?v=qa-52689f340dee"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-29804ae7853b"></script><link rel="stylesheet" href="./locker.css?v=qa-1875d58be970">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -8818,8 +8818,12 @@ for(let i=2;i<Se-2;i++){
       if(!tiles.has(id))tiles.set(id,[]);
       const tile=tiles.get(id)
       tile.push(p);tile.bottom=min(tile.bottom??Infinity,y);tile.top=max(tile.top??-Infinity,y+p.h);
+      if((k===5||k===6||k===10||k===16)&&typeof FieldBook!=='undefined')FieldBook.plant(x,z,k===5?'rose':k===6?'fern':k===10?'flower':'coastGrass')
       if(k>=22&&typeof FieldBook!=='undefined')FieldBook.plant(x,z,['fan','bells','panicle','yarrow'][k-22])
-      if(k<5)trees.push(p);
+      if(k<5){
+        p.tropical=typeof RainForest!=='undefined'&&RainForest.contains(x,z)
+        trees.push(p)
+      }
       if(k<5||k===7||k===8||k===9)rocks.push(p);
     }
     async function populate(pixels,surface){
@@ -8884,6 +8888,18 @@ for(let i=698;i<1638;i+=4.42){
           if(Y>.61&&abs(Y-y)<.92)add(X,Z,16,(.49+tufts()*.78)*(hardy?.79:1),a,Y);
         }
       }}
+      // Infill uses an independent seed so the rest of the island is unchanged.
+      const jungleSeed=tm(731939),nearTree=pC(rocks)
+      for(let x=805;x<1079;x+=4.2)for(let z=2306;z<2670;z+=4.2){
+        const X=x+jungleSeed()*3,Z=z+jungleSeed()*3
+        if(!RainForest.contains(X,Z)||sc(X,Z)||p0(X,Z)||Cove.nearby(X,Z)||trail(X,Z)<3||
+          nearTree(X,Z,4,t=>(X-t.x)**2+(Z-t.z)**2<10)||CapeExplore.reserved(X,Z,1.3))continue
+        const y=Mn(X,Z)
+        if(y<1.38||y>52||hypot(Mn(X+1,Z)-Mn(X-1,Z),Mn(X,Z+1)-Mn(X,Z-1))>1.28)continue
+        const k=floor(jungleSeed()*5)
+        if(jungleSeed()<.51)add(X,Z,k,.63+jungleSeed()*.47,jungleSeed()*tau,y)
+        for(let l=0;l<2;l++)add(X+1.23*sin(l*3),Z+1.14*cos(l*3),22,.84+jungleSeed()*.58,jungleSeed()*tau)
+      }
       search=pC(rocks);
       intertidal=TidalStrand.plan({
         data:cn,w:Se,h:Hs,step:Ue,X:xOrigin,Z:zOrigin,height:Mn,wetland:sc,resort:p0,
@@ -8948,11 +8964,12 @@ for(let j=-3;j<=2;j++){
         }}
       }
     }
-    function flora(k,lod){
+    function flora(k,lod,tropical){
       const rnd=tm(k*501+79);
       return CoveArt(({bud,rod,tri,cone,pole})=>{
         if(k<5){
-          woodland({tri,bud,rod},k,heights[k],lod,501*k+79);
+          if(tropical)RainForest.tree({tri,bud,rod},k,heights[k],lod)
+          else woodland({tri,bud,rod},k,heights[k],lod,501*k+79);
         }else if(k>=22){
           InlandEcology.model(k,tri);
         }else if(k===16){
@@ -8996,7 +9013,7 @@ for(let j=-3;j<=2;j++){
             }
           }
         }
-      },k>=22?InlandEcology.names[k-22]:k===16?"Береговой злак":["Дуб","Пихта","Берёза","Рябина","Прибрежная сосна","Шиповник","Папоротник","Базальт","Известняк","Валежник","Луговые цветы"][k]);
+      },tropical?['Кокосовая пальма','Капок','Банан','Баньян','Панданус'][k]:k>=22?InlandEcology.names[k-22]:k===16?"Береговой злак":["Дуб","Пихта","Берёза","Рябина","Прибрежная сосна","Шиповник","Папоротник","Базальт","Известняк","Валежник","Луговые цветы"][k]);
     }
     // Small plants at walking height. Each 8 m patch has its own seed, including
     // colour families, so petals and clumps return to the same places after a turn.
@@ -9148,7 +9165,7 @@ for(let j=-3;j<=2;j++){
       const strandDraw=TidalStrand.display(be,scene,CoveArt,intertidal,(f,s)=>topFrame.sees(f,s,skyCycle.key));
       horizon.append(add=>{
         Amber.silhouettes(add);
-        for(const p of rows)if(p.k<5||p.distantHerb)add(p.x,p.y,p.z,p.h,p.k===1?2:p.k<5?1:0,p.k<5?210:57,p.k>=22?[0x52734c,0x697d71,0x999562,0xacac83][p.k-22]:colors[p.k]);
+        for(const p of rows)if(p.k<5||p.distantHerb)add(p.x,p.y,p.z,p.h,p.tropical?3:p.k===1?2:p.k<5?1:0,p.k<5?210:57,p.k>=22?[0x52734c,0x697d71,0x999562,0xacac83][p.k-22]:colors[p.k]);
       });
       const visibleForest=WorldStream.forest(tiles),fr=new En(),vp=new $t(),sphere=new rn();
       refreshTown=settlements(scene);refreshSea=ocean(scene);
@@ -9173,10 +9190,10 @@ for(let j=-3;j<=2;j++){
             const first=k>=5||dist<35?0:dist<108?1:2
             const last=k>=5?0:dist<27?0:dist<86?1:2
             for(let lod=first;lod<=last;lod++){
-            const id=k+(lod===1?11:lod===2?17:0);
+            const id=(row.tropical?32:0)+k+(lod===1?11:lod===2?17:0);
             let pool=pools[id];
             if(!pool){
-              const art=flora(k,lod);
+              const art=flora(k,lod,row.tropical);
               pool=pools[id]={list:[],art,m:art,lod,cap:0};
             }
             pool.list.push(row);
@@ -9188,8 +9205,8 @@ for(let j=-3;j<=2;j++){
           if(pool.cap<list.length){
             if(pool.cap){scene.remove(pool.m);pool.m.dispose()}
             pool.cap=2**Math.ceil(Math.log2(max(32,list.length)));
-            const m=pool.m=new Le(art.geometry,list[0].k<5?foliage(art.material,pool.lod,list[0].k===1?"pine":"leaf"):art.material,pool.cap);
-            m.name=art.name;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=pools.indexOf(pool)<10;scene.add(m);
+            const m=pool.m=new Le(art.geometry,list[0].k<5?foliage(art.material,pool.lod,list[0].tropical?"palm":list[0].k===1?"pine":"leaf"):art.material,pool.cap);
+            m.name=art.name;m.frustumCulled=false;m.receiveShadow=true;m.castShadow=pool.lod===0&&list[0].k<10;scene.add(m);
           }
           const m=pool.m;m.count=0;m.visible=true;
           for(const row of list){
@@ -16094,7 +16111,7 @@ for(let j=iz-139;j<=iz+139;j++){
         l.some(([ct, ft, yt]) => Ye(ct - G, ft - _) < yt + J + 0.9) ||
         E.some(([ct, ft]) => Ye(ct - G, ft - _) < 3.15) ||
         bt.some(([ct, ft]) => Ye(ct - G, ft - _) < 4.35) ||
-        (n(pt[gt], G, _, X, Vt() * Ko), l.push([G, _, J, (gt === 0 ? 6.31 : 4.17) * X]), bt.push([G, _]));
+        (FieldBook.plant(G,_,RainForest.contains(G,_)?'palm':gt?'hibiscus':'almond'),n(RainForest.contains(G,_)?f[gt]:pt[gt], G, _, X, Vt() * Ko), l.push([G, _, J, (gt === 0 ? 6.31 : 4.17) * X]), bt.push([G, _]));
     }
     SouthCoast.outcrops(e, a, t, n, l, x);
     SouthCoast.groves(n, f, pt, l, x);
@@ -25671,8 +25688,9 @@ diffuseColor.a*=wetlandAlpha;`,
           let s = 0.79 + 0.84 * rnd(),
             palm = rnd() < (d < 28 ? 0.81 : 0.37);
           if (occupied.some(([tx, tz, rad]) => (tx - x) ** 2 + (tz - z) ** 2 < (rad + 1.6 + 0.95 * s) ** 2)) continue;
-          let types = palm ? palms : broadleaf,
+          let types = palm||RainForest.contains(x,z) ? palms : broadleaf,
             kind = types[floor(rnd() * types.length)];
+          FieldBook.plant(x,z,types===palms?'palm':kind===broadleaf[1]?'hibiscus':'almond')
           place(kind, x, z, s, 6.283 * rnd(), ground(x, z) - 0.13);
           occupied.push([x, z, 0.44 * s, 5.9 * s]);
         }
@@ -26179,7 +26197,7 @@ diffuseColor.a*=wetlandAlpha;`,
     distancePlants.append(add=>{
       const ink=[0x224448,0x316455,0xc58033,0x749438,0xb64c2b,0x3e7357,0x60443c,0x648087];
       for(const cell of forest.cells.values())for(const p of cell.rows){
-        FieldBook.plant(p.x,p.z,['pine','fir','larch','tree','tree','fir','tree','cedar',null,null,null,null,'gentian','edelweiss','heather'][p.k])
+        FieldBook.plant(p.x,p.z,['spruce','pine','larch','birch','maple','dwarf','lightning-snag','frost',null,null,null,null,'gentian','edelweiss','heather'][p.k])
         if(p.k<8)add(p.x,p.y,p.z,p.height,[0,2,7].includes(p.k)?2:1,266,ink[p.k]);
         if(p.k>=12)add(p.x,p.y,p.z,p.s*.56,0,32,0x669238);
       }
@@ -26241,8 +26259,8 @@ diffuseColor.a*=wetlandAlpha;`,
             add(p.x,p.y,p.z,(p.scale||.64)*(WetlandArt.coverHeight[form]??.7),0,24,WetlandArt.covers[form]??0x56843a);
           }
           v.distant((x,y,z,h,k,...args)=>{FieldBook.plant(x,z,k===3?'palm':k?'tree':'shrub');add(x,y,z,h,k,...args)});
-          for(const row of groves.trees)FieldBook.plant(row.x,row.z,row.k===0?'palm':'tree')
-          for(const row of Wilds.trees)FieldBook.plant(row.x,row.z,row.k===1?'fir':'tree')
+          for(const row of groves.trees)if(row.k<3)FieldBook.plant(row.x,row.z,['coconut','ironwood','treeFern'][row.k])
+          for(const row of Wilds.trees)FieldBook.plant(row.x,row.z,row.tropical?RainForest.names[row.k]:['oak','silverFir','birch','rowan','beachPine'][row.k])
           for(const row of V.trees)FieldBook.plant(row.x,row.z,WetlandArt.forms[row.form])
           for(const row of V.plants)FieldBook.plant(row.x,row.z,row.art??row.kind)
         });
@@ -26763,6 +26781,11 @@ diffuseColor.a*=wetlandAlpha;`,
     });
     Journey.archive()
     const forage=createForage(be,c,CoveArt,Cove.floor,(x,z,r)=>{
+      if(r>1&&Wilds.trail(x,z)<2.4)return false
+      if(Harbour.zone(x,z)){
+        const [u,v]=Nf(x,z)
+        if(Harbour.lot(u,v,r+.8)||Harbour.paved(u,v,r+.55))return false
+      }
       if(Wilds.room({x,z})||Cove.room(x,z)||cedar.room(x,z)||CapeExplore.cavity(x,z))return false
       if(V?.blocked(x,z,r)||Math.abs(Mn(x+r,z)-Mn(x-r,z))+Math.abs(Mn(x,z+r)-Mn(x,z-r))>r*.85)return false
       const hits=t=>(t.x-x)**2+(t.z-z)**2<((t.collar??.45)+r)**2

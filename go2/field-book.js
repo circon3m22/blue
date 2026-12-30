@@ -4,14 +4,15 @@ const FieldBook=(()=>{
   function read(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
   const saved=read(key),seen=new Set(saved?.ids||[])
   let places=saved?.places||{},dirty=false
-  const flora={hemp:'Конопля',fan:'Веерная пальма',bells:'Лесные колокольцы',yarrow:'Тысячелистник',panicle:'Сухая метёлка',berry:'Клюква',sage:'Шалфей',azalea:'Азалия',rosemary:'Розмарин',vine:'Виноград',
+  const flora={rose:'Шиповник',fern:'Папоротник',flower:'Луговые цветы',coastGrass:'Береговой злак',hemp:'Конопля',fan:'Веерная пальма',bells:'Лесные колокольцы',yarrow:'Тысячелистник',panicle:'Сухая метёлка',berry:'Клюква',sage:'Шалфей',azalea:'Азалия',rosemary:'Розмарин',vine:'Виноград',
     grass:'Луговая трава',shrub:'Кустарник',gentian:'Горечавка',edelweiss:'Эдельвейс',heather:'Вереск',
     'water-spangles':'Сальвиния',saltwort:'Солянка','peat-tussock':'Болотная кочка',bogbean:'Вахта',
     'ghost-caps':'Белые грибы','fen-iris':'Болотный ирис','cotton-grass':'Пушица','water-lily':'Кувшинка',
     'sun-cup':'Калужница','brackish-sedge':'Осока',sphagnum:'Сфагнум','mire-grass':'Болотная трава',
     cattail:'Рогоз','marsh-fern':'Болотный папоротник'}
-  const trees={apple:'Яблоня',pine:'Сосна',fir:'Ель',tree:'Лиственное дерево',palm:'Пальма',
-    oak:'Дуб',orange:'Апельсин',cypress:'Кипарис',cedar:'Кедр',larch:'Лиственница',
+  const trees={spruce:'Сизая ель',silverFir:'Пихта',birch:'Берёза',rowan:'Рябина',beachPine:'Прибрежная сосна',
+    maple:'Клён',dwarf:'Стланик',frost:'Иней',almond:'Миндаль',hibiscus:'Гибискус',coconut:'Кокосовая пальма',kapok:'Капок',banana:'Банан',banyan:'Баньян',pandan:'Панданус',ironwood:'Железное дерево',treeFern:'Древовидный папоротник',apple:'Яблоня',pine:'Сосна',fir:'Ель',tree:'Лиственное дерево',palm:'Пальма',
+    oak:'Дуб',orange:'Апельсин',cypress:'Кипарис',larch:'Лиственница',
     'red-mangrove':'Красный мангр','saltwind-shelf-mangrove':'Прибрежный мангр','black-mangrove':'Чёрный мангр',
     bruguiera:'Бругиера','ember-cypress':'Болотный кипарис','tidal-arch':'Арочный мангр','veil-willow':'Ива',
     'lightning-snag':'Сухостой','stilt-pandan':'Пандан','silver-buttonwood':'Серебристый конокарпус',
@@ -61,10 +62,16 @@ const FieldBook=(()=>{
     '', 'M7 1h2v2h2v2h2v2h2v2h-2v6H9v-5H7v5H3V9H1V7h2V5h2V3h2Z']
   function art(id,group,i){
     if(group===4)return GearKit.icon(Arsenal.guns.includes(id)?Arsenal.gunIcon(Arsenal.guns.indexOf(id)):4+Arsenal.throws.indexOf(id))
-    if(id==='berry'||id==='apple')return GearKit.icon(id)
+    if(id==='berry'||id==='apple'||id==='hemp')return GearKit.icon(id)
     const colors=[['#ed7eae','#9ca2ff','#ffbf53','#6eeac5'],['#7cd480','#54c9a7','#bac75f'],['#ffc985','#ef9167','#95ccff'],['#fe696f','#ed9777','#c290ff'],[],['#ffce60']]
     const color=colors[group][i%colors[group].length]
-    return '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" fill="'+color+'" d="'+shapes[group]+'"/><path fill="#fff6c7" opacity=".8" d="M6 3h3v1H6Z"/><path fill="#261941" opacity=".3" d="M4 12h8v1H4Z"/></svg>'
+    let path=shapes[group]
+    if(['palm','coconut','pandan','banana','treeFern'].includes(id))path='M7 15V7H5v2H3v2H1V7h2V5h3V4H2V2h5v1h2V2h5v2h-4v1h3v2h2v4h-2V9h-2V7H9v8Z'
+    else if(group===1&&!['fir','pine','spruce','silverFir','beachPine','larch','dwarf','frost','cypress'].includes(id))path='M7 15v-4H3V9H1V5h2V3h2V1h6v2h2v2h2v4h-2v2H9v4Z'
+    if(['crab','purple'].includes(id))path='M1 3h2v2h2V3h1v4H4v1h8V7h-2V3h1v2h2V3h2v4h-1v5h1v2h-2v-2H3v2H1v-2h1V7H1ZM5 9v1h1V9Zm5 0v1h1V9Z'
+    if(['wing','bomber','blue','king','sparrow','ptarmigan','raven','swallow','owl'].includes(id))path='M1 4h3v2h2V3h4v3h2V4h3v5h-3v2h-2v2H6v-2H4V9H1ZM7 5v2h2V5Z'
+    if(group===5&&id.startsWith('cape'))path='M1 6h2V4h3V2h4v2h3v2h2v8H1ZM3 8v1h4v2h2V9h4V8Z'
+    return '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" fill="'+color+'" d="'+path+'"/><path fill="#fff6c7" opacity=".8" d="M6 3h3v1H6Z"/><path fill="#261941" opacity=".3" d="M4 12h8v1H4Z"/></svg>'
   }
   function open(){
     if(document.getElementById('fieldBook'))return

@@ -441,9 +441,6 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       const size=role==='captain'?1.31:role==='hammer'?1.13:1
       g.root.scale.setScalar(size)
 
-      if(role==='captain'){
-        for(let i=-1;i<=1;i++)part(g.root,0xffd251,i*.26,1.76,.31,.12,.33-.08*Math.abs(i),.13)
-      }
       const grip=g.grip
       if(grip&&role!=='scout'){
         grip.clear()
