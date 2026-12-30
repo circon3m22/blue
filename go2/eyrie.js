@@ -434,6 +434,11 @@ function createEyrie(T,scene,art,castle,api){
     for(const m of hiddenCave)m.visible=false
     stage.userData.hazeSources=[]
     line=Afterglow.build(T,art,origin,i)
+    line.stash=pos(...line.cacheSite)
+    line.cache.visible=!st.looted
+    if(!st.supplied&&api.supply){
+      st.supplied=true;api.supply({c4:2,smoke:3})
+    }
     line.units=[];line.start=pos(...plan.rooms[0].slice(0,2));line.plan=plan
     stage.add(line.root)
     for(const [j,[x,z]] of plan.guards.entries()){
@@ -495,6 +500,22 @@ function createEyrie(T,scene,art,castle,api){
       },()=>{ui.hidden=false})
     }else radio(speech)
   }
+  function blast(point){
+    if(!line)return
+    const st=story()
+    const hit=p=>dist(point,p)<4.4&&trace(point,p)>.96
+    if(!st.looted&&hit(line.stash)){
+      st.looted=true;line.cache.visible=false
+      api.supply?.({tea:1,ammo:30,smoke:1});lineSave()
+    }
+    if(st.chapter===0&&st.step===3&&st.z<=-3&&hit(pos(0,-5))){
+      st.step=4;st.anchor=[0,-3];api.checkpoint(pos(0,-3))
+      radio('Черемша · Шлагбаум сорвало. Доведи вагонетку до весовой.');lineSave()
+    }else if(st.chapter===1&&st.step===1&&hit(pos(-21,-13))){
+      st.step=2
+      radio('Фонарщик · Тормоз слетел. Вторую турбину включай в отлив.');lineSave()
+    }
+  }
   function tickLine(dt){
     const st=story(),i=st.chapter,j=st.step
     const [x,z,title,verb]=line.plan.tasks[j]
@@ -505,6 +526,9 @@ function createEyrie(T,scene,art,castle,api){
     let escort=false
     let target=pos(x,z),text=title,interact=nextStep,actionName=verb
     const near=dist(hero,target)<2.45
+    const concealed=api.cover?.(hero,hero)
+    if(i===0&&j===3)text='Взорви шлагбаум C4 или открой из будки'
+    if(i===1&&j===1)text='Западный тормоз · рычаг или C4'
     if(i===0&&(j===3||j===4)){
       const end=j===3?-3:-29
       st.z??=12
@@ -545,10 +569,10 @@ function createEyrie(T,scene,art,castle,api){
       // The drive sweeps both ways. A broad catch window also works on touch.
       const centre=[2,3,1][j-1]*PI/4
       if(line.drive){
-        line.spin=(line.spin||0)+dt
+        line.spin=(line.spin||0)+dt*(concealed?.45:1)
         const angle=centre+1.25*sin(line.spin*1.35-PI/2)
         line.angle=angle
-        const aligned=abs(angle-centre)<.42
+        const aligned=abs(angle-centre)<(concealed?.66:.42)
         text=aligned?'Луч на метке · закрепи линзу!':'Дождись совмещения с золотой стрелкой'
         actionName='Закрепить'
         interact=()=>{
@@ -559,12 +583,14 @@ function createEyrie(T,scene,art,castle,api){
       }else interact=()=>{line.drive=true;api.play('choppy',hero,.62,.9)}
     }
     const enemies=line.units.filter(g=>g.hp&&dist(g.home,target)<8&&!api.peace())
-    if(enemies.length&&interact){
-      text='Обезвредь дозор · осталось '+enemies.length
+    if(enemies.length&&interact&&!(concealed&&near)){
+      text='Дозор · '+enemies.length+' · укрой пульт дымом или победи охрану'
       target=enemies[0].p;interact=null
     }
     if(near&&interact)offer(actionName,interact)
     else if(dist(hero,line.start)<2.15&&!(i===2&&j===6))offer('На склон · сохранить путь',()=>{exit(0);lineSave()})
+    if(!st.looted&&dist(hero,line.stash)<4.5)text='Красная пломба · взорви сейф зарядом C4'
+    else if(i===2&&j>=1&&j<=3&&!line.drive)text+=' · дым замедляет привод'
     line.target=target
     label.textContent='0'+(i+1)+' / 03 · '+Afterglow.names[i]
     task.textContent=escort?text:text+' · '+Math.round(dist(hero,target))+' м'
@@ -580,6 +606,7 @@ function createEyrie(T,scene,art,castle,api){
     }
     for(const p of signal().route)mark(p,'#e1acff',2)
     for(const g of line.units)if(g.hp&&g.root.visible)mark(g.p,'#ff6161',4)
+    if(line.cache.visible)mark(line.stash,"#ff9360",5)
     mark(line.start,'#83efe2',5);mark(line.target,'#ffd85b',7);mark(hero,'#fff',5)
     ctx.fillStyle='#ffdc8c';ctx.font='16px Tiny,monospace';ctx.fillText(Afterglow.names[story().chapter],14,24)
     ctx.fillText('Цель • жёлтым     Выход • бирюзовым',14,371)
@@ -799,11 +826,12 @@ function createEyrie(T,scene,art,castle,api){
       routePoints.push(pos(k%n-48,Math.floor(k/n)-48));k=route[k]
     }
     const hints=line?[line.target,line.start]:cages.filter(c=>c.visible).map(c=>c.position)
+    if(line?.cache.visible)hints.push(line.stash)
     if(!line)for(const [x,z] of rooms.slice(0,3))hints.push(pos(x,z))
     routePoints.reverse()
     return {target,hints,heading:routePoints.find(p=>dist(p,hero)>2.25),route:routePoints,enemies:(line?.units||under).filter(g=>g.hp&&g.root.visible).map(g=>g.p)}
   }
-  return {stage,tick,enterLine,trace,collide,signal,map,struck,enter,exit,close,
+  return {stage,tick,blast,enterLine,trace,collide,signal,map,struck,enter,exit,close,
     floor:()=>origin.y,revive(){
       if(line){
         for(const g of line.units){g.p.copy(g.home);g.wind=0;g.timer=1.5}

@@ -12,7 +12,7 @@ function run(data={end:true,eyrie:{done:true,saved:7,dead:{}}},peace=false){
     dodge:()=>false,peace:()=>peace,fixed:()=>true,paused:()=>false,play:nil,heal:nil,coin:nil,
     travel:v=>p.copy(v),checkpoint:nil,forceTop:nil,floor:()=>3,change:nil,hurt:nil,music:nil}
   const y=env.createEyrie(T,scene,()=>new T.Group(),{data,persist:nil},api)
-  return {y,p,items,tick:()=>y.tick(p,.05,true),line:()=>data.eyrie.line}
+  return {y,p,items,api,tick:()=>y.tick(p,.05,true),line:()=>data.eyrie.line}
 }
 test('all stations, guards and the full cart track have a return route on the collision grid',()=>{
   const {plans,layout,nav}=vm.runInNewContext(read('afterglow')+';'+read('eyrie')+';({...Afterglow,nav:eyriePlan()})')
@@ -71,4 +71,24 @@ test('restoring and reviving in a shaft keeps its cart, defeated guards and obje
   assert.equal(line().z,-10)
   assert.equal(y.roomId,'line0')
   assert.deepEqual(p.toArray(),[882,119,1871])
+})
+test('expedition gear opens a cache once, bypasses the lever and hides the hero at the switch',()=>{
+  const data={end:true,eyrie:{done:true,saved:7,dead:{},line:{chapter:0,step:3,z:-3}}}
+  const {y,p,items,api,tick,line}=run(data)
+  const supplies=[];api.supply=items=>supplies.push(items)
+  y.enterLine();tick()
+  y.blast(new T.Vector3(850,119,1851));y.blast(new T.Vector3(850,119,1851))
+  assert.ok(line().looted)
+  y.exit(0);y.enterLine()
+  assert.equal(supplies.length,2)
+  y.blast(new T.Vector3(864,119,1865))
+  assert.equal(line().step,4)
+  y.exit(0);data.eyrie.line={chapter:1,step:1};y.enterLine()
+  y.blast(new T.Vector3(843,119,1857))
+  assert.equal(line().step,2)
+  line().step=3;p.set(864,119,1870);tick()
+  assert.ok(items.button.hidden)
+  api.cover=()=>true;tick()
+  assert.equal(items.button.textContent,'Включить запись')
+  items.button.onclick();assert.equal(line().step,4)
 })

@@ -554,9 +554,9 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./keep-plan.js?v=trail11"></script>
 <script src="./stone-light.js?v=2"></script><script src="./keep-art.js?v=blackkeep1"></script>
 <script src="./atlas-landmarks.js?v=yard1"></script>
-<link rel="stylesheet" href="./eyrie.css?v=trail11">
+<link rel="stylesheet" href="./eyrie.css?v=qa-66c345bb7eda">
 <script src="./skebob.js?v=qa-f52fbe13a954"></script>
-<script src="./grotto.js?v=2"></script><script src="./afterglow.js?v=qa-8881eb59ad70"></script><script src="./eyrie.js?v=qa-d0b4ec36fbfc"></script>
+<script src="./grotto.js?v=2"></script><script src="./afterglow.js?v=qa-e03f69f89646"></script><script src="./eyrie.js?v=qa-2e69900caa9c"></script>
 <script src="./keep.js?v=qa-a5632a93a6f9"></script>
 <script src="./forest.js?v=qa-b8270bac3719"></script>
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=qa-68b35c053436"></script>
@@ -23631,6 +23631,7 @@ void main(){
     }
     function gt(_,kind,strong=false) {
       if(kind===4)return Bombs.arm(t,_,pos=>gt(pos,0,true));
+      if(strong&&eyrie?.inside)eyrie.blast?.(_)
       if(kind)return Bombs.ignite(t,_,kind,w(_)<Y(_)&&_.y<Y(_)+.65,O,Bt,Vt,(a,b)=>Et(a,kt(b),true,null,b)===1,w,Y);
       if(!keep?.inside){Arsenal.hitBarrels?.(_,null,4.2);timber.explode(_);i.bushes.impulse(_, 15);A.frighten(_, 11)}
       let J = Y(_),
@@ -26787,7 +26788,7 @@ diffuseColor.a*=wetlandAlpha;`,
     eyrie=createEyrie(be,c,CoveArt,castle,{...castleAPI,ridge:Ridge,floor:Mn,
       guard:()=>makeGuard('guard'),bird:()=>makeBird(),cover:Bombs.cover,play:(...args)=>g.play(...args),music:()=>KordaScore.combat(),
       change:inside=>{keep=inside?eyrie:castle;document.body.classList.toggle("inEyrie",inside)},
-      save:()=>snapshot("auto"),forceTop:()=>w.fixedMode(true)
+      supply:items=>Arsenal.collect(items),save:()=>snapshot("auto"),forceTop:()=>w.fixedMode(true)
     });
     // Keep the existing reload control in the actual castle header, not behind it.
     // Move the same element so its listeners, accessibility label and ammo state survive.

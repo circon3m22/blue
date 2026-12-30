@@ -200,6 +200,13 @@ const Afterglow=(()=>{
       },x+.85,0,z)
     }
     // The hand crank, freight bill and recording actually leave their stands.
+    const cacheSite=[[-14,-19],[17,16],[13,18]][i]
+    const cache=make('Сейф с красной пломбой',({box,rod})=>{
+      box(iron,0,.62,0,1.58,1.24,1.16)
+      for(const x of [-.67,.67])box(gold,x,.62,0,.13,1.34,1.23)
+      for(const z of [-.61,.61])for(const d of [-1,1])rod(0xff4432,[-.44,.63+d*.43,z],[.44,.63-d*.43,z],.081)
+      box(0xe44932,0,1.29,0,.66,.08,.56)
+    },cacheSite[0],0,cacheSite[1])
     const props=[]
     function exhibit(step,name,fn,x,z){
       const prop=make(name,fn,x+.85,1.3,z)
@@ -389,7 +396,7 @@ const Afterglow=(()=>{
         if(m.material&&!m.geometry?.attributes.color)m.material.dispose()
       })
     }
-    return {root,grid,animate,dispose,city}
+    return {root,grid,animate,dispose,city,cache,cacheSite}
   }
   return {plans,names,codes,layout,build}
 })()
