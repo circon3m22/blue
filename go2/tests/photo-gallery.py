@@ -22,7 +22,7 @@ def active_frame(tab):
   if tab.locator('#titleGallery').count():return tab
  return tab
 seed="""if(!localStorage.getItem('gallery.qa.seed')){
-localStorage.setItem('gallery.qa.seed','1');localStorage.setItem('go2.ident.seen','1');
+localStorage.setItem('gallery.qa.seed','1');localStorage.setItem('go2.ident.v5.seen','1');
 localStorage.setItem('go2.campaign.1','island');
 localStorage.setItem('go2.rescue.1','7');
 localStorage.setItem('go2.save.manual','fixture-manual-unchanged');

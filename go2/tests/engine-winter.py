@@ -17,7 +17,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':844 if touch else 640,'height':390 if touch else 360},has_touch=touch,is_mobile=touch,reduced_motion='reduce')
  p.set_default_timeout(120000);errors=[];p.on('pageerror',lambda e: errors.append(str(e)));p.on('crash',lambda _:print('BROWSER CRASH',flush=True))
  p.route('**/*.mp3*',lambda rt:rt.abort()) # separate audio tests elsewhere
- p.add_init_script("localStorage.setItem('go2.ident.seen','1');localStorage.setItem('go2.pref.resolution','50')")
+ p.add_init_script("localStorage.setItem('go2.ident.v5.seen','1');localStorage.setItem('go2.pref.resolution','50')")
  if fast:p.add_init_script("for(const n of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])WebGL2RenderingContext.prototype[n]=()=>{}")
  p.goto(url+'landscape.html?page=winter&query=%3FchapterStart%3Dselect#chapter:journal',wait_until='domcontentloaded');f=p.frame_locator('iframe');f.locator('#goatBoot[data-state=ready]').wait_for(state='attached',timeout=120000)
  def image(tag):p.screenshot(path=str(out/(name+'-'+tag+'.png')),timeout=30000)

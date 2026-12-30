@@ -43,7 +43,7 @@ const KordaTitle=(()=>{
   // Use one media element so the gesture that starts the film also unlocks the theme on iOS.
   const theme=new Audio()
   theme.preload='auto'
-  const introTrack='./audio/blue-intro.mp3?v=rush3'
+  const introTrack='./audio/blue-intro.mp3?v=scene5'
   const menuTrack='./audio/title.mp3?v=afterdark1'
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   let film=false,view,frame=0,last=0,clock=0,silent=false,revision=0
@@ -142,7 +142,7 @@ const KordaTitle=(()=>{
         if(hold)finish(false)
       }
     }
-    element.src='./intro/index.html'
+    element.src='./intro/index.html?v=scene5'
     opening.before(element)
   }
   function tick(now){
@@ -208,7 +208,7 @@ const KordaTitle=(()=>{
     // Only the normal completion of the full visual timeline is viewed.
     // A removed/failed frame or interrupted playback has an exit to the
     // menu, but must be replayed automatically on a later first visit.
-    if(watched)try{localStorage.setItem('go2.ident.seen','1')}catch{}
+    if(watched)try{localStorage.setItem('go2.ident.v5.seen','1')}catch{}
     revision++;film=false;hold=false
     clearTimeout(timeout)
     const oldScene=scene
@@ -303,7 +303,7 @@ const KordaTitle=(()=>{
     by('launching').hidden=true
     document.body.classList.add('at-title')
     if(!winter)by('southBeachHud').inert=true
-    if(!resume&&!get('go2.ident.seen')){intro();return}
+    if(!resume&&!get('go2.ident.v5.seen')){intro();return}
     if(!resume){options();theme.src=menuTrack;theme.loop=true;setVolume();animate();play();return}
     game.lastChild.textContent='ПРОДОЛЖИТЬ'
     options()

@@ -54,7 +54,7 @@ with sync_playwright() as pw:
     activate(game.locator('#southPause'))
     activate(game.locator('#saveSlot'))
     assert game.locator('#saveSlot').inner_text()=='Игра сохранена'
-    game.evaluate("localStorage.setItem('go2.ident.seen','1')")
+    game.evaluate("localStorage.setItem('go2.ident.v5.seen','1')")
     # A hash-only navigation can stay in the current document. Use a distinct
     # URL (and keep storage), forcing title initialization in a fresh document.
     page.goto(url+'?castleReload=1', wait_until='domcontentloaded')

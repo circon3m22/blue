@@ -74,7 +74,7 @@ def check(browser, mobile):
         button.click()
     game.wait_for_selector('#gameStart')
     game.wait_for_function("track.src.includes('/audio/title.mp3') && !track.paused && track.currentTime > .1")
-    assert game.evaluate("localStorage.getItem('go2.ident.seen')")== '1'
+    assert game.evaluate("localStorage.getItem('go2.ident.v5.seen')")== '1'
     cues = game.evaluate('cues')
     print('mobile' if mobile else 'desktop', cues)
     assert cues[0] == ['play', True]

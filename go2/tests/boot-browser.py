@@ -28,7 +28,7 @@ with sync_playwright() as pw:
  b=pw.webkit.launch(executable_path=os.environ.get('WEBKIT_BIN')) if webkit else pw.chromium.launch(executable_path=os.environ.get('CHROME'),args=args)
  p=b.new_page(viewport=dict(width=844 if mobile else 640,height=390 if mobile else 360),has_touch=mobile,reduced_motion='reduce')
  p.set_default_timeout(120000)
- p.add_init_script("localStorage.setItem('go2.ident.seen','1')")
+ p.add_init_script("localStorage.setItem('go2.ident.v5.seen','1')")
  if webkit and not loss:p.add_init_script("const nativeContext=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type.startsWith('webgl'))return null;return nativeContext.call(this,type,...args)}")
  # Inspect only the actual drawing-context API; no simulated scene state.
  if loss:

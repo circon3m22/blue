@@ -20,7 +20,7 @@ with sync_playwright() as pw:
  p.set_default_timeout(120000);errors=[];p.on('pageerror',lambda e: errors.append(str(e)));p.on('crash',lambda _:print('BROWSER CRASH',flush=True))
  p.route('**/*.mp3*',lambda rt:rt.abort()) # no audio test in this smoke
  p.route('**/*.webm*',lambda rt:rt.abort());p.route('**/*.mp4*',lambda rt:rt.abort())
- p.add_init_script("localStorage.setItem('go2.ident.seen','1');localStorage.setItem('go2.pref.resolution','50');localStorage.setItem('go2-south-graphics','1')")
+ p.add_init_script("localStorage.setItem('go2.ident.v5.seen','1');localStorage.setItem('go2.pref.resolution','50');localStorage.setItem('go2-south-graphics','1')")
  if '--fast' in sys.argv:p.add_init_script("for(const n of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])WebGL2RenderingContext.prototype[n]=()=>{}")
  from urllib.parse import urlparse
  p.route('**/*',lambda rt:rt.fulfill(content_type='text/html',body=html) if urlparse(rt.request.url).path in ['/','/index.html'] else rt.fallback())

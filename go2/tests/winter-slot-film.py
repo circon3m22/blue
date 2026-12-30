@@ -37,7 +37,7 @@ with sync_playwright() as pw:
             # Escape before the audio-unlock gesture never opens the menu.
             f.locator('#unlockReel').focus();p.keyboard.press('Escape')
             assert opening.is_visible() and f.locator('#unlockReel').is_visible()
-            assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+            assert p.evaluate("localStorage.getItem('go2.ident.v5.seen')") is None
             unlock=f.locator('#unlockReel')
             unlock.tap() if mobile else unlock.click()
             start=time.monotonic()
@@ -53,12 +53,12 @@ with sync_playwright() as pw:
                 assert opening.is_visible(),label
                 assert not f.locator('#gameStart').is_visible()
             insist_full('first playback must not skip')
-            assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+            assert p.evaluate("localStorage.getItem('go2.ident.v5.seen')") is None
             p.screenshot(path=str(out/('intro-locked-mobile.png' if mobile else 'intro-locked-desktop.png')))
             f.locator('#gameStart').wait_for(state='visible')
             elapsed=time.monotonic()-start
             assert elapsed>=14,elapsed
-            assert p.evaluate("localStorage.getItem('go2.ident.seen')")=='1'
+            assert p.evaluate("localStorage.getItem('go2.ident.v5.seen')")=='1'
             assert f.locator('#introScene').count()==0 and f.locator('#skipReel,.go2-skip').count()==0
             # A *completed* film remembers the viewed flag, but manual
             # replay still runs to the end and ignores all skip attempts.
@@ -84,12 +84,12 @@ with sync_playwright() as pw:
         p.set_default_timeout(120000);p.goto(url,wait_until='commit');f=child(p,'/go2/')
         f.locator('#unlockReel').click()
         p.wait_for_timeout(400)
-        assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+        assert p.evaluate("localStorage.getItem('go2.ident.v5.seen')") is None
         p.evaluate("localStorage.setItem('go2.ident.started','1')")
         p.reload(wait_until='commit');f=child(p,'/go2/')
         f.locator('#unlockReel').wait_for(state='visible')
         assert not f.locator('#gameStart').is_visible()
-        assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+        assert p.evaluate("localStorage.getItem('go2.ident.v5.seen')") is None
         assert f.locator('#skipReel,.go2-skip').count()==0
         printj('INTRO_INTERRUPTED',p.evaluate("Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('go2.ident.')))"))
         p.close()
@@ -100,9 +100,9 @@ with sync_playwright() as pw:
         p.goto(url,wait_until='commit');f=child(p,'/go2/')
         f.locator('#unlockReel').click()
         f.locator('#gameStart').wait_for(state='visible',timeout=120000)
-        assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+        assert p.evaluate("localStorage.getItem('go2.ident.v5.seen')") is None
         assert f.locator('#skipReel,.go2-skip').count()==0
-        printj('INTRO_ERROR_RECOVERY',{'viewed':p.evaluate("localStorage.getItem('go2.ident.seen')"),'menu':f.locator('#gameStart').is_visible()})
+        printj('INTRO_ERROR_RECOVERY',{'viewed':p.evaluate("localStorage.getItem('go2.ident.v5.seen')"),'menu':f.locator('#gameStart').is_visible()})
         p.close()
     if '--intro-only' in sys.argv:
         browser.close();srv.shutdown();sys.exit()

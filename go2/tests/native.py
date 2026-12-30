@@ -190,7 +190,7 @@ with sync_playwright() as pw:
  gate(p,'b5',go,path)
  gate(p,'b9',go,path)
  assert not state(p)['items'],state(p)
- p.locator('#southPause').tap();p.locator('#saveSlot').tap();assert p.locator('#saveSlot').inner_text()=='Игра сохранена';p.evaluate("localStorage.setItem('go2.ident.seen','1')");p.goto(url+'?fixture='+tag,wait_until='domcontentloaded');p.locator('#titleLoad').tap();p.locator('#manual').tap();p.wait_for_function('window.qa?.keep?.roomId==="b9"')
+ p.locator('#southPause').tap();p.locator('#saveSlot').tap();assert p.locator('#saveSlot').inner_text()=='Игра сохранена';p.evaluate("localStorage.setItem('go2.ident.v5.seen','1')");p.goto(url+'?fixture='+tag,wait_until='domcontentloaded');p.locator('#titleLoad').tap();p.locator('#manual').tap();p.wait_for_function('window.qa?.keep?.roomId==="b9"')
  assert not state(p)['items']
  # A separate cleared checkpoint at the base of a flight lets us exercise
  # both directions with normal input; no staged movement up its steps.

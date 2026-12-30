@@ -80,13 +80,57 @@ function blueReel(canvas,transparent=false){
         const x=rand(i)*101,y=149+rand(i+16)*6
         box(i%3?'#ffc980':'#82edff',i%2?x:447-x,y,i%4?1:2)
       }
-      // Lantern room, gallery, tapered tower and keeper's cottage.
-      for(let i=0;i<33;i++)box('#081638',67-i*.076,108+i,7+i*.15)
-      box('#8acffa',73,109,1,18)
-      box('#071638',64,106,13,3);box('#071638',66,99,9,7)
-      box('#071638',68,97,5,2);box('#071638',70,93,1,5)
-      box('#fffcca',67,101,7,4);box('#ffae60',70,117,1,3)
-      box('#071638',50,127,17,11);box('#ffcf89',61,130,2,2)
+      // Moonlit headland. Draw each ledge and pine once on the native grid.
+      const halo=ctx.createRadialGradient(361,54,9,361,54,58)
+      halo.addColorStop(0,'#acfaff66');halo.addColorStop(1,'#73cdff00')
+      box(halo,301,0,120,115)
+      oval('#d7ffff',361,54,12)
+      oval('#28588e',357,50,11)
+      for(let j=0;j<20;j++){
+        const x=320+rand(j)*105,y=69+rand(j+40)*13
+        box('#86c9ee38',x,y,9+rand(j+7)*28)
+      }
+      for(let j=0;j<52;j++){
+        const x=rand(j)*94,w=2+rand(j+77)*5,y=139+sin(x*.07)*3
+        box('#081737',x,y,w,158-y)
+        box('#295589',x,y,w)
+      }
+      for(let j=0;j<18;j++){
+        const x=36*rand(j+12),y=131+rand(j+40)*13,h=10+rand(j)*21
+        for(let r=0;r<h;r++)box('#071532',x-r*.17,y-h+r,1+r*.34)
+      }
+      // Copper roof, lit masonry, stripe, gallery and the keeper's windows.
+      for(let y=93;y<=139;y++){
+        const w=5+floor((y-93)/10),x=70-w
+        box('#081535',x-1,y,2*w+3)
+        const red=y>=108&&y<117
+        box(red?'#983d49':'#455d89',x,y,2*w+1)
+        box(red?'#ec7655':'#94bdd6',x+floor(w*.77),y,w)
+        box(red?'#ffad7b':'#def9ef',70+w-2,y,2)
+      }
+      for(let y of [100,121,131]){
+        box('#0e2647',69,y,3,5);box('#ffbc6e',70,y+1,1,3)
+      }
+      box('#091936',60,91,21,3);box('#72adbf',60,90,21)
+      box('#0a2045',64,79,13,11);box('#ffd68b',65,81,11,8)
+      for(let x=61;x<=79;x+=3)box('#102449',x,87,1,4)
+      box('#102449',60,86,21);box('#112047',70,65,1,10)
+      for(let j=0;j<7;j++){
+        box('#102449',70-j,72+j,2*j+1)
+        box('#e18767',70,72+j,j)
+      }
+      box('#8bcee9',62,79,17);box('#ff9c6a',70,66,2,2)
+      box('#0b1c3c',39,128,23,11);box('#315279',51,128,10,10)
+      box('#0a1935',45,116,3,9)
+      for(let j=0;j<8;j++){
+        box('#172449',46-j,120+j,14+2*j)
+        box('#be6450',47-j,120+j,11+j)
+      }
+      for(let x of [42,47,54,57])box('#ffc67a',x,131,2,3)
+      for(let j=0;j<14;j++){
+        const x=rand(j+3)*87,y=142+rand(j)*13
+        box('#132d55',x,y,3+rand(j+21)*8,2)
+      }
     })
     // Sample the supplied badge on the same pixel grid as the coastline.
     // Test pixel centres once, retaining the cut-out behind the hind leg.
@@ -128,21 +172,48 @@ function blueReel(canvas,transparent=false){
     const sweep=smooth((clock-.12)/1.52)
     draw(night,0,0)
     // Light spreads from the lantern along the bay before the mark settles.
-    const radius=40+430*smooth(clock/1.26)
-    const dusk=ctx.createRadialGradient(71,103,0,71,103,radius)
+    const radius=70+440*smooth(clock/1.26)
+    const dusk=ctx.createRadialGradient(70,84,0,70,84,radius)
     dusk.addColorStop(0,'#02071700');dusk.addColorStop(1,'#020717')
     box(dusk,0,0,448,158)
-    const beam=ctx.createLinearGradient(71,103,360,104)
-    beam.addColorStop(0,'#fffadfa6');beam.addColorStop(1,'#f3ffff00')
-    ctx.save();ctx.translate(71,103);ctx.rotate(-.43+sweep*.56)
-    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(360,-42);ctx.lineTo(360,42);ctx.closePath()
-    ctx.translate(-71,-103);ctx.fillStyle=beam;ctx.fill();ctx.restore()
-    star(70,103,round(4+2*sin(clock*3)),cream)
+    for(let i=0;i<18;i++){
+      ctx.globalAlpha=.5+.46*sin(i*1.7+clock*4)
+      star(i%2?282+rand(i)*152:12+rand(i)*147,10+rand(i+16)*50,1,'#a5eaff')
+    }
+    ctx.globalAlpha=1
+    // Feather the two edges of the rotating cone, with a bright axial ray.
+    ctx.save();ctx.translate(70,84);ctx.rotate(-.64+.91*sweep)
+    const beam=ctx.createLinearGradient(0,0,351,0)
+    beam.addColorStop(0,'#ffecaf49');beam.addColorStop(.52,'#bdfaff1d');beam.addColorStop(1,'#92dfff00')
+    ctx.fillStyle=beam
+    for(const width of [56,48,41,34,26,17,5]){
+      ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(351,-width);ctx.lineTo(351,width);ctx.lineTo(0,2);ctx.fill()
+    }
+    ctx.restore()
+    const pulse=.5+.5*cos((clock-.83)*3.1)
+    const lamp=ctx.createRadialGradient(70,84,1,70,84,18+16*pulse)
+    lamp.addColorStop(0,'#fffada');lamp.addColorStop(.2,'#ffcc6d8a');lamp.addColorStop(1,'#ff9b4200')
+    box(lamp,34,48,72,72);star(70,84,round(3+5*pulse),cream)
+    // Low fishing boat in silhouette, mirrored by the water pass below.
+    const bx=round(300+clock*5),by=round(154+sin(clock*4))
+    box('#112248',bx,by,24,2);box('#112248',bx+3,by+2,18)
+    box('#173058',bx+7,by-5,10,5);box('#091d40',bx+12,by-15,1,12)
+    line('#264675',bx+12,by-13,bx+21,by)
+    box('#ffd887',bx+8,by-4,3,2);box('#ffa96a',bx+12,by-15)
+    for(let j=0;j<4;j++){
+      const x=322+j*13-clock*14,y=93+5*sin(j*3.9+clock*.7),lift=sin(clock*7+j)*2
+      for(let d of [-1,1])line('#0f2e56',x,y,x+4*d,y-1-lift)
+    }
     const reveal=smooth((clock-.24)/.62)
     ctx.globalAlpha=reveal
     draw(badge,186,29+10*(1-reveal))
     credit('BLUE GAMES',110,2,14,clock-.63)
     credit('PRESENTS',135,1,10,clock-1.08)
+    for(const d of [-1,1]){
+      const w=round(18*smooth((clock-1.32)/.5))
+      if(w)line('#9deaff',224+d*45,138,224+d*(45+w),138)
+      if(w===18)star(224+d*65,138,1,cream)
+    }
     // Reflect the sky and type in receding ripples, in the same canvas.
     box(ramp(252,['#67ceff','#247ebb','#143577','#071436','#040820']),0,158,448,94)
     ctx.globalAlpha=1-smooth(clock/1.25)
