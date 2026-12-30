@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><script src="./surface-cache.js?v=qa-22c61517960f"></script><script src="./terrain-work.js?v=qa-b88145b7df25"></script><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-35773cde7871"></script><link rel="stylesheet" href="./field-book.css?v=qa-792da50be8a1"><script src="./field-book.js?v=qa-38c371b47a7f"></script><script src="./arsenal.js?v=qa-969554e0059d"></script>
+<script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-a23cab096b9c"></script><link rel="stylesheet" href="./field-book.css?v=qa-792da50be8a1"><script src="./field-book.js?v=qa-38c371b47a7f"></script><script src="./arsenal.js?v=qa-969554e0059d"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -556,12 +556,12 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./atlas-landmarks.js?v=yard1"></script>
 <link rel="stylesheet" href="./eyrie.css?v=trail11">
 <script src="./skebob.js?v=qa-f52fbe13a954"></script>
-<script src="./grotto.js?v=2"></script><script src="./eyrie.js?v=journey3"></script>
-<script src="./keep.js?v=qa-985ebc92908c"></script>
+<script src="./grotto.js?v=2"></script><script src="./afterglow.js?v=qa-8881eb59ad70"></script><script src="./eyrie.js?v=qa-d0b4ec36fbfc"></script>
+<script src="./keep.js?v=qa-a5632a93a6f9"></script>
 <script src="./forest.js?v=qa-b8270bac3719"></script>
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=qa-68b35c053436"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-ad1cc35da105"></script>
+<script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-fc6fe46744ca"></script>
 <script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./bay.js?v=qa-53fd8e4aaf2b"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-bf1b4ba05dd9"></script><link rel="stylesheet" href="./locker.css?v=qa-739d75cbd19b">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=spark2"></script>
@@ -26678,6 +26678,7 @@ diffuseColor.a*=wetlandAlpha;`,
     voyage.mountainRaid=()=>eyrie?.patrolling;
     voyage.cover=Bombs.cover;
     voyage.nestEntrance=()=>eyrie?.destination;
+    voyage.nextName=()=>eyrie?.followup;
     voyage.barbacan=()=>{
       if(!castle.data.started&&!castle.data.end){
         const [dx,dz]=keepExteriorPlan().entrance,[x,z]=Wilds.sites[1]
@@ -26786,7 +26787,7 @@ diffuseColor.a*=wetlandAlpha;`,
     eyrie=createEyrie(be,c,CoveArt,castle,{...castleAPI,ridge:Ridge,floor:Mn,
       guard:()=>makeGuard('guard'),bird:()=>makeBird(),cover:Bombs.cover,play:(...args)=>g.play(...args),music:()=>KordaScore.combat(),
       change:inside=>{keep=inside?eyrie:castle;document.body.classList.toggle("inEyrie",inside)},
-      forceTop:()=>w.fixedMode(true)
+      save:()=>snapshot("auto"),forceTop:()=>w.fixedMode(true)
     });
     // Keep the existing reload control in the actual castle header, not behind it.
     // Move the same element so its listeners, accessibility label and ammo state survive.
@@ -27580,8 +27581,9 @@ diffuseColor.a*=wetlandAlpha;`,
       else if(save.port)v.p.copy(state.p)
       else v.arrive(state)
       if(save.kit)qt.combat.selectorKey(Arsenal.weapon);
-      const burrow=/^burrow[012]$/.test(save.keepRoom)
-      castle.restore(burrow?null:save.keepRoom,save.keepData,k().p);
+      const burrow=/^burrow[012]$/.test(save.keepRoom),line=/^line[012]$/.test(save.keepRoom)
+      castle.restore(burrow||line?null:save.keepRoom,save.keepData,k().p);
+      if(line)eyrie.enterLine(true);
       if(burrow)eyrie.enter(Number(save.keepRoom.at(-1)),true);
       w.reset(k().p);It();nt()
     }
@@ -27847,6 +27849,9 @@ diffuseColor.a*=wetlandAlpha;`,
         (Te("#tags").hidden = !0),
         Te("#names").classList.add("on"),
         xe(1));
+    }
+    if(Afterglow.codes.includes(location.hash.slice(1))&&castle.data.eyrie?.done){
+      visitColony();eyrie.enterLine()
     }
     const mission=location.hash.match(/^#mission([2-6])$/)?.[1]
     if(mission){

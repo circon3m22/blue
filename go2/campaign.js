@@ -22,13 +22,16 @@ const Campaign=(()=>{
   ]
   const islandStages=[['arrival','Пробуждение на пляже'],['beach','Пролог · После шторма'],['mission2','02  Лесной стан'],
     ['mission3','03  Затопленная Заводь'],['mission4','04  Солнечный телеграф'],['mission5','05  Последний промер'],
-    ['mission6','06  Эхо перевала'],['castle','Замок'],['nests','Гнёзда скебобов']]
+    ['mission6','06  Эхо перевала'],['castle','Замок'],['nests','Гнёзда скебобов'],
+    ['rail','Последняя смена'],['tide','Под обратной волной'],['zenith','Небо под ногами']]
+  const lineStages=['rail','tide','zenith']
   const valid=(list,id)=>list.some(([key])=>key===id)
   function unlocked(id){
-    if(!/^mission|^(castle|nests)$/.test(id))return true
+    if(!lineStages.includes(id)&&!/^mission|^(castle|nests)$/.test(id))return true
     try{
       const data=JSON.parse(get('go2.delivery.2')),keep=JSON.parse(get('go2.keep.1'))
       if(!data?.done)return false
+      if(lineStages.includes(id))return !!keep?.eyrie?.done&&(keep.eyrie.line?.chapter||0)>=lineStages.indexOf(id)
       if(id==='nests')return !!keep?.end
       if(id==='castle')return data.next>=7||!!keep?.started
       return Number(id.slice(7))<=(data.next||2)
@@ -111,7 +114,13 @@ const Campaign=(()=>{
     if(!winter&&hash!=='arrival'&&hash!=='beach'){
       const next=Number(hash.slice(7))||7
       try{
-        if(hash==='nests'&&stageSelection){
+        if(lineStages.includes(hash)&&stageSelection){
+          const chapter=lineStages.indexOf(hash)
+          localStorage.setItem('go2.keep.1',JSON.stringify({
+            end:true,started:true,bossHP:0,flags:{'r5!':true},
+            eyrie:{saved:7,dead:{boss:true,court4:true,'court-4':true},done:true,line:{chapter,step:0}}
+          }))
+        }else if(hash==='nests'&&stageSelection){
           // Only the castle is complete. Start outside with all three cages locked.
           localStorage.setItem('go2.keep.1',JSON.stringify({
             end:true,started:true,bossHP:0,flags:{'r5!':true},

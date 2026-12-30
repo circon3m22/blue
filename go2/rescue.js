@@ -871,7 +871,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const nest=chapter()>6&&world?.nestEntrance?.()
     if(quest.length>1)quest.sort((a,b)=>dist(p,a.pos)-dist(p,b.pos))
     const keepCrate=waypoint?.kind==='box'&&quest.find(q=>q.bit===waypoint.bit)
-    waypoint=nest?target(nest,'Вход в пещеры скебобов','gate'):gate?target(gate,'Доберись до южного барбакана','gate'):bell||keepCrate||quest[0]||null
+    waypoint=nest?target(nest,world.nextName?.()||'Вход в пещеры скебобов','gate'):gate?target(gate,'Доберись до южного барбакана','gate'):bell||keepCrate||quest[0]||null
     for(const box of ward){
       const opened=!!(state.opened&1<<box.j)
       box.lid.rotation.x=opened?-1.35:0
@@ -929,7 +929,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
   }
   function signal(p,pin){
-    const mission=chapter()<=6&&!idle()||(!pin&&waypoint?.kind==='gate')
+    const mission=chapter()<=6&&!idle()||!!world?.nextName?.()||(!pin&&waypoint?.kind==='gate')
     const goal=mission?waypoint:pin?target(vec(pin[0],pin[1]),'Метка','pin'):waypoint
     const out={target:goal?.pos,hints:[],route:[],enemies:[],mission,pinned:!mission&&!!pin}
     if(goal&&dist(p,goal.pos)>.25){
@@ -982,5 +982,5 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     refresh(){aid.hidden=!state.med;doses.textContent=state.med},
     give(count){state.med+=count;this.refresh();save()},
   }
-  return {med,ashore,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=6&&!idle()},get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>6},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},raidsOnLand,get guards(){return raidsOnLand?.enemies.length&&root.visible?guards.concat(raidsOnLand.enemies):guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
+  return {med,ashore,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=6&&!idle()||!!world?.nextName?.()},get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>6},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},raidsOnLand,get guards(){return raidsOnLand?.enemies.length&&root.visible?guards.concat(raidsOnLand.enemies):guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
 }

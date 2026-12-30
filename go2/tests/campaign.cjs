@@ -148,3 +148,17 @@ test('stage jumps carry inventory, exploration and camp loot, and back up the ol
  assert.equal(data['go2.armory.1'],undefined)
  assert.equal(data['go2.delivery.2'],undefined)
 })
+test('the three expeditions start after the flock, in order, even from a completed slot',()=>{
+ const ids=['rail','tide','zenith']
+ for(const [chapter,id] of ids.entries()){
+   const data={'go2.campaign.1':'island','go2.keep.1':'{"end":true,"eyrie":{"done":true,"line":{"complete":true}}}','go2.armory.1':'{"bag":{"tea":2}}'}
+   boot(data,'#'+id,'?chapterStart=select')
+   const saved=JSON.parse(data['go2.keep.1'])
+   assert.ok(saved.end&&saved.eyrie.done)
+   assert.equal(saved.eyrie.saved,7)
+   assert.deepEqual(saved.eyrie.line,{chapter,step:0})
+   assert.equal(boot(data,'#'+id).location.url,undefined)
+   assert.equal(JSON.parse(data['go2.armory.1']).bag.tea,2)
+   if(chapter<2)assert.equal(boot(data,'#'+ids[chapter+1]).location.hash,'#beach')
+ }
+})
