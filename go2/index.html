@@ -564,7 +564,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./raids.js?v=yard1"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=pilot3"></script>
 <script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=plum3"></script><link rel="stylesheet" href="./locker.css?v=plum3">
 <script src="./score.js?v=trail11"></script>
-<script src="./matter.js?v=1"></script>
+<script src="./matter.js?v=spark2"></script>
 
 <script src="./shore.js?v=compact1"></script><link rel="stylesheet" href="./photo-gallery.css?v=lens3"><script src="./photo-gallery.js?v=lens3"></script><script src="./still-capture.js?v=1"></script><script src="./title.js?v=pass8"></script>
 <script id="goatBootMonitor" src="./boot.js?v=pass8"></script>
@@ -18503,18 +18503,10 @@ landPos=position;coastNormal=normal;`,
         tone.connect(gain).connect(s);tone.start(start);tone.stop(start+tail+.01);
       }
     }
-    function resonance(){
-      if(a||!o||r||n?.state!=="running")return;
-      for(const [i,hz] of [587,880,1174].entries()){
-        const tone=n.createOscillator(),gain=n.createGain(),start=n.currentTime+i*.095;
-        tone.frequency.value=hz;
-        gain.gain.setValueAtTime(0,start);
-        gain.gain.linearRampToValueAtTime(.072,start+.014);
-        gain.gain.exponentialRampToValueAtTime(.0001,start+1.6);
-        tone.connect(gain).connect(s);tone.start(start);tone.stop(start+1.65)
-      }
+    function energy(){
+      if(!a&&o&&!r&&n?.state==="running")return matterEnergy(n,s)
     }
-    return { cedarAlarm, resonance, unlock: F, tick: O, play: L, setMuted: z, setVisible: W, dispose: et, getContext: () => n };
+    return { cedarAlarm, energy, unlock: F, tick: O, play: L, setMuted: z, setVisible: W, dispose: et, getContext: () => n };
   }
   var { PI: Zl, sin: ws, cos: ni, tan: R0, abs: TM, max: Ci, min: B0, hypot: CM, sqrt: _5, exp: IM } = Math,
     bs = (i, t, e) => Ci(t, B0(e, i)),
@@ -26367,7 +26359,7 @@ diffuseColor.a*=wetlandAlpha;`,
     let shoreTrees;
     const probe=new Z();
     const matter=createMatter(be,c,{
-      floor:Cove.floor,reduced:q,chime:g.resonance,
+      floor:Cove.floor,reduced:q,energy:g.energy,
       blocked(x,y,z){
         if(!shoreTrees){
           const palms=[];
