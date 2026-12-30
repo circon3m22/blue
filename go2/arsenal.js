@@ -1,13 +1,14 @@
 // One magazine per gun, shared by every walker and combat scene.
 const Arsenal=(()=>{
   const key='go2.armory.1', guns=['paw','pistol','club','uzi','revolver','volley'], throws=['frag','fire','smoke','flash','c4']
+  const craftCost=5
   const catalog={
     // Keep the old item key so existing purchases become bottles.
     tea:['Живчик',18,1,'20 с · скорость +40% · урон ×2 · защита от одного удара'],
     carcass:['Тушка',0,1,'Скупщик в лавке · 2 дублона'],
     hemp:['Конопля',0,1,'Волокно для пошива одежды'],
-    berry:['Клюква',0,1,'3 ягоды → 1 шприц'],
-    apple:['Гнилое яблоко',0,1,'1 яблоко → 1 Живчик'],
+    berry:['Клюква',0,1,craftCost+' ягод → 1 шприц'],
+    apple:['Гнилое яблоко',0,1,craftCost+' яблок → 1 Живчик'],
     club:['Дубинка',0,1,'Ближний бой · ломает деревья'],
     pistol:['Пистолет',14,1,'9 мм · магазин на 17'],
     uzi:['УЗИ',32,1,'9 мм · магазин на 32'],
@@ -66,7 +67,7 @@ const Arsenal=(()=>{
     return give(id)
   }
   function craft(id,med){
-    const cost=id==='berry'?3:id==='apple'?1:0
+    const cost=id==='berry'||id==='apple'?craftCost:0
     if(!cost||qty(id)<cost||id==='berry'&&!med)return false
     state.bag[id]-=cost
     if(!qty(id))delete state.bag[id]
@@ -226,7 +227,7 @@ const Arsenal=(()=>{
     const brush=state.wear.body==='coat'?1:1-drag
     return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
   }
-  const api={patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={craftCost,patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

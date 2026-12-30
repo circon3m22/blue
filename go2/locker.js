@@ -151,9 +151,7 @@ const Locker=(()=>{
     }
     const el=document.createElement('div')
     el.className='locker';host.append(el)
-    const filters={all:'Все',arms:'Оружие',wear:'Одежда',stock:'Запасы'}
-    const category=id=>items[id][4]?'wear':A.guns.includes(id)||A.throws.includes(id)?'arms':'stock'
-    let selected=null,message='',filter='all',timer
+    let selected=null,message='',timer
     function updateEnergy(){
       clearTimeout(timer)
       const badge=el.querySelector('.boost')
@@ -164,15 +162,16 @@ const Locker=(()=>{
       timer=setTimeout(()=>{if(el.closest('dialog[open]'))updateEnergy()},1000)
     }
     function draw(){
-      const owned=Object.keys(items).filter(id=>A.qty(id)&&(filter==='all'||category(id)===filter))
+      const owned=Object.keys(items).filter(id=>A.qty(id))
       const lastBottle=selected==='tea'&&!A.qty('tea')
-      if(!lastBottle&&!owned.includes(selected))selected=owned[0]
-      const [name,,,desc,slot,armor]=items[selected]||['Пока пусто',0,0,filter==='stock'?'Купи живчик или патроны в лавке.':'Здесь появятся найденные вещи.']
+      if(!lastBottle&&!owned.includes(selected))selected=null
+      const [name,,,desc,slot,armor]=items[selected]||['',0,0,'']
       const equipped=slot&&A.outfit[slot]===selected
       const weapon=A.guns.indexOf(selected),bomb=A.throws.indexOf(selected)
+      const insufficient=(selected==='apple'||selected==='berry')&&A.qty(selected)<A.craftCost
       let action=''
       if(selected==='apple')action='Сделать Живчик'
-      else if(selected==='berry'&&medKit&&A.qty('berry')>=3)action='Сделать шприц'
+      else if(selected==='berry'&&medKit)action='Сделать шприц'
       else if(slot)action=equipped?'Снять':'Надеть'
       else if(choose){
         if(selected==='tea'&&!lastBottle&&!A.state.energy)action='Выпить'
@@ -187,22 +186,21 @@ const Locker=(()=>{
       const shield=glyph('#d0b9ff','M2 2h4V1h4v1h4v8h-2v2h-2v2H6v-2H4v-2H2zM5 5v4h2v2h2V9h2V5z')
       const empty={head:'cap',body:'coat',feet:'boots'}
       el.innerHTML=`<div class="doll"><div class="turntable"></div>
+        <div class="reserves">${metric('Дублоны','◈',wallet)}${metric('Защита',shield,A.protection)}${metric('Патроны',art('ammo'),A.qty('ammo'))}${metric('Шприцы',med,doses)}${metric('Живчик',art('tea'),A.qty('tea'))}</div>
         <div class="loadout">${Object.entries(A.slots).map(([k,label])=>{
           const id=A.outfit[k],title=id?items[id][0]:label
           return '<button data-wear="'+k+'" title="'+title+'" aria-label="'+title+'" data-id="'+(id||'')+'" '+(!id?'disabled':'')+'>'+art(id||empty[k])+'</button>'
         }).join('')}</div></div>
         <div class="stock">
-        <div class="reserves">${metric('Дублоны','◈',wallet)}${metric('Защита',shield,A.protection)}${metric('Патроны',art('ammo'),A.qty('ammo'))}${metric('Шприцы',med,doses)}${metric('Живчик',art('tea'),A.qty('tea'))}</div>
-        <div class="filters" role="group" aria-label="Разделы рюкзака">${Object.entries(filters).map(([id,label])=>
-          '<button data-filter="'+id+'" aria-pressed="'+(filter===id)+'">'+label+'</button>').join('')}</div>
         <div class="tiles">
         ${owned.map(id=>'<button data-id="'+id+'" aria-label="'+items[id][0]+'" aria-pressed="'+(selected===id)+'">'+art(id)+'<small>'+(Object.values(A.outfit).includes(id)||A.guns[A.weapon]===id?'✓':A.qty(id)>1?A.qty(id):'')+'</small></button>').join('')}
+        ${'<i aria-hidden="true"></i>'.repeat(Math.max(0,36-owned.length))}
         </div>
-        <div class="inspect"><div class="itemHeader"><strong>${name}${selected==='tea'?' ×'+A.qty('tea'):''}</strong><span class="boost" hidden></span></div>
+        <div class="inspect"${selected||message?'':' hidden'}><div class="itemHeader"><strong>${name}${selected==='tea'?' ×'+A.qty('tea'):''}</strong><span class="boost" hidden></span></div>
         ${selected==='tea'&&!choose?'Можно выпить на острове.':desc}
         ${armor&&A.qty(selected)?' · Осталось '+A.state.hp[selected]:''}
         ${weapon>=1&&weapon!==2?' · Заряжено '+A.clips[weapon]:''}
-        <div role="status">${message}</div>${action?'<button class="use">'+action+'</button>':''}</div></div>`
+        <div role="status">${message}</div>${action?'<button class="use" '+(insufficient?'disabled':'')+'>'+action+'</button>':''}</div></div>`
       if(selected==='hemp'){
         const recipes=document.createElement('div')
         recipes.className='patterns'
@@ -212,7 +210,7 @@ const Locker=(()=>{
           button.innerHTML=art(id)+(A.qty(id)?'✓':'×'+cost)
           button.setAttribute('aria-label','Сшить · '+items[id][0]+' · '+cost)
           button.onclick=()=>{
-            if(A.sew(id)){selected=id;filter='wear';message='Сшито';GearKit.sound('open');draw()}
+            if(A.sew(id)){selected=id;message='Сшито';GearKit.sound('open');draw()}
           }
           recipes.append(button)
         }
@@ -220,12 +218,8 @@ const Locker=(()=>{
       }
       updateEnergy()
       showModel(el)
-      for(const tab of el.querySelectorAll('[data-filter]'))tab.onclick=()=>{
-        filter=tab.dataset.filter;selected=null;message='';GearKit.sound('tick');draw()
-      }
       for(const b of el.querySelectorAll('[data-id]'))b.onclick=()=>{
-        if(b.dataset.wear)filter='wear'
-        selected=b.dataset.id;message='';GearKit.sound('tick');draw()
+        selected=selected===b.dataset.id?null:b.dataset.id;message='';GearKit.sound('tick');draw()
       }
       for(const button of el.querySelectorAll('.tiles button')){
         const id=button.dataset.id,slot=items[id][4]
@@ -260,7 +254,7 @@ const Locker=(()=>{
         if(selected==='berry'||selected==='apple'){
           if(!A.craft(selected,medKit))return
           message=selected==='apple'?'+1 Живчик':'+1 шприц'
-          if(selected==='apple')selected='tea'
+          if(!A.qty(selected))selected=null
         }else if(selected==='tea'){
           if(!A.drink())return
           message='Живчик действует'

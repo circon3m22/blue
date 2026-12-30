@@ -52,28 +52,28 @@ body #folio.satchel[open] .bar button:after{
 }
 #folio.satchel .pack{position:relative;isolation:isolate;padding:var(--space) 2.6%}
 #folio.satchel .packChart{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;opacity:.72}
-#folio.satchel .locker{display:grid;grid-template-columns:29% 1fr;gap:3.3%;align-items:start}
+#folio.satchel .locker{display:grid;grid-template-columns:27% minmax(0,1fr);gap:3.3%;align-items:start}
 #folio .locker *{min-width:0;box-sizing:border-box}
-#folio .locker .turntable{display:grid;position:relative;height:clamp(110px,31dvh,280px);isolation:isolate;overflow:hidden}
+#folio .locker .turntable{display:grid;position:relative;height:clamp(110px,30dvh,258px);isolation:isolate;overflow:hidden}
 #folio .turntable canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;image-rendering:auto}
 #folio .turntable:before,#folio .turntable:after{position:absolute;top:48%;content:"";width:.55em;height:.55em;color:var(--muted);border-top:3px solid;border-right:3px solid;pointer-events:none}
 #folio .turntable:before{left:6%;transform:rotate(-135deg)}
 #folio .turntable:after{right:6%;transform:rotate(45deg)}
-#folio .doll .loadout{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:var(--space)}
+#folio .doll .loadout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:min(100%,26dvh);margin:auto}
 body #folio.satchel[open] .doll button{aspect-ratio:1.04;display:grid;place-items:center;background:#302649d9}
 #folio .doll svg{width:100%;height:100%}
 body #folio.satchel[open] .doll button:disabled{opacity:.42;filter:grayscale(1);cursor:default}
 body #folio.satchel[open] .doll button.receiving{opacity:1;outline:2px solid #61ffdc}
-#folio .locker .reserves,.locker .itemHeader{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
-#folio .locker .reserves{color:#e4d8ff;padding:.36em 0 .72em}
+#folio .locker .itemHeader{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#folio .locker .reserves{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;align-items:center;gap:.22em 0;max-width:14em;color:#e4d8ff;margin:.45em auto .6em;font-variant-numeric:tabular-nums}
 #folio .reserves span:first-child,#folio .itemHeader strong{color:var(--gold)}
 #folio .reserves span:last-child,#folio .boost,#folio .locker [role=status]{color:#87efc3}
-#folio .locker .filters{display:grid;grid-template-columns:.73fr repeat(3,1fr);gap:4px}
-body #folio.satchel[open] .filters button{color:var(--muted);border-bottom:2px solid var(--line)}
-body #folio.satchel[open] .filters [aria-pressed=true],body #folio.satchel[open] .inspect .use{background:var(--gold);color:#241733;clip-path:var(--ui-cut);border:0}
-#folio .locker .tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(3px,.65dvh,8px);margin:var(--space) 0}
-body #folio.satchel[open] .tiles :is(i,button){position:relative;display:grid;place-items:center;aspect-ratio:1.14;width:100%;padding:0;background:#302649d9;box-shadow:none;min-height:0;touch-action:pan-y}
-body #folio.satchel[open] .tiles i{background:#cbbaff0c}
+body #folio.satchel[open] .inspect[hidden]{display:none}
+body #folio.satchel[open] .inspect .use:disabled{background:#39304e;color:#b9aaca;cursor:default}
+body #folio.satchel[open] .inspect .use{background:var(--gold);color:#241733;clip-path:var(--ui-cut);border:0}
+#folio .locker .tiles{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(3px,.57dvh,6px);margin-bottom:var(--space)}
+body #folio.satchel[open] .tiles :is(i,button){position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;padding:0;background:#33294e;box-shadow:inset 0 2px #201932,inset 0 -2px #54446a;min-height:0;touch-action:pan-y}
+body #folio.satchel[open] .tiles i{background:#292140}
 body #folio.satchel[open] .tiles button.wearable{touch-action:none}
 body #folio.satchel[open] .tiles [aria-pressed=true]{background:#5b4051;box-shadow:inset 0 0 0 3px var(--gold)}
 #folio .tiles svg{position:absolute;width:82%;height:85%}
@@ -84,7 +84,8 @@ body #folio.satchel[open] .inspect{display:grid;grid-template-columns:1fr auto;a
 body #folio.satchel[open] .inspect .use{grid-column:2;grid-row:1/4;align-self:center;min-width:7.3em;padding:.6em}
 #folio .inspect [role=status]{grid-column:1}
 #folio .inspect [role=status]:empty{display:none}
-#folio .reserves span{display:flex;align-items:center;gap:.32em}
+#folio .reserves span{grid-column:span 2;display:flex;align-items:center;gap:.22em}
+#folio .reserves span:nth-child(4){grid-column:2/4}
 #folio .reserves svg{width:1.36em;height:1.36em}
 #folio .reserves span[title="Шприцы"] svg{width:1.05em}
 #folio.satchel details:not([open])>summary{color:var(--muted)}
@@ -93,16 +94,21 @@ body #folio.satchel[open] .inspect .use{grid-column:2;grid-row:1/4;align-self:ce
 #folio.satchel summary{cursor:pointer}
 body #folio.satchel[open] button:enabled:hover{color:var(--gold);background:#493963}
 body #folio.satchel[open] button:focus-visible{outline:none;color:var(--gold);background:#493963}
-@media(max-height:500px){
- body #folio.satchel[open] .tiles :is(button,i){aspect-ratio:1.31}
- #folio.satchel .locker .reserves{padding:0 0 .42em}
- body #folio.satchel[open] .doll button{padding:1px}
- body #folio.satchel[open] .inspect{padding-top:.42em}
+@media (pointer:fine) and (min-width:931px) and (min-height:521px){
+ body #folio.satchel[open] .inspect{min-height:4.7em}
+ body #folio.satchel[open] .inspect[hidden]{display:block;visibility:hidden}
 }
-@media(max-width:550px){
- #folio.satchel .locker{grid-template-columns:1fr;gap:8px}
- #folio .locker .doll{display:grid;grid-template-columns:1fr 1fr}
- #folio .doll .loadout{align-content:center}
+@media (pointer:coarse),(max-width:930px),(max-height:520px){
+ body #folio.satchel[open] .pack{padding:1.5dvh 1%}
+ #folio.satchel .locker{grid-template-columns:27% minmax(0,1fr);gap:2.4%}
+ #folio .locker .turntable{height:40dvh}
+ #folio .locker .reserves{margin:.25em auto .45em;gap:.15em 0}
+ #folio .doll .loadout{width:min(100%,39dvh)}
+ body #folio.satchel[open] .doll button{padding:1px}
+ body #folio.satchel[open] .tiles i:nth-child(n+28){display:none}
+ #folio .locker .stock{width:min(100%,162dvh);justify-self:center;padding-top:3dvh}
+ body #folio.satchel[open] .inspect{padding-top:.42em}
+ body #folio.satchel[open] .inspect .use{min-height:40px;padding:.45em}
 }
 @media(prefers-reduced-motion:no-preference){
  body #folio.satchel[open]{animation:openPack .18s ease-out}

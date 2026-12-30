@@ -27,11 +27,5 @@ body #fieldBook[open]{
  #fieldBook section{grid-template-columns:repeat(3,1fr)}
  #fieldBook header{font-size:1.3em;padding:0}
  #fieldBook nav button{min-height:39px;padding:.4em}
- body #folio.satchel[open] .pack{padding:1.5dvh 1%}
- body #folio.satchel[open] .locker{grid-template-columns:25% minmax(0,1fr);gap:2.4%}
- body #folio.satchel[open] .locker .doll{display:block}
- body #folio.satchel[open] .locker .turntable{height:42dvh}
- body #folio.satchel[open] .tiles{max-height:41dvh;overflow-y:auto;align-content:start;touch-action:pan-y}
- body #folio.satchel[open] .locker .tiles button{aspect-ratio:1.32}
- body #folio.satchel[open] .inspect .use{min-height:40px;padding:.45em}
+
 }
