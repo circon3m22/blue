@@ -304,7 +304,7 @@ const Campaign=(()=>{
     picker.value=KordaPro.read()
     picker.onchange=()=>graphics.setProfile(Number(picker.value))
     range('video','resolution','Масштаб рендера')
-    add('video','<small>MEDIUM — классические пиксели. PRO — тот же стиль с объёмным светом, тенями и отражениями.</small>')
+    add('video','<small>MEDIUM — классические пиксели. PRO — объёмный свет и отражения. PRO+ — более точные тени, лучи и отражения. Высокая нагрузка на графику.</small>')
     if(!title)proxy('video',winter?'view':'southView','Камера')
     option('general','photo','Фоторежим',()=> '→',()=>{
       panel.close();panel.remove()

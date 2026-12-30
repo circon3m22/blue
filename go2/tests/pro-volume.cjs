@@ -90,3 +90,16 @@ test('emissive objects use camera coordinates and clear when changing scenes or 
   draw()
   assert(air.uniforms.airEnabled.value)
 })
+test('PRO+ resolves more of the air buffer and returns to PRO without another scene',()=>{
+  const {draw,air,renderer}=rig()
+  air.uniforms.proPlus.value=true
+  draw()
+  const map=air.uniforms.proAir.value
+  assert.equal(map.image.width,540)
+  assert.equal(renderer.pass.highQuality.value,true)
+  air.uniforms.proPlus.value=false
+  draw()
+  assert.equal(map.image.width,405)
+  assert.equal(renderer.pass.highQuality.value,false)
+  assert.equal(renderer.calls,2)
+})

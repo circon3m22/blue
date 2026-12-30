@@ -29,8 +29,8 @@ test('island: unsupported shader / previously degraded R3 never labelled PRO',()
  const rejected=islandRig('shader');assert.equal(rejected.draw({large:true},{},true).quality,'MEDIUM');assert.deepEqual(rejected.calls,[4,1])
  const degraded=islandRig('shader','degraded');assert.equal(degraded.draw({large:true},{},true).quality,'COMPAT');assert.deepEqual(degraded.calls,['direct'])
 })
-const winter=section('winter.html',' function winterStill(scene,camera){',' const root=document.documentElement')
-function winterRig(reason){
+const winter=section('winter.html',' function winterStill(scene,camera,plus=false){',' const root=document.documentElement')
+function winterRig(reason,plus=false){
  const calls=[]
  const gl={isContextLost:()=>false},target={id:'preview'},t={
   ratio:1,target,getContext:()=>gl,getPixelRatio(){return this.ratio},setPixelRatio(v){this.ratio=v},
@@ -44,11 +44,19 @@ function winterRig(reason){
  }
  const api={limits:()=>({pixels:8294400}),plan:(x,y,b)=>b.pixels>1800000?4:2,drain(){},checked:()=>true,snapshot:()=>({png:true})}
  const draw=vm.runInNewContext(winter+';winterStill',{t,n,KordaStill:api,pt:class{},e:{}})
- const result=draw({children:[]},{layers:{mask:5}});assert.equal(t.ratio,1);assert.equal(t.target,target);assert.equal(t.debug.onShaderError,null)
+ const result=draw({children:[]},{layers:{mask:5}},plus);assert.equal(t.ratio,1);assert.equal(t.target,target);assert.equal(t.debug.onShaderError,null)
  return {calls,result}
 }
 test('winter: framebuffer-memory failure retains PRO at a smaller resolution; shader failure remains visibly MEDIUM',()=>{
  const a=winterRig('memory'),b=winterRig('shader')
  assert.equal(a.result.quality,'PRO');assert.deepEqual(a.calls,[[4,4],[4,2]])
  assert.equal(b.result.quality,'MEDIUM');assert.deepEqual(b.calls,[[4,4],[1,4]])
+})
+test('PRO+ captures use their selected lighting on both maps',()=>{
+ const island=islandRig()
+ assert.equal(island.draw({}, {}, false, true).quality,'PRO+')
+ assert.deepEqual(island.calls,[5])
+ const winter=winterRig(null,true)
+ assert.equal(winter.result.quality,'PRO+')
+ assert.deepEqual(winter.calls,[[5,4]])
 })

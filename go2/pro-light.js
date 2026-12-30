@@ -1,16 +1,17 @@
 // Shared render profile. Keep the original pixel and PRO save IDs.
 const KordaPro=(()=>{
   const desktop=matchMedia('(any-pointer:fine)').matches || !matchMedia('(pointer:coarse)').matches
-  const labels=Object.freeze({1:'MEDIUM',4:'PRO'})
+  const labels=Object.freeze({1:'MEDIUM',4:'PRO',5:'PRO+'})
   const read=(key='go2-south-graphics')=>{
     try{
       const value=localStorage.getItem(key)
+      if(value==="5")return 5
       // Legacy clear/pixel presets share MEDIUM. Cinematic upgrades to PRO.
       if(value!=null && /^[0-4]$/.test(value))return Number(value)>=3?4:1
     }catch{}
     return desktop?4:1
   }
-  const next=mode=>mode===4?1:4
+  const next=mode=>mode===4?5:mode===5?1:4
   // The print grid follows CSS pixels. Device DPR only affects lighting detail.
   function cell(width,height,winter=false){
     return Math.max(1,Math.round(Math.min(height/(winter?372:334),width/206)))
@@ -28,25 +29,28 @@ const KordaPro=(()=>{
     const whole=Math.floor(target),blend=Math.max(0,Math.min(1,(target-whole-.25)*2))
     return Math.max(1,whole+blend,Math.sqrt(w*h/840000),Math.max(w,h)/4096)
   }
-  function supersample(renderer,width,height){
+  function supersample(renderer,width,height,plus=false){
     const limit=renderer.capabilities.maxTextureSize
-    const budget=renderer.economy?840000:desktop?6200000:2560000
+    const budget=renderer.economy?840000:plus?(desktop?9600000:3200000):desktop?6200000:2560000
     return width*height*4<=budget&&2*Math.max(width,height)<=limit?2:1
   }
-  function scale(renderer,photo=false){
+  function scale(renderer,photo=false,plus=false){
     const limit=renderer.capabilities.maxTextureSize
     const budget=!desktop||limit<8192?2560000:8388608
-    return Math.min(Math.max(photo?2:1,devicePixelRatio),Math.sqrt(budget/(innerWidth*innerHeight)),limit/Math.max(innerWidth,innerHeight))
+    // Prefer a complete 2x pass when a fractional scale would lose it.
+    const dpr=Math.max(1,devicePixelRatio)
+    const boost=plus&&!renderer.economy&&supersample(renderer,innerWidth*dpr,innerHeight*dpr,true)===1
+    return Math.min(Math.max(photo?2:boost?1.35:1,dpr),Math.sqrt(budget/(innerWidth*innerHeight)),limit/Math.max(innerWidth,innerHeight))
   }
   const base=new WeakMap()
-  function shadow(renderer,light,on,normalSize){
+  function shadow(renderer,light,on,normalSize,plus=false){
     const s=light.shadow
     if(!base.has(s))base.set(s,{size:s.mapSize.x,radius:s.radius})
     const original=base.get(s)
     const limit=renderer.capabilities.maxTextureSize
     const size=on?Math.min(limit,!desktop||limit<8192?2048:4096):normalSize??original.size
     // Radii above 9 opt this directional light into the blocker search.
-    s.radius=on?12:original.radius
+    s.radius=on?(plus?16:12):original.radius
     if(s.mapSize.x===size)return
     s.map?.dispose()
     s.map=null
@@ -74,12 +78,13 @@ const KordaPro=(()=>{
       }
       float radius=1.89+min(10.5,gap/max(count,1.)*210.);
       float visibility=0.;
-      for(int k=0;k<${desktop?28:12};k++){
-        vec2 tap=dir*sqrt((float(k)+.5)/${desktop?28:12}.);
+      int samples=shadowRadius>14.?${desktop?48:24}:${desktop?28:12};
+      for(int k=0;k<samples;k++){
+        vec2 tap=dir*sqrt((float(k)+.5)/float(samples));
         visibility+=texture2DCompare(shadowMap,shadowCoord.xy+tap*texel*radius,shadowCoord.z-.000021*length(tap)*radius);
         dir=spin*dir;
       }
-      return mix(1.,visibility/${desktop?28:12}.,shadowIntensity);
+      return mix(1.,visibility/float(samples),shadowIntensity);
     }
     #endif
    `
@@ -96,13 +101,23 @@ const KordaPro=(()=>{
   // Pick the shorter tangent at silhouettes to avoid normals across depth gaps.
   const shader=`
     // Split tone before palette quantisation. Keep paper whites neutral.
-    vec3 kordaGrade(vec3 rgb){
-      float y=clamp(dot(rgb,vec3(.2126,.7152,.0722)),0.,1.);
+    vec3 kordaGrade(vec3 rgb,bool winter,float duskAmount,bool hero){
+      vec3 c=clamp(rgb,0.,1.);
+      float y=dot(c,vec3(.2126,.7152,.0722));
+      float range=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
       float mid=4.*y*(1.-y);
-      vec3 tint=mix(vec3(-.028,.009,.046),vec3(.052,.012,-.037),smoothstep(.24,.76,y));
-      return clamp(mix(vec3(y),rgb,1.+.065*mid)+mid*(tint+.056*(y-.5)),0.,1.);
+      float dusk=clamp(duskAmount,0.,1.);
+      vec3 shadow=winter?vec3(-.033,.001,.058):mix(vec3(-.027,.012,.042),vec3(.008,-.011,.062),dusk);
+      vec3 sun=winter?vec3(.038,.013,-.012):mix(vec3(.056,.018,-.033),vec3(.078,.008,-.045),dusk);
+      vec3 tint=mix(shadow,sun,smoothstep(.22,.80,y));
+      // Leave saturated ink, white snow and skin markings intact.
+      float vibrance=(1.-smoothstep(.21,.76,range))*mid;
+      float paper=1.-smoothstep(.72,.99,y);
+      vec3 graded=c+(c-y)*vibrance*.16+mid*(paper*tint+.084*(y-.46));
+      return clamp(mix(c,graded,hero?.45:1.),0.,1.);
     }
     uniform bool proMode,photoPrint;
+    uniform bool proPlus;
     uniform mat4 proProjection,proClip;
     uniform vec3 proKey,proTint;
     uniform highp sampler2D proAir;
@@ -161,10 +176,10 @@ const KordaPro=(()=>{
       float cosine=clamp(-dot(incident,n),0.,1.);
       vec3 ray=reflect(incident,n),origin=p+n*.036;
       float nearT=.034;
-      const int count=${desktop?18:11};
+      int count=proPlus?${desktop?36:22}:${desktop?18:11};
       for(int k=1;k<=count;k++){
         float f=float(k)/float(count);
-        float farT=.06+f*(.81+5.25*f);
+        float farT=.06+f*(.81+(proPlus?8.8:5.25)*f);
         vec3 q=origin+ray*farT;
         vec2 st=projectView(q);
         if(q.z>=-.05||max(abs(st.x-.5),abs(st.y-.5))>.498)break;
@@ -181,7 +196,7 @@ const KordaPro=(()=>{
           }
           float dz=proPoint(st).z-origin.z-ray.z*farT;
           float visibility=1.-smoothstep(.38,2.,dz);
-          visibility*=1.-smoothstep(3.,6.,farT);
+          visibility*=1.-smoothstep(proPlus?5.:3.,proPlus?9.5:6.,farT);
           visibility*=1.-smoothstep(.435,.499,max(abs(st.x-.5),abs(st.y-.5)));
           // Broader reflections on rough stone than on clear ice.
           vec2 b=texel*(1.+farT*(2.-1.4*gloss));
@@ -221,8 +236,9 @@ const KordaPro=(()=>{
         float radius=clamp(1.48/max(.001,min(length(dx),length(dy))),4.,96.);
         float ao=0.;
         vec3 bounceLight=vec3(0.);
-        for(int k=0;k<${desktop?24:12};k++){
-          float r=(float(k)+.5)/${desktop?24:12}.;
+        int taps=proPlus?${desktop?44:24}:${desktop?24:12};
+        for(int k=0;k<taps;k++){
+          float r=(float(k)+.5)/float(taps);
           vec2 uv=clamp(centre+dir*texel*(1.5+radius*r*r),texel,1.-texel);
           vec3 delta=proPoint(uv)-p;
           float d=length(delta);
@@ -232,6 +248,9 @@ const KordaPro=(()=>{
           bounceLight+=min(texture2D(img,uv).rgb,vec3(2.))*weight;
           dir=spin*dir;
         }
+        float norm=${desktop?24:12}./float(taps);
+        ao*=norm;
+        bounceLight*=norm;
         float fade=1.-smoothstep(68.,125.,eye);
         // Keep transparent water above the depth of the seabed luminous.
         fade*=1.-.72*smoothstep(.04,.34,min(col.g,col.b)-col.r);
@@ -243,19 +262,41 @@ const KordaPro=(()=>{
         float grazing=1.-clamp(dot(n,viewDir),0.,1.);
         float key=max(0.,dot(proKey,n));
         float exposure=fade/(1.+.42*ao);
+        if(proPlus){
+          // Short view-space sun rays resolve occluders smaller than a shadow
+          // texel. Reject off-screen hits and unrelated foreground silhouettes.
+          float shade=0.;
+          if(key>.08 && exposure>.02 && eye<55.){
+            for(int j=1;j<=9;j++){
+              float t=float(j)*float(j)*.009;
+              vec3 probe=p+n*.026+proKey*t;
+              vec2 uv=projectView(probe);
+              if(probe.z>=-.05||max(abs(uv.x-.5),abs(uv.y-.5))>.49)break;
+              float dz=proPoint(uv).z-probe.z;
+              shade=max(shade,smoothstep(.012,.049,dz)*(1.-smoothstep(.09,.24,dz))*(1.-t));
+            }
+          }
+          float local=exposure*(1.-smoothstep(36.,55.,eye));
+          col*=1.-.32*shade*key*local;
+          // Diffuse sky fill on open facets and warm reflected light near walls.
+          col+=local*sqrt(col)*(vec3(.022,.038,.071)*(1.-key)+
+            proTint*(.118*key*key*(1.-shade)+.24*grazing*grazing*key));
+          col+=bounceLight*sqrt(col)*${desktop?".026":".052"}*fade;
+        }
         vec3 reflected=reflect(-viewDir,n);
         float flash=pow(max(0.,dot(reflected,proKey)),48.);
         col+=proTint*exposure*key*(.26*grazing*grazing*sqrt(col)+flash*(.021+.58*gloss));
       }
       // Scatter only highlights, before tone mapping the linear HDR buffer.
       vec3 glow=vec3(0.);
-      for(int k=0;k<16;k++){
-        float f=(float(k)+.5)/16.;
-        vec3 sampleLight=texture2D(img,v+dir*texel*(2.+f*f*.027/texel.y)).rgb;
+      int rays=proPlus?32:16;
+      for(int k=0;k<rays;k++){
+        float f=(float(k)+.5)/float(rays);
+        vec3 sampleLight=texture2D(img,v+dir*texel*(2.+f*f*(proPlus?.044:.027)/texel.y)).rgb;
         glow+=min(max(sampleLight-.78,vec3(0.)),vec3(3.))*(1.-.63*f);
         dir=spin*dir;
       }
-      col+=glow*.009+inScattering(eye);
+      col+=glow*(proPlus?.006:.009)+inScattering(eye)*(proPlus?1.24:1.);
       float y=dot(col,vec3(.2126,.7152,.0722));
       float toe=1.-smoothstep(.055,.34,y);
       col*=1.082-vec3(.247,.208,.161)*toe;

@@ -6,14 +6,16 @@ function load(phone,value){
     matchMedia:q=>({matches:phone?q.includes('coarse'):q.includes('fine')})
   })
 }
-test('MEDIUM and PRO cycle and migrate old settings on desktop and touch',()=>{
+test('MEDIUM, PRO and PRO+ cycle and migrate old settings on desktop and touch',()=>{
   for(const mobile of [true,false]){
     const pro=load(mobile)
     assert.equal(pro.read(),mobile?1:4)
-    assert.deepEqual(Object.values(pro.labels),['MEDIUM','PRO'])
+    assert.deepEqual(Object.values(pro.labels),['MEDIUM','PRO','PRO+'])
     assert.equal(pro.next(1),4)
-    assert.equal(pro.next(4),1)
+    assert.equal(pro.next(4),5)
+    assert.equal(pro.next(5),1)
     for(const key of ['go2-south-graphics','go2-flight-graphics']){
+      assert.equal(load(mobile,'5').read(key),5)
       for(let i=0;i<5;i++)assert.equal(load(mobile,String(i)).read(key),i>=3?4:1)
       assert.equal(load(mobile,'invalid').read(key),mobile?1:4)
     }
@@ -107,4 +109,16 @@ test('desktop gameplay PRO print grid has no coarse CSS resize cliffs and leaves
     let a=desktop.gameplayCell(1920,h),b=desktop.gameplayCell(1920,h+1)
     assert.ok(b/a<1.005)
   }
+})
+test('PRO+ raises sampling only within budget and restores the normal shadow filter',()=>{
+  const profile=load(false),renderer={capabilities:{maxTextureSize:8192}}
+  assert.equal(profile.supersample(renderer,1920,1080,true),2)
+  assert.equal(profile.supersample(renderer,3840,2160,true),1)
+  renderer.economy=true
+  assert.equal(profile.supersample(renderer,1920,1080,true),1)
+  const shadow={mapSize:{x:4096},radius:2}
+  profile.shadow(renderer,{shadow},true,2048,true)
+  assert.equal(shadow.radius,16)
+  profile.shadow(renderer,{shadow},true,2048,false)
+  assert.equal(shadow.radius,12)
 })

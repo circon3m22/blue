@@ -3,7 +3,7 @@
 const ProVolume=(()=>{
   function create(T){
     const uniforms={
-      proAir:{value:null},airEnabled:{value:false},proClip:{value:new T.Matrix4()},
+      proPlus:{value:false},proAir:{value:null},airEnabled:{value:false},proClip:{value:new T.Matrix4()},
       proKey:{value:new T.Vector3()},proTint:{value:new T.Vector3()}
     }
     let target,scene,quad,fields,failed=false
@@ -14,7 +14,7 @@ const ProVolume=(()=>{
       scene=new T.Scene()
       quad=new T.OrthographicCamera(-1,1,1,-1,0,1)
       fields={
-        surface:{value:null},sunMap:{value:null},orthographic:{value:false},
+        highQuality:uniforms.proPlus,surface:{value:null},sunMap:{value:null},orthographic:{value:false},
         viewFromClip:{value:new T.Matrix4()},shadowFromView:{value:new T.Matrix4()},
         towardsSun:uniforms.proKey,radiance:{value:new T.Vector3()},
         altitude:{value:new T.Vector4()},beamLength:{value:0},bulbCount:{value:0},
@@ -29,7 +29,7 @@ const ProVolume=(()=>{
           #include <packing>
           uniform highp sampler2D surface,sunMap;
           uniform mat4 viewFromClip,shadowFromView;
-          uniform bool orthographic;
+          uniform bool orthographic,highQuality;
           uniform vec3 radiance,towardsSun;
           uniform vec4 altitude;
           uniform float beamLength;
@@ -75,7 +75,7 @@ const ProVolume=(()=>{
               vec3 uvz=(shadowFromView*vec4(start,1.)).xyz;
               vec3 slope=mat3(shadowFromView)*toEye;
               float base=dot(altitude,vec4(start,1.)),rise=dot(altitude.xyz,toEye);
-              const int steps=${KordaPro.desktop?24:14};
+              int steps=highQuality?${KordaPro.desktop?44:24}:${KordaPro.desktop?24:14};
               float stride=travel/float(steps);
               float shift=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
               float lit=0.;
@@ -159,7 +159,8 @@ const ProVolume=(()=>{
         add(p.x,p.y,p.z,2.9,c.r,c.g,c.b,intensity)
       }
       f.bulbCount.value=n
-      target.setSize(Math.ceil(width/2),Math.ceil(height/2))
+      const divisor=uniforms.proPlus.value?(KordaPro.desktop?1.5:1.75):2
+      target.setSize(Math.ceil(width/divisor),Math.ceil(height/divisor))
       const previous=renderer.getRenderTarget()
       try{
         renderer.setRenderTarget(target);renderer.render(scene,quad)
