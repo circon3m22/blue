@@ -15,6 +15,14 @@ def launch(pw):
  return pw.chromium.launch(executable_path=os.environ.get('CHROME'),args=['--disable-dev-shm-usage'])
 class H(SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
+ def send_head(self):
+  # A release changes in milliseconds in this fixture. Python's default
+  # Last-Modified validator has one-second granularity, unlike Pages' ETags,
+  # and can wrongly return 304 for the changed imported worker manifest.
+  if 'If-Modified-Since' in self.headers:del self.headers['If-Modified-Since']
+  return super().send_head()
+ def end_headers(self):
+  self.send_header('Cache-Control','no-store');super().end_headers()
 with tempfile.TemporaryDirectory(prefix='go2-offline-browser-') as name:
  root=Path(name);game=root/'go2';snow=root/'games/snow/audio';game.mkdir();snow.mkdir(parents=True)
  for file in ('offline-sw.js','offline.js'):shutil.copy2(ROOT/'go2'/file,game/file)
@@ -30,7 +38,19 @@ with tempfile.TemporaryDirectory(prefix='go2-offline-browser-') as name:
    status=p.evaluate("""async()=>new Promise(resolve=>{const c=new MessageChannel();c.port1.onmessage=e=>resolve(e.data);navigator.serviceWorker.controller.postMessage({type:'GO2_OFFLINE_STATUS'},[c.port2])})""");assert status['state']=='ready' and status['done']==status['total'];print('VERIFIED',json.dumps(status),flush=True)
    ctx.set_offline(True);p.goto(base+'?chapterStart=select#beach');assert p.locator('h1').inner_text()=='release-one';p.goto(base+'winter.html#intro:approach');assert p.locator('h1').inner_text()=='release-one'
    result=p.evaluate("""async()=>{const r=await fetch('./asset.bin?v=anything',{headers:{Range:'bytes=2-5'}});return [r.status,r.headers.get('Content-Range'),await r.text(),await (await fetch('../games/snow/audio/waves.mp3')).text()]}""");assert result==[206,'bytes 2-5/12','2345','test-bytes-not-audio'];print('OFFLINE NAV/RANGE/SIBLING PASS',result,flush=True)
-   ctx.set_offline(False);(game/'index.html').write_text('<h1>release-two</h1>');build();(game/'asset.bin').write_bytes(b'broken-length-mismatch')
-   p.evaluate("""async()=>{const r=await navigator.serviceWorker.getRegistration();window.qaUpdate=[];r.addEventListener('updatefound',()=>{let w=r.installing;w?.addEventListener('statechange',()=>qaUpdate.push(w.state));});await r.update()}""")
-   p.wait_for_function("qaUpdate.includes('redundant')",timeout=30000);ctx.set_offline(True);p.goto(base);assert p.locator('h1').inner_text()=='release-one';print('FAILED UPDATE RETAINED OLD VALID RELEASE',flush=True)
+   # Observe candidate installation before changing connectivity or files:
+   # updatefound can fire before r.update() settles in a fast browser.
+   p.evaluate("""async()=>{const r=await navigator.serviceWorker.getRegistration();window.qaUpdate=[];window.qaProgress=[];
+     const watch=w=>{if(!w)return;const capture=()=>qaUpdate.push(w.state);capture();w.addEventListener('statechange',capture)};
+     r.addEventListener('updatefound',()=>watch(r.installing));watch(r.installing);
+     navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='GO2_OFFLINE_PROGRESS')qaProgress.push(e.data)})}""")
+   (game/'index.html').write_text('<h1>release-two</h1>');build();(game/'asset.bin').write_bytes(b'broken-length-mismatch')
+   ctx.set_offline(False)
+   p.evaluate("async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()}")
+   p.wait_for_function("(old)=>qaUpdate.includes('redundant')||qaProgress.some(m=>m.release!==old&&m.state==='error')",arg=status['release'],timeout=30000)
+   # Check the serving worker's identity and complete cache, not merely the
+   # transient candidate state. A broken release must never replace it.
+   retained=p.evaluate("""async()=>new Promise(resolve=>{const c=new MessageChannel();c.port1.onmessage=e=>resolve(e.data);navigator.serviceWorker.controller.postMessage({type:'GO2_OFFLINE_STATUS'},[c.port2])})""")
+   assert retained['release']==status['release'] and retained['state']=='ready' and retained['done']==retained['total'],retained
+   ctx.set_offline(True);p.goto(base);assert p.locator('h1').inner_text()=='release-one';print('FAILED UPDATE RETAINED OLD VALID RELEASE',flush=True)
   finally:ctx.close();browser.close();server.shutdown()
