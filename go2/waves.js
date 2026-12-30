@@ -66,18 +66,24 @@ const IslandWaves=(()=>{
     const crestTime=shorePhase(cycle,s);
     const head=swashHead(x,cycle+(crestTime+.4-cycle)*smoothstep(.18,.48,depth),wind);
     // A thinning film on the upslope. The toe stays attached to the bed.
-    const film=bed+(head-bed)*(.27+.51*smoothstep(0.,.54,depth));
+    // A shallow hydraulic jump runs up behind the tip. It collapses on
+    // reversal instead of raising the entire wetted beach at once.
+    const age=cycle-floor(cycle);
+    const run=max(0.,head-bed);
+    const front=(1.-smoothstep(.21,.49,age))*smoothstep(.0,.08,age);
+    const curl=run*(1.-smoothstep(.04,.23,run))*.57*front;
+    const film=bed+(head-bed)*(.32+.45*smoothstep(0.,.54,depth))+curl;
     if(depth<=.18)return film;
     const phase=6.2831853*crestTime;
     const shoal=1.-smoothstep(.48,2.4,depth);
     const u=x-1090.;
     const group=envelope(u,tideClock(t));
     // Steep leading face, rounded spilling crest and a long trailing trough.
-    const skew=phase+.32*shoal*(cos(phase)-1.);
+    const skew=phase+.51*shoal*(cos(phase)-1.);
     const ridge=cos(skew);
     const shape=ridge+(.12+.1*shoal)*(2.*ridge*ridge-1.);
-    const height=group*(.29+.082*wind)*(.95+.22*shoal);
-    const limit=.48*depth;
+    const height=group*(.46+.104*wind)*(1.+.26*shoal);
+    const limit=.5*depth;
     const amplitude=height*limit/sqrt(height*height+limit*limit);
     const chop=.052*sin(.47*u+.92*s+2.35*t)+.028*cos(.72*u-.53*s-1.67*t);
     const swell=amplitude*shape+chop*(1.-shoal)+.031*shoal;

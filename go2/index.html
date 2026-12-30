@@ -548,7 +548,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./mountain-art.js?v=bedrock1"></script>
 <script src="./cedar.js?v=qa-0650520441b5"></script>
-<script src="./waves.js?v=shoal7"></script>
+<script src="./waves.js?v=rollers8"></script>
 <script src="./squall.js?v=rose1"></script><script src="./landing.js?v=qa-1318c456adc9"></script>
 <link rel="stylesheet" href="./keep.css?v=trail11">
 <script src="./keep-plan.js?v=trail11"></script>
@@ -14271,11 +14271,13 @@ for(let j=iz-139;j<=iz+139;j++){
       float cells=1.-smoothstep(.014,.15,spray.b);
       float flecks=.38*foam.a+.23*spray.a+.34*lace+.28*cells;
       float age=fract(phase+.19+.079*(foam.a-.5)+.028*fine.y)-.19;
-      float zone=smoothstep(.16,.42,-bed)*(1.-smoothstep(.82,1.87,-bed));
+      float zone=smoothstep(.07,.31,-bed)*(1.-smoothstep(1.24,2.52,-bed));
       float spill=zone*smoothstep(-.126,-.035,age)*(1.-smoothstep(.006,.129,age));
       float trail=zone*smoothstep(-.04,.074,age)*(1.-smoothstep(.08,.47,age));
       float edge=depth+.012*(foam.a-.5)+.004*fine.x;
-      float lip=(1.-smoothstep(.003,.018+.022*spray.a,edge))*(.31+.69*uprush);
+      float crestEdge=head-bed+.036*(foam.a-.5)+.018*fine.y;
+      float tongue=washZone*(1.-smoothstep(.035,.154,abs(crestEdge-.064)))*(.33+.67*uprush);
+      float lip=(1.-smoothstep(.003,.034+.029*spray.a,edge))*(.44+.56*uprush);
       float sheet=(1.-smoothstep(.016,.17,edge))*washZone;
       float wash=sheet*(.12+.55*uprush+.31*lace);
       float roll=smoothstep(.12,.39,wave);
@@ -14288,11 +14290,18 @@ for(let j=iz-139;j<=iz+139;j++){
           froth+=wake*(1.-age/2.8)*1.45;
         }
       }
-      float coverage=smoothstep(.6,1.12,flecks+.55*froth)*min(1.,froth*1.52);
-      float whites=clamp(coverage+.81*lip+.35*lace*min(froth,1.),0.,1.);
+      // Translucent jade face, blue-green trough, broken white cap.
+      float roller=zone*(1.-smoothstep(.015,.092,abs(age+.025)));
+      float trough=zone*smoothstep(.06,.27,age)*(1.-smoothstep(.32,.68,age));
+      float coverage=smoothstep(.47,1.03,flecks+.67*froth)*min(1.,froth*1.67);
+      float whites=clamp(coverage+.9*lip+.44*lace*min(froth,1.)+(roller+tongue)*(.49+.51*cells),0.,1.);
       // A veneer at the tip still transmits the beach colour between bubbles.
       c=mix(c,mix(under*vec3(.86,.95,1.),reflected,.13+.47*F),.79*sheet*nearField*detail);
-      vec3 salt=mix(vec3(.57,.823,.866),vec3(.99,1.,1.),smoothstep(.25,.86,flecks+.17*lip+.09*wave));
+      float clearWater=smoothstep(.045,.31,depth)*(1.-smoothstep(1.55,3.8,depth));
+      c=mix(c,c*vec3(.31,.71,.83)+vec3(.003,.052,.072),clearWater*.86);
+      c*=1.-vec3(.52,.38,.27)*(trough+.5*sheet*(1.-uprush));
+      c+=vec3(.028,.22,.185)*zone*(1.-smoothstep(.01,.12,abs(age+.13)));
+      vec3 salt=mix(vec3(.67,.89,.934),vec3(.99,1.,1.),smoothstep(.25,.86,flecks+.17*lip+.09*wave));
       c=mix(c,salt,whites);
       // A widening plume of brackish water and a broken foam line at each river mouth.
       float cx=1142.;
