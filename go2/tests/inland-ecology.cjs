@@ -72,7 +72,7 @@ test('production planting preserves obstacle footprint, tree heights, route excl
   }
   // Shell Bay's cottage sightlines must reject tall trees in world space,
   // while retaining low planting and an adjacent tree outside the clearing.
-  const [u,v]=ShellBay.homes.at(-3);
+  const [u,v]=ShellBay.homes.find(([,z])=>z>50);
   const inside=Fl(u,v),outside=Fl(u-16,v);
   assert.ok(ShellBay.clearView(u,v));assert.ok(!ShellBay.clearView(u-16,v));
   for(const [world,local] of [[inside,[u,v]],[outside,[u-16,v]]]){

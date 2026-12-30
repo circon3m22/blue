@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     page.wait_for_function('window.portQA?.player?.active && !!window.portContact')
     page.evaluate("""()=>{
       const {Harbour:H,Fl,Ws,player}=portQA;
-      if(H.homes.length!==26)throw Error('Missing plots');
+      if(H.homes.length!==49)throw Error('Missing plots');
       for(const h of H.homes){
         H.clear();H.preview(h,true);
         const p=player.p.clone();
@@ -162,4 +162,4 @@ with sync_playwright() as pw:
                 assert before == page.evaluate(camera)
     browser.close()
     assert not errors, errors
-    print('OK: 23 doorways, 3 boarded houses, 13 staircases, photo controls and both cottage cameras')
+    print('OK: 46 doorways, 3 boarded houses, 13 staircases, photo controls and both cottage cameras')

@@ -9,11 +9,13 @@ const ShellBay=(()=>{
     [-39,-113,8,7,2,.08,0,1],[-22,-113,8,6,1,.09,3,3],
     [-7,-114,7,7,1,-.09,2,2],[9,-113,8,6,2,.12,4,0],
     [27,-113,8,6,1,.12,3,1],[44,-112,7,6,2,-.15,0,2],
-    [-84,86,7,6,1,PI-.18,3,3],[-68,87,8,6,1,PI+.09,1,0],[-52,90,7,6,1,PI+.14,4,1]
+    [-84,86,7,6,1,PI-.18,3,3],[-68,87,8,6,1,PI+.09,1,0],[-52,90,7,6,1,PI+.14,4,1],
+    [-65,-87,6,5,1,.08,4,1],[-56,-113,6,5,1,-.12,2,2],[60,-113,6,5,1,.17,0,3],
+    [64,-96,7,6,1,-.1,3,2],[78,-97,6,5,1,.12,4,0],[-70,-40,6,6,1,.07,0,3]
   ]
   const names=['Маячная мастерская','Дом лоцмана','Мастерская парусов','Дом стеклодува','Морская почта','Дом картографа',
     'Дом садовника','Ткацкая лавка','Северный погреб','Дом резчика','Школа навигации','Дом смотрителя','Садовая лавка','Северная башня',
-    'Дом сетевяза','Рыбацкий дом','Дом старого боцмана']
+    'Дом сетевяза','Рыбацкий дом','Дом старого боцмана','Красильня','Северная пекарня','Сушильня трав','Мастерская игрушек','Чайная','Дом переплётчика']
   function strand(x){return 66.8+1.24*sin(x*.21)+.74*cos(x*.43)+max(0,x+59)*.3}
   function smooth(x){x=min(1,max(0,x));return x*x*(3-2*x)}
   function shoreHeight(x,z,base){
@@ -29,7 +31,7 @@ const ShellBay=(()=>{
     }
     return base+(y-base)*blend
   }
-  const cottages=homes.slice(-3)
+  const cottages=homes.filter(([,z])=>z>50)
   function clearView(x,z){
     return cottages.some(([a,b])=>Math.hypot(x-a,z-b)<11.5||Math.hypot(x-a+2,z-b-7)<10)
   }
@@ -155,5 +157,54 @@ const ShellBay=(()=>{
     // The global water mesh follows the actual seabed on both sides.
     return eye=>{quay.visible=eye.lengthSq()<180*180}
   }
-  return {homes,names,shoreHeight,clearView,decorate,plazaY,rock,breakwater}
+  function gardens(parent,art,plant,ground,H,solids,rand){
+    // Choose vacant pockets once per island seed. Keep lanes and door fans free.
+    const sites=[[-35,-16],[-50,-23],[-53,-48],[-31,-49],[25,-23],[46,-48],
+      [69,-49],[35,-87],[-36,-96],[51,-90],[71,-62],[-8,-99],[34,-98],[64,-23]]
+    const group=art(({box,rod,pole,bud,cone})=>{
+      for(const [j,[cx,cz]] of sites.entries()){
+        const x=cx+rand()*1.3-.65,z=cz+rand()*1.2-.6
+        if(H.lot(x,z,2.1)||H.paved(x,z,1.66))continue
+        const y=ground(x,z),color=[0xcf6657,0x448483,0x617e47,0xd18c43][j%4]
+        if(j%3===0){
+          // Open-sided striped market canopies, produce trays and hanging lamps.
+          for(const d of [-1,1])for(const e of [-1,1]){
+            const u=x+d*1.12,v=z+e*.72,h=ground(u,v)
+            pole(0x71412f,u,(y+2.35+h)/2,v,.074,y+2.35-h,.074)
+          }
+          for(let k=-4;k<=4;k++){
+            const u=x+k*.31,c=k%2?color:0xfce6b6
+            for(const d of [-1,1])box(c,u,y+2.42,z+d*.52,.31,.095,1.18,d*.39)
+            bud(c,u,y+2.15,z+1.05,.153,.185,.092)
+          }
+          box(0x855536,x,y+.48,z,2.37,1,.95)
+          for(let k=-3;k<=3;k++)for(let d=-1;d<=1;d++)
+            bud([0xe5a02f,0x82ad48,0xb73335][d+1],x+k*.28,y+1.08,z+d*.24,.15,.14,.15)
+          solids.push([x,z,.88])
+        }else{
+          for(let k=-2;k<=2;k++)box(0xaa613c,x,y+.45,z+k*.126,2.13,.086,.108)
+          for(const d of [-1,1]){
+            const u=x+d*.82,h=ground(u,z)
+            box(0x3e4543,u,(y+.45+h)/2,z,.135,max(.11,y+.52-h),.49)
+            pole(0x494240,u,y+.68,z-.26,.054,.57,.054)
+            solids.push([u,z,.24])
+          }
+          box(0xbb7144,x,y+.81,z-.265,2.16,.237,.068)
+          solids.push([x,z,.37])
+        }
+        for(let l=0;l<16;l++){
+          const a=(l+rand()*.41)*PI/8,r=2.6+rand()*1.46,u=x+sin(a)*r,v=z+cos(a)*r
+          if(H.lot(u,v,.87)||H.paved(u,v,.5))continue
+          if(l%4===0)plant(u,v,['cypress','orange','oak'][Math.floor(rand()*3)],.78+rand()*.28)
+          else{
+            const h=ground(u,v)
+            bud(0x47754f,u,h+.19,v,.39,.39,.41)
+            for(let k=0;k<4;k++)bud(k===0?0xffdda6:color,u+.23*sin(k*2),h+.51,v+.21*cos(k*2),.097,.082,.09)
+          }
+        }
+      }
+    },'Скверы Ракушек')
+    parent.add(group)
+  }
+  return {gardens,homes,names,shoreHeight,clearView,decorate,plazaY,rock,breakwater}
 })()

@@ -562,7 +562,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=qa-68b35c053436"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-fc6fe46744ca"></script>
-<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./bay.js?v=qa-498e9c66f344"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-9aa53132d520"></script><link rel="stylesheet" href="./locker.css?v=qa-08e9499f6e06">
+<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./townsfolk.js?v=qa-a2edc3492c30"></script><script src="./bay.js?v=qa-cfac1be27346"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-9aa53132d520"></script><link rel="stylesheet" href="./locker.css?v=qa-08e9499f6e06">
 <script src="./score.js?v=qa-615d1ec71970"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -11370,6 +11370,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       const [u,a]=points[i-1],[v,b]=points[i];
       lane(1.47,[x,-z+.16],[x,a+(b-a)*(x-u)/(v-u)]);
     }
+    lane(2.55,[57,104],[62,104],[78,104],[87,78])
     lane(2.8,[57,80],[57,104],[-54,104],[-66,99])
     lane(2.55,[87,10],[87,30],[87,55],[87,78],[72,79],[57,80])
     lane(2.45,[13,80],[13,104])
@@ -12104,7 +12105,7 @@ for(let j=iz-139;j<=iz+139;j++){
         if(house.sign)house.sign.visible=root.visible;
         if(far){hinge.amount=halves[0].rotation.y=halves[1].rotation.y=0;continue}
         const [u,v]=Harbour.local(house,x,z);
-        const near=inside||v>house.l-.23&&Math.hypot(u-house.door,v-house.l)<(house.i===25?3.7:2.62);
+        const near=inside||locals.visiting.has(house)||v>house.l-.23&&Math.hypot(u-house.door,v-house.l)<(house.i===25?3.7:2.62);
         hinge.amount+=(Number(near)-hinge.amount)*(1-Math.exp(-elapsed*(near?10:4)));
         const turn=hinge.amount*1.52;
         halves[0].rotation.y=turn;halves[1].rotation.y=-turn;
@@ -12836,6 +12837,7 @@ for(let j=iz-139;j<=iz+139;j++){
       else c.push([x, z, (kind === "oak" ? 0.48 : 0.29) * size, Fl(x,z)]);
       h = 0;
     }
+    ShellBay.gardens(s,CoveArt,C,Ws,Harbour,c,ed(72849))
     for (let x of [-55, -48, -41]) for (let z of [-61, -68, -74]) C(x, z, "orange");
     for (let x of [-12, 13]) for (let i = 0; i < 4; i++) C(x, -84 - 6 * i, "cypress");
     for (let x of [-57, -47, -32, -21, -11, 11, 25, 38, 49, 60]) C(x, -5.7, "palm");
@@ -13613,9 +13615,10 @@ for(let j=iz-139;j<=iz+139;j++){
       swallows.push(bird);
     }
     const bayDraw=ShellBay.decorate(be,s,CoveArt,(x,z)=>Mn(...Fl(x,z)),Eg,ed(53216),c,Harbour.roads)
+    const locals=Townsfolk.create(be,s,CoveArt,Harbour,Ws,c,a,skyCycle)
     function breeze(camera) {
       let t = d0.value;
-      bayDraw(camera,t)
+      locals.tick(camera,t);bayDraw(camera,t)
       splash(camera,t);flow(t,camera);flutter(t,camera);openDoors(t,camera);
       cloths.forEach((v, j) => {
         const gap=camera.distanceToSquared(v.position);
@@ -18885,7 +18888,19 @@ for(let j=iz-139;j<=iz+139;j++){
     function energy(){
       if(!a&&o&&!r&&n?.state==="running")return matterEnergy(n,s)
     }
-    return { cedarAlarm, energy, unlock: F, tick: O, play: L, setMuted: z, setVisible: W, dispose: et, getContext: () => n };
+    function streetStrings(semitone,volume){
+      if(a||!o||r||n?.state!=="running")return
+      const start=n.currentTime,freq=196*2**(semitone/12)
+      for(const [partial,level,tail] of [[1,.065,.88],[2,.029,.49],[3.01,.012,.21]]){
+        const note=n.createOscillator(),gain=n.createGain()
+        note.frequency.value=freq*partial
+        gain.gain.setValueAtTime(0,start)
+        gain.gain.linearRampToValueAtTime(level*volume,start+.008)
+        gain.gain.exponentialRampToValueAtTime(.00001,start+tail)
+        note.connect(gain).connect(s);note.start(start);note.stop(start+tail+.01)
+      }
+    }
+    return { streetStrings, cedarAlarm, energy, unlock: F, tick: O, play: L, setMuted: z, setVisible: W, dispose: et, getContext: () => n };
   }
   var { PI: Zl, sin: ws, cos: ni, tan: R0, abs: TM, max: Ci, min: B0, hypot: CM, sqrt: _5, exp: IM } = Math,
     bs = (i, t, e) => Ci(t, B0(e, i)),
@@ -26658,6 +26673,7 @@ diffuseColor.a*=wetlandAlpha;`,
       bell.position.set(x,y+1.93,z-.88);bell.scale.setScalar(1-i*.15)
       c.add(bell);return {bell,hit:-10}
     })
+    Harbour.playNote=g.streetStrings
     voyage.ring=i=>{chimes[i].hit=dt;g.cedarAlarm([.8,1.2,1.6][i])}
     voyage.swell=Wilds.wave;
     const helm=Passage.launch(be,c,voyage,Mn,Nf);
