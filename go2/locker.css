@@ -71,8 +71,19 @@ body #folio.satchel[open] .doll button.receiving{opacity:1;outline:2px solid #61
 body #folio.satchel[open] .inspect[hidden]{display:none}
 body #folio.satchel[open] .inspect .use:disabled{background:#39304e;color:#b9aaca;cursor:default}
 body #folio.satchel[open] .inspect .use{background:var(--gold);color:#241733;clip-path:var(--ui-cut);border:0}
-#folio .locker .tiles{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(3px,.57dvh,6px);margin-bottom:var(--space)}
-body #folio.satchel[open] .tiles :is(i,button){position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;padding:0;background:#33294e;box-shadow:inset 0 2px #201932,inset 0 -2px #54446a;min-height:0;touch-action:pan-y}
+#folio .compartments{display:grid;grid-template-columns:4fr 3fr 2fr;gap:clamp(9px,1.45vw,22px);margin-bottom:var(--space)}
+#folio .compartments [role=group]{--accent:#ffd16b;--slot:#332742}
+#folio .compartments [role=group]:nth-child(2){--accent:#b9c9ff;--slot:#2b2b50}
+#folio .compartments [role=group]:nth-child(3){--accent:#95e6c6;--slot:#233649}
+#folio .compartmentTitle{display:flex;gap:.45em;align-items:center;color:var(--accent);font-size:clamp(14px,min(2.2vw,4.4dvh),22px);margin:.1em 0 .36em}
+#folio .compartmentTitle:before{content:"";width:.38em;height:.38em;background:currentColor;box-shadow:0 2px #100c23}
+#folio .compartmentTitle:after{content:"";flex:1;height:2px;background:currentColor;opacity:.38}
+#folio .locker .tiles{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:clamp(3px,.57dvh,6px)}
+@media(max-width:680px){
+ #folio .compartmentTitle{gap:.22em;font-size:clamp(11px,2.1vw,14px)}
+ #folio .compartmentTitle:before{display:none}
+}
+body #folio.satchel[open] .tiles :is(i,button){position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;padding:0;background:var(--slot);box-shadow:inset 0 2px #201932,inset 0 -2px #54446a;min-height:0;touch-action:pan-y}
 body #folio.satchel[open] .tiles i{background:#292140}
 body #folio.satchel[open] .tiles button.wearable{touch-action:none}
 body #folio.satchel[open] .tiles [aria-pressed=true]{background:#5b4051;box-shadow:inset 0 0 0 3px var(--gold)}
@@ -107,7 +118,6 @@ body #folio.satchel[open] button:focus-visible{outline:none;color:var(--gold);ba
 
  #folio .doll .loadout{width:min(100%,39dvh)}
  body #folio.satchel[open] .doll button{padding:1px}
- body #folio.satchel[open] .tiles i:nth-child(n+28){display:none}
  #folio .locker .stock{width:min(100%,162dvh);justify-self:center;padding-top:1dvh}
  body #folio.satchel[open] .inspect{padding-top:.42em}
  body #folio.satchel[open] .inspect .use{min-height:40px;padding:.45em}

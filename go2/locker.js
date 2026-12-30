@@ -144,6 +144,16 @@ const Locker=(()=>{
     }
   }
   let chart
+  // The three compartments stay put even when the last item is used.
+  const compartments=[
+    {name:'Оружие',columns:4,ids:[]},
+    {name:'Броня',columns:3,ids:[]},
+    {name:'Предметы',columns:2,ids:[]}
+  ]
+  for(const id of Object.keys(items)){
+    const weapon=A.guns.includes(id)||A.throws.includes(id)||id==='ammo'
+    compartments[weapon?0:items[id][4]?1:2].ids.push(id)
+  }
   function render(host,loot,choose,medKit){
     if(typeof blueReel==='function'){
       chart??=blueReel(document.createElement('canvas'),true).contours()
@@ -193,9 +203,22 @@ const Locker=(()=>{
         }).join('')}</div></div>
         <div class="stock">
         <div class="reserves">${metric('Дублоны','<i>◈</i>',wallet)}${metric('Защита',shield,A.protection)}${metric('Патроны',art('ammo'),A.qty('ammo'))}${metric('Шприцы',med,doses)}${metric('Живчик',art('tea'),A.qty('tea'))}</div>
-        <div class="tiles">
-        ${owned.map(id=>'<button data-id="'+id+'" aria-label="'+items[id][0]+'" aria-pressed="'+(selected===id)+'">'+art(id)+'<small>'+(Object.values(A.outfit).includes(id)||A.guns[A.weapon]===id?'✓':A.qty(id)>1?A.qty(id):'')+'</small></button>').join('')}
-        ${'<i aria-hidden="true"></i>'.repeat(Math.max(0,36-owned.length))}
+        <div class="compartments">
+          ${compartments.map(({name,columns,ids})=>{
+            const held=ids.filter(id=>A.qty(id))
+            const rows=Math.max(3,Math.ceil(ids.length/columns))
+            return `<div role="group" aria-label="${name}" style="--cols:${columns}">
+              <div class="compartmentTitle">${name}</div>
+              <div class="tiles">
+                ${held.map(id=>{
+                  const active=Object.values(A.outfit).includes(id)||A.guns[A.weapon]===id
+                  const count=active?'✓':A.qty(id)>1?A.qty(id):''
+                  return `<button data-id="${id}" aria-label="${items[id][0]}" aria-pressed="${selected===id}">${art(id)}<small>${count}</small></button>`
+                }).join('')}
+                ${'<i aria-hidden="true"></i>'.repeat(rows*columns-held.length)}
+              </div>
+            </div>`
+          }).join('')}
         </div>
         <div class="inspect"${selected||message?'':' hidden'}><div class="itemHeader"><strong>${name}${selected==='tea'?' ×'+A.qty('tea'):''}</strong><span class="boost" hidden></span></div>
         ${selected==='tea'&&!choose?'Можно выпить на острове.':desc}
