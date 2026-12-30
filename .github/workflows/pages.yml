@@ -64,7 +64,7 @@ jobs:
           timeout 90s python3 go2/tests/offline-browser.py
           timeout 420s python3 go2/tests/release-browser.py
       - name: Test launcher updates and game audio
-        run: node --test scripts/*.test.cjs scripts/*.test.mjs
+        run: NODE_PATH="$RUNNER_TEMP/go2-test-deps/node_modules" node --test scripts/*.test.cjs scripts/*.test.mjs
       - name: Compute content-addressed game build keys
         id: keys
         shell: bash
