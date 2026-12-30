@@ -144,8 +144,10 @@ with sync_playwright() as pw:
   p.wait_for_function("document.querySelector('iframe[title=\"Кнопик ГО 2\"]')?.contentDocument?.querySelector('#titleLoad') || document.querySelector('#titleLoad')",timeout=60000)
   frame=p.locator('iframe[title="Кнопик ГО 2"]').element_handle().content_frame() if p.locator('iframe[title="Кнопик ГО 2"]').count() else p.main_frame
   print("COLD_TITLE",p.url,frame.url,flush=True)
-  if frame.locator('#skipReel').is_visible():frame.locator('#skipReel').click()
-  frame.locator('#titleLoad').click(timeout=15000)
+  assert frame.locator('#skipReel').count()==0
+  if frame.locator('#unlockReel').is_visible():frame.locator('#unlockReel').click()
+  # The first intro plays naturally. A test must not invent a skip or mark it viewed.
+  frame.locator('#titleLoad').click(timeout=90000)
   frame.locator('#manual').click()
   frame.wait_for_function('window.qa?.keep?.roomId==="b1" && qa.keep.data.flags.b1===true',timeout=90000)
   print("PASS_NATURAL_RESTORE",frame.evaluate('({room:qa.keep.roomId,opened:qa.keep.data.opened,flags:qa.keep.data.flags,retries:qa.keep.data.attempts})'),flush=True)

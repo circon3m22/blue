@@ -30,42 +30,82 @@ with sync_playwright() as pw:
             p.on('pageerror',lambda e:js.append(str(e)))
             printj('OPEN',{'mobile':mobile,'url':url});p.goto(url,wait_until='commit')
             f=child(p,'/go2/');printj('FRAME',f.url)
-            button=f.locator('#skipReel')
-            button.wait_for(state='visible');printj('SKIP_VISIBLE',button.bounding_box())
-            box=button.bounding_box()
-            assert box['height']>=44 and box['x']>=0 and box['y']>=0 and box['x']+box['width']<=p.viewport_size['width'] and box['y']+box['height']<=p.viewport_size['height'],box
-            # A first run can be skipped using a touch affordance or Escape.
-            if mobile:button.tap()
-            else:button.focus();p.keyboard.press('Escape')
+            opening=f.locator('#opening')
+            opening.wait_for(state='visible')
+            assert f.locator('#skipReel,.go2-skip').count()==0
+            assert not f.locator('#gameStart').is_visible()
+            # Escape before the audio-unlock gesture never opens the menu.
+            f.locator('#unlockReel').focus();p.keyboard.press('Escape')
+            assert opening.is_visible() and f.locator('#unlockReel').is_visible()
+            assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+            unlock=f.locator('#unlockReel')
+            unlock.tap() if mobile else unlock.click()
+            start=time.monotonic()
+            def insist_full(label):
+                assert f.locator('#skipReel,.go2-skip').count()==0
+                for code in ['Escape','Space','Enter','KeyE','ArrowRight']:
+                    p.keyboard.press(code)
+                if mobile:
+                    p.touchscreen.tap(420,190);p.touchscreen.tap(420,190)
+                else:
+                    p.mouse.click(400,220);p.mouse.dblclick(400,220)
+                p.wait_for_timeout(450)
+                assert opening.is_visible(),label
+                assert not f.locator('#gameStart').is_visible()
+            insist_full('first playback must not skip')
+            assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+            p.screenshot(path=str(out/('intro-locked-mobile.png' if mobile else 'intro-locked-desktop.png')))
             f.locator('#gameStart').wait_for(state='visible')
-            assert not button.is_visible()
+            elapsed=time.monotonic()-start
+            assert elapsed>=14,elapsed
             assert p.evaluate("localStorage.getItem('go2.ident.seen')")=='1'
-            assert f.locator('#introScene').count()==0
-            # The menu survives a full reload, and explicit replay remains possible.
+            assert f.locator('#introScene').count()==0 and f.locator('#skipReel,.go2-skip').count()==0
+            # A *completed* film remembers the viewed flag, but manual
+            # replay still runs to the end and ignores all skip attempts.
             p.reload(wait_until='commit');f=child(p,'/go2/')
             f.locator('#gameStart').wait_for(state='visible')
-            assert not f.locator('#skipReel').is_visible()
+            opening=f.locator('#opening')
+            assert not opening.is_visible()
             replay=f.locator('#replay')
             replay.tap() if mobile else replay.click()
-            f.locator('#skipReel').wait_for(state='visible')
-            p.screenshot(path=str(out/('intro-skip-mobile.png' if mobile else 'intro-skip-desktop.png')))
-            f.locator('#skipReel').tap() if mobile else f.locator('#skipReel').click()
+            opening.wait_for(state='visible');start=time.monotonic()
+            insist_full('explicit replay must not skip')
             f.locator('#gameStart').wait_for(state='visible')
-            assert f.locator('#introScene').count()==0 and not f.locator('#skipReel').is_visible()
-            printj('INTRO',{'mobile':mobile,'hitRegion':box,'errors':js})
+            replay_elapsed=time.monotonic()-start
+            assert replay_elapsed>=14,replay_elapsed
+            assert f.locator('#introScene').count()==0
+            printj('INTRO',{'mobile':mobile,'firstSeconds':elapsed,'replaySeconds':replay_elapsed,'errors':js})
             assert not js
             p.close()
-        # Interrupted first run: leaving while the media/scene is still being
-        # prepared must not force another compulsory intro.
+        # A first run interrupted before the authored end must be shown
+        # on reopening. A stale "started" marker from an older app build
+        # is deliberately insufficient to count as viewed.
         p=browser.new_page(viewport={'width':800,'height':450})
         p.set_default_timeout(120000);p.goto(url,wait_until='commit');f=child(p,'/go2/')
         f.locator('#unlockReel').click()
-        assert p.evaluate("localStorage.getItem('go2.ident.started')")=='1'
+        p.wait_for_timeout(400)
+        assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+        p.evaluate("localStorage.setItem('go2.ident.started','1')")
         p.reload(wait_until='commit');f=child(p,'/go2/')
-        f.locator('#gameStart').wait_for(state='visible')
-        assert not f.locator('#skipReel').is_visible()
+        f.locator('#unlockReel').wait_for(state='visible')
+        assert not f.locator('#gameStart').is_visible()
+        assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+        assert f.locator('#skipReel,.go2-skip').count()==0
         printj('INTRO_INTERRUPTED',p.evaluate("Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('go2.ident.')))"))
         p.close()
+        # A real scene-file failure may recover to the menu, but is not
+        # accepted as a completed viewing and does not suppress tomorrow's intro.
+        p=browser.new_page(viewport={'width':800,'height':450})
+        p.route('**/intro/index.html*',lambda r:r.fulfill(content_type='text/html',body='<html><body></body></html>'))
+        p.goto(url,wait_until='commit');f=child(p,'/go2/')
+        f.locator('#unlockReel').click()
+        f.locator('#gameStart').wait_for(state='visible',timeout=120000)
+        assert p.evaluate("localStorage.getItem('go2.ident.seen')") is None
+        assert f.locator('#skipReel,.go2-skip').count()==0
+        printj('INTRO_ERROR_RECOVERY',{'viewed':p.evaluate("localStorage.getItem('go2.ident.seen')"),'menu':f.locator('#gameStart').is_visible()})
+        p.close()
+    if '--intro-only' in sys.argv:
+        browser.close();srv.shutdown();sys.exit()
     # The repro of WIN-AUTO-LOAD uses the built game, not a title-only stub.
     p=browser.new_page(viewport={'width':640,'height':360});p.set_default_timeout(120000)
     if '--fast' in sys.argv:p.add_init_script("for (const n of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])WebGL2RenderingContext.prototype[n]=()=>{}")

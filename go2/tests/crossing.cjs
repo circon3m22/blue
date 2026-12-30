@@ -54,45 +54,61 @@ test('north coast cut list carries the hero through the storm and hands off once
  assert.equal(m.arrived,1)
 })
 
-test('early escape during the storm hands off once to the prepared island',()=>{
+
+const keys=['Escape','Enter','Space','KeyE','KeyQ','ArrowRight']
+function attempts(m){
+ const handler=m.keys.get('keydown')
+ for(const code of keys){
+   let stopped=false,prevented=false
+   handler({code,stopImmediatePropagation(){stopped=true},preventDefault(){prevented=true}})
+   assert(stopped&&prevented,'active film must own '+code)
+ }
+ assert(!m.nodes.some(n=>/skip/i.test(n.className)),'no skip button')
+}
+test('arbitrary keys during the voyage do not advance or shorten the film',()=>{
  const m=boot({preload:true}),c=new T.PerspectiveCamera()
- m.show.update(.1,c)
- const key=m.keys.get('keydown'),skip=m.nodes.find(n=>n.className.includes('crossingSkip'))
- assert.equal(m.arrived,0)
- key({code:'Escape',stopImmediatePropagation(){},preventDefault(){}})
- skip.onclick({stopPropagation(){}})
- assert.equal(m.arrived,0,'input should defer completion until the next game tick')
- m.show.update(.016,c);m.show.update(.016,c)
+ m.show.update(.1,c);const start=m.show.scene
+ attempts(m);m.show.update(.016,c);attempts(m);m.show.update(.016,c)
+ assert.equal(m.show.scene,start);assert.equal(m.arrived,0);assert.equal(m.show.ended,false)
+ // Simulate each authored second; while the prepared island is late, the
+ // underwater shot persists up to its fixed 24-second bound.
+ for(let t=0;t<57;t++){m.show.update(1,c);assert.equal(m.arrived,0)}
+ attempts(m)
+ for(let t=0;t<23;t++){m.show.update(1,c);assert.equal(m.arrived,0)}
+ for(let i=0;i<8;i++)m.show.update(1,c)
  assert.equal(m.arrived,1)
  assert.equal(m.show.ended,true)
- assert.equal(skip.removed,true)
  assert.equal(m.keys.size,0)
  assert.deepEqual(m.reports.marked,['voyage'])
  assert.deepEqual(m.reports.prepared,['./#arrival'])
  assert.equal(m.reports.restored,1)
 })
-test('skipping the voyage before pressing its play button still boards and hands off once',()=>{
+test('selected voyage waits for Play, then runs the full natural timeline',()=>{
  const m=boot({hash:'#voyage',preload:true}),c=new T.PerspectiveCamera()
  assert.equal(m.reports.prepared.length,0)
- const skip=m.nodes.find(n=>n.className.includes('crossingSkip'))
- skip.onclick({stopPropagation(){}})
- m.show.update(.016,c)
- assert.equal(m.arrived,1)
- assert.equal(m.reports.prepared.length,1)
- assert.equal(m.reports.restored,1)
- assert(m.nodes.every(n=>n.removed))
+ attempts(m);m.show.update(90,c);assert.equal(m.arrived,0)
+ assert.equal(m.reports.prepared.length,0)
+ const play=m.nodes.find(n=>n.className==='playCrossing')
+ assert(play)
+ // Keyboard activation of this deliberate Play control is not swallowed.
+ let blocked=false;m.keys.get('keydown')({code:'Enter',target:play,stopImmediatePropagation(){blocked=true},preventDefault(){blocked=true}})
+ assert(!blocked)
+ play.onclick();play.onclick()
+ attempts(m);m.show.update(.016,c);assert.equal(m.arrived,0)
+ m.show.update(60,c);m.show.update(.1,c)
+ assert.equal(m.arrived,1);assert.equal(m.reports.prepared.length,1)
+ assert.equal(m.reports.restored,1);assert(m.nodes.every(n=>n.removed))
 })
-test('skipping or completing the replay from an island profile returns to its own save',()=>{
- for(const bypass of [true,false]){
-   const m=boot({hash:'#voyage',islandSave:true,preload:true}),c=new T.PerspectiveCamera()
-   if(bypass)m.nodes.find(n=>n.className.includes('crossingSkip')).onclick({stopPropagation(){}})
-   else m.nodes.find(n=>n.className==='playCrossing').onclick()
-   m.show.update(.1,c);m.show.update(60,c);m.show.update(.1,c)
-   assert.equal(m.arrived,0,'replay must not call the new-arrival handoff')
-   assert.equal(m.show.ended,true)
-   assert.deepEqual(m.reports.routes,['./#load-auto'])
-   assert.deepEqual(m.reports.marked,[])
-   assert.deepEqual(m.reports.prepared,[])
-   assert.equal(m.reports.restored,0,'existing bag must not be reset')
- }
+test('natural replay from an island profile returns to its own save without shortening the scene',()=>{
+ const m=boot({hash:'#voyage',islandSave:true,preload:true}),c=new T.PerspectiveCamera()
+ attempts(m);m.show.update(60,c);assert.equal(m.show.ended,false)
+ m.nodes.find(n=>n.className==='playCrossing').onclick()
+ attempts(m);m.show.update(.1,c);assert.equal(m.reports.routes.length,0)
+ m.show.update(60,c);m.show.update(.1,c)
+ assert.equal(m.arrived,0,'replay must not call the new-arrival handoff')
+ assert.equal(m.show.ended,true)
+ assert.deepEqual(m.reports.routes,['./#load-auto'])
+ assert.deepEqual(m.reports.marked,[])
+ assert.deepEqual(m.reports.prepared,[])
+ assert.equal(m.reports.restored,0,'existing bag must not be reset')
 })

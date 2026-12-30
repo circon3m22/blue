@@ -17,8 +17,8 @@ function boot(files,api,saved={}){
   return {api:runInNewContext(files.map(read).join('\n;')+'\n;'+api,browser),events,elements}
 }
 const key=code=>({code,stopImmediatePropagation(){},preventDefault(){}})
-test('Ракушки dawn passes follow town coordinates and clean up once on natural finish or skip',()=>{
-  for(const skip of [false,true]){
+test('Ракушки dawn passes keep every natural shot despite repeated key presses, then clean up once',()=>{
+  for(const attempt of [false,true]){
     const {api,events,elements}=boot(['squall.js','landing.js'],'pierEnding')
     const scene=new T.Scene(),dog=new T.Group(),friend=new T.Group()
     friend.position.set(1431,1.48,2281)
@@ -26,7 +26,7 @@ test('Ракушки dawn passes follow town coordinates and clean up once on na
     const start=dog.position.clone()
     let ended=0
     const film=api(T,scene,friend,dog,{play(){}},()=>ended++,(x,z)=>[1431-z,2281+x])
-    assert.equal(elements['go2-skip'].type,'button')
+    assert.equal(elements['go2-skip'],undefined)
     let elapsed=0
     for(const t of [3,14,17,23,29,33]){
       const cam=film.tick(t-elapsed,t)
@@ -48,10 +48,9 @@ test('Ракушки dawn passes follow town coordinates and clean up once on na
         assert.ok(cam.matrixWorld.elements.every(Number.isFinite))
         assert.ok(cam.haze>0&&cam.haze<.004)
       }
-      if(skip&&t===23){
-        for(const code of ['Escape','Space','Enter'])events.keydown(key(code))
-        elements['go2-skip'].onclick({stopPropagation(){}})
-        break
+      if(attempt&&t===23){
+        for(const code of ['Escape','Space','Enter','KeyE'])events.keydown(key(code))
+        assert.equal(ended,0)
       }
     }
     assert.equal(ended,0)
@@ -151,8 +150,8 @@ test('a fallen enemy closes its eyes and darkens without changing live pool memb
   assert.equal(eye.material.color.r,1)
 })
 
-test('arrival returns the live lens without black, with an optional accessible skip',()=>{
- for(const skipAt of [null,.01,24]){
+test('arrival returns the live lens naturally, with no way to skip the authored camera path',()=>{
+ for(const attemptAt of [null,.01,24]){
   const {api,events,elements}=boot(['landing.js'],'southLanding')
   const scene=new T.Scene(),target=new T.OrthographicCamera(-12,12,6,-6,.1,80)
   const player={dog:new T.Group(),p:new T.Vector3(),combat(){},seatedPose(){},update(){}}
@@ -164,21 +163,17 @@ test('arrival returns the live lens without black, with an optional accessible s
   let ended=0
   const active=[];player.combat=(...a)=>active.push(a)
   const film=api(T,scene,player,()=>100,()=>1,{play(){}},()=>ended++,rig)
-  assert.equal(elements['go2-skip'].type,'button')
+  assert.equal(elements['go2-skip'],undefined)
   assert(film.tick(.01,0).isPerspectiveCamera)
-  if(skipAt!==.01)assert(film.tick(24,24).isOrthographicCamera)
-  if(skipAt===null){
-    const last=film.tick(5.78,29.79)
-    assert.equal(last,target)
-    assert.equal(ended,0)
-    assert.equal(elements.landfall.style.backgroundColor,'rgba(0,0,0,0)')
-    assert.equal(film.tick(.02,29.81),null)
-  }else{
-    events.keydown(key('Escape'))
-    elements['go2-skip'].onclick({stopPropagation(){}})
-    assert.equal(ended,0)
-    assert.equal(film.tick(.02,skipAt+.02),null)
-  }
+  if(attemptAt===.01)for(const code of ['Escape','Enter','Space','KeyE'])events.keydown(key(code))
+  assert.equal(ended,0)
+  assert(film.tick(24,24).isOrthographicCamera)
+  if(attemptAt===24)for(const code of ['Escape','Enter','Space','KeyE'])events.keydown(key(code))
+  const last=film.tick(5.78,29.79)
+  assert.equal(last,target)
+  assert.equal(ended,0)
+  assert.equal(elements.landfall.style.backgroundColor,'rgba(0,0,0,0)')
+  assert.equal(film.tick(.02,29.81),null)
   assert.equal(film.tick(.02,30),null)
   assert.deepEqual(player.p.toArray(),[1080,1,95.2])
   assert.deepEqual(active,[['setActive',false],['setActive',true]])

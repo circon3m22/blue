@@ -29,8 +29,7 @@
  }
  async function waitFilm(){
    if(document.body.classList.contains('landing')){
-     const skip=document.querySelector('#landfall .go2-skip')
-     assert(skip?.tagName==='BUTTON'&&!skip.hidden&&!skip.disabled,'cutscene lacks skip action')
+     assert(!document.querySelector('#landfall button'),'cutscene must not expose any skip action')
    }
    for(let i=0;i<5400&&document.body.classList.contains('landing');i++)
      await new Promise(resolve=>requestAnimationFrame(resolve))

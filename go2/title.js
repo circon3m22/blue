@@ -16,7 +16,6 @@ const KordaTitle=(()=>{
  <canvas id="reel" aria-hidden="true"></canvas>
  <div id="opening" hidden aria-label="BLUE GAMES PRESENTS · вступительный ролик">
   <button id="unlockReel" hidden>Нажмите, чтобы продолжить</button>
-  <button id="skipReel" class="go2-skip" type="button" aria-label="Пропустить заставку" hidden>Пропустить <span>›</span></button>
  </div>
  <button id="replay" aria-label="Повторить заставку" title="Повторить заставку"><svg viewBox="0 0 16 16"><path d="M5 1h7v1h2v2h1v2h1v5h-1v2h-2v1h-2v1H6v-1H4v-2H3v-2h2v1h1v1h2v1h3v-1h1v-1h1V9h1V6h-1V5h-1V4h-1V3H6v1H5v1h3v2H1V1h2v2h1V2h1Z"/></svg></button>
  <button id="menuSound" aria-label="Музыка"><svg viewBox="0 0 16 16"><path d="M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1Z"/><path class="loud" d="M10 5h1v1h1v4h-1v1h-1V9h1V7h-1zM12 3h1v1h1v2h1v4h-1v2h-1v1h-1v-2h1V5h-1z"/><path class="quiet" d="M10 6h1v1h2V6h1v2h-1v1h1v2h-1v-1h-2v1h-1V9h1V8h-1z"/></svg></button>
@@ -39,7 +38,7 @@ const KordaTitle=(()=>{
  </div>
 </main>`)
   const by=id=>document.getElementById(id)
-  const title=by('titleScene'),game=by('gameStart'),opening=by('opening'),unlock=by('unlockReel'),skip=by('skipReel')
+  const title=by('titleScene'),game=by('gameStart'),opening=by('opening'),unlock=by('unlockReel')
   // Use one media element so the gesture that starts the film also unlocks the theme on iOS.
   const theme=new Audio()
   theme.preload='auto'
@@ -48,7 +47,7 @@ const KordaTitle=(()=>{
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   let film=false,view,frame=0,last=0,clock=0,silent=false,revision=0
   const identTime=3,filmTime=identTime+12
-  let scene,drawScene,hold=false,failed=false,timeout
+  let scene,drawScene,hold=false,failed=false,audioFailed=false,timeout
   let page='titleActions',selected=game
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
@@ -99,14 +98,10 @@ const KordaTitle=(()=>{
   // delay must never switch the film to a silent wall clock.
   function playFilm(){
     if(!film)return
-    // A viewer who deliberately started the intro can leave halfway through
-    // and still get the menu next time. Replay remains a deliberate action.
-    write('go2.ident.started','1')
     const id=++revision
     if(theme.error)theme.load()
     const playback=theme.play()
     unlock.hidden=true
-    if(document.activeElement===unlock)skip.focus({preventScroll:true})
     playback.catch(error=>{
       if(id!==revision||!film||hidden()||hold)return
       if(error.name==='NotAllowedError'||error.name==='AbortError'){
@@ -114,7 +109,7 @@ const KordaTitle=(()=>{
         return
       }
       // A genuinely undecodable file must not block the rest of the game.
-      if(theme.error)silent=true
+      if(theme.error){silent=true;audioFailed=true}
       else unlock.hidden=false
     })
   }
@@ -127,6 +122,10 @@ const KordaTitle=(()=>{
     scene=element
     element.onload=async()=>{
       try{
+        const canvas=element.contentDocument?.querySelector('canvas')
+        canvas?.addEventListener('webglcontextlost',()=>{
+          if(scene===element&&film){failed=true;finish(false)}
+        },{once:true})
         const draw=await element.contentWindow.prepare()
         if(scene!==element)return
         clearTimeout(timeout)
@@ -139,7 +138,7 @@ const KordaTitle=(()=>{
         if(scene!==element)return
         console.warn('GO 2 intro',error)
         failed=true
-        if(hold)finish()
+        if(hold)finish(false)
       }
     }
     element.src='./intro/index.html'
@@ -156,18 +155,18 @@ const KordaTitle=(()=>{
         else{
           if(silent)clock+=dt/1000
           else clock=theme.currentTime
-          if(clock>=filmTime){finish();return}
+          if(clock>=filmTime){finish(!failed&&!audioFailed&&!!drawScene&&!scene.hidden);return}
           if(clock===0)view.horizon(now/1000)
           else if(clock<identTime)view.opening(clock)
-          else if(failed){finish();return}
+          else if(failed){finish(false);return}
           else if(drawScene){
             scene.hidden=false
-            drawScene(clock-identTime)
+            try{drawScene(clock-identTime)}catch(error){console.warn('GO 2 intro frame',error);finish(false);return}
           }else{
             // On slow connections keep the last BLUE frame and the audio
             // cut together until the first frame has actually been rendered.
             hold=true;clock=identTime
-            timeout=setTimeout(finish,30000)
+            timeout=setTimeout(()=>finish(false),30000)
             if(!silent){
               theme.pause()
               if(theme.seekable.length&&theme.seekable.end(0)>=identTime)theme.currentTime=identTime
@@ -188,21 +187,27 @@ const KordaTitle=(()=>{
   }
   function intro(replay=false){
     if(film)return
-    film=true;silent=failed=hold=false;clock=0
-    skip.hidden=false
+    film=true;silent=failed=audioFailed=hold=false;clock=0
     title.classList.add('showReel')
     unlock.hidden=replay;opening.hidden=false
     theme.pause();theme.loop=false;setVolume()
     theme.src=introTrack
     prepareScene()
-    theme.onerror=()=>{if(film&&theme.error&&unlock.hidden&&!hidden())silent=true}
-    theme.onended=()=>{if(film&&theme.ended)finish()}
+    theme.onerror=()=>{if(film&&theme.error&&unlock.hidden&&!hidden()){audioFailed=true;silent=true}}
+    // A short/failed media stream must never count as a finished reel.
+    // Finish the remaining visual timeline on the monotonic render clock.
+    theme.onended=()=>{
+      if(film&&theme.ended){clock=Math.max(clock,theme.currentTime);if(clock+0.1<filmTime)audioFailed=true;silent=true}
+    }
     if(replay&&!hidden())playFilm()
     animate()
   }
-  function finish(){
+  function finish(watched){
     if(!film)return
-    try{localStorage.setItem('go2.ident.seen','1')}catch{}
+    // Only the normal completion of the full visual timeline is viewed.
+    // A removed/failed frame or interrupted playback has an exit to the
+    // menu, but must be replayed automatically on a later first visit.
+    if(watched)try{localStorage.setItem('go2.ident.seen','1')}catch{}
     revision++;film=false;hold=false
     clearTimeout(timeout)
     const oldScene=scene
@@ -213,13 +218,12 @@ const KordaTitle=(()=>{
       oldScene.remove()
     }
     theme.onended=theme.onerror=null;theme.pause()
-    opening.hidden=skip.hidden=true;title.classList.remove('showReel')
+    opening.hidden=true;title.classList.remove('showReel')
     theme.src=menuTrack;theme.loop=true;setVolume()
     options('titleActions')
     animate();play()
   }
   opening.onclick=()=>{if(!unlock.hidden&&!hidden())playFilm()}
-  skip.onclick=e=>{e.stopPropagation();finish()}
   by('replay').onclick=()=>intro(true)
   addEventListener('resize',()=>{if(active&&view)animate()})
   title.addEventListener('pointermove',e=>{
@@ -297,7 +301,7 @@ const KordaTitle=(()=>{
     by('launching').hidden=true
     document.body.classList.add('at-title')
     if(!winter)by('southBeachHud').inert=true
-    if(!resume&&!get('go2.ident.seen')&&!get('go2.ident.started')){intro();return}
+    if(!resume&&!get('go2.ident.seen')){intro();return}
     if(!resume){options();theme.src=menuTrack;theme.loop=true;setVolume();animate();play();return}
     game.lastChild.textContent='ПРОДОЛЖИТЬ'
     options()
@@ -310,7 +314,7 @@ const KordaTitle=(()=>{
     loading=false
   }
   function enter(mode){
-    if(loading||!active)return
+    if(film||loading||!active)return
     active=false;cancelAnimationFrame(frame);play();options('titleActions',false)
     if(returnToGame){
       dismiss()
@@ -330,6 +334,7 @@ const KordaTitle=(()=>{
     requestAnimationFrame(()=>requestAnimationFrame(()=>start(mode||'play')))
   }
   game.onclick=()=>{
+    if(film)return
     if(returnToGame){enter(false);return}
     const target=Campaign.destination()
     if(!target.startsWith('#')){winterTrip(Campaign.route(target));return}
@@ -348,10 +353,9 @@ const KordaTitle=(()=>{
     const activate=e.code==='Space'||e.code==='Enter'
     if(film){
       if(activate||e.code==='Escape')e.preventDefault()
-      if(!e.repeat){
-        if(e.code==='Escape'||activate&&e.target===skip)finish()
-        else if(activate&&!unlock.hidden)playFilm()
-      }
+      // Only the deliberate first audio-unlock gesture is accepted.
+      // No key advances or ends the film before the normal timeline end.
+      if(activate&&!e.repeat&&!unlock.hidden)playFilm()
       return
     }
     if(e.code==='Escape'){e.preventDefault();if(!e.repeat){if(returnToGame&&page==='titleActions')enter(false);else options()}return}

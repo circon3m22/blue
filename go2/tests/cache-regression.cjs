@@ -118,10 +118,16 @@ test('a finished voyage promotes exactly one prepared document even when its fir
 
 // Changed runtime assets in this release must resolve to the exact content.
 test('revised scripts and styles use a consistent content-based URL',()=>{
- const files=["boot.js", "crossing.js", "forest.js", "landing.js", "locker.js", "photo-gallery.css", "pro-light.js", "rescue.js", "scene-skip.css", "skebob.js", "surface-cache.js", "terrain-work.js", "title.js", "world-stream.js"];
+ const files=["boot.js", "crossing.js", "forest.js", "landing.js", "locker.js", "photo-gallery.css", "pro-light.js", "rescue.js", "skebob.js", "surface-cache.js", "terrain-work.js", "title.js", "world-stream.js"];
  for(const name of files){
   const refs=['index.html','winter.html','landscape.html'].filter(file=>read(file).includes('./'+name));
   assert.ok(refs.length,`missing ${name}`);
   for(const file of refs)assert.ok(read(file).includes(`./${name}?v=${cache(name)}"`),`${name} has a stale version in ${file}`);
  }
 });
+
+// Unskippable cutscenes may not ship a stale skip-only stylesheet.
+test('the deleted skip controls and stylesheet are not shipped in either game document',()=>{
+ for(const name of ['index.html','winter.html'])assert.ok(!read(name).includes('scene-skip.css'))
+ for(const name of ['title.js','crossing.js','landing.js'])assert.ok(!/skipReel|crossingSkip|go2-skip|skipRequested|go2\.ident\.started/.test(read(name)),`legacy skip hook in ${name}`)
+})

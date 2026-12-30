@@ -10,18 +10,11 @@ function coastFilm(T,duration,name,lines,frame,finish){
   document.body.append(overlay)
   const title=overlay.querySelector('span'),sub=overlay.querySelector('p')
   title.textContent=name;sub.style.bottom='5.4vh';sub.style.fontSize='clamp(12px,1.88vw,17px)'
-  let age=0,finished=false,lastLine,skipRequested=false
+  let age=0,finished=false,lastLine
   const receiver=name.startsWith("ЮЖНЫЙ")
-  const skip=document.createElement('button')
-  skip.type='button';skip.className='go2-skip';skip.textContent='Пропустить ›'
-  skip.setAttribute('aria-label','Пропустить сцену')
-  function requestSkip(){if(!finished){skipRequested=true;skip.disabled=true}}
-  skip.onclick=e=>{e.stopPropagation();requestSkip()}
-  overlay.append(skip)
-  function key(e){
-    e.stopImmediatePropagation();e.preventDefault()
-    if(!e.repeat&&(e.code==='Escape'||e.target===skip&&['Space','Enter'].includes(e.code)))requestSkip()
-  }
+  // The camera owns the scene until its authored timeline finishes.
+  // Escape, Enter, Space and pointer gestures do not advance it.
+  function key(e){e.stopImmediatePropagation();e.preventDefault()}
   overlay.style.backgroundColor='#000'
   addEventListener('keydown',key,true)
   document.body.classList.add('landing')
@@ -29,7 +22,7 @@ function coastFilm(T,duration,name,lines,frame,finish){
   return {tick(dt,time){
     if(finished)return null
     age+=dt
-    if(skipRequested||age>=duration){
+    if(age>=duration){
       finished=true
       if(receiver){
         globalThis.FieldRadio?.hide()
