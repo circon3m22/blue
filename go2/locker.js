@@ -1,6 +1,16 @@
 const Locker=(()=>{
   const A=Arsenal,items=A.catalog
+  // These are not redrawn icons: the transparent atlas contains the original
+  // world meshes, with the same vertex colours and materials. See the native
+  // renderer in tests/render-trophy-previews.py for reproducible generation.
+  const trophyTiles=['carcass','game_crab','game_purple','game_squirrel','game_hedgehog','game_rabbit','game_iguana','game_lizard','game_toad','game_worm']
+  const trophyAtlas='./trophy-previews.png?v=qa-438cf8efdf52'
   function art(id){
+    const trophy=trophyTiles.indexOf(id)
+    if(trophy>=0){
+      const x=trophy%5*160,y=Math.floor(trophy/5)*160
+      return `<svg viewBox="${x} ${y} 160 160" aria-hidden="true" focusable="false" style="overflow:hidden"><image href="${trophyAtlas}" width="800" height="320"/></svg>`
+    }
     if(A.guns.includes(id))return GearKit.icon(A.gunIcon(A.guns.indexOf(id)))
     if(A.throws.includes(id))return GearKit.icon(4+A.throws.indexOf(id))
     return GearKit.icon(id)
@@ -107,7 +117,7 @@ const Locker=(()=>{
   // even when a selection redraws the entire inventory or the shop is reopened.
   let showModel
   function preview(T,create){
-    let renderer,scene,camera,rig,turn=-.32,drag,frame
+    let renderer,scene,camera,rig,turn=-.32,drag,frame,unavailable=false
     function setup(){
       renderer=new T.WebGLRenderer({alpha:true,antialias:true})
       renderer.setPixelRatio(Math.min(2,window.devicePixelRatio))
@@ -170,7 +180,17 @@ const Locker=(()=>{
       frame=requestAnimationFrame(tick)
     }
     showModel=el=>{
-      if(!renderer)setup()
+      if(unavailable)return
+      if(!renderer){
+        try{setup()}
+        catch(error){
+          // An unavailable secondary WebGL context must not block selecting,
+          // using or selling items. Atlas thumbnails need no WebGL context.
+          unavailable=true
+          renderer?.dispose()
+          return
+        }
+      }
       drag=null
       el.querySelector('.turntable').append(renderer.domElement)
       cancelAnimationFrame(frame)
