@@ -143,6 +143,14 @@ const Meadow=(()=>{
         }
       }
       for(const id of cache.keys())if(!used.has(id))cache.delete(id)
+      if(walk&&typeof FieldBook!=='undefined'){
+        if(n)FieldBook.mark('grass')
+        for(let i=0;i<f&&sky.rain.x<.9;i++){
+          const phase=(pos.getX(i)*.72+pos.getZ(i)*.39)*6.37
+          if(phase-Math.floor(phase)>.73&&sky.solar.x>.6)FieldBook.mark('butterfly')
+          else if(sky.solar.x<.21)FieldBook.mark('firefly')
+        }
+      }
       grass.count=n
       if(n){grass.instanceMatrix.needsUpdate=true;grass.instanceColor.needsUpdate=true}
       points.geometry.setDrawRange(0,f);pos.needsUpdate=true

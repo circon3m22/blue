@@ -169,9 +169,11 @@ def main():
   assert not page.locator('#titleScene').is_visible()
   page.locator('#shutBook').tap();assert not page.locator('#folio').is_visible()
   page.locator('#portrait').tap();page.wait_for_function("document.getElementById('folio').open")
-  summary=page.locator('#folio summary').all_text_contents();print('JOURNAL',summary,flush=True)
-  assert any('Южные мысы' in line for line in summary),summary
-  page.locator('#shutBook').tap()
+  assert not page.locator("#folio summary").count()
+  page.evaluate("document.getElementById('shutBook').click();FieldBook.open()")
+  page.locator("#fieldBook nav button").last.tap()
+  assert all(page.locator("#fieldBook section").inner_text().find(q["label"])>=0 for q in page.evaluate("Object.entries(JSON.parse(localStorage.getItem('go2.fieldbook.1')).places).filter(([id])=>id.startsWith('cape')).map(([id,label])=>({id:id.slice(4),label}))") if q["id"] in restored.get("capes",[]))
+  page.locator("#fieldBook header button").tap()
   assert not errors,errors
   assert page.locator('#goatBoot').get_attribute('data-state')=='ready'
   browser.close()

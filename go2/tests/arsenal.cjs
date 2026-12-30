@@ -146,3 +146,21 @@ test('coastal and inland land speed bonuses expire and ignore brush with a coat'
  a.outfit.body='coat'
  assert.equal(a.landSpeed(false,.24),1)
 })
+test('crafting spends real ingredients once and persists the resulting drink',()=>{
+ const data={},a=boot(data)
+ let doses=0
+ const med={give(n){doses+=n}}
+ a.give('berry',2)
+ assert.equal(a.craft('berry',med),false)
+ a.give('berry',1)
+ assert.equal(a.craft('berry',null),false)
+ assert.equal(a.craft('berry',med),true)
+ assert.equal(a.craft('berry',med),false)
+ assert.equal(doses,1)
+ a.give('apple')
+ assert.equal(a.craft('apple'),true)
+ assert.equal(a.craft('apple'),false)
+ const b=boot(data)
+ assert.equal(b.qty('berry')+b.qty('apple'),0)
+ assert.equal(b.qty('tea'),1)
+})

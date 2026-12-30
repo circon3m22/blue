@@ -4,6 +4,8 @@ const Arsenal=(()=>{
   const catalog={
     // Keep the old item key so existing purchases become bottles.
     tea:['Живчик',18,1,'20 с · скорость +40% · урон ×2 · защита от одного удара'],
+    berry:['Клюква',0,1,'3 ягоды → 1 шприц'],
+    apple:['Гнилое яблоко',0,1,'1 яблоко → 1 Живчик'],
     club:['Дубинка',0,1,'Ближний бой · ломает деревья'],
     pistol:['Пистолет',14,1,'9 мм · магазин на 17'],
     uzi:['УЗИ',32,1,'9 мм · магазин на 32'],
@@ -29,6 +31,7 @@ const Arsenal=(()=>{
   function restore(value){
     const fresh={bag:{},wear:{},hp:{},clips:guns.map(()=>0),opened:{},weapon:0}
     state=value?.bag&&value?.clips?value:fresh
+    state.opened??={}
     // Keep the original four slot numbers when loading an older campaign.
     state.clips=guns.map((_,i)=>Math.max(0,Math.floor(state.clips[i]||0)))
     if(!allowed(state.weapon))state.weapon=0
@@ -36,6 +39,7 @@ const Arsenal=(()=>{
   }
   function persist(){
     try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+    if(typeof FieldBook!=='undefined')FieldBook.inventory(state.bag)
     api.changed?.()
   }
   const qty=id=>state.bag[id]||0
@@ -48,6 +52,16 @@ const Arsenal=(()=>{
       state.bag[id]=1
       state.hp[id]=item[5]||0
     }else state.bag[id]=qty(id)+n
+    persist()
+    return true
+  }
+  function craft(id,med){
+    const cost=id==='berry'?3:id==='apple'?1:0
+    if(!cost||qty(id)<cost||id==='berry'&&!med)return false
+    state.bag[id]-=cost
+    if(!qty(id))delete state.bag[id]
+    if(id==='berry')med.give(1)
+    else state.bag.tea=qty('tea')+1
     persist()
     return true
   }
@@ -186,7 +200,7 @@ const Arsenal=(()=>{
     const brush=state.wear.body==='coat'?1:1-drag
     return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
   }
-  const api={landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

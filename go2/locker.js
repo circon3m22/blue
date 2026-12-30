@@ -120,7 +120,7 @@ const Locker=(()=>{
     }
   }
   let chart
-  function render(host,loot,choose){
+  function render(host,loot,choose,medKit){
     if(typeof blueReel==='function'){
       chart??=blueReel(document.createElement('canvas'),true).contours()
       chart.className='packChart'
@@ -148,7 +148,9 @@ const Locker=(()=>{
       const equipped=slot&&A.outfit[slot]===selected
       const weapon=A.guns.indexOf(selected),bomb=A.throws.indexOf(selected)
       let action=''
-      if(slot)action=equipped?'Снять':'Надеть'
+      if(selected==='apple')action='Сделать Живчик'
+      else if(selected==='berry'&&medKit&&A.qty('berry')>=3)action='Сделать шприц'
+      else if(slot)action=equipped?'Снять':'Надеть'
       else if(choose){
         if(selected==='tea'&&!lastBottle&&!A.state.energy)action='Выпить'
         if(weapon>=0)action='Взять'
@@ -158,7 +160,7 @@ const Locker=(()=>{
       const wallet=Number(loot['Дублон']||0)
       const metric=(label,icon,count)=>'<span title="'+label+'" aria-label="'+label+' · '+count+'">'+icon+count+'</span>'
       const glyph=(color,d)=>'<svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges"><path fill="'+color+'" d="'+d+'"/></svg>'
-      const med=glyph('#88e4c4','M0 13h3v-3h2V8h2V6h2V4h2V2h2V0h2v3h-1v2h2v2h-3V6l-7 7H3v2H0z')
+      const med=glyph('#ff5464','M0 13h3v-3h2V8h2V6h2V4h2V2h2V0h2v3h-1v2h2v2h-3V6l-7 7H3v2H0z')
       const shield=glyph('#d0b9ff','M2 2h4V1h4v1h4v8h-2v2h-2v2H6v-2H4v-2H2zM5 5v4h2v2h2V9h2V5z')
       const empty={head:'cap',body:'coat',feet:'boots'}
       el.innerHTML=`<div class="doll"><div class="turntable"></div>
@@ -172,7 +174,7 @@ const Locker=(()=>{
           '<button data-filter="'+id+'" aria-pressed="'+(filter===id)+'">'+label+'</button>').join('')}</div>
         <div class="tiles">
         ${owned.map(id=>'<button data-id="'+id+'" aria-label="'+items[id][0]+'" aria-pressed="'+(selected===id)+'">'+art(id)+'<small>'+(Object.values(A.outfit).includes(id)||A.guns[A.weapon]===id?'✓':A.qty(id)>1?A.qty(id):'')+'</small></button>').join('')}
-        ${'<i></i>'.repeat(Math.max(0,7-owned.length))}</div>
+        </div>
         <div class="inspect"><div class="itemHeader"><strong>${name}${selected==='tea'?' ×'+A.qty('tea'):''}</strong><span class="boost" hidden></span></div>
         ${selected==='tea'&&!choose?'Можно выпить на острове.':desc}
         ${armor&&A.qty(selected)?' · Осталось '+A.state.hp[selected]:''}
@@ -217,7 +219,11 @@ const Locker=(()=>{
         }
       }
       if(action)el.querySelector('.use').onclick=()=>{
-        if(selected==='tea'){
+        if(selected==='berry'||selected==='apple'){
+          if(!A.craft(selected,medKit))return
+          message=selected==='apple'?'+1 Живчик':'+1 шприц'
+          if(selected==='apple')selected='tea'
+        }else if(selected==='tea'){
           if(!A.drink())return
           message='Живчик действует'
         }else if(slot)A.wear(selected)

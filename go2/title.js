@@ -26,6 +26,7 @@ const KordaTitle=(()=>{
    <button id="saveSlot" aria-live="polite" hidden><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1 1h12l2 2v12H1ZM4 1v5h7V1H9v3H7V1ZM4 9v5h8V9Z"/></svg>СОХРАНИТЬ</button>
    <button id="titleLoad"><svg viewBox="0 0 16 16"><path d="M0 3h7v2h8v2H3v2H2v4H0ZM4 8h12l-2 6H2Z"/></svg>ЗАГРУЗИТЬ</button>
    <button id="titleOptions"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6 0h4v2h2V1h2v1h1v2h-1v2h2v4h-2v2h1v2h-1v1h-2v-1h-2v2H6v-2H4v1H2v-1H1v-2h1v-2H0V6h2V4H1V2h1V1h2v1h2ZM6 5v1H5v4h1v1h4v-1h1V6h-1V5z"/></svg>НАСТРОЙКИ</button>
+   <button id="titleBook"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1 1h5v1h4V1h5v12h-5v1H6v-1H1ZM3 3v8h3v1h1V4H6V3ZM9 4v8h1v-1h3V3h-3v1Z"/></svg>КОЛЛЕКЦИИ</button>
    <button id="titleGallery"><svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1 2h14v12H1ZM3 4v8h10V4ZM4 10l3-4 3 3 2-1v3H4ZM10 5h2v2h-2Z"/></svg>ФОТОРЕЖИМ</button>
    <button id="titleExit"><svg viewBox="0 0 16 16"><path d="M1 1h9v3H8V3H3v10h5v-1h2v3H1Zm5 6h6V4h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-1V9H6Z"/></svg>ВЫЙТИ</button>
   </div>
@@ -261,6 +262,7 @@ const KordaTitle=(()=>{
     highlight(first)
     if(focus){first.focus({preventScroll:true});first.scrollIntoView({block:'nearest',inline:'nearest'})}
   }
+  by('titleBook').onclick=()=>FieldBook.open()
   by('titleGallery').onclick=()=>KordaTitle.photo()
   by('titleOptions').onclick=()=>{sync();Campaign.settings(winter?'winter':returnToGame?'game':'title',()=>by('titleOptions').focus())}
   by('titleBack').onclick=by('loadBack').onclick=()=>options()
@@ -348,7 +350,7 @@ const KordaTitle=(()=>{
     if(!film&&!e.target.closest('#menuSound,#titleMusic,#replay'))play()
   })
   document.addEventListener('keydown',e=>{
-    if(!active||hidden()||(typeof KordaPhotoGallery!=='undefined'&&KordaPhotoGallery.isOpen))return
+    if(!active||hidden()||document.getElementById('fieldBook')||(typeof KordaPhotoGallery!=='undefined'&&KordaPhotoGallery.isOpen))return
     e.stopImmediatePropagation()
     const activate=e.code==='Space'||e.code==='Enter'
     if(film){

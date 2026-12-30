@@ -155,6 +155,18 @@ const GearKit=(()=>{
       box('82bf78',15,17,9,3);box('eaff97',16,17,4,1)
       for(let i=0;i<9;i++)box(i===8?red:light,15+i%3*3,22+Math.floor(i/3)*3,2,1)
       stud(26,7);box(red,28,7,3,3)
+    }else if(id==='apple'||id==='berry'){
+      line(wood,18,16,24,5,3);oval('356745',14,8,7,4);box('9cd051',9,6,9,2)
+      if(id==='apple'){
+        for(const x of [14,25]){
+          oval(ink,x,23,11,13);oval('91412e',x,23,9,11);oval('db672d',x,21,9,9)
+        }
+        box('ffce73',8,16,6,3);box('70382b',23,20,10,9);box('442731',27,18,5,6)
+        box('9aa139',19,26,6,5);box('463036',13,29,4,3)
+      }else for(const [x,y] of [[11,20],[28,19],[20,28]]){
+        oval(ink,x,y,9,9);oval('991539',x,y,7,7);oval('ec244a',x,y-2,6,5)
+        box('ffb8a8',x-4,y-5,4,3);box('66173c',x+2,y,3,2)
+      }
     }else if(id==='tea'){
       plate(ink,13,2,14,9);box('ecff9d',15,3,10,3);box('6ba21f',15,6,10,2)
       box('abf34b',16,9,8,7);plate(ink,9,13,22,25)
