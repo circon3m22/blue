@@ -73,3 +73,25 @@ test('MEDIUM bounds scene pixels across the former 500px step',()=>{
  }
  assert.ok(cost(390,844)<=cost(844,390))
 })
+test('MEDIUM shader excludes the PRO routines at compile time, PRO source stays byte-exact',()=>{
+  const context=require('node:vm').runInNewContext(src+';({KordaPro,KordaCompat})',{
+    localStorage:{getItem:()=>null},innerWidth:844,innerHeight:390,devicePixelRatio:3,
+    matchMedia:q=>({matches:q.includes('coarse')})
+  })
+  const {KordaPro:profile,KordaCompat:compat}=context
+  const prefix='uniform sampler2D img;vec2 v;\n',suffix='\nvoid main(){}'
+  const full=prefix+profile.shader+suffix
+  let updates=0
+  const material={fragmentShader:full,set needsUpdate(v){updates+=Number(v)}}
+  compat.specialize(material,false)
+  const medium=material.fragmentShader
+  assert.ok(medium.includes('vec3 kordaGrade'))
+  assert.ok(medium.includes('const bool proMode=false'))
+  assert.ok(medium.includes('const bool airEnabled=false'))
+  assert.ok(medium.includes('uniform bool photoPrint;'))
+  for(const name of ['proSun','proAir','proBloom','proHalo','projectionView','reflectedScene','inScattering'])assert.ok(!medium.includes(name),name)
+  assert.ok(medium.length<full.length*.28)
+  compat.specialize(material,false);assert.equal(updates,1)
+  compat.specialize(material,true);assert.equal(material.fragmentShader,full);assert.equal(updates,2)
+  compat.specialize(material,false);assert.equal(material.fragmentShader,medium);assert.equal(updates,3)
+})

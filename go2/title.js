@@ -241,7 +241,7 @@ const KordaTitle=(()=>{
     saveButton.lastChild.textContent=ok?'Игра сохранена':'Не сохранено'
   }
   by('newGame').onclick=()=>{
-    if(confirm('Начать заново с зимнего пролога? Текущий прогресс и автосохранение будут заменены. Ручное сохранение останется.'))location.assign('./winter.html?chapterStart=select#intro:approach')
+    if(confirm('Начать заново с зимнего пролога? Текущий прогресс и автосохранение будут заменены. Ручное сохранение останется.'))location.assign(Campaign.route('./winter.html?chapterStart=select#intro:approach'))
   }
   by('titleLoad').onclick=()=>{
     for(const slot of ['auto','manual']){
@@ -252,9 +252,9 @@ const KordaTitle=(()=>{
       note.textContent=data&&!data.date?data.place:data?data.place+' · '+new Date(data.date).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Пусто'
       button.append(note)
       button.onclick=()=>{
-        if(data.winter){location.assign('./winter.html'+(slot==='manual'?'?manual='+data.date:'')+'#'+data.winter);return}
-        if(winter){location.assign('./#load-'+slot);return}
-        if(returnToGame){history.replaceState(null,'','./#load-'+slot);location.reload();return}
+        if(data.winter){location.assign(Campaign.route('./winter.html'+(slot==='manual'?'?manual='+data.date:'')+'#'+data.winter));return}
+        if(winter){location.assign(Campaign.route('./#load-'+slot));return}
+        if(returnToGame){history.replaceState(null,'',Campaign.route('./#load-'+slot));location.reload();return}
         enter(data)
       }
     }
@@ -297,7 +297,7 @@ const KordaTitle=(()=>{
     if(mode?.p){
       if(mode.arsenal)Arsenal.restore(mode.arsenal)
       try{keys.forEach((key,i)=>mode.state[i]===null?localStorage.removeItem(key):write(key,mode.state[i]))}catch{}
-      history.replaceState(null,'','./')
+      history.replaceState(null,'',Campaign.route('./'))
     }
     window.goatBoot.watch()
     requestAnimationFrame(()=>requestAnimationFrame(()=>start(mode||'play')))
@@ -305,7 +305,7 @@ const KordaTitle=(()=>{
   game.onclick=()=>{
     if(returnToGame){enter(false);return}
     const target=Campaign.destination()
-    if(!target.startsWith('#')){location.assign(target);return}
+    if(!target.startsWith('#')){location.assign(Campaign.route(target));return}
     if(target==='#load-auto'){enter(read('auto'));return}
     history.replaceState(null,'',target)
     enter(false)

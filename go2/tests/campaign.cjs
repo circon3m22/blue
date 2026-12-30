@@ -5,11 +5,18 @@ const script=require('node:fs').readFileSync(__dirname+'/../campaign.js','utf8')
 
 function boot(data,hash='',search='',pathname='/blue/go2/'){
   const classes=new Set()
-  const location={hash,search,pathname,replace:url=>location.url=url}
+  // Match a real Location: href/hash/search/pathname change together after
+  // same-origin navigation, while .url records the API argument for assertions.
+  const location=new URL(pathname+search+hash,'https://blue.example.test')
+  function navigate(url){
+    location.url=String(url)
+    location.href=new URL(url,location.href).href
+  }
+  location.replace=navigate
   const localStorage={getItem:k=>data[k]??null,setItem:(k,v)=>data[k]=v,removeItem:k=>delete data[k]}
-  const history={replaceState:(state,title,url)=>location.url=url}
+  const history={replaceState:(state,title,url)=>navigate(url)}
   const document={documentElement:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}}}
-  const api=runInNewContext(script+';Campaign',{Arsenal:{state:{bag:{tea:1}}},location,localStorage,history,URLSearchParams,document,window:{addEventListener(){}}})
+  const api=runInNewContext(script+';Campaign',{Arsenal:{state:{bag:{tea:1}}},location,localStorage,history,URL,URLSearchParams,document,window:{addEventListener(){}}})
   return {api,classes,location}
 }
 test('first opening clears only GO 2 progress once, then follows the winter checkpoint',()=>{

@@ -100,36 +100,7 @@ const KordaPro=(()=>{
     uniform mat4 proProjection,proClip;
     uniform vec3 proKey,proTint;
     uniform highp sampler2D proAir;
-    uniform bool airEnabled,bloomEnabled,proIndoor;
-    uniform highp sampler2D proSun,proBloom,proHalo;
-    uniform mat4 sunFromView;
-    uniform vec3 proUp;
-    uniform float sunStrength;
-    #include <packing>
-    // The same shadow projection as the fog. Fade to neutral lighting where
-    // the moving shadow atlas ends, including in wide travelling shots.
-    float sunTap(vec3 q,vec2 offset){
-      float depthAt=unpackRGBAToDepth(texture2D(proSun,q.xy+offset));
-      return smoothstep(-.00042,.00012,depthAt-q.z);
-    }
-    float visibilityAt(vec3 p,vec3 n){
-      if(sunStrength<=0.)return .5;
-      vec3 q=(sunFromView*vec4(p+n*.034,1.)).xyz;
-      vec3 edge=abs(q-.5);
-      float border=max(edge.z,max(edge.x,edge.y));
-      if(border>=.5)return .5;
-      vec2 d=vec2(1.38,.67)/vec2(textureSize(proSun,0));
-      vec2 e=vec2(-d.y,d.x);
-      float lit=.25*(sunTap(q,d)+sunTap(q,-d)+sunTap(q,e)+sunTap(q,-e));
-      return mix(lit,.5,smoothstep(.415,.5,border));
-    }
-    vec3 diffusion(highp sampler2D layer){
-      vec2 d=vec2(.82)/vec2(textureSize(layer,0));
-      vec2 e=vec2(d.x,-d.y);
-      vec3 c=.36*texture2D(layer,v).rgb+.16*(texture2D(layer,v+d).rgb+
-        texture2D(layer,v-d).rgb+texture2D(layer,v+e).rgb+texture2D(layer,v-e).rgb);
-      return 4.*c*c;
-    }
+    uniform bool airEnabled;
     // Bilateral reconstruction. A nearby shoulder must not inherit haze
     // from a bright clearing behind it, even at a one-pixel silhouette.
     vec3 inScattering(float eye){
@@ -258,35 +229,30 @@ const KordaPro=(()=>{
         float fade=1.-smoothstep(68.,125.,eye);
         // Keep transparent water above the depth of the seabed luminous.
         fade*=1.-.72*smoothstep(.04,.34,min(col.g,col.b)-col.r);
-        col*=exp(-vec3(.129,.116,.099)*${desktop?1:2}.*ao*fade);
-        col+=sqrt(col)*bounceLight*${desktop?".061":".122"}*fade;
+        col*=exp(-vec3(.082,.076,.065)*${desktop?1:2}.*ao*fade);
+        col+=sqrt(col)*bounceLight*${desktop?".043":".086"}*fade;
         // Fresnel catches on grazing facets. Link the rim to the actual
         // sun direction and the local occlusion, including in top view.
         vec3 viewDir=ortho?vec3(0.,0.,1.):normalize(-p);
         float grazing=1.-clamp(dot(n,viewDir),0.,1.);
         float key=max(0.,dot(proKey,n));
-        float lit=visibilityAt(p,n);
-        float exposure=fade/(1.+${desktop?".42":".84"}*ao);
+        float exposure=fade/(1.+.42*ao);
         vec3 reflected=reflect(-viewDir,n);
-        float sky=smoothstep(-.12,.8,dot(proUp,reflected));
-        float fresnel=grazing*grazing;
-        // Skylight in the shade, direct light on the exposed side only.
-        vec3 shadow=vec3(.65,.78,.96);
-        vec3 direct=vec3(1.)+vec3(.52,.36,.15)*(.32+.68*key);
-        col*=mix(vec3(1.),mix(shadow,direct,lit),sunStrength*fade);
-        float flash=pow(clamp(dot(reflected,proKey),0.,1.),mix(24.,86.,gloss));
-        col+=proTint*lit*exposure*key*(.56*fresnel*sqrt(col)+flash*(.032+1.24*gloss));
-        if(!proIndoor)col+=vec3(.14,.26,.42)*sky*gloss*exposure*sunStrength*(.13+.87*fresnel);
+        float flash=pow(max(0.,dot(reflected,proKey)),48.);
+        col+=proTint*exposure*key*(.26*grazing*grazing*sqrt(col)+flash*(.021+.58*gloss));
       }
-      col+=inScattering(eye);
-      if(bloomEnabled){
-        vec3 nearGlow=diffusion(proBloom),farGlow=diffusion(proHalo);
-        vec3 glow=nearGlow*.15+farGlow*vec3(.24,.205,.18);
-        col+=glow*(proIndoor?1.32:1.)/(1.+col);
+      // Scatter only highlights, before tone mapping the linear HDR buffer.
+      vec3 glow=vec3(0.);
+      for(int k=0;k<16;k++){
+        float f=(float(k)+.5)/16.;
+        vec3 sampleLight=texture2D(img,v+dir*texel*(2.+f*f*.027/texel.y)).rgb;
+        glow+=min(max(sampleLight-.78,vec3(0.)),vec3(3.))*(1.-.63*f);
+        dir=spin*dir;
       }
+      col+=glow*.009+inScattering(eye);
       float y=dot(col,vec3(.2126,.7152,.0722));
       float toe=1.-smoothstep(.055,.34,y);
-      col*=1.135-vec3(.375,.304,.227)*toe;
+      col*=1.082-vec3(.247,.208,.161)*toe;
       col+=sqrt(col)*vec3(.009,.013,.021)*toe;
       float peak=max(col.r,max(col.g,col.b));
       float shoulder=max(0.,peak-.58);
@@ -296,4 +262,123 @@ const KordaPro=(()=>{
     }
   `
   return {labels,desktop,read,next,scale,cell,medium,supersample,shadow,penumbra,surfaces,coating,shader}
+})()
+// Specialize render profiles before compiling the full-screen shader. A
+// MEDIUM frame never enables the PRO branch, so it needn't compile its
+// raymarches, HDR lighting and samplers at all.
+const KordaCompat=(()=>{
+  const originals=new WeakMap()
+  function specialize(material,pro,block=KordaPro.shader){
+    let state=originals.get(material)
+    if(!state){
+      const full=material.fragmentShader
+      const mark=block.indexOf('uniform bool proMode,photoPrint;')
+      if(mark<0||!full.includes(block))throw new Error('GO2 profile shader signature changed')
+      // Retain the common palette function, photograph flag and constant
+      // disabled branches. Stubs are unreachable in MEDIUM and let both
+      // winter and island share their existing pixel/post arithmetic.
+      const mediumBlock=block.slice(0,mark)+`
+        const bool proMode=false;
+        const bool airEnabled=false;
+        uniform bool photoPrint;
+        vec3 proSample(bool hero){return texture2D(img,v).rgb;}
+        vec3 proPixel(vec3 col){return col;}
+        vec3 proLight(vec3 col,float eye,float clip){return col;}
+      `
+      state={full,medium:full.replace(block,mediumBlock),pro:null}
+      originals.set(material,state)
+    }
+    if(state.pro===pro)return
+    state.pro=pro
+    material.fragmentShader=pro?state.full:state.medium
+    material.needsUpdate=true
+  }
+
+  // Last-resort material only. Not a game graphics preset. It has a separate
+  // raw shader pair and is independent of Three's MeshBasic/shadow chunk
+  // program cache. Preserve texture, vertex/instance tint and alpha cutouts.
+  const vertex=`
+precision highp float;
+uniform mat4 projectionMatrix, modelViewMatrix;
+in vec3 position;
+#if GO2_INSTANCE
+in mat4 instanceMatrix;
+#endif
+#if GO2_COLOR==4
+in vec4 color;
+#elif GO2_COLOR==3
+in vec3 color;
+#endif
+#if GO2_INSTANCE_COLOR
+in vec3 instanceColor;
+#endif
+#if GO2_MAP
+in vec2 uv;
+uniform mat3 uvTransform;
+out highp vec2 st;
+#endif
+out mediump vec4 tint;
+void main(){
+  vec4 p=vec4(position,1.);
+#if GO2_INSTANCE
+  p=instanceMatrix*p;
+#endif
+  gl_Position=projectionMatrix*modelViewMatrix*p;
+  tint=vec4(1.);
+#if GO2_COLOR==4
+  tint*=color;
+#elif GO2_COLOR==3
+  tint.rgb*=color;
+#endif
+#if GO2_INSTANCE_COLOR
+  tint.rgb*=instanceColor;
+#endif
+#if GO2_MAP
+  st=(uvTransform*vec3(uv,1.)).xy;
+#endif
+}
+`
+  const fragment=`
+precision mediump float;
+uniform vec3 ink;
+uniform float opacity,cutout;
+in mediump vec4 tint;
+#if GO2_MAP
+in highp vec2 st;
+uniform sampler2D diffuseMap;
+#endif
+out vec4 painted;
+void main(){
+  vec4 c=vec4(ink,opacity)*tint;
+#if GO2_MAP
+  c*=texture(diffuseMap,st);
+#endif
+  if(c.a<cutout)discard;
+  // Direct default framebuffer: convert the game's linear colors to sRGB.
+  vec3 rgb=max(c.rgb,vec3(0.));
+  rgb=mix(rgb*12.92,1.055*pow(rgb,vec3(.41666667))-.055,step(vec3(.0031308),rgb));
+  painted=vec4(clamp(rgb,0.,1.),c.a);
+}
+`
+  function material(T,source,object){
+    const attrs=object.geometry?.attributes||{}
+    const color=source.color??source.uniforms?.ink?.value??source.uniforms?.swampDeep?.value
+    const ink=color?.isColor?color.clone():color?.isVector3?new T.Color(color.x,color.y,color.z):new T.Color(typeof color==='number'?color:0x497e89)
+    const map=source.map&&attrs.uv?source.map:null
+    if(map?.matrixAutoUpdate)map.updateMatrix()
+    return new T.RawShaderMaterial({
+      name:'GO2_Emergency_Surface',
+      glslVersion:T.GLSL3,
+      uniforms:{ink:{value:ink},opacity:{value:source.opacity??1},cutout:{value:source.alphaTest??0},
+        diffuseMap:{value:map},uvTransform:{value:map?.matrix??new T.Matrix3()}},
+      defines:{GO2_INSTANCE:object.isInstancedMesh?1:0,GO2_INSTANCE_COLOR:object.instanceColor?1:0,
+        GO2_COLOR:source.vertexColors&&attrs.color?(attrs.color.itemSize===4?4:3):0,GO2_MAP:map?1:0},
+      side:source.side,transparent:!!source.transparent,depthWrite:source.depthWrite,
+      depthTest:source.depthTest,colorWrite:source.colorWrite,blending:source.blending,
+      polygonOffset:source.polygonOffset,polygonOffsetFactor:source.polygonOffsetFactor,
+      polygonOffsetUnits:source.polygonOffsetUnits,toneMapped:false,
+      vertexShader:vertex,fragmentShader:fragment
+    })
+  }
+  return {specialize,material}
 })()

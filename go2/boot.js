@@ -1,6 +1,7 @@
 
 (()=>{
  const winter=location.pathname.endsWith("/winter.html")
+ const build='R3'
  const byId=id=>document.getElementById(id)
  const panel=byId('goatBoot'),title=byId('goatBootTitle'),hint=byId('goatBootHint'),detail=byId('goatBootDetail'),retry=byId('goatBootReload')
  let canvas
@@ -39,9 +40,16 @@
   const [line,help]=messages[code]||messages.script
   const short=String(error&&error.message||error||'').trim().split(/\r?\n/,1)[0].slice(0,120)
   failed=true;cancelWait()
-  show('error',line,help,[codes[code]||codes.script,short].filter(Boolean).join(' · '))
+  show('error',line,help,[codes[code]||codes.script,build,short].filter(Boolean).join(' · '))
  }
- retry.addEventListener('click',()=>window.location.reload())
+ retry.addEventListener('click',()=>{
+  // Reloading the exact same document can re-use a cached iframe response.
+  // Refresh only in response to a gesture; preserve the hash and all save data.
+  const next=new URL(location.href)
+  next.searchParams.set('go2.r',build)
+  next.searchParams.set('go2.retry',Date.now().toString(36))
+  location.replace(next.href)
+ })
  window.addEventListener('unhandledrejection',e=>fail(stage,e.reason))
  window.addEventListener('error',e=>{if(e.message)fail(stage,e.error||e.message)})
  function onLost(e){

@@ -3,70 +3,11 @@
 const ProVolume=(()=>{
   function create(T){
     const uniforms={
-      proBloom:{value:null},proHalo:{value:null},bloomEnabled:{value:false},
-      proSun:{value:null},sunFromView:{value:new T.Matrix4()},sunStrength:{value:0},
-      proUp:{value:new T.Vector3()},proIndoor:{value:false},
       proAir:{value:null},airEnabled:{value:false},proClip:{value:new T.Matrix4()},
       proKey:{value:new T.Vector3()},proTint:{value:new T.Vector3()}
     }
     let target,scene,quad,fields,failed=false
     const tmp=new T.Vector3(),eye=new T.Vector3()
-    // Separate small highlights from their wide halo before colour grading.
-    // Store sqrt(linear / 4) so HDR diffusion also works on RGBA8 hardware.
-    let bloom
-    function diffuse(renderer,color,width,height){
-      if(!bloom){
-        const pass=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
-        const buffers=[4,12].map(()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}))
-        const params={source:{value:null},stepUV:{value:new T.Vector2()},extract:{value:true}}
-        const material=new T.ShaderMaterial({
-          uniforms:params,depthWrite:false,depthTest:false,
-          vertexShader:`varying vec2 st;
-            void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-          fragmentShader:`
-            varying vec2 st;
-            uniform highp sampler2D source;
-            uniform vec2 stepUV;
-            uniform bool extract;
-            vec3 tap(vec2 offset){
-              vec3 c=texture2D(source,st+offset*stepUV).rgb;
-              if(!extract)return c*c*4.;
-              float y=dot(c,vec3(.2126,.7152,.0722));
-              float peak=max(c.r,max(c.g,c.b));
-              float energy=mix(y,peak,.38);
-              // Retain tiny coloured emitters without clipping their hue.
-              float knee=smoothstep(.35,1.05,energy);
-              return c*(knee*min(1.,4./max(.001,peak)));
-            }
-            void main(){
-              vec3 c=vec3(0.);
-              for(int i=0;i<4;i++)for(int j=0;j<4;j++){
-                c+=tap(vec2(float(i),float(j))-1.5);
-              }
-              gl_FragColor=vec4(sqrt(c/64.),1.);
-            }`
-        })
-        const mesh=new T.Mesh(new T.PlaneGeometry(2,2),material)
-        mesh.frustumCulled=false;pass.add(mesh)
-        bloom={buffers,params,pass,camera,mesh}
-      }
-      const {buffers,params,pass,camera}=bloom
-      const previous=renderer.getRenderTarget()
-      try{
-        for(let i=0;i<2;i++){
-          const divisor=i?12:4
-          const w=Math.ceil(width/divisor),h=Math.ceil(height/divisor)
-          buffers[i].setSize(w,h)
-          params.source.value=i?buffers[0].texture:color
-          params.stepUV.value.set((i?.51:.25)/w,(i?.51:.25)/h)
-          params.extract.value=!i
-          renderer.setRenderTarget(buffers[i]);renderer.render(pass,camera)
-        }
-      }finally{renderer.setRenderTarget(previous)}
-      uniforms.proBloom.value=buffers[0].texture
-      uniforms.proHalo.value=buffers[1].texture
-      uniforms.bloomEnabled.value=!failed
-    }
     function allocate(){
       target=new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
       target.texture.name='GO2 · scattered light and distance'
@@ -153,7 +94,7 @@ const ProVolume=(()=>{
               // Leave the umbra clear. The exposed length controls shaft
               // intensity, with stronger forward scattering at low sun.
               float transmission=1.-exp(-.22*lit*stride);
-              float beam=transmission*(.08+.92*smoothstep(.18,.76,transmission));
+              float beam=transmission*(.24+.76*smoothstep(.22,.80,transmission));
               energy+=radiance*beam*(.78+1.82*pow(forward,6.));
             }
             // Square-root encoding preserves dim gradients on RGBA8 devices.
@@ -165,13 +106,6 @@ const ProVolume=(()=>{
     }
     function disable(){
       uniforms.airEnabled.value=false;uniforms.proAir.value=null
-      uniforms.bloomEnabled.value=false
-      uniforms.proBloom.value=uniforms.proHalo.value=uniforms.proSun.value=null
-      uniforms.sunStrength.value=0
-      if(bloom){
-        bloom.buffers.forEach(b=>b.dispose())
-        bloom.mesh.geometry.dispose();bloom.mesh.material.dispose();bloom=null
-      }
       if(!target)return
       target.dispose()
       scene.children[0].geometry.dispose()
@@ -182,12 +116,7 @@ const ProVolume=(()=>{
       uniforms.airEnabled.value=false
       uniforms.proClip.value.copy(camera.projectionMatrix)
       uniforms.proTint.value.set(0,0,0)
-      uniforms.proIndoor.value=!!options.indoor
-      uniforms.proUp.value.set(0,1,0).transformDirection(camera.matrixWorldInverse)
-      uniforms.proSun.value=null;uniforms.sunStrength.value=0
-      uniforms.bloomEnabled.value=false
       if(failed)return
-      if(options.color)diffuse(renderer,options.color,width,height)
       const light=world.children.find(l=>l.isDirectionalLight&&l.castShadow&&l.visible)
       const sun=renderer.shadowMap.enabled?light?.shadow.map?.texture:null
       const {indoor=false,clouds=0,forest=0,sources=[],pulses=[]}=options
@@ -204,10 +133,7 @@ const ProVolume=(()=>{
         f.altitude.value.set(m[1],m[5],m[9],m[13]-base.y)
         const dir=light.getWorldPosition(eye).sub(base).normalize()
         const low=1-Math.max(0,dir.y)
-        uniforms.proSun.value=sun
-        uniforms.sunFromView.value.copy(f.shadowFromView.value)
-        uniforms.sunStrength.value=Math.min(1,light.intensity*.4)*(indoor?.48:1)*(1-.63*clouds)
-        const power=indoor?.022:(.044+.131*forest+.086*low)*(1-.76*clouds)
+        const power=indoor?.028:(.038+.091*forest+.053*low)*(1-.66*clouds)
         const tint=light.color
         uniforms.proTint.value.set(tint.r,tint.g,tint.b).multiplyScalar(Math.min(1.25,light.intensity*.39))
         f.radiance.value.copy(uniforms.proTint.value).multiplyScalar(power)
@@ -229,7 +155,7 @@ const ProVolume=(()=>{
       for(const q of sources){
         if(!q.visible)continue
         const p=q.getWorldPosition(eye),c=q.color||q.material.color
-        const intensity=q.isPointLight?Math.min(.054,q.intensity*.00165):.023*q.scale.x
+        const intensity=q.isPointLight?Math.min(.035,q.intensity*.001):.017*q.scale.x
         add(p.x,p.y,p.z,2.9,c.r,c.g,c.b,intensity)
       }
       f.bulbCount.value=n

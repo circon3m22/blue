@@ -70,22 +70,29 @@ const Campaign=(()=>{
       const data=JSON.parse(get('go2.save.manual'))
       if(winterPoint(data?.winter)&&String(data.date)===new URLSearchParams(location.search).get('manual')){
         restoreWinter(data)
-        history.replaceState(null,'',location.pathname+'#'+data.winter)
+        history.replaceState(null,'',route(location.pathname+'#'+data.winter))
       }
     }catch{}
+  }
+  function route(target){
+    const next=new URL(target,location.href),current=new URL(location.href)
+    for(const key of ['v','go2.r','go2.retry'])
+      if(!next.searchParams.has(key)&&current.searchParams.has(key))
+        next.searchParams.set(key,current.searchParams.get(key))
+    return next.pathname+next.search+next.hash
   }
   const linked=!!location.hash
   let hash=location.hash.slice(1)
   const stageSelection=new URLSearchParams(location.search).get('chapterStart')==='select'
   if(!winter&&!unlocked(hash)&&!stageSelection){
     hash=''
-    history.replaceState(null,'',location.pathname)
+    history.replaceState(null,'',route(location.pathname))
   }
   if(new URLSearchParams(location.search).has('chapterStart')&&valid(winter?winterStages:islandStages,hash)){
     // Reset on the destination page, after the old pagehide autosave.
     const keep=get('go2.keep.1')
     reset(false)
-    history.replaceState(null,'',location.pathname+'#'+hash)
+    history.replaceState(null,'',route(location.pathname+'#'+hash))
     if(!winter&&hash!=='arrival'&&hash!=='beach'){
       const next=Number(hash.slice(7))||7
       try{
@@ -115,7 +122,7 @@ const Campaign=(()=>{
     if(!hash){
       const target=destination()
       if(target.startsWith('#'))history.replaceState(null,'',target)
-      else location.replace(target)
+      else location.replace(route(target))
     }
     document.documentElement.classList.add('boarding')
     if(hash==='arrival')document.documentElement.classList.add('landfall')
@@ -344,7 +351,7 @@ const Campaign=(()=>{
       buttons[(buttons.indexOf(nav)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
     }
   },true)
-  return {get resolution(){return values.resolution/100},winterPoint,saveWinter,markWinter,winterAuto,settings,ready,destination,brand,master,
+  return {route,get resolution(){return values.resolution/100},winterPoint,saveWinter,markWinter,winterAuto,settings,ready,destination,brand,master,
     get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
     get introLevel(){return values.intro/100},get motion(){return !!values.motion},
     get swipe(){return values.swipe/100},
