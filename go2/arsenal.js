@@ -2,7 +2,8 @@
 const Arsenal=(()=>{
   const key='go2.armory.1', guns=['paw','pistol','club','uzi','revolver','volley'], throws=['frag','fire','smoke','flash','c4']
   const catalog={
-    tea:['Пряный чай',2,1,'Бег на острове +18% на 3 минуты'],
+    // Keep the old item key so existing purchases become bottles.
+    tea:['Живчик',18,1,'20 с · скорость +40% · урон ×2 · защита от одного удара'],
     club:['Дубинка',0,1,'Ближний бой · ломает деревья'],
     pistol:['Пистолет',14,1,'9 мм · магазин на 17'],
     uzi:['УЗИ',32,1,'9 мм · магазин на 32'],
@@ -50,13 +51,24 @@ const Arsenal=(()=>{
     persist()
     return true
   }
-  function drinkTea(){
-    if(!qty('tea'))return false
+  function drink(){
+    if(!qty('tea')||state.energy>0)return false
     if(!--state.bag.tea)delete state.bag.tea
-    state.teaUntil=Math.max(Date.now(),state.teaUntil||0)+180000
+    state.energy=20;state.guard=true
     persist()
     return true
   }
+  function advanceEnergy(dt){
+    if(!(state.energy>0&&dt>0))return
+    const before=Math.ceil(state.energy)
+    state.energy=Math.max(0,state.energy-dt)
+    if(state.energy<1e-6){state.energy=0;state.guard=false}
+    if(Math.ceil(state.energy)!==before)persist()
+  }
+  function chest(items,roll=Math.random()){
+    collect(roll<.08?{...items,tea:1}:items)
+  }
+  function power(damage){return state.energy>0?damage*2:damage}
   function wear(id){
     const slot=catalog[id]?.[4]
     if(!slot||!qty(id))return
@@ -64,6 +76,10 @@ const Arsenal=(()=>{
     persist()
   }
   function absorb(){
+    if(state.energy>0&&state.guard){
+      state.guard=false;persist();api.note?.('Живчик · удар поглощён')
+      return true
+    }
     for(const slot of ['body','head']){
       const id=state.wear[slot]
       if(!state.hp[id])continue
@@ -168,9 +184,9 @@ const Arsenal=(()=>{
   }
   function landSpeed(running,drag,boots=true){
     const brush=state.wear.body==='coat'?1:1-drag
-    return brush*(running&&state.teaUntil>Date.now()?1.18:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
+    return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
   }
-  const api={landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drinkTea,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

@@ -3,8 +3,8 @@ const T=require('node:module').createRequire(__dirname+'/../../games/goat/packag
 const read=file=>require('node:fs').readFileSync(__dirname+'/../'+file+'.js','utf8')
 function boot(saved){
  const scene=new T.Scene(),nodes={},events={}
- const node=()=>({append(){},animate(){},querySelector:id=>nodes[id]??=node()})
- const api=require('node:vm').runInNewContext(['forest','islanders','voyage','blast','skebob','rescue'].map(read).join('\n;')+';({buildVoyage,createRescue,ForestPost})',{
+ const node=()=>({append(){},setAttribute(){},classList:{toggle(){}},animate(){},querySelector:id=>nodes[id]??=node()})
+ const api=require('node:vm').runInNewContext(['arsenal','gear','forest','islanders','voyage','blast','skebob','rescue'].map(read).join('\n;')+';({buildVoyage,createRescue,ForestPost})',{
   document:{getElementById:id=>nodes[id]??=node(),createElement:node},
   localStorage:{getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v},addEventListener:(k,fn)=>events[k]=fn,
   KordaScore:{combat(){}},EagleSight:{active:true}

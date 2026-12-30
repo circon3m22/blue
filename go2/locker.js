@@ -131,26 +131,26 @@ const Locker=(()=>{
     const filters={all:'Все',arms:'Оружие',wear:'Одежда',stock:'Запасы'}
     const category=id=>items[id][4]?'wear':A.guns.includes(id)||A.throws.includes(id)?'arms':'stock'
     let selected=null,message='',filter='all',timer
-    function updateTea(){
+    function updateEnergy(){
       clearTimeout(timer)
       const badge=el.querySelector('.boost')
-      const left=Math.ceil(((A.state.teaUntil||0)-Date.now())/1000)
+      const left=Math.ceil(A.state.energy||0)
       badge.hidden=left<=0||!choose
       if(badge.hidden)return
-      badge.textContent='Бег +18% · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
-      timer=setTimeout(()=>{if(el.closest('dialog[open]'))updateTea()},1000)
+      badge.textContent='Живчик · '+left+' с'
+      timer=setTimeout(()=>{if(el.closest('dialog[open]'))updateEnergy()},1000)
     }
     function draw(){
       const owned=Object.keys(items).filter(id=>A.qty(id)&&(filter==='all'||category(id)===filter))
-      const lastCup=selected==='tea'&&!A.qty('tea')
-      if(!lastCup&&!owned.includes(selected))selected=owned[0]
-      const [name,,,desc,slot,armor]=items[selected]||['Пока пусто',0,0,filter==='stock'?'Купи чай или патроны в лавке.':'Здесь появятся найденные вещи.']
+      const lastBottle=selected==='tea'&&!A.qty('tea')
+      if(!lastBottle&&!owned.includes(selected))selected=owned[0]
+      const [name,,,desc,slot,armor]=items[selected]||['Пока пусто',0,0,filter==='stock'?'Купи живчик или патроны в лавке.':'Здесь появятся найденные вещи.']
       const equipped=slot&&A.outfit[slot]===selected
       const weapon=A.guns.indexOf(selected),bomb=A.throws.indexOf(selected)
       let action=''
       if(slot)action=equipped?'Снять':'Надеть'
       else if(choose){
-        if(selected==='tea'&&!lastCup)action='Выпить'
+        if(selected==='tea'&&!lastBottle&&!A.state.energy)action='Выпить'
         if(weapon>=0)action='Взять'
         if(bomb>=0)action='Выбрать'
       }
@@ -167,7 +167,7 @@ const Locker=(()=>{
           return '<button data-wear="'+k+'" title="'+title+'" aria-label="'+title+'" data-id="'+(id||'')+'" '+(!id?'disabled':'')+'>'+art(id||empty[k])+'</button>'
         }).join('')}</div></div>
         <div class="stock">
-        <div class="reserves">${metric('Дублоны','◈',wallet)}${metric('Защита',shield,A.protection)}${metric('Патроны',art('ammo'),A.qty('ammo'))}${metric('Шприцы',med,doses)}${metric('Чай',art('tea'),A.qty('tea'))}</div>
+        <div class="reserves">${metric('Дублоны','◈',wallet)}${metric('Защита',shield,A.protection)}${metric('Патроны',art('ammo'),A.qty('ammo'))}${metric('Шприцы',med,doses)}${metric('Живчик',art('tea'),A.qty('tea'))}</div>
         <div class="filters" role="group" aria-label="Разделы рюкзака">${Object.entries(filters).map(([id,label])=>
           '<button data-filter="'+id+'" aria-pressed="'+(filter===id)+'">'+label+'</button>').join('')}</div>
         <div class="tiles">
@@ -178,7 +178,7 @@ const Locker=(()=>{
         ${armor&&A.qty(selected)?' · Осталось '+A.state.hp[selected]:''}
         ${weapon>=1&&weapon!==2?' · Заряжено '+A.clips[weapon]:''}
         <div role="status">${message}</div>${action?'<button class="use">'+action+'</button>':''}</div></div>`
-      updateTea()
+      updateEnergy()
       showModel(el)
       for(const tab of el.querySelectorAll('[data-filter]'))tab.onclick=()=>{
         filter=tab.dataset.filter;selected=null;message='';GearKit.sound('tick');draw()
@@ -218,8 +218,8 @@ const Locker=(()=>{
       }
       if(action)el.querySelector('.use').onclick=()=>{
         if(selected==='tea'){
-          if(!A.drinkTea())return
-          message=A.qty('tea')?'Время ускорения +3 мин':'Чай закончился'
+          if(!A.drink())return
+          message='Живчик действует'
         }else if(slot)A.wear(selected)
         else if(weapon>=0){A.pick(weapon);message='Оружие выбрано'}
         else{choose(bomb);message='Выбрано для броска'}
@@ -385,7 +385,9 @@ const Locker=(()=>{
     function collect(entry){
       if(entry.id)A.state.opened[entry.id]=true
       if(entry.prize)acquire(entry.prize)
-      A.collect(entry.items);GearKit.sound(entry.type==='drop'?'pick':'open')
+      if(entry.type==='chest'||entry.type==='cache')A.chest(entry.items)
+      else A.collect(entry.items)
+      GearKit.sound(entry.type==='drop'?'pick':'open')
       remove(entry)
     }
     function take(){
@@ -476,7 +478,7 @@ const Locker=(()=>{
     A.changed()
     const portrait=document.getElementById('portrait')
     portrait.setAttribute('role','button');portrait.tabIndex=0
-    portrait.setAttribute('aria-label','Рюкзак Кнопика')
+    portrait.setAttribute('aria-label','Рюкзак Кнопика (R)')
     function open(){
       if(document.querySelector('dialog[open]')||document.body.classList.contains('sailing'))return
       pause(true)
@@ -491,9 +493,12 @@ const Locker=(()=>{
     }
     portrait.onclick=open
     addEventListener('keydown',e=>{
-      const dialog=document.getElementById('folio')
-      if(dialog){e.stopImmediatePropagation();if(e.code==='KeyI')dialog.close()}
-      else if(!e.repeat&&(e.code==='KeyI'||e.target===portrait&&e.key==='Enter'))open()
+      if(e.metaKey||e.ctrlKey||e.altKey)return
+      const dialog=document.getElementById('folio'),bag=e.code==='KeyR'||e.code==='KeyI'
+      if(dialog){e.stopImmediatePropagation();if(bag&&!e.repeat)dialog.close()}
+      else if(!e.repeat&&(bag||e.target===portrait&&e.key==='Enter')&&!document.body.matches('.flying,.at-title')){
+        e.preventDefault();e.stopImmediatePropagation();open()
+      }
     },true)
   }
   return {dress,render,world,winter,preview}

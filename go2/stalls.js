@@ -6,7 +6,7 @@ const Stalls=(()=>{
     north:['Полярная звезда · Иней',0x384d8c,0xacebff,'c4','snow','helm','gold','steel']
   }
   const dark=0x291e32,brass=0xffbd51,bone=0xffe6bc
-  const titles={pistol:'Пистолет',ammo:'9 мм ×20',frag:'Оскол.',smoke:'Дым',tea:'Чай',uzi:'УЗИ',fire:'Огонь',
+  const titles={pistol:'Пистолет',ammo:'9 мм ×20',frag:'Оскол.',smoke:'Дым',tea:'Живчик',uzi:'УЗИ',fire:'Огонь',
     flash:'Вспышка',revolver:'Револьв.',volley:'Тройник',c4:'С4',coat:'Куртка',cap:'Кепка',helm:'Шлем',
     boots:'Сапоги',hide:'Кожа',snow:'Снегоступы',gold:'Панцирь',steel:'Кольчуга'}
   function layout(id){
@@ -327,7 +327,7 @@ const Stalls=(()=>{
       if(wallet<price)return describe(id,'Не хватает дублонов')
       if(!Arsenal.buy(id,wallet))return describe(id,'Уже есть')
       loot.Дублон=wallet-price;save();wave=age
-      GearKit.sound('pick');describe(id,'В рюкзаке · '+Arsenal.qty(id)+(id==='tea'?' · Выпить в инвентаре':''))
+      GearKit.sound('pick');describe(id,'В рюкзаке · '+Arsenal.qty(id)+(id==='tea'?' · Выпить · кнопка с бутылкой':''))
     }
     const tags=goods.map(({name},i)=>{
       const hit=document.createElement('button')

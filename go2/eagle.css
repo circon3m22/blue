@@ -51,7 +51,7 @@ body{--action-top:calc(max(12px,env(safe-area-inset-top)) + clamp(125px,25vh,240
 }
 #fieldTools svg{display:block;width:68%;height:auto}
 #fieldTools #useMed{order:-1}
-#fieldTools #useMed b{
+#fieldTools :is(#useMed,#useDrink) b{
  position:absolute;right:2px;bottom:1px;color:#fff4d4;
  font:14px/1 Tiny,monospace;text-shadow:1px 1px #130f26,-1px -1px #130f26
 }
@@ -60,4 +60,11 @@ body{--action-top:calc(max(12px,env(safe-area-inset-top)) + clamp(125px,25vh,240
 #fieldTools button:active{background:#57446c;box-shadow:inset 0 3px #100f21}
 @media(max-height:360px) and (orientation:landscape){
  #fieldTools{--tile:44px;top:calc(max(8px,env(safe-area-inset-top)) + 48px)}
+}
+
+body #fieldTools #useDrink{order:-2;background:#203515;color:#c5ff2f}
+body #fieldTools #useDrink.charged{box-shadow:inset 0 0 0 2px #c5ff2f;background:#456b16}
+#fieldTools #useDrink.charged b{color:#f5ffc2}
+@media (max-width:740px) and (pointer:coarse){
+ body:has(#useDrink:not([hidden])) #rescue{max-width:calc(100vw - 202px)}
 }

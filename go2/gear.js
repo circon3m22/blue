@@ -156,15 +156,13 @@ const GearKit=(()=>{
       for(let i=0;i<9;i++)box(i===8?red:light,15+i%3*3,22+Math.floor(i/3)*3,2,1)
       stud(26,7);box(red,28,7,3,3)
     }else if(id==='tea'){
-      for(const x of [12,19,25]){
-        line(glint,x,11,x+2,8,2);line(sky,x+2,7,x,4,2)
-      }
-      plate(iron,26,17,12,13);plate(white,26,17,11,11);plate(ink,28,20,6,6)
-      rim(6,15,25,20,jade,deep,foam)
-      box('236170',8,30,20,3);box(white,10,20,2,8)
-      oval(white,18,16,13,4);oval(wood,18,16,11,3);oval(brass,17,16,9,2)
-      oval(lemon,23,15,4,2);box(gold,21,14,4,2)
-      line(white,21,17,22,23);plate(gold,20,23,6,6);box(lemon,21,24,3,2)
+      plate(ink,13,2,14,9);box('ecff9d',15,3,10,3);box('6ba21f',15,6,10,2)
+      box('abf34b',16,9,8,7);plate(ink,9,13,22,25)
+      rim(11,14,18,22,'95ed16','3e990f','eeff90')
+      box('d9ff65',13,17,3,15);box(white,14,11,3,4)
+      plate('183127',10,20,20,11)
+      line('e4ff56',22,17,17,25,3);box('e4ff56',17,24,7,2)
+      line('e4ff56',23,25,18,32,3)
     }else if(id==='ammo'){
       for(const [x,y] of [[4,11],[16,5],[28,11]]){
         oval('ba602f',x+3,y+6,3,6);box('ffab52',x+2,y+2,2,7)
@@ -243,6 +241,11 @@ const GearKit=(()=>{
       v.connect(gain).connect(bus);v.start(start);v.stop(start+length+.002)
       v.onended=()=>{v.disconnect();gain.disconnect()}
     }
+    if(cue==='drink'){
+      hit(220,95,.1,.17)
+      for(let j=0;j<4;j++)hit(245+j*53,610+j*97,.135,.09,.08+j*.065,'sine')
+      hit(410,1440,.52,.085,.23)
+    }
     if(cue==='open'){hit(170,580,.13,.23);hit(740,1240,.09,.08,.04)}
     if(cue==='tick')hit(680+index*95,340,.055,.12)
     if(cue==='cancel')hit(370,114,.11,.14)
@@ -250,5 +253,43 @@ const GearKit=(()=>{
     if(cue==='arm'){hit(870,870,.09,.14);hit(1170,1170,.09,.14,.12)}
     if(cue==='flash'){hit(1290,140,.19,.3,0,'sawtooth');hit(2040,1870,.68,.054,.03,'sine')}
   }
-  return {icon,sound,bind(context,master){ctx=context;bus=master}}
+  // Particles inherit a world position at emission, never the camera transform.
+  function vitalityTrail(T,scene){
+    let sparks,last=0
+    const pose=new T.Object3D(),seeds=[]
+    return (p,left)=>{
+      if(!left){if(sparks)sparks.visible=false;last=0;return}
+      if(!sparks){
+        sparks=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({fog:false}),26)
+        sparks.frustumCulled=false
+        for(let i=0;i<26;i++){
+          sparks.setColorAt(i,new T.Color(i%3?0xb5ff21:0xf2ffb3))
+          seeds.push({origin:new T.Vector3(),cycle:-1})
+        }
+        scene.add(sparks)
+      }
+      const age=20-left
+      if(!last||left>last){
+        if(age<1)sound('drink')
+        for(const seed of seeds)seed.cycle=-1
+      }
+      sparks.visible=true;last=left
+      let count=0
+      for(let i=0;i<seeds.length;i++){
+        const initial=i>=8,phase=initial?age*1.1-i*.012:age*1.42+i/8
+        if(phase<0||initial&&phase>=1)continue
+        const cycle=Math.floor(phase),u=phase-cycle,seed=seeds[i]
+        if(cycle!==seed.cycle){seed.origin.copy(p);seed.cycle=cycle}
+        const angle=i*2.4+cycle*1.8,r=initial?.28+u*1.16:.42+u*.16
+        const size=(initial?.079:.046)*Math.sin(Math.PI*u)*Math.min(1,left*3,age*6)
+        pose.position.copy(seed.origin)
+        pose.position.x+=Math.cos(angle)*r;pose.position.z+=Math.sin(angle)*r
+        pose.position.y+=.14+(initial?2.45*u-1.42*u*u:1.55*u)
+        pose.rotation.set(u*4,angle,u*3);pose.scale.set(size,size*1.42,size)
+        pose.updateMatrix();sparks.setMatrixAt(count++,pose.matrix)
+      }
+      sparks.count=count;sparks.instanceMatrix.needsUpdate=true
+    }
+  }
+  return {icon,sound,vitalityTrail,bind(context,master){ctx=context;bus=master}}
 })()

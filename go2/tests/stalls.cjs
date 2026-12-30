@@ -72,7 +72,7 @@ test('all nineteen merchandise designs fit the shelves and project onto separate
       const tea=env.panel.children[2+env.Stalls.layout(id).findIndex(g=>g.key==="tea")]
       const count=env.Arsenal.qty("tea")
       tea.onclick();tea.onclick()
-      assert.equal(wallet.Дублон,45);assert.equal(saved,2)
+      assert.equal(wallet.Дублон,29);assert.equal(saved,2)
       assert.equal(env.Arsenal.qty("tea"),count+1);assert.equal(env.Arsenal.state.teaUntil,undefined)
       env.events.keydown({code:'Escape',stopImmediatePropagation(){},preventDefault(){}})
       assert.equal(film.tick(.8),null)

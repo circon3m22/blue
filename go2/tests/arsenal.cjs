@@ -112,26 +112,25 @@ test('the shore and inland attack loops both finish a shot and start their coold
    assert.equal(effects.length,3)
  }
 })
-test('tea is stored, persists across reloads and extends an active boost only on use',()=>{
+test('Zhivchik persists, guards once and expires after 20 simulation seconds',()=>{
  const data={},shop=boot(data)
- assert.equal(shop.buy('tea',1),0)
- assert.equal(shop.qty('tea'),0)
- assert.equal(shop.buy('tea',2),2)
- assert.equal(shop.buy('tea',4),2)
- assert.equal(shop.state.teaUntil,undefined)
+ assert.equal(shop.buy('tea',17),0)
+ assert.equal(shop.buy('tea',18),18)
+ shop.chest({},.08);assert.equal(shop.qty('tea'),1)
+ shop.chest({},.079);assert.equal(shop.qty('tea'),2)
  const pack=boot(data)
- assert.equal(pack.qty('tea'),2)
- const now=Date.now()
- assert.ok(pack.drinkTea())
- const end=pack.state.teaUntil
- assert.ok(end>=now+180000&&end<=Date.now()+180000)
+ assert.ok(pack.drink());assert.equal(pack.drink(),false)
+ assert.equal(pack.qty('tea'),1)
+ assert.equal(pack.absorb(),true);assert.equal(pack.absorb(),false)
+ pack.advanceEnergy(0);assert.equal(pack.state.energy,20)
+ pack.advanceEnergy(12)
  const resumed=boot(data)
- assert.equal(resumed.qty('tea'),1)
- assert.ok(resumed.drinkTea())
- assert.equal(resumed.state.teaUntil,end+180000)
- assert.equal(resumed.drinkTea(),false)
+ assert.equal(resumed.state.energy,8)
+ assert.equal(resumed.power(3),6)
+ for(let i=0;i<480;i++)resumed.advanceEnergy(1/60)
+ assert.equal(resumed.power(3),3)
+ assert.ok(resumed.drink())
  assert.equal(boot(data).qty('tea'),0)
- assert.equal(boot(data).state.teaUntil,end+180000)
 })
 test('coastal and inland land speed bonuses expire and ignore brush with a coat',()=>{
  const a=boot()
@@ -139,9 +138,9 @@ test('coastal and inland land speed bonuses expire and ignore brush with a coat'
  assert.equal(speed(),8.8)
  a.outfit.feet='boots'
  assert.equal(speed(),9.68)
- a.state.teaUntil=Date.now()+10000
- assert.equal(speed(),11.4224)
- a.state.teaUntil=0
+ a.give("tea");a.drink()
+ assert.equal(speed(),13.552)
+ a.advanceEnergy(20)
  assert.equal(speed(),9.68)
  assert.equal(a.landSpeed(false,.24),.76)
  a.outfit.body='coat'

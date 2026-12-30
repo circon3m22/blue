@@ -135,6 +135,24 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     points.push(end);path.needsUpdate=true
   }
   const aid=document.createElement('button');aid.id='useMed';aid.title='Вылечиться (H)';document.getElementById('fieldTools').append(aid)
+  const bottle=document.createElement('button')
+  bottle.id='useDrink';bottle.title='Живчик (Z)';bottle.type='button';bottle.hidden=true
+  bottle.setAttribute('aria-label','Выпить живчик (Z)')
+  bottle.innerHTML=GearKit.icon('tea')+'<b></b>'
+  const amount=bottle.querySelector('b')
+  document.getElementById('fieldTools').append(bottle)
+  function refreshDrink(){
+    const left=Math.ceil(Arsenal.state.energy||0),n=Arsenal.qty('tea')
+    bottle.hidden=!left&&!n
+    const text=left?left+'с':String(n)
+    if(amount.textContent!==text)amount.textContent=text
+    bottle.classList.toggle('charged',left>0)
+  }
+  bottle.onclick=()=>{
+    if(!canAct()||document.querySelector('dialog[open]')||!Arsenal.drink())return
+    refreshDrink();audio.play('heal',player,.52,1.35)
+    say('Живчик · 20 с',1.25)
+  }
   function say(s,d=3){
     if(globalThis.FieldRadio?.quote(s,d)){until=0;return}
     message=s;until=clock+d
@@ -566,7 +584,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   const raidsOnLand=world?.raidSites&&SahurRaids.build(T,world.raidSites,{
     root,state,floor,save,say,fighter,clock:()=>clock,hp:role=>specs[role][0],fight:fightGuard,
     reward(loot){
-      Arsenal.collect(loot);state.med++
+      Arsenal.chest(loot);state.med++
       for(let j=0;j<8;j++)coin()
       say('Припасы собраны · +8 дублонов · +1 шприц',2.4)
     }
@@ -693,6 +711,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(e.repeat||!canAct())return
     if(e.code==="KeyE")act()
     if(e.code==="KeyH")treat()
+    if(e.code==="KeyZ"&&!e.ctrlKey&&!e.metaKey&&!e.altKey)bottle.click()
   })
   // Raids have no chapter IDs. Reuse up to three flyers across both battle systems.
   const flock=[],raidGroup=new T.Group()
@@ -728,6 +747,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   // chest or walking past another crate must not move the mission waypoint.
   let waypoint=null
   function update(p,heading,time,active,inland,indoor,quiet){
+    refreshDrink()
     root.visible=active;panel.hidden=!active;player=p;peace=quiet
     if(!active){bombs.clear();reachable=false;return}
     const dt=Math.max(0,Math.min(.08,time-previous));previous=clock=time

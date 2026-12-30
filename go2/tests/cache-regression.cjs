@@ -61,7 +61,7 @@ test('the mobile wrapper passes release and retry identity into the real island/
   child.location=dst;listeners.load({currentTarget:frame});assert.equal(mirrored,dst.href);
   const html=read(file);
   assert.ok(html.includes(`src="./boot.js?v=${cache('boot.js')}"`));
-  assert.match(html,/src="\.\/campaign\.js\?v=pass9"/);
+  assert.ok(html.includes(`src="./campaign.js?v=${cache('campaign.js')}"`));
   assert.ok(html.includes(`src="./title.js?v=${cache('title.js')}"`));
  }
 });
@@ -118,7 +118,7 @@ test('a finished voyage promotes exactly one prepared document even when its fir
 
 // Changed runtime assets in this release must resolve to the exact content.
 test('revised scripts and styles use a consistent content-based URL',()=>{
- const files=["boot.js", "crossing.js", "forest.js", "landing.js", "locker.js", "photo-gallery.css", "pro-light.js", "rescue.js", "skebob.js", "surface-cache.js", "terrain-work.js", "title.js", "world-stream.js"];
+ const files=["arsenal.js", "campaign.js", "eagle.css", "gear.js", "prologue.js", "raids.js", "stalls.js", "stock.js", "boot.js", "crossing.js", "forest.js", "landing.js", "locker.js", "photo-gallery.css", "pro-light.js", "rescue.js", "skebob.js", "surface-cache.js", "terrain-work.js", "title.js", "world-stream.js"];
  for(const name of files){
   const refs=['index.html','winter.html','landscape.html'].filter(file=>read(file).includes('./'+name));
   assert.ok(refs.length,`missing ${name}`);
