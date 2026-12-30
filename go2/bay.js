@@ -59,6 +59,197 @@ const ShellBay=(()=>{
     }
     return wall
   }
+  // A working strand rather than another row of identical crates. The four
+  // yards sit beside, not across, the landing and the three cottage doors.
+  const fishingStations=[
+    {name:'Дом сетевяза · починка сетей',x:-92,z:75.4},
+    {name:'Рыбацкий дом · вешала для улова',x:-76.2,z:75.3},
+    {name:'Рыбацкий берег · верши и буи',x:-59.6,z:76.8},
+    {name:'Дом старого боцмана · стапель',x:-42.3,z:87.45}
+  ]
+  function fishingYard(art,ground,solids){
+    const timber=0x875634,light=0xcf975d,tar=0x453e40,hemp=0xc39c67,
+      sail=0xe0c797,teal=0x518c89,deep=0x32565e,rust=0xb75c3f,iron=0x545e5d
+    const piles=[],surfaces=fishingStations.map(({x,z})=>ground(x,z))
+    const style=(layer,A)=>{
+      const close=layer==='close';let X=0,Y=0,Z=0
+      const station=i=>{X=fishingStations[i].x;Z=fishingStations[i].z;Y=surfaces[i]}
+      const v=([u,h,w])=>[X+u,Y+h,Z+w]
+      const b=(c,u,h,w,a,t,d,ry=0,rx=0,rz=0)=>A.box(c,X+u,Y+h,Z+w,a,t,d,rx,ry,rz)
+      const rod=(c,a,b,r)=>A.rod(c,v(a),v(b),r)
+      const pole=(c,u,h,w,r,t,d=r)=>A.pole(c,X+u,Y+h,Z+w,r,t,d)
+      const face=(c,a,b,d)=>A.tri(c,v(a),v(b),v(d))
+      const q=(c,a,b,d,e)=>{face(c,a,b,d);face(c,a,d,e)}
+      // Thin flat strips read as tarred twine without a cylinder per thread.
+      const lace=(c,a,b,w)=>q(c,[a[0]-w,a[1],a[2]], [a[0]+w,a[1],a[2]],
+        [b[0]+w,b[1],b[2]],[b[0]-w,b[1],b[2]])
+      const block=(u,w,r)=>{if(!close)piles.push([X+u,Z+w,r])}
+      const upright=(u,w,top,r)=>{
+        const bottom=ground(X+u,Z+w)-Y-.24
+        pole(timber,u,(bottom+top)/2,w,r,top-bottom)
+        pole(light,u,top+.018,w,r*1.05,.043)
+        block(u,w,r)
+      }
+      const coil=(u,h,w,r)=>{
+        // Spiral rope lies on the work surface; no hanging rings of geometry.
+        let old
+        for(let i=0;i<32;i++){
+          const a=i/31*PI*4.85,d=r*(.17+.83*i/31),p=[u+cos(a)*d,h+.011*i/31,w+sin(a)*d*.82]
+          if(old){
+            const dx=p[0]-old[0],dz=p[2]-old[2],len=hypot(dx,dz),nx=-dz/len*.032,nz=dx/len*.032
+            q(i%5===0?light:hemp,[old[0]-nx,old[1],old[2]-nz],[old[0]+nx,old[1],old[2]+nz],
+              [p[0]+nx,p[1],p[2]+nz],[p[0]-nx,p[1],p[2]-nz])
+          };old=p
+        }
+      }
+      const brace=(u,w,h=1.02)=>{
+        for(const s of [-1,1])rod(timber,[u,ground(X+u,Z+w+s*.54)-Y-.06,w+s*.54],[u,h,w-s*.14],.087)
+        b(light,u,.42,w,.115,.12,.87)
+      }
+      // Split blue canvas, a netting bench and hung cork line at the net loft.
+      station(0)
+      if(!close){
+        for(const u of [-2.06,2.06]){
+          upright(u,-.76,2.32,.095);upright(u,.88,2.79,.11)
+          rod(timber,[u,2.31,-.76],[u,2.8,.88],.073)
+        }
+        rod(tar,[-2.15,2.77,.88],[2.15,2.77,.88],.083)
+        for(let i=0;i<5;i++){
+          const lo=-2.2+i*.88,hi=lo+.88
+          q([teal,teal,deep,teal,teal][i],[lo,2.84,.99],[hi,2.84,.99],[hi,2.45,.02],[lo,2.45,.02])
+          q([teal,teal,deep,teal,teal][i],[lo,2.45,.02],[hi,2.45,.02],[hi,2.3,-.88],[lo,2.3,-.88])
+          q(i%2?deep:teal,[lo,2.3,-.88],[hi,2.3,-.88],[hi,2.12,-.91],[lo,2.19,-.93])
+        }
+        for(const u of [-1.23,1.23]){brace(u,0,.79);block(u,0,.25)}
+        b(light,0,.84,0,3.38,.13,.93);block(0,0,.43)
+        b(timber,0,.59,.22,2.66,.14,.12)
+      }else{
+        const net=(u,h)=>[u,h-.25*(1-(u/1.94)**2),.78+.12*(1-h/2.5)]
+        for(let i=0;i<10;i++)for(let j=0;j<3;j++){
+          const u=-1.85+i*.37,h=1.53+j*.28
+          lace(deep,net(u,h),net(u+.37,h+.28),.018)
+          lace(0x648f85,net(u,h+.28),net(u+.37,h),.019)
+        }
+        for(let i=0;i<=8;i++){
+          const [u,h,w]=net(-1.85+i*.4625,2.41);pole(i%3?hemp:rust,u,h,w,.077,.19)
+        }
+        coil(-.71,.922,0,.38)
+        b(iron,.36,.932,-.12,.66,.046,.09,.41);b(light,.66,.944,-.22,.19,.076,.106,.41)
+        pole(tar,1.06,1.08,.14,.105,.27)
+        for(const h of [.967,1.19])pole(light,1.06,h,.14,.158,.05)
+      }
+      // Paired timber A-frames, above a drained catch board. The actual fish
+      // hang from one pivoted merged mesh rather than ticking each specimen.
+      station(1)
+      if(!close){
+        for(const u of [-2.26,2.26]){
+          for(const s of [-1,1])rod(timber,[u,ground(X+u,Z+s*.65)-Y-.16,s*.65],[u,2.64,-s*.07],.112)
+          rod(light,[u,.56,-.56],[u,.56,.56],.061);block(u,0,.43)
+        }
+        rod(tar,[-2.5,2.55,0],[2.5,2.55,0],.119)
+        for(let k=0;k<4;k++)for(let j=0;j<6;j++){
+          const u=(k-1.5)*.98,w=-.49+j*.196
+          b((k+j)%3?light:timber,u,ground(X+u,Z+w)-Y+.035,w,.95,.082,.163)
+        }
+        // Flush slats do not obstruct the path below the drying frame.
+      }else{
+        for(const u of [-2.26,2.26])for(let i=0;i<3;i++)pole(hemp,u,2.35+i*.066,0,.16,.041)
+      }
+      // Wicker pots in two sizes, funnel entrances, lead line and marker buoys.
+      station(2)
+      const pot=(u,w,scale,phase)=>{
+        const y=ground(X+u,Z+w)-Y,pts=[],n=8,r=.67*scale
+        for(let i=0;i<n;i++){const a=i*PI/4+phase;pts.push([cos(a)*r,sin(a)*r])}
+        const p=(i,t,s=1)=>[u+pts[i%8][0]*(1-.32*t)*s,y+t*.99*scale,w+pts[i%8][1]*(1-.32*t)*s]
+        if(!close){
+          for(let i=0;i<n;i++){
+            const a=p(i,0),b=p(i+1,0),d=p(i+1,1),e=p(i,1)
+            q(i%3?0xb7824f:timber,a,b,d,e)
+            q(i%2?light:hemp,e,d,[u+(d[0]-u)*.5,d[1]-.136,w+(d[2]-w)*.5],[u+(e[0]-u)*.5,e[1]-.136,w+(e[2]-w)*.5])
+            face(tar,[u,y+.47*scale,w],[u+(e[0]-u)*.5,e[1]-.136,w+(e[2]-w)*.5],[u+(d[0]-u)*.5,d[1]-.136,w+(d[2]-w)*.5])
+          }
+          block(u,w,r*.96)
+        }else for(let i=0;i<n;i++){
+          for(let j=0;j<4;j++)q(j%2?timber:hemp,p(i,j*.23+.065,1.016),p(i+1,j*.23+.065,1.016),p(i+1,j*.23+.11,1.016),p(i,j*.23+.11,1.016))
+          const a=p(i,0),b=p(i,1);rod(light,a,b,.023)
+        }
+      }
+      pot(-1.64,.21,1.14,.18);pot(-.55,-.29,.87,-.1);pot(-1,1.17,.73,.02)
+      if(!close){
+        for(const u of [.55,1.78]){b(timber,u,.37,.31,.16,.83,.98);block(u,.31,.28)}
+        for(const w of [-.23,.86])for(const h of [.21,.58])b(light,1.17,h,w,1.72,.21,.095)
+        for(let j=0;j<4;j++){
+          const u=.64+j*.36,h=1.05+.19*(j%3),w=j%2?.24:.42
+          pole(timber,u,h-.04,w,.048,h*1.68);pole(j%2?rust:deep,u,h,w,.166,.50)
+          pole(sail,u,h+.045,w,.173,.11);A.cone(j%2?rust:teal,X+u,Y+h+.33,Z+w,.16,.18,.16)
+        }
+      }else{
+        for(const u of [.41,1.92])b(iron,u,.43,-.29,.054,.51,.035)
+        coil(2.36,ground(X+2.36,Z+.35)-Y+.032,.35,.40)
+      }
+      // The boatswain's dry repair cradle. Not another launchable boat:
+      // a short, overturned clinker dinghy shows its keel and strakes.
+      station(3)
+      if(!close){
+        for(const u of [-1.43,1.43]){brace(u,0,.88);block(u,0,.52)}
+        const hull=[[-2.60,.07,1.02],[-1.85,.61,.91],[-.44,.83,.85],[1.21,.72,.90],[2.19,.44,1],[2.43,.30,1.12]]
+        for(let i=1;i<hull.length;i++){
+          const [u,w,h]=hull[i-1],[k,d,j]=hull[i]
+          for(const s of [-1,1]){
+            q(i%2?rust:0xab543a,[u,h,s*w],[k,j,s*d],[k,j+.24,s*d*.69],[u,h+.24,s*w*.69])
+            q(i%3?timber:light,[u,h+.24,s*w*.69],[k,j+.24,s*d*.69],[k,j+.39,0],[u,h+.39,0])
+            rod(sail,[u,h+.07,s*w*.95],[k,j+.07,s*d*.95],.031)
+          }
+          rod(tar,[u,h+.402,0],[k,j+.402,0],.068)
+        }
+        q(timber,[2.43,1.12,-.3],[2.43,1.12,.3],[2.43,1.36,.207],[2.43,1.36,-.207])
+        face(light,[2.43,1.36,.207],[2.43,1.51,0],[2.43,1.36,-.207])
+        for(let s=-1;s<2;s++)block(s*.84,0,.6)
+        const w=1.78,y=ground(X+.18,Z+w)-Y
+        pole(timber,.18,y+.4,w,.44,.72)
+        for(const h of [.12,.64])pole(iron,.18,y+h,w,.461,.09)
+        pole(tar,.18,y+.85,w,.30,.34);pole(light,.18,y+1.02,w,.4,.082)
+        rod(light,[-.6,y+.94,w],[.96,y+.94,w],.061);block(.18,w,.46)
+      }else{
+        for(let j=0;j<2;j++){
+          const u=.2*j-.3,w=-1.29-j*.28,h=ground(X+u,Z+w)-Y+.07
+          rod(light,[u-1.37,h,w],[u+1.12,h,w+.28],.046)
+          const shape=[[u+.70,h+.027,w+.15],[u+1.03,h+.027,w+.08],[u+1.59,h+.027,w+.16],[u+1.60,h+.027,w+.40],[u+1.03,h+.027,w+.41]]
+          for(let k=1;k<shape.length-1;k++)face(j?teal:rust,shape[0],shape[k],shape[k+1])
+        }
+        coil(-.82,ground(X-.82,Z+1.9)-Y+.047,1.9,.45)
+      }
+    }
+    const body=art(A=>style('body',A),'Рыбацкий берег · сети, вешала, верши и стапель'),
+      detail=art(A=>style('close',A),'Рыбацкий берег · плетение и снасти')
+    const line=art(({tri,box,rod})=>{
+      for(let j=0;j<7;j++){
+        const x=(j-3)*.51,z=.03*(j%3),h=-.23-.13*(j%2),size=.89+.11*((j*5)%4),mirror=j%2?-1:1
+        const flank=[0x86a8a0,0x9ca99e,0xc58b66][j%3],belly=[0xd5cfaa,0xe3c598,0xf2bc86][j%3]
+        rod(hemp,[x,0,0],[x,h,z],.019)
+        const p=(a,b,c)=>[x+a*size*mirror,h+b*size,z+c*size]
+        const tail=p(0,-.17,0),top=p(0,-.25,0),chin=p(.04,-.69,0),back=p(-.16,-.45,0),front=p(.18,-.46,0)
+        tri(flank,p(-.15,0,-.012),tail,p(.14,-.018,.012));tri(deep,back,p(-.27,-.33,0),top)
+        for(const s of [-1,1]){
+          const side=p(.022,-.43,s*.094)
+          tri(deep,tail,back,side);tri(flank,tail,side,front)
+          tri(flank,back,chin,side);tri(belly,chin,front,side)
+          tri(teal,side,p(-.082,-.58,s*.132),p(.05,-.51,s*.066))
+          box(tar,x+.070*size*mirror,h-.57*size,z+s*.061*size,.047,.05,.024)
+        }
+      }
+    },'Рыбацкий берег · связка улова')
+    line.position.set(fishingStations[1].x,surfaces[1]+2.48,fishingStations[1].z)
+    solids.push(...piles)
+    // 3 merged meshes in total. Cull by distance to the village, not to the
+    // town origin across the bay. Only the single fish line gets a wind tick.
+    const tick=(eye,t)=>{
+      const d=(eye.x+67.5)**2+(eye.z-80)**2+eye.y**2
+      body.visible=d<175**2;line.visible=d<115**2;detail.visible=d<82**2
+      if(line.visible)line.rotation.x=.075*sin(t*1.53)+.029*sin(t*.71+.8)
+    }
+    return {body,detail,line,tick}
+  }
   function decorate(T,root,art,ground,coast,random,solids,roads){
     const quay=art(({box,rod,pole,bud,tri})=>{
       const stone=[0xd9b486,0xc79972,0xe3c598,0xb68765]
@@ -152,10 +343,11 @@ const ShellBay=(()=>{
         }
       }
     },'Ракушки · набережная и рыбацкий берег')
-    root.add(quay)
+    const fishery=fishingYard(art,ground,solids)
+    root.add(quay,fishery.body,fishery.detail,fishery.line)
     if(wall)wall.needsUpdate=true
     // The global water mesh follows the actual seabed on both sides.
-    return eye=>{quay.visible=eye.lengthSq()<180*180}
+    return (eye,t)=>{quay.visible=eye.lengthSq()<180*180;fishery.tick(eye,t)}
   }
   // Surveyed fruit terraces in the same quay-local coordinates as the old
   // vineyard. Reproject both marked aerial outlines onto the actual ground.
@@ -271,5 +463,5 @@ const ShellBay=(()=>{
     },'Скверы Ракушек')
     parent.add(group)
   }
-  return {vineyardPlots,vineyardArea,vineyardContains,vineyardRows,gardens,homes,names,shoreHeight,clearView,decorate,plazaY,rock,breakwater}
+  return {fishingStations,fishingYard,vineyardPlots,vineyardArea,vineyardContains,vineyardRows,gardens,homes,names,shoreHeight,clearView,decorate,plazaY,rock,breakwater}
 })()

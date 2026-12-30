@@ -563,7 +563,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=qa-68b35c053436"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-fc6fe46744ca"></script>
-<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./townsfolk.js?v=qa-7c792558c2a6"></script><script src="./bay.js?v=qa-19d2ab68f863"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f67148ab5297"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-fcc61074ee3f"></script><script src="./locker.js?v=qa-f82f5b333d39"></script><link rel="stylesheet" href="./locker.css?v=qa-43e3a6a96cf5">
+<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./townsfolk.js?v=qa-7c792558c2a6"></script><script src="./bay.js?v=qa-9f0ee0afaddf"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f67148ab5297"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-fcc61074ee3f"></script><script src="./house-loot.js?v=qa-9e381f1524bc"></script><script src="./locker.js?v=qa-61ae9c660a4b"></script><link rel="stylesheet" href="./locker.css?v=qa-43e3a6a96cf5">
 <script src="./score.js?v=qa-615d1ec71970"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -9526,7 +9526,7 @@ for(let j=-3;j<=2;j++){
       }
       function home(g,X,Z,w,d,name,kind){
         const h=3.18,r=w/2,l=d/2,paint=[0x865039,0x646943,0x367368][kind];
-        const room={x:g.position.x+X,z:g.position.z+Z,w,d,name};rooms.push(room);
+        const room={id:kind,x:g.position.x+X,y:g.position.y+.04,z:g.position.z+Z,w,d,name};rooms.push(room);
         const solid=(x,z,a,b,c)=>block(g,X+x,Z+z,a,b,c);
         const model=f=>art(g,name,X,0,Z,f);
         model(({box,rod,pole,bud})=>{
@@ -26849,6 +26849,7 @@ diffuseColor.a*=wetlandAlpha;`,
     for(let n=2;n<=rescue.chapter;n++)Arsenal.reward(n)
     const {x:marketX,z:marketZ,yaw:marketYaw}=Harbour.market
     const stallSites={...voyage.sites,market:[...Fl(marketX,marketZ),marketYaw]}
+    const houseLoot=HouseLoot.locator({Harbour,Fl,Nf,Cove,Cedar,cedarRoom:(x,z)=>cedar.room(x,z),Wilds,beach:()=>!T?v.cottages():[]});
     const supplies=Locker.world(be,c,CoveArt,questFloor,stallSites,Cedar,he,entry=>{
       if(landing)return
       yt()
@@ -27026,7 +27027,7 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       if(!w.photo){
         rescue.update(k().p,w.turn,dt,!helm.active&&!keep.active&&!landing&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
-        supplies(k().p,!helm.active&&!landing&&!qt.paused&&!qt.combat.wheelOpen&&!KordaTitle.active&&!keep.frozen,keep.inside&&keep.roomId,Math.min(.08,GtFrame))
+        supplies(k().p,!helm.active&&!landing&&!qt.paused&&!qt.combat.wheelOpen&&!KordaTitle.active&&!keep.frozen,keep.inside&&keep.roomId,Math.min(.08,GtFrame),keep.inside||helm.active||landing?null:houseLoot(k().p))
       }
       if(!w.photo&&!helm.active&&!landing&&!keep.inside){
         Journey.trace(T?C.p:v.p);Journey.orient(T?C.p:v.p,w.turn,w.photo);

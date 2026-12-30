@@ -459,15 +459,52 @@ const Locker=(()=>{
       for(const z of [-.04,.04])box(0xffe6cd,.268,.357,z,.111,.094,.084)
     })
     const entries=[]
-    function place(id,type,x,z,items,y=floor(x,z),room=false){
+    let household=null,houseEntry=null
+    // Native low-poly pickups distinguish household materials from ammunition.
+    // The models are shared and built only when that item type is first seen.
+    function householdModel(id){
+      if(models[id])return models[id]
+      models[id]=art(({box,bud,pole,rod})=>{
+        const cloth=0x856941,thread=0xd6c493
+        if(id==='houseCoin'){
+          box(0x614436,0,.033,0,.42,.056,.34)
+          pole(0xd38c37,0,.106,0,.154,.09,.154)
+          pole(0xffcc61,0,.151,0,.128,.018,.128)
+          box(0xffef99,0,.166,0,.088,.014,.088,0,.785)
+        }else if(id==='houseHemp'){
+          for(let n=0;n<7;n++){
+            const x=(n-3)*.039,z=.045*Math.sin(n*2.41)
+            rod(n%2?0xa9a059:0x668247,[x-.09,.105,z-.23],[x+.09,.15,z+.21],.036)
+            for(const sign of [-1,1])bud(n%2?0x4d7041:0x829852,x+.11*sign,.20,z+.14,.077,.035,.16,0,sign*.59)
+          }
+          box(thread,0,.145,0,.39,.066,.085,0,.09)
+          bud(thread,.18,.204,0,.048,.045,.044)
+        }else{
+          box(cloth,0,.055,0,.48,.073,.36,0,.09)
+          const berry=id==='houseBerry'
+          for(let n=0;n<(berry?7:2);n++){
+            const x=berry?.149*Math.sin(n*2.4):.127*(2*n-1),z=berry?.102*Math.cos(n*2.4):.045*(1-2*n),r=berry?.072:.132
+            bud(berry?(n%2?0xa52d48:0xd54d50):(n%2?0x977448:0xa84b3c),x,.10+r*.66,z,r,.82*r,r)
+            if(!berry){
+              pole(0x69402c,x,.23,z,.024,.105,.024)
+              bud(0x84934a,x+.046,.27,z,.072,.022,.038)
+              bud(0x67482e,x-.04,.16,z+.106,.051,.041,.045)
+            }else bud(0xf39b8d,x-.023,.16,z,.021,.022,.019)
+          }
+        }
+      },{houseCoin:'Дублон',houseHemp:'Связка волокна',houseBerry:'Клюква',houseApple:'Гнилые яблоки'}[id]||'Домашние припасы')
+      return models[id]
+    }
+    function place(id,type,x,z,items,y=floor(x,z),room=false,house=null){
       if(id&&A.state.opened[id]===true)return
       if(type==='barrel'&&A.state.opened[id]==='broken')type='drop'
       const trophy=type==='drop' && items && Object.keys(items).find(k=>k!=='carcass'&&Object.hasOwn(A.gamePrices,k))
       if(trophy && !models[trophy])models[trophy]=trophyMesh(art,trophy.slice(5))
-      const mesh=type==='shop'?Stalls.build(T,art,id):models[trophy || (items?.carcass?'carcass':type)].clone()
+      const mesh=type==='shop'?Stalls.build(T,art,id):house?householdModel(house.model).clone():models[trophy || (items?.carcass?'carcass':type)].clone()
       mesh.position.set(x,y,z);mesh.castShadow=true
       if(type==='drop')mesh.rotation.y=.48
-      group.add(mesh);const entry={id,type,mesh,items,room};entries.push(entry);return entry
+      if(house&&type==='chest')mesh.scale.setScalar(.76)
+      group.add(mesh);const entry={id,type,mesh,items,room,house:house?.id||null};entries.push(entry);return entry
     }
     function near(id,type,[x,z],dx,dz,items){place(id,type,x+dx,z+dz,items)}
     const [marketX,marketZ,marketYaw=0]=sites.market
@@ -493,7 +530,20 @@ const Locker=(()=>{
       box(0xa95533,0,0,0,.125,.51,.07);box(0xe4a457,0,.24,0,.129,.062,.074)
       box(0x413549,0,-.11,0,.134,.08,.079)
     })
-    function remove(item){group.remove(item.mesh);entries.splice(entries.indexOf(item),1)}
+    function remove(item){
+      if(houseEntry===item)houseEntry=null
+      group.remove(item.mesh)
+      const i=entries.indexOf(item);if(i>=0)entries.splice(i,1)
+    }
+    function syncHouse(spot){
+      const next=spot?.id||null
+      if(next===household)return
+      if(houseEntry)remove(houseEntry)
+      household=next
+      if(!spot||A.state.opened[next]===true)return
+      houseEntry=place(next,spot.type,spot.x,spot.z,spot.items,spot.y,false,spot)
+      if(houseEntry)houseEntry.prize=spot.prize
+    }
     const fallen=[]
     function fall(enemy){
       if(!enemy.root?.clone||enemy.worm||enemy.crab)return
@@ -586,10 +636,16 @@ const Locker=(()=>{
       smash(nearest);return true
     }
     function collect(entry){
-      if(entry.id)A.state.opened[entry.id]=true
+      if(entry.id){
+        if(A.state.opened[entry.id]===true){remove(entry);return}
+        A.state.opened[entry.id]=true
+      }
+      // A coin-only house reward still needs to commit its opened marker.
+      // Keep deterministic house chests distinct from random bonus world chests.
+      if(entry.house&&entry.prize)A.persist()
       if(entry.prize)acquire(entry.prize)
-      if(entry.type==='chest'||entry.type==='cache')A.chest(entry.items)
-      else A.collect(entry.items)
+      if(entry.type==='chest'||entry.type==='cache')A.chest(entry.items,entry.house?1:undefined)
+      else if(Object.keys(entry.items).length)A.collect(entry.items)
       GearKit.sound(entry.type==='drop'?'pick':'open')
       remove(entry)
     }
@@ -605,8 +661,9 @@ const Locker=(()=>{
       }
     },true)
     const priority='#rescue:not([hidden]) button.gold:not([hidden]),#eyrie:not([hidden])>button:not([hidden]),#citadel:not([hidden]) #keepAct:not([hidden])'
-    const update=(p,on,room,dt)=>{
+    const update=(p,on,room,dt,house=null)=>{
       inside=room||false;enabled=on;target=null
+      syncHouse(inside?null:house)
       for(let i=shards.length-1;i>=0;i--){
         const s=shards[i],m=s.m
         s.age+=dt;m.position.x+=s.vx*dt;m.position.z+=s.vz*dt
@@ -630,7 +687,8 @@ const Locker=(()=>{
         const entry=entries[i]
         const q=entry.mesh.position,d=Math.hypot(p.x-q.x,p.z-q.z)
         const shop=entry.type==='shop'
-        entry.mesh.visible=entry.room===inside&&d<140
+        const belongs=entry.room===inside&&(!entry.house||entry.house===household)
+        entry.mesh.visible=belongs&&d<140
         if(shop&&on&&d<32){
           const dwarf=entry.mesh.children[1]
           dwarf.pose(performance.now()*.001)
@@ -641,17 +699,17 @@ const Locker=(()=>{
         }
         if(entry.type==='barrel')continue
         if(entry.type==='drop'){
-          if(!on||entry.room!==inside)continue
+          if(!on||!belongs)continue
           if(entry.age!=null){
             const t=entry.age+=dt
             q.y=Math.max(entry.base,entry.from+2.7*t-8*t*t)
             if(q.y>entry.base){entry.mesh.rotation.y+=dt*6;continue}
             entry.age=null
           }
-          if(d<1.85&&Math.abs(q.y-p.y)<1.6&&!document.querySelector('dialog[open]'))collect(entry)
+          if(d<(entry.house?1.12:1.85)&&Math.abs(q.y-p.y)<(entry.house?.9:1.6)&&!document.querySelector('dialog[open]'))collect(entry)
           continue
         }
-        if(on&&entry.mesh.visible&&Math.abs(q.y-p.y)<3&&d<(shop?4:2.4)&&d<min){target=entry;min=d}
+        if(on&&entry.mesh.visible&&Math.abs(q.y-p.y)<(entry.house?.9:3)&&d<(shop?4:entry.house?1.78:2.4)&&d<min){target=entry;min=d}
       }
       if(target&&document.querySelector(priority))target=null
       button.hidden=!target
