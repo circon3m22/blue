@@ -167,7 +167,7 @@ const ProVolume=(()=>{
       uniforms.proAir.value=target.texture
       uniforms.airEnabled.value=!failed
     }
-    return {uniforms,draw,disable,fail(){failed=true},reset(){failed=false}}
+    return {uniforms,draw,disable,get healthy(){return !failed},fail(){failed=true},reset(){failed=false}}
   }
   return {create}
 })()
