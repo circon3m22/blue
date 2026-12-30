@@ -37,3 +37,29 @@ test('new sampler is compile-time guarded and actor residual rejects partial/occ
     assert.match(text,/vec3 detail=clamp\(texelFetch\(heroColor,p,0\)\.rgb-mean,vec3\(-\.25\),vec3\(\.25\)\)/)
   }
 })
+test('Zhivchik only binds to Knopik, while enemy batches retain normal character lighting',()=>{
+  const text=page('index')
+  const be=require('node:module').createRequire(__dirname+'/../../games/goat/package.json')('three')
+  const source=text.slice(text.indexOf('Fy = new gs('),text.indexOf('var WT = new Re('))
+  const batch=text.slice(text.indexOf('function tc(i)'),text.indexOf('function U2('))
+  const {Fy,vitality,tc}=vm.runInNewContext('const '+source+batch+';({Fy,vitality,tc})',{
+    be,gs:be.MeshStandardMaterial,re:be.Mesh,de:be.BufferAttribute,zi:parts=>parts[0]
+  })
+  const enemy=new be.Group()
+  enemy.add(new be.Mesh(new be.BoxGeometry(),new be.MeshStandardMaterial()))
+  tc(enemy)
+  const material=enemy.children[0].material
+  const compile=mat=>{
+    const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'#include <opaque_fragment>'}
+    mat.onBeforeCompile(shader)
+    return shader
+  }
+  assert.notEqual(material,Fy)
+  assert.notEqual(material.customProgramCacheKey(),Fy.customProgramCacheKey())
+  const player=compile(Fy),opponent=compile(material)
+  vitality.value.set(18,1)
+  assert.equal(player.uniforms.vitality.value.x,18)
+  assert.equal(opponent.uniforms.vitality,undefined)
+  assert.match(opponent.fragmentShader,/furEdge/)
+  assert.doesNotMatch(opponent.fragmentShader,/vitality|coatHeight/)
+})
