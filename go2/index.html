@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><script src="./surface-cache.js?v=qa-22c61517960f"></script><script src="./terrain-work.js?v=qa-b88145b7df25"></script><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
+<!doctype html><html lang="ru"><meta charset="utf-8"><script src="./last-light.js?v=qa-360a275e7f47"></script><link rel="stylesheet" href="./last-light.css?v=qa-0cae6acafdbc"><script src="./surface-cache.js?v=qa-22c61517960f"></script><script src="./terrain-work.js?v=qa-b88145b7df25"></script><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-d731cdd9e4bb"></script><link rel="stylesheet" href="./field-book.css?v=qa-2eb63b1a94f7"><script src="./field-book.js?v=qa-981deac1a81e"></script><script src="./arsenal.js?v=qa-1954a18c691a"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
@@ -4930,7 +4930,7 @@ var{sin:Dl,cos:JA,PI:KI}=Math,yT=2102820,jA=11032621,Mg=14387267;function tc(i){
     }else if(Bombs.cover(actor.p,w))actor.state="idle";
     else if(actor.air)yt(actor,nt);
     else ft(actor,index,nt,Df(w.x-actor.p.x,w.z-actor.p.z));
-  }),Zt&&(R=U=!1,O=z=null);let Xt=R||U;!Zt&&!Xt&&Lt(nt);let oe=new Qn(mr(c.rotation.y),0,Bl(c.rotation.y));y=Xt?null:jt(vt,Dt,oe);let le=y?Ut(y):w.clone().addScaledVector(oe,Xt?5.81:10);if(O&&Xt){let $=new Qn(O.x,0,O.z);Dt.fixedView&&($.z/=is(.45,Dt.matrixWorld.elements[5]));let wt=Math.atan2(Dt.matrixWorld.elements[8],Dt.matrixWorld.elements[10]);le=w.clone().addScaledVector($.applyAxisAngle(new Qn(0,1,0),wt),.0854)}else if(!y&&vt.manual){let $=new _o;$.setFromCamera(vt,Dt);let{origin:wt,direction:Ft}=$.ray,Pt=w.y+(Xt?0:.88);for(let Rt=0;Rt<5;Rt++){let Jt=(Pt-wt.y)/Ft.y;if($.ray.at(Jt>0&&Jt<52?Jt:32,le),Pt=is(.02,V(le))+(Xt?0:.88),!Dt.fixedView&&!Xt)break}}else y||(le.y+=.86);if(Yt.hidden=Zt||Xt||!y&&!vt.manual,!Yt.hidden){let $=le.clone().project(Dt);Yt.style.left=($.x+1)*50+"%",Yt.style.top=(1-$.y)*50+"%",Yt.style.color=y?"#ffce56":"#fff"}let ie=le.clone().sub(w);!Zt&&(vt.manual||O&&Xt)&&(c.rotation.y=Math.atan2(ie.x,ie.z));let ue=Math.atan2(ie.y-.83,Df(ie.x,ie.z)),xe=(It||vt.manual||St.touch||B>0||!!et)&&!Xt;(Zt||Xt)&&(rt=!0),!Zt&&It&&!Xt&&!K.capacity&&B<=0&&(B=K.interval,rt=!1,st===2&&Q("sand",w,.39,1.53));let pe=K.range&&B>0?1-B/K.interval:0;mt.pose({index:st,pitch:ue,point:le,aim:xe,hidden:Zt||Xt,swing:pe,remaining:tt,loading:et?1-et/K.seconds:0}),!Zt&&xe&&K.capacity&&(i.head.rotation.x-=.135+.07*is(0,1-tt*8),It&&B<=0&&!et&&G(le),mt.illuminate(tt)),pe>=(st===2?.49:.34)&&!rt&&!Zt&&!Xt&&(rt=!0,ut(new Qn(mr(c.rotation.y),0,Bl(c.rotation.y)))),Os("#toss").classList.toggle("cool",q>0);let _e=[],Qe;if(Xt){a[1].rotation.x=-2.43;let{path:$}=X(le);if(R){for(let wt=1;wt<$.length;wt+=2)_e.push($[wt]);Qe=$.at(-1)}U&&(z=le.clone(),O=null)}else if(St.touch&&!et&&!Zt&&K.capacity){let $=lt.getWorldPosition(new Qn),wt=le.clone().sub($),Ft=Bf(6.72,wt.length());wt.setLength(Ft);let Pt=Nt($,$.clone().add(wt));for(let Rt=0;Rt<10;Rt++){let Jt=(Rt+1)/10;if(Jt>Pt)break;_e.push($.clone().addScaledVector(wt,Jt))}}pt(Dt,_e,Qe),z&&q<=0&&(_(z),z=null),q>.34&&!Xt&&!Zt&&(a[1].rotation.x=-2.46*(q-.34)/.31),U=!1,J(nt),gt(nt),d.tick(nt,it);for(let $=C.length-1;$>=0;$--){let wt=C[$];if(wt.life-=nt,wt.life<=0){wt.m.removeFromParent(),C.splice($,1);continue}wt.v.y-=wt.gravity*nt,wt.m.position.addScaledVector(wt.v,nt),wt.m.material!==mt.core&&wt.m.scale.multiplyScalar(Math.exp(-nt*2))}E?!j&&!dt&&sentries.every($=>$.hp<=0)&&(dt=!0,Tt.visible=!1,Q("action4",w,.28,1.3)):(h(T),E=3,b=2.35,B=q=0,y=null,xt())}return{hurt(){const hp=E;Ot();return hp>E},recover(){if(E>=3)return false;E=3;xt();return true},step:Mt,reset:Vt,equip:at,spray:At,actors:T,
+  }),Zt&&(R=U=!1,O=z=null);let Xt=R||U;!Zt&&!Xt&&Lt(nt);let oe=new Qn(mr(c.rotation.y),0,Bl(c.rotation.y));y=Xt?null:jt(vt,Dt,oe);let le=y?Ut(y):w.clone().addScaledVector(oe,Xt?5.81:10);if(O&&Xt){let $=new Qn(O.x,0,O.z);Dt.fixedView&&($.z/=is(.45,Dt.matrixWorld.elements[5]));let wt=Math.atan2(Dt.matrixWorld.elements[8],Dt.matrixWorld.elements[10]);le=w.clone().addScaledVector($.applyAxisAngle(new Qn(0,1,0),wt),.0854)}else if(!y&&vt.manual){let $=new _o;$.setFromCamera(vt,Dt);let{origin:wt,direction:Ft}=$.ray,Pt=w.y+(Xt?0:.88);for(let Rt=0;Rt<5;Rt++){let Jt=(Pt-wt.y)/Ft.y;if($.ray.at(Jt>0&&Jt<52?Jt:32,le),Pt=is(.02,V(le))+(Xt?0:.88),!Dt.fixedView&&!Xt)break}}else y||(le.y+=.86);if(Yt.hidden=Zt||Xt||!y&&!vt.manual,!Yt.hidden){let $=le.clone().project(Dt);Yt.style.left=($.x+1)*50+"%",Yt.style.top=(1-$.y)*50+"%",Yt.style.color=y?"#ffce56":"#fff"}let ie=le.clone().sub(w);!Zt&&(vt.manual||O&&Xt)&&(c.rotation.y=Math.atan2(ie.x,ie.z));let ue=Math.atan2(ie.y-.83,Df(ie.x,ie.z)),xe=(It||vt.manual||St.touch||B>0||!!et)&&!Xt;(Zt||Xt)&&(rt=!0),!Zt&&It&&!Xt&&!K.capacity&&B<=0&&(B=K.interval,rt=!1,st===2&&Q("sand",w,.39,1.53));let pe=K.range&&B>0?1-B/K.interval:0;mt.pose({index:st,pitch:ue,point:le,aim:xe,hidden:Zt||Xt,swing:pe,remaining:tt,loading:et?1-et/K.seconds:0}),!Zt&&xe&&K.capacity&&(i.head.rotation.x-=.135+.07*is(0,1-tt*8),It&&B<=0&&!et&&G(le),mt.illuminate(tt)),pe>=(st===2?.49:.34)&&!rt&&!Zt&&!Xt&&(rt=!0,ut(new Qn(mr(c.rotation.y),0,Bl(c.rotation.y)))),Os("#toss").classList.toggle("cool",q>0);let _e=[],Qe;if(Xt){a[1].rotation.x=-2.43;let{path:$}=X(le);if(R){for(let wt=1;wt<$.length;wt+=2)_e.push($[wt]);Qe=$.at(-1)}U&&(z=le.clone(),O=null)}else if(St.touch&&!et&&!Zt&&K.capacity){let $=lt.getWorldPosition(new Qn),wt=le.clone().sub($),Ft=Bf(6.72,wt.length());wt.setLength(Ft);let Pt=Nt($,$.clone().add(wt));for(let Rt=0;Rt<10;Rt++){let Jt=(Rt+1)/10;if(Jt>Pt)break;_e.push($.clone().addScaledVector(wt,Jt))}}pt(Dt,_e,Qe),z&&q<=0&&(_(z),z=null),q>.34&&!Xt&&!Zt&&(a[1].rotation.x=-2.46*(q-.34)/.31),U=!1,J(nt),gt(nt),d.tick(nt,it);for(let $=C.length-1;$>=0;$--){let wt=C[$];if(wt.life-=nt,wt.life<=0){wt.m.removeFromParent(),C.splice($,1);continue}wt.v.y-=wt.gravity*nt,wt.m.position.addScaledVector(wt.v,nt),wt.m.material!==mt.core&&wt.m.scale.multiplyScalar(Math.exp(-nt*2))}E?!j&&!dt&&sentries.every($=>$.hp<=0)&&(dt=!0,Tt.visible=!1,Q("action4",w,.28,1.3)):LastLight.begin(()=>{h(T);E=3;b=2.35;B=q=x=0;y=null;Os("#hurt").style.opacity=0;xt()})}return{hurt(){const hp=E;Ot();return hp>E},recover(){if(E>=3)return false;E=3;xt();return true},step:Mt,reset:Vt,equip:at,spray:At,actors:T,
       clearRoom(){
         Bombs.tick(t,0,true)
         for(const item of D)item.m.removeFromParent()
@@ -19154,6 +19154,7 @@ for(let j=iz-139;j<=iz+139;j++){
     return {
       resize: b,
       sprint(value){running=value},
+      reanchor(point){v=point.y;a.set(point.x,point.y+1.04,point.z);chase=0},
       fixedMode: B,
       reset: q,
       setPhoto: R,
@@ -19248,7 +19249,7 @@ for(let j=iz-139;j<=iz+139;j++){
       c = new bi(-1, 1, 1, -1, 0, 1),
       l = new en({
         uniforms: {
-          ...air.uniforms,...alpineAir.uniforms,...daylight.uniforms,...skyCycle.shared,
+          ...LastLight.uniforms,...air.uniforms,...alpineAir.uniforms,...daylight.uniforms,...skyCycle.shared,
           canopyAtlas:{value:islandSurvey.lightMap},shopFocus:{value:new Qt()},proMode:{value:false},photoPrint:{value:false},proProjection:{value:new $t()},cinematic:{value:false},oversample:{value:false},
           islandGrid:{value:new ve(xOrigin-Ue*.5,zOrigin-Ue*.5,1/(Se*Ue),1/(Hs*Ue))},
           ...EagleSight.keepUniforms,eagle:{value:0},lightUV:{value:new Z},inkStrength:{value:.7},
@@ -19270,6 +19271,7 @@ for(let j=iz-139;j<=iz+139;j++){
         },
         vertexShader: "varying vec2 screen;void main(){screen=uv;gl_Position=vec4(position.xy,0.,1.);}",
         fragmentShader: `
+ ${LastLight.grade}
  varying vec2 screen; uniform vec2 offset; vec2 v;
  uniform vec2 px;uniform bool ortho;uniform float clipNear,clipFar;
  uniform highp sampler2D img,depth,heroDepth;
@@ -19435,7 +19437,7 @@ for(let j=iz-139;j<=iz+139;j++){
    #include <colorspace_fragment>
    gl_FragColor.rgb=kordaGrade(gl_FragColor.rgb,alpine,dusk,character);
    if(photoPrint)gl_FragColor.rgb=plate(gl_FragColor.rgb,false,z0);
-   gl_FragColor.rgb=keepSurfaceInk(sightInk(gl_FragColor.rgb),worldPos,character);
+   gl_FragColor.rgb=lastLightInk(keepSurfaceInk(sightInk(gl_FragColor.rgb),worldPos,character),screen);
    return;
  }
 
@@ -19529,7 +19531,7 @@ for(let j=iz-139;j<=iz+139;j++){
    airTint=mix(airTint,vec3(.153,.192,.392),dayPhase.z);
    paper=mix(paper,airTint,haze*groundView*(cinematic?.24:.81));
  }
- gl_FragColor=vec4(keepSurfaceInk(sightInk(paper),worldPos,character),1.);
+ gl_FragColor=vec4(lastLightInk(keepSurfaceInk(sightInk(paper),worldPos,character),screen),1.);
  }`,
       });
     a.add(new re(new yn(2, 2), l));
@@ -19855,6 +19857,7 @@ for(let j=iz-139;j<=iz+139;j++){
     }
     return (
       (S.noteShaderError = p),
+      (S.composited=()=>f==="normal"),
       (S.getFault=()=>fault),
       (S.still=still),
       (S.usedEmergency=()=>usedRaw),
@@ -23896,7 +23899,7 @@ void main(){
         T=.4;C=0;H()
       }
       if(!C)Harbour.locals?.resetFight()
-      C || (h(v), (C = 3), (D = 2.35), (V = x = 0), (E = null), H());
+      if(!C)LastLight.begin(()=>{h(v);C=3;D=2.35;V=x=T=0;E=null;sr("#hurt").style.opacity=0;H()});
     }
     return {
       clearRoom(){
@@ -26638,7 +26641,7 @@ diffuseColor.a*=wetlandAlpha;`,
       const hidden=document.hidden||window.go2Portrait
       if(hidden&&W&&w.photo)Dt()
       gt()
-      if(hidden){if(W)qt.pause();else ct()}
+      if(hidden){if(LastLight.active)yt();else if(W)qt.pause();else ct()}
       else ft()
     }
     addEventListener('go2orientation',worldVisibility);
@@ -27034,7 +27037,7 @@ diffuseColor.a*=wetlandAlpha;`,
       topFrame.update(ht);
       helm.draw(k().p,dt)
       const canForage=W&&!helm.active&&!keep.inside&&!v.indoors&&!Harbour.room&&!Wilds.room(k().p)&&!CapeExplore.underground(k().p)
-      const live=W&&!w.photo&&!landing&&!qt.paused&&!KordaTitle.active&&!keep.frozen
+      const live=!LastLight.active&&W&&!w.photo&&!landing&&!qt.paused&&!KordaTitle.active&&!keep.frozen
       forage.update(k().p,live,canForage)
       const elapsed=live?Math.min(.06,GtFrame):0
       gameAnimals.update(k().p,elapsed,canForage)
@@ -27050,15 +27053,15 @@ diffuseColor.a*=wetlandAlpha;`,
           for(const group of [rescue.guards,rescue.raiders,eyrie.targets])for(const g of group)FieldBook.actor(g,hero)
         }
       }
-      if(!w.photo){
+      if(!LastLight.active&&!w.photo){
         rescue.update(k().p,w.turn,dt,!helm.active&&!keep.active&&!landing&&!z&&(!!v.story||!!T),!!T,!T&&v.indoors,qt.peaceful);
         supplies(k().p,!helm.active&&!landing&&!qt.paused&&!qt.combat.wheelOpen&&!KordaTitle.active&&!keep.frozen,keep.inside&&keep.roomId,Math.min(.08,GtFrame),keep.inside||helm.active||landing?null:houseLoot(k().p))
       }
-      if(!w.photo&&!helm.active&&!landing&&!keep.inside){
+      if(!LastLight.active&&!w.photo&&!helm.active&&!landing&&!keep.inside){
         Journey.trace(T?C.p:v.p);Journey.orient(T?C.p:v.p,w.turn,w.photo);
         if(W&&!w.photo&&!qt.paused)Journey.capeVisit(T?C.p:v.p);
       }
-      if(helm.active||landing||w.photo||keep.frozen)EagleSight.hide()
+      if(LastLight.active||helm.active||landing||w.photo||keep.frozen)EagleSight.hide()
       else{
         const walker=k().p
         const cue=keep.active?keep.signal():rescue.signal(walker,Journey.pin)
@@ -27134,7 +27137,7 @@ diffuseColor.a*=wetlandAlpha;`,
       f(ht.position,T||z?0:1,cutCave);
       if ((!T && !z)||T===Cove.island) beachLife.update(ht, !T&&v.indoors);
       else beachLife.hide();
-      if(!w.photo&&!helm.active&&!landing)trail(T?C.p:v.p,dt,T?C:v);
+      if(!LastLight.active&&!w.photo&&!helm.active&&!landing)trail(T?C.p:v.p,dt,T?C:v);
       let Gt = o(),
         te = (e ??= DM(t))(c, j, ht);
       if (te === "failed") {
@@ -27734,7 +27737,7 @@ diffuseColor.a*=wetlandAlpha;`,
     // Keep the live camera while the coast and inland simulations exchange the walker.
     let savedAt=-1
     function snapshot(slot){
-      if(!W||landing||w.photo||!Vi||Vi.needsFrame||(slot!=="manual"&&KordaTitle.active))return false
+      if(LastLight.active||!W||landing||w.photo||!Vi||Vi.needsFrame||(slot!=="manual"&&KordaTitle.active))return false
       const {p,yaw,kit,capeLayer}=helm.active?departure:k().depart()
       if(!p.toArray().every(Number.isFinite)||kit?.hp<=0)return false
       const place=helm.active?(p.z>2500?"Причал Пасти":"Пирс Ракушек"):z?"Ракушки":T?Wilds.title(p.x,p.z,k().p)||Ridge.title(p.x,p.z)||T.label:"Южный пляж"
@@ -27796,6 +27799,10 @@ diffuseColor.a*=wetlandAlpha;`,
         }else if(title.hasAttribute("data-height"))delete title.dataset.height;
       }
     }
+    LastLight.bind(()=>{yt();EagleSight.hide()},yt,()=>w.reanchor(k().p));
+    function drawLastLight(){
+      const cam=It();X(0);LastLight.draw(be,t,cam,k().dog,shot=>{_t(shot);return e?.composited()?"graded":"optical"});
+    }
     function Ri(ht) {
       if (((or = !1), Vi.contextLost)) return;
       if(window.go2Standby&&!Vi.needsFrame){Ne=ht;ps();return}
@@ -27804,6 +27811,11 @@ diffuseColor.a*=wetlandAlpha;`,
       if (((Ne = ht), window.go2Portrait || (!W && (document.hidden || !Lt)) || (W && qt.paused&&!landing) || (landing&&document.hidden))) {
         ps();
         return;
+      }
+      if(W&&LastLight.active){
+        Nt+=Gt;
+        if(!document.hidden){LastLight.advance(Vi.needsFrame?0:Gt/1000);drawLastLight()}
+        ps();return;
       }
       if (W && qt.combat.wheelOpen) {
         ((Nt += Gt), ps());
@@ -27872,6 +27884,7 @@ diffuseColor.a*=wetlandAlpha;`,
           Ir.toggleAttribute("data-hazard",!!C.threat||C.sinking||C.mud==="deep");
           (Ir.textContent !== qu && (Ir.textContent = qu), (Ir.hidden = !qu));
         } else (v.update(xi.position, dt, te, !0, w.turn, xi.rotation.x, Ce, ze, hn, Q, w), z || v.stepBattle(te, dt, xi, Dd));
+        if(LastLight.active){drawLastLight();ps();return}
         if(!keep.frozen)Bombs.tick(null,te);
         crossBorder();
         vitality.value.set(Arsenal.state.energy||0,k().p.y)

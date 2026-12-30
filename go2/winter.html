@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-d731cdd9e4bb"></script><script>
+<!doctype html><html lang="ru"><meta charset="utf-8"><script src="./last-light.js?v=qa-360a275e7f47"></script><link rel="stylesheet" href="./last-light.css?v=qa-0cae6acafdbc"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-d731cdd9e4bb"></script><script>
 if(!location.hash||location.hash==='#intro:approach')document.documentElement.classList.add('north-film')
 </script><style>
 html.north-film,html.north-film body{background:#000}
@@ -3994,7 +3994,7 @@ else if(!this.riverRun.swimming&&(c&&!this.riverRun.jumping||zh(this.riverRun.ga
 
 
 
- </style>`),Se("#hud").innerHTML='<div class="panel"></div>',Se("#help").innerHTML='<select aria-label="\u042D\u0442\u0430\u043F \u043F\u0440\u043E\u043B\u043E\u0433\u0430"><option value="">\u0412\u044B\u0431\u0440\u0430\u0442\u044C \u044D\u0442\u0430\u043F</option></select>';let o=Se("#help select");for(let[G,it]of e)o.add(new Option(it,G));function a(G){location.hash=G,location.reload()}o.onchange=()=>{o.value&&a(o.value)},Se("#shore").textContent="\u041F\u0435\u0440\u0435\u0439\u0442\u0438 \u043D\u0430 \u043E\u0441\u0442\u0440\u043E\u0432",Se("#shore").onclick=n,Se("#home").textContent="\u0421 \u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u043B\u043E\u0433\u0430",Se("#home").onclick=()=>a("winter");let c=Se("#peace"),l;try{l=localStorage.getItem(R1)}catch{}c.hidden=!l||!e.some(([G])=>G===l),c.textContent="\u0421\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0439 \u044D\u0442\u0430\u043F",c.onclick=()=>a(l),document.body.insertAdjacentHTML("beforeend",'<div id="speech" class="panel" hidden></div><button id="message" class="gold" hidden></button><div id="fadeWinter"></div>');let h=Se("#message"),d=Se("#pad"),u=Se("#stick"),f=new Set,V,m,A,p,q=0,g=0,y=!1,w=null,v=null,x=0,b="",S=!1,M={paused:!1,mode:KordaPro.read(),photo:!1,fixed:!0,yaw:0,pitch:.823,zoom:14.6,motion:new D,read:F,update:K};Se("#view").classList.toggle("on",M.fixed);const keyboard=keyboardDrive();function E(){keyboard.reset();resetSwipe();releaseStick();q=g=0,y=!1,f.clear(),s.clearInput(),u.style.transform="",v=w=null}function T(G,bag=false){S||s.cinematic||(E(),M.paused=G,i.pause(G),Se("#menu").hidden=!0,G&&!bag&&KordaTitle.show(true))}M.bag=G=>T(G,true),Se("#pause").onclick=()=>T(!0),Se("#resume").onclick=()=>T(!1),Se("#audio").onclick=()=>{const on=i.mute();Se("#audio").innerHTML=mm(on?"sound":"mute");Se("#audio").setAttribute("aria-pressed",String(!on))};function cycleGraphics(profile){
+ </style>`),Se("#hud").innerHTML='<div class="panel"></div>',Se("#help").innerHTML='<select aria-label="\u042D\u0442\u0430\u043F \u043F\u0440\u043E\u043B\u043E\u0433\u0430"><option value="">\u0412\u044B\u0431\u0440\u0430\u0442\u044C \u044D\u0442\u0430\u043F</option></select>';let o=Se("#help select");for(let[G,it]of e)o.add(new Option(it,G));function a(G){location.hash=G,location.reload()}o.onchange=()=>{o.value&&a(o.value)},Se("#shore").textContent="\u041F\u0435\u0440\u0435\u0439\u0442\u0438 \u043D\u0430 \u043E\u0441\u0442\u0440\u043E\u0432",Se("#shore").onclick=n,Se("#home").textContent="\u0421 \u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u043B\u043E\u0433\u0430",Se("#home").onclick=()=>a("winter");let c=Se("#peace"),l;try{l=localStorage.getItem(R1)}catch{}c.hidden=!l||!e.some(([G])=>G===l),c.textContent="\u0421\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0439 \u044D\u0442\u0430\u043F",c.onclick=()=>a(l),document.body.insertAdjacentHTML("beforeend",'<div id="speech" class="panel" hidden></div><button id="message" class="gold" hidden></button><div id="fadeWinter"></div>');let h=Se("#message"),d=Se("#pad"),u=Se("#stick"),f=new Set,V,m,A,p,q=0,g=0,y=!1,w=null,v=null,x=0,b="",S=!1,M={paused:!1,mode:KordaPro.read(),photo:!1,fixed:!0,yaw:0,pitch:.823,zoom:14.6,motion:new D,read:F,clear:E,update:K};Se("#view").classList.toggle("on",M.fixed);const keyboard=keyboardDrive();function E(){keyboard.reset();resetSwipe();releaseStick();q=g=0,y=!1,f.clear(),s.clearInput(),u.style.transform="",v=w=null}function T(G,bag=false){LastLight.active||S||s.cinematic||(E(),M.paused=G,i.pause(G),Se("#menu").hidden=!0,G&&!bag&&KordaTitle.show(true))}M.bag=G=>T(G,true),Se("#pause").onclick=()=>T(!0),Se("#resume").onclick=()=>T(!1),Se("#audio").onclick=()=>{const on=i.mute();Se("#audio").innerHTML=mm(on?"sound":"mute");Se("#audio").setAttribute("aria-pressed",String(!on))};function cycleGraphics(profile){
   M.mode=Number.isInteger(profile)?profile:KordaPro.next(M.mode)
   try{localStorage.setItem('go2-south-graphics',String(M.mode))}catch{}
   I()
@@ -4901,6 +4901,7 @@ let M=t.avalancheAudio;M&&w>u&&(e.play("boom",g,.28*M.volume,.49),u=w+1.6),o.ins
  let overture=root.classList.contains('north-film')?WinterOpening.start(ln,hp,Sr):null
  const sunrise=i.clone()
  let trailTime=0,arriving=!!overture,runZoom=0;
+ LastLight.bind(()=>{x.clear();EagleSight.hide()},()=>x.clear());
  const photoClearance=winterPhotoCache()
  function U(){
     requestAnimationFrame(U)
@@ -4909,7 +4910,7 @@ let M=t.avalancheAudio;M&&w>u&&(e.play("boom",g,.28*M.volume,.49),u=w+1.6),o.ins
     if(t.info.render.frame>frame)monitor.frame(t.info.render.calls,t.getContext().isContextLost())
  }
  function renderWinter(){
-    let _=gp(.08,M.getDelta())
+    const realDelta=M.getDelta();let _=gp(.08,realDelta)
     if(monitor.contextLost||window.go2Portrait||document.hidden||x.paused&&!monitor.needsFrame)return
     if(monitor.needsFrame)_=0
     monitor.stage('frame')
@@ -4921,7 +4922,13 @@ let M=t.avalancheAudio;M&&w>u&&(e.play("boom",g,.28*M.volume,.49),u=w+1.6),o.ins
     }
     if(v){EagleSight.hide();v.update(_,i);if(v.ended)return;v.reflect(t,i,x.mode>=4),n(v.scene,x.mode,i);return}
     if(pendingPhoto&&!monitor.needsFrame&&!KordaTitle.active&&x.openPhoto())pendingPhoto=false
-    let{fixed:P,photo:F,yaw:K,pitch:G,zoom:it}=x;x.read(_),F||(d.advance(_),u()),KordaScore.winter(d);
+    if(LastLight.active)LastLight.advance(monitor.needsFrame?0:realDelta);
+    let{fixed:P,photo:F,yaw:K,pitch:G,zoom:it}=x;
+    if(!LastLight.active){x.read(_);if(!F){d.advance(_);u();
+      if(d.riverRun?.down&&d.player.hp===0){const river=d.riverRun;
+        LastLight.begin(()=>{river.reset(d.player);T=undefined;N=0;runZoom=0});
+      }
+    }}KordaScore.winter(d);
     sunrise.aspect=i.aspect
     if(WinterFilm.dawn(d,sunrise,n,x.mode,t,ln,hp,Sr,Ax))return;
     const morning=WinterFilm.descent(d)
@@ -4966,7 +4973,7 @@ let M=t.avalancheAudio;M&&w>u&&(e.play("boom",g,.28*M.volume,.49),u=w+1.6),o.ins
     j.position.copy(b).addScaledVector(S,I);
     if(photoClear)j.position.y=photoClear.height;
     j.position.x+=F?0:(d.riverRun?.cameraShock||0)*.019,j.lookAt(b),j.updateMatrixWorld(),j.occlusionFloor=mt||d.riverRun?-1e3:qe(d,d.player.x,d.player.y)+.28,A(b,I,F?0:_,j),q(),f(j,b),m(b,j),V(),p(w.position,j);let{x:L,y:at}=d.player,$=O(0,8,hi(at))*(1-O(26,244,qp(ui(at)-L)));c.tick(_,w.position,j,{storm:d.storyWeather.storm,inside:mt,river:d.riverRun?.waterPresence(L,at)||$,speed:dt,glide:F||d.skiRun?.lift?0:dt}),x.update();
-    if(F||d.cinematic||d.talking)EagleSight.hide()
+    if(LastLight.active||F||d.cinematic||d.talking)EagleSight.hide()
     else{
       const pos=w.position,goal=d.goal(),trail=d.sightTrail||[]
       const river=d.riverRun
@@ -4977,7 +4984,7 @@ let M=t.avalancheAudio;M&&w>u&&(e.play("boom",g,.28*M.volume,.49),u=w+1.6),o.ins
       const route=trail.length?[pos,...trail]:beacon&&(!river||river.finished)?[pos,beacon]:[]
       EagleSight.draw(j,pos,{target:beacon,route,hints:[],fixedEnd:true},true)
     }
-    n(r,x.mode,j);WinterFilm.composite(t);if(F||winterStills.queued)winterStills.flush(()=>winterStill(r,j,x.mode===5))}U()}yx(()=>{if(window.go2Journey)window.go2Journey.arrive();else{Arsenal.restore();location.replace(Campaign.route("./#arrival"))}});})();
+    if(LastLight.active)LastLight.draw(ln,t,j,w,cam=>n(r,x.mode,cam));else n(r,x.mode,j);WinterFilm.composite(t);if(F||winterStills.queued)winterStills.flush(()=>winterStill(r,j,x.mode===5))}U()}yx(()=>{if(window.go2Journey)window.go2Journey.arrive();else{Arsenal.restore();location.replace(Campaign.route("./#arrival"))}});})();
 /*! Bundled license information:
 
 three/build/three.core.js:

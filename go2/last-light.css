@@ -1,0 +1,12 @@
+/* The zero-cost idle state: no filtered game surface after the director leaves. */
+body.last-light>:not(canvas,script,style,link,svg,#lastLight,#goatBoot,#turnDevice){opacity:var(--ll-hud)!important;pointer-events:none!important}
+#lastLight{position:fixed;inset:0;z-index:101;pointer-events:auto;touch-action:none;overflow:hidden;--lip:0;--word:0;--black:0}
+#lastLight[hidden]{display:none}
+#lastLight .ll-night{position:absolute;inset:0;background:#100b15;opacity:var(--black)}
+#lastLight .ll-bars{position:absolute;inset:0;pointer-events:none}
+#lastLight .ll-bars:before,#lastLight .ll-bars:after{content:'';position:absolute;left:0;right:0;height:5.7%;background:#130d17;transform:scaleY(var(--lip));transform-origin:top}
+#lastLight .ll-bars:after{bottom:0;transform-origin:bottom}
+#lastLight .ll-title{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);white-space:nowrap;display:grid;place-items:center;opacity:var(--word);color:#fff1dc;text-shadow:0 .055em 0 #461930,0 3px 22px #270510}
+#lastLight strong{color:#fff1dc;font:normal clamp(48px,12vmin,138px)/.95 Tiny,'Arial Black',system-ui,sans-serif;letter-spacing:.065em;margin-right:-.065em}
+#lastLight .ll-title:after{content:'';margin-top:clamp(7px,1.5vmin,14px);width:45%;height:4px;background:linear-gradient(90deg,transparent 0%,#eac2aa 29%,#eac2aa 42%,transparent 42% 47%,#ffe8cd 47% 53%,transparent 53% 58%,#eac2aa 58%,#eac2aa 71%,transparent);clip-path:polygon(0 40%,42% 40%,50% 0,58% 40%,100% 40%,100% 65%,58% 65%,50% 100%,42% 65%,0 65%)}
+#lastLight.ll-backup:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse,#ad23336b,#2d0b24bd);opacity:var(--ll-wash)}
