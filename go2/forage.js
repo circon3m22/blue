@@ -1,5 +1,5 @@
 // Stable 18 m cells. Only cells around the walker keep live meshes.
-function createForage(T,scene,art,ground,free,notify){
+function createForage(T,scene,art,ground,free,notify,habitat){
   const models={
     apple:art(({bud,rod})=>{
       bud(0xb85627,0,.146,0,.168,.16,.164)
@@ -7,6 +7,19 @@ function createForage(T,scene,art,ground,free,notify){
       bud(0x8c942d,-.06,.244,-.06,.078,.05,.079)
       rod(0x543329,[0,.262,0],[.041,.374,.03],.019)
     },'Гнилое яблоко'),
+    hemp:art(({rod,tri})=>{
+      rod(0x677535,[0,-.04,0],[0,1.08,0],.024)
+      for(let j=0;j<7;j++){
+        const a=j*2.4,y=.28+j*.115
+        const base=[.17*Math.cos(a),y,.17*Math.sin(a)]
+        rod(0x648337,[0,y-.12,0],base,.011)
+        for(let i=-3;i<=3;i++){
+          const b=a+i*.4,c=Math.cos(b),s=Math.sin(b),r=.32-.046*Math.abs(i)
+          const tip=[base[0]+c*r,y+.13,base[2]+s*r]
+          for(const k of [-1,1])tri(k<0?0x337044:0x83a635,base,[base[0]+c*r*.44+k*s*.036,y+.095,base[2]+s*r*.44-k*c*.036],tip)
+        }
+      }
+    },'Конопля'),
     berry:art(({bud,rod})=>{
       for(let i=0;i<8;i++){
         const a=i*2.4,x=.28*Math.cos(a),z=.28*Math.sin(a),y=.16+i%3*.065
@@ -45,14 +58,16 @@ function createForage(T,scene,art,ground,free,notify){
       rows.push({mesh,id,kind,p:mesh.position})
       return true
     }
-    if(r<.065&&z>2070&&z<2510&&add('orchard',x,z,0)){
+    const biome=habitat(x,z)
+    if(biome!=='bog'&&r<.065&&z>2070&&z<2510&&add('orchard',x,z,0)){
       const a=random()*6.28
       add('apple',x+Math.sin(a)*1.32,z+Math.cos(a)*1.32,1)
       if(random()<.45)add('apple',x-Math.sin(a),z-Math.cos(a),2)
     }else if(r<.16)add('apple',x,z,0)
-    else if(r<.68){
-      add('berry',x,z,0)
-      if(random()<.36)add('berry',x+.82,z+.55,1)
+    else if(biome&&r<.84){
+      const crop=biome==='bog'?'berry':'hemp'
+      add(crop,x,z,0)
+      if(random()<.45)add(crop,x+.82,z+.55,1)
     }
     return rows
   }

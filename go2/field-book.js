@@ -4,7 +4,7 @@ const FieldBook=(()=>{
   function read(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
   const saved=read(key),seen=new Set(saved?.ids||[])
   let places=saved?.places||{},dirty=false
-  const flora={berry:'Клюква',sage:'Шалфей',azalea:'Азалия',rosemary:'Розмарин',vine:'Виноград',
+  const flora={hemp:'Конопля',fan:'Веерная пальма',bells:'Лесные колокольцы',yarrow:'Тысячелистник',panicle:'Сухая метёлка',berry:'Клюква',sage:'Шалфей',azalea:'Азалия',rosemary:'Розмарин',vine:'Виноград',
     grass:'Луговая трава',shrub:'Кустарник',gentian:'Горечавка',edelweiss:'Эдельвейс',heather:'Вереск',
     'water-spangles':'Сальвиния',saltwort:'Солянка','peat-tussock':'Болотная кочка',bogbean:'Вахта',
     'ghost-caps':'Белые грибы','fen-iris':'Болотный ирис','cotton-grass':'Пушица','water-lily':'Кувшинка',
@@ -36,6 +36,7 @@ const FieldBook=(()=>{
   function inventory(bag){
     for(const id of weapons)if(bag[id])mark(id)
     if(bag.berry)mark('berry')
+    if(bag.hemp)mark('hemp')
   }
   function actor(g,p){
     if(!g.hp||g.root?.visible===false||!g.p||Math.hypot(g.p.x-p.x,g.p.z-p.z)>19)return

@@ -206,8 +206,8 @@ const StockArt=(()=>{
       }
     }else if(['coat','hide','steel','gold'].includes(key)){
       const armored=key==='gold'||key==='steel'
-      const c={gold,steel:0x89acc2,hide:0xae5e32,coat:red}[key]
-      const light={gold:lemon,steel:sky,hide:0xe6a765,coat:0xff9171}[key]
+      const c={gold:0xa0824f,steel:0x717b7f,hide:0x84502f,coat:0xa44432}[key]
+      const light={gold:0xc2a66d,steel:0xb5bfc2,hide:0xc18b65,coat:0xcd805c}[key]
       box(ink,0,.366,0,.612,.588,.33)
       box(c,0,.391,.019,.586,.578,.356)
       for(const s of sides){

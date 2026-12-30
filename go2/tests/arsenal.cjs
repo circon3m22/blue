@@ -174,3 +174,13 @@ test('a fresh ordinary sahur survives precisely one club strike, even with Zhivc
   assert.ok(g.hp-a.melee(g,3)<=0)
  }
 })
+test('sewing makes regular clothing, never armor or duplicate gear',()=>{
+ const a=boot()
+ a.give('hemp',7)
+ assert.equal(a.sew('steel'),false)
+ assert.equal(a.sew('cap'),true)
+ assert.equal(a.sew('cap'),false)
+ assert.equal(a.sew('coat'),true)
+ assert.equal(a.sew('boots'),false)
+ assert.equal(a.qty('hemp'),1)
+})

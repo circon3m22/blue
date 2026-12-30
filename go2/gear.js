@@ -155,6 +155,13 @@ const GearKit=(()=>{
       box('82bf78',15,17,9,3);box('eaff97',16,17,4,1)
       for(let i=0;i<9;i++)box(i===8?red:light,15+i%3*3,22+Math.floor(i/3)*3,2,1)
       stud(26,7);box(red,28,7,3,3)
+    }else if(id==='hemp'){
+      for(let i=-3;i<=3;i++){
+        const a=i*.415,r=26-Math.abs(i)*3
+        line('344c37',20,30,20+Math.sin(a)*r,30-Math.cos(a)*r,5)
+        line(i%2?'77a54a':'b1cc54',20,29,20+Math.sin(a)*r,29-Math.cos(a)*r,3)
+      }
+      box('97ab48',19,28,3,9)
     }else if(id==='carcass'){
       line(white,22,18,31,9,6);oval(white,31,7,4,4);oval(white,35,11,3,4)
       oval('652434',16,24,12,11);oval('aa3544',16,22,12,10)
@@ -187,7 +194,7 @@ const GearKit=(()=>{
         box(ink,x-1,31,9,2);box(gold,x-1,33,9,2)
       }
     }else if(id==='cap'||id==='helm'){
-      const cap=id==='cap',hi=cap?foam:glint,base=cap?jade:sky,low=cap?'236170':blue
+      const cap=id==='cap',hi=cap?'83a387':'b6beba',base=cap?'53776a':'6b757d',low=cap?'314d40':'35424c'
       oval(low,20,19,14,12);oval(base,19,18,12,10)
       plate(low,6,17,28,10);box(base,7,17,22,6)
       line(hi,9,16,15,10,2);box(hi,14,9,8,2)
@@ -213,8 +220,8 @@ const GearKit=(()=>{
         }
       }
     }else{
-      const [base,low,hi]={coat:[red,wine,coral],hide:['c47239','753741','ffbe6a'],
-        steel:[steel,blue,glint],gold:[gold,'aa5436','ffef8a']}[id]
+      const [base,low,hi]={coat:['ae4d35','6c312b','d07e52'],hide:['945838','523327','cf9661'],
+        steel:['75818b','394652','bdc7c7'],gold:['a0854c','55422f','d6b475']}[id]
       const coat=id==='coat'
       rim(9,9,22,25,base,low,hi)
       for(const x of [4,26]){
@@ -227,7 +234,10 @@ const GearKit=(()=>{
         line(low,11+(s+1)*8,19,19,22,2)
       }
       if(id==='steel')for(let j=0;j<3;j++)for(let k=0;k<5;k++)box(light,12+3*k+j%2,18+j*3,2,2)
-      if(id==='gold'){oval(wine,20,19,3,4);box(coral,19,16,2,4);box(white,19,17,1,1)}
+      if(id==='gold')for(const y of [16,20,24]){
+        line(low,11,y,19,y+3,2);line(hi,19,y+3,28,y,2)
+      }
+      if(id==='hide'){line(wood,11,13,26,25,4);stud(17,18);stud(22,22)}
       if(coat){box(ink,19,15,2,17);for(const y of [18,22,26,30])box(lemon,20,y,2,2)}
       else strap(9,26,22)
     }

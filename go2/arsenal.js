@@ -5,6 +5,7 @@ const Arsenal=(()=>{
     // Keep the old item key so existing purchases become bottles.
     tea:['Живчик',18,1,'20 с · скорость +40% · урон ×2 · защита от одного удара'],
     carcass:['Тушка',0,1,'Скупщик в лавке · 2 дублона'],
+    hemp:['Конопля',0,1,'Волокно для пошива одежды'],
     berry:['Клюква',0,1,'3 ягоды → 1 шприц'],
     apple:['Гнилое яблоко',0,1,'1 яблоко → 1 Живчик'],
     club:['Дубинка',0,1,'Ближний бой · ломает деревья'],
@@ -18,13 +19,13 @@ const Arsenal=(()=>{
     smoke:['Дымовая',2,1,'Скрывает от врагов'],
     flash:['Светошумовая',4,1,'Оглушает на 10 секунд'],
     c4:['Заряд C4',7,1,'Повторное нажатие — подрыв'],
-    cap:['Кепка разведчика',4,1,'Голова · лёгкая кепка','head',0,'54c9af'],
-    helm:['Стальной шлем',12,1,'Голова · 2 удара','head',2,'89a9d8'],
-    coat:['Куртка моряка',5,1,'Одежда · защита от кустов','body',0,'e05745'],
-    hide:['Кожаная броня',8,1,'Броня I · 3 удара','body',3,'ca814d'],
-    steel:['Кольчуга',17,1,'Броня II · 6 ударов','body',6,'8da7c2'],
-    gold:['Панцирь стража',30,1,'Броня III · 10 ударов','body',10,'ffc348'],
-    boots:['Сапоги следопыта',7,1,'Обувь · +10% к бегу на острове','feet',0,'62bf95'],
+    cap:['Кепка разведчика',4,1,'Голова · лёгкая кепка','head',0,'527166'],
+    helm:['Стальной шлем',12,1,'Голова · 2 удара','head',2,'667176'],
+    coat:['Куртка моряка',5,1,'Одежда · защита от кустов','body',0,'a44432'],
+    hide:['Кожаная броня',8,1,'Броня I · 3 удара','body',3,'84502f'],
+    steel:['Кольчуга',17,1,'Броня II · 6 ударов','body',6,'717b7f'],
+    gold:['Панцирь стража',30,1,'Броня III · 10 ударов','body',10,'a0824f'],
+    boots:['Сапоги следопыта',7,1,'Обувь · +10% к бегу на острове','feet',0,'634532'],
     snow:['Снегоступы',9,1,'Обувь · легче идти по снегу','feet',0,'f0b164']
   }
   const slots={head:'Голова',body:'Корпус',feet:'Обувь'}
@@ -55,6 +56,14 @@ const Arsenal=(()=>{
     }else state.bag[id]=qty(id)+n
     persist()
     return true
+  }
+  const patterns={cap:2,coat:4,boots:3}
+  function sew(id){
+    const cost=patterns[id]
+    if(!Number.isInteger(cost)||qty('hemp')<cost||qty(id))return false
+    state.bag.hemp-=cost
+    if(!qty('hemp'))delete state.bag.hemp
+    return give(id)
   }
   function craft(id,med){
     const cost=id==='berry'?3:id==='apple'?1:0
@@ -217,7 +226,7 @@ const Arsenal=(()=>{
     const brush=state.wear.body==='coat'?1:1-drag
     return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
   }
-  const api={sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

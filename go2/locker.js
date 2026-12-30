@@ -5,18 +5,27 @@ const Locker=(()=>{
     if(A.throws.includes(id))return GearKit.icon(4+A.throws.indexOf(id))
     return GearKit.icon(id)
   }
+  function shields(){
+    const row=document.getElementById('shieldCount'),n=A.protection
+    if(!row||row.dataset.points===String(n))return
+    row.hidden=!n;row.dataset.points=n;row.setAttribute('aria-label','Защита · '+n)
+    row.innerHTML='<svg viewBox="0 0 14 15" aria-hidden="true" shape-rendering="crispEdges"><path fill="#221d32" d="M0 1h5V0h4v1h5v9h-2v2h-2v2H8v1H6v-1H4v-2H2v-2H0Z"/><path fill="#b9cee0" d="M1 2h4V1h4v1h4v7h-2v2H9v2H5v-2H3V9H1Z"/><path fill="#4a6481" d="M7 3h4v5H9v2H7Z"/><path fill="#fff9db" d="M2 3h4v1H3v3H2Z"/></svg>'.repeat(n)
+  }
   function dress(head,body,legs,mount){
     for(const [id,[,,,,slot,,hex]] of Object.entries(items)){
-      const c=parseInt(hex,16),dark=0x39263c,trim=0xffd26b
+      const c=parseInt(hex,16),dark=0x392b27,trim=id==='steel'||id==='helm'?0xbac1bd:0xb98d51
       if(slot==='head')mount(head,id,({pole,box,bud})=>{
         bud(c,0,.32,0,.46,.217,.43)
         pole(dark,0,.326,0,.468,.066,.433)
         box(trim,0,.34,.438,.098,.103,.034)
         if(id==='cap')box(c,0,.298,.42,.67,.048,.29)
         else for(const sign of [-1,1]){
+          pole(0x444c4c,0,.303,0,.484,.063,.482)
+          box(0x3c3934,.419*sign,.253,.14,.044,.23,.15)
+          for(let j=0;j<4;j++)bud(trim,sign*Math.sin(.28*j+.2)*.465,.336,Math.cos(.28*j+.2)*.435,.022,.021,.022)
           box(c,.414*sign,.214,.06,.076,.24,.34)
           box(trim,.416*sign,.133,.066,.087,.036,.35)
-          box(0xe4efff,.12*sign,.5,.08,.04,.05,.22)
+          box(0x939d9b,.064*sign,.51,.08,.054,.04,.22)
         }
       })
       if(slot==='body')mount(body,id,({pole,bud,box})=>{
@@ -26,10 +35,24 @@ const Locker=(()=>{
         box(trim,0,-.105,.305,.114,.082,.046)
         for(const sign of [-1,1]){
           bud(c,sign*.314,.163,0,.12,.12,.172)
-          box(trim,sign*.143,.047,.271,.045,.268,.044)
-          if(id==='steel'||id==='gold')for(let j=0;j<3;j++)
-            box(j===0?trim:dark,sign*.142,.106-j*.082,.293,.224,.022,.021)
+          if(id==='coat'){
+            box(0x603028,sign*.093,.126,.284,.071,.15,.046,0,0,-sign*.45)
+            box(0x833927,sign*.156,-.02,.261,.115,.084,.043)
+          }else{
+            box(dark,sign*.185,.05,.264,.063,.32,.052,0,0,sign*.19)
+            for(let j=0;j<3;j++)bud(trim,sign*.19,.14-.091*j,.295,.015,.015,.013)
+            if(id==='hide')box(0x633924,sign*.115,.065,.282,.18,.16,.042,0,0,-sign*.23)
+            if(id==='steel')for(let j=0;j<5;j++)for(let n=0;n<4;n++){
+              const x=sign*(.031+n*.05+j%2*.017)
+              bud((j+n)%2?0x899597:0x515e62,x,.158-j*.055,.319-x*x*.97,.032,.032,.018)
+            }
+            if(id==='gold')for(let j=0;j<3;j++){
+              bud(0x917143,sign*.318,.228-j*.046,0,.148,.083,.192)
+              box(j===0?0xbc9b5b:0x967542,sign*.11,.135-j*.082,.3,.203,.091,.053,0,sign*.18,sign*.133)
+            }
+          }
         }
+        if(id==='coat')for(let i=0;i<4;i++)bud(trim,0,.15-i*.068,.3,.016,.016,.017)
         if(id==='coat')box(c,0,-.076,-.251,.536,.42,.076)
       })
       if(slot==='feet')for(const foot of legs)mount(foot,id,({pole,bud,box})=>{
@@ -180,6 +203,21 @@ const Locker=(()=>{
         ${armor&&A.qty(selected)?' · Осталось '+A.state.hp[selected]:''}
         ${weapon>=1&&weapon!==2?' · Заряжено '+A.clips[weapon]:''}
         <div role="status">${message}</div>${action?'<button class="use">'+action+'</button>':''}</div></div>`
+      if(selected==='hemp'){
+        const recipes=document.createElement('div')
+        recipes.className='patterns'
+        for(const [id,cost] of Object.entries(A.patterns)){
+          const button=document.createElement('button')
+          button.disabled=A.qty('hemp')<cost||!!A.qty(id)
+          button.innerHTML=art(id)+(A.qty(id)?'✓':'×'+cost)
+          button.setAttribute('aria-label','Сшить · '+items[id][0]+' · '+cost)
+          button.onclick=()=>{
+            if(A.sew(id)){selected=id;filter='wear';message='Сшито';GearKit.sound('open');draw()}
+          }
+          recipes.append(button)
+        }
+        el.querySelector('.inspect').append(recipes)
+      }
       updateEnergy()
       showModel(el)
       for(const tab of el.querySelectorAll('[data-filter]'))tab.onclick=()=>{
@@ -489,7 +527,7 @@ const Locker=(()=>{
       A.changed()
       return rig
     })
-    A.changed=()=>{for(const [mesh,id] of layers)mesh.visible=A.outfit[items[id][4]]===id}
+    A.changed=()=>{shields();for(const [mesh,id] of layers)mesh.visible=A.outfit[items[id][4]]===id}
     A.changed()
     const portrait=document.getElementById('portrait')
     portrait.setAttribute('role','button');portrait.tabIndex=0
@@ -516,5 +554,5 @@ const Locker=(()=>{
       }
     },true)
   }
-  return {dress,render,world,winter,preview}
+  return {shields,dress,render,world,winter,preview}
 })()

@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><script src="./surface-cache.js?v=qa-22c61517960f"></script><script src="./terrain-work.js?v=qa-b88145b7df25"></script><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-35773cde7871"></script><link rel="stylesheet" href="./field-book.css?v=qa-7375ba7616dd"><script src="./field-book.js?v=qa-1742741fa2d5"></script><script src="./arsenal.js?v=qa-04cba8c2a9e4"></script>
+<script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-35773cde7871"></script><link rel="stylesheet" href="./field-book.css?v=qa-7375ba7616dd"><script src="./field-book.js?v=qa-66ca9fcf587f"></script><script src="./arsenal.js?v=qa-a9c69ed92982"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -562,7 +562,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=pilot3"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-88d91999639f"></script>
-<script src="./sahur.js?v=qa-e3e19f279c15"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-c65355837a1e"></script><script src="./gear.js?v=qa-92f376303fe2"></script><script src="./stock.js?v=qa-388aeb7f48ad"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-d578a0590aa2"></script><link rel="stylesheet" href="./locker.css?v=qa-98d1c6de7d83">
+<script src="./sahur.js?v=qa-e3e19f279c15"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-29804ae7853b"></script><link rel="stylesheet" href="./locker.css?v=qa-1875d58be970">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -8818,6 +8818,7 @@ for(let i=2;i<Se-2;i++){
       if(!tiles.has(id))tiles.set(id,[]);
       const tile=tiles.get(id)
       tile.push(p);tile.bottom=min(tile.bottom??Infinity,y);tile.top=max(tile.top??-Infinity,y+p.h);
+      if(k>=22&&typeof FieldBook!=='undefined')FieldBook.plant(x,z,['fan','bells','panicle','yarrow'][k-22])
       if(k<5)trees.push(p);
       if(k<5||k===7||k===8||k===9)rocks.push(p);
     }
@@ -10744,8 +10745,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
     function sync(){
       for(const [mesh,id] of wardrobe)mesh.visible=Arsenal.outfit[Arsenal.catalog[id][4]]===id
       $("toss").dataset.stock=Arsenal.qty(Arsenal.throws[type])
-      $("shieldCount").hidden=!Arsenal.protection
-      $("shieldCount").textContent=Arsenal.protection
+      Locker.shields()
     }
     Arsenal.changed=sync;Arsenal.note=toast;
     Arsenal.coins=()=>{loot['Дублон']=(loot['Дублон']||0)+20;save();return loot['Дублон']}
@@ -26736,7 +26736,7 @@ diffuseColor.a*=wetlandAlpha;`,
       if(V?.blocked(x,z,r)||Math.abs(Mn(x+r,z)-Mn(x-r,z))+Math.abs(Mn(x,z+r)-Mn(x,z-r))>r*.85)return false
       const hits=t=>(t.x-x)**2+(t.z-z)**2<((t.collar??.45)+r)**2
       return !Wilds.search(x,z,4,hits)&&!forest.block(x,z,4,hits)&&!groves.block(x,z,4,hits)
-    },Journey.toast)
+    },Journey.toast,(x,z)=>sc(x,z)?'bog':Wilds.search(x,z,15,t=>t.k<5)||forest.block(x,z,12,t=>t.k<8)?'forest':null)
     const gameAnimals=createFauna(be,c,CoveArt,Cove.floor,(x,z)=>!!(Harbour.zone(x,z)||Wilds.room({x,z})||Cove.room(x,z)||cedar.room(x,z)||V?.blocked(x,z,.2)||Wilds.search(x,z,2,t=>(x-t.x)**2+(z-t.z)**2<(t.collar+.17)**2)))
     const impact=clubImpact(be,c)
     Arsenal.impact=impact.hit
