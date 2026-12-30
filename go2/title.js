@@ -156,13 +156,21 @@ const KordaTitle=(()=>{
         else{
           if(silent)clock+=dt/1000
           else clock=theme.currentTime
+          // A first shader compilation can stall the entire frame across
+          // the cut. Start from the prepared portal frame, even in this case.
+          if(scene?.hidden && drawScene && clock>identTime+.08 && !failed){
+            if(!silent && theme.seekable.length && theme.seekable.end(0)>=identTime){
+              theme.currentTime=identTime
+              clock=identTime
+            }else if(silent)clock=identTime
+          }
           if(clock>=filmTime){finish(!failed&&!audioFailed&&!!drawScene&&!scene.hidden);return}
           if(clock===0)view.horizon(now/1000)
           else if(clock<identTime)view.opening(clock)
           else if(failed){finish(false);return}
           else if(drawScene){
-            scene.hidden=false
-            try{drawScene(clock-identTime)}catch(error){console.warn('GO 2 intro frame',error);finish(false);return}
+            if(scene.hidden)scene.hidden=false // prepare() already painted frame zero
+            else try{drawScene(clock-identTime)}catch(error){console.warn('GO 2 intro frame',error);finish(false);return}
           }else{
             // On slow connections keep the last BLUE frame and the audio
             // cut together until the first frame has actually been rendered.
