@@ -42,7 +42,7 @@ test('continuous wash from the surf zone to the sand, even in storm conditions',
 })
 test('a high wash leaves damp sand above the next smaller waves and drains gradually',()=>{
   const wet=phase=>sandMoisture(1080,phase-1,.389,0)
-  assert.ok(wet(1.4)>.99)
+  assert.ok(wet(1.5)>.97)
   assert.ok(wet(1.95)>.6)
   assert.ok(wet(2.4)<wet(1.95)&&wet(2.4)>wet(3.4)&&wet(3.4)>0)
   assert.ok(Math.abs(wet(1.99999)-wet(2.00001))<.001)
@@ -71,6 +71,18 @@ test('a rising crest cannot darken exposed sand ahead of the visible film',()=>{
       assert(beach(x,-bed/.083,now,bed,wind)<bed)
       const last=sandMoisture(x,surfCycle(x,now-.013),bed,wind)
       assert(sandMoisture(x,turn,bed,wind)<=last+1e-6)
+    }
+  }
+})
+test('fresh stains wait for the backwash even under a transparent advancing sheet',()=>{
+  for(const x of [1018,1080,1138,1205])for(const wind of [0,1.74]){
+    for(let i=0;i<8;i++)for(let bed=0;bed<.69;bed+=.013){
+      let last=sandMoisture(x,i,bed,wind)
+      for(let j=1;j<=99;j++){
+        const turn=i+j/100,wet=sandMoisture(x,turn,bed,wind)
+        if(j<=40||swashHead(x,turn,wind)>=bed)assert(wet<=last+1e-6)
+        last=wet
+      }
     }
   }
 })

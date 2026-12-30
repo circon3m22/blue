@@ -43,13 +43,13 @@ const IslandWaves=(()=>{
     const turn=floor(cycle)-offset;
     const high=surfHigh(x,turn,wind);
     const age=cycle-turn;
-    const peak=offset>0.?high:swashHead(x,turn+min(age,.4),wind);
     const fraction=max(0.,min(1.,(high-bed)/(.16+high)));
     const drained=.4+.6*(.5-sin(asin(1.-2.*fraction)/3.));
     const dry=max(0.,age-drained);
-    // At the leading edge 32% of head clearance is visible water.
-    // Wait for that sheet to pass the water shader's 1 mm discard.
-    return smoothstep(.004,.016,peak-bed)*(1.-smoothstep(0.,3.,dry))*exp(-.59*dry);
+    // Record a new stain only as the film retreats from this elevation.
+    // The advancing translucent mesh and terrain interpolate different beds.
+    const exposed=smoothstep(0.,.024,age-drained);
+    return exposed*smoothstep(.004,.016,high-bed)*(1.-smoothstep(0.,3.,dry))*exp(-.59*dry);
   }
   function sandMoisture(x,cycle,bed,wind){
     return max(max(sandTrace(x,cycle,bed,wind,0.),sandTrace(x,cycle,bed,wind,1.)),
