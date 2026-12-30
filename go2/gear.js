@@ -180,6 +180,47 @@ const GearKit=(()=>{
         line(i%2?'77a54a':'b1cc54',20,29,20+Math.sin(a)*r,29-Math.cos(a)*r,3)
       }
       box('97ab48',19,28,3,9)
+    }else if(typeof id==='string'&&id.startsWith('game_')){
+      const species=id.slice(5)
+      const palettes={crab:['c85f40','f7aa67'],purple:['765086','d09bcf'],squirrel:['b25f35','ffc085'],
+        rabbit:['baaa99','f6dec0'],hedgehog:['795841','d4af7d'],iguana:['63864a','d9b64f'],
+        lizard:['ac8149','e9c78e'],toad:['60734d','a4a968'],worm:['88576b','cca28a']}
+      const [c,hi]=palettes[species]||[iron,light]
+      if(species==='crab'||species==='purple'){
+        for(const x of [6,28])for(const y of [20,24,28])line(c,x,y,x+(x===6?-4:7),y+3,2)
+        oval(ink,20,23,13,9);oval(c,20,22,12,8);box(hi,13,17,12,2)
+        for(const x of [6,32]){
+          const r=species==='purple'&&x===6?6:4
+          oval(c,x,14,r,r);box(hi,x-r,9,3,5);box(hi,x+1,8,2,4)
+        }
+        if(species==='purple')for(const x of [14,20,26])box(hi,x,12,2,4)
+      }else if(species==='worm'){
+        for(let i=0;i<13;i++){
+          const a=i*.38,x=Math.round(20+(14-i*.4)*Math.cos(a)),y=Math.round(21+10*Math.sin(a))
+          oval(ink,x,y,5,5);oval(i%2?c:hi,x,y-1,4,4)
+        }
+        box(hi,31,17,5,2)
+      }else if(species==='toad'){
+        oval(ink,19,24,12,8);oval(c,18,23,11,7);oval(hi,27,21,8,5)
+        oval(c,29,17,4,4);box(ink,29,16,3,1);oval(c,10,26,6,6);line(hi,9,27,15,28,2)
+        for(const [x,y] of [[11,19],[15,17],[21,18]])box(hi,x,y,2,2)
+      }else if(species==='lizard'||species==='iguana'){
+        line(c,14,24,7,30,4);line(c,7,30,3,24,3);line(hi,3,24,5,19,2)
+        oval(ink,20,23,10,6);oval(c,20,22,9,5);oval(c,29,19,7,5);box(hi,30,21,6,2)
+        box(ink,28,17,3,1);for(const x of [14,23])line(c,x,25,x+4,30,3)
+        if(species==='iguana')for(const x of [14,18,22,26])line(hi,x,18,x-2,12,2)
+        else for(const x of [14,18,22])box(hi,x,19,2,3)
+      }else{
+        oval(ink,19,23,11,8);oval(c,19,22,10,7);oval(c,27,21,6,6)
+        oval(hi,30,24,6,3);box(ink,34,21,3,2);box(ink,28,20,3,1);line(hi,16,28,22,29,2)
+        if(species==='hedgehog'){
+          for(let k=0;k<8;k++){const x=8+k*2,y=15+Math.abs(k-4);line(k%2?hi:ink,x,y+3,x-3,y-4,2)}
+        }else if(species==='rabbit'){
+          line(c,26,17,12,9,5);line('d79c97',23,15,14,10,2);line(hi,28,15,20,6,3);oval(hi,8,25,4,4)
+        }else{
+          oval(c,9,18,6,10);oval(c,12,11,6,5);box(hi,11,7,6,3);box(c,23,12,3,7)
+        }
+      }
     }else if(id==='carcass'){
       line(white,22,18,31,9,6);oval(white,31,7,4,4);oval(white,35,11,3,4)
       oval('652434',16,24,12,11);oval('aa3544',16,22,12,10)

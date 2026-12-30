@@ -316,10 +316,11 @@ const Stalls=(()=>{
       info.textContent=name+(count>1?' ×'+count:'')+' · '+(note||desc+' · Ещё раз — '+verb.toLowerCase()+' за '+price)+'　◈ '+balance()
     }
     info.textContent=shops[entry.id][0]+' · Выбери товар　◈ '+balance()
-    if(Arsenal.qty('carcass')){
+    const lot=Arsenal.gameQuote()
+    if(lot.count){
       const sell=document.createElement('button')
       sell.className='sellGame'
-      sell.textContent='Скупщик · Продать тушки ×'+Arsenal.qty('carcass')+'   ◈ '+2*Arsenal.qty('carcass')
+      sell.textContent='Скупщик · Продать тушки ×'+lot.count+'   ◈ '+lot.value
       sell.onclick=()=>{
         if(leaving||age<.85)return
         const coins=Arsenal.sellGame()

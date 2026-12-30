@@ -2,7 +2,19 @@
 const Arsenal=(()=>{
   const key='go2.armory.1', guns=['paw','pistol','club','uzi','revolver','volley','carbine','twin'], throws=['frag','fire','smoke','flash','c4']
   const craftCost=5
+  // The key 'carcass' belongs to old saves; its unidentified contents keep their old value.
+  const gamePrices=Object.freeze({carcass:2,game_crab:2,game_purple:7,game_squirrel:4,
+    game_hedgehog:6,game_rabbit:5,game_iguana:8,game_lizard:3,game_toad:1,game_worm:9})
+  const gameNames={crab:'краба',purple:'фиолетового краба',squirrel:'белки',hedgehog:'ежа',
+    rabbit:'кролика',iguana:'игуаны',lizard:'пустынной ящерицы',toad:'жабы',worm:'болотного червя'}
+  function trophyFor(target){
+    const species=target.crab?(target.purple?'purple':'crab'):
+      target.rabbit?(target.species||'rabbit'):target.wild?target.species:null
+    return species&&Object.hasOwn(gameNames,species)?'game_'+species:null
+  }
   const catalog={
+    ...Object.fromEntries(Object.entries(gameNames).map(([id,name])=>[
+      'game_'+id,['Тушка '+name,0,1,'Скупщик · '+gamePrices['game_'+id]+' ◈ за штуку']])),
     // Keep the old item key so existing purchases become bottles.
     tea:['Живчик',18,1,'20 с · скорость +40% · урон ×2 · защита от одного удара'],
     carcass:['Тушка',0,1,'Скупщик в лавке · 2 дублона'],
@@ -239,11 +251,20 @@ const Arsenal=(()=>{
     }
     api.note?.(earned.join('  ·  '))
   }
+  function gameQuote(){
+    let count=0,value=0
+    for(const [id,price] of Object.entries(gamePrices)){
+      const n=qty(id)
+      if(Number.isSafeInteger(n)&&n>0){count+=n;value+=n*price}
+    }
+    return {count,value}
+  }
   function sellGame(){
-    const n=qty('carcass')
-    if(!n)return 0
-    delete state.bag.carcass;persist()
-    return 2*n
+    const {value}=gameQuote()
+    if(!value||!Number.isSafeInteger(value))return 0
+    for(const id of Object.keys(gamePrices))delete state.bag[id]
+    persist()
+    return value
   }
   const lastClubHit=new WeakMap()
   function melee(target,damage,from){
@@ -263,7 +284,7 @@ const Arsenal=(()=>{
     const brush=['coat','slicker'].includes(state.wear.body)?1:1-drag
     return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
   }
-  const api={craftCost,patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={trophyFor,gamePrices,gameQuote,craftCost,patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

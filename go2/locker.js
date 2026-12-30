@@ -331,6 +331,79 @@ const Locker=(()=>{
       if(other.textContent)host.append(other)
     }
   }
+  // Resting silhouettes, rather than a live rig or a generic steak. CoveArt bakes
+  // each design into one shared coloured mesh; its first drop creates the prototype.
+  function trophyMesh(art,id){
+    return art(({box,bud,cone,rod})=>{
+      const cream=0xf5dfaa,ink=0x392c39
+      if(id==='crab'||id==='purple'){
+        const reef=id==='purple',shell=reef?0x694483:0xcc653d,edge=reef?0xb380bf:0xffae70
+        bud(shell,0,.148,0,.32,.14,reef?.295:.23)
+        bud(edge,0,.248,-.01,.22,.038,.16)
+        for(const s of [-1,1]){
+          for(let k=0;k<3;k++){
+            const z=-.16+.10*k
+            rod(shell,[s*.18,.12,z],[s*(.33+.025*k),.075,z-.07],.034)
+            rod(edge,[s*(.33+.025*k),.075,z-.07],[s*.38,.026,z+.012],.024)
+          }
+          const q=reef&&s<0?1.38:1
+          bud(shell,s*.28,.14,.189,.107*q,.083*q,.135*q,0,s*.44)
+          cone(edge,s*.25,.145,.31,.053,.13,.048,.96)
+          bud(ink,s*.114,.18,.193,.026,.023,.025)
+          if(reef)cone(0xdac6d5,s*.16,.296,-.12,.04,.12,.04)
+        }
+      }else if(id==='worm'){
+        for(let k=0;k<10;k++){
+          const a=k*.49,r=.27-k*.012
+          bud(k%2?0x674256:0x9a6a67,Math.cos(a)*r,.101+k*.005,Math.sin(a)*r,.097,.085,.116,0,-a)
+        }
+        bud(0xc59e7f,.27,.11,.015,.11,.1,.09)
+        box(0x584551,.27,.14,.086,.084,.025,.02)
+      }else if(id==='toad'){
+        bud(0x546547,0,.13,0,.203,.12,.22);bud(0x8c9759,0,.16,.173,.181,.094,.105)
+        for(const s of [-1,1]){
+          bud(0x748348,.175*s,.095,-.08,.099,.085,.128,0,.51*s)
+          rod(0x9ca05b,[.22*s,.07,-.15],[.16*s,.045,.02],.041)
+          bud(0x687849,s*.115,.235,.17,.052,.045,.052)
+          box(ink,.117*s,.243,.211,.052,.012,.014)
+          bud(0xa6a369,s*.09,.235,-.04,.024,.021,.028)
+        }
+      }else if(id==='iguana'||id==='lizard'){
+        const crest=id==='iguana',c=crest?0x668552:0xb98d55,bright=crest?0xd4b755:0xd9bf82
+        bud(c,0,.125,0,.14,.106,.23);bud(bright,0,.103,.188,.107,.079,.12)
+        bud(c,0,.16,.246,.112,.075,.122)
+        const tail=[[0,.10,-.16],[.056,.08,-.29],[.192,.06,-.36],[.305,.047,-.28],[.314,.034,-.157]]
+        for(let k=0;k<4;k++)rod(k%2?bright:c,tail[k],tail[k+1],.062-k*.012)
+        for(const s of [-1,1]){
+          for(const z of [.11,-.10])rod(c,[s*.09,.115,z],[s*.206,.04,z+.05],.031)
+          box(ink,.088*s,.18,.273,.018,.012,.05)
+        }
+        if(crest)for(let k=0;k<7;k++)cone(bright,0,.241-k*.006,.21-k*.06,.033,.108-k*.006,.03)
+        else for(let k=0;k<3;k++)box(0x866341,0,.218,.088-k*.065,.114,.014,.025)
+      }else{
+        const bun=id==='rabbit',hog=id==='hedgehog',c=bun?0xc2b1a3:hog?0x9b7756:0xb76335
+        bud(c,0,.16,-.02,hog?.178:.155,.14,.217)
+        bud(cream,0,.115,.187,.109,.075,.11)
+        bud(c,0,.198,.154,.123,.097,.12);bud(ink,0,.122,.277,.033,.025,.029)
+        for(const s of [-1,1]){
+          bud(cream,s*.111,.063,.112,.051,.041,.093)
+          box(ink,s*.105,.205,.211,.026,.014,.035)
+          if(!hog){
+            bud(c,s*.07,.265,.09,.047,bun?.054:.07,bun?.196:.055,bun?-.17:0,s*.23)
+            if(bun)bud(0xd49d98,s*.072,.31,.065,.022,.015,.121,-.18,s*.23)
+          }
+        }
+        if(hog)for(let k=0;k<27;k++){const a=k*2.4,r=Math.sqrt(k/27)
+          cone(k%3?0x64503e:0xd9ba85,.145*r*Math.cos(a),.30-.065*r*r,-.06+.16*r*Math.sin(a),.035,.112,.036,-.62)}
+        else if(bun)bud(cream,0,.142,-.227,.077,.064,.073)
+        else{
+          bud(0x814531,.07,.155,-.221,.108,.122,.159,0,-.52)
+          bud(0xc8773f,.173,.219,-.173,.105,.15,.167,-.43,-.23)
+          bud(0xe4aa67,.169,.31,-.051,.083,.086,.096)
+        }
+      }
+    },A.catalog['game_'+id][0])
+  }
   function world(T,scene,art,floor,sites,cedar,shore,trade,acquire){
     const group=new T.Group();scene.add(group)
     const button=document.createElement('button'),touch=globalThis.matchMedia?.('(pointer:coarse),(hover:none)')
@@ -369,7 +442,9 @@ const Locker=(()=>{
     function place(id,type,x,z,items,y=floor(x,z),room=false){
       if(id&&A.state.opened[id]===true)return
       if(type==='barrel'&&A.state.opened[id]==='broken')type='drop'
-      const mesh=type==='shop'?Stalls.build(T,art,id):models[items?.carcass?'carcass':type].clone()
+      const trophy=type==='drop' && items && Object.keys(items).find(k=>k!=='carcass'&&Object.hasOwn(A.gamePrices,k))
+      if(trophy && !models[trophy])models[trophy]=trophyMesh(art,trophy.slice(5))
+      const mesh=type==='shop'?Stalls.build(T,art,id):models[trophy || (items?.carcass?'carcass':type)].clone()
       mesh.position.set(x,y,z);mesh.castShadow=true
       if(type==='drop')mesh.rotation.y=.48
       group.add(mesh);const entry={id,type,mesh,items,room};entries.push(entry);return entry
@@ -444,10 +519,12 @@ const Locker=(()=>{
     }
     A.scatter=scatter
     A.drop=enemy=>{
-      if(enemy.crab||enemy.rabbit||enemy.wild){
-        scatter(enemy.p||enemy.root.position,{carcass:1})
+      const trophy=A.trophyFor(enemy)
+      if(trophy){
+        scatter(enemy.p||enemy.root.position,{[trophy]:1})
         return
       }
+      if(enemy.wild)return // A destructible such as a castle cask owns its own loot.
       fall(enemy)
       if(enemy.id01===0)return // The sentry has his own quest pickup.
       const loot=enemy.air?{smoke:1}:Math.random()<.22?{frag:1}:{ammo:4+Math.floor(Math.random()*7)}

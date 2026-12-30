@@ -49,7 +49,7 @@ const KordaTitle=(()=>{
   let film=false,view,frame=0,last=0,clock=0,silent=false,revision=0
   const identTime=3,filmTime=identTime+12
   let scene,drawScene,hold=false,failed=false,audioFailed=false,timeout
-  let page='titleActions',selected=game
+  let page='titleActions',selected=game,bookOpen=false
   const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
   let mode=KordaPro.read(),start,returnToGame
@@ -146,7 +146,7 @@ const KordaTitle=(()=>{
     opening.before(element)
   }
   function tick(now){
-    if(!active||hidden())return
+    if(!active||hidden()||bookOpen)return
     const dt=last?Math.max(0,now-last):0
     if(dt>=(film&&unlock.hidden?15:32)||!last){
       last=now
@@ -189,6 +189,7 @@ const KordaTitle=(()=>{
   }
   function animate(){
     cancelAnimationFrame(frame)
+    if(bookOpen)return
     last=0
     view??=blueReel(by('reel'))
     view.resize(film)
@@ -270,7 +271,19 @@ const KordaTitle=(()=>{
     highlight(first)
     if(focus){first.focus({preventScroll:true});first.scrollIntoView({block:'nearest',inline:'nearest'})}
   }
-  by('titleBook').onclick=()=>FieldBook.open()
+  by('titleBook').onclick=()=>{
+    if(bookOpen)return
+    FieldBook.open()
+    const book=by('fieldBook')
+    if(!book?.open)return
+    bookOpen=true
+    // Keep the theme playing; don't repaint the island reel behind the book.
+    cancelAnimationFrame(frame)
+    book.addEventListener('close',()=>{
+      bookOpen=false
+      if(active&&!hidden())animate()
+    },{once:true})
+  }
   by('titleGallery').onclick=()=>KordaTitle.photo()
   by('titleOptions').onclick=()=>{sync();Campaign.settings(winter?'winter':returnToGame?'game':'title',()=>by('titleOptions').focus())}
   by('titleBack').onclick=by('loadBack').onclick=()=>options()
