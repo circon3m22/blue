@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><script src="./surface-cache.js?v=1"></script><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js?v=trail11"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=trail12"></script><script src="./arsenal.js?v=trail11"></script>
+<script src="./phone.js?v=trail11"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=cages2"></script><script src="./arsenal.js?v=trail11"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -556,12 +556,12 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./atlas-landmarks.js?v=yard1"></script>
 <link rel="stylesheet" href="./eyrie.css?v=trail11">
 <script src="./skebob.js?v=raid2"></script>
-<script src="./grotto.js?v=2"></script><script src="./eyrie.js?v=trail11"></script>
+<script src="./grotto.js?v=2"></script><script src="./eyrie.js?v=cages2"></script>
 <script src="./keep.js?v=prism2"></script>
 <script src="./forest.js?v=yard2"></script>
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=jaw4"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./raids.js?v=yard1"></script><script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=yard1"></script>
+<script src="./raids.js?v=yard1"></script><script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=cages2"></script>
 <script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=plum3"></script><link rel="stylesheet" href="./locker.css?v=plum3">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=1"></script>
@@ -26209,6 +26209,7 @@ diffuseColor.a*=wetlandAlpha;`,
       ()=>globalThis.createCheremsha(be),O,()=>Journey.acquire("Дублон"),slot=>qt.combat.selectorKey(slot),voyage);
     voyage.mountainRaid=()=>eyrie?.patrolling;
     voyage.cover=Bombs.cover;
+    voyage.nestEntrance=()=>eyrie?.destination;
     voyage.barbacan=()=>{
       if(!castle.data.started&&!castle.data.end){
         const [dx,dz]=keepExteriorPlan().entrance,[x,z]=Wilds.sites[1]
@@ -26628,8 +26629,8 @@ diffuseColor.a*=wetlandAlpha;`,
       w.pan((-w.turn-1.42)/.007,2);C.refresh(w,dt);nt();
     }
     function visitColony(){
-      visitHeights(480,589);if(w.fixed)return;w.reset(C.p);
-      w.pan((-w.turn-.47)/.007,4);C.refresh(w,dt);nt();
+      visitHeights(467,587);if(w.fixed)return;w.reset(C.p);
+      w.pan(-w.turn/.007,4);C.refresh(w,dt);nt();
     }
     function visitFalls(){
       const {x,z}=Ridge.bridge;

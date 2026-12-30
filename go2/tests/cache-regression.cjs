@@ -59,7 +59,7 @@ test('the mobile wrapper passes release and retry identity into the real island/
   child.location=dst;listeners.load();assert.equal(mirrored,dst.href);
   const html=read(file);
   assert.match(html,/src="\.\/boot\.js\?v=3"/);
-  assert.match(html,/src="\.\/campaign\.js\?v=trail12"/);
+  assert.match(html,/src="\.\/campaign\.js\?v=cages2"/);
   assert.match(html,/src="\.\/title\.js\?v=lens3"/);
  }
 });

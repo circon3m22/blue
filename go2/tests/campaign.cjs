@@ -119,3 +119,17 @@ test('selected nests require the castle victory and stay unlocked on reload',()=
    assert.equal(boot(data,'#nests').location.url,undefined)
  }
 })
+test('selecting a chapter replaces a completed run including cave checkpoints',()=>{
+ for(const id of ['arrival','beach','mission2','mission3','mission4','mission5','mission6','castle','nests']){
+   const data={'go2.campaign.1':'island','go2.save.manual':'protected','go2.save.auto':'stale',
+     'go2.keep.1':JSON.stringify({end:true,eyrie:{done:true,saved:7,dead:{king:true},checkpoint:5}}),
+     'go2.delivery.2':JSON.stringify({next:7,stage:4,valves:3,freed:true})}
+   boot(data,'#'+id,'?chapterStart=select')
+   assert.equal(data['go2.save.manual'],'protected')
+   assert.equal(data['go2.save.auto'],undefined)
+   if(id==='nests')assert.deepEqual(JSON.parse(data['go2.keep.1']).eyrie,{done:false,saved:0,dead:{}})
+   else assert.equal(data['go2.keep.1'],undefined)
+   if(['arrival','beach'].includes(id))assert.equal(data['go2.delivery.2'],undefined)
+   else assert.deepEqual(JSON.parse(data['go2.delivery.2']),{done:true,club:true,dead:31,next:Number(id.slice(7))||7,stage:-1})
+ }
+})

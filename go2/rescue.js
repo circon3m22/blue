@@ -778,9 +778,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     const bell=chapter()===6&&!idle()?quest[0]:null
     const gate=chapter()>6&&world?.barbacan?.()
+    const nest=chapter()>6&&world?.nestEntrance?.()
     if(quest.length>1)quest.sort((a,b)=>dist(p,a.pos)-dist(p,b.pos))
     const keepCrate=waypoint?.kind==='box'&&quest.find(q=>q.bit===waypoint.bit)
-    waypoint=gate?target(gate,'Доберись до южного барбакана','gate'):bell||keepCrate||quest[0]||null
+    waypoint=nest?target(nest,'Вход в пещеры скебобов','gate'):gate?target(gate,'Доберись до южного барбакана','gate'):bell||keepCrate||quest[0]||null
     for(const box of ward){
       const opened=!!(state.opened&1<<box.j)
       box.lid.rotation.x=opened?-1.35:0
@@ -793,7 +794,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     action.hidden=!reachable
     if(reachable&&current.kind==='club'&&range<1.8){act();return}
     if(reachable)action.textContent="E · "+(current.name)
-    const objective=waypoint&&(chapter()<=6||waypoint.kind==='gate')
+    const objective=waypoint&&(chapter()<=6||waypoint.kind==='gate')&&(!nest||dist(p,nest)>15)
     panel.hidden=time>=until&&!state.med&&!reachable&&!objective
     notice.hidden=time>=until&&!objective
     label.textContent=time<until?message:objective?objectiveText()+' · '+Math.round(dist(p,waypoint.pos))+' м':''

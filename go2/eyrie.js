@@ -589,6 +589,7 @@ function createEyrie(T,scene,art,castle,api){
         const d=dist(door(i),p)
         if(d>15||abs(p.y-door(i).y)>5)continue
         ui.hidden=false;label.textContent='Гнёзда скебобов'
+        if(castle.data.end&&!s.done)label.textContent+=' · '+[1,2,4].filter(bit=>s.saved&bit).length+' / 3'
         if(!castle.data.end){task.textContent='Сначала освободи замок';continue}
         const guarded=!s.done&&!api.peace()&&above.some(g=>g.hp&&dist(g.home,door(i))<7&&!flock.includes(g))
         if(d<3.65&&!guarded)offer('Войти в пещеры',()=>enter(i))
@@ -597,7 +598,7 @@ function createEyrie(T,scene,art,castle,api){
       if(ui.hidden&&clock<until){ui.hidden=false;label.textContent='Два Клыка';task.textContent=notice}
     }
     for(const {body,at,id,parent} of chicks)if(parent.visible){
-      body.visible=parent===outside||cages[id].visible
+      body.visible=parent===outside?!!(s.saved&(1<<id)):cages[id].visible
       body.position.y=at.y+.078*Math.abs(sin(clock*4+at.x))
       body.rotation.y=sin(clock+at.x)*.84
     }

@@ -11,7 +11,7 @@ const Campaign=(()=>{
       localStorage.setItem(version,'winter')
     }catch{}
   }
-  if(!get(version))reset(true)
+  if(!get(version))reset(!new URLSearchParams(location.search).has('chapterStart'))
   const winterStages=[
     ['intro:approach','Начало пути'],['intro:reveal','Конец тропы'],['intro:drift','Сугробы'],['intro:gorge','Ущелье'],
     ['intro:avalanche','Лавина'],['intro:whiteout','Метель'],['intro:shelter','Подход к хижине'],['intro:arrival','Вход в хижину'],
@@ -96,7 +96,13 @@ const Campaign=(()=>{
     if(!winter&&hash!=='arrival'&&hash!=='beach'){
       const next=Number(hash.slice(7))||7
       try{
-        if(hash==='nests'&&stageSelection)localStorage.setItem('go2.keep.1',JSON.stringify({end:true,started:true,bossHP:0,flags:{'r5!':true}}))
+        if(hash==='nests'&&stageSelection){
+          // Only the castle is complete. Start outside with all three cages locked.
+          localStorage.setItem('go2.keep.1',JSON.stringify({
+            end:true,started:true,bossHP:0,flags:{'r5!':true},
+            eyrie:{saved:0,dead:{},done:false}
+          }))
+        }
         else if(next===7&&keep&&!stageSelection)localStorage.setItem('go2.keep.1',keep)
         localStorage.setItem('go2.rescue.1','15')
         localStorage.setItem('go2.delivery.2',JSON.stringify({done:true,club:true,dead:31,next,stage:-1}))
@@ -286,7 +292,7 @@ const Campaign=(()=>{
     stage.value='./'+(winter?'winter.html':'')+'?chapterStart=select#'+(winter?get(checkpoint)||winterStages[0][0]:hash||'arrival')
     if(!stage.value)stage.selectedIndex=0
     chapters.querySelector('button').onclick=()=>{
-      if(confirm('Перейти к выбранному этапу? Текущий прогресс и автосохранение будут заменены. Ручное сохранение останется.'))location.assign(stage.value)
+      if(confirm('Перейти к выбранному этапу? Текущий прогресс и автосохранение будут заменены. Ручное сохранение останется.'))location.assign(route(stage.value))
     }
     const root=location.ancestorOrigins?.[0]===location.origin?window.parent.document:document
     if(root.fullscreenEnabled){
