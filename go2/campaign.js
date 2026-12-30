@@ -3,6 +3,14 @@ const Campaign=(()=>{
   const winter=location.pathname.endsWith('/winter.html')
   const progress=['go2.armory.1','go2.rescue.1','go2.delivery.2','go2.journal.1','go2.keep.1','go2.started','go2.save.auto']
   const checkpoint='go2.winter.1',version='go2.campaign.1'
+  const cameraKey='go2-camera-view'
+  let sessionCamera
+  function cameraTop(){return sessionCamera??get(cameraKey)!=='3d'}
+  function setCamera(top){
+    sessionCamera=!!top
+    try{localStorage.setItem(cameraKey,top?'top':'3d')}catch{}
+    document.dispatchEvent(new CustomEvent('go2camera',{detail:{top:!!top}}))
+  }
   const get=k=>{try{return localStorage.getItem(k)}catch{return null}}
   function reset(all){
     try{
@@ -305,7 +313,10 @@ const Campaign=(()=>{
     picker.onchange=()=>graphics.setProfile(Number(picker.value))
     range('video','resolution','Масштаб рендера')
     add('video','<small>MEDIUM — классические пиксели. PRO — объёмный свет и отражения. PRO+ — более точные тени, лучи и отражения. Высокая нагрузка на графику.</small>')
-    if(!title)proxy('video',winter?'view':'southView','Камера')
+    const cam=add('video','<label class="profile">Камера<select data-setting="camera" aria-label="Камера"><option value="top">Сверху</option><option value="3d">3D</option></select></label>').querySelector('select')
+    cam.value=cameraTop()?'top':'3d'
+    cam.onchange=()=>setCamera(cam.value==='top')
+    add('video','<small>3D: нажмите на игровое поле для управления мышью, ESC освобождает курсор. На телефоне ведите пальцем по свободной правой части экрана.</small>')
     option('general','photo','Фоторежим',()=> '→',()=>{
       panel.close();panel.remove()
       KordaTitle.photo()
@@ -386,7 +397,7 @@ const Campaign=(()=>{
       buttons[(buttons.indexOf(nav)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
     }
   },true)
-  return {route,get resolution(){return values.resolution/100},winterPoint,saveWinter,markWinter,winterAuto,settings,ready,destination,brand,master,
+  return {route,cameraTop,setCamera,get resolution(){return values.resolution/100},winterPoint,saveWinter,markWinter,winterAuto,settings,ready,destination,brand,master,
     get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
     get introLevel(){return values.intro/100},get motion(){return !!values.motion},
     get swipe(){return values.swipe/100},

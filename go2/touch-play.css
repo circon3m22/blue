@@ -13,3 +13,27 @@ body[data-keep] #southBeachHud #citadel>header,
 body.winter #hud{max-width:min(63vw,420px)!important;pointer-events:none}
 body.winter #hud .panel{font-size:clamp(13px,2.1vw,17px)}
 body.walking>canvas,body.winter>canvas{touch-action:none!important}
+
+/* Perspective play: a fixed sight and explicit touch controls leave the
+   free right-hand screen available for two-axis camera drag. */
+#thirdPersonReticle{
+ position:fixed;left:50%;top:50%;width:21px;height:21px;transform:translate(-50%,-50%);
+ pointer-events:none;z-index:2;color:#fff4d8;filter:drop-shadow(1px 0 #11192d) drop-shadow(-1px 0 #11192d) drop-shadow(0 1px #11192d) drop-shadow(0 -1px #11192d);
+ background:linear-gradient(currentColor,currentColor) center top/2px 6px no-repeat,
+            linear-gradient(currentColor,currentColor) center bottom/2px 6px no-repeat,
+            linear-gradient(currentColor,currentColor) left center/6px 2px no-repeat,
+            linear-gradient(currentColor,currentColor) right center/6px 2px no-repeat,
+            linear-gradient(currentColor,currentColor) center/2px 2px no-repeat;
+}
+#thirdPersonReticle[data-aim=target]{color:#ffce56}
+#thirdPersonReticle[data-aim=blocked]{color:#e2afaf}
+body.walking[data-beach-view=orbit] #ret{visibility:hidden!important}
+body.walking[data-beach-view=orbit] canvas{cursor:crosshair}
+body.walking[data-beach-view=orbit] #southBeachHud :is(#southRun,#southJump){display:grid!important}
+body.walking[data-beach-view=orbit] #southBeachHud.combat #roll{display:grid!important}
+body.walking[data-beach-view=orbit] #southBeachHud.combat #southTouch #southTouchActions{
+ grid-template-areas:"run weapon" "toss jump" "roll fire";
+ grid-template-rows:var(--touch-button) var(--touch-button) var(--trigger);align-items:end
+}
+body.walking[data-beach-view=orbit] #southBeachHud.combat #southTouch :is(#southRun,#toss){transform:none}
+body.winter[data-winter-view=orbit] #touch :is(#fast,#up,#roll){display:grid!important}
