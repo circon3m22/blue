@@ -562,7 +562,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=pilot3"></script>
 <script src="./radio.js?v=2"></script>
 <script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-88d91999639f"></script>
-<script src="./sahur.js?v=qa-e3e19f279c15"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-29804ae7853b"></script><link rel="stylesheet" href="./locker.css?v=qa-1875d58be970">
+<script src="./bay.js?v=qa-52689f340dee"></script><script src="./sahur.js?v=qa-e3e19f279c15"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-29804ae7853b"></script><link rel="stylesheet" href="./locker.css?v=qa-1875d58be970">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -8834,6 +8834,7 @@ for(let i=2;i<Se-2;i++){
 for(let j=1691;j<2809;j+=3.18){
         const x=i+2.86*rand(),z=j+2.86*rand(),y=Mn(x,z);
         if(y< -2.7||sc(x,z)&&(y<2||fenSample(fenGrid.blend,x,z)>.16)||Cove.nearby(x,z)||p0(x,z)||Amber.mask(x,z)>.075||Cove.route(x,z)&&Cove.trace(x,z).d<8)continue;
+        if(Harbour.zone(x,z))continue;
         const town=distance(x,z,fort),fire=distance(x,z,camp),north=distance(x,z,light);
         const [u,v]=Nf(x,z);
         if(hypot(x-mapX(1153),z-mapZ(1510)-2)<5.4||hypot(x-mapX(727),z-mapZ(2880))<4||hypot(x-mapX(1700),z-mapZ(2800))<4||distance(x,z,millSite)<6||abs(u)<105&&v<32&&v> -138||max(abs(x-fort[0]),abs(z-fort[1]))<33||fire<22||north<17)continue;
@@ -8895,13 +8896,21 @@ for(let i=698;i<1638;i+=4.42){
             SouthCoast.reserved(x,z,r)||p0(x,z)&&abs(x-1080)<5.4+r)return true;
           const [u,v]=Nf(x,z);
           // Quays, boat landings and the broad entrance channel stay free.
-          return abs(u)<88+r&&v>-115-r&&v<21+r;
+          return Harbour.zone(x,z)||abs(u)<94+r&&v>-125-r&&v<21+r;
         }
       });
       for(let j=1;j<Hs-1;j++){
         {const checkpoint=TerrainWork.checkpoint();if(checkpoint)await checkpoint;}
 for(let i=1;i<Se-1;i++){
         const k=i+j*Se,x=xOrigin+i*Ue,z=zOrigin+j*Ue,y=cn[k];
+        if(x>1260&&x<1550&&z>2280&&z<2440){
+          const [a,b]=Nf(x,z)
+          if(a< -36&&a> -97&&b>56&&b<95&&y<3.6){
+            const sand=je((3.6-y)/1.4)*je((b-56)/7)*je((a+97)/9)*je((-36-a)/8)
+            for(let n=0;n<3;n++)pixels[4*k+n]=gy(pixels[4*k+n],[234,204,154][n]*(.93+.09*Ed(17,x,z)),sand)
+            continue
+          }
+        }
         if(sc(x,z)||p0(x,z)||y<.01)continue;
         const close=distance(x,z,light),crag=cliff(x,z);
         const dx=(cn[k+1]-cn[k-1])*.375,dz=(cn[k+Se]-cn[k-Se])*.375;
@@ -10679,7 +10688,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
     const loot=data.loot||{},seen=new Set(Array.isArray(data.tiles)?data.tiles:[]);
     const capeStamps=new Set(Array.isArray(data.capes)?data.capes.filter(id=>typeof id==="string"):[]);
     const stamps=new Set(Array.isArray(data.stamps)?data.stamps.filter(n=>
-      Number.isInteger(n)&&n>=0&&(n<firstRuin||n===firstRuin+s0.length)):[]);
+      Number.isInteger(n)&&n>=0&&(n<firstRuin||n>=firstRuin+s0.length&&n<=firstRuin+s0.length+ShellBay.homes.length)):[]);
     let destination=Array.isArray(data.flag)&&data.flag.length===2&&data.flag.every(Number.isFinite)?data.flag:null;
     let lastRoom=null,heading=0,previousRange=-1;
     const guide=$("pilot"),needle=guide.firstElementChild,readout=guide.lastElementChild;
@@ -11252,8 +11261,9 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
   const Harbour=(()=>{
     const {sin,cos,hypot,abs,max,min}=Math;
     const names=["Пекарня","Дом часовщика","Гончарная","Лавка специй","Дом капитана","Сыроварня","Таверна","Архив","Винный погреб","Дом портного","Картограф","Гостиница","Цветочная","Аптека","Читальня","Фруктовая","Ювелир","Художник","Кофейня","Пасека","Оружейная","Морской музей","Старая кухня","Келья","Мастерская лодочника","Ратуша"];
-    const homes=[...zf,n0,i0,...s0,[0,-94,12,16,2,0,0,0]].map(([x,z,w,d,k,a],i)=>{
-      const number=i<zf.length?i:i<zf.length+5?i+22-zf.length:1,door=(number%3-1)*.31*w;
+    names.push(...ShellBay.names)
+    const homes=[...zf,n0,i0,...s0,[0,-94,12,16,2,0,0,0],...ShellBay.homes].map(([x,z,w,d,k,a],i)=>{
+      const number=i<zf.length?i:i===25?1:i+22-zf.length,door=(number%3-1)*.31*w;
       return {x,z,r:w/2,l:d/2,a,door,i,ruin:i>=firstRuin&&i<firstRuin+s0.length,name:names[i],multi:k===2,c:cos(a),s:sin(a),bits:[],solids:[],level:0};
     });
     function local(h,x,z){return [(x-h.x)*h.c-(z-h.z)*h.s,(x-h.x)*h.s+(z-h.z)*h.c]}
@@ -11265,22 +11275,28 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
     const roads=[],squares=[[-.42,-48.65,16.98,10.05],[0,-80.23,16.22,5.63],[0,-9.41,10,6]];
     function lane(width,...knots){roads.push([width,...knots.map(([x,n])=>[x,-n])])}
     const streets=[
-      [[-66,10],[-52,9.7],[-34,10.1],[-22.4,9.7],[0,9.25],[14,9.6],[27,9.3],[40,9.6],[55,10.2]],
-      [[-77,31],[-63,30],[-49,29.3],[-33,30.4],[-22.4,30],[0,29.5],[14,30],[31,29.4],[45,29.9],[56,30]],
-      [[-77,55],[-63,55],[-48,54.4],[-34,55.3],[-18,55],[0,55],[18,54.8],[29,55.4],[40,55],[56,54.5],[64,59]],
-      [[-77,79],[-58,80.3],[-44,79.8],[-29,79.5],[-17,80],[0,80],[17,79.8],[30,80.3],[40,80],[50,80]]
+      [[-82,10],[-66,10],[-52,9.7],[-34,10.1],[-22.4,9.7],[0,9.25],[14,9.6],[27,9.3],[40,9.6],[55,10.2],[71,9.3],[88,10]],
+      [[-77,31],[-63,30],[-49,29.3],[-33,30.4],[-22.4,30],[0,29.5],[14,30],[31,29.4],[45,29.9],[56,30],[88,30]],
+      [[-77,55],[-63,55],[-48,54.4],[-34,55.3],[-18,55],[0,55],[18,54.8],[29,55.4],[40,55],[56,54.5],[66,55],[87,55]],
+      [[-77,79],[-58,80.3],[-44,79.8],[-29,79.5],[-17,80],[0,80],[17,79.8],[30,80.3],[40,80],[50,80],[75,78],[87,78]]
     ];
-    streets.forEach((s,i)=>lane([3.56,2.77,3.06,2.68][i],...s));
+    streets.forEach((s,i)=>lane([4.04,2.77,3.06,2.68][i],...s));
     // Short, surveyed links to actual door thresholds. Do not pave the
     // derelict quarter. Its former access lane ends at the kitchen garden.
     for(const h of homes){
       if(h.ruin||h.i===25)continue;
       const [x,z]=town(h,h.door,h.l);
+      if(h.z>50){lane(1.7,[x,-z],[x,-z+4]);continue}
+      if(h.z< -103){lane(1.7,[x,-z],[x,104]);continue}
       const points=streets[-z<25?0:-z<50?1:-z<75?2:3];
       const i=points.findIndex(p=>p[0]>=x);
       const [u,a]=points[i-1],[v,b]=points[i];
       lane(1.47,[x,-z+.16],[x,a+(b-a)*(x-u)/(v-u)]);
     }
+    lane(2.8,[57,80],[57,104],[-54,104],[-66,99])
+    lane(2.55,[87,10],[87,30],[87,55],[87,78],[72,79],[57,80])
+    lane(2.45,[13,80],[13,104])
+    lane(2.31,[-16,80],[-16,104])
     lane(4.05,[0,4],[0,9.25],[0,29.5],[0,48],[0,55],[0,80],[0,86]);
     lane(2.34,[-66,10],[-65.1,21],[-63,30],[-63,55]);
     lane(2.48,[-22.4,9.7],[-22.4,30],[-19.45,36],[-19.45,52],[-17,55],[-17,80]);
@@ -11381,6 +11397,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
 
       // Set front door datums first so the side lanes meet their thresholds.
       for(const h of homes){
+        if(h.z>50){h.base=2.33;continue}
         if((++terrainWorkRows&127)===0){const checkpoint=TerrainWork.checkpoint();if(checkpoint)await checkpoint;}
 
         const [x,z]=town(h,h.door,h.l);
@@ -11388,11 +11405,13 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         h.base=h.i===25?17.78:h.i===19?17.22:h.i===14?9.27:upperLane?9.4+(-z-57)*.122:grade(x,-z);
       }
       const [x,z]=Fl(0,-54),ix=Math.round((x-xOrigin)/Ue),iz=Math.round((z-zOrigin)/Ue);
-      for(let i=ix-90;i<=ix+90;i++){
+      for(let i=ix-139;i<=ix+139;i++){
         {const checkpoint=TerrainWork.checkpoint();if(checkpoint)await checkpoint;}
-for(let j=iz-90;j<=iz+90;j++){
+for(let j=iz-139;j<=iz+139;j++){
         const [u,v]=Nf(xOrigin+i*Ue,zOrigin+j*Ue),n=-v,idx=i+j*Se;
-        const weight=je((95-abs(u))/11)*je((n-5)/4)*je((117-n)/14);
+        if(v>49&&v<104&&u< -31&&u> -100)cn[idx]=ShellBay.shoreHeight(u,v,cn[idx])
+        const limit=n>99?68+30*je((118-n)/19):98
+        const weight=je((limit-abs(u))/10)*je((n-5)/4)*je((130-n)/12);
         if(!weight)continue;
         let y=grade(u,n),plotCeiling=Infinity;
         // Keep a little natural relief in orchards and between plots.
@@ -11452,7 +11471,7 @@ for(let j=iz-90;j<=iz+90;j++){
       }
     }
     let inside=null,root,shown=null;
-    function safe(p){const [x,z]=Nf(p.x,p.z);return abs(x)<85&&z>-110&&z<39&&(J2(x,z)||paved(x,z,.15)||lot(x,z,.7))}
+    function safe(p){const [x,z]=Nf(p.x,p.z);return abs(x)<97&&z>-126&&z<100&&(J2(x,z)||paved(x,z,.15)||lot(x,z,.7))}
     function floor(x,z){
       const [a,b]=Nf(x,z);
       if(J2(a,b))return Tg(b);
@@ -11792,7 +11811,7 @@ for(let j=iz-90;j<=iz+90;j++){
       }
       if(shown&&shown.multi)shown.group.children[1].visible=shown.level>1.45;
     }
-    function zone(x,z){const [u,v]=Nf(x,z);return abs(u)<86&&v<12&&v>-111}
+    function zone(x,z){const [u,v]=Nf(x,z);return abs(u)<96&&v<12&&v>-125||u> -99&&u< -32&&v>57&&v<102}
     return {zone,homes,market,openHomes:homes.filter(h=>!h.ruin),roads,squares,flights,paving,local,town,paved,level,lot,contact,floor,safe,draw,
       bind(g){root=g},clear(){if(inside)inside.level=0;inside=null},get room(){return inside}};
   })();
@@ -12186,7 +12205,8 @@ for(let j=iz-90;j<=iz+90;j++){
       T(n0, 22, "shop"),
       T(i0, 23, "sailor"),
       s0.forEach((q, y) => T(q, 24 + y, "ruin")),
-      facade=Harbour.homes.at(-1));
+      ShellBay.homes.forEach((q,y)=>T(q,28+y)),
+      facade=Harbour.homes[25]);
     // Casa del Concejo de Santa Concha. Two open bell galleries flank
     // a carved limestone retablo. All parts share the original doorway.
     const iron=0x383936,lime=0xf0dfbb,stone=0xc7a480,light=0xe6c79c,umber=0x966848;
@@ -12968,6 +12988,8 @@ for(let j=iz-90;j<=iz+90;j++){
     const basinY=Ws(-3,-48);
     f(-3,basinY,-48);
     const tauH=Math.PI*2;
+    g(0x4e4c54,0,.11,0,2.67,.33)
+    g(0xf4d098,0,.22,0,2.615,.18)
     g(0x87554a,0,.15,0,2.52,.62);
     g(0x19979d,0,.66,0,2.29,.1);
     g(0x346378,0,.8,0,.79,.19);
@@ -12991,6 +13013,13 @@ for(let j=iz-90;j<=iz+90;j++){
       p(j%2?0xffbe71:ivory,.38*Math.sin(a),2.29+.43*Math.cos(a),.032,.121,.46,.165,0,0,-a);
     }
     p(0xffefd5,0,2.36,.222,.195,.184,.198);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,b=Math.sin(a),v=Math.cos(a)
+      g(0x746053,b*.63,1.31,v*.63,.098,.96)
+      g(ivory,b*.63,1.35,v*.63,.085,1.03)
+      p(0xf9cb79,2.48*b,.861,2.48*v,.147,.152,.147)
+      for(let j=0;j<4;j++)p(j%2?0x35afb0:0xc2ece4,b*(1.12+.22*j),.714,v*(1.12+.22*j),.141,.012,.043,0,a)
+    }
     c.push([-3,-48,2.59]);
     const streams=new Le(new Bn(1,5,4),new Re({transparent:true,opacity:.8,depthWrite:false}),10*23);
     streams.position.set(-3,basinY,-48);streams.frustumCulled=false;
@@ -13500,8 +13529,10 @@ for(let j=iz-90;j<=iz+90;j++){
       }
       swallows.push(bird);
     }
+    const bayDraw=ShellBay.decorate(be,s,CoveArt,(x,z)=>Mn(...Fl(x,z)),Eg,ed(53216),c)
     function breeze(camera) {
       let t = d0.value;
+      bayDraw(camera,t)
       splash(camera,t);flow(t,camera);flutter(t,camera);openDoors(t,camera);
       cloths.forEach((v, j) => {
         const gap=camera.distanceToSquared(v.position);
