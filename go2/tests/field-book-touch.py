@@ -69,7 +69,9 @@ def check(browser, engine, viewport, server):
     tabs.nth(2).tap()
     assert 'Белка' in section.inner_text() and 'Краб' in section.inner_text()
     p.set_viewport_size({'width':h,'height':w})
-    p.locator('#turnDevice[open]').wait_for()
+    # Title/collections stay usable in portrait; only a play action requests rotation.
+    assert p.locator('#turnDevice[open]').count()==0
+    assert book.is_visible()
     p.set_viewport_size({'width':w,'height':h})
     p.locator('#turnDevice[open]').wait_for(state='hidden')
     assert book.is_visible()

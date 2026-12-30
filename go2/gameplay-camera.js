@@ -2,16 +2,20 @@
 // first visible surface/actor; the existing muzzle projectile still checks all
 // intervening collisions (including an obstacle between muzzle and reticle).
 const GameplayCamera=(()=>{
-  function aim(camera,trace,actors,center,radius,muzzle,range=60){
+  function aim(camera,trace,actors,center,radius,muzzle,range=60,collision){
     const origin=camera.position.clone(),dir=camera.getWorldDirection(origin.clone())
     const end=origin.clone().addScaledVector(dir,range)
     let distance=range*Math.min(1,Math.max(0,trace(origin,end)))
     let target=null
     for(const actor of actors){
-      const offset=center(actor).sub(origin),along=offset.dot(dir),r=radius(actor)
-      const chord=r*r-offset.lengthSq()+along*along
-      if(chord<0||along<0&&offset.lengthSq()>r*r)continue
-      const hit=Math.max(0,along-Math.sqrt(chord))
+      let hit
+      if(collision)hit=collision(actor,origin,dir)
+      else{
+        const offset=center(actor).sub(origin),along=offset.dot(dir),r=radius(actor)
+        const chord=r*r-offset.lengthSq()+along*along
+        if(chord<0||along<0&&offset.lengthSq()>r*r)continue
+        hit=Math.max(0,along-Math.sqrt(chord))
+      }
       if(hit<distance){distance=hit;target=actor}
     }
     const point=origin.addScaledVector(dir,Math.max(.06,distance))

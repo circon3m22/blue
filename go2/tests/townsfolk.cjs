@@ -31,8 +31,12 @@ test('a direct hit starts one timed counter, hidden residents cannot be hit and 
   assert.ok(a.provoke(target))
   assert.equal(a.provoke(target),false)
   assert.equal(a.retaliate(.3,hero),false)
-  assert.equal(a.retaliate(.11,hero),target.p)
+  assert.equal(a.retaliate(.41,hero),false)
+  assert.equal(a.retaliate(.02,hero,()=>true),target.p)
   assert.equal(a.retaliate(.8,hero),false)
+  a.provoke(target);assert.equal(a.retaliate(.8,hero.clone().add(new T.Vector3(30,0,0))),false)
+  a.provoke(target);assert.equal(a.retaliate(.8,hero,()=>false),false)
+  a.provoke(target);assert.equal(a.retaliate(.8,hero.clone().add(new T.Vector3(3,0,0)),()=>true),false)
   a.provoke(target)
   H.room={}
   assert.equal([...a.targets()].length,0)

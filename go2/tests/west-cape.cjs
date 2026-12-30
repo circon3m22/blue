@@ -67,7 +67,7 @@ test('underground mesh vertices stay below native relief, and the original upper
   class Group{constructor(){this.children=[];this.visible=true}add(...o){this.children.push(...o)}}
   class PointLight{constructor(){this.position={set(x,y,z){assert(Number.isFinite(x+y+z))}}}}
   class MeshBasicMaterial{}
-  const T={Group,PointLight,MeshBasicMaterial,DoubleSide:2},scene=new Group();
+  const T={Group,PointLight,MeshBasicMaterial,DoubleSide:2,Color:require('three').Color},scene=new Group();
   const art=(fn,name)=>{const m={name,position:{},material:mats(),visible:true};created.push(m);
     const primitive=(...args)=>{assert(args.flat(Infinity).every(Number.isFinite),[name,args])};
     const tri=(color,a,b,c)=>{

@@ -58,6 +58,7 @@ function createEyrie(T,scene,art,castle,api){
   document.getElementById('southBeachHud').append(ui)
   const button=ui.querySelector('button'),chart=ui.querySelector('canvas'),bar=ui.querySelector('progress')
   const label=ui.querySelector('b'),task=ui.querySelector('small')
+  const beacon=api.beacon&&typeof createBeaconFinale==='function'?createBeaconFinale(T,scene,art,castle,api):null
   let seed=213,clock=0,inside=false,hero,built=false,entered=0,oldTop=true,pending,notice='',until=0
   let lamp,barrier,boss,raidDelay=0,activeFight=0,checkpoint=0
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -451,6 +452,7 @@ function createEyrie(T,scene,art,castle,api){
     if(restore){api.forceTop();api.checkpoint(start)}
     else api.travel(start,true)
     line.target=pos(...plan.tasks[st.step].slice(0,2))
+    if(!restore)globalThis.StoryJournal?.task({id:'line-'+i,title:Afterglow.names[i],text:plan.tasks[st.step][2]})
     if(!restore)radio([
       'Черемша · Слышу колёса под гнёздами. В старом депо остался ручной перевод стрелки. Посмотри там.',
       'Фонарщик · Я работал здесь до войны. Ищи щит между колёсами. Под ногами может ударить током.',
@@ -465,11 +467,15 @@ function createEyrie(T,scene,art,castle,api){
   function nextStep(){
     const st=story(),i=st.chapter,[x,z,,,speech]=line.plan.tasks[st.step]
     api.play('signal',hero,.68,1.08)
+    if(speech)globalThis.StoryJournal?.record({id:'line-'+i+'-'+st.step,title:line.plan.tasks[st.step][2],text:speech,type:'clue'})
     if(st.step===line.plan.tasks.length-1){
+      globalThis.StoryJournal?.complete('line-'+i)
       api.coin();api.heal()
       if(i===2){
         st.complete=true;exit(0)
-        radio('Черемша · Пластина у тебя. Я отмечу на ней место, откуда пришёл ответ. До связи, Кнопик.')
+        radio('Черемша · Пластина у тебя. Координаты совпали с северным маяком. Жду у люка на дорожке!')
+        globalThis.StoryJournal?.record({id:'zenith-plate',title:'Пластина источника',text:'Источник ответа находится под северным маяком. Черемша ждёт у служебного люка.',type:'clue'})
+        globalThis.StoryJournal?.task({id:'beacon-step0',title:'Финал · Город под маяком',text:'Встреться с Черемшой на южной дорожке северного маяка.'})
       }else{
         state().line={chapter:i+1,step:0}
         enterLine()
@@ -477,6 +483,7 @@ function createEyrie(T,scene,art,castle,api){
       lineSave();return
     }
     st.anchor=[x,z];api.checkpoint(pos(x,z));st.step++
+    globalThis.StoryJournal?.task({id:'line-'+i,title:Afterglow.names[i],text:line.plan.tasks[st.step][2]})
     lineSave()
     if(i===2&&st.step===5&&api.film){
       ui.hidden=true;globalThis.FieldRadio?.hide()
@@ -525,7 +532,7 @@ function createEyrie(T,scene,art,castle,api){
     for(const g of line.units)combat(g,dt)
     let escort=false
     let target=pos(x,z),text=title,interact=nextStep,actionName=verb
-    const near=dist(hero,target)<2.45
+    let near=dist(hero,target)<2.45
     const concealed=api.cover?.(hero,hero)
     if(i===0&&j===3)text='Взорви шлагбаум C4 или открой из будки'
     if(i===1&&j===1)text='Западный тормоз · рычаг или C4'
@@ -566,21 +573,35 @@ function createEyrie(T,scene,art,castle,api){
       }
     }
     if(i===2&&j>=1&&j<=3){
-      // The drive sweeps both ways. A broad catch window also works on touch.
       const centre=[2,3,1][j-1]*PI/4
-      if(line.drive){
-        line.spin=(line.spin||0)+dt*(concealed?.45:1)
-        const angle=centre+1.25*sin(line.spin*1.35-PI/2)
-        line.angle=angle
-        const aligned=abs(angle-centre)<(concealed?.66:.42)
-        text=aligned?'Луч на метке · закрепи линзу!':'Дождись совмещения с золотой стрелкой'
-        actionName='Закрепить'
-        interact=()=>{
-          if(!aligned){api.play('choppy',hero,.4,.7);return}
-          line.drive=false;line.angle=line.spin=0
-          nextStep()
-        }
-      }else interact=()=>{line.drive=true;api.play('choppy',hero,.62,.9)}
+      if(j===1){
+        // First lens: a moving optical drive; optional smoke gives more time.
+        if(line.drive){
+          line.spin=(line.spin||0)+dt*(concealed?.45:1)
+          const angle=centre+1.25*sin(line.spin*1.35-PI/2)
+          line.angle=angle
+          const aligned=abs(angle-centre)<(concealed?.66:.42)
+          text=aligned?'Луч на метке · закрепи линзу!':'Дождись совмещения с золотой стрелкой'
+          actionName='Закрепить'
+          interact=()=>{
+            if(!aligned){api.play('choppy',hero,.4,.7);return}
+            line.drive=false;line.angle=line.spin=0;nextStep()
+          }
+        }else interact=()=>{line.drive=true;api.play('choppy',hero,.62,.9)}
+      }else if(j===2){
+        // Second: hand-driven detents, no timing dependency; the direction
+        // survives save/load and the marks show when the beam is aligned.
+        st.lensTurn??=0;line.angle=st.lensTurn*PI/4
+        const aligned=st.lensTurn===3
+        text=aligned?'Луч на метке · закрепи линзу!':'Вручную направь луч по золотой стрелке'
+        actionName=aligned?'Закрепить':'Повернуть линзу'
+        interact=()=>{if(aligned){line.angle=0;nextStep()}else{st.lensTurn=(st.lensTurn+1)%8;api.play('signal',hero,.4,1);lineSave()}}
+      }else if(!st.relay){
+        target=pos(...line.plan.relay);near=dist(hero,target)<2.45;text='Восстанови отражатель на боковой галерее';actionName='Включить отражатель'
+        interact=()=>{st.relay=true;lineSave();api.play('signal',hero,.67,1.1);radio('Рыжик · Отражатель включён. Вернись к восточной линзе и замкни луч.')}
+      }else{
+        line.angle=centre;text='Луч на метке · закрепи отражённую цепь!';actionName='Закрепить';interact=()=>{line.angle=0;nextStep()}
+      }
     }
     const enemies=line.units.filter(g=>g.hp&&dist(g.home,target)<8&&!api.peace())
     if(enemies.length&&interact&&!(concealed&&near)){
@@ -590,7 +611,7 @@ function createEyrie(T,scene,art,castle,api){
     if(near&&interact)offer(actionName,interact)
     else if(dist(hero,line.start)<2.15&&!(i===2&&j===6))offer('На склон · сохранить путь',()=>{exit(0);lineSave()})
     if(!st.looted&&dist(hero,line.stash)<4.5)text='Красная пломба · взорви сейф зарядом C4'
-    else if(i===2&&j>=1&&j<=3&&!line.drive)text+=' · дым замедляет привод'
+    else if(i===2&&j===1&&!line.drive)text+=' · дым замедляет привод'
     line.target=target
     label.textContent='0'+(i+1)+' / 03 · '+Afterglow.names[i]
     task.textContent=escort?text:text+' · '+Math.round(dist(hero,target))+' м'
@@ -669,6 +690,7 @@ function createEyrie(T,scene,art,castle,api){
     return 'Птенцы в гнёздах · '+count+' / 3  —  Реликвии замка · '+Object.keys(castle.data.loot||{}).length+' / 5'
   }
   function struck(g){
+    if(g.beacon){beacon?.struck(g);return}
     if(g.king){state().kingHP=g.hp;castle.persist()}
     if(g.king&&g.hp>0&&(g.hp<=12&&g.phase<3||g.hp<=24&&g.phase<2)){
       g.phase=g.hp<=12?3:2
@@ -683,6 +705,8 @@ function createEyrie(T,scene,art,castle,api){
     if(g.king){
       wave.cancel();g.wind=0;shards.visible=false;shatter=0
       state().done=true;activeFight=0;castle.persist()
+      globalThis.StoryJournal?.complete('nests');globalThis.StoryJournal?.record({id:'eyrie-flock',title:'Свободная стая',text:'Три птенца вернулись в свои гнёзда, Белый Клюв повержен. За троном слышно движение старой железной дороги.',type:'event'})
+      globalThis.StoryJournal?.task({id:'line-0',title:'Последняя смена',text:'Спустись к рельсам за троном Белого Клюва.'})
       api.play('signal',hero,.85,1);api.coin();api.heal()
       say('Белый Клюв повержен · стая свободна!',6)
       reunion()
@@ -723,14 +747,18 @@ function createEyrie(T,scene,art,castle,api){
     api.stop()
   }
   addEventListener('keydown',e=>{
+    if(beacon?.keys(e)){e.preventDefault();e.stopImmediatePropagation();return}
     if(e.repeat||ui.hidden||api.paused())return
     if(inside&&(e.code==='KeyM'||!chart.hidden&&e.code==='Escape')){
       e.preventDefault();e.stopImmediatePropagation();map()
+    }else if(e.code==='KeyE'&&typeof FieldStealth!=='undefined'&&FieldStealth.isCarrying()&&FieldStealth.request()){
+      e.preventDefault();e.stopImmediatePropagation();
     }else if(e.code==='KeyE'&&pending){
       e.preventDefault();e.stopImmediatePropagation();action()
     }
   },true)
   function tick(p,dt,walking){
+    if(!inside&&beacon?.tick(p,dt,walking)){ui.hidden=true;outside.visible=false;flock.forEach(SkebobFlight.hide);return}
     hero=p
     if(inside||!walking||api.peace())bombs.clear()
     if(!walking){if(inside)close();outside.visible=false;ui.hidden=true;return}
@@ -831,19 +859,26 @@ function createEyrie(T,scene,art,castle,api){
     routePoints.reverse()
     return {target,hints,heading:routePoints.find(p=>dist(p,hero)>2.25),route:routePoints,enemies:(line?.units||under).filter(g=>g.hp&&g.root.visible).map(g=>g.p)}
   }
-  return {stage,tick,blast,enterLine,trace,collide,signal,map,struck,enter,exit,close,
-    floor:()=>origin.y,revive(){
+  return {get stage(){return beacon?.inside?beacon.stage:stage},tick,blast,enterLine,
+    enterBeacon(restore=false,where){return beacon?.enter(restore,where)},
+    trace:(...args)=>beacon?.inside?beacon.trace(...args):trace(...args),collide:p=>beacon?.inside?beacon.collide(p):collide(p),
+    signal:()=>beacon?.inside?beacon.signal():signal(),map:()=>beacon?.inside?beacon.map():map(),struck,enter,
+    exit:i=>beacon?.inside?beacon.exit():exit(i),close:()=>beacon?.inside?beacon.close():close(),
+    floor:()=>beacon?.inside?beacon.floor():origin.y,revive(){
+      if(beacon?.inside){beacon.revive();return}
       if(line){
         for(const g of line.units){g.p.copy(g.home);g.wind=0;g.timer=1.5}
         api.travel(story().anchor?pos(...story().anchor):line.start,true);return
       }
-      wave.cancel();boss.wind=0;boss.timer=1.4;api.travel(pos(...rooms[checkpoint].slice(0,2)),true);say('Ты вернулся к безопасному залу')},
-    get targets(){return (inside?line?.units||under:outside.visible?above:[]).filter(g=>g.root.visible&&g.hp)},
-    get inside(){return inside},get active(){return inside},get frozen(){return !!result||!chart.hidden},
+      wave.cancel();boss.wind=0;boss.timer=1.4;
+      if(typeof Campaign!=="undefined"&&Campaign.challenge==='challenge'&&typeof CombatRules!=="undefined"&&boss.hp>0&&!state().done){boss.hp=CombatRules.phaseRetryHP(boss.hp,kingHealth,3,boss.phase);state().kingHP=boss.hp;castle.persist()}
+      api.travel(pos(...rooms[checkpoint].slice(0,2)),true);say('Ты вернулся к безопасному залу')},
+    get targets(){return beacon?.inside?beacon.targets:(inside?line?.units||under:outside.visible?above:[]).filter(g=>g.root.visible&&g.hp)},
+    get inside(){return inside||!!beacon?.inside},get active(){return inside||!!beacon?.inside},get frozen(){return !!result||!chart.hidden||!!beacon?.frozen},
     get patrolling(){return outside.visible&&!state().done&&hero.y>48},
-    get fighting(){return activeFight>clock},get data(){return castle.data},
-    get roomId(){return line?'line'+story().chapter:'burrow'+entered},
-    get name(){return line?Afterglow.names[story().chapter]:'Пещеры скебобов'},
-    get followup(){return onward()?Afterglow.names[story()?.chapter||0]:null},
-    get destination(){return castle.data.end&&(!state().done||onward())?door(0):null}}
+    get fighting(){return beacon?.inside?beacon.fighting:activeFight>clock},get data(){return castle.data},
+    get roomId(){return beacon?.inside?beacon.roomId:line?'line'+story().chapter:'burrow'+entered},
+    get name(){return beacon?.inside?beacon.name:line?Afterglow.names[story().chapter]:'Пещеры скебобов'},
+    get followup(){return onward()?Afterglow.names[story()?.chapter||0]:beacon?.followup||null},
+    get destination(){return castle.data.end&&(!state().done||onward())?door(0):beacon?.destination||null}}
 }

@@ -1,0 +1,26 @@
+#beaconFinale{position:fixed;inset:0;pointer-events:none;z-index:16;text-align:center;color:#fff4cc;font:clamp(14px,2.4vmin,22px)/1.16 Tiny,monospace}
+#beaconFinale[hidden],#beaconFinale [hidden],#beaconFinale:has(canvas:not([hidden])) :is(section,.act){display:none!important}
+#beaconFinale section{position:absolute;top:calc(env(safe-area-inset-top) + 60px);left:50%;transform:translateX(-50%);background:#18142bed;border:2px solid #816288;padding:5px 9px;box-shadow:0 3px #110c20;max-width:76vw;width:max-content;display:grid;grid-template-columns:1fr auto;grid-template-areas:"title hint" "objective objective";align-items:center;gap:3px 8px}
+#beaconFinale section b{grid-area:title;text-align:left}#beaconFinale small{grid-area:objective;display:block;color:#9ce8ec;font-size:.86em;line-height:1.2;white-space:normal}#beaconFinale .beaconActions{grid-area:hint}#beaconFinale .beaconActions:has(.hint[hidden]){display:none}
+#beaconFinale button{pointer-events:auto;font:inherit;color:#2b1831;background:#ffd255;box-shadow:0 4px #2b1831;border:2px solid #2b1831;padding:9px}
+#beaconFinale .act{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16% + env(safe-area-inset-bottom));max-width:72vw}
+#beaconFinale .hint{font-size:.78em;background:#a4ded9;padding:4px 8px;min-height:32px;min-width:52px}
+#beaconFinale canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(90vmin,490px);height:auto;pointer-events:auto;box-shadow:0 0 0 100vmax #100c21bf;border:3px solid #ffd255}
+@media(min-aspect-ratio:3/2){#beaconFinale section{top:calc(env(safe-area-inset-top) + 49px);max-width:62vw}}
+#beaconDialogue{font:clamp(15px,3vmin,23px)/1.32 Tiny,monospace;max-width:min(83vw,560px);color:#fff4cb;background:#191934;padding:1.2em;border:3px solid #8e739e;box-shadow:0 6px #100e26;text-align:left}
+#beaconDialogue::backdrop{background:#0b0c23bc}#beaconDialogue h2{color:#ffdc8c;font-size:1.15em}#beaconDialogue button{display:block;margin-left:auto;font:inherit;background:#ffd255;color:#261c2f;padding:.53em .9em;border:0}
+body:has(#wheel.open,#southMenu:not([hidden])) #beaconFinale{display:none!important}
+
+body #southBeachHud #rescue #rescueHint{position:static;transform:none;left:auto;bottom:auto;pointer-events:auto;font:inherit;font-size:.8em;padding:4px 6px;max-width:90px;white-space:normal}
+body:has(#beaconFinale:not([hidden])) #rescue .panel{visibility:hidden}
+body:has(#fieldRadio:not([hidden])) #beaconFinale .act{bottom:calc(30% + env(safe-area-inset-bottom))}
+
+@media (max-height:500px) and (orientation:landscape){
+ #beaconFinale section{padding:4px 8px;gap:2px 6px;max-width:64vw}
+ #beaconFinale .act{padding:7px 9px;min-height:36px}
+ body:has(#beaconFinale:not([hidden])):not(.landing) #fieldRadio:not([hidden]){width:min(560px,58vw);bottom:max(2.4vh,env(safe-area-inset-bottom));padding:4px 9px;gap:7px;font-size:calc(clamp(12px,1.65vw,14px)*var(--go2-ui-scale,1));line-height:1.18}
+ body:has(#beaconFinale:not([hidden])):not(.landing) #fieldRadio>i{width:clamp(35px,5.5vw,47px)}
+ body:has(#fieldRadio:not([hidden])) #beaconFinale .act{bottom:calc(26% + env(safe-area-inset-bottom))}
+}
+#residentDialogue{font:clamp(15px,2.6vmin,22px)/1.35 Tiny,monospace;max-width:min(82vw,530px);color:#fff3ce;background:#191934;padding:1em;border:3px solid #8e739e;box-shadow:0 6px #100e26;text-align:left}
+#residentDialogue::backdrop{background:#0b0c23a0}#residentDialogue h2{color:#ffdc8c;font-size:1.13em;margin:.2em 0}#residentDialogue button{display:block;margin-left:auto;font:inherit;background:#ffd255;color:#261c2f;padding:.53em .9em;border:0}

@@ -79,8 +79,12 @@ body #fieldTools #sightButton[aria-pressed=true]{color:white;background:#723a9f;
 body #fieldTools button:active,body #southBeachHud #southTouchActions button:active,body #flightPrint button:active{
  box-shadow:inset 0 3px #0005,inset 0 0 0 2px var(--ui-key)
 }
-/* Keyboard and touch should never paint a native focus ring over the HUD. */
-*:focus,*:focus-visible{outline:none!important}
+/* Preserve the pixel art, but only suppress native paint when we provide a
+   high-contrast keyboard focus treatment of our own. */
+:where(button,a[href],input,select,summary,[role=button],dialog canvas[tabindex]):focus-visible{outline:2px solid #fff3ad!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 2px #fff3ad,inset 0 0 0 4px #182237!important}
+:where(button,a[href],input,select,summary,[role=button]):focus:not(:focus-visible){outline:none}
+body #titleScene :is(#replay,#menuSound):focus-visible{color:var(--ui-key);background:#253452!important}
+body #titleScene #unlockReel:focus-visible{box-shadow:inset 0 0 0 3px #201c38,inset 0 0 0 5px #fff3ad!important}
 *{-webkit-tap-highlight-color:transparent}
 body #fieldRadio:not([hidden]){
  display:flex;position:fixed;z-index:125;bottom:max(7vh,env(safe-area-inset-bottom));left:50%;
@@ -131,3 +135,45 @@ body #titleScene :is(#slots,#preferences) button:not(:hover,:focus-visible){colo
 }
 body:has(#eyrie:not([hidden])) #rescue .panel{visibility:hidden}
 body #citadel section button:focus-visible{background:var(--ui-key);color:var(--ui-night)}
+
+/* Explicit controls remain opt-in in top-down mode; 3D keeps the native layout. */
+html.go2-explicit-touch body.walking #southBeachHud :is(#southRun,#southJump),html.go2-explicit-touch body.walking #southBeachHud.combat #roll,html.go2-explicit-touch body.winter #touch :is(#fast,#up,#roll){display:grid!important}
+html.go2-explicit-touch #southBeachHud.combat #southTouch #southTouchActions{grid-template-areas:"run weapon" "toss jump" "roll fire";grid-template-rows:var(--touch-button) var(--touch-button) var(--trigger)}
+body #southBeachHud #rescue .panel,body #southBeachHud #ammo,body.winter #hud .panel,body #fieldRadio:not([hidden]),body #catchNote{font-size:calc(clamp(13px,1.9vw,18px)*var(--go2-ui-scale,1))}
+#storyJournal[open]{margin:auto;box-sizing:border-box;width:min(760px,94vw);height:min(610px,92dvh);max-width:100%;max-height:100%;padding:clamp(10px,2.4vw,25px);display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:10px;color:var(--ui-text);background:#191f39;border:3px solid #10182d;font:calc(clamp(16px,2.45dvh,23px)*var(--go2-ui-scale,1))/1.28 Tiny,monospace;touch-action:pan-y;overflow:hidden}
+#storyJournal::backdrop{background:#100c20b8;backdrop-filter:blur(6px)}
+#storyJournal header{position:static;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #496682;padding:0 0 8px}
+#storyJournal h2,#storyJournal h3{margin:0;color:var(--ui-key);font:inherit}
+#storyJournal h2{font-size:1.55em;letter-spacing:.04em}
+#storyJournal output,#storyJournal small{color:var(--ui-soft);font-size:.87em}
+#storyJournal nav{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+#storyJournal button{background:#2e415e;color:var(--ui-text);border:0;border-radius:0;box-shadow:var(--ui-edge);min-height:44px;font:inherit;padding:.45em .7em;clip-path:var(--ui-cut);touch-action:manipulation;cursor:pointer}
+#storyJournal button[aria-pressed=true]{background:var(--ui-key);color:var(--ui-night)}
+#storyJournal button:hover,#storyJournal button:focus-visible{background:var(--ui-key);color:var(--ui-night)}
+#storyJournal .journalEntries{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:0;display:grid;align-content:start;gap:7px;padding-right:4px}
+#storyJournal .journalEntries *{touch-action:pan-y}
+#storyJournal article{padding:.75em;background:#2c3451;border-left:3px solid var(--ui-key)}
+#storyJournal article.done{border-left-color:var(--ui-aqua)}
+#storyJournal article p{margin:.45em 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#storyJournal .journalEmpty{color:var(--ui-soft);text-align:center}
+@media (pointer:coarse){#storyJournal[open]{inset:0;margin:0;width:100vw;height:100dvh;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border:0}#titleScene .titleLockup #titleJournal:is(.selected,:active){transform:none}}
+
+body #folio.atlas .atlasTools{position:absolute;z-index:3;left:auto;right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 53px);transform:none;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:4px;max-width:70vw;pointer-events:none}
+body #folio.atlas .atlasTools button,body #folio.atlas .atlasLegend summary{min-height:44px;min-width:44px;padding:4px 8px;font:clamp(14px,1.7vw,19px)/1 Tiny,monospace;pointer-events:auto;background:#243550;color:var(--ui-text);border:1px solid #587997;box-shadow:var(--ui-edge);cursor:pointer}
+body #folio.atlas .atlasLegend{position:relative;margin:0;padding:0;border:0;pointer-events:auto;font:15px/1.15 Tiny,monospace}
+body #folio.atlas .atlasLegend summary{display:grid;place-items:center;list-style:none}
+body #folio.atlas .atlasLegend[open]{background:#18233aef;padding:5px;border:1px solid #56718c;max-width:180px}
+body #folio.atlas .atlasLegend p{white-space:normal;margin:5px 0;color:var(--ui-text)}
+body #folio.atlas #mapTip{max-width:min(44vw,calc(100vw - 230px))}
+#saveHealthNotice{position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:151;max-width:min(52vw,490px);background:#34263eef;border:2px solid #ffc057;color:#fff4d8;font:clamp(14px,2.4dvh,18px)/1.2 Tiny,monospace;pointer-events:none;padding:7px 10px;text-align:center;clip-path:var(--ui-cut)}
+#campStatus{position:fixed;top:calc(max(8px,env(safe-area-inset-top)) + 5px);left:50%;transform:translateX(-50%);z-index:4;display:grid;gap:3px;max-width:min(48vw,560px);width:max-content;padding:6px 9px;background:#1a253bdd;border-left:3px solid #ffca57;color:#fff4d8;font:clamp(13px,1.55vw,18px)/1.1 Tiny,monospace;text-align:center;pointer-events:none;clip-path:var(--ui-cut)}
+#campStatus b{color:#ffca57;font-weight:400}#campStatus small{font:.86em/1.08 Tiny,monospace;color:#c7e9e3}#campStatus[data-stage=alarm]{border-left-color:#ff735b}#campStatus[data-stage=alarm] b{color:#ffad7b}#campStatus[data-stage=cleared]{border-color:#75e0cc}#campStatus[data-stage=cleared] b{color:#75e0cc}
+#campStatus[hidden],#saveHealthNotice[hidden],body.at-title #campStatus,body:has(dialog[open]) #campStatus,body[data-beach-view=photo] #campStatus{display:none!important}
+@media (max-height:360px){#campStatus{font-size:12px;padding:4px 6px;max-width:42vw}}
+
+#storyJournal .journalVoice{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+#titleScene .titleLockup{font-size:calc(1em * var(--go2-ui-scale,1))}
+body #folio.satchel[open]{font-size:calc(clamp(15px,2.1dvh,19px)*var(--go2-ui-scale,1))}
+body #fieldBook[open]{font-size:calc(clamp(15px,2.4dvh,22px)*var(--go2-ui-scale,1))}
+#southBeachHud #southSettingsHelp,#southBeachHud #southKeys .panel{font-size:calc(16px * var(--go2-ui-scale,1))}

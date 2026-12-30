@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),vm=require('node:vm')
+const three=require('three'),water=vm.runInNewContext(fs.readFileSync(require.resolve('../water-ink.js'),'utf8')+';KordaWaterInk')
 function section(file,from,to){
  const source=fs.readFileSync(__dirname+'/../'+file,'utf8'),start=source.indexOf(from),end=source.indexOf(to,start)
  assert(start>=0&&end>start,'missing production capture section');return source.slice(start,end)
@@ -10,14 +11,14 @@ function islandRig(reason,initial='normal'){
  const source=`let f=initial,fault=null,usedRaw=false,shadowsSupported=true,heroEnabled=true,stillProbe=null,recheckPreview=false,A=false,d=false;
  const restores=new Map(),badPrograms=new Set(),rejected=new Set();
  const target=()=>({width:4,height:3,texture:{type:1},setSize(){},dispose(){}});
- const s=target(),r=target(),l={uniforms:{proMode:{value:false}}},air={healthy:true,disable(){}};
+ const s=target(),r=target(),l={uniforms:{proMode:{value:false}}},air={healthy:true,disable(){}};const waterInk=water.create(three);
  const i={getContext:()=>({isContextLost:()=>false}),domElement:{}};
  const KordaCompat={specialize(){}},KordaStill={drain(){},checked:()=>true,snapshot:()=>({png:true})};
  function v(w,mode){calls.push(mode);if(mode!==4||!w.large)return true;
   if(reason==="shader")stillProbe.rejected=true;return false}
  function M(){calls.push('direct');return 'degraded'}
  `+island+`;still`
- return {calls,draw:vm.runInNewContext(source,{initial,calls,reason})}
+ return {calls,draw:vm.runInNewContext(source,{initial,calls,reason,water,three})}
 }
 test('island: recoverable high-resolution error retries smaller PRO before any lower grade',()=>{
  const r=islandRig('memory')

@@ -1,7 +1,10 @@
 // Runs before either world reads its save. Only GO 2 owns these keys.
 const Campaign=(()=>{
   const winter=location.pathname.endsWith('/winter.html')
-  const progress=['go2.armory.1','go2.rescue.1','go2.delivery.2','go2.journal.1','go2.keep.1','go2.started','go2.save.auto']
+  const progress=['go2.armory.1','go2.rescue.1','go2.delivery.2','go2.journal.1','go2.keep.1','go2.started','go2.save.auto','go2.storyjournal.1','go2.outposts.2','go2.world-events.1','go2.destruction.1']
+  const storage=globalThis.Go2Storage
+  const atomic=(fn)=>storage?storage.transaction(fn,{allowVolatile:true}):fn()
+  const validateSlot=data=>storage?storage.validateSlot(data):!!data&&(typeof data.winter==='string'||Array.isArray(data.p)&&data.p.length===3&&data.p.every(Number.isFinite)&&Array.isArray(data.state)&&data.state.length===3)
   const checkpoint='go2.winter.1',version='go2.campaign.1'
   const cameraKey='go2-camera-view'
   let sessionCamera
@@ -13,13 +16,23 @@ const Campaign=(()=>{
   }
   const get=k=>{try{return localStorage.getItem(k)}catch{return null}}
   function reset(all){
-    try{
-      for(const key of [...progress,checkpoint])localStorage.removeItem(key)
+    return atomic(()=>{
+      for(const key of [...progress,checkpoint,'go2.winter.date'])localStorage.removeItem(key)
       if(all)localStorage.removeItem('go2.save.manual')
       localStorage.setItem(version,'winter')
+    })
+  }
+  if(!get(version)){
+    try{
+      // Preserve valid pre-migration saves even if the old campaign marker
+      // was lost. The new journal never deletes the original legacy records.
+      let slot
+      try{slot=JSON.parse(get('go2.save.auto')||'null')}catch{}
+      if(storage&&(validateSlot(slot)&&slot?.p||get('go2.delivery.2')||get('go2.keep.1')))atomic(()=>localStorage.setItem(version,'island'))
+      else if(storage&&get(checkpoint))atomic(()=>localStorage.setItem(version,'winter'))
+      else reset(!storage&&!new URLSearchParams(location.search).has('chapterStart'))
     }catch{}
   }
-  if(!get(version))reset(!new URLSearchParams(location.search).has('chapterStart'))
   const winterStages=[
     ['intro:approach','Начало пути'],['intro:reveal','Конец тропы'],['intro:drift','Сугробы'],['intro:gorge','Ущелье'],
     ['intro:avalanche','Лавина'],['intro:whiteout','Метель'],['intro:shelter','Подход к хижине'],['intro:arrival','Вход в хижину'],
@@ -31,13 +44,14 @@ const Campaign=(()=>{
   const islandStages=[['arrival','Пробуждение на пляже'],['beach','Пролог · После шторма'],['mission2','02  Лесной стан'],
     ['mission3','03  Затопленная Заводь'],['mission4','04  Солнечный телеграф'],['mission5','05  Последний промер'],
     ['mission6','06  Эхо перевала'],['castle','Замок'],['nests','Гнёзда скебобов'],
-    ['rail','Последняя смена'],['tide','Под обратной волной'],['zenith','Небо под ногами']]
+    ['rail','Последняя смена'],['tide','Под обратной волной'],['zenith','Небо под ногами'],['beacon','Финал · Город под маяком']]
   const lineStages=['rail','tide','zenith']
   const valid=(list,id)=>list.some(([key])=>key===id)
   function unlocked(id){
-    if(!lineStages.includes(id)&&!/^mission|^(castle|nests)$/.test(id))return true
+    if(id!=='beacon'&&!lineStages.includes(id)&&!/^mission|^(castle|nests)$/.test(id))return true
     try{
       const data=JSON.parse(get('go2.delivery.2')),keep=JSON.parse(get('go2.keep.1'))
+      if(id==='beacon')return !!(keep?.eyrie?.line?.complete||keep?.ending?.complete)
       if(!data?.done)return false
       if(lineStages.includes(id))return !!keep?.eyrie?.done&&(keep.eyrie.line?.chapter||0)>=lineStages.indexOf(id)
       if(id==='nests')return !!keep?.end
@@ -48,8 +62,7 @@ const Campaign=(()=>{
   const winterPoint=id=>winterStages.find(([key])=>key===id)
   const stamp='go2.winter.date'
   function markWinter(stage){
-    localStorage.setItem(checkpoint,stage)
-    localStorage.setItem(stamp,String(Date.now()))
+    atomic(()=>{localStorage.setItem(checkpoint,stage);localStorage.setItem(stamp,String(Date.now()))})
   }
   function winterAuto(){
     const point=winterPoint(get(checkpoint))
@@ -57,13 +70,16 @@ const Campaign=(()=>{
   }
   function restoreWinter(data){
     // Winter precedes the island. Even legacy slots must start with a clean coast.
-    const keys=[...progress,checkpoint,version,stamp],before=keys.map(get)
-    try{
+    const apply=()=>{
       progress.forEach(k=>localStorage.removeItem(k))
       if(data.arsenal)localStorage.setItem('go2.armory.1',JSON.stringify(data.arsenal))
+      if(data.storyJournal!=null)localStorage.setItem('go2.storyjournal.1',data.storyJournal)
       markWinter(data.winter)
       localStorage.setItem(version,'winter')
-    }catch(error){
+    }
+    if(storage)return atomic(apply)
+    const keys=[...progress,checkpoint,version,stamp],before=keys.map(get)
+    try{apply()}catch(error){
       keys.forEach(k=>localStorage.removeItem(k))
       before.forEach((v,i)=>{if(v!==null)localStorage.setItem(keys[i],v)})
       throw error
@@ -72,14 +88,14 @@ const Campaign=(()=>{
   function saveWinter(){
     const [stage,name]=winterPoint(get(checkpoint))||winterPoint(location.hash.slice(1))||winterStages[0]
     try{
-      localStorage.setItem('go2.save.manual',JSON.stringify({winter:stage,place:'Пролог · '+name,date:Date.now(),arsenal:Arsenal.state}))
-      return true
+      localStorage.setItem('go2.save.manual',JSON.stringify({schema:2,winter:stage,place:'Пролог · '+name,date:Date.now(),arsenal:Arsenal.state,storyJournal:get('go2.storyjournal.1')}))
+      return !storage||storage.canWrite
     }catch{return false}
   }
   if(winter&&new URLSearchParams(location.search).has('manual')){
     try{
       const data=JSON.parse(get(new URLSearchParams(location.search).get('slot')==='previous'?'go2.save.previous':'go2.save.manual'))
-      if(winterPoint(data?.winter)&&String(data.date)===new URLSearchParams(location.search).get('manual')){
+      if(validateSlot(data)&&winterPoint(data?.winter)&&String(data.date)===new URLSearchParams(location.search).get('manual')){
         restoreWinter(data)
         history.replaceState(null,'',route(location.pathname+'#'+data.winter))
       }
@@ -92,53 +108,94 @@ const Campaign=(()=>{
         next.searchParams.set(key,current.searchParams.get(key))
     return next.pathname+next.search+next.hash
   }
+  // An import or mode switch commits a new active branch. A fragment-only
+  // navigation would leave this document pinned to the old branch/epoch.
+  function navigateReload(target){
+    const next=new URL(route(target),location.href),current=new URL(location.href)
+    const destination=next.pathname+next.search+next.hash
+    if(next.origin===current.origin&&next.pathname===current.pathname&&next.search===current.search){
+      history.replaceState(null,'',destination)
+      location.reload()
+    }else location.assign(next.href)
+  }
+  // Destructive "new game" is only authorised by the confirmed menu action.
+  // Shared links and browser history must not silently erase the current run.
+  const newIntentKey='go2.newgame.intent'
+  function readNewIntent(){
+    try{const data=JSON.parse(sessionStorage.getItem(newIntentKey)||'null');if(data)return data}catch{}
+    try{return window.top.__go2NewGameIntent||null}catch{return null}
+  }
+  function clearNewIntent(){try{sessionStorage.removeItem(newIntentKey)}catch{}try{delete window.top.__go2NewGameIntent}catch{}}
+  function newGameRoute(){
+    const token=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
+    const data={token,until:Date.now()+600000,mode:storage?.mode||'campaign'}
+    try{sessionStorage.setItem(newIntentKey,JSON.stringify(data))}catch{}
+    try{window.top.__go2NewGameIntent=data}catch{}
+    if(storage&&readNewIntent()?.token!==token)return null
+    return route('./winter.html?chapterStart=new&go2.newToken='+encodeURIComponent(token)+'#intro:approach')
+  }
   const linked=!!location.hash
   let hash=location.hash.slice(1)
-  const stageSelection=new URLSearchParams(location.search).get('chapterStart')==='select'
+  const chapterParams=new URLSearchParams(location.search)
+  const stageSelection=chapterParams.get('chapterStart')==='select'
+  let newAuthorized=true
+  if(storage&&chapterParams.get('chapterStart')==='new'){
+    const intent=readNewIntent(),token=chapterParams.get('go2.newToken')
+    newAuthorized=!!token&&intent?.token===token&&Number.isFinite(intent.until)&&Date.now()<=intent.until&&intent.mode===storage.mode
+    if(newAuthorized)clearNewIntent()
+    else{
+      hash=''
+      if(get(version)==='island')location.replace(route('./'+destination()))
+      else{hash=valid(winterStages,get(checkpoint))?get(checkpoint):'';history.replaceState(null,'',route(location.pathname+(hash?'#'+hash:'')))}
+    }
+  }
   if(!winter&&!unlocked(hash)&&!stageSelection){
     hash=''
     history.replaceState(null,'',route(location.pathname))
   }
-  if(new URLSearchParams(location.search).has('chapterStart')&&valid(winter?winterStages:islandStages,hash)){
-    // Reset on the destination page, after the old pagehide autosave.
-    const keep=get('go2.keep.1')
-    const carry={}
-    if(stageSelection){
-      // The departing page has now written its final snapshot. Store it separately
-      // before replacing mission checkpoints, even when skipping between worlds.
-      const last=winterAuto()
-      let arsenal
-      try{arsenal=JSON.parse(get('go2.armory.1'))}catch{}
-      const snapshot=last?JSON.stringify({...last,arsenal}):get('go2.save.auto')
-      if(snapshot)localStorage.setItem('go2.save.previous',snapshot)
-      let book
-      try{book=JSON.parse(get('go2.delivery.2'))}catch{}
-      for(const field of ['med','opened','outposts'])if(book?.[field]!=null)carry[field]=book[field]
-      for(const key of ['go2.rescue.1','go2.delivery.2','go2.keep.1','go2.started','go2.save.auto',checkpoint])localStorage.removeItem(key)
-      localStorage.setItem(version,winter?'winter':'island')
-      if(Object.keys(carry).length)localStorage.setItem('go2.delivery.2',JSON.stringify({...carry,stage:-1}))
-    }else reset(false)
-    history.replaceState(null,'',route(location.pathname+'#'+hash))
-    if(!winter&&hash!=='arrival'&&hash!=='beach'){
-      const next=Number(hash.slice(7))||7
-      try{
-        if(lineStages.includes(hash)&&stageSelection){
-          const chapter=lineStages.indexOf(hash)
-          localStorage.setItem('go2.keep.1',JSON.stringify({
-            end:true,started:true,bossHP:0,flags:{'r5!':true},
-            eyrie:{saved:7,dead:{boss:true,court4:true,'court-4':true},done:true,line:{chapter,step:0}}
-          }))
-        }else if(hash==='nests'&&stageSelection){
-          // Only the castle is complete. Start outside with all three cages locked.
-          localStorage.setItem('go2.keep.1',JSON.stringify({
-            end:true,started:true,bossHP:0,flags:{'r5!':true},
-            eyrie:{saved:0,dead:{},done:false}
-          }))
+  if(newAuthorized&&chapterParams.has('chapterStart')&&valid(winter?winterStages:islandStages,hash)){
+    // One storage transaction includes branch selection, checkpoint backup,
+    // reset and initial mission state. Explicit replays never touch campaign.
+    try{
+      atomic(()=>{
+        if(storage&&(stageSelection||new URLSearchParams(location.search).get('chapterStart')!=='new')){
+          const result=storage.enterMode('replay',{activate:true});if(!result.ok)throw Error(result.message)
         }
-        else if(next===7&&keep&&!stageSelection)localStorage.setItem('go2.keep.1',keep)
-        localStorage.setItem('go2.rescue.1','15')
-        localStorage.setItem('go2.delivery.2',JSON.stringify({...carry,done:true,club:true,dead:31,next,stage:-1}))
-      }catch{}
+        const keep=get('go2.keep.1'),carry={}
+        if(stageSelection){
+          const last=winterAuto()
+          let arsenal
+          try{arsenal=JSON.parse(get('go2.armory.1'))}catch{}
+          const snapshot=last?JSON.stringify({...last,arsenal,storyJournal:get('go2.storyjournal.1')}):get('go2.save.auto')
+          if(snapshot)localStorage.setItem('go2.save.previous',snapshot)
+          let book
+          try{book=JSON.parse(get('go2.delivery.2'))}catch{}
+          for(const field of ['med','opened','outposts'])if(book?.[field]!=null)carry[field]=book[field]
+          for(const key of ['go2.rescue.1','go2.delivery.2','go2.keep.1','go2.started','go2.save.auto',checkpoint])localStorage.removeItem(key)
+          localStorage.setItem(version,winter?'winter':'island')
+          if(Object.keys(carry).length)localStorage.setItem('go2.delivery.2',JSON.stringify({...carry,stage:-1}))
+        }else reset(false)
+        if(!winter&&hash!=='arrival'&&hash!=='beach'){
+          const next=Number(hash.slice(7))||7
+          if(hash==='beacon'&&stageSelection){
+            localStorage.setItem('go2.keep.1',JSON.stringify({end:true,started:true,bossHP:0,flags:{'r5!':true},
+              eyrie:{saved:7,dead:{boss:true,court4:true,'court-4':true},done:true,line:{chapter:2,step:6,complete:true}},ending:{step:0}}))
+          }else if(lineStages.includes(hash)&&stageSelection){
+            const chapter=lineStages.indexOf(hash)
+            localStorage.setItem('go2.keep.1',JSON.stringify({end:true,started:true,bossHP:0,flags:{'r5!':true},
+              eyrie:{saved:7,dead:{boss:true,court4:true,'court-4':true},done:true,line:{chapter,step:0}}}))
+          }else if(hash==='nests'&&stageSelection){
+            localStorage.setItem('go2.keep.1',JSON.stringify({end:true,started:true,bossHP:0,flags:{'r5!':true},eyrie:{saved:0,dead:{},done:false}}))
+          }else if(next===7&&keep&&!stageSelection)localStorage.setItem('go2.keep.1',keep)
+          localStorage.setItem('go2.rescue.1','15')
+          localStorage.setItem('go2.delivery.2',JSON.stringify({...carry,done:true,club:true,dead:31,next,stage:-1}))
+        }
+      })
+      history.replaceState(null,'',route(location.pathname+'#'+hash))
+    }catch(error){
+      // A refused write cannot leave a half-initialised new mission URL.
+      console.warn('GO2 stage selection was not saved',error?.message||error)
+      hash='';history.replaceState(null,'',route(location.pathname))
     }
   }
   if(winter&&!hash&&get(version)==='winter'&&valid(winterStages,get(checkpoint))){
@@ -153,7 +210,7 @@ const Campaign=(()=>{
     }
     let slot
     try{slot=JSON.parse(get('go2.save.auto'))}catch{}
-    if(slot?.p?.length===3&&slot.p.every(Number.isFinite)&&slot.state?.length===3)return '#load-auto'
+    if(validateSlot(slot)&&Array.isArray(slot.p))return '#load-auto'
     return get('go2.delivery.2')?'#beach':'#arrival'
   }
   if(!winter&&linked){
@@ -178,13 +235,21 @@ const Campaign=(()=>{
     return '<path d="'+name+'" stroke="#2b1938" stroke-width="7" transform="translate(0 3)"/><path d="'+name+'" stroke="#2b1938" stroke-width="5"/><path d="'+name+'" fill="#fff3d4"/><path fill="#24172f" d="M162 0h90v4h5v42h-5v4h-90v-4h-5V4h5z"/><path fill="#e98622" d="M162 4h90v39h-90z"/><path fill="#ffd43f" d="M162 4h90v36h-90z"/><path fill="#fff39a" d="M162 4h90v2h-90z"/><path fill="#281933" d="'+go+'"/>'
   }
   // Preferences shared by the launcher, winter and island runtimes.
-  const values={resolution:90,master:100,music:100,intro:100,look:100,vertical:100,swipe:100,invert:0,motion:1}
-  const limits={resolution:[50,100],look:[25,200],vertical:[25,200],swipe:[50,175],invert:[0,1],motion:[0,1]}
+  const values={resolution:90,master:100,music:100,intro:100,sfx:100,ambient:100,radio:100,look:100,vertical:100,swipe:100,invert:0,motion:1,classicPixels:0,explicitTouch:0,uiScale:100,fullscreen:0}
+  const limits={resolution:[50,100],look:[25,200],vertical:[25,200],swipe:[50,175],invert:[0,1],motion:[0,1],classicPixels:[0,1],explicitTouch:[0,1],uiScale:[100,130],fullscreen:[0,1]}
+  let challenge=get('go2.pref.challenge')==='challenge'?'challenge':'story'
+  function setChallenge(mode){challenge=mode==='challenge'?'challenge':'story';try{localStorage.setItem('go2.pref.challenge',challenge)}catch{} }
   for(const key in values){
     const value=Number(get('go2.pref.'+key)??values[key])
     const [min,max]=limits[key]||[0,100]
     if(Number.isFinite(value))values[key]=Math.max(min,Math.min(max,value))
   }
+  function applyUI(){
+    const root=globalThis.document?.documentElement
+    root?.classList?.toggle?.('go2-explicit-touch',!!values.explicitTouch)
+    root?.style?.setProperty?.('--go2-ui-scale',values.uiScale/100)
+  }
+  applyUI()
   const buses=new Map()
   function master(context){
     if(!buses.has(context)){
@@ -193,9 +258,9 @@ const Campaign=(()=>{
       if(window.go2Standby)window.addEventListener('go2land',()=>{
         node.gain.setTargetAtTime(values.master/100,context.currentTime,.12)
       },{once:true})
-      node.connect(context.destination)
+      if(globalThis.KordaMix)KordaMix.connectMaster(context,node);else node.connect(context.destination)
       // The shell outlives this document. Detach loops on chapter changes.
-      window.addEventListener('pagehide',event=>{if(!event.persisted)node.disconnect()})
+      window.addEventListener('pagehide',event=>{if(!event.persisted){globalThis.KordaMix?.detachMaster?.(node);node.disconnect()}})
       buses.set(context,node)
     }
     return buses.get(context)
@@ -207,7 +272,9 @@ const Campaign=(()=>{
       if(ctx.state==='closed')buses.delete(ctx)
       else bus.gain.setTargetAtTime(value/100,ctx.currentTime,.025)
     }
-    if(['music','master','intro'].includes(key))window.dispatchEvent(new Event('go2volume'))
+    if(['music','master','intro','sfx','ambient','radio'].includes(key))window.dispatchEvent(new Event('go2volume'))
+    if(key==='classicPixels')window.dispatchEvent(new Event('go2ink'))
+    if(key==='explicitTouch'||key==='uiScale')applyUI()
   }
   function settings(mode,back){
     const by=id=>document.getElementById(id)
@@ -306,12 +373,16 @@ const Campaign=(()=>{
     proxy('audio',title?'titleMusic':'music','Музыка')
     range('audio','music','Громкость музыки')
     range('audio','intro','Громкость заставки')
+    range('audio','sfx','Звуковые эффекты')
+    range('audio','ambient','Окружение')
+    range('audio','radio','Рация')
     const graphics=by(winter?'fx':title?'titleGraphics':'southGraphics')
     const picker=add('video','<label class="profile">Графика<select data-setting="profile" aria-label="Графика"></select></label>').querySelector('select')
     Object.entries(KordaPro.labels).forEach(([i,text])=>picker.add(new Option(text,i)))
     picker.value=KordaPro.read()
     picker.onchange=()=>graphics.setProfile(Number(picker.value))
     range('video','resolution','Масштаб рендера')
+    option('video','classicPixels','Классическая сетка пикселей',()=>values.classicPixels?'Вкл':'Выкл',()=>change('classicPixels',1-values.classicPixels))
     add('video','<small>MEDIUM — классические пиксели. PRO — объёмный свет и отражения. PRO+ — более точные тени, лучи и отражения. Высокая нагрузка на графику.</small>')
     const cam=add('video','<label class="profile">Камера<select data-setting="camera" aria-label="Камера"><option value="top">Сверху</option><option value="3d">3D</option></select></label>').querySelector('select')
     cam.value=cameraTop()?'top':'3d'
@@ -321,7 +392,22 @@ const Campaign=(()=>{
       panel.close();panel.remove()
       KordaTitle.photo()
     })
-    const chapters=add('general','<details><summary>Выбор этапа</summary><div class="journey"><select aria-label="Этап"></select><button class="launch">Перейти</button></div><small>Доступны все главы, включая непройденные.</small></details>')
+    const storage=globalThis.Go2Storage
+    if(storage){
+      const modes={campaign:'Кампания',replay:'Повтор главы',creative:'Творческий режим'}
+      add('general','<small class="activeMode">Режим: '+(modes[storage.mode]||modes.campaign)+'</small>')
+      if(storage.mode!=='campaign')option('general','returnCampaign','Вернуться к кампании',()=> '→',()=>{
+        const result=storage.returnCampaign();if(result.ok)navigateReload('./');else add('general','<small role="status"></small>').textContent=result.message
+      })
+      const saveTools=add('general','<details><summary>Сохранения на этом устройстве</summary><p role="status" class="saveHealthText"></p><div class="saveTools"><button type="button" data-save="retry">Повторить запись</button><button type="button" data-save="export">Скачать сейв</button><label class="importSlot">Импортировать сейв<input data-save="import" type="file" accept=".json,application/json"></label></div><small>Копия содержит все три режима: кампанию, повтор главы и творчество. Импорт заменяет прогресс всех режимов. Сначала скачайте текущую копию, чтобы иметь возможность вернуть её.</small></details>')
+      const health=saveTools.querySelector('.saveHealthText'),retry=saveTools.querySelector('[data-save=retry]'),input=saveTools.querySelector('input'),download=saveTools.querySelector('[data-save=export]')
+      const state=()=>{const v=storage.status;health.textContent=v.state==='ok'?'Сохранение доступно на этом устройстве.':v.message||'Запись пока недоступна.';retry.hidden=v.state==='ok'}
+      addEventListener('go2storagehealth',state);addEventListener('go2storagechange',state);panel.addEventListener('close',()=>{removeEventListener('go2storagehealth',state);removeEventListener('go2storagechange',state)},{once:true});state()
+      retry.onclick=()=>{const r=storage.retry();state();if(r?.message)health.textContent=r.message}
+      download.onclick=()=>{try{const blob=new Blob([storage.exportSave()],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='KNOPIK_GO2-save-all.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}catch(e){health.textContent='Не удалось скачать сейв. '+String(e.message||e)}}
+      input.onchange=async()=>{const file=input.files?.[0];if(!file)return;try{if(file.size>16*1024*1024)throw Error('Файл слишком большой');const json=await file.text();if(!confirm('Импортировать эту копию игры? Будет заменён весь прогресс KNOPIK GO2 во всех трёх режимах: кампания, повтор главы и творчество. Рекомендуем сначала скачать текущий сейв. Продолжить?'))return;const r=storage.importSave(json);health.textContent=r.message;if(r.ok)navigateReload('./')}catch(e){health.textContent=String(e.message||e)}finally{input.value=''}}
+    }
+    const chapters=add('general','<details><summary>Повтор главы · возможны спойлеры</summary><div class="journey"><select aria-label="Этап"></select><button class="launch">Перейти</button></div><small>Доступны все главы, включая непройденные. Повтор идёт отдельно от основной кампании.</small></details>')
     const stage=chapters.querySelector('select')
     for(const [path,name,list] of [['winter.html','Зимний пролог',winterStages],['','Остров Корда',islandStages]]){
       const group=document.createElement('optgroup')
@@ -332,7 +418,7 @@ const Campaign=(()=>{
     stage.value='./'+(winter?'winter.html':'')+'?chapterStart=select#'+(winter?get(checkpoint)||winterStages[0][0]:hash||'arrival')
     if(!stage.value)stage.selectedIndex=0
     chapters.querySelector('button').onclick=()=>{
-      if(confirm('Перейти к выбранному этапу? Этап начнётся сначала. Рюкзак и находки останутся. Предыдущая точка будет доступна в меню загрузки.'))location.assign(route(stage.value))
+      if(confirm('Повторить выбранную главу? Возможны спойлеры. Основной прогресс останется в кампании.')){const launch=()=>navigateReload(stage.value);if(window.go2LandscapeAction)window.go2LandscapeAction(launch);else launch()}
     }
     const root=location.ancestorOrigins?.[0]===location.origin?window.parent.document:document
     if(root.fullscreenEnabled){
@@ -343,6 +429,11 @@ const Campaign=(()=>{
       root.addEventListener('fullscreenchange',sync)
       panel.addEventListener('close',()=>root.removeEventListener('fullscreenchange',sync),{once:true})
     }
+    option('controls','explicitTouch','Явные кнопки бега / прыжка / переката',()=>values.explicitTouch?'Вкл':'Выкл',()=>change('explicitTouch',1-values.explicitTouch))
+    range('general','uiScale','Размер интерфейса')
+    option('general','challenge','Сложность боя',()=>challenge==='challenge'?'Испытание':'История',()=>setChallenge(challenge==='challenge'?'story':'challenge'))
+    add('general','<small>История — урон боссу сохраняется после поражения. Испытание — повтор текущей фазы с той же контрольной точки. Кольчуга −6%, панцирь −10% к сухому наземному бегу; ходьба без изменений.</small>')
+    option('general','autoFullscreen','Полный экран при запуске',()=>values.fullscreen?'Вкл':'Выкл',()=>change('fullscreen',1-values.fullscreen))
     range('controls','look','Камера по горизонтали')
     range('controls','vertical','Камера по вертикали')
     if(!KordaPro.desktop||navigator.maxTouchPoints)range('controls','swipe','Длина свайпа')
@@ -351,9 +442,7 @@ const Campaign=(()=>{
       panel.classList.toggle('still',!values.motion)
     })
     option('controls','invert','Инверсия по вертикали',()=>values.invert?'Вкл':'Выкл',()=>change('invert',1-values.invert))
-    const hints=KordaPro.desktop?
-      [['Движение','W A S D'],['Бег','Shift'],['Прыжок','Пробел'],['Орлиное зрение','F'],['Шприц','H'],['Оружие','Tab · 1–6 · колесо мыши'],['Рюкзак','R'],['Перезарядка','X'],['Живчик','Z'],['Камера','C'],['Фоторежим','O']]:
-      [['Движение','Левый стик'],['Бег','Удерживай справа'],['Прыжок','Смахни вверх справа'],['Перекат','Смахни вниз справа'],['Рюкзак','Нажми на портрет']]
+    const hints=KordaPro.desktop?Go2UI.desktop:Go2UI.touch
     add('controls','<dl>'+hints.map(([what,key])=>'<dt>'+what+'</dt><dd>'+key+'</dd>').join('')+'</dl>')
     if(mode==='game'){
       proxy('general','daySetting','Время')
@@ -362,6 +451,12 @@ const Campaign=(()=>{
     }
     if(!winter)proxy('general',title?'titleFly':'southExit','Свободная камера',true)
     chapters.ontoggle=()=>{if(chapters.open)chapters.scrollIntoView({block:"nearest"})}
+    // Item grants are never available in the canonical story or replay mode.
+    if(storage&&storage.mode!=='creative')option('general','creative','Творческий режим',()=> '→',()=>{
+      if(!confirm('Открыть отдельную творческую копию? Основная кампания останется нетронутой.'))return
+      const result=storage.enterMode('creative');if(result.ok)navigateReload('./');else add('general','<small role="status"></small>').textContent=result.message
+    })
+    if(storage?.mode==='creative'){
     const creative=document.createElement('details')
     creative.innerHTML='<summary>Творческий режим · Выдать предмет</summary><div class="journey"><select aria-label="Предмет"></select><button>Выдать</button></div><small role="status"></small>'
     const list=creative.querySelector('select')
@@ -378,6 +473,7 @@ const Campaign=(()=>{
       if(creative.open&&creative.closest('dialog[open]'))creative.scrollIntoView({block:'nearest'})
     }
     rows('general').append(creative)
+    }
     panel.showModal()
     select(tabs[0])
     tabs[0].focus({preventScroll:true})
@@ -397,9 +493,9 @@ const Campaign=(()=>{
       buttons[(buttons.indexOf(nav)+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()
     }
   },true)
-  return {route,cameraTop,setCamera,get resolution(){return values.resolution/100},winterPoint,saveWinter,markWinter,winterAuto,settings,ready,destination,brand,master,
+  return {route,validateSlot,newGameRoute,cameraTop,setCamera,get resolution(){return values.resolution/100},winterPoint,saveWinter,markWinter,winterAuto,settings,ready,destination,brand,master,
     get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
-    get introLevel(){return values.intro/100},get motion(){return !!values.motion},
+    get introLevel(){return values.intro/100},get sfxLevel(){return values.sfx/100},get ambientLevel(){return values.ambient/100},get radioLevel(){return values.radio/100},get classicPixels(){return !!values.classicPixels},get autoFullscreen(){return !!values.fullscreen},get challenge(){return challenge},get motion(){return !!values.motion},
     get swipe(){return values.swipe/100},
     get lookX(){return values.look/100},get lookY(){return values.vertical/(values.invert?-100:100)}}
 })()

@@ -25,7 +25,7 @@ seed="""if(!localStorage.getItem('gallery.qa.seed')){
 localStorage.setItem('gallery.qa.seed','1');localStorage.setItem('go2.ident.v5.seen','1');
 localStorage.setItem('go2.campaign.1','island');
 localStorage.setItem('go2.rescue.1','7');
-localStorage.setItem('go2.save.manual','fixture-manual-unchanged');
+localStorage.setItem('go2.save.manual',JSON.stringify({p:[1,2,3],state:[null,null,null],place:'fixture-manual-unchanged'}));
 }"""
 save="""async(n)=>{
  const c=document.createElement('canvas');c.width=1280;c.height=720;
@@ -138,7 +138,7 @@ with sync_playwright() as pw:
  assert f.locator('#go2OpenAlbum').is_visible()
  f.wait_for_function("!document.documentElement.classList.contains('go2-album-open')")
  assert f.evaluate("!KordaTitle.active")
- assert f.evaluate("localStorage['go2.save.manual']")== 'fixture-manual-unchanged'
+ assert f.evaluate("JSON.parse(localStorage['go2.save.manual']).place")== 'fixture-manual-unchanged'
  assert f.evaluate("localStorage['go2.rescue.1']")=='7'
  # One more genuine reload tests committed deletion, not just DOM removal.
  with tab.expect_event('framenavigated',predicate=lambda q:q==f,timeout=60000):

@@ -113,7 +113,7 @@ const KordaPro=(()=>{
       // Leave saturated ink, white snow and skin markings intact.
       float vibrance=(1.-smoothstep(.21,.76,range))*mid;
       float paper=1.-smoothstep(.72,.99,y);
-      vec3 graded=c+(c-y)*vibrance*.16+mid*(paper*tint+.084*(y-.46));
+      vec3 graded=c+(c-y)*vibrance*.10+mid*(paper*tint+.084*(y-.46));
       return clamp(mix(c,graded,hero?.45:1.),0.,1.);
     }
     uniform bool proMode,photoPrint;
@@ -202,7 +202,7 @@ const KordaPro=(()=>{
           vec2 b=texel*(1.+farT*(2.-1.4*gloss));
           vec3 echo=texture2D(img,st).rgb*.4;
           echo+=.15*(texture2D(img,st+b).rgb+texture2D(img,st-b).rgb
-               +texture2D(img,st+b*vec2(-1.,1.)).rgb+texture2D(img,st+b*vec2(-1.,1.)).rgb);
+               +texture2D(img,st+b*vec2(-1.,1.)).rgb+texture2D(img,st+b*vec2(1.,-1.)).rgb);
           float fresnel=.33+.52*pow(1.-cosine,4.);
           return mix(base,min(echo,vec3(3.5)),gloss*fresnel*visibility);
         }
@@ -253,7 +253,7 @@ const KordaPro=(()=>{
         bounceLight*=norm;
         float fade=1.-smoothstep(68.,125.,eye);
         // Keep transparent water above the depth of the seabed luminous.
-        fade*=1.-.72*smoothstep(.04,.34,min(col.g,col.b)-col.r);
+        fade*=1.-.72*go2WaterAt(v);
         col*=exp(-vec3(.082,.076,.065)*${desktop?1:2}.*ao*fade);
         col+=sqrt(col)*bounceLight*${desktop?".043":".086"}*fade;
         // Fresnel catches on grazing facets. Link the rim to the actual

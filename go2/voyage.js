@@ -13,6 +13,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   function span(x,z,horizontal,length,width,profile,name,open=[],heading=null){
     const dx=heading?.dx??Number(horizontal),dz=heading?.dz??Number(!horizontal)
     const yaw=-Math.atan2(dz,dx)
+    const gap=(s,u,v=u)=>open.some(t=>{const n=typeof t==="number"?t:t.u;return (typeof t==="number"||t.side===s)&&n>=u-1.55&&n<=v+1.55});
     const axis=(u,v)=>[x+dx*u-dz*v,z+dz*u+dx*v]
     routes.push({x,z,dx,dz,length,width,profile})
     model(x,0,z,name,({box,rod,pole,bud})=>{
@@ -32,7 +33,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
         for(let j=0;j<=m;j++){
           const u=j*length/m,h=profile(u),prev=(j-1)*length/m
           if(j)rod(oak,point(prev,profile(prev)-.23,v),point(u,h-.23,v),.13)
-          if(open.some(t=>Math.abs(t-u)<1.55))continue
+          if(gap(s,u))continue
           const [a,b]=axis(u,v)
           const depth=heading?Math.max(1.48,h-terrain(a,b)+.6):3.89
           pole(oak,a-x,h+(1.05-depth)*.5,b-z,.144,depth+1.05,.144)
@@ -47,7 +48,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
             bud(gold,a-x,h+1.36,b-z,.16,.22,.16)
             pole(tar,a-x,h+1.6,b-z,.224,.088,.224)
           }
-          if(!j||open.some(t=>t>=prev-1.54&&t<=u+1.54))continue
+          if(!j||gap(s,prev,u))continue
           rails.push({a,b,h,dx,dz,len:length/m})
           for(let k=0;k<3;k++){
             const cord=q=>point(prev+(u-prev)*q,profile(prev+(u-prev)*q)+.84-.18*Math.sin(q*Math.PI),v)
@@ -68,7 +69,8 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     }
   }
   const bank=1.64-.9/7+.61*Math.sin(Math.PI*2/3)-.16
-  span(X-24,Z+20,true,48,2.9,u=>bank+.34*Math.sin(Math.PI*u/48),"Мост фонарщиков",[0,48])
+  span(X-24,Z+20,true,48,2.9,u=>bank+.34*Math.sin(Math.PI*u/48),"Мост фонарщиков",[0,48,{u:31.7,side:-1}]);
+  const pump=globalThis.PumpBasin?.create(X,Z,bank,model);
   // The west wheel opens onto a single lantern bridge. It meets the
   // natural rise on the island, not a second invisible floor under it.
   const fortX=X-56,fortZ=Z+20
@@ -289,6 +291,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     }
   })
   function deck(x,z){
+    const service=pump?.surface(x,z);if(service)return service.floor;
     if(x>=J-23&&x<=J-12&&Math.abs(z-K-7)<1.35)return 1.69+.02*(x-J+23)
     if(x<X-47||x>X+145)return null
     for(const r of routes){
@@ -298,6 +301,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     return null
   }
   function contact(p){
+    pump?.contact(p);
     if(Math.abs(p.x-fortX)<15&&Math.abs(p.z-fortZ)<15){
       for(const [x,z,r] of barricades){
         const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz)
@@ -512,5 +516,5 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   const keeper=islandCharacter(art,'keeper')
   keeper.name="Шлюз · Фонарщик"
   keeper.position.set(gate.x+1.12,gate.y-1.26,gate.z+.24);scene.add(keeper)
-  return {sites,pumpKey,moorings,teeth,deck,contact,devices,cutter,routes,wrecks,ranger,keeper,lamps,patrol:ForestPost.patrol.map(offset)}
+  return {sites,pumpKey,pump,moorings,teeth,deck,contact,devices,cutter,routes,wrecks,ranger,keeper,lamps,patrol:ForestPost.patrol.map(offset)}
 }

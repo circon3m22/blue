@@ -54,14 +54,14 @@ globalThis.kordaPrint = `
  vec3 plate(vec3 rgb,bool hero,float zEye){
    float tone=dot(rgb,vec3(.25,.65,.10));
    float mid=smoothstep(.04,.44,tone)*(1.-smoothstep(.75,1.,tone));
-   rgb=mix(vec3(tone),rgb,1.+mid*(hero?.07:.19));
+   rgb=mix(vec3(tone),rgb,1.+mid*(hero?.07:.11));
    rgb+=vec3(-.014,-.008,.031)*(1.-smoothstep(.04,.49,tone));
    rgb+=vec3(.023,.013,-.017)*smoothstep(.5,.91,tone);
    float grain=paperGrain(floor(v/px));
    float ink=hero?.25:inkStrength;
    // Quantise brightness separately so pale sky and snow retain their hue.
    float steps=mix(38.,19.,ink);
-   float band=floor(tone*steps+.5+grain*.55)/steps-tone;
+   float band=floor(tone*steps+.5+grain*.34)/steps-tone;
    return clamp(rgb+band*ink,0.,1.);
  }
 `

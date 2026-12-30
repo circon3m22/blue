@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
+const T=require('three'),water=vm.runInNewContext(fs.readFileSync(require.resolve('../water-ink.js'),'utf8')+';KordaWaterInk')
 
 // Exercise the production recovery loop, substituting only the expensive colour/composite work.
 // The native WebGL A/B separately injects two shader link failures and checks framebuffer pixels.
@@ -32,7 +33,8 @@ function pipeline(mode) {
     }}
   const section=range('    let h="",f="normal"','    function v(w, T, C, D)')+
     'function v(w,t,c,d){g("color",w,c);return true}\n'+range('    function M(w, T, C', '  function coastDusk(')
-  run=vm.runInNewContext('(function fixture(i){let shadowsSupported=true; const air={reset(){}};'+section+')', {
+  run=vm.runInNewContext('(function fixture(i){let shadowsSupported=true; const air={reset(){}};const waterInk=water.create(three);'+section+')', {
+    water,three:T,
     be:{MeshBasicMaterial:class{constructor(args){Object.assign(this,args)}}},
     KordaCompat:{material(){counters.raw++;return {userData:{}}}}
   })(i)

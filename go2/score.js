@@ -50,7 +50,7 @@ const KordaScore = (() => {
   async function update(advance=false) {
     if (!context) return
     const name=desired()
-    output.gain.setTargetAtTime(enabled ? Campaign.musicLevel*(name === 'island' ? .43 : .33) : 0, context.currentTime, .08)
+    output.gain.setTargetAtTime(enabled ? Campaign.musicLevel*(name === 'battle'||name==='siege' ? .37 : .36) : 0, context.currentTime, .08)
     if (!enabled) { clearTimeout(timer); pending=null; return }
     const same=current?.name===name
     if (same && advance!==true) {
@@ -89,7 +89,7 @@ const KordaScore = (() => {
     source.loop = name !== 'voyage'
     source.connect(channel).connect(output)
     channel.gain.value = 0
-    channel.gain.setTargetAtTime(1, now, fade / 3)
+    channel.gain.setTargetAtTime(globalThis.KordaMix?.musicTrim(take)??1, now, fade / 3)
     source.start()
     current = {name,source,gain:channel.gain,start:now}
     if (pair) {

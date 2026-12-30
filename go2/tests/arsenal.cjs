@@ -101,7 +101,8 @@ test('the shore and inland attack loops both finish a shot and start their coold
    const particles=()=>{effects.push('shell')}
    const world={frighten:()=>{effects.push('birds')}}
    const cfg={interval:.51},mt=inland?a.clips:{core:null}
-   const env={Arsenal:a,Q:inland?muzzle:audio,lt:inland?1:muzzle,mt,et:{core:null},Hi:T.Vector3,Qn:T.Vector3,
+   const rules=require('node:vm').runInNewContext(require('node:fs').readFileSync(__dirname+'/../combat-rules.js','utf8')+';CombatRules')
+   const env={Arsenal:a,CombatRules:rules,FieldStealth:{noise(){}},Q:inland?muzzle:audio,lt:inland?1:muzzle,mt,et:{core:null},Hi:T.Vector3,Qn:T.Vector3,
      j:slot,st:slot,t:{},m:new T.Vector3(),n:()=>new T.Mesh(),V:0,B:0,N:particles,bt:particles,
      O:audio,keep:null,A:world,p:world,F:shot,k:shot,P:a.clips,K:cfg,dt:cfg,Lt(){},Nt(){}}
    const fire=require('node:vm').runInNewContext('('+code.slice(start,end)+')',env)

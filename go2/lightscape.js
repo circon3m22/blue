@@ -64,8 +64,9 @@ function islandLight(T,clock){
    slot.point.set(p.x,p.y+(warm?.62:blast?.92:.28),p.z,0)
    slot.power=white?-4:warm?.83:blast?2.45:.61
  }
- function update(){
+ function update(receiver){
    let live=0
+   const free=[]
    for(const p of pulses){
      const dt=clock.value-p.start
      const f=Math.max(0,1-dt/(p.until-p.start||1))
@@ -73,6 +74,17 @@ function islandLight(T,clock){
      if(p.source)p.point.copy(p.source)
      p.point.w=p.kind==='fire'?(p.source?.w??1)*p.power*flutter*Math.min(1,f*4):p.power*f*f
      if(Math.abs(p.point.w)>.001)live++
+     else free.push(p.point)
+   }
+   // The existing fixed three slots also illuminate sustained game camp
+   // fires. Actual action flashes always take precedence; no new renderer
+   // light program, shadows, geometry, or combat rules.
+   if(free.length&&receiver){
+     const camp=globalThis.FieldCampArt?.lightSources?.(receiver)||[]
+     for(let i=0;i<Math.min(camp.length,free.length);i++){
+       const q=camp[i],flicker=.90+.064*Math.sin(clock.value*8.2+i*2.7)+.035*Math.cos(clock.value*13.9+i);
+       free[i].set(q.x,q.y,q.z,.94*q.power*flicker);live++
+     }
    }
    uniforms.lightCount.value=live
  }
@@ -126,9 +138,13 @@ function makeBreeze(T,scene,clock,sky,terrain){
    const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:data,
     vertexShader:sky.uniforms+tradeWind+overheadParticle+`
      uniform sampler2D soilMap;uniform vec4 survey;
-     float altitude(vec2 xz){
-       return max(0.,dot(texture2D(soilMap,(xz-survey.xy)*survey.zw).rg,vec2(510.,1.9921875))-96.);
+     float surveyedAltitude(vec2 xz){
+       return dot(texture2D(soilMap,(xz-survey.xy)*survey.zw).rg,vec2(510.,1.9921875))-96.;
      }
+     float altitude(vec2 xz){return max(0.,surveyedAltitude(xz));}
+     // Terrestrial insects, pollen and shed leaves never float out over
+     // deep ocean. Rain uses the original (sea-level-clamped) altitude.
+     float terrestrialMotes(vec2 xz){return smoothstep(.025,.25,surveyedAltitude(xz));}
      attribute float tail;uniform vec3 center,travel;uniform float t;varying vec4 tint;
     `+vertexShader,
     fragmentShader:'varying vec4 tint;'+fragmentShader})
@@ -148,7 +164,7 @@ function makeBreeze(T,scene,clock,sky,terrain){
    float f=cellFade(xz-center.xz)*smoothstep(.0,.44,y)*(1.-smoothstep(3.9,4.72,y));
    float pulse=.14+.86*pow(flutter,3.);
    vec3 color=mix(mix(vec3(1.,.79,.325),vec3(.633,.28,.05),leaf),vec3(1.37,1.98,.39),dark);
-   tint=vec4(color,f*(.2+.49*pulse+.24*leaf+.21*dark)*(1.-.85*weather.x));
+   tint=vec4(color,f*terrestrialMotes(p.xz)*(.2+.49*pulse+.24*leaf+.21*dark)*(1.-.85*weather.x));
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
    gl_PointSize=clamp(2.+dark*6.+leaf*(1.9+3.*flutter),1.,10.);
  }`,`

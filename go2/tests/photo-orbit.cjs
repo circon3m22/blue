@@ -106,17 +106,20 @@ test('photo orbit on the lower layer uses the actual western cave, then returns 
 test('weather at the photo anchor is the same as in play, including shelter and outside',()=>{
   const statements=html.match(/const focus=ht\.focusPoint[^;]+;\s*const outside=[^;]+;/)
   assert(statements,'production weather placement')
+  const start=html.indexOf('    function worldIndoor(p)'),end=html.indexOf('    function X(ht)',start)
+  assert(start>0 && end>start,'production shared interior classifier')
+  const mix=fs.readFileSync(require.resolve('../sound-mix.js'),'utf8')+';'+html.slice(start,end)
   const run=(photo,interior,terrain)=>{
     const anchor={x:22,z:17,capeLayer:interior==='cave'?'lower':'upper'}
     const alwaysOutside={x:200,z:19,capeLayer:'upper'}
     const scene={
       ht:photo?{focusPoint:anchor,position:alwaysOutside}:{},w:{photo},k:()=>({p:anchor}),
-      keep:{inside:false},T:terrain,cedar:{room:()=>interior==='cedar'},Cove:{room:()=>interior==='hut'},Wilds:{room:()=>interior==='camp'},
+      keep:{inside:interior==='keep'},eyrie:{inside:interior==='eyrie'},T:terrain,cedar:{room:()=>interior==='cedar'},Cove:{room:()=>interior==='hut'},Wilds:{room:()=>interior==='camp'},
       CapeExplore:{inside:p=>p.capeLayer==='lower'},v:{indoors:interior==='house'},Harbour:{room:interior==='port'}
     }
-    return vm.runInNewContext(statements[0]+';outside',scene)
+    return vm.runInNewContext(mix+statements[0]+';outside',scene)
   }
-  for(const [place,inland,outside] of [['cave',true,false],['cedar',true,false],['hut',true,false],['camp',true,false],['house',false,false],['port',false,false],['beach',false,true],['meadow',true,true]]){
+  for(const [place,inland,outside] of [['cave',true,false],['keep',true,false],['eyrie',true,false],['cedar',true,false],['hut',true,false],['camp',true,false],['house',false,false],['port',false,false],['beach',false,true],['meadow',true,true]]){
     assert.equal(run(false,place,inland),outside,place)
     assert.equal(run(true,place,inland),outside,place+' photo')
   }

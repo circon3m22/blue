@@ -581,6 +581,7 @@ function createCedar(T,scene,art,plan,api){
   const queue=new Int32Array(size),toward=new Int32Array(size);
   let goal=-1,alarm=0,clock=0;
   const guards=[],targets=[];
+  const history=api.cedarHistory?.state??{dead:0,claimed:false};
   const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
   function route(p,home=false){
     let target=cell(p);
@@ -616,15 +617,15 @@ function createCedar(T,scene,art,plan,api){
       if(dist(p,q)<.001)free[i]=1;
     }
     const circle=new T.RingGeometry(.93,1,32),warning=new T.MeshBasicMaterial({color:0xff682f,side:T.DoubleSide});
-    for(const [x,z,a,b,type] of [
+    for(const [i,[x,z,a,b,type]] of [
       [24,2.4,28,5,"spear"],[22,5.6,17,4,"watch"],
       [11,-7,11,3,"spear"],[3,7,-6,8,"watch"],
       [-5,1,-5,-6,"chief"],[-14,-8,-14,5,"spear"],[-16,4,-16,8,"watch"]
-    ]){
+    ].entries()){
       const g=api.enemy(type),p=g.root.position;
       p.set(X+x,at(x,z),Z+z);
       Object.assign(g,{cedar:true,p,home:p.clone(),post:new T.Vector3(X+a,at(a,b),Z+b),
-        hp:type==="chief"?7:type==="spear"?4:3,type,wind:0,timer:.62+rand(),hit:0,back:false,aim:p.clone()});
+        hp:(history.dead&1<<i)?0:type==="chief"?7:type==="spear"?4:3,type,cedarID:i,wind:0,timer:.62+rand(),hit:0,back:false,aim:p.clone()});
       const ink=type==="chief"?red:type==="watch"?0x2d6871:0x663747;
       mesh(g.root.children[0],"Караул",({pole,box,bud,cone})=>{
         pole(ink,0,1.311,0,.443,.161,.443);
@@ -653,6 +654,7 @@ function createCedar(T,scene,art,plan,api){
       g.ring=new T.Mesh(circle,warning);g.ring.rotation.x=-PI/2;g.ring.visible=false;
       // Each sentry can retrace a safe route after losing the hero.
       route(p,true);g.retreat=toward.slice();
+      g.root.visible=!!g.hp;g.maxHp=g.combatMaxHP=type==="chief"?7:type==="spear"?4:3;
       warband.add(g.root,g.ring);guards.push(g);
     }
   }
@@ -666,8 +668,10 @@ function createCedar(T,scene,art,plan,api){
     if(!g.hp){
       g.root.visible=g.ring.visible=false;
       const j=targets.indexOf(g);if(j>=0)targets.splice(j,1);
+      const bit=1<<g.cedarID;
+      if(!(history.dead&bit)){history.dead|=bit;api.cedarHistory?.save?.()}
       if(!guards.some(s=>s.hp)){
-        alarm=0;api.acquire("Колокольчик дозора");return;
+        alarm=0;if(!history.claimed){history.claimed=true;api.cedarHistory?.save?.();api.acquire("Колокольчик дозора")}return;
       }
     }
     ringAlarm();

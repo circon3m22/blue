@@ -1,0 +1,7 @@
+/* Native HUD controls, responsive without covering the virtual sticks. */
+body #fieldTools #fieldCarry,body #fieldTools #fieldQuiet{min-width:42px;width:auto;max-width:130px;padding:4px 7px;font:13px Tiny,monospace;white-space:normal;line-height:1.04;background:#2c2940;color:#ffe8b1}
+body #fieldTools #fieldCarry{background:#34534a;color:#fff4c9}
+body #fieldTools #fieldQuiet[aria-pressed=true]{background:#426847;color:#f4ffce;box-shadow:inset 0 0 0 2px #adce7f}
+body :is(#fieldCarry,#fieldQuiet)[hidden]{display:none!important}
+body.walking:has(#wheel:is(.open,.preview)) :is(#fieldCarry,#fieldQuiet){visibility:hidden!important}
+@media (max-height:440px) and (pointer:coarse){body #fieldTools #fieldCarry,body #fieldTools #fieldQuiet{max-width:85px;min-width:34px;padding:3px 4px;font-size:12px}}

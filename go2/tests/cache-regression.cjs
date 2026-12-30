@@ -126,8 +126,22 @@ test('revised scripts and styles use a consistent content-based URL',()=>{
  }
 });
 
-// Unskippable cutscenes may not ship a stale skip-only stylesheet.
-test('the deleted skip controls and stylesheet are not shipped in either game document',()=>{
+// First-entry film may now be skipped at the player's express choice after
+// BLUE. The voyage and arrival keep their original native cutscenes.
+test('controlled title skip is deliberate, independent of successful watching, and not a legacy global cutscene bypass',()=>{
  for(const name of ['index.html','winter.html'])assert.ok(!read(name).includes('scene-skip.css'))
- for(const name of ['title.js','crossing.js','landing.js'])assert.ok(!/skipReel|crossingSkip|go2-skip|skipRequested|go2\.ident\.started/.test(read(name)),`legacy skip hook in ${name}`)
+ for(const name of ['crossing.js','landing.js'])assert.ok(!/skipReel|crossingSkip|go2-skip|skipRequested|go2\.ident\.started/.test(read(name)),`legacy skip hook in ${name}`)
+ const title=read('title.js');assert.match(title,/if\(watched\).*go2\.ident\.v5\.seen/);assert.match(title,/if\(skipped\)write\('go2\.ident\.v5\.dismissed','1'\)/);
+ const block=title.slice(title.indexOf('  function clearSkip(){'),title.indexOf('  function intro(replay'));
+ assert.ok(block.includes('skip.onpointerdown')&&block.includes('skip.onclick')&&block.includes('allowSkip'));
+ const api=vm.runInNewContext(`let film=true,faulted=false,skipStarted=false,skipTimer,holdSkip,skipPointer=null,clock=0,results=[],timers=new Map(),sequence=0;
+ let skip={hidden:true,classList:{add(){},remove(){}},setPointerCapture(){}};
+ const setTimeout=(fn,ms)=>{timers.set(++sequence,{fn,at:clock+ms});return sequence},clearTimeout=id=>timers.delete(id);
+ function tick(ms){let target=clock+ms;while(true){const next=[...timers].filter(([,v])=>v.at<=target).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;clock=next[1].at;timers.delete(next[0]);next[1].fn()}clock=target}
+ function finish(watched,skipped){results.push([watched,skipped]);clearSkip();film=false}
+ `+block+`;({skip,allowSkip,tick,results,press(){skip.onpointerdown({button:0,pointerId:1,stopPropagation(){}})},release(){skip.onpointerup({pointerId:1})},activate(){skip.onclick({detail:0,stopPropagation(){}})}})`);
+ api.allowSkip();api.tick(2999);assert.equal(api.skip.hidden,true);api.tick(1);assert.equal(api.skip.hidden,false);
+ api.press();api.tick(200);api.release();api.tick(700);assert.equal(api.results.length,0);
+ api.press();api.tick(699);assert.equal(api.results.length,0);api.tick(1);assert.deepEqual(JSON.parse(JSON.stringify(api.results)),[[false,true]]);
+ assert.equal(api.skip.hidden,true);api.activate();assert.equal(api.results.length,1);
 })

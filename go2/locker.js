@@ -228,6 +228,7 @@ const Locker=(()=>{
       timer=setTimeout(()=>{if(el.closest('dialog[open]'))updateEnergy()},1000)
     }
     function draw(){
+      const focus=globalThis.Go2UI?.focusKey(el)
       const owned=Object.keys(items).filter(id=>A.qty(id))
       const lastBottle=selected==='tea'&&!A.qty('tea')
       if(!lastBottle&&!owned.includes(selected))selected=null
@@ -342,6 +343,7 @@ const Locker=(()=>{
         else{choose(bomb);message='Выбрано для броска'}
         GearKit.sound('open');draw()
       }
+      globalThis.Go2UI?.restore(el,focus)
     }
     draw()
     {
@@ -545,7 +547,7 @@ const Locker=(()=>{
       if(houseEntry)houseEntry.prize=spot.prize
     }
     const fallen=[]
-    function fall(enemy){
+    function fall(enemy,restored=null){
       if(!enemy.root?.clone||enemy.worm||enemy.crab)return
       // Snapshot the pose before the enemy pool recycles the live rig.
       const body=enemy.root.clone(),p=enemy.p||enemy.root.position
@@ -567,9 +569,12 @@ const Locker=(()=>{
         if(node.name==='combatCue')node.visible=false
         if(node.material)node.material=Array.isArray(node.material)?node.material.map(shade):shade(node.material)
       })
-      fallen.push({body,eyes,colors,materials,room:inside,age:0,start:p.y,bed,air,angle:body.rotation.x})
-      if(fallen.length>36){
-        const old=fallen.shift()
+      const record={body,eyes,colors,materials,room:restored?.room||inside,age:restored?3.1:0,start:p.y,bed,air,angle:body.rotation.x};fallen.push(record)
+      if(restored){body.rotation.x=-Math.PI/2;body.rotation.y=restored.yaw||0;for(const eye of eyes)eye.scale.y=.06;for(const [color,original] of colors)color.copy(original).multiplyScalar(.62)}
+      if(typeof FieldStealth!=="undefined")FieldStealth.onDeath(enemy,record,restored)
+      if(fallen.length>96){
+        const i=fallen.findIndex(f=>!f.carried&&!f.flight),old=fallen.splice(Math.max(0,i),1)[0]
+        if(typeof FieldStealth!=="undefined")FieldStealth.forget(old)
         group.remove(old.body)
         for(const mat of old.materials.values())mat.dispose()
       }
@@ -578,14 +583,16 @@ const Locker=(()=>{
       entry.age=0;entry.from=from;entry.base=entry.mesh.position.y
       entry.mesh.rotation.y=Math.random()*6.28
     }
+    function pendingMesh(id,record,from){
+      const p=record.p;if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))return;
+      const entry=place(null,'drop',p[0],p[2],record.items,p[1],record.room||false);
+      if(!entry)return;entry.pendingId=id;entry.prize=record.prize;entry.mesh.rotation.y=record.rotation||0;
+      if(Number.isFinite(from))toss(entry,from);return entry;
+    }
     function scatter(p,loot,prize){
-      const drops=entries.filter(a=>a.type==='drop'&&!a.id)
-      if(drops.length>=32)remove(drops[0])
-      const entry=place(null,'drop',p.x,p.z,loot,inside?p.y:floor(p.x,p.z),inside)
-      entry.prize=prize
-      const a=Math.random()*6.28
-      entry.mesh.position.x+=.59*Math.cos(a);entry.mesh.position.z+=.59*Math.sin(a)
-      toss(entry,p.y+.54)
+      const a=Math.random()*6.28,x=p.x+.59*Math.cos(a),z=p.z+.59*Math.sin(a),y=inside?p.y:floor(x,z);
+      const id=A.storeDrop({p:[x,y,z],items:loot,prize,room:inside,rotation:Math.random()*6.28});
+      if(id)pendingMesh(id,A.state.pendingDrops[id],p.y+.54);
     }
     A.scatter=scatter
     A.drop=enemy=>{
@@ -597,6 +604,9 @@ const Locker=(()=>{
       if(enemy.wild)return // A destructible such as a castle cask owns its own loot.
       fall(enemy)
       if(enemy.id01===0)return // The sentry has his own quest pickup.
+      // A repopulated camp can be fought again but its permanent economy
+      // cannot be farmed by deliberately resetting the same defenders.
+      if(enemy.camp?.data?.cycle>0)return
       const loot=enemy.air?{smoke:1}:Math.random()<.22?{frag:1}:{ammo:4+Math.floor(Math.random()*7)}
       scatter(enemy.p||enemy.root.position,loot,enemy.air?'Перо':'Дублон')
     }
@@ -636,6 +646,13 @@ const Locker=(()=>{
       smash(nearest);return true
     }
     function collect(entry){
+      if(entry.pendingId){
+        let record,undoCoin;const before=A.claimSnapshot();
+        const claim=()=>{record=A.claimDrop(entry.pendingId);if(record?.prize)undoCoin=acquire(record.prize)};
+        try{if(globalThis.Go2Storage)Go2Storage.transaction(claim,{allowVolatile:true});else claim()}
+        catch(error){A.restoreClaim(before);if(typeof undoCoin==='function')undoCoin();A.note?.('Добыча не сохранена · попробуй снова после восстановления');return}
+        if(record)GearKit.sound('pick');remove(entry);return;
+      }
       if(entry.id){
         if(A.state.opened[entry.id]===true){remove(entry);return}
         A.state.opened[entry.id]=true
@@ -664,6 +681,12 @@ const Locker=(()=>{
     const update=(p,on,room,dt,house=null)=>{
       inside=room||false;enabled=on;target=null
       syncHouse(inside?null:house)
+      // Stream the nearby meshes from the durable queue; do not cap items by
+      // dropping the oldest ownership record. Old rooms stay dormant.
+      if(on){
+        const shown=new Set(entries.filter(e=>e.pendingId).map(e=>e.pendingId));
+        for(const [id,rec] of Object.entries(A.state.pendingDrops||{}))if(!shown.has(id)&&rec.room===inside&&rec.p?.length===3&&Math.hypot(p.x-rec.p[0],p.z-rec.p[2])<145)pendingMesh(id,rec);
+      }
       for(let i=shards.length-1;i>=0;i--){
         const s=shards[i],m=s.m
         s.age+=dt;m.position.x+=s.vx*dt;m.position.z+=s.vz*dt
@@ -672,10 +695,11 @@ const Locker=(()=>{
         m.scale.setScalar(Math.min(1,Math.max(0,4-4*s.age)))
         if(s.age>=1){group.remove(m);shards.splice(i,1)}
       }
-      for(const f of fallen){
+      for(let fIndex=fallen.length-1;fIndex>=0;fIndex--){
+        const f=fallen[fIndex];if(f.retired){fallen.splice(fIndex,1);continue}
         const {body,bed,air}=f
         body.visible=f.room===inside&&Math.hypot(p.x-body.position.x,p.z-body.position.z)<78
-        if(!on||f.age>3)continue
+        if(!on||f.age>3||f.carried||f.flight)continue
         const t=f.age+=dt,u=Math.min(1,t/(air?.65:.46))
         for(const eye of f.eyes)eye.scale.y=1-.94*Math.min(1,t/.16)
         for(const [color,original] of f.colors)color.copy(original).multiplyScalar(1-.38*u)
@@ -689,6 +713,7 @@ const Locker=(()=>{
         const shop=entry.type==='shop'
         const belongs=entry.room===inside&&(!entry.house||entry.house===household)
         entry.mesh.visible=belongs&&d<140
+        if(entry.pendingId&&(!belongs||d>155)){remove(entry);continue}
         if(shop&&on&&d<32){
           const dwarf=entry.mesh.children[1]
           dwarf.pose(performance.now()*.001)
@@ -720,6 +745,7 @@ const Locker=(()=>{
     }
     update.hints=out=>{for(const entry of entries)if(entry.mesh.visible)out.push(entry.mesh.position)}
     update.group=group
+    update.restoreBody=(rig,row)=>{if(!rig?.root||!row?.p)return;rig.root.position.fromArray(row.p);rig.root.rotation.y=row.yaw||0;fall({...rig,p:rig.root.position,role:row.role},row)}
     return update
   }
   function winter(avatar,mount,pause,T,make){

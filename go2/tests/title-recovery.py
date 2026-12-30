@@ -113,8 +113,10 @@ def partial_audio(browser):
     assert not scene_visible(f)
     assert not f.locator('#gameStart').is_visible()
     proof(p,'buffering')
-    # Keys must not provide a shortcut while the first packet is stuck.
-    for key in ('Escape','Space','Enter'):
+    # Ordinary activation must not provide a shortcut while the first packet
+    # is stuck. The explicit skip affordance (or Escape after BLUE) is tested separately.
+    assert f.locator('#skipReel').is_visible()
+    for key in ('Space','Enter'):
         p.keyboard.press(key)
     assert not f.locator('#gameStart').is_visible()
     cues=complete(p,f)
@@ -151,11 +153,29 @@ def failure(browser,case,mobile=False):
     if case=='error':
         f.locator('#replay').click()
         f.locator('#introScene').wait_for(state='visible')
-        p.keyboard.press('Escape')
+        # Do not deliberately activate Skip when verifying the full replay.
         assert not f.locator('#gameStart').is_visible()
         cues=complete(p,f);print('DESKTOP REPLAY',cues[-5:],flush=True)
     p.close()
     assert not errors,errors
+
+def deliberate_skip(browser):
+    p,f,errors=open_game(browser,'stalled')
+    start(f)
+    skip=f.locator('#skipReel')
+    skip.wait_for(timeout=8000)
+    # A short pointer tap is not an accidental skip. Then deliberate hold
+    # exits while the actual media is stalled; no fabricated watched marker.
+    skip.click()
+    assert not f.locator('#gameStart').is_visible()
+    before=time.monotonic();skip.click(delay=850)
+    f.locator('#gameStart').wait_for(timeout=2000)
+    assert time.monotonic()-before<2.1
+    assert f.locator('body').evaluate("()=>localStorage.getItem('go2.ident.v5.seen')") is None
+    assert f.locator('body').evaluate("()=>localStorage.getItem('go2.ident.v5.dismissed')")=='1'
+    p.reload(wait_until='commit');p.frame_locator('iframe').first.locator('#gameStart').wait_for(timeout=15000)
+    release.set();p.close();assert not errors,errors
+    print('DELIBERATE SKIP',flush=True)
 
 def slow_graphics(browser):
     p,f,errors=open_game(browser,'slow-graphics')
@@ -176,6 +196,7 @@ if __name__=='__main__':
             browser=pw.chromium.launch(executable_path=os.getenv('CHROME') or None,
              args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader',
                    '--autoplay-policy=document-user-activation-required','--disable-dev-shm-usage','--mute-audio'])
+            deliberate_skip(browser)
             partial_audio(browser)
             failure(browser,'error')
             failure(browser,'stalled')

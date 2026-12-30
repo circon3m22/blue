@@ -79,7 +79,7 @@ const Canopy=(()=>{
           wood*=1.-amber;
           float relief=.72*top.${kind==='pine'?'g':'r'}+.38*side.${kind==='pine'?'g':'r'}-.58;
           float glint=smoothstep(.1,.29,relief);
-          vec3 leaf=c*(1.+relief*vec3(1.34,1.19,.94)+.41*(top.a-.5));
+          vec3 leaf=c*(1.+relief*vec3(1.12,1.,.86)+.32*(top.a-.5));
           leaf+=glint*vec3(.039,.042,.009);
           float snow=smoothstep(.34,.72,min(c.r,c.b));
           diffuseColor.rgb=max(vec3(.0),mix(mix(leaf,c*(1.+bark*1.03),wood),c,snow));

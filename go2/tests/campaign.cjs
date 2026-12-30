@@ -162,3 +162,9 @@ test('the three expeditions start after the flock, in order, even from a complet
    if(chapter<2)assert.equal(boot(data,'#'+ids[chapter+1]).location.hash,'#beach')
  }
 })
+
+test('difficulty is optional: legacy profiles keep story, explicit challenge preference is read',()=>{
+ assert.equal(boot({}).api.challenge,'story')
+ assert.equal(boot({'go2.pref.challenge':'challenge'}).api.challenge,'challenge')
+ assert.equal(boot({'go2.pref.challenge':'invalid'}).api.challenge,'story')
+})

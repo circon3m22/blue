@@ -45,8 +45,11 @@ const HouseLoot=(()=>{
       const loot=reward(kind,index)
       if(!loot)return null
       const x=.38*(index%2?1:-1)
-      const [a,z]=point(x,kind==='port'?(h.i===25?.55:-h.l+(h.multi?2.36:1.24)):.16)
-      const item={...loot,x:a,y:y+.025,z}
+      const depth=kind==='port'?(h.i===25?.55:-h.l+(h.multi?2.36:1.24)):.16
+      const [a,z]=point(x,depth),[dx,dz]=point(-x,depth)
+      const label=h.name||h.room||h.label||(kind==='beach'?'Береговой дом '+(index+1):'Дом '+(index+1))
+      const item={...loot,x:a,y:y+.025,z,detail:{x:dx,y:y+.018,z:dz,kind,index,label}}
+
       cache.set(h,item)
       return item
     }

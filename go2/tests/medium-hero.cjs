@@ -8,9 +8,9 @@ function snippet(name,start,end){
 }
 test('island desktop MEDIUM alone doubles actor samples, with a bounded target',()=>{
   const plan=snippet('index','const desktopHero=T===1','l.uniforms.desktopHero.value')
-  const run=(opts={})=>vm.runInNewContext(plan,{T:1,KordaPro:{desktop:true},C:{gameplayView:true,photo:false},stillProbe:null,heroEnabled:true,U:576,L:324,i:{capabilities:{maxTextureSize:8192}},...opts})
+  const run=(opts={})=>vm.runInNewContext(plan,{T:1,classic:false,KordaPro:{desktop:true},C:{gameplayView:true,photo:false},stillProbe:null,heroEnabled:true,U:576,L:324,i:{capabilities:{maxTextureSize:8192}},...opts})
   assert.equal(run().heroFine,true)
-  for(const opt of [{T:4},{T:0},{KordaPro:{desktop:false}},{C:{gameplayView:false}},{C:{gameplayView:true,photo:true}},{stillProbe:{}},]){
+  for(const opt of [{classic:true},{T:4},{T:0},{KordaPro:{desktop:false}},{C:{gameplayView:false}},{C:{gameplayView:true,photo:true}},{stillProbe:{}},]){
     assert.equal(run(opt).desktopHero,false)
     assert.equal(run(opt).heroFine,false)
   }
@@ -20,9 +20,9 @@ test('island desktop MEDIUM alone doubles actor samples, with a bounded target',
 })
 test('winter desktop MEDIUM only applies during interactive walking, not cinematic or photo',()=>{
   const plan=snippet('winter','const desktopHero=l===1','a.uniforms.desktopHero.value')
-  const run=(opts={})=>vm.runInNewContext(plan,{l:1,KordaPro:{desktop:true},h:{gameplayHero:true,photo:false},print:false,still:false,sceneWidth:576,sceneHeight:324,s:{capabilities:{maxTextureSize:8192}},...opts})
+  const run=(opts={})=>vm.runInNewContext(plan,{l:1,classic:false,KordaPro:{desktop:true},h:{gameplayHero:true,photo:false},print:false,still:false,sceneWidth:576,sceneHeight:324,s:{capabilities:{maxTextureSize:8192}},...opts})
   assert.equal(run().heroFine,true)
-  for(const opt of [{l:4},{KordaPro:{desktop:false}},{h:{gameplayHero:false}},{h:{gameplayHero:true,photo:true}},{print:true},{still:true}]){
+  for(const opt of [{classic:true},{l:4},{KordaPro:{desktop:false}},{h:{gameplayHero:false}},{h:{gameplayHero:true,photo:true}},{print:true},{still:true}]){
     assert.equal(run(opt).desktopHero,false)
     assert.equal(run(opt).heroFine,false)
   }

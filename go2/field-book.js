@@ -47,8 +47,8 @@ const FieldBook=(()=>{
     const role=g.keep?({s:'spear',h:'hammer'}[g.role]||g.role):g.role||g.type
     mark(g.worm?'worm':Object.hasOwn(enemies,role)?role:'sahur')
   }
-  function journal(homes,capes,stamps,claims){
-    places=Object.fromEntries([...homes.map(h=>['home'+h.i,h.name]),...capes.map(l=>['cape'+l.id,l.label])])
+  function journal(homes,capes,stamps,claims,extras={}){
+    places={...places,...Object.fromEntries([...homes.map(h=>['home'+h.i,h.name]),...capes.map(l=>['cape'+l.id,l.label])]),...extras}
     for(const i of stamps)mark('home'+i)
     for(const id of claims)mark('cape'+id)
     dirty=true;flush()
@@ -129,5 +129,5 @@ const FieldBook=(()=>{
       if(rows)for(const r of rows)if(!seen.has(r.id)&&(p.x-r.x)**2+(p.z-r.z)**2<72)mark(r.id)
     }
   }
-  return {mark,actor,inventory,journal,open,survey,plant}
+  return {mark,has:id=>seen.has(id),actor,inventory,journal,open,survey,plant}
 })()

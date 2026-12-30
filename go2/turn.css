@@ -31,3 +31,6 @@
   94%{transform:rotate(-90deg);opacity:0}95%,100%{transform:none;opacity:0}
  }
 }
+
+#turnDevice #turnMenu{z-index:2;min-height:44px;padding:8px 18px;font:18px/1 Turn,monospace;color:#271a38;background:#ffda56;border:3px solid #271a38;box-shadow:0 3px #241638;cursor:pointer;text-shadow:none;touch-action:manipulation}
+#turnDevice #turnMenu:focus-visible{outline:3px solid #fff4d5;outline-offset:3px}

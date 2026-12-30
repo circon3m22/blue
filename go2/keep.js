@@ -1,3 +1,14 @@
+// Two authored non-boss encounters offer a stealth alternative. The alarm is
+// physical and accessible only under native smoke cover; no rewards for skipped kills.
+function keepDiversion(save,id,targets,concealed){
+  if(!['c5','g5'].includes(id)||!concealed||save.flags[id+'!'])return false;
+  save.flags[id+'!']=save.flags[id+'+']=save.flags[id+'-diverted']=true;
+  // Mark the room and its possible reinforcements resolved, including a save
+  // made before the ambush trigger. The same guard cannot spawn next visit.
+  for(const g of targets){g.hp=0;g.root.visible=false;save.dead[g.tag]=true}
+  for(const i of [12,13])save.dead[id+'.'+i]=true;
+  return true;
+}
 function createKeep(T,scene,art,api){
   const {rooms,remapV2}=keepPlan(),design=keepArt(T,art)
   const {hypot,sin,cos,PI,abs,max,min}=Math,X=api.x,Z=api.z,base=53
@@ -48,7 +59,7 @@ function createKeep(T,scene,art,api){
       osc.frequency.setValueAtTime(n,start);osc.frequency.exponentialRampToValueAtTime(n*(strong?.33:.92),start+.23)
       gain.gain.setValueAtTime((strong?.13:.052)*.32**i,start)
       gain.gain.exponentialRampToValueAtTime(.0001,start+.39)
-      osc.connect(gain).connect(Campaign.master(ctx));osc.start(start);osc.stop(start+.4)
+      osc.connect(gain).connect(globalThis.KordaMix?.channel(ctx,Campaign.master(ctx),"sfx")??Campaign.master(ctx));osc.start(start);osc.stop(start+.4)
     }
   }
   function panel(title,body,actions){
@@ -139,7 +150,7 @@ function createKeep(T,scene,art,api){
       }
       return
     }else if(e.repeat)return
-    else if(e.code==='KeyE')btn.click()
+    else if(e.code==='KeyE'){if(typeof FieldStealth!=='undefined'&&(FieldStealth.isCarrying()||btn.hidden)&&FieldStealth.request()){}else btn.click()}
     else if(e.code==='KeyH')med.button.click()
     else if(e.code==='KeyM')map()
     else return
@@ -366,6 +377,7 @@ function createKeep(T,scene,art,api){
       },()=>{
         gate.visible=actor.visible=false
         remove(o);save.flags[R.id]=true;persist();doorsNow()
+        globalThis.StoryJournal?.record({id:'castle-'+R.id,title:who+' на свободе',text:R.text,type:'clue'})
         med.give(1)
         say(who+' на свободе · '+(Number(!!save.flags.b4)+Number(!!save.flags.b6))+'/2 · +1 шприц',4)
       })
@@ -400,6 +412,7 @@ function createKeep(T,scene,art,api){
       if(kind==='relic')save.loot[R.id]=R.text
       if(kind==='anvil')med.give(2)
       persist();tone(621);doorsNow()
+      if(R.text)globalThis.StoryJournal?.record({id:'castle-'+R.id,title:R.name,text:R.text,type:kind==='note'||kind==='relic'?'clue':'event'})
       if(R.text)story([[R.name,R.text]])
       else say('Два шприца · пять дублонов')
     }
@@ -478,7 +491,7 @@ function createKeep(T,scene,art,api){
       g.p=g.root.position;pool.push(g)
     }
     const health=stats[role][1]
-    Object.assign(g,{tag,hp:health,max:health,hit:0,timer:1+targets.length*.53,swing:0,wind:0,busy:true,alert:false,turn:0,home:pos(x,z),big})
+    Object.assign(g,{tag,hp:health,max:health,combatMaxHP:health,silentKill:false,hit:0,timer:1+targets.length*.53,swing:0,wind:0,busy:true,alert:false,turn:0,home:pos(x,z),big})
     // A guard spawned inside furniture would repeatedly patrol back into it.
     g.p.copy(g.home);collide(g.p,.45,false);g.p.y=floor(g.p.x,g.p.z)??base;g.home.copy(g.p)
     g.root.visible=true;stage.add(g.root);targets.push(g)
@@ -994,6 +1007,8 @@ function createKeep(T,scene,art,api){
   }
   function victory(){
     phase=0;save.end=true;save.bossHP=0;save.flags['r5!']=true
+    globalThis.StoryJournal?.complete('castle');globalThis.StoryJournal?.record({id:'castle-victory',title:'Королевская корона',text:'Король пытался вернуть утраченного сына, удерживая судоходство бурями. Кнопик разорвал его сделку; медник переплавит корону.',type:'clue'})
+    globalThis.StoryJournal?.task({id:'nests',title:'Пещеры скебобов',text:'Найди три гнезда в западных горах, освободи птенцов и доберись до Белого Клюва.'})
     const king=targets.find(g=>g.role==='K')
     trophy=model('fallen crown',({pole,cone,bud})=>{
       pole(0xe4a044,0,.24,0,.77,.41,.77)
@@ -1048,6 +1063,16 @@ function createKeep(T,scene,art,api){
       // Match the visible chest/pedestal/captive footprint.
       const [w,d]=['chest','key','food','relic'].includes(kind)?[1.46,1.02]:kind==='free'?[1.44,1.28]:[1.25,1.25]
       o.block=solid(found.x,found.z,w,d)
+    }
+    if(['c5','g5'].includes(id)&&!clear(id)){
+      // The alarm sits along the side wall, clear of the main doorway.
+      const x=-R.w/2+1.45,z=R.d/2-2.65;
+      const alarm=item(id+'-alarm',x,z,'lever','Подать ложный сигнал',()=>{
+        if(!keepDiversion(save,id,targets,api.cover?.(hero,hero)))return say('Укрой сигнальный пост дымом или обезвредь стражу.',3)
+        warnings.forEach(discard);warnings.length=0;remove(alarm);doorsNow();tone(361,true);
+        globalThis.StoryJournal?.record({id:'castle-'+id+'-diverted',title:R.name,text:'Кнопик подал ложную тревогу из дыма. Дозор покинул зал; путь свободен.',type:'event'})
+        say('Дозор ушёл на ложную тревогу. Путь свободен.',4)
+      });alarm.diversion=true;alarm.block=solid(x,z,.8,.8)
     }
     const barrel=id+'-cask',cask=fixtures.find(o=>o.id===barrel)
     if(!cask)return
@@ -1217,7 +1242,7 @@ function createKeep(T,scene,art,api){
     if(R===ground)return !save.started?wishes[0]:!clear('out')?'Одолей дозор у ворот':!f.cart?'Иди вдоль стены налево. Подними решётку рычагом у фонарей':'Войди в канализацию под аркой слева от ворот'
     if(R.id==='b8')return f.b8?'Через восточный склад иди на север к цистерне':'Пройди вдоль стока и прочти схему за мостиком'
     if(phase)return ['','I · Отступай после удара','II · Берегись рун на полу','III · Уходи из колец'][phase]
-    if(R.army&&!clear(R.id))return 'Осталось врагов · '+targets.filter(g=>g.hp).length
+    if(R.army&&!clear(R.id))return 'Осталось врагов · '+targets.filter(g=>g.hp).length+(['c5','g5'].includes(R.id)?' · или дым у сигнального поста':'')
     const find=props.find(o=>!o.caskLoot&&o.kind!=='barrel'&&!save.used[o.id])
     if(find)return find.title+' · ищи лёгкий блеск'
     if(R.level<0&&f.b1&&!f.b4)return 'Камера лоцмана к западу от караула'
@@ -1239,6 +1264,7 @@ function createKeep(T,scene,art,api){
     if(R===ground){
       if(!save.started)offer(pos(1.63,25.9),'Поговорить с Черемшой',()=>{
         save.started=true;persist()
+        globalThis.StoryJournal?.task({id:'castle',title:'Замок',text:'Освободи лоцмана и медника. Найди путь через канализацию и останови штормовые колокола.'})
         story([['Черемша','За стеной держат лоцмана и медника. Мы слышали их ответ на колокола. Ворота заперты изнутри.'],
           ['Кнопик','Видишь воду у левой башни? Канализация ведёт прямо под тюрьму!'],
           ['Черемша','Разберись с дозором. Найди два жёлтых фонаря слева от ворот. Между ними решётка, справа от неё рычаг. Я встречу спасённых здесь.']])
@@ -1253,6 +1279,7 @@ function createKeep(T,scene,art,api){
         if(distance(hero,o.p)<1.85&&abs(hero.y-o.p.y)<1.6&&o.age>=.46)o.fn()
         continue
       }
+      if(o.diversion){if(!clear(R.id))offer(o.p,o.title,o.fn);continue}
       if(o.kind!=='barrel')offer(o.p,o.title,()=>clear(R.id)?o.fn():say('Сначала обезвредь стражу'))
     }
     for(const d of doors){
@@ -1409,7 +1436,14 @@ function createKeep(T,scene,art,api){
       if(rooms[id])enter(id,null,savedPoint(id,p.clone()));else enter('out')
     },
     revive(){
-      save.attempts++;persist()
+      save.attempts++;
+      if(typeof Campaign!=="undefined"&&Campaign.challenge==='challenge'&&typeof CombatRules!=="undefined"){
+        for(const g of targets)if(g.hp&&g.big){
+          g.hp=CombatRules.phaseRetryHP(g.hp,g.max,g.role==='K'?3:1,g.role==='K'?phase:1);
+          if(g.role==='K')save.bossHP=g.hp;
+        }
+      }
+      persist()
       api.clearCombat?.()
       warnings.forEach(discard);warnings.length=0
       shake=0;if(!dialog)focus=null

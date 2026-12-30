@@ -348,6 +348,7 @@ const CapeWest=(()=>{
         return {p:[x,lip&&d>0?min(ledge,h):ledge,z],d,ramp};
       };
       let prev;
+      const palette=[0x456166,0x393c48,0x5c5350,0x48434a,0x666051,0x927c5d].map(v=>new T.Color(v)),ink=new T.Color();
       for(let j=0;j<=116;j++){
         const row=[];
         for(let i=0;i<=193;i++){
@@ -355,10 +356,19 @@ const CapeWest=(()=>{
           row.push(q);if(!i||!j)continue;
           const d=q.d;
           if(d>10.2&&row[i-1].d>10.2&&prev[i].d>10.2&&prev[i-1].d>10.2)continue;
-          const ink=q.ramp<.58?[0x937956,0x937652,0x967a58]:d<-.37?[0x3e5b61,0x40565e,0x455b64,0x426067]:
-            d<.52?[0x39404a,0x333e4b]:d<1.6?[0x524c51,0x514b4c]:d<5?[0x292a37,0x272938]:[0x39343e,0x42404c];
-          const shade=ink[floor(rng()*ink.length)];
-          quad(tri,shade,prev[i-1].p,prev[i].p,row[i-1].p,row[i].p);
+          // The top-down cut is one continuous weathered cross-section.
+          // Let irregular sediment seams flow through the section rather than
+          // assigning a different random colour to every .36m square.
+          const c=ink.copy(palette[0]).lerp(palette[1],ease((d+.55)/1.22));
+          c.lerp(palette[2],ease((d-.48)/1.56));
+          c.lerp(palette[3],ease((d-2.0)/2.9));
+          const rim=ease((d-4.1)/5.7);
+          c.lerp(palette[4],rim*.70);
+          c.lerp(palette[5],1-ease(q.ramp/.78));
+          const stratum=.5+.5*sin(q.p[1]*9.2+sin(x*.54+z*.31)*1.8);
+          c.multiplyScalar(.94+.09*stratum+.05*sin(x*.72-z*.39));
+          rng(); // preserve the existing deterministic decor sequence
+          quad(tri,c.getHex(),prev[i-1].p,prev[i].p,row[i-1].p,row[i].p);
         }
         prev=row;
       }
@@ -443,13 +453,21 @@ const CapeWest=(()=>{
         const o=cavity(x,z);if(!o?.covered)continue;
         const pt=(i,r)=>{
           const a=tau*i/16,X=x+r*cos(a),Z=z+r*sin(a),q=cavity(X,Z);
-          return [X,(q?.floor??o.floor)+.068,Z];
+          // Stop bounced light at the natural walls; no unattached decal
+          // hovering outside a pocket or through the terrain.
+          if(!q?.covered||q.q>-.10)return null;
+          return [X,q.floor+.026,Z];
         };
-        for(let j=0;j<7;j++){
-          const r=h*2.08/7,c=[0x287f78,0x236b6c,0x1d5963,0x174556,0x12313e,0x0b2330,0x07121a][j];
+        const N=13,step=h*2.08/N;
+        for(let j=0;j<N;j++){
+          const u=(j+.5)/N,tone=Math.exp(-4.4*u*u)*(1-ease((u-.59)/.41)),
+            c=new T.Color(0x377f77).multiplyScalar(tone).getHex();
           for(let i=0;i<16;i++){
-            if(j===0)tri(c,pt(i,r),pt(0,0),pt(i+1,r));
-            else quad(tri,c,pt(i,j*r),pt(i+1,j*r),pt(i,(j+1)*r),pt(i+1,(j+1)*r));
+            const a=pt(i,j*step),b=pt(i+1,j*step),u=pt(i,(j+1)*step),v=pt(i+1,(j+1)*step);
+            if(a&&b&&u&&v){
+              if(j===0)tri(c,u,a,v);
+              else quad(tri,c,a,b,u,v);
+            }
           }
         }
       }
@@ -483,9 +501,9 @@ const CapeWest=(()=>{
       const cut=walking&&cam.isOrthographicCamera&&CapeExplore.underground(p);
       cutBed.visible=cut;
       for(const N of hide)N.m.material=cut?N.black:N.mat;
-      halo.material.opacity=.62+.13*sin(t*1.6);
+      halo.material.opacity=.44+.045*sin(t*1.6);
       drops.position.y=.12*sin(t*1.24);
-      crystal.material.emissiveIntensity=.9+.21*sin(t*1.6);
+      crystal.material.emissiveIntensity=.69+.055*sin(t*1.6);
       for(const item of cache)item.m.visible=!(typeof claimed==='function'?claimed(item.id):claimed?.has?.(item.id));
     };
   }

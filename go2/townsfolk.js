@@ -245,6 +245,8 @@ const Townsfolk=(()=>{
     const tune=[0,7,10,14,12,10,7,null,3,7,12,15,14,null,10,7,-2,5,9,12,10,9,5,null,0,7,10,14,12,7,0,null]
     // Only direct attacks provoke residents. They never enter the aim-assist list.
     let counter=null
+    const counterCue=new T.Mesh(new T.RingGeometry(.92,1,40),new T.MeshBasicMaterial({color:0xff5331,transparent:true,opacity:.85,depthWrite:false,side:T.DoubleSide}));
+    counterCue.rotation.x=-Math.PI/2;counterCue.scale.setScalar(2.15);counterCue.visible=false;layer.add(counterCue);
     function* targets(){
       if(!layer.visible)return
       for(const a of residents){
@@ -255,23 +257,25 @@ const Townsfolk=(()=>{
         yield a
       }
     }
+    function resetFight(){counter=null;counterCue.visible=false}
     function provoke(a){
       if(counter)return false
-      counter={a,age:0,room:H.room}
-      return true
+      counter={a,age:0,room:H.room};return true
     }
-    function retaliate(dt,hero){
+    function retaliate(dt,hero,trace){
       if(!counter)return false
       const {a,room}=counter
-      if(room!==H.room||!layer.visible||hero.distanceTo(a.p)>50){counter=null;return false}
+      if(room!==H.room||!layer.visible||!a.body?.rig.visible||hero.distanceTo(a.p)>6){resetFight();return false}
       counter.age+=dt
-      const rig=a.body.rig
-      const local=layer.worldToLocal(hero.clone())
+      const rig=a.body.rig,local=layer.worldToLocal(hero.clone())
       rig.rotation.y=Math.atan2(local.x-a.x,local.z-a.z)
-      a.body.strike(counter.age/.4)
-      if(counter.age<.4)return false
-      counter=null
-      return a.p
+      counterCue.visible=true;counterCue.position.copy(rig.position);counterCue.position.y+=.10;
+      counterCue.material.color.setHex(counter.age>.5?0xffdb53:0xff5331);
+      rig?.updateMatrixWorld?.();a.body.strike(Math.min(1,counter.age/.72));
+      if(counter.age<.72)return false
+      const from=a.p.clone(),to=hero.clone();from.y+=.65;to.y+=.55;
+      const hit=Math.hypot(a.p.x-hero.x,a.p.z-hero.z)<2.15&&Math.abs(a.p.y-hero.y)<1.4&&(!trace||trace(from,to));
+      resetFight();return hit?a.p:false
     }
     function advance(a,dt,eye){
       if(counter?.a===a)return
@@ -328,7 +332,7 @@ const Townsfolk=(()=>{
       time+=dt;visiting.clear();festivities()
       for(const a of residents)advance(a,dt,eye)
     }
-    return {tick,visiting,residents,targets,provoke,retaliate,resetFight(){counter=null},get event(){return event},get graph(){return graph}}
+    return {tick,visiting,residents,targets,provoke,retaliate,resetFight,get event(){return event},get graph(){return graph}}
   }
   return {create,people,network,model}
 })()

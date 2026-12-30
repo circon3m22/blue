@@ -22,12 +22,12 @@ const Arsenal=(()=>{
     berry:['Клюква',0,1,craftCost+' ягод → 1 шприц'],
     apple:['Гнилое яблоко',0,1,craftCost+' яблок → 1 Живчик'],
     club:['Дубинка',0,1,'Ближний бой · ломает деревья'],
-    pistol:['Пистолет',14,1,'9 мм · магазин на 17'],
-    uzi:['УЗИ',32,1,'9 мм · магазин на 32'],
-    revolver:['Револьвер',26,1,'Точный выстрел · урон 3 · барабан на 6'],
-    volley:['Тройник',30,1,'Залп веером · до 3 патронов за раз'],
-    carbine:['Карабин «Риф»',38,1,'Точный дальний бой · урон 2 · магазин на 12'],
-    twin:['Обрез «Шквал»',34,1,'Ближний бой · 5 дробин за выстрел · 2 заряда'],
+    pistol:['Пистолет',14,1,'Универсальный · урон 1 · магазин 17'],
+    uzi:['УЗИ',32,1,'Быстрые очереди · высокий расход · магазин 32'],
+    revolver:['Револьвер',26,1,'Экономит патроны · урон 3 · барабан 6'],
+    volley:['Тройник',30,1,'Широкий залп · до 3 патронов за раз'],
+    carbine:['Карабин «Риф»',38,1,'Максимальная дальность · урон 2 · магазин 12'],
+    twin:['Обрез «Шквал»',34,1,'Вблизи · 5 дробин / 1 патрон · 2 заряда'],
     beret:['Берет портового мастера',0,1,'Голова · шерстяной берет','head',0,'913858'],
     stripe:['Тельняшка',0,1,'Одежда · матросский воротник','body',0,'e7e2c8'],
     slicker:['Штормовка',0,1,'Одежда · защита от кустов','body',0,'dfa52e'],
@@ -41,17 +41,25 @@ const Arsenal=(()=>{
     helm:['Стальной шлем',12,1,'Голова · 2 удара','head',2,'667176'],
     coat:['Куртка моряка',5,1,'Одежда · защита от кустов','body',0,'a44432'],
     hide:['Кожаная броня',8,1,'Броня I · 3 удара','body',3,'84502f'],
-    steel:['Кольчуга',17,1,'Броня II · 6 ударов','body',6,'717b7f'],
-    gold:['Панцирь стража',30,1,'Броня III · 10 ударов','body',10,'a0824f'],
+    steel:['Кольчуга',17,1,'Броня II · 6 ударов · бег −6% в Испытании','body',6,'717b7f'],
+    gold:['Панцирь стража',30,1,'Броня III · 10 ударов · бег −10% в Испытании','body',10,'a0824f'],
     boots:['Сапоги следопыта',7,1,'Обувь · +10% к бегу на острове','feet',0,'634532'],
     snow:['Снегоступы',9,1,'Обувь · легче идти по снегу','feet',0,'f0b164']
   }
   const slots={head:'Голова',body:'Корпус',feet:'Обувь'}
-  let state
+  let state,batch=0,deferredPersist=false
   function restore(value){
     const fresh={bag:{},wear:{},hp:{},clips:guns.map(()=>0),opened:{},weapon:0}
     state=value?.bag&&value?.clips?value:fresh
     state.opened??={}
+    if(!state.pendingDrops||typeof state.pendingDrops!=="object"||Array.isArray(state.pendingDrops))state.pendingDrops={}
+    if(!Number.isSafeInteger(state.dropSerial)||state.dropSerial<0)state.dropSerial=0
+    for(const id of Object.keys(state.pendingDrops)){
+      const d=state.pendingDrops[id],n=Number(id.split(':')[1]);
+      if(!d||!Array.isArray(d.p)||d.p.length!==3||!d.p.every(Number.isFinite)||!d.items||typeof d.items!=='object'){delete state.pendingDrops[id];continue}
+      if(Number.isSafeInteger(n))state.dropSerial=Math.max(state.dropSerial,n)
+    }
+    if(!state.fieldBodies||typeof state.fieldBodies!=="object"||Array.isArray(state.fieldBodies))state.fieldBodies={}
     state.wear??={}
     state.hp??={}
     // Old inventories can predate the separate durability table. Preserve
@@ -70,6 +78,7 @@ const Arsenal=(()=>{
     persist()
   }
   function persist(){
+    if(batch){deferredPersist=true;return}
     try{localStorage.setItem(key,JSON.stringify(state))}catch{}
     if(typeof FieldBook!=='undefined')FieldBook.inventory(state.bag)
     api.changed?.()
@@ -157,7 +166,8 @@ const Arsenal=(()=>{
   function spend(i,requested){
     if(!allowed(i)||!state.clips[i])return 0
     const n=Math.min(state.clips[i],requested)
-    state.clips[i]-=n;persist();return n
+    globalThis.CombatLedger?.event('shoot',guns[i],n)
+    state.clips[i]-=n;persist();globalThis.CombatLedger?.observe();return n
   }
   function volley(i){
     const n=spend(i,i===5?3:1)
@@ -235,7 +245,8 @@ const Arsenal=(()=>{
   function toss(i){
     const id=throws[i]
     if(!qty(id)){api.note?.('Нет в рюкзаке · '+catalog[id][0]);return false}
-    --state.bag[id];persist();return true
+    globalThis.CombatLedger?.event('throw',id)
+    --state.bag[id];persist();globalThis.CombatLedger?.observe();return true
   }
   function reward(n){
     const gifts=[null,null,{pistol:1,ammo:34},{smoke:2,frag:2,hide:1},{uzi:1,ammo:64,flash:2},{c4:2,fire:3,revolver:1},{gold:1,volley:1}][n]
@@ -250,6 +261,31 @@ const Arsenal=(()=>{
       else{give('ammo',8);earned.push('9 мм ×8')}
     }
     api.note?.(earned.join('  ·  '))
+  }
+  // Keep the unclaimed rewards of the actual defeated actors in the same
+  // save payload as inventory. Mesh streaming and room changes may remove a
+  // visible drop, but never its ownership record.
+  function storeDrop(data){
+    const p=data?.p,items=data?.items;
+    if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite)||!items||typeof items!=="object")return null;
+    const valid=Object.fromEntries(Object.entries(items).filter(([id,n])=>catalog[id]&&Number.isSafeInteger(n)&&n>0));
+    if(!Object.keys(valid).length&&!data.prize)return null;
+    const id='drop:'+(++state.dropSerial);
+    state.pendingDrops[id]={p:p.slice(),items:valid,prize:['Дублон','Перо','Янтарь'].includes(data.prize)?data.prize:null,room:typeof data.room==='string'?data.room:false,rotation:Number.isFinite(data.rotation)?data.rotation:0};
+    persist();return id;
+  }
+  function storeBody(row){if(!row?.id||!Array.isArray(row.p)||row.p.length!==3||!row.p.every(Number.isFinite)||typeof row.role!=="string")return false;state.fieldBodies[row.id]=row;persist();return true}
+  function clearBodies(campId){let changed=false;for(const [id,b] of Object.entries(state.fieldBodies))if(String(b.campId)===String(campId)){delete state.fieldBodies[id];changed=true}if(changed)persist()}
+  function claimSnapshot(){return JSON.parse(JSON.stringify({bag:state.bag,hp:state.hp,pendingDrops:state.pendingDrops}))}
+  function restoreClaim(snapshot){
+    if(!snapshot)return;state.bag=snapshot.bag;state.hp=snapshot.hp;state.pendingDrops=snapshot.pendingDrops;
+    deferredPersist=false;api.changed?.();
+  }
+  function claimDrop(id){
+    const record=state.pendingDrops[id];if(!record)return null;
+    batch++;
+    try{delete state.pendingDrops[id];if(Object.keys(record.items).length)collect(record.items);persist();return record}
+    finally{if(!--batch&&deferredPersist){deferredPersist=false;persist()}}
   }
   function gameQuote(){
     let count=0,value=0
@@ -266,14 +302,16 @@ const Arsenal=(()=>{
     persist()
     return value
   }
-  const lastClubHit=new WeakMap()
   function melee(target,damage,from){
     api.impact?.(from,target)
     const powerHit=power(damage)
     if(target.air||target.wild||target.worm||target.crab||target.rabbit||target.king||target.hp>6)return powerHit
-    if(target.hp<2||lastClubHit.get(target)===target.hp)return powerHit
+    // The mercy rule applies only on the fresh target’s first club strike.
+    // Switching weapons must never renew protection on an already hurt foe.
+    const maxHP=target.maxHp??target.max??target.combatMaxHP??target.hp;
+    if(target.hp<2||target.hp<maxHP)return powerHit
     const dealt=Math.min(target.hp-1,Math.max(Math.ceil(target.hp/2),powerHit))
-    lastClubHit.set(target,target.hp-dealt)
+    target.combatMaxHP=maxHP
     return dealt
   }
   function buy(id,coins){
@@ -282,9 +320,13 @@ const Arsenal=(()=>{
   }
   function landSpeed(running,drag,boots=true){
     const brush=['coat','slicker'].includes(state.wear.body)?1:1-drag
-    return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)
+    // Challenge only: heavier armour trades sprint speed for protection.
+    // Walking, swimming, roll mechanics and Story are unchanged.
+    const challenge=typeof Campaign!=='undefined'&&Campaign.challenge==='challenge';
+    const load=challenge&&running&&boots?(state.wear.body==='gold'?.90:state.wear.body==='steel'?.94:1):1;
+    return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)*load
   }
-  const api={trophyFor,gamePrices,gameQuote,craftCost,patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={storeDrop,claimDrop,claimSnapshot,restoreClaim,storeBody,clearBodies,trophyFor,gamePrices,gameQuote,craftCost,patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

@@ -10,7 +10,7 @@ function run(stored){
  class Node{constructor(){this.hidden=false;this.children={}}querySelector(q){return this.children[q]??=new Node()}append(){} }
  const env=vm.createContext({document:{createElement:()=>new Node(),getElementById:()=>new Node()},addEventListener:nil,Grotto:{finish:nil,iceWave:()=>({cancel:nil,advance:nil})},SkebobFlight:{hide:nil}});
  vm.runInContext(fs.readFileSync(src+'skebob.js','utf8'),env);
- vm.runInContext(fs.readFileSync(src+'eyrie.js','utf8').replace('return {stage,tick,','return {king:()=>boss,freeChick,get stageCheckpoint(){return checkpoint},stage,tick,'),env)
+ vm.runInContext(fs.readFileSync(src+'eyrie.js','utf8').replace('return {get stage(){','return {king:()=>boss,freeChick,get stageCheckpoint(){return checkpoint},get stage(){'),env)
  const tree=new T.Scene(),art=()=>new T.Group(),api={ridge:{nests:[[0,0,0],[1,1,1],[2,2,2]],camps:[]},fixed:()=>true,travel:v=>pos.copy(v),checkpoint:v=>ck=v.clone(),coin:nil,play:nil,heal:nil,floor:()=>0,music:nil,change:nil,forceTop:nil};
  const y=env.createEyrie(T,tree,art,k,api);return {y,get db(){return db},pos,k};
 }

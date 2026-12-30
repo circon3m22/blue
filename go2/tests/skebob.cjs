@@ -50,14 +50,16 @@ test('sidestep, smoke and stun cancel damage after the warning',()=>{
 })
 test('nest music follows the player across each entrance, cave and battle',()=>{
   const html=fs.readFileSync(require.resolve('../index.html'),'utf8')
-  const start=html.indexOf('    function X(ht) {\n      let Gt = W ? (w.photo')
+  const start=html.indexOf('    function worldIndoor(p)')
   assert(start>0)
+  const mix=fs.readFileSync(require.resolve('../sound-mix.js'),'utf8')
   const island={},p={x:880,y:95,z:1900},eyrie={inside:false,fighting:false}
   const Ridge={nests:[[880,1900],[1040,1900],[1200,1900]]}
   const cues=[]
-  const tick=vm.runInNewContext(html.slice(start,html.indexOf('    function _(ht)',start))+';X',{
-    k:()=>({p}),W:true,w:{},helm:{rpm:null},m:{},he:()=>2500,oa:Math.hypot,z:false,T:island,Cove:{island},Ridge,
-    CapeExplore:{inside:()=>false},KordaScore:{enter:name=>cues.push(name)},eyrie,keep:{},
+  const mixProbe={m:{},weather:[],biome:[]};
+  const tick=vm.runInNewContext(mix+';'+html.slice(start,html.indexOf('    function _(ht)',start))+';X',{
+    k:()=>({p}),W:true,w:{},helm:{rpm:null},m:mixProbe.m,he:()=>2500,oa:Math.hypot,z:false,T:island,Cove:{island,room:()=>false},Ridge,
+    cedar:{room:()=>false},Wilds:{room:()=>false},CapeExplore:{inside:()=>false},KordaScore:{enter:name=>cues.push(name)},eyrie,keep:{},
     ST:()=>0,Nf:()=>[],Amber:{mask:()=>0},g:{tick(){}},b:{tick(){}}
   })
   for(const [x] of Ridge.nests){
@@ -65,8 +67,8 @@ test('nest music follows the player across each entrance, cave and battle',()=>{
     eyrie.fighting=false;p.x=x+54;tick(.05);p.x=x+58;tick(.05)
     assert.deepEqual(cues.splice(0),['echoes','talons','echoes','winter'])
   }
-  eyrie.inside=true;tick(.05);eyrie.fighting=true;tick(.05)
-  assert.deepEqual(cues,['echoes','talons'])
+  eyrie.inside=true;tick(.05);assert.equal(mixProbe.m.inside,true);eyrie.fighting=true;tick(.05)
+  assert.deepEqual(cues,['echoes','talons']);eyrie.inside=false;tick(.05);assert.equal(mixProbe.m.inside,false)
 })
 const T=require('node:module').createRequire(__dirname+'/../../games/goat/package.json')('three')
 const api=vm.runInNewContext(['blast','skebob'].map(name=>fs.readFileSync(require.resolve('../'+name+'.js'),'utf8')).join('\n;')+';({hostileBombs,SkebobFlight})')

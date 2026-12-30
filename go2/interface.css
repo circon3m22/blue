@@ -240,3 +240,26 @@ body.at-title #titleScene .titleLockup button{white-space:nowrap}
  background:#101a31dc;border:2px solid #ffffff47;box-shadow:inset 0 -4px #0005;pointer-events:none}
 #thrustLever[data-gear=ahead] span:first-child{background:#ffcb54;color:#271c30}
 #thrustLever[data-gear=astern] span:last-child{background:#bc4939}
+
+/* Deliberate intro skip; preserving the unabridged default reel. */
+#titleScene #skipReel{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));min-height:44px;background:#1a2038e8;color:#fff4d8;padding:8px 13px;font:clamp(15px,3.8dvh,20px)/1 Tiny,monospace;clip-path:var(--ui-cut);z-index:2;isolation:isolate;touch-action:manipulation}
+#titleScene #skipReel span{color:#ffca57}
+#titleScene #skipReel:after{content:"";position:absolute;inset:auto 0 0;height:4px;background:#ffca57;transform:scaleX(0);transform-origin:left;transition:transform .13s;z-index:-1}
+#titleScene #skipReel.holding:after{transform:scaleX(1);transition-duration:.7s;transition-timing-function:linear}
+#titleScene #skipReel[hidden]{display:none!important}
+#titleScene #skipReel:focus-visible{color:#ffca57}
+@media (prefers-reduced-motion:reduce){#titleScene #skipReel:after{transition:none}}
+
+/* One scrollable, large-target portrait menu without booting the 3D world. */
+@media (orientation:portrait){
+ html:has(body.at-title),body.at-title,#titleScene:not(.showReel),#titleScene .titleLockup,#titleScene .titleLockup *{touch-action:pan-y pinch-zoom}
+ #titleScene .titleLockup{top:auto;bottom:max(4dvh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(86vw,440px);max-height:calc(100dvh - 60px);display:flex;flex-direction:column;align-items:center;gap:10px}
+ #titleScene .titleLockup h1{flex:none;width:min(100%,360px)}
+ #titleScene .titleLockup :is(#titleActions,#preferences,#slots){min-height:0;overflow-y:auto;overflow-x:hidden;grid-auto-rows:max-content;overscroll-behavior:contain;width:100%;padding-right:7px}
+ #titleScene .titleLockup button{min-height:44px}
+ #titleScene :is(#replay,#menuSound){width:44px;height:44px}
+}
+
+#titleModeTag:not([hidden]){position:absolute;top:max(8px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));padding:6px 9px;background:#27203fdb;border-left:3px solid #ffca57;font:clamp(12px,2.4dvh,18px)/1.1 Tiny,monospace;color:#ffe1a0;pointer-events:none;z-index:3}
+#titleScene.showReel #titleModeTag{display:none}
+html:has(body.at-title),body.at-title,#titleScene:not(.showReel),#titleScene:not(.showReel) .titleLockup,#titleScene:not(.showReel) .titleLockup *{touch-action:pan-y pinch-zoom}

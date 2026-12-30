@@ -4,6 +4,10 @@
   const mobile=matchMedia('(pointer:coarse)').matches||
       navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<900&&!matchMedia('(pointer:fine)').matches
   const vertical=()=>mobile&&innerWidth<innerHeight
+  // The actual world requires landscape. A cold title menu, however, is a
+  // lightweight accessible portrait entry; only a play action requests rotation.
+  if(shell){const q=new URLSearchParams(location.search);window.go2PortraitMenu=q.get('page')!=='winter'&&!location.hash}
+  let pendingLandscape=null
   // Keep the launcher alive across the title -> winter -> island navigation.
   // A context owned by a navigated document would lose its user activation.
   const winter=location.pathname.endsWith('/winter.html')
@@ -19,6 +23,14 @@
   window.go2Standby=!!window.frameElement?.hasAttribute('data-standby')
   const host=window.frameElement?parent:null
   window.go2Journey=host?.go2Journey
+  window.go2LandscapeAction=run=>{
+    if(!vertical()){run();return true}
+    if(pendingLandscape)return false
+    pendingLandscape=run
+    window.go2Journey?.titleState?.(window,false)
+    return false
+  }
+  window.go2CancelLandscapeAction=()=>{if(!pendingLandscape)return false;pendingLandscape=null;window.go2Journey?.titleState?.(window,true);return true}
   let notice,art,frame,previous=0
   function paint(now){
     if(!notice.open)return
@@ -34,7 +46,7 @@
     if(!notice){
       const style=document.createElement('link')
       style.rel='stylesheet'
-      style.href='./turn.css?v=2'
+      style.href='./turn.css?v=qa-72a0b3dbaa8a'
       document.head.append(style)
       notice=document.createElement('dialog')
       notice.id='turnDevice'
@@ -56,8 +68,14 @@
             </g>
           </svg>
           <div id="turnPrompt">Поверните <span>устройство</span></div>
+          <button id="turnMenu" type="button">В меню</button>
         </div>`
       document.body.append(notice)
+      notice.querySelector('#turnMenu').onclick=()=>{
+        if(window.go2Journey?.cancelLandscape?.())return
+        if(shell)window.go2Journey?.menu?.()
+        else location.assign('./')
+      }
     }
     if(!notice.open){
       notice.showModal()
@@ -68,13 +86,15 @@
   function update(){
     const blocked=vertical()
     if(window===top&&document.body){
-      if(blocked)rotate()
+      if(blocked&&!window.go2PortraitMenu)rotate()
       else if(notice?.open){cancelAnimationFrame(frame);notice.close()}
     }
     if(window.go2Portrait===blocked)return
     window.go2Portrait=blocked
     dispatchEvent(new Event('go2orientation'))
+    if(!blocked&&pendingLandscape){const run=pendingLandscape;pendingLandscape=null;run()}
   }
+  window.go2RefreshOrientation=update
   addEventListener('resize',update)
   addEventListener('pageshow',update)
   document.addEventListener('DOMContentLoaded',update)

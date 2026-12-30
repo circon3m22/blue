@@ -18,7 +18,7 @@ test('all stations, guards and the full cart track have a return route on the co
   const {plans,layout,nav}=vm.runInNewContext(read('afterglow')+';'+read('eyrie')+';({...Afterglow,nav:eyriePlan()})')
   for(const [i,plan] of plans.entries()){
     const grid=layout(i),back=nav.field(nav.key(...plan.rooms[0]),false,grid)
-    for(const [x,z] of [...plan.tasks,...plan.guards])assert.ok(back[nav.key(x,z)])
+    for(const [x,z] of [...plan.tasks,...plan.guards,...(plan.relay?[plan.relay]:[])])assert.ok(back[nav.key(x,z)])
     for(const [k,v] of grid.entries())if(v)assert.ok(back[k])
     if(!i)for(let z=-29;z<=12;z++)assert.ok(back[nav.key(0,z)])
   }

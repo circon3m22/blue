@@ -23,13 +23,13 @@ const Afterglow=(()=>{
       [0,0,'Воспроизведи запись на щите в центре','Включить запись','Кнопик · Это я кричу с палубы. Слышишь гудок? Он прозвучал за секунду до удара.'],
       [0,-29,'Проследи за кабелем к лифту','Подняться к линзе','']],
      guards:[[-17,-12],[-22,-15],[18,-13],[22,-10],[2,3],[-3,-2]]},
-    {rooms:[[0,30,6],[0,13,6],[-22,0,7],[0,-22,7],[22,0,7],[0,0,8]],
+    {relay:[11,7],rooms:[[0,30,6],[0,13,6],[-22,0,7],[0,-22,7],[22,0,7],[0,0,8]],
      links:[[0,1],[1,5],[2,5],[3,5],[4,5],[1,2],[1,4]],
      tasks:[
       [0,13,'Установи запись в проектор','Вставить катушку','Рыжик · На каждой линзе есть риска. Совмести луч с золотой меткой на полу.'],
       [-22,0,'Западная линза','Запустить привод','Кнопик · Вижу огни Пасти. Это же наш последний курс.'],
-      [0,-22,'Северная линза','Запустить привод','Черемша · Над гаванью погасли звёзды. У тебя там что происходит?'],
-      [22,0,'Восточная линза','Запустить привод','Кнопик · Эти огоньки, что разбегались по лесу… Они все слетаются сюда.'],
+      [0,-22,'Северная линза','Повернуть вручную','Черемша · Над гаванью погасли звёзды. У тебя там что происходит?'],
+      [22,0,'Восточная линза','Зафиксировать отражённый луч','Кнопик · Эти огоньки, что разбегались по лесу… Они все слетаются сюда.'],
       [0,0,'Войди в свет под куполом','Прослушать ответ','Черемша · Слышал? Три коротких, три длинных. Нам ответили из-под маяка.'],
       [0,5,'Забери координаты источника','Забрать пластину','Кнопик · Черемша, я разглядел огни внизу. Там целый город. Встретимся у маяка.'],
       [0,30,'Источник под маяком · путь к финалу открыт','Вернуться к гнёздам','']],
@@ -169,7 +169,7 @@ const Afterglow=(()=>{
     const beacon=light(0xffcb43,9,7)
     const hot=new T.MeshBasicMaterial({color:0xffe267})
     const dot=add(new T.Mesh(new T.OctahedronGeometry(.27),hot))
-    let cart,gate,flood,core,city,foam
+    let cart,gate,flood,core,city,foam,relay,relayLight,relayBeam
     const wheels=[],lenses=[],beams=[]
     const ray=(width,len,color)=>{
       const m=add(new T.Mesh(new T.BoxGeometry(width,width,len),new T.MeshBasicMaterial({color,transparent:true,opacity:.76,depthWrite:false})))
@@ -324,6 +324,14 @@ const Afterglow=(()=>{
         },x,0,z))
         beams.push(ray(.103,1,0xffdb53))
       }
+      // The eastern lens receives a separate real relay on the gallery. No
+      // third identical timer minigame: restore this reflector first.
+      const [rx,rz]=plan.relay;relay=make('Промежуточный отражатель',({pole,rod,box,bud})=>{
+        pole(iron,0,.51,0,.32,1.05,.32);pole(gold,0,1.03,0,.5,.13,.5);
+        rod(gold,[-.62,1.34,0],[.62,2.1,0],.065);box(0x71b9c9,0,1.71,0,.19,.95,.97,0,.72,.44);
+        bud(trim,0,2.25,0,.19,.18,.19)
+      },rx,0,rz);
+      relayLight=light(0x7affdd,2,6,rx,2.27,rz);relayBeam=ray(.072,1,0xffdb53);
       // A brass sight on each radial mark and a relief of the city under the bay.
       make('Знаки наведения',({box,rod})=>{
         for(const [x,z] of plan.tasks.slice(1,4)){
@@ -384,6 +392,8 @@ const Afterglow=(()=>{
           beam.visible=step>=j+1;beam.scale.z=len;beam.rotation.y=a
           beam.position.set(m.position.x+sin(a)*len/2,1.82,m.position.z+cos(a)*len/2)
         })
+        relay.rotation.y=state.relay?-.74:0;relayLight.intensity=state.relay?8:1;
+        if(relayBeam){const [x,z]=plan.relay;relayBeam.visible=step>=3&&!!state.relay;relayBeam.position.set(x*.5,1.82,z*.5);relayBeam.rotation.y=Math.atan2(-x,-z);relayBeam.scale.z=Math.hypot(x,z)}
         core.visible=step>=4;core.rotation.y=t;core.scale.setScalar((step>=5?1.37:.76)+.09*sin(t*4))
         moving.forEach((ring,j)=>{ring.visible=step>=4;ring.rotation.y=t*(.3+j*.24);ring.rotation.z=t*.31})
       }

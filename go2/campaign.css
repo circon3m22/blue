@@ -156,3 +156,30 @@ body:has(#goSettings[open]) #titleScene :is(.titleLockup,#replay,#menuSound){vis
  #goSettings .stage{top:15%;bottom:5%}
 }
 @media(max-width:720px){#goSettings nav button{width:91%;padding-inline:.74em}}
+
+/* Portrait settings are intentionally lightweight: a horizontal world is not
+   required to choose audio, accessibility, load or read the manual. */
+@media (orientation:portrait){
+ #goSettings[open]{font-size:clamp(16px,4.2vw,24px);padding:max(48px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto;touch-action:pan-y}
+ #goSettings .preferences{display:grid;grid-template-rows:minmax(0,1fr);height:100%;width:100%;min-height:0}
+ #goSettings .settingsBody{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:1fr;gap:12px;min-height:0}
+ #goSettings nav{position:static;transform:none;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;font:inherit;align-content:start}
+ #goSettings #goHeading{grid-column:1/-1;width:min(64%,250px);margin:0 auto 6px}
+ #goSettings nav button{width:100%;height:auto;min-height:44px;font:inherit;white-space:normal;padding:.38em .6em}
+ #goSettings .stage{position:relative;inset:auto;min-height:0;width:100%}
+ #goSettings section{position:static;max-height:100%;height:100%;overflow:auto;touch-action:pan-y}
+ #goSettings section *:not(input[type=range]){touch-action:pan-y}
+ #goSettings .mast{top:max(5px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+ html:has(#goSettings[open]),body:has(#goSettings[open]){touch-action:pan-y pinch-zoom}
+}
+#goSettings .rows{font-size:calc(.92em * var(--go2-ui-scale,1))}
+
+#goSettings .activeMode{padding:.45em .6em;border-left:3px solid var(--sun);color:#fff4d4;background:#241d3f}
+#goSettings .saveTools{display:grid;gap:6px;padding:.3em}
+#goSettings .saveTools button,#goSettings .importSlot{min-height:44px;display:grid;align-content:center;gap:3px;background:#302745;padding:7px;cursor:pointer;clip-path:var(--ui-cut)}
+#goSettings .importSlot input{max-width:100%;font-size:.78em}
+#goSettings .saveHealthText{margin:.5em 0;white-space:normal}
+
+#goSettings nav button[aria-expanded=true]{color:#1e1634!important}
+#goSettings nav button[aria-expanded=true] svg{color:#1e1634!important}
+#goSettings nav button[aria-expanded=true]:focus-visible{outline:2px solid #1e1634!important;outline-offset:-3px!important;box-shadow:inset 0 0 0 2px #1e1634!important}

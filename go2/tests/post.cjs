@@ -93,10 +93,20 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
  m.visit('sands');m.act();checkRoute()
  for(const mirror of ['dawn','noon','dusk']){
    m.visit(mirror);m.clear()
+   if(mirror==='noon'){
+     assert.match(m.r.current.name,/Повернуть/)
+     for(let i=0;i<8&&!m.r.current.name.includes('Закрепить');i++)m.act()
+   }else{
+     m.act();assert.equal(m.r.current.site,mirror)
+     for(let i=0;i<90&&!m.r.current.name.includes('Закрепить');i++)m.tick()
+   }
+   assert.match(m.r.current.name,/Закрепить/)
    m.act()
-   assert.equal(m.r.current.site,mirror)
-   for(let i=0;i<90&&!m.r.current.name.includes('Закрепить');i++)m.tick()
-   m.act()
+   if(mirror==='dusk'){
+     assert.match(m.r.current.name,/Передача/)
+     m=boot(saved);m.visit(mirror)
+     for(let i=0;i<40&&m.r.current.site===mirror;i++)m.tick()
+   }
    assert.notEqual(m.r.current.site,mirror)
  }
  m.visit('sands');m.act();assert.equal(m.r.chapter,5)
@@ -110,6 +120,8 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
  assert.equal(m.r.chapter,6)
  m.visit('north');m.act()
  m.visit('middle');m.act();assert(!m.r.finale)
+ assert.doesNotMatch(m.r.objectiveText(),/Следующий тон|Низкий →/)
+ m.r.askHint();assert.match(m.r.objectiveText(),/Следующий тон/)
  for(const [site,next] of [['low','high'],['high','middle'],['middle','high'],['high',null]]){
    m=boot(saved);m.visit(site);m.act()
    if(next){

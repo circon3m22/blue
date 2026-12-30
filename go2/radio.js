@@ -2,7 +2,7 @@
 // through the same master gain as footsteps and the score.
 globalThis.FieldRadio=(()=>{
   let context,bus,panel,timeout,source,buffer
-  function bind(ctx,dest){context=ctx;bus=dest;buffer=null}
+  function bind(ctx,dest){context=ctx;bus=globalThis.KordaMix?.channel(ctx,dest,"radio")??dest;buffer=null}
   function silence(){
     if(!source)return
     source.stop();source=null
@@ -46,6 +46,7 @@ globalThis.FieldRadio=(()=>{
     if(panel)panel.hidden=true
   }
   function show(name,text,seconds=0){
+    globalThis.StoryJournal?.recordRadio(name,text)
     if(!panel){
       panel=document.createElement('aside')
       panel.id='fieldRadio';panel.setAttribute('role','status')

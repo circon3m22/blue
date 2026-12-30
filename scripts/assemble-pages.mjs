@@ -3,6 +3,7 @@ import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promi
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { optimizeLauncherArt, versionBlueTile, versionGoTile } from './optimize-launcher-art.mjs';
+import { buildGo2Offline } from './go2-offline.mjs';
 import { tapDesktopEntry, tapPhonePage } from './tap-phone.mjs';
 import { optimizeIrbisAudio, optimizeKnopikGoAudio } from './optimize-irbis-audio.mjs';
 
@@ -69,6 +70,8 @@ await cp(join(root, 'games/goat/index.html'), join(target, 'games/goat/index.htm
 await cp(join(root, 'games/goat/map/index.html'), join(target, 'games/goat/map/index.html'));
 await cp(join(root, 'korda'), join(target, 'korda'), { recursive: true });
 await cp(join(root, 'go2'), join(target, 'go2'), { recursive: true });
+const go2Offline=await buildGo2Offline(target);
+console.log(`GO2 optional offline pack: ${go2Offline.entries.length} files, ${go2Offline.bytes} bytes, ${go2Offline.release}`);
 const catalog = {};
 const packs = {};
 for (const [id, build] of Object.entries(builds)) {
