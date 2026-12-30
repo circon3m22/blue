@@ -36,14 +36,28 @@ const WinterFilm=(()=>{
    box(cable,0x22243e,0,.84,0,.16,.21,.17)
    return (stage,time)=>{cable.rotation.z=stage==='wind'||stage==='journal'?1.93+.17*sin(time*4):0}
  }
- const wakingDuration=8.6
- let morning
- function dawn(e,cam,draw,mode,audio,T,plant,paint,sky){
-   if(e.chapter!=='waking')return false
-   const t=e.time-e.storyAt
-   if(t>=wakingDuration){
+ // The final part of the flight runs over the real cabin and gameplay rig.
+ const trackEnd=8.6,overlap=1.35,wakingDuration=11
+ function descent(e){
+   return e.chapter==='waking'?1-smooth((e.time-e.storyAt-trackEnd+overlap)/(wakingDuration-trackEnd+overlap)):0
+ }
+ function composite(renderer){
+   if(!morning?.blend)return
+   const {screen,eye}=morning.blend,auto=renderer.autoClear
+   renderer.autoClear=false
+   try{renderer.render(screen,eye)}finally{renderer.autoClear=auto}
+ }
+ let morning,inFlight=false
+ function dawn(e,cam,draw,mode,renderer,T,plant,paint,sky){
+   if(e.chapter!=='waking'&&!inFlight)return false
+   const t=e.chapter==='waking'?e.time-e.storyAt:wakingDuration
+   if(t>=trackEnd){
+     if(t>=wakingDuration){document.body.classList.remove('sailing');inFlight=false}
      if(morning){
-       document.body.classList.remove('sailing')
+       if(morning.blend){
+         const {plate,target}=morning.blend
+         plate.geometry.dispose();plate.material.dispose();target.dispose()
+       }
        for(const object of morning.grove){
          object.dispose();object.geometry.dispose()
        }
@@ -109,11 +123,11 @@ const WinterFilm=(()=>{
      scene.fog=new T.FogExp2(0xf5b6ab,.028)
      const veils=dawnVeils(T,scene,[[2,1,-7,26,3],[-1,2,-18,46,5],[-10,4,-32,54,9],[-21,7,-46,61,11],[-28,12,-60,81,12]],0xffdac1)
      const track=new T.CatmullRomCurve3([[1.1,1.16,12],[-.65,1.48,6],[1.3,2.77,-1],[-.3,5.45,-8],[-4.8,9.25,-14],[-10.6,13.43,-20]].map(p=>new T.Vector3(...p)))
-     morning={scene,grove,dome,snow,dust,sun,domeMesh,veils,track}
+     inFlight=true;morning={scene,grove,dome,snow,dust,sun,domeMesh,veils,track}
      document.body.classList.add('sailing')
      EagleSight.hide()
    }
-   const u=min(1,max(0,t/wakingDuration)),lift=smooth((u-.22)/.78)
+   const u=min(1,max(0,t/trackEnd)),lift=smooth((u-.22)/.78)
    cam.photo=true;cam.fixedView=false;cam.fov=55-12*lift+max(0,1.28-cam.aspect)*23
    cam.updateProjectionMatrix()
    morning.dust.position.set(t*.32,-.22*t,0)
@@ -122,9 +136,26 @@ const WinterFilm=(()=>{
    cam.lookAt(x-1.6-10.4*smooth(u),y+.51+lift*.43,z-18)
    cam.rotateZ(.023*sin(2*PI*u))
    cam.updateMatrixWorld();morning.dome(cam,5,t,0);morning.veils.update(t)
-   document.querySelector('#fadeWinter').style.opacity=String(1-smooth(t/.85)*smooth((wakingDuration-t)/.91))
-   draw(morning.scene,mode,cam)
-   return true
+   document.querySelector('#fadeWinter').style.opacity=String(1-smooth(t/.85))
+   if(t<trackEnd-overlap){draw(morning.scene,mode,cam);return true}
+   // Blend two live renders. Keep the shot camera independent of player zoom.
+   if(!morning.blend){
+     const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+     const screen=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
+     const plate=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+       uniforms:{image:{value:target.texture},weight:{value:1}},
+       vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+       fragmentShader:'varying vec2 v;uniform sampler2D image;uniform float weight;void main(){gl_FragColor=vec4(texture2D(image,v).rgb,weight);}',
+       transparent:true,depthWrite:false,depthTest:false
+     }))
+     screen.add(plate);morning.blend={target,screen,eye,plate}
+   }
+   const {target,plate}=morning.blend,old=renderer.getRenderTarget()
+   target.setSize(renderer.domElement.width,renderer.domElement.height)
+   plate.material.uniforms.weight.value=smooth((trackEnd-t)/overlap)
+   renderer.setRenderTarget(target)
+   try{draw(morning.scene,mode,cam)}finally{renderer.setRenderTarget(old)}
+   return false
  }
  function tackle(T,ship,raft,group,rod,batch){
    const posts=group(ship),ropes=[]
@@ -239,5 +270,5 @@ const WinterFilm=(()=>{
  function passage(avatar,island,audio,api){
    return northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle})
  }
- return {call,radio,antenna,dawn,passage,wakingDuration}
+ return {call,radio,antenna,dawn,descent,composite,passage,wakingDuration}
 })()
