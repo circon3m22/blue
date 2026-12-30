@@ -77,7 +77,13 @@
   get contextLost(){return lost||failed},
   frame(calls,contextLost){
    if(!needsFrame()||!(calls>0)||contextLost)return
-   ready=true;cancelWait();panel.dataset.state='ready';panel.hidden=true;if(!winter){KordaTitle.ready();Campaign.ready()}
+   ready=true;cancelWait();panel.dataset.state='ready';panel.hidden=true;if(!winter){
+     const commit=()=>{KordaTitle.ready();Campaign.ready()}
+     if(window.go2Standby){
+       window.addEventListener('go2land',()=>{window.go2Standby=false;commit()},{once:true})
+       window.go2Journey.rendered(window)
+     }else commit()
+   }
   }
  }
  watch()

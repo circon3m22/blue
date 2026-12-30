@@ -185,3 +185,53 @@ function harbourMirror(T,water,ship){
     }
   }
 }
+
+// Both sides of the pass and the mainland behind the docks use the winter
+// nursery. Terrain and roots sample the same surface, including the snowbanks.
+function northLandscape(T,parent,plant,paint,coast){
+  const {sin,cos,abs,min,max}=Math
+  let seed=coast?472:157
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  function rise(a,b,x){
+    const t=min(1,max(0,(x-a)/(b-a)))
+    return t*t*(3-2*t)
+  }
+  function ground(x,z){
+    const d=coast?z-37+max(0,abs(x)-32)*.36+3*sin(.17*x):abs(z)
+    const shoulder=coast?-3+4*rise(-4,6,d):-.025+.36*rise(2.18,3.8,d)*(.73+.24*sin(x*1.6)+.25*cos(3*z))
+    return shoulder+rise(6,23,d)*(2.1+1.23*sin(.16*x+.11*z)+.77*sin(.39*z)+.24*cos(x*.89-z))+
+      rise(14,54,d)*(13+5*sin(.18*x+.21*z)+4*cos(.09*x-.16*z)+1.2*sin(x*.69+z*.43))+
+      rise(44,78,abs(x))*(coast?rise(-3,19,d):rise(1,8,d))*(11+4*cos(.24*z))
+  }
+  const geo=new T.PlaneGeometry(208,coast?104:184,208,coast?104:184).rotateX(-Math.PI/2)
+  if(coast)geo.translate(0,0,58)
+  const pos=geo.attributes.position,colors=[],hue=new T.Color(),stone=new T.Color(0x515375)
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),h=ground(x,z)
+    const slope=abs(h-ground(x+1,z))+abs(h-ground(x,z+1))
+    pos.setY(i,h)
+    hue.setHex(0xe4eeff).lerp(stone,min(1,rise(.72,2.4,slope)+.065*rand()+(coast&&h<1?.74:0)))
+    colors.push(hue.r,hue.g,hue.b)
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
+  const bank=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,flatShading:true}))
+  bank.receiveShadow=true;parent.add(bank)
+  const obj=new T.Object3D()
+  for(const [kind,id,count] of [['fir',0,124],['fir',2,108],['fir',5,128],['tree',1,32],['rock',2,92],['understory',2,106]]){
+    const tall=kind==='fir'||kind==='tree'
+    const mesh=new T.InstancedMesh(plant(kind,id),paint,count)
+    let n=0
+    for(let i=0;i<count;i++){
+      const x=rand()*142-71
+      const z=coast?33+rand()*43:(rand()<.5?-1:1)*((tall?5.8:3.3)+rand()**1.5*41)
+      if(coast?(ground(x,z)<.85||z<34&&abs(x)<55):
+        z<0&&abs(x)<33&&z>-18||abs(x)<7&&z<0&&z>-6)continue
+      const s=tall?.62+rand()**1.6*1.13:.36+rand()*.8
+      obj.position.set(x,ground(x,z)-.19,z)
+      obj.rotation.set(0,rand()*6.28,(rand()-.5)*.11)
+      obj.scale.set(s,s*(.89+rand()*.24),s)
+      obj.updateMatrix();mesh.setMatrixAt(n++,obj.matrix)
+    }
+    mesh.count=n;mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh)
+  }
+}

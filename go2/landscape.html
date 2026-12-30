@@ -13,10 +13,10 @@
 <link rel="icon" href="./icon-32.png">
 <script defer src="./shore.js?v=studio6"></script>
 <body>
-<script src="./phone.js?v=trail11"></script>
+<script src="./phone.js?v=pass8"></script>
 <iframe title="Кнопик ГО 2" allow="fullscreen; autoplay"></iframe>
 <script>
-  const frame = document.querySelector('iframe')
+  let frame = document.querySelector('iframe')
   const args = new URLSearchParams(location.search)
   const game = new URL(args.get('page') === 'winter' ? './winter.html' : './', location.href)
   game.search = args.get('query') || ''
@@ -30,16 +30,80 @@
       document.documentElement.requestFullscreen().catch(()=>{})
     }
   }
-  frame.addEventListener('load',()=>{
-    const child = frame.contentWindow
-    if(child.location.protocol === 'about:')return
-    const sync = ()=>history.replaceState(null,'',child.location.href)
+  // Audio belongs to the persistent shell. Reserve the next chapter's
+  // context during the real Play / board gesture, before fullscreen.
+  let winterAudio,islandAudio,coast,arrival,ready=false,finished=false,timeout
+  function sound(winter){
+    const Context=window.AudioContext||window.webkitAudioContext
+    if(!Context)return
+    let ctx=winter?winterAudio:islandAudio
+    try{
+      if(!ctx||ctx.state==='closed'){
+        ctx=new Context({latencyHint:'interactive'})
+        if(winter)winterAudio=ctx
+        else islandAudio=ctx
+      }
+      if(ctx.state!=='running')ctx.resume().catch(()=>{})
+      return ctx
+    }catch{}
+  }
+  function bind(el){
+    const child=el.contentWindow
+    if(child.location.protocol==='about:'||el!==frame)return
+    const sync=()=>{if(el===frame)history.replaceState(null,'',child.location.href)}
     sync()
     child.addEventListener('hashchange',sync)
-    // Fullscreen consumes transient activation. Let the game's button
-    // start audio first, then enter fullscreen as the click bubbles up.
-    child.addEventListener('click',fullscreen,{once:true})
-  })
+    if(matchMedia('(pointer:coarse)').matches)child.addEventListener('click',fullscreen,{once:true})
+  }
+  function reveal(){
+    if(!finished||!ready||!coast)return
+    clearTimeout(timeout)
+    const previous=frame
+    frame=coast;coast=null
+    frame.removeAttribute('data-standby')
+    frame.style.opacity=''
+    fit()
+    frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('go2land'))
+    previous.remove()
+    winterAudio?.close().catch(()=>{})
+    winterAudio=null
+    bind(frame);frame.focus()
+  }
+  function fallback(){
+    coast?.remove();coast=null
+    winterAudio?.close().catch(()=>{})
+    winterAudio=null
+    frame.contentWindow.location.replace(arrival)
+  }
+  window.go2Journey={sound,
+    get loading(){return !!coast&&!ready},
+    prepare(url){
+      arrival=url
+      if(coast)return
+      finished=ready=false
+      sound(false)
+      coast=document.createElement('iframe')
+      coast.title=frame.title
+      coast.allow=frame.allow
+      coast.inert=true
+      coast.style.opacity='0'
+      coast.setAttribute('data-standby','')
+      coast.addEventListener('load',e=>bind(e.currentTarget))
+      coast.src=arrival
+      document.body.append(coast)
+    },
+    rendered(child){
+      if(coast?.contentWindow!==child)return
+      ready=true;reveal()
+    },
+    arrive(){
+      finished=true
+      if(!coast)return fallback()
+      if(!ready)timeout=setTimeout(fallback,3500)
+      reveal()
+    }
+  }
+  frame.addEventListener('load',e=>bind(e.currentTarget))
   addEventListener('go2orientation',fit)
   fit()
 </script>

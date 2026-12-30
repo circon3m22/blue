@@ -17,7 +17,7 @@ test('north coast cut list carries the hero through the storm and hands off once
  let arrived=0
  const sounds=[]
  const show=film.passage(avatar,()=>arrived++,{tick(){},play:name=>sounds.push(name)},{
-   T,box:()=>new T.Object3D(),rod(){},batch(){},group,cargo:group,port:group,sky:()=>()=>{},
+   T,plant:()=>new T.BoxGeometry(),paint:new T.MeshBasicMaterial(),box:()=>new T.Object3D(),rod(){},batch(){},group,cargo:group,port:group,sky:()=>()=>{},
    road(parent){const m=group(parent);m.userData.stop=group(m);return m},
    valley(parent){const m=group(parent);m.add(new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),1));return m},
    coach(parent){return {bus:group(parent),drive(){}}},

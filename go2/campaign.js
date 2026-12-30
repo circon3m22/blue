@@ -157,8 +157,13 @@ const Campaign=(()=>{
   function master(context){
     if(!buses.has(context)){
       const node=context.createGain()
-      node.gain.value=values.master/100
+      node.gain.value=window.go2Standby?0:values.master/100
+      if(window.go2Standby)window.addEventListener('go2land',()=>{
+        node.gain.setTargetAtTime(values.master/100,context.currentTime,.12)
+      },{once:true})
       node.connect(context.destination)
+      // The shell outlives this document. Detach loops on chapter changes.
+      window.addEventListener('pagehide',event=>{if(!event.persisted)node.disconnect()})
       buses.set(context,node)
     }
     return buses.get(context)

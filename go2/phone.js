@@ -4,7 +4,10 @@
   const mobile=matchMedia('(pointer:coarse)').matches||
       navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<900&&!matchMedia('(pointer:fine)').matches
   const vertical=()=>mobile&&innerWidth<innerHeight
-  if(window===top&&!shell&&mobile){
+  // Keep the launcher alive across the title -> winter -> island navigation.
+  // A context owned by a navigated document would lose its user activation.
+  const winter=location.pathname.endsWith('/winter.html')
+  if(window===top&&!shell&&(mobile||winter||!location.hash)){
     const url=new URL('./landscape.html',location.href)
     url.searchParams.set('page',location.pathname.endsWith('/winter.html')?'winter':'island')
     url.searchParams.set('query',location.search)
@@ -13,6 +16,9 @@
     location.replace(url)
     return
   }
+  window.go2Standby=!!window.frameElement?.hasAttribute('data-standby')
+  const host=window.frameElement?parent:null
+  window.go2Journey=host?.go2Journey
   let notice,art,frame,previous=0
   function paint(now){
     if(!notice.open)return

@@ -12,6 +12,7 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
  const {ship,flag,radar,load}=vessel(sea)
  const {quay,harbour}=northCoastSets(api,bus,ship)
  sea.add(quay)
+ northLandscape(T,quay,api.plant,api.paint,true)
  const pier=port(quay),mate=group(ship,2.77,2.09,.61)
  mate.add(globalThis.createCheremsha(T))
  const {dog,legs,arms,body}=avatar
@@ -73,9 +74,9 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
  const cuts=[
    [3.7,'stop',[10,6,-14,-8,1,-1,42],[7,3.2,-11,-1,1,-1,39]],
    [7,'door',[10,4.7,-12,-1.7,1.42,-1,39],[7,3.5,-12,-1.7,1.5,-1,38]],
-   [10,'depart',[-8,11,-16,0,1,0,40],[-4,13,-16,10,1,0,43]],
+   [10,'depart',[-8,5.7,-12,0,1,0,39],[-5,6.4,-12,10,1,0,40]],
    [14.5,'pass',[11,4,-10,0,1,0,39],[3,7,-13,0,1,0,37]],
-   [18.5,'harbour',[31,20,-28,-2,4,7,43],[18,13,-24,0,4,6,40]],
+   [18.5,'harbour',[24,11,-30,-6,5,8,39],[15,8.2,-26,-1,4,6,38]],
    [22.5,'pier',[.6,8,16,2.4,2,7,48],[1,6.6,13,2.4,2,4,48]],
    [26,'winch',[17,10,-9,3,3.7,2,40],[14,7,-10,2.5,3,1,39]],
    [31,'channel',[-18,9,-18,0,4,2,42],[-12,6,-22,4,4,0,41]],
@@ -91,10 +92,10 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
    const scene=new T.Scene()
    scene.name='North coast / '+name
    const night=i===3,storm=i>=9,wet=i>=8
-   const fog=storm?0x405479:wet?0x849cad:night?0x283658:i<3?0xffdaca:0xfed2a4
-   scene.fog=new T.Fog(fog,storm?17:28,storm?82:133)
-   const sun=new T.DirectionalLight(wet||night?0xc0dcff:0xffe2b9,1)
-   const fill=new T.HemisphereLight(wet||night?0xaac7f3:0xfff1de,0x705876,1)
+   const fog=storm?0x405479:wet?0x849cad:night?0x283658:i<3?0xd4cde4:0xd9bfca
+   scene.fog=new T.Fog(fog,storm?17:i<4?14:24,storm?82:i<4?76:98)
+   const sun=new T.DirectionalLight(wet||night?0xc0dcff:i<3?0xffd3bf:0xffdbbb,1)
+   const fill=new T.HemisphereLight(wet||night?0xaac7f3:0xc1d2ff,0x8977a6,1)
    sun.castShadow=true;sun.shadow.mapSize.setScalar(1536)
    const span=i===4?42:i===7?32:22
    Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:.2,far:130})
@@ -148,11 +149,17 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
  const soundTrack=[[.1,'diesel',.62],[7.2,'diesel',.53],[10.05,'signal',.24],[14.78,'foghorn',.71],[26.5,'foghorn',.48],[35.8,'thunder',.53],[39.18,'thunder',.91],[39.92,'boom',.61],[41.7,'splash',.93],[43.09,'splash',.86],[45.55,'thunder',1],[48.68,'splash',1],[51.8,'thunder',1],[52.19,'splash',1],[55,'splash',.86]]
  const caption=document.createElement('div'),fade=document.querySelector('#fadeWinter')
  caption.className='crossingCaption';document.body.append(caption)
- let clock=0,index=0,cue=0,last='',step=0,ended=false,waiting=location.hash==='#voyage'
+ let drift=0,clock=0,index=0,cue=0,last='',step=0,ended=false,waiting=location.hash==='#voyage'
+ function embark(){
+   if(!globalThis.go2Journey)return
+   Arsenal.restore()
+   globalThis.go2Journey.prepare(Campaign.route('./#arrival'))
+ }
+ if(!waiting)embark()
  if(waiting){
    const play=document.createElement('button')
    play.className='playCrossing';play.textContent='▶  Путь на Корду'
-   play.onclick=()=>{waiting=false;play.remove()}
+   play.onclick=()=>{waiting=false;play.remove();embark()}
    document.body.append(play)
  }
  // Loose medicine cases inherit the deck transform at release, then drift
@@ -171,7 +178,10 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
  function update(dt,cam){
    if(ended)return
    if(waiting)dt=0
-   clock+=dt
+   // If the island is still compiling shaders, keep the underwater shot
+   // alive instead of holding a black frame or advancing the beach dialogue.
+   if(clock>=56.6&&globalThis.go2Journey?.loading&&drift<24)drift+=dt
+   else clock+=dt
    while(clock>=scenes[index].end){
      const old=scenes[index++]
      old.sun.shadow.dispose()
@@ -200,8 +210,8 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
       index===3?ease(14,14.5,clock):index===4?1-ease(14.5,15,clock):0)
    const lightning=(at,rate)=>Math.exp(-abs(t-at)*rate)
    const flash=under?0:.65*lightning(-.67,12)+.51*lightning(2.78,22)+lightning(3,10)+.78*lightning(9.2,11)+lightning(15.67,8)
-   sun.intensity=under?.42:storm?.83+flash*6:night?.58:index===8?1.47:2.33
-   fill.intensity=under?.52:storm?.82+flash:.66+(!night?.65:0)
+   sun.intensity=under?.42:storm?.83+flash*6:night?.58:index===8?1.47:roadShot?2.54:2.15
+   fill.intensity=under?.52:storm?.82+flash:night?.94:roadShot?1.47:1.32
    land.visible=roadShot;sea.visible=!roadShot
    quay.visible=portShot
    strip.visible=true;strip.userData.stop.visible=!night
@@ -280,9 +290,9 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
    }else{
      dog.position.set(-u,-1.7-3.8*u,.74+u)
      dog.rotation.set(-.42-u,.37,-1.28+.46*u)
-     scene.userData.ceiling.material.uniforms.clock.value=age
+     scene.userData.ceiling.material.uniforms.clock.value=age+drift
      for(let j=0;j<motes.count;j++){
-       const k=(j*.618+age*.21)%1
+       const k=(j*.618+(age+drift)*.21)%1
        place(motes,j,sin(j*6.73)*k*4,-6+6*k,1+sin(j*3.7)*3,.009+.04*k)
      }
      motes.instanceMatrix.needsUpdate=true
@@ -310,6 +320,7 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
    cam.updateMatrixWorld()
    sun.target.position.set(ax,ay,az)
    sun.position.set(ax+(index%2?16:13),ay+(night?26:19),az+(portShot?25:-19))
+   if(roadShot&&!night)sun.position.set(ax-28,ay+14,az+35)
    if(!under){
      weather(storm?4:night?1:0,t,flash)
      shade(cam,storm?3:index===8?4:portShot?2:night?1:0,clock,flash)
@@ -359,7 +370,7 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
    step-=dt
    if(step<=0&&abs(walk)>.5){audio.play(roadShot?'powder':'deck',dog.position,.23);step=.29}
  }
- return {reflect(renderer,cam,pro){
+ return {get ended(){return ended},reflect(renderer,cam,pro){
    reflection(renderer,this.scene,cam,pro&&index>=4&&index<8)
  },get scene(){return scenes[Math.min(index,scenes.length-1)].scene},update}
 }

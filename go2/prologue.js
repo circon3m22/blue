@@ -178,16 +178,7 @@ const WinterFilm=(()=>{
    }
    batch(line)
    const obj=new T.Object3D()
-   const fir=forest.children.find(o=>o.isInstancedMesh)
-   const trees=new T.InstancedMesh(fir.geometry,fir.material,116)
    const color=new T.Color()
-   for(let j=0;j<trees.count;j++){
-     const z=(j%2?1:-1)*(16+18*sin(j*91.44)**2)
-     obj.position.set(j*.94-53,-.35,z)
-     obj.rotation.set(0,j*7,0);obj.scale.setScalar(.74+.71*sin(j*3.82)**2);obj.updateMatrix()
-     trees.setMatrixAt(j,obj.matrix)
-   }
-   forest.add(trees)
    const lamps=[]
    function lamp(parent,x,y,z,tint,size){
      const m=new T.ShaderMaterial({

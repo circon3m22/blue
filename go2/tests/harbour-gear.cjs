@@ -187,10 +187,10 @@ test('winter valley renders every shot, then releases the set and preserves shar
     assert(camera.matrixWorld.elements.every(Number.isFinite))
     frames++
   }
-  for(const dt of [.1,4,4,8,4])assert(update(dt,draw,0,{tick(){}}))
+  for(const dt of [.1,4,4,4,4])assert(update(dt,draw,0,{tick(){}}))
   assert.equal(root.style['--opening-black'],0)
   assert.equal(update(1,draw,0,{tick(){}}),false)
-  assert.equal(root.style['--mist'],1)
+  assert.equal(root.style['--mist'],undefined)
   assert.equal(frames,6)
   assert.equal(released,7)
 })

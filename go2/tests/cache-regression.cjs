@@ -40,7 +40,7 @@ test('explicit Retry creates one new versioned URL and preserves chapter hash',(
  assert.equal(url.searchParams.get('go2.retry'),(12345).toString(36));assert.equal(url.hash,'#beach');
 });
 test('the mobile wrapper passes release and retry identity into the real island/winter iframe',()=>{
- const script=read('landscape.html').match(/<script>\s+const frame = document.querySelector[\s\S]*?<\/script>/)?.[0].replace(/^<script>|<\/script>$/g,'');
+ const script=read('landscape.html').match(/<script>\s+let frame = document.querySelector[\s\S]*?<\/script>/)?.[0].replace(/^<script>|<\/script>$/g,'');
  assert.ok(script);
  for(const file of ['index.html','winter.html']){
   const page=file==='winter.html'?'winter':'island';
@@ -51,16 +51,16 @@ test('the mobile wrapper passes release and retry identity into the real island/
   const listeners={},frame={inert:false,hasAttribute:k=>!!frame[k],addEventListener:(name,fn)=>listeners[name]=fn};
   let mirrored;const child={location:new URL('about:blank'),addEventListener(){}};
   frame.contentWindow=child;
-  vm.runInNewContext(script,{URL,URLSearchParams,location:address,window:{go2Portrait:false},
+  vm.runInNewContext(script,{URL,URLSearchParams,location:address,window:{go2Portrait:false},matchMedia:()=>({matches:false}),
    document:{querySelector:()=>frame},addEventListener(){},history:{replaceState(s,t,url){mirrored=url}}});
   const dst=new URL(frame.src);
   assert.equal(dst.pathname,page==='winter'?'/blue/go2/winter.html':'/blue/go2/');
   assert.equal(dst.searchParams.get('v'),'old');assert.equal(dst.searchParams.get('go2.r'),'R3');assert.equal(dst.searchParams.get('go2.retry'),'123');assert.equal(dst.hash,'#beach');
-  child.location=dst;listeners.load();assert.equal(mirrored,dst.href);
+  child.location=dst;listeners.load({currentTarget:frame});assert.equal(mirrored,dst.href);
   const html=read(file);
-  assert.match(html,/src="\.\/boot\.js\?v=3"/);
-  assert.match(html,/src="\.\/campaign\.js\?v=cages2"/);
-  assert.match(html,/src="\.\/title\.js\?v=lens3"/);
+  assert.match(html,/src="\.\/boot\.js\?v=pass8"/);
+  assert.match(html,/src="\.\/campaign\.js\?v=pass8"/);
+  assert.match(html,/src="\.\/title\.js\?v=pass8"/);
  }
 });
 test('phone entry forwards the actual query as a single encoded wrapper parameter',()=>{
@@ -74,3 +74,36 @@ test('phone entry forwards the actual query as a single encoded wrapper paramete
  assert.equal(dst.pathname,'/blue/go2/landscape.html');
  assert.equal(dst.searchParams.get('query'),target.search);assert.equal(dst.hash,target.hash);
 });
+test('the beach stays offscreen until both the first render and end of the voyage',()=>{
+ const script=read('landscape.html').match(/<script>\s+let frame = document.querySelector[\s\S]*?<\/script>/)[0].replace(/^<script>|<\/script>$/g,'')
+ for(const early of [false,true]){
+  const events=[]
+  const make=()=>({
+   style:{},addEventListener(){},hasAttribute(k){return k in this},
+   setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]},
+   remove(){events.push('remove')},focus(){events.push('focus')},
+   contentWindow:{Event:class{constructor(type){this.type=type}},location:new URL('https://example.test/blue/go2/#arrival'),
+     addEventListener(){},dispatchEvent(e){events.push(e.type)}}
+  })
+  const frame=make(),coast=make(),window={go2Portrait:false}
+  vm.runInNewContext(script,{URL,URLSearchParams,window,location:new URL('https://example.test/blue/go2/landscape.html?page=winter'),
+   document:{querySelector:()=>frame,createElement:()=>coast,body:{append(el){assert.equal(el,coast)}}},
+   addEventListener(){},history:{replaceState(){}},matchMedia:()=>({matches:false}),setTimeout:()=>1,clearTimeout(){}})
+  const trip=window.go2Journey
+  trip.prepare('/blue/go2/?v=release#arrival')
+  assert.equal(coast.src,'/blue/go2/?v=release#arrival')
+  assert.equal(trip.loading,true)
+  trip.rendered(frame.contentWindow)
+  assert.equal(trip.loading,true)
+  if(early)trip.rendered(coast.contentWindow)
+  else trip.arrive()
+  assert.equal(coast.inert,true)
+  assert.equal(coast.style.opacity,'0')
+  assert.deepEqual(events,[])
+  if(early)trip.arrive()
+  else trip.rendered(coast.contentWindow)
+  assert.deepEqual(events,['go2land','remove','focus'])
+  assert.equal(coast.inert,false)
+  assert.equal(trip.loading,false)
+ }
+})

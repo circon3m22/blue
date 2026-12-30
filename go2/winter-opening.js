@@ -131,7 +131,6 @@ const WinterOpening=(()=>{
       bird.add(new T.Mesh(body,dark));bird.rotation.y=-1.24
       bird.scale.setScalar(.68+.33*random());flock.push(bird);scene.add(bird)
     }
-    const path=new T.CatmullRomCurve3([[0,1.04,10],[1,1.64,4],[.4,4.8,-3],[-1,10.5,-12],[-4,13.2,-26],[-2,10,-43],[3,7,-58],[4,5,-69]].map(p=>v(...p)))
     function render(t,aspect){
       clock.value=t;camera.aspect=aspect
       if(t<5.4){
@@ -145,12 +144,11 @@ const WinterOpening=(()=>{
         camera.lookAt(-6+9*u,9.1+2*u,-23)
         camera.fov=41
       }else{
-        const u=(t-10.3)/10.7
-        path.getPoint(.23+.77*(.53*u+.47*ease(0,1,u)),camera.position)
-        const {x,y,z}=camera.position,down=ease(.57,1,u)
-        camera.lookAt(bend(z-13),y*(.95-.85*down)-1.4,z-18+15*down)
-        camera.rotateZ(.035*sin(u*PI*2))
-        camera.fov=56
+        // A low lateral track in the sheltered bend, with the peaks in view.
+        const u=ease(10.3,16.7,t)
+        camera.position.set(bend(-32)-2.4+4.2*u,1.26+.54*u,-32-2*u)
+        camera.lookAt(bend(-47)-1.9*u,2.38,-51)
+        camera.fov=43
       }
       camera.updateProjectionMatrix();camera.updateMatrixWorld()
       dome.position.copy(camera.position)
@@ -178,13 +176,12 @@ const WinterOpening=(()=>{
     const set=valley(T,plant,paint),root=document.documentElement
     let time=0
     return (dt,draw,mode,audio)=>{
-      time=min(21,time+dt)
+      time=min(16.7,time+dt)
       const camera=set.render(time,innerWidth/innerHeight)
       audio.tick(dt,camera.position,camera,{storm:.22+.35*ease(1,4,time),inside:false,river:0,speed:0,glide:0})
       draw(set.scene,mode,camera)
       root.style.setProperty('--opening-black',1-ease(.55,2.75,time))
-      root.style.setProperty('--mist',ease(19.65,21,time))
-      if(time<21)return true
+      if(time<16.7)return true
       set.dispose()
       return false
     }
