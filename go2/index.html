@@ -558,7 +558,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <link rel="stylesheet" href="./eyrie.css?v=qa-66c345bb7eda">
 <script src="./skebob.js?v=qa-f52fbe13a954"></script>
 <script src="./grotto.js?v=2"></script><script src="./afterglow.js?v=qa-e03f69f89646"></script><script src="./eyrie.js?v=qa-2e69900caa9c"></script>
-<script src="./keep.js?v=qa-a5632a93a6f9"></script>
+<script src="./keep.js?v=qa-243928f70f2d"></script>
 <script src="./forest.js?v=qa-b8270bac3719"></script>
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=qa-68b35c053436"></script>
 <script src="./radio.js?v=2"></script>
@@ -18931,7 +18931,7 @@ for(let j=iz-139;j<=iz+139;j++){
     sV = 0.803,
     D0 = { top: 365, orbit: 1950, photo: 2140, span: 25, distance: 17 },
     N5 = { top: 160, orbit: 950, photo: 2140, span: 18, distance: 13 };
-  function rV({ ground: i, seabed: t, localOrbitYaw: n }) {
+  function rV({ ground: i, seabed: t, localOrbitYaw: n, photoFloor=i }) {
     let s = new bi(-1, 1, 1, -1, 0.06, D0.top),
       r = new sn(48, 1, 0.06, D0.orbit),
       o = new sn(48, 1, 0.06, D0.photo);
@@ -18990,21 +18990,63 @@ for(let j=iz-139;j<=iz+139;j++){
     // Photo is a separate, bounded orbit, not a second flight controller.
     // Keep an immutable copy of the actual character position; never move it.
     const photoAnchor=new Z(), photoPlayer=new Z(), photoRayTarget=new Z();
-    let photoRadius=10;
+    let photoRadius=10,photoFloorPitch=-.22,solvedG=NaN,solvedM=NaN,solvedR=NaN;
+    const solvedEye=new Z();
+    function adjustPhotoPitch(delta){
+      // At sand/snow level the very next upward input must lift the lens,
+      // not first unwind an invisible negative pitch below the ground.
+      m=bs((delta>0?Math.max(m,photoFloorPitch):m)+delta,-.22,1.42);
+    }
+    function lowPhotoRay(P,obstacles,ignored){
+      const a=photoAnchor,R=photoRadius;
+      let pitch=m;
+      for(let k=0;k<2;k++){
+        const reach=R*ni(pitch);
+        const floor=photoFloor(a.x+ws(g)*reach,a.z+ni(g)*reach);
+        const lo=Math.asin(bs((floor+.26-a.y)/R,-1,1));
+        // Follow a continuous hillside. A tall obstruction should shorten the
+        // boom, not lift the camera to its roof or change the player's framing.
+        pitch=Math.max(m,Math.min(.32,lo));
+      }
+      photoFloorPitch=bs(pitch,-.22,0);
+      P.set(ws(g)*ni(pitch),ws(pitch),ni(g)*ni(pitch));
+      let reach=R;
+      // Use the world's nearby gameplay trunks/props; never traverse the map.
+      for(const [x,z,r,height,id] of obstacles){
+        if(ignored&&ignored.base.id===id||timber?.removed(x,z))continue;
+        const vx=x-a.x,vz=z-a.z,along=vx*ws(g)+vz*ni(g),across=vx*ni(g)-vz*ws(g),width=r+.13;
+        if(along<=0||Math.abs(across)>=width)continue;
+        const near=(along-Math.sqrt(width*width-across*across))/Math.max(.01,ni(pitch));
+        if(near>.12&&near<reach&&a.y+near*P.y<i(x,z)+height+.13)reach=Math.max(.08,near-.08);
+      }
+      const clear=d=>a.y+P.y*d>=photoFloor(a.x+P.x*d,a.z+P.z*d)+.225;
+      // Include the endpoint and refine first contact on the actual terrain;
+      // returning the preceding coarse probe gave visible .45 m steps.
+      const steps=Math.max(1,Math.ceil(reach/.32));
+      let good=0;
+      for(let k=1;k<=steps;k++){
+        const d=reach*k/steps;
+        if(clear(d)){good=d;continue}
+        let bad=d;
+        for(let n=0;n<7;n++){const h=(good+bad)*.5;if(clear(h))good=h;else bad=h}
+        reach=Math.max(.04,good-.035);break;
+      }
+      o.position.copy(a).addScaledVector(P,reach);
+    }
     function R(W,player) {
       if(h===!!W)return;
       if(W){
         if(!player)return;
         photoPlayer.copy(player);photoPlayer.capeLayer=player.capeLayer;
         photoAnchor.copy(player);photoAnchor.y+=.8;
-        g=u?fd:d;
+        g=u?fd:d; solvedG=NaN;photoFloorPitch=-.22;
         m=bs(u?sV:p,.16,1.42);
         photoRadius=bs(u?14:A,2.8,24);
       }
       h=!!W;
     }
     function U(W, et) {
-      h ? ((g -= W * 0.007), (m = bs(m + et * 0.006, .16, 1.42))) : u || ((d -= W * 0.007), (p = bs(p + et * 0.006, -0.65, 1.48)));
+      h ? ((g -= W * 0.007), adjustPhotoPitch(et*.006)) : u || ((d -= W * 0.007), (p = bs(p + et * 0.006, -0.65, 1.48)));
     }
     function L(W) {
       if(h){photoRadius=bs(photoRadius*Math.exp(bs(W,-1000,1000)*.0018),2.8,24);return;}
@@ -19014,7 +19056,7 @@ for(let j=iz-139;j<=iz+139;j++){
       W <= 0 || et <= 0 || (h ? (photoRadius=bs(photoRadius*W/et,2.8,24)) : u ? y((D() * W) / et) : (A = bs((A * W) / et, 2.2, V().distance)));
     }
     function O(W, et, Q, j) {
-      if(h)m=bs(m+bs(Q,-1,1)*.92*bs(j,0,.08),.16,1.42);
+      if(h&&Q)adjustPhotoPitch(bs(Q,-1,1)*.92*bs(j,0,.08));
     }
     let chase=0,running=false;
     function z(W, et, Q, j = [], dt = i(W.x, W.z)) {
@@ -19022,12 +19064,16 @@ for(let j=iz-139;j<=iz+139;j++){
       if (h) {
         // Remain in the orbit even on slopes: shorten the line of sight if
         // terrain or rock blocks it, rather than translating the camera aim.
+        if(g===solvedG&&m===solvedM&&photoRadius===solvedR){
+          o.position.copy(solvedEye);o.lookAt(photoAnchor);o.updateMatrixWorld();return o;
+        }
         let P = c.set(ws(g) * ni(m), ws(m), ni(g) * ni(m));
         o.position.copy(photoAnchor).addScaledVector(P,photoRadius);
         if(CapeExplore.underground(photoPlayer)){
           CapeExplore.orbitCamera(photoPlayer,photoAnchor,o.position,t);
         }else{
-          for(let d=Math.min(1,photoRadius);d<=photoRadius;d+=.45){
+          if(m<.25)lowPhotoRay(P,j,Q);
+          else for(let d=Math.min(1,photoRadius);d<=photoRadius;d+=.45){
             l.copy(photoAnchor).addScaledVector(P,d);
             if(l.y<i(l.x,l.z)+.22){
               o.position.copy(photoAnchor).addScaledVector(P,Math.max(.7,d-.6));break;
@@ -19035,10 +19081,12 @@ for(let j=iz-139;j<=iz+139;j++){
           }
           clearRockSight(photoPlayer,photoAnchor,o.position);
           CapeExplore.exteriorOrbit(photoPlayer,photoRayTarget.copy(photoAnchor),o.position,t);
+          if(m<.25)keep?.trimPhotoWall?.(photoAnchor,o.position);
         }
         // Collision helpers can adjust height; preserve the hard radius cap.
         l.copy(o.position).sub(photoAnchor);
         if(l.length()>photoRadius)o.position.copy(photoAnchor).addScaledVector(l.normalize(),photoRadius);
+        solvedEye.copy(o.position);solvedG=g;solvedM=m;solvedR=photoRadius;
         o.focusPoint=photoPlayer;
         o.lookAt(photoAnchor);o.updateMatrixWorld();return o;
       }
@@ -26355,7 +26403,14 @@ diffuseColor.a*=wetlandAlpha;`,
       g = EM(),
       m = { x: 0, y: 0, z: 0, yaw: 0, shoreZ: 0, shoreSlope: 0, across: 0, inside: !1 },
       v = VM(c, h, t, g, { combat: !0 }),
-      M = rV({ ground: Ge, seabed: Mn }),
+      // Authoritative outdoor bed, decks and the actual sea surface at the
+      // frozen photo time. Low-orbit samples run only for a changed pose.
+      lensFloor=(x,z)=>{
+        const f=Cove.floor(x,z);
+        const ocean=f.id!=="board"&&f.bed<1.6&&z>he(x)-24?v.seaLevel(x,z,d0.value):-Infinity;
+        return Math.max(f.bed,f.id==="board"?-Infinity:f.waterY??0,ocean);
+      },
+      M = rV({ ground: Ge, seabed: Mn, photoFloor:lensFloor }),
       S = BM(c, u, h),
       w = M,
       T = null,
@@ -26369,6 +26424,7 @@ diffuseColor.a*=wetlandAlpha;`,
       q = () => matchMedia("(prefers-reduced-motion: reduce)").matches,
       y = rV({
         ground: (ht, Gt) => li(Ge(ht, Gt), Wf(ht, Gt)?.waterY ?? 0),
+        photoFloor:lensFloor,
         seabed: Mn,
         localOrbitYaw: () => T ? Math.atan2(T.entry[0]-T.path[1][0],T.entry[1]-T.path[1][1]) : 0,
       });

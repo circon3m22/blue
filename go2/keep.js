@@ -7,6 +7,22 @@ function createKeep(T,scene,art,api){
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify(save))}catch{}}
   const exterior=design.outside(),stage=new T.Group()
   exterior.position.set(X,base,Z);exterior.castShadow=true;scene.add(exterior,stage)
+  // Test the actual exterior masonry only when a low photo ray can reach it.
+  // Three offset rays keep the perspective near plane on the player side of a wall.
+  let photoRay,photoDir,photoSide,photoFrom;
+  function trimPhotoWall(anchor,eye){
+    if(!exterior.visible||Math.abs(anchor.x-X)>55||Math.abs(anchor.z-Z)>58)return;
+    if(!photoRay){photoRay=new T.Raycaster();photoDir=new T.Vector3();photoSide=new T.Vector3();photoFrom=new T.Vector3()}
+    const length=photoDir.subVectors(eye,anchor).length();if(length<.1)return;
+    photoDir.multiplyScalar(1/length);
+    photoSide.set(photoDir.z,0,-photoDir.x).normalize().multiplyScalar(.09);
+    let reach=length;exterior.updateWorldMatrix(true,true);
+    for(const offset of [0,-1,1]){
+      photoFrom.copy(anchor).addScaledVector(photoSide,offset);photoRay.set(photoFrom,photoDir);photoRay.near=.04;photoRay.far=reach+.14;
+      const hit=photoRay.intersectObject(exterior,true)[0];if(hit)reach=Math.min(reach,Math.max(.05,hit.distance-.14));
+    }
+    if(reach<length)eye.copy(anchor).addScaledVector(photoDir,reach);
+  }
   const ui=document.createElement('div')
   ui.id='citadel';ui.hidden=true
   ui.innerHTML='<header><b></b><small></small><progress hidden></progress></header><button id="keepAct" hidden></button><section hidden></section>'
@@ -1386,7 +1402,7 @@ function createKeep(T,scene,art,api){
     const sealedChest=props.find(o=>!o.caskLoot&&o.group.visible&&!save.used[o.id]&&['chest','food','key','relic'].includes(o.kind)&&!clear(R.id))
     return {target,hints,route,enemies,items,sealedChest,heading:route.find(q=>distance(hero,q)>2.25)}
   }
-  return {stage,tick,signal,persist,prepare:()=>enter('out'),idle,floor,blocked,trace,collide,damage,struck,map:()=>{if(!dialog)map()},
+  return {stage,tick,signal,persist,trimPhotoWall,prepare:()=>enter('out'),idle,floor,blocked,trace,collide,damage,struck,map:()=>{if(!dialog)map()},
     restore(id,data,p){
       save=Object.assign(blank(),data||{});persist()
       hero=p

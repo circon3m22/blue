@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),vm=require('node:vm')
 const T=require('three')
 const html=fs.readFileSync(__dirname+'/../index.html','utf8')
-function rig(overrides={},ground=()=>0){
+function rig(overrides={},ground=()=>0,photoFloor=ground){
   const start=html.indexOf('  var { PI: Zl, sin: ws, cos: ni, tan: R0')
   const end=html.indexOf('  function RM(',start)
   assert(start>=0&&end>start,'camera factory source')
@@ -15,7 +15,7 @@ function rig(overrides={},ground=()=>0){
     clearRockSight(){},timber:{removed:()=>false},...overrides
   }
   const factory=vm.runInNewContext(html.slice(start,end)+';rV',setup)
-  const camera=factory({ground,seabed:ground})
+  const camera=factory({ground,seabed:ground,photoFloor})
   const p=new T.Vector3(10,1.25,15)
   camera.resize(1120,630);camera.reset(p);camera.frame(p,0)
   return {camera,p,head:p.clone().add(new T.Vector3(0,.8,0))}
@@ -91,7 +91,7 @@ test('photo orbit on the lower layer uses the actual western cave, then returns 
   camera.setPhoto(true,p)
   const anchor=p.clone();anchor.y+=.8
   for(let j=0;j<20;j++){
-    camera.pan(40,-3);camera.frame(p,0)
+    camera.pan(40,-160);camera.frame(p,0)
     const eye=camera.camera.position,clip=E.cavity(eye.x,eye.z)
     assert.equal(camera.camera.focusPoint.capeLayer,'lower')
     assert(clip && clip.covered && eye.y<=clip.ceiling-.12 && eye.y>=clip.floor+.12,'camera must remain inside real walkable hollow')
@@ -121,3 +121,50 @@ test('weather at the photo anchor is the same as in play, including shelter and 
     assert.equal(run(true,place,inland),outside,place+' photo')
   }
 })
+
+test('low lens skims flat sand without zooming into Knopik, lifts on the first input, and keeps normal view intact',()=>{
+  let probes=0;
+  const {camera,p}=rig({},()=>0,()=>{probes++;return 0});
+  p.y=0;camera.frame(p,0);const normal=camera.camera.position.clone(),head=p.clone();head.y+=.8;
+  camera.setPhoto(true,p);camera.pan(0,-1000);camera.frame(p,0);
+  const low=camera.camera.position.clone();
+  assert(Math.abs(low.y-.26)<.0001 && low.distanceTo(head)>13.99);assertLooks(camera.camera,head);
+  const count=probes;for(let i=0;i<20;i++)camera.frame(p,0);assert.equal(probes,count,'stationary photo does not resample terrain');
+  for(let i=0;i<80;i++){camera.movePhoto(0,0,-1,.016);camera.frame(p,0)}
+  camera.movePhoto(0,0,1,.016);camera.frame(p,0);assert(camera.camera.position.y>low.y+.1,'no dead zone at the lower stop');
+  camera.setPhoto(false);camera.frame(p,0);assert(camera.camera.position.distanceTo(normal)<1e-8);
+});
+test('photo surface follows walkable slopes and water; no boom or near plane crosses a ridge',()=>{
+  for(const [name,bed,surface] of [
+    ['slope',(x,z)=>.16*(z-15),(x,z)=>.16*(z-15)],
+    ['waves',()=>-5,(x,z)=>.08+.05*Math.sin(.8*x+.2*z)],
+    ['ridge',()=>0,(x,z)=>Math.abs(z-19.4)<.65?2.2:0],
+  ]){
+    const {camera,p}=rig({},bed,surface);p.y=Math.max(0,bed(p.x,p.z));const head=p.clone();head.y+=.8;
+    camera.setPhoto(true,p);camera.pan(0,-800);
+    let touches=0;
+    for(let i=0;i<50;i++){
+      camera.pan(18,0);camera.frame(p,0);const eye=camera.camera.position;assertLooks(camera.camera,head);
+      for(let j=1;j<=75;j++){const q=head.clone().lerp(eye,j/75);assert(q.y>=surface(q.x,q.z)+.17,name+' clip '+j)}
+      if(eye.distanceTo(head)<13.8)touches++;
+      assert(eye.distanceTo(head)>.4&&eye.distanceTo(head)<14.0001,name+' invalid boom');
+    }
+    if(name==='ridge')assert(touches,'terrain in the middle blocks the boom');
+  }
+});
+test('at low pitch a nearby real gameplay obstacle shortens the boom, without moving the player',()=>{
+  const {camera,p}=rig();p.y=0;const anchor=p.clone();anchor.y=.8;
+  camera.setPhoto(true,p);camera.pan(0,-900);
+  const yaw=Math.PI/5,x=p.x+Math.sin(yaw)*6,z=p.z+Math.cos(yaw)*6;
+  camera.frame(p,0,null,[[x,z,1.1,4,0]]);
+  assert(camera.camera.position.distanceTo(anchor)<5 && camera.camera.position.distanceTo(anchor)>4);
+  assertLooks(camera.camera,anchor);
+});
+test('the castle exterior rejects a ray crossing masonry but preserves a parallel view',()=>{
+  const file=fs.readFileSync(__dirname+'/../keep.js','utf8'),start=file.indexOf('  let photoRay,photoDir'),end=file.indexOf('  const ui=',start);
+  const wall=new T.Group();const mesh=new T.Mesh(new T.BoxGeometry(15,9,.5),new T.MeshBasicMaterial({side:T.DoubleSide}));mesh.position.set(0,4,0);wall.add(mesh);
+  const trim=vm.runInNewContext(file.slice(start,end)+';trimPhotoWall',{T,exterior:wall,X:0,Z:0});
+  const anchor=new T.Vector3(0,1,6),eye=new T.Vector3(0,1,-2);trim(anchor,eye);
+  assert(eye.z>.36 && eye.z<.48,'eye stays on player side including near-plane clearance');
+  eye.set(5,1,6);trim(anchor,eye);assert.deepEqual(eye.toArray(),[5,1,6]);
+});
