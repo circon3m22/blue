@@ -28,71 +28,330 @@ function keepArt(T,art){
     box(cream,x,y-.98*s,z+.11,1.86*s,.19,.54)
     for(let i=0;i<3;i++)box(i%2?fire:0x9be2e4,x,y+(i*.65-.42)*s,z+.13,.34*s,.34*s,.065,0,0,.785)
   }
+  // Four static batches. Masonry and slate use metre-scaled UVs, so a
+  // watchtower, a buttress and a gatehouse all share the same stone courses.
   function outside(){
-    return art(api=>{
-      const {box,rod,pole,cone,bud,tri}=api
+    const plan=keepExteriorPlan(),root=new T.Group()
+    root.name='Чёрный барбакан · замок сахуров'
+    const charcoal=0x1b1b2b,basalt=0x494958,edge=0x777481,ash=0x95909a,
+      lead=0x373c50,patina=0x487276,bronze=0xb57b46,wine=0x822036,voids=0x100f1b
+    function skin(roof){
+      const size=256,pixels=new Uint8Array(size*size*4)
+      let seed=roof?389:819
+      const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+      const height=16
+      for(let y=0;y<size;y+=height){
+        const shift=Math.floor(random()*22),w=roof?16:32
+        for(let x=0;x<size;x+=w){
+          const shade=.68+.28*random(),chip=1+Math.floor(random()*3)
+          for(let j=0;j<height;j++)for(let i=0;i<w;i++){
+            const start=roof?(y%32?8:0):shift
+            const k=((y+j)*size+((x+i+start)%size))*4
+            const joint=!j||!i||(i+j<chip)
+            const relief=joint ? .29 : j===1||i===1 ? .79 : j===15||i===w-1 ? 1.18 : 1
+            const value=255*shade*relief*(.87+.13*random())
+            pixels[k]=pixels[k+1]=pixels[k+2]=Math.min(255,value);pixels[k+3]=255
+          }
+        }
+      }
+      const map=new T.DataTexture(pixels,size,size)
+      map.wrapS=map.wrapT=T.RepeatWrapping
+      map.magFilter=T.NearestFilter;map.minFilter=T.LinearMipmapLinearFilter
+      map.generateMipmaps=true;map.needsUpdate=true
+      return map
+    }
+    const walls=[],roofs=[],lit=[]
+    // Each face winds outwards. Darker foot courses and recessed eaves
+    // retain depth in MEDIUM even without dynamic contact shadows.
+    function panel(batch,color,a,b,c,d,base=1){
+      const w=Math.hypot(a[0]-b[0],a[2]-b[2]),h=Math.hypot(a[1]-d[1],a[0]-d[0],a[2]-d[2])
+      const inset=Math.hypot(c[0]-d[0],c[2]-d[2])
+      const u=(w-inset)/2
+      batch.push([color,base,a,0,0],[color,base,b,w,0],[color,1,c,w-u,h],
+        [color,base,a,0,0],[color,1,c,w-u,h],[color,1,d,u,h])
+    }
+    function batch(data,name,scale,map){
+      const g=new T.BufferGeometry(),pos=[],rgb=[],uv=[],col=new T.Color()
+      for(const [color,f,p,u,v] of data){
+        col.setHex(color).multiplyScalar(f)
+        pos.push(...p);rgb.push(col.r,col.g,col.b);uv.push(u/scale,v/scale)
+      }
+      for(const [id,array,n] of [['position',pos,3],['color',rgb,3],['uv',uv,2]])
+        g.setAttribute(id,new T.Float32BufferAttribute(array,n))
+      g.computeVertexNormals()
+      const mat=map?new T.MeshLambertMaterial({vertexColors:true,map,side:T.DoubleSide}):
+        new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+      const mesh=new T.Mesh(g,mat)
+      mesh.name=name;mesh.castShadow=mesh.receiveShadow=!!map;root.add(mesh)
+    }
+    const trim=art(({box,pole,rod,tri,bud,cone})=>{
+      // Local facades face +Z. Apply the same carving to each side.
+      function face(x,z,a){
+        const s=sin(a),c=cos(a)
+        const p=(u,y,v)=>[x+u*c+v*s,y,z-u*s+v*c]
+        const block=(color,u,y,v,w,h,d,tilt=0)=>box(color,...p(u,y,v),w,h,d,0,a,tilt)
+        function wall(width,lo,hi,col){
+          const r=width/2
+          panel(walls,col,p(-r,lo,0),p(r,lo,0),p(r,hi,0),p(-r,hi,0),.48)
+        }
+        function lancet(u,y,w,h,glow){
+          const r=w*.5,top=y+h*.5,bottom=y-h*.5
+          block(charcoal,u,y,.035,w+.32,h+.32,.16)
+          block(voids,u,y,.13,w,h,.08)
+          tri(charcoal,p(u-r-.16,top,.14),p(u+r+.16,top,.14),p(u,top+w,.14))
+          if(glow){
+            for(const sign of [-1,1]){
+              const q=u+sign*w*.209
+              panel(lit,glow,p(q-w*.129,bottom+.13,.18),p(q+w*.129,bottom+.13,.18),
+                p(q+w*.129,top-.12,.18),p(q-w*.129,top-.12,.18))
+            }
+            block(lead,u,y+h*.14,.21,w,.12,.12)
+          }
+          block(edge,u,bottom-.13,.13,w+.55,.22,.53)
+          for(const k of [-1,1])block(edge,u+k*(r*.54+.08),top+w*.43,.14,.15,w*1.17,.23,k*.55)
+        }
+        function standard(u,y,w,h){
+          const r=w*.5
+          block(wine,u,y,.13,w,h,.1)
+          block(bronze,u,y+h/2,.17,w+.5,.14,.21)
+          for(const k of [-1,1]){
+            block(0xcd9049,u+k*(r-.11),y,.2,.08,h,.06)
+            tri(wine,p(u,y-h/2,.15),p(u+k*r,y-h/2,.15),p(u+k*r,y-h/2-w*.54,.15))
+            block(bronze,u+k*w*.18,y+.04,.25,w*.09,w*.54,.08,k*.74)
+          }
+          block(0xf7b64d,u,y+w*.16,.28,w*.23,w*.23,.08,PI/4)
+        }
+        function pier(u,h){
+          for(const [v,w,d] of [[.5,1.9,1.34],[.79,1.46,1.06],[1,1.03,.82]]){
+            block(basalt,u,h*v/2-.4,.15,w,h*v+.8,d)
+            block(edge,u,h*v,.19,w+.18,.36,d+.2)
+          }
+          block(lead,u,h*.48,.6,.35,h*.85,.15)
+        }
+        return {block,p,wall,lancet,standard,pier}
+      }
+      function ring(x,z,w,d,action){
+        for(let i=0;i<4;i++){
+          const a=i*PI/2,r=(i%2?w:d)/2
+          action(face(x+sin(a)*r,z+cos(a)*r,a),i%2?d:w,i,a)
+        }
+      }
+      function hip(x,z,w,d,y,h,ridge,alongZ=false){
+        const a=alongZ?PI/2:0
+        const {p}=face(x,z,a),r=(alongZ?d:w)/2,b=(alongZ?w:d)/2
+        const color=0x37445d
+        box(charcoal,x,y-.22,z,w,.5,d)
+        for(const k of [-1,1]){
+          const A=p(-k*r,y,k*b),B=p(k*r,y,k*b),C=p(k*ridge,y+h,0),D=p(-k*ridge,y+h,0)
+          panel(roofs,color,A,B,C,D,.66)
+          panel(roofs,0x35405a,B,p(k*r,y,-k*b),C,C,.64)
+          for(const m of [-1,1])rod(lead,p(k*r,y,k*b*m),C,.13)
+        }
+        box(patina,x,y+h,z,alongZ?.37:ridge*2+.6,.41,alongZ?ridge*2+.6:.37)
+      }
+      function pennant(x,y,z,length){
+        pole(bronze,x,y+1.9,z,.075,4.6,.075)
+        bud(bronze,x,y+4.25,z,.17,.35,.17)
+        const q=(j,v)=>[x+j*length,y+3.99-.34*sin(j*4)+v,z+.55*sin(j*5)]
+        for(let j=0;j<5;j++){
+          const a=j/5,b=a+.2
+          panel(lit,0x96213a,q(a,-1.69+a*.78),q(b,-1.69+b*.78),q(b,0),q(a,0))
+        }
+      }
+      function spire(x,z,r,y,h){
+        const tiers=[[1,0],[.73,.14],[.43,.44],[.21,.69],[.012,1]]
+        for(let j=0;j<8;j++){
+          const at=(k,i)=>[x+r*tiers[i][0]*sin(k*PI/4),y+h*tiers[i][1],z+r*tiers[i][0]*cos(k*PI/4)]
+          for(let i=0;i<4;i++){
+            panel(roofs,j%2?0x34415a:0x303b50,at(j,i),at(j+1,i),at(j+1,i+1),at(j,i+1),.76)
+            if(r>3){
+              const a=at(j,i),b=at(j,i+1),rim=p=>p.map((v,k)=>v+(k===1?.036:0))
+              tri(iron,rim(a),rim(at(j+.045,i)),rim(b))
+            }
+          }
+        }
+        pole(patina,x,y+h*.7,z,r*.229,.31,r*.229)
+        bud(bronze,x,y+h,z,.23,.4,.23)
+      }
       function tower(x,z,r,h){
-        pole(ink,x,h*.5-2,z,r,h+4,r)
-        for(let i=0;i<Math.floor(h);i++){
-          const a=tau/12
-          for(let j=0;j<12;j++){
-            const t=a*(j+(i%2)*.5)
-            box(stone[(i*13+j*3)%5],x+r*sin(t),i+.46,z+r*cos(t),r*.527,.945,.26,0,t)
+        const gate=r<3.2,front=z>0
+        if(front&&!gate)z-=1.4
+        const radius=front?Math.min(r,23.98-z):r
+        const ap=radius*cos(PI/8),width=radius*2*sin(PI/8)
+        for(let j=0;j<8;j++){
+          const a=(j+.5)*PI/4
+          const f=face(x+ap*sin(a),z+ap*cos(a),a)
+          f.wall(width,-3,h,0x797788)
+          const {block,lancet}=f
+          for(let y=front?4:9.8;y<h-2;y+=5.8)lancet(0,y,.62,1.86,(j+Math.floor(y)+x)%3?0:0xff9a42)
+          block(basalt,0,h-1.11,.22,.7,1.62,.65)
+          block(edge,0,h-.68,.41,.92,.54,.88)
+          if(front){
+            block(basalt,0,h+.64,.49,width+.46,1.4,.74)
+            block(ash,0,h+1.39,.49,width+.54,.18,.84)
+            block(edge,0,h+2,.49,width*.62,1.17,.79)
           }
-          if(i%6===0)pole(iron,x,i,z,r+.33,.31,r+.33)
         }
-        for(let j=0;j<12;j++){
-          const t=j*tau/12
-          box(cream,x+sin(t)*r,h+.53,z+cos(t)*r,1,1.3,1,0,t)
-          if(j%2===0)for(let y=4;y<h-2;y+=6){
-            box(ink,x+sin(t)*(r+.32),y,z+cos(t)*(r+.32),.58,2,.22,0,t)
-            box(fire,x+sin(t)*(r+.45),y,z+cos(t)*(r+.45),.23,1.72,.1,0,t)
+        for(const [y,b,d,color] of [[1,.09,1.1,basalt],[2,.14,.32,edge],[h*.52,.14,.31,edge],
+          [h-2,.2,.34,lead],[h-.14,.78,.62,basalt],[h+.22,.86,.19,ash]])
+          pole(color,x,y,z,radius+b,d,radius+b)
+        if(front){
+          pole(lead,x,h+.34,z,radius+.17,.16,radius+.17)
+          if(!gate){
+            pole(basalt,x,h+1.63,z,1.51,2.52,1.51)
+            spire(x,z,2.11,h+2.9,5.3)
+            pennant(x,h+8.29,z,3.54)
+          }
+        }else{
+          const height=r>4?12:15
+          spire(x,z,r+.98,h+.29,height)
+          if(r>4)pennant(x,h+.3+height,z,4.92)
+        }
+      }
+      // The galleries frame two sunken courts. Each roof has a usable
+      // silhouette from the overhead camera as well as a readable elevation.
+      box(lead,0,.49,-2,54,3,48)
+      function hall(x,z,w,d,h,rise,alongZ=false){
+        ring(x,z,w,d,(f,length,i)=>{
+          f.wall(length,1,h,0x848191)
+          const count=Math.floor(length/4.2)
+          for(let j=0;j<count;j++){
+            const u=length*((j+.5)/count-.5)
+            for(let y=h-3.08;y>(h>24?15:7);y-=5.6)
+              f.lancet(u,y,1.13,2.88,(j+i+Math.floor(y))%3===0?0xffac56:0)
+            if(j)f.block(basalt,u-length/(2*count),h*.51,.05,.54,h-.2,.64)
+          }
+          for(let y=h-5.45;y>5;y-=5.6)f.block(edge,0,y,.07,length+.3,.23,.49)
+        })
+        box(edge,x,h-.66,z,w+.68,.33,d+.68)
+        hip(x,z,w+1.6,d+1.6,h,rise,Math.max(w,d)*.33,alongZ)
+        ring(x,z,w,d,(f,length,i,a)=>{
+          if(!!(i%2)!==alongZ)return
+          for(let j=-1;j<=1;j++){
+            const u=length*.225*j
+            const dz=1.18
+            f.block(basalt,u,h+1.06,-dz,1.82,2.26,2.28)
+            const p=f.p(u,h+2.18,-dz)
+            hip(p[0],p[2],i%2?3.14:2.31,i%2?2.31:3.14,p[1],1.36,1.22,!alongZ)
+            const [fx,,fz]=f.p(u,0,-.04),f2=face(fx,fz,a)
+            f2.lancet(0,h+1,.65,1.07,j?0:0xff9f42)
+          }
+        })
+      }
+      hall(0,-18.1,39,11.9,19,7.4)
+      for(const k of [-1,1]){
+        hall(k*17,2,8.5,23,16.3,6.6,true)
+        for(const z of [-18,1,7]){
+          const x=k*(z<0?15.6:18.55),y=z<0?27:23
+          box(basalt,x,y-2.1,z,1.42,6.5,1.66)
+          box(ash,x,y+.94,z,1.71,.32,1.97)
+          box(charcoal,x,y+1.15,z,1.39,.18,1.66)
+        }
+      }
+      hall(0,-3.3,20,17.4,28.5,10.3)
+      // Bell lantern over the great hall.
+      pole(basalt,0,40,-3.3,2.14,4.2,2.14)
+      for(let j=0;j<8;j++){
+        const a=(j+.5)*PI/4
+        face(2*sin(a),-3.3+2*cos(a),a).lancet(0,40.55,.76,1.86,0xffc167)
+      }
+      pole(edge,0,42.01,-3.3,2.58,.44,2.58)
+      spire(0,-3.3,2.9,42.19,9.3)
+      pennant(0,51.57,-3.3,6.1)
+      // East and west stair courts connect to the covered wall walks.
+      for(const k of [-1,1]){
+        const x=14*k
+        for(let i=0;i<6;i++)for(let j=0;j<4;j++)
+          box((i+j)%2?0x545365:0x5e596a,x+k*(i-2.5)*2.34,2,14.4+j*1.52,2.29,.19,1.46)
+        for(let j=0;j<15;j++){
+          const y=2.24+j*.57
+          box(j%2?basalt:edge,k*(8+j*.66),y,17.38,.69,.66,2.54)
+          for(const d of [-1,1])box(lead,k*(8+j*.66),y+.34,17.38+d*1.27,.69,.92,.19)
+        }
+        box(basalt,k*18.7,10.05,16.9,3.8,.78,5.86)
+        for(const z of [-8,0,8]){
+          box(basalt,k*22,10.54,z,3.62,.65,2.3)
+          hip(k*22,z,4.85,3.35,13.07,1.74,2)
+          for(const d of [-1,1])box(lead,k*23.35,11.67,z+d*.89,.21,2.76,.21)
+        }
+      }
+      // Southern transept and the rose above the portcullis.
+      hall(0,10.1,12.4,8.6,18.3,5.6)
+      const rose=face(0,14.95,0)
+      function rosette(z,y,r){
+        for(const [col,depth,rad] of [[charcoal,0,1.14],[edge,.14,1.06],[voids,.29,.94]]){
+          pole(col,0,y,z+depth,r*rad,.22,r*rad,PI/2)
+        }
+        for(let i=0;i<8;i++){
+          const a=PI*i/4
+          box(0xe59a50,.59*r*sin(a),y+.59*r*cos(a),z+.43,.29*r,.56*r,.11,0,0,-a)
+        }
+        box(bronze,0,y,z+.51,.45*r,.45*r,.2,0,0,PI/4)
+      }
+      rosette(14.86,15.1,2.45)
+      for(const k of [-1,1])rose.standard(k*4.3,14.2,1.69,5.62)
+      // Curtain walls: outward-facing stone, covered rear walk and corbels.
+      function curtain(x,z,a,length,h,south=false){
+        const f=face(x,z,a),{block}=f,n=Math.round(length/2)
+        f.wall(length,-3,h,0x7d7c8a)
+        block(charcoal,0,h/2-1,-1.69,length,h+2,3.3)
+        for(const [y,height,depth,col] of [[1.63,.37,.48,basalt],[h-2.11,.34,.36,edge],
+          [h-.57,.63,.94,basalt],[h-.14,.22,1.16,ash],[h+.38,1,.76,basalt]])
+          block(col,0,y,.02,length,height,depth)
+        block(lead,0,h-.05,-1.78,length,.28,2.72)
+        block(edge,0,h+.34,-3.13,length,.84,.35)
+        for(let j=0;j<n;j++){
+          const u=length*((j+.5)/n-.5)
+          block(basalt,u,h-1.42,.19,.64,1.11,.69)
+          block(edge,u,h+.99,0,1.09,1.67,.88)
+          block(ash,u,h+1.86,0,1.21,.17,1.06)
+          if(!south&&j%3===1){
+            if(j%6===1&&Math.abs(u)<length/2-4)f.standard(u+1,5.48,2.1,5.65)
+            else f.lancet(u,h-4.45,.53,1.46,j%2?0:0xffa347)
+            f.pier(u-2,h-2.33)
           }
         }
-        pole(iron,x,h-.21,z,r+.8,.91,r+.8)
-        for(let i=0;i<5;i++){
-          const width=(r+.46)*(1-i*.187)
-          cone(i%2?0x41315b:slate,x,h+5+i*1.1,z,width,10-i*1.85,width)
+
+      }
+      for(const k of [-1,1]){
+        curtain(k*26.8,-1,k*PI/2,44,12.4)
+        curtain(k*15,23,0,18,10.55,true)
+        const f=face(k*15,23,0)
+        for(const u of [-5.6,5.6])f.pier(u,8.2)
+        for(const u of [-3.1,3.1])f.standard(u,6.69,2.24,4.42)
+        f.lancet(0,6.42,.76,2.19,0xffb564)
+      }
+      curtain(0,-26.85,PI,48,13.63)
+      // Two-storey gatehouse with a recessed oak door and raised iron grate.
+      curtain(0,22.69,0,12,12.72,true)
+      box(voids,0,3.1,22.78,6.19,6.2,.19)
+      for(let i=-6;i<=6;i++){
+        const x=i*.44,h=4.22+Math.sqrt(8.42-x*x)
+        box(i%2?0x482933:0x60362f,x,h/2,22.95,.414,h,.31)
+        const bar=4.11+Math.sqrt(8.81-x*x)
+        box(charcoal,x,bar-.87,23.2,.129,2.61,.14)
+        tri(charcoal,[x-.16,bar-2.17,23.27],[x+.16,bar-2.17,23.27],[x,bar-2.7,23.27])
+      }
+      for(let j=0;j<15;j++){
+        const a=PI*(j+.5)/15
+        box(j===7?ash:j%2?edge:basalt,3.39*cos(a),4.15+3.39*sin(a),23.31,j===7?1.38:.97,.7,1.01,0,0,a)
+      }
+      for(const k of [-1,1]){
+        for(let j=0;j<6;j++)box(j%2?basalt:edge,k*3.39,j*.69+.34,23.31,.97,.66,1)
+        for(const y of [.51,2.11,4.24]){
+          box(charcoal,k*1.52,y,23.22,2.83,.24,.18)
+          for(const j of [.47,1.58,2.69])box(bronze,k*j,y,23.33,.093,.093,.08)
         }
-        bud(gold,x,h+10,z,.42,.55,.42);pole(gold,x,h+11.5,z,.08,4,.08)
-        tri(red,[x,h+13.5,z],[x,h+11.4,z],[x+5,h+12.6,z+.43])
+        box(bronze,k*.55,1.42,23.28,.39,.39,.12,0,0,PI/4)
       }
-      // The centre block has three galleries and a double-height audience chamber.
-      box(iron,0,10,-7,54,24,39)
-      for(let j=0;j<4;j++){
-        const y=j*5.5
-        box(stone[2],0,y+2.55,-6,53,5.25,38)
-        box(slate,0,y,0,55,.52,27)
-        for(let i=-5;i<=5;i++){
-          windowAt(api,i*4.4,y+2.66,13.07,1.22,i%2?0x61acc4:0xd67455)
-          box(iron,i*4.4+2.2,y+2.5,13.22,.55,5.32,.74)
-        }
-      }
-      const plan=keepExteriorPlan(),[roofX,roofZ,roofW,roofD]=plan.roof;
-      for(let i=0;i<13;i++)box(i%2?slate:0x4d5275,roofX,22+i*.68,roofZ,roofW-i*.7,.78,roofD-i*2.88)
-      for(const s of [-1,1]){
-        box(iron,s*27,6,-1,2.6,16,52)
-        for(let i=-12;i<=12;i++)box(stone[(i+15)%5],s*27,15,i*2,2,2.2,1.1)
-        for(const row of plan.towers)if(Math.sign(row[0])===s)tower(...row)
-        box(ink,s*15,4,22,18,12,2)
-        for(let i=0;i<12;i++){
-          for(let j=0;j<9;j++)box(stone[(i+j*3)%5],s*(6.8+2*j+(i%2)*.8),i*.91+.45,23,1.95,.87,.61)
-          box(cream,s*(6.5+i*1.5),11.41,23,1,1.44,.95)
-        }
-        for(const a of [12,18])banner(api,s*a,7.3,23.4,red,1.48)
-        for(let j=0;j<4;j++)box(iron,8*s,j*3+1.5,19,1,3,7)
-      }
-      box(ink,0,4,22,7,9,2)
-      for(let i=-6;i<=6;i++)box(wood,i*.46,3,23.03,.4,6,.22)
-      for(let i=0;i<=14;i++){
-        const a=i/14*PI
-        box(stone[i%5],3.05*cos(a),4.3+3.05*sin(a),23.31,1.12,.68,1.12,0,0,a)
-      }
-      for(let j=-1;j<=1;j++)box(iron,0,2.8+j*1.7,23.23,5.87,.18,.18)
-      banner(api,0,9.1,23.5,red,.86)
-      // Drain grille, guard fires and a broken cart along the original approach.
+      face(0,23.22,0).standard(0,10,1.98,2.65)
+      for(const row of plan.towers)tower(...row)
       // Recessed mouth of the sewer. The moving grille belongs to keep.js.
-      box(0x101327,-15,1.19,23.39,3.54,2.44,.13)
+      box(voids,-15,.61,23.39,3.52,1.33,.16)
+      for(let j=0;j<12;j++){
+        const point=i=>[-15+1.79*cos(i*PI/12),1.27+1.65*sin(i*PI/12),23.48]
+        tri(voids,[-15,1.26,23.48],point(j),point(j+1))
+      }
       for(let i=0;i<=12;i++){
         const a=i*PI/12
         box(stone[i%5],-15+1.79*cos(a),1.27+1.65*sin(a),23.62,.49,.59,.63,0,0,a)
@@ -100,19 +359,54 @@ function keepArt(T,art){
       for(const s of [-1,1]){
         for(let j=0;j<3;j++)box(stone[j],-15+s*1.78,.24+j*.46,23.61,.57,.44,.74)
         box(iron,-15+s*2.16,1.6,23.61,.43,.84,.59)
-        box(fire,-15+s*2.16,1.64,23.94,.26,.56,.11)
+        const x=-15+s*2.16
+        panel(lit,0xffc054,[x-.15,1.36,23.94],[x+.15,1.36,23.94],[x+.15,1.93,23.94],[x-.15,1.93,23.94])
+        for(const y of [1.32,1.97])box(bronze,x,y,23.87,.52,.11,.41)
       }
-      for(let j=0;j<10;j++){
-        box(j%2?0x236972:0x25516a,-15,.038,23.65+j*.32,2.7,.08,.33)
-        box(0x94d8c3,-15+.74*sin(j),.085,23.65+j*.32,.56,.018,.062)
+      // Eroded spillway, with an open path on the lever side.
+      function bank(j,k){
+        const x=-15-.47*sin(j*.26),z=23.51+j*.31
+        return [x+k*(1.34+.076*sin(j*3.1+k)-.006*j*j),.057,z]
+      }
+      for(let j=0;j<15;j++){
+        for(const k of [-1,1]){
+          const [x,y,z]=bank(j,k),mid=bank(j,0),b=bank(j+1,k),c=bank(j+1,0)
+          tri(0x23505b,mid,[x,y,z],b)
+          tri(0x1d4856,mid,b,c)
+          if(j<7||j%3)box(j%3?basalt:edge,x,.046,z,.26+j*.008,.14+.086*cos(j),.35,0,.26*k*sin(j))
+          if(j<13)box(j%3?0x487e85:0x84b6ad,x*.43+mid[0]*.57,.071,z+.076*k,.19+.11*cos(j),.011,.036,0,.17*k)
+        }
       }
       for(const x of [-21,9,21]){
-        pole(iron,x,.62,27,.21,1.24,.21)
-        pole(ink,x,1.32,27,.67,.41,.67)
-        for(let j=0;j<6;j++)cone(j%2?fire:0xff7134,x+.31*sin(j),1.9,27+.3*cos(j),.25,1.53+.36*sin(j),.25)
+        pole(ink,x,.18,27,.45,.36,.45)
+        pole(iron,x,.73,27,.19,1.05,.19)
+        for(const y of [.42,1.02])pole(bronze,x,y,27,.26,.11,.26)
+        pole(ink,x,1.27,27,.51,.28,.51)
+        pole(bronze,x,1.46,27,.63,.1,.63)
+        for(let j=0;j<7;j++){
+          const a=tau*j/7,dx=.53*sin(a),dz=.53*cos(a)
+          rod(charcoal,[x+dx*.74,1.27,27+dz*.74],[x+dx,1.91,27+dz],.069)
+          const b=[x+dx*.81,1.49,27+dz*.81],c=[x+.44*sin(a+.9),1.49,27+.44*cos(a+.9)]
+          const tip=[x+.13+dx*.65,2.4+.42*sin(j*8),27+dz*.45]
+          lit.push([0xffdf71,1,b,0,0],[0xffb52b,1,c,1,0],[0xf3561d,1,tip,.5,1])
+        }
+        cone(fire,x,1.85,27,.4,1.09,.4)
       }
-      for(let i=0;i<3;i++)box(wood,15+i,1,27,1.18,1.72,1.3,0,i)
-    },'Корона прилива')
+      for(let i=0;i<3;i++){
+        const x=15+(i%2)*1.44,y=.66+Math.floor(i/2)*1.33
+        box(0x62402e,x,y,27,1.4,1.3,1.3)
+        for(const d of [-1,1]){
+          box(wood,x+d*.58,y,27,.12,1.34,1.36)
+          box(wood,x,y+d*.54,27,1.39,.12,1.36)
+        }
+        box(wood,x,y,27.68,1.51,.13,.09,0,0,.78)
+      }
+    },'Барбакан · резьба и укрепления')
+    trim.castShadow=true;root.add(trim)
+    batch(walls,'Крепостная кладка',8,skin(false))
+    batch(roofs,'Сланцевая кровля',5.2,skin(true))
+    batch(lit,'Окна и вымпелы',1,null)
+    return root
   }
   // A working place (not a collectible) anchors each chamber. Rooms on the same
   // floor share materials, not interchangeable furniture. Every model below is
