@@ -553,7 +553,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <link rel="stylesheet" href="./keep.css?v=trail11">
 <script src="./keep-plan.js?v=trail11"></script>
 <script src="./stone-light.js?v=2"></script><script src="./keep-art.js?v=arches2"></script>
-<script src="./atlas-landmarks.js?v=landmarks1"></script>
+<script src="./atlas-landmarks.js?v=yard1"></script>
 <link rel="stylesheet" href="./eyrie.css?v=trail11">
 <script src="./skebob.js?v=raid2"></script>
 <script src="./grotto.js?v=2"></script><script src="./eyrie.js?v=trail11"></script>
@@ -561,7 +561,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./forest.js?v=yard2"></script>
 <script src="./islanders.js?v=1"></script><script src="./voyage.js?v=jaw4"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=prism2"></script>
+<script src="./raids.js?v=yard1"></script><script src="./cutter.js?v=jaw4"></script><script src="./rescue.js?v=yard1"></script>
 <script src="./gear.js?v=satchel8"></script><script src="./stock.js?v=1"></script><script src="./stalls.js?v=satchel8"></script><script src="./locker.js?v=plum3"></script><link rel="stylesheet" href="./locker.css?v=plum3">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=1"></script>
@@ -8587,6 +8587,7 @@ function kl(x,z){
       shoreline();
     }
     function add(x,z,k,s,a,y=Mn(x,z)){
+      if((k<5||k===7||k===8||k===9)&&SahurRaids.reserved(x,z))return;
       if(Ridge.bank(x,z,k<5?3*s:1))return;
       if(CapeExplore.reserved(x,z,k<5||k===7||k===8||k===9?.85*s:.25*s))return;
       if(Cedar.reserved(x,z)||nearCrossing(x,z,1)||distance(x,z,jaw)<31||k<5&&Ridge.nearSpan(x,z)||trail(x,z)<(k<5?2.85:1.55)||(Ridge.roads.get(Ridge.index({x,z}))?.d??8)<2.64)return;
@@ -10566,6 +10567,10 @@ landPos=position;coastNormal=normal;`,
         [Cedar.name,Cedar.X,Cedar.Z,"village",true,[Cedar.X+28,Cedar.Z+5]],
         ["Старая мельница",...Wilds.millSite,"mill",false,[Wilds.millSite[0],Wilds.millSite[1]+8]],
       ];
+      for(const c of rescue.raidsOnLand.camps){
+        const {x,z,dead,taken}=c.data,kind=taken?'raided':dead===c.full?'cacheRaid':'raid'
+        points.push([c.name+(taken?' · Взято':dead===c.full?' · Припасы':' · Сахуры'),x,z,kind,false,[c.chest.x,c.chest.z]])
+      }
       for(const b of crossings){
         const x=b.x+b.dx*b.length*.5,z=b.z+b.dz*b.length*.5;
         points.push([b.name,x,z,"bridge",false,[x,z],true]);
@@ -10620,7 +10625,8 @@ landPos=position;coastNormal=normal;`,
           ctx.fillStyle="#e34442";ctx.fillRect(x+2,y-23,11,8);
         }
         const major=new Set(points.flatMap((p,i)=>p[4]?[i]:[]));
-        const visible=i=>openAt(points[i][1],points[i][2])&&(!points[i][6]||scale>4.5);
+        const visible=i=>openAt(points[i][1],points[i][2])&&(!points[i][6]||scale>4.5)||
+          ['raid','raided','cacheRaid'].includes(points[i][3]);
         // Keep icons fixed in screen space, visible at island overview as
         // well as street zoom. The footprints below clouds remain to scale.
         const markerSize=Math.max(6,Math.min(9,6.5+.47*scale));
@@ -24769,7 +24775,7 @@ diffuseColor.a*=wetlandAlpha;`,
         }
       }
       islandSurvey.outcrops.contact(w);
-      cedar.contact(w);Wilds.contact(w);Cove.contact(w);Ridge.rail(w);voyage.contact(w);port(w);Cove.limit(w);
+      rescue?.raidsOnLand?.contact(w);cedar.contact(w);Wilds.contact(w);Cove.contact(w);Ridge.rail(w);voyage.contact(w);port(w);Cove.limit(w);
     }
     function Ut(qt, Lt, G) {
       let ut = Mv(1, G / 4),
@@ -26197,6 +26203,7 @@ diffuseColor.a*=wetlandAlpha;`,
       C.arrive({p:target,yaw:0,velocity:new Z(),jump:0,lift:0});
       C.checkpointHere();w.reset(C.p);
     };
+    voyage.raidSites={art:CoveArt,layout:SahurRaids.locations()}
     rescue=createRescue(be,c,he,questFloor,g,()=>!landing&&W&&!w.photo&&!qt.paused&&!qt.combat.wheelOpen,Fl,
       ()=>globalThis.createCheremsha(be),O,()=>Journey.acquire("Дублон"),slot=>qt.combat.selectorKey(slot),voyage);
     voyage.mountainRaid=()=>eyrie?.patrolling;

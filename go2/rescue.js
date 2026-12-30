@@ -181,6 +181,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   burst.frustumCulled=false;burst.visible=false;root.add(burst)
   let impact=-9
   function struck(g){
+    if(g.camp){raidsOnLand.struck(g);return}
     if(g.raid&&!g.hp)g.root.visible=g.ring.visible=false
     if(g.id01==null&&!g.raid)return
     impact=clock;burst.position.copy(g.p);burst.position.y+=1
@@ -409,7 +410,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     captain:[10,2.08,3.12,.86,1.6,0xc4323e,'Капитан Гром'],
     wing:[2,4.2,4,.78,2.5,0xffab42,'Скебоб']
   }
-  function fighter(role){
+  function fighter(role,parent=band){
     const air=role==='wing',g=air?bird():make()
     g.air=air;g.role=role;g.p=g.root.position
     if(!air){
@@ -446,9 +447,9 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     const ring=new T.Mesh(new T.RingGeometry(.95,1,40),new T.MeshBasicMaterial({color:red}))
     ring.rotation.x=-Math.PI/2
-    const ray=part(band,0xff7c39,0,0,0,.075,.075,1)
+    const ray=part(parent,0xff7c39,0,0,0,.075,.075,1)
     ray.castShadow=false;ray.visible=ring.visible=g.root.visible=false
-    band.add(g.root,ring)
+    parent.add(g.root,ring)
     return Object.assign(g,{ring,ray})
   }
   function release(){
@@ -486,64 +487,73 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     const live=guards.filter(g=>g.hp)
     if(!live.length){release();return null}
-    for(const g of guards){
-      g.ring.visible=g.ray.visible=false
-      if(!g.hp)continue
-      if(g.gearStun){g.wind=false;g.timer=.55;continue}
-      const [,speed,range,wind,rest,,title]=specs[g.role]
-      const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
-      const thrower=g.role==='grenadier'
-      if(g.charge)g.charge.visible=g.wind||g.timer<1.6
-      const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
-      if(world?.cover?.(g.p,p)||(shot||thrower)&&world?.blocked?.(g.p,g.wind?g.aim:p)){
-        g.wind=false;g.timer=rest;continue
-      }
-      if(dist(p,center)>25){g.wind=false;continue}
-      g.timer-=dt;g.hit-=dt
-      let swing=0
-      if(g.wind){
-        const t=Math.max(0,g.timer/wind)
-        g.ring.visible=true;g.ring.material.color.setHex(t<.32?0xffdb53:0xf44331)
-        g.ring.position.copy(thrower||shot||g.air?g.aim:g.p);g.ring.position.y+=.105
-        g.ring.scale.setScalar(thrower?2.16:shot?.91:g.air?1.32:range)
-        if(shot){
-          const muzzle=g.p.clone();muzzle.y+=.93
-          g.ray.visible=true;g.ray.position.lerpVectors(muzzle,g.aim,.5)
-          g.ray.lookAt(g.aim);g.ray.scale.z=muzzle.distanceTo(g.aim)
-        }
-        if(g.air)g.p.lerpVectors(g.from,g.aim,1-t*t).y+=.74
-        swing=1.48*Math.sin((1-t)*Math.PI)
-        if(g.timer<=0){
-          if(thrower){
-            bombs.launch(g.p,g.aim)
-            if(g.charge)g.charge.visible=false
-          }else if(dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
-          if(shot)audio.play('pop',g.p,.74,.92)
-          g.wind=false;g.timer=rest;g.landed=g.air
-        }
-      }else{
-        g.root.rotation.y=Math.atan2(dir.x,dir.z)
-        if(g.landed&&g.timer>.52)g.p.y=ground+.79
-        else{
-          g.landed=false
-          if(d<range&&g.timer<=0){
-            g.wind=true;g.timer=wind;g.aim=p.clone();g.aim.y=floor(p.x,p.z);g.from=g.p.clone();if(g.air)g.aim.addScaledVector(dir,-.62)
-            KordaScore.combat()
-          }else if(thrower&&d<4&&dist(g.p,center)<11){
-            g.p.addScaledVector(dir,-dt*speed*.84)
-          }else if(d>(thrower?7:shot?5:1.04)){
-            g.p.addScaledVector(dir,dt*(g.hit>0?-2:speed))
-            for(const other of live)if(other!==g&&dist(g.p,other.p)<.95)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2)
-          }
-          g.p.y+=((floor(g.p.x,g.p.z)+(g.air?3.5+.34*Math.sin(clock*6):0))-g.p.y)*Math.min(1,dt*10)
-        }
-      }
-      if(g.air)g.pose(clock*16,g.landed)
-      else g.pose(clock*9,d>1.3?1:0,swing,false)
-    }
+    for(const g of guards)fightGuard(g,live,p,dt,center)
     const closest=live.reduce((a,b)=>dist(p,a.p)<dist(p,b.p)?a:b)
     return [{...go(name,(chapter()===2?(state.stage?'Зачисти двор':'Обойди дозор к рации или сразись'):'Устрани охрану')+' · '+live.length,'walk'),pos:closest.p}]
   }
+  function fightGuard(g,live,p,dt,center){
+    g.ring.visible=g.ray.visible=false
+    if(!g.hp)return
+    if(g.gearStun){g.wind=false;g.timer=.55;return}
+    const [,speed,range,wind,rest,,title]=specs[g.role]
+    const d=dist(g.p,p),dir=p.clone().sub(g.p);dir.y=0;dir.normalize()
+    const thrower=g.role==='grenadier'
+    if(g.charge)g.charge.visible=g.wind||g.timer<1.6
+    const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
+    if(world?.cover?.(g.p,p)||(shot||thrower)&&world?.blocked?.(g.p,g.wind?g.aim:p)){
+      g.wind=false;g.timer=rest;return
+    }
+    if(dist(p,center)>25){g.wind=false;return}
+    g.timer-=dt;g.hit-=dt
+    let swing=0
+    if(g.wind){
+      const t=Math.max(0,g.timer/wind)
+      g.ring.visible=true;g.ring.material.color.setHex(t<.32?0xffdb53:0xf44331)
+      g.ring.position.copy(thrower||shot||g.air?g.aim:g.p);g.ring.position.y+=.105
+      g.ring.scale.setScalar(thrower?2.16:shot?.91:g.air?1.32:range)
+      if(shot){
+        const muzzle=g.p.clone();muzzle.y+=.93
+        g.ray.visible=true;g.ray.position.lerpVectors(muzzle,g.aim,.5)
+        g.ray.lookAt(g.aim);g.ray.scale.z=muzzle.distanceTo(g.aim)
+      }
+      if(g.air)g.p.lerpVectors(g.from,g.aim,1-t*t).y+=.74
+      swing=1.48*Math.sin((1-t)*Math.PI)
+      if(g.timer<=0){
+        if(thrower){
+          bombs.launch(g.p,g.aim)
+          if(g.charge)g.charge.visible=false
+        }else if(dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
+        if(shot)audio.play('pop',g.p,.74,.92)
+        g.wind=false;g.timer=rest;g.landed=g.air
+      }
+    }else{
+      g.root.rotation.y=Math.atan2(dir.x,dir.z)
+      if(g.landed&&g.timer>.52)g.p.y=ground+.79
+      else{
+        g.landed=false
+        if(d<range&&g.timer<=0){
+          g.wind=true;g.timer=wind;g.aim=p.clone();g.aim.y=floor(p.x,p.z);g.from=g.p.clone();if(g.air)g.aim.addScaledVector(dir,-.62)
+          KordaScore.combat()
+        }else if(thrower&&d<4&&dist(g.p,center)<11){
+          g.p.addScaledVector(dir,-dt*speed*.84)
+        }else if(d>(thrower?7:shot?5:1.04)){
+          g.p.addScaledVector(dir,dt*(g.hit>0?-2:speed))
+          for(const other of live)if(other!==g&&dist(g.p,other.p)<.95)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2)
+        }
+        g.p.y+=((floor(g.p.x,g.p.z)+(g.air?3.5+.34*Math.sin(clock*6):0))-g.p.y)*Math.min(1,dt*10)
+      }
+    }
+    if(g.air)g.pose(clock*16,g.landed)
+    else g.pose(clock*9,d>1.3?1:0,swing,false)
+  }
+  const raidsOnLand=world?.raidSites&&SahurRaids.build(T,world.raidSites,{
+    root,state,floor,save,say,fighter,clock:()=>clock,hp:role=>specs[role][0],fight:fightGuard,
+    reward(loot){
+      Arsenal.collect(loot);state.med++
+      for(let j=0;j<8;j++)coin()
+      say('Припасы собраны · +8 дублонов · +1 шприц',2.4)
+    }
+  })
   function campaign(p,dt,inland){
     const n=chapter(),s=state.stage
     if(n>6){
@@ -626,6 +636,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   function act(){
     if(!current||!reachable||!canAct())return
     const {kind,bit,pos}=current
+    if(kind==='raid'){
+      if(raidsOnLand.claim(current.camp))audio.play('chest',pos,.62)
+      current=null;reachable=false;action.hidden=true;return
+    }
     if(kind==='ferry'){
       world.sail(current.site==='landing',()=>{});current=null;reachable=false;action.hidden=true;return
     }
@@ -772,9 +786,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       box.lid.rotation.x=opened?-1.35:0
       if(indoor&&box.h.inside&&!opened&&!(idle()&&chapter()===1))quest=[box]
     }
-    current=quest[0]
+    const prize=raidsOnLand?.update(p,canAct()?dt:0,inland&&!!make,peace)
+    current=prize||quest[0]
     const range=current?dist(p,current.pos):Infinity
-    reachable=!!current&&["chest","box","club","finish","start","task","decoy","ferry"].includes(current.kind)&&range<2.6&&Math.abs(p.y-current.pos.y)<3
+    reachable=!!current&&["raid","chest","box","club","finish","start","task","decoy","ferry"].includes(current.kind)&&range<2.6&&Math.abs(p.y-current.pos.y)<3
     action.hidden=!reachable
     if(reachable&&current.kind==='club'&&range<1.8){act();return}
     if(reachable)action.textContent="E · "+(current.name)
@@ -838,6 +853,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(dist(at,p)<36)out.enemies.push(at)
       }
     }
+    if(raidsOnLand){
+      for(const g of raidsOnLand.enemies)if(g.hp)out.enemies.push(g.p)
+      raidsOnLand.hints(out.hints)
+    }
     for(const o of ward)if(!(state.opened&1<<o.j))out.hints.push(o.pos)
     for(const o of points)if(o.group.visible)out.hints.push(o.pos)
     if(drop)out.hints.push(drop.pos)
@@ -872,5 +891,5 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     refresh(){aid.hidden=!state.med;doses.textContent=state.med},
     give(count){state.med+=count;this.refresh();save()},
   }
-  return {med,ashore,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=6&&!idle()},get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>6},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},get guards(){return guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
+  return {med,ashore,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=6&&!idle()},get chapter(){return chapter()},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>6},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},raidsOnLand,get guards(){return raidsOnLand?.enemies.length&&root.visible?guards.concat(raidsOnLand.enemies):guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
 }

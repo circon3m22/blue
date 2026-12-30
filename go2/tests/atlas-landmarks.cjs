@@ -32,13 +32,13 @@ test('native footprints for wreck, lighthouse cottage, mill and nests draw finit
 });
 test('map marker icon families have finite, distinctive and balanced canvas operations',()=>{
   const hashes=new Set();
-  for(const k of ['castle','lighthouse','wreck','mill','bridge','camp','nest','cave','arch','beach','town']){
+  for(const k of ['castle','lighthouse','wreck','mill','bridge','camp','raid','cacheRaid','raided','nest','cave','arch','beach','town']){
     const {ctx,calls,stack}=canvas();
     art.marker(ctx,k,150,80,7.5);assert.equal(stack.length,0);
     assert.deepEqual(calls[1].slice(0,3),['translate',150,80]);
     hashes.add(JSON.stringify(calls));
   }
-  assert.equal(hashes.size,11);
+  assert.equal(hashes.size,14);
 });
 test('whole-island view sizes are valid and no fog/discovery state is touched',()=>{
   assert.deepEqual(JSON.parse(JSON.stringify(art.overview(360,416))),{cx:180,cy:208,zoom:1});

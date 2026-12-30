@@ -89,6 +89,15 @@ globalThis.IslandAtlas=(()=>{
     }else if(kind==='bridge'){
       rect(g,0,0,12,4,ink);for(let j=-4;j<=4;j+=4)rect(g,j,0,2,8,gold);
       rect(g,0,5,12,1,blue);
+    }else if(kind==='raid'||kind==='cacheRaid'||kind==='raided'){
+      const paint=kind==='raid'?'#ad352d':kind==='cacheRaid'?'#cb8223':'#337269'
+      rect(g,0,0,14,14,paint)
+      if(kind==='raided')poly(g,[[-5,0],[-3,-2],[-1,0],[4,-5],[6,-3],[-1,4]],'#fff6cc')
+      else if(kind==='cacheRaid'){
+        rect(g,0,0,10,7,ink);rect(g,0,0,10,1,'#ffecab');rect(g,0,1,2,3,'#ffecab')
+      }else{
+        rect(g,-3,0,2,10,'#fff2c6');poly(g,[[-2,-5],[5,-5],[3,-2],[5,1],[-2,1]],'#fff2c6')
+      }
     }else if(kind==='camp'){
       poly(g,[[-6,4],[0,-5],[6,4]],ink);poly(g,[[0,-1],[2,4],[-2,4]],gold);
     }else if(kind==='nest'){
