@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><script src="./surface-cache.js?v=qa-22c61517960f"></script><script src="./terrain-work.js?v=qa-b88145b7df25"></script><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
-<script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-35773cde7871"></script><link rel="stylesheet" href="./field-book.css?v=qa-4316105fab58"><script src="./field-book.js?v=qa-db4c874d4b0b"></script><script src="./arsenal.js?v=qa-e97f7aab6ddf"></script>
+<script src="./phone.js?v=pass8"></script><link rel="stylesheet" href="./campaign.css?v=trail11"><script src="./campaign.js?v=qa-35773cde7871"></script><link rel="stylesheet" href="./field-book.css?v=qa-4316105fab58"><script src="./field-book.js?v=qa-db4c874d4b0b"></script><script src="./arsenal.js?v=qa-969554e0059d"></script>
 <link rel="icon" href="./icon-32.png"><link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest"><meta name="theme-color" content="#231935"><title>KNOPIK GO 2</title>
 <style>
@@ -559,10 +559,10 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./grotto.js?v=2"></script><script src="./eyrie.js?v=journey3"></script>
 <script src="./keep.js?v=qa-985ebc92908c"></script>
 <script src="./forest.js?v=qa-b8270bac3719"></script>
-<script src="./islanders.js?v=1"></script><script src="./voyage.js?v=pilot3"></script>
+<script src="./islanders.js?v=1"></script><script src="./voyage.js?v=qa-68b35c053436"></script>
 <script src="./radio.js?v=2"></script>
-<script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-0f009dab6e3e"></script>
-<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./bay.js?v=qa-52689f340dee"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-9b0c5e3f23df"></script><link rel="stylesheet" href="./locker.css?v=qa-b55657cef6e2">
+<script src="./raids.js?v=qa-239574ac450c"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-ad1cc35da105"></script>
+<script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./bay.js?v=qa-52689f340dee"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-831805f897ef"></script><script src="./stock.js?v=qa-8166e0e807df"></script><script src="./stalls.js?v=qa-79031e2784b3"></script><script src="./locker.js?v=qa-1e750fac46d1"></script><link rel="stylesheet" href="./locker.css?v=qa-255bde896060">
 <script src="./score.js?v=trail11"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -6193,6 +6193,7 @@ function kl(x,z){
     }));
     const trail=[[1080,2549.4,2],[1075.5,2534,3.1],[1075,2522,3.8],[1079,2501,5.1],[1077.5,2490,5.6],[1072,2486,6],[1059,2481,7.2],[1042,2471,8.3],[1018,2477,8.9],
       [991,2461,5.8],[961,2455,4.1],[938,2436,3.1],[921,2414,2.7],[900,2400,2.35],[883,2376,1.15],[X+30,Z0,.74]];
+    const mire=(x,z,pad=0)=>Math.abs(z-Z0-20)<19+pad&&Math.abs(x-X+56)<20+pad
     const nearby=(x,z)=>Math.abs(x-X)<32&&Math.abs(z-Z0)<17;
     const segments=trail.slice(1).map(([a,b,c],k)=>{
       const [u,v,h]=trail[k],dx=a-u,dz=b-v;
@@ -6215,6 +6216,14 @@ function kl(x,z){
         const gain=je((43-d)/23)*je((2528-z)/38);
         const hills=2.9*Ed(112,x*.051,z*.05)+1.4*Ed(97,x*.13,z*.14)-.9;
         y+=gain*((h-y)*je((13-d)/10)+hills*je((d-2)/8)*je((y+.05)/1.5));
+      }
+      // Cut a channel round the peat island and keep the playable court dry.
+      if(mire(x,z,10)){
+        const u=x-X+56,v=z-Z0-20,r=Math.hypot(u,v)
+        const shore=14.6+1.06*Math.sin(u*.39+v*.152)+.65*Math.cos(v*.61)
+        const q=je((shore+2.7-r)/5)
+        const bed=-1.38+q*q*(3-2*q)*(2.74+.11*Math.cos(v*.55)*Math.sin(u*.4))
+        y+=(bed-y)*je((27-r)/5)
       }
       const dx=Math.abs(x-X),dz=Math.abs(z-Z0);
       if(dx<35&&dz<22){
@@ -6279,7 +6288,7 @@ function kl(x,z){
       p.x=Math.max(xOrigin+3,Math.min(xOrigin+(Se-1)*Ue-3,p.x));
       p.z=Math.max(zOrigin+3,Math.min(zOrigin+(Hs-1)*Ue-3,p.z));
     }
-    return {X,Z0,deck,houses,nearby,room,solid,contact,hit,walk,trace,route,sculpt,island,district,floor,limit};
+    return {X,Z0,deck,houses,nearby,mire,room,solid,contact,hit,walk,trace,route,sculpt,island,district,floor,limit};
   })();
   // Bake painted primitives into one mesh per independently culled part.
   const CoveArt=(()=>{
@@ -14264,10 +14273,12 @@ for(let j=iz-139;j<=iz+139;j++){
       float uprush=smoothstep(.0,.11,fract(turn))*(1.-smoothstep(.31,.53,fract(turn)));
       float washZone=1.-smoothstep(.18,.63,-bed);
       float phase=shorePhase(turn,margin);
-      vec2 flow=q+seaward*mix(1.42*wave,head*10.4,washZone)+.16*swellN.xz+.065*fine;
-      vec4 foam=texture2D(waterDetail,flow*.132+vec2(.007,.009)*time);
+      // Transport foam on a continuous coordinate field. Blending two
+      // speeds across the thin shelf stretched its cells into white spikes.
+      vec2 flow=q+seaward*(head*5.7+.36*wave)+.045*swellN.xz+.048*fine;
+      vec4 foam=texture2D(waterDetail,flow*.198+vec2(.007,.009)*time);
       vec4 spray=texture2D(waterDetail,flow*.41+vec2(-.012,.013)*time+.055*foam.rg);
-      float lace=1.-smoothstep(.016,.21,foam.b+.038*fine.x);
+      float lace=(1.-smoothstep(.012,.148,foam.b+.038*fine.x))*(.31+.69*spray.a);
       float cells=1.-smoothstep(.014,.15,spray.b);
       float flecks=.38*foam.a+.23*spray.a+.34*lace+.28*cells;
       float age=fract(phase+.19+.079*(foam.a-.5)+.028*fine.y)-.19;
@@ -14294,7 +14305,7 @@ for(let j=iz-139;j<=iz+139;j++){
       float roller=zone*(1.-smoothstep(.015,.092,abs(age+.025)));
       float trough=zone*smoothstep(.06,.27,age)*(1.-smoothstep(.32,.68,age));
       float coverage=smoothstep(.47,1.03,flecks+.67*froth)*min(1.,froth*1.67);
-      float whites=clamp(coverage+.9*lip+.44*lace*min(froth,1.)+(roller+tongue)*(.49+.51*cells),0.,1.);
+      float whites=clamp(coverage+.9*lip+.24*lace*min(froth,1.)+(roller+tongue)*(.49+.51*cells),0.,1.);
       // A veneer at the tip still transmits the beach colour between bubbles.
       c=mix(c,mix(under*vec3(.86,.95,1.),reflected,.13+.47*F),.79*sheet*nearField*detail);
       float clearWater=smoothstep(.045,.31,depth)*(1.-smoothstep(1.55,3.8,depth));
@@ -24913,7 +24924,7 @@ diffuseColor.a*=wetlandAlpha;`,
       return f;
     }
     function H(qt, Lt, G) {
-      if(Cove.nearby(Lt,G))return null;
+      if(Cove.nearby(Lt,G)||Cove.mire(Lt,G))return null;
       let ut = Ct(qt, Lt, G);
       if(!ut||ut.blend<.55||Vr.some(z=>gc(Lt-z.entry[0],G-z.entry[1])<5.2)||e.blocked(Lt,G,.48))return null;
       let gt = uu(ut, !1);
@@ -26240,7 +26251,7 @@ diffuseColor.a*=wetlandAlpha;`,
     function I() {
       if (!V) {
         ((V = $M({ scene: c, regions: Vr, sampleSwamp: Wf, renderLayer: B,
-          blocked:(x,z,r)=>nearCrossing(x,z,r)||Wilds.trail(x,z)<2.1+r||Math.abs(x-Cove.X)<30+r && Math.abs(z-Cove.Z0)<32+r || Cove.route(x,z)&&Cove.trace(x,z).d<2.1+r })),
+          blocked:(x,z,r)=>Cove.mire(x,z,r)||Math.abs(z-Cove.Z0-20)<3+r&&Math.abs(x-Cove.X+35)<13+r||nearCrossing(x,z,r)||Wilds.trail(x,z)<2.1+r||Math.abs(x-Cove.X)<30+r && Math.abs(z-Cove.Z0)<32+r || Cove.route(x,z)&&Cove.trace(x,z).d<2.1+r })),
           (D = sv({ scene: c, hemi: u, sun: h, zones: Vr, sampleSwamp: Wf, renderLayer: B })));
         for (let ht of Vr) D.setReflectionAnchors(ht.id, V.anchors(ht.id));
       }

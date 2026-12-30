@@ -7,7 +7,8 @@ const Locker=(()=>{
   }
   function shields(){
     const row=document.getElementById('shieldCount'),n=A.protection
-    if(!row||row.dataset.points===String(n))return
+    if(!row)return
+    if(row.dataset.points===String(n)&&row.childElementCount===n&&row.hidden===!n)return
     row.hidden=!n;row.dataset.points=n;row.setAttribute('aria-label','Защита · '+n)
     row.innerHTML='<svg viewBox="0 0 14 15" aria-hidden="true" shape-rendering="crispEdges"><path fill="#221d32" d="M0 1h5V0h4v1h5v9h-2v2h-2v2H8v1H6v-1H4v-2H2v-2H0Z"/><path fill="#b9cee0" d="M1 2h4V1h4v1h4v7h-2v2H9v2H5v-2H3V9H1Z"/><path fill="#4a6481" d="M7 3h4v5H9v2H7Z"/><path fill="#fff9db" d="M2 3h4v1H3v3H2Z"/></svg>'.repeat(n)
   }

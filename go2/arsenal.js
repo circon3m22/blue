@@ -35,6 +35,18 @@ const Arsenal=(()=>{
     const fresh={bag:{},wear:{},hp:{},clips:guns.map(()=>0),opened:{},weapon:0}
     state=value?.bag&&value?.clips?value:fresh
     state.opened??={}
+    state.wear??={}
+    state.hp??={}
+    // Old inventories can predate the separate durability table. Preserve
+    // partial durability, and only initialise owned pieces without a value.
+    for(const [id,item] of Object.entries(catalog)){
+      if(!item[5]||!qty(id))continue
+      const hp=state.hp[id]
+      state.hp[id]=Number.isFinite(hp)?Math.min(item[5],Math.max(0,Math.floor(hp))):item[5]
+    }
+    for(const [slot,id] of Object.entries(state.wear)){
+      if(!qty(id)||catalog[id]?.[4]!==slot||catalog[id][5]&&!state.hp[id])delete state.wear[slot]
+    }
     // Keep the original four slot numbers when loading an older campaign.
     state.clips=guns.map((_,i)=>Math.max(0,Math.floor(state.clips[i]||0)))
     if(!allowed(state.weapon))state.weapon=0

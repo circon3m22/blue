@@ -83,6 +83,16 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
           if(goal.site==='landing'&&p.x>x-11)turn(x-11.6,deck.z)
           if(goal.site==='journal'&&p.x<x-13)turn(x-11.6,deck.z)
         }
+      }else if(boardwalk&&goal.site==='bogfort'){
+        // The west wheel and fortress entrance share the pump causeway.
+        if(p.z<hub.z+10&&p.x>hub.x-32){
+          const x=hub.x+(p.x>hub.x+20?24:-24)
+          if(Math.abs(x-p.x)>2)turn(x,hub.z)
+          turn(x,south.z)
+        }else if(p.x>hub.x-33&&Math.abs(p.z-south.z)>1.3)turn(p.x,south.z)
+        if(p.x>hub.x-46)turn(hub.x-46,south.z)
+      }else if(boardwalk&&goal.site==='sluice'&&p.x<hub.x-31){
+        if(p.x<hub.x-46)turn(hub.x-46,south.z)
       }else if(boardwalk){
         // Follow the rectangular boardwalk, including the corner at each
         // wheel. A straight line from the central pier crosses deep water.
@@ -361,7 +371,12 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         finish('Фонарщик · Рыжик, ты меня слышишь? Вода у самых дверей. Пришли кого-нибудь на центральный мост!')
       }
     }else if(n===3){
-      if(s===2)step(3,"Три качка. Нажимай, когда загорится зелёная лампа.")
+      if(s===4&&q.site==='bogfort'){
+        state.med++;world.lootChest?.()
+        step(2,'Ключ у тебя. Вернись по мосту к насосу.')
+        film('КЛЮЧ ОТ НАСОСА','bogfort',['Кнопик · Нашёл ключ. А это что за метка на ящике?','Фонарщик · Клеймо маяка. Запускай насос, посмотрим, что они прятали.'],'sluice')
+      }
+      else if(s===2)step(3,"Три качка. Нажимай, когда загорится зелёная лампа.")
       else if(s===3){
         if(!pressure()){say('Подожди зелёного сигнала',1);return}
         timer=-.32
@@ -373,8 +388,12 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       }
       else{
         state.valves|=q.site==='west'?1:2
-        step(state.valves===3?2:1,state.valves===3?"Оба канала открыты. Запусти насос на южном мосту.":
+        step(state.valves===3?4:1,state.valves===3?"Зачисти остров и верни ключ от насоса." :
           state.valves===1?"Поток пошёл. Остался восточный затвор.":"Вода уходит. Остался западный затвор.")
+        if(state.valves===3){
+          state.med++;world.lootChest?.();save()
+          film('ЧЁРНАЯ КОЧКА','west',['Фонарщик · Сахуры сняли ключ с насоса. Видишь огни за западным мостом?','Кнопик · На острове целый гарнизон. Перейду по настилу и заберу ключ.'],'bogfort')
+        }
       }
     }else if(n===4){
       if(s===3)finish("Черемша · Вижу обломки у рифа! Подходи к катеру в Ракушках.")
@@ -478,7 +497,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     guards=[];phase=''
   }
   function battle(name,roles,p,dt){
-    const center=at(name),key=chapter()+'/'+state.stage+'/'+name
+    const bog=name==='bogfort',center=at(name),key=chapter()+'/'+state.stage+'/'+name
     if(chapter()===3&&phase!==key){
       state.fallen=state.gates?.[name]||0
     }
@@ -486,19 +505,35 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(dist(p,center)>(chapter()===2?64:34)&&phase)release()
     if(key!==phase){
       if(phase)release()
-      if(dist(p,center)>(chapter()===2?54:14)||!make||!bird)return [go(name,
-        chapter()===2?'Доберись до Лесного стана':chapter()===3?(name==='west'?'Западный вентиль':'Восточный вентиль'):chapter()===5?'Вернись к глубиномеру':'Зеркало '+(state.stage+1)+' из 3','walk')]
+      if(dist(p,center)>(bog?24:chapter()===2?54:14)||!make||!bird)return [go(name,
+        bog?'Зачисти остров Чёрная кочка':chapter()===2?'Доберись до Лесного стана':chapter()===3?(name==='west'?'Западный вентиль':'Восточный вентиль'):chapter()===5?'Вернись к глубиномеру':'Зеркало '+(state.stage+1)+' из 3','walk')]
       phase=key
       roles.forEach((role,i)=>{
         if(state.fallen&1<<i)return
-        const index=pool.findIndex(g=>g.role===role)
+        const index=pool.findIndex(g=>g.role===role&&!!g.bog===bog)
         const g=index<0?fighter(role):pool.splice(index,1)[0]
         g.landed=false;g.wallRoute=null
         g.hp=specs[role][0];g.id01=30+i;g.hit=0;g.timer=.5+i*.48;g.wind=false
+        if(bog){
+          if(!g.bog){
+            g.bog=true
+            g.root.scale.multiplyScalar(1.13)
+            for(const sign of [-1,1]){
+              part(g.root,0x345043,.42*sign,1.05,0,.33,.32,.61)
+              part(g.root,0xb7984e,.42*sign,1.16,0,.36,.065,.63)
+              part(g.root,0x647a3d,.25*sign,1.8,-.17,.16,.53,.17).rotation.z=-.54*sign
+            }
+          }
+          g.hp=Math.ceil(g.hp*1.65)
+          g.timer=.83+i*.67
+        }
         g.p.copy(center)
         const line=name==='east'||name==='west'
         g.p.x+=line?0:(i%2?-1:1)*(2+i*.52);g.p.z+=line?i-1:1.55*i-1.6
-        if(chapter()===2){
+        if(bog){
+          const [x,z]=[[6,-1.7],[5,1.75],[-2,4.7],[-2,-4.7],[-6,0]][i]
+          g.p.set(center.x+x,0,center.z+z)
+        }else if(chapter()===2){
           const [x,z]=world.patrol[i+(state.stage===1?2:0)]
           g.p.set(x,0,z)
         }
@@ -510,7 +545,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(!live.length){release();return null}
     for(const g of guards)fightGuard(g,live,p,dt,center)
     const closest=live.reduce((a,b)=>dist(p,a.p)<dist(p,b.p)?a:b)
-    return [{...go(name,(chapter()===2?(state.stage?'Зачисти двор':'Обойди дозор к рации или сразись'):chapter()===5?'Отбейся от скебобов':'Устрани охрану')+' · '+live.length,'walk'),pos:closest.p}]
+    return [{...go(name,(bog?'Зачисти Чёрную кочку':chapter()===2?(state.stage?'Зачисти двор':'Обойди дозор к рации или сразись'):chapter()===5?'Отбейся от скебобов':'Устрани охрану')+' · '+live.length,'walk'),pos:closest.p}]
   }
   function fightGuard(g,live,p,dt,center){
     g.ring.visible=g.ray.visible=false
@@ -550,7 +585,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(thrower){
           bombs.launch(g.p,g.aim)
           if(g.charge)g.charge.visible=false
-        }else if(!world?.blocked?.(g.p,p)&&dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say(title+' · Уклоняйся от красного!',1.4)
+        }else if(!world?.blocked?.(g.p,p)&&dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say((g.bog&&g.role==='captain'?'Болотный атаман':title)+' · Уклоняйся от красного!',1.4)
         if(shot)audio.play('pop',g.p,.74,.92)
         g.wind=false;g.timer=rest;g.landed=g.air
       }
@@ -574,6 +609,11 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         }
         g.p.y+=((floor(g.p.x,g.p.z)+(g.air?3.5+.34*Math.sin(clock*6):0))-g.p.y)*Math.min(1,dt*10)
       }
+    }
+    if(g.bog){
+      const dx=g.p.x-center.x,dz=g.p.z-center.z,d=Math.hypot(dx,dz)
+      if(d>10.2){g.p.x=center.x+dx*10.2/d;g.p.z=center.z+dz*10.2/d}
+      world.contact(g.p)
     }
     if(g.air)g.pose(clock*16,g.landed)
     else g.pose(clock*9,d>1.3?1:0,swing,false)
@@ -628,6 +668,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         world.lamps.sluice.visible=close&&pressure()
         return [go('sluice',(pressure()?'🟢 Качай!':'Жди зелёного')+' · '+(state.strokes||0)+'/3')]
       }
+      if(s===4)return fight('bogfort','spear','hammer','gun','grenadier','captain')||[go('bogfort','Забрать ключ от насоса')]
       if(s===2)return [go('sluice','Запустить насос')]
       const west=go('west','Открыть западный вентиль'),east=go('east','Открыть восточный вентиль')
       const gate=state.valves===1?east:state.valves===2?west:
@@ -772,6 +813,13 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(drop){drop.m.position.copy(drop.pos);drop.m.position.y+=.15;drop.m.rotation.set(.12,.42,Math.PI/2)}
     if(world){
       optics(chapter())
+      if(world.pumpKey){
+        world.pumpKey.visible=chapter()===3&&state.stage===4
+        if(world.pumpKey.visible){
+          world.pumpKey.rotation.y=time*1.6
+          world.pumpKey.rotation.x=.64+.09*Math.sin(time*3)
+        }
+      }
       if(world.ranger){
         const freed=chapter()>2||state.freed
         const destination=at('fire')
@@ -925,7 +973,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(!world||chapter()>6)return ''
     const n=chapter(),s=state.stage
     if(n===6&&!idle())return 'Следующий тон · '+notes[melody[state.notes||0]]+' · '+(state.notes||0)+'/4 · Низкий → высокий → средний → высокий'
-    const progress=n===3&&s<2?'Вентили '+(state.valves?'1':'0')+'/2':
+    const progress=n===3&&s===4?'Болотный гарнизон':n===3&&s<2?'Вентили '+(state.valves?'1':'0')+'/2':
       n===4&&s<3?'Зеркало '+(s+1)+'/3':n===5&&s>0&&s<4?'Улики '+(s-1)+'/3':titles[n]
     return idle()?number()+' · '+titles[n]:progress+' · '+(waypoint?.name||'')
   }

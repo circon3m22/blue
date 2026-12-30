@@ -71,6 +71,17 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
    m.visit(gate);m.clear();assert.equal(m.r.current.site,gate)
    m.act();assert(m.world.lamps[gate].visible);checkRoute()
  }
+ m.visit('sluice')
+ assert.equal(m.r.current.site,'bogfort','pump must wait for the missing key')
+ m.visit('bogfort')
+ assert.equal(m.r.guards.length,5)
+ assert.ok(m.r.guards.every(g=>g.bog&&g.hp>=5))
+ const sentry=m.r.guards[0]
+ sentry.hp=0;m.r.struck(sentry)
+ m=boot(saved);m.visit('bogfort')
+ assert.equal(m.r.guards.length,4,'a saved kill must not respawn')
+ m.clear();assert.match(m.r.current.name,/ключ/)
+ m.act();assert.equal(m.r.current.site,'sluice')
  m.visit('sluice');m.act()
  for(let i=0;i<70;i++)m.tick()
  assert.equal(m.r.chapter,3,'waiting alone cannot run the pump')

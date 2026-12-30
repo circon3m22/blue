@@ -69,6 +69,80 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   }
   const bank=1.64-.9/7+.61*Math.sin(Math.PI*2/3)-.16
   span(X-24,Z+20,true,48,2.9,u=>bank+.34*Math.sin(Math.PI*u/48),"Мост фонарщиков",[0,48])
+  // The west wheel opens onto a single lantern bridge. It meets the
+  // natural rise on the island, not a second invisible floor under it.
+  const fortX=X-56,fortZ=Z+20
+  const approach=terrain(fortX+10,fortZ)
+  span(fortX+10,fortZ,true,22,3.35,u=>approach+(bank-approach)*u/22+.31*Math.sin(Math.PI*u/22),
+    'Чёрная кочка · мост к гарнизону',[0,22])
+  const barricades=[]
+  function fortProp(dx,dz,name,r,draw){
+    const x=fortX+dx,z=fortZ+dz
+    if(r)barricades.push([x,z,r+.31])
+    return model(x,terrain(x,z),z,name,draw)
+  }
+  const moss=0x456148,reed=0xa99751,ember=0xff9943
+  for(const sign of [-1,1]){
+    fortProp(8,sign*4.25,'Дозорная вышка',1.45,({pole,rod,box,cone})=>{
+      for(const i of [-1,1])for(const j of [-1,1]){
+        pole(oak,i,1.76,j,.17,5.1,.17)
+        rod(tar,[i,.18,j],[-i,2.52,j],.09)
+        box(brass,i,2.19,j,.4,.29,.4)
+      }
+      box(tar,0,2.6,0,2.86,.24,2.86)
+      for(let j=0;j<3;j++)cone([moss,reed,0x646431][j],0,4.76+.33*j,0,2.36-j*.52,1.48-j*.28,2.36-j*.52)
+      for(const i of [-1,1]){
+        box(oak,0,3.2,i*1.13,2.6,.47,.13)
+        box(oak,i*1.13,3.2,0,.13,.47,2.6)
+      }
+      pole(ember,0,3.55,0,.39,.79,.39)
+      pole(tar,0,5.75,0,.078,2.38,.078)
+      box(0xa73529,.68,6.42,0,1.37,.75,.083)
+      box(gold,.64,6.42,.06,.33,.33,.08,0,0,.785)
+    })
+    fortProp(-5,sign*7.84,'Казарма торфяного дозора',2.45,({pole,box,cone})=>{
+      pole(tar,0,1.14,0,2.3,2.83,2.3)
+      for(let j=0;j<25;j++){
+        const a=j*6.283/25,x=Math.cos(a),z=Math.sin(a)
+        pole(colors[j%5],2.22*x,1.21,2.22*z,.32,2.68,.32)
+        if(j%4===0)box(ember,2.54*x,1.52,2.54*z,.42,.52,.09,0,Math.PI/2-a)
+      }
+      for(let j=0;j<4;j++)cone(j%2?moss:reed,0,3.01+j*.39,0,3.26-j*.6,1.64-j*.21,3.26-j*.6)
+    })
+    for(let i=0;i<2;i++)fortProp(1+i*1.32,sign*5.61,'Ящики с порохом',.69,({box})=>{
+      box(oak,0,.61,0,1.22,1.28,1.24)
+      for(const k of [-1,1])box(tar,k*.45,.63,0,.14,1.34,1.32)
+      box(brass,0,.6,.65,.38,.38,.07,0,0,.78)
+    })
+  }
+  fortProp(0,0,'Чёрная кочка · частокол',0,({pole,cone,box,rod})=>{
+    for(let j=0;j<96;j++){
+      const a=j*Math.PI/48,x=11.76*Math.cos(a),z=11.76*Math.sin(a)
+      if(Math.abs(x)<2.13||Math.abs(z)<2.3)continue
+      const h=1.36+.32*Math.sin(13*j)
+      pole(colors[j%5],x,h*.5-.38,z,.28,h+.76,.28)
+      cone(reed,x,h+.19,z,.28,.41,.28)
+      if(j%3===0)rod(moss,[x,h-.15,z],[x+.26,h-.65,z+.24],.18)
+    }
+    for(const k of [-1,1]){
+      pole(oak,-9.6,2,k*1.38,.17,4.54,.17)
+      box(ember,-9.6,3.82,k*1.38,.54,.73,.54)
+    }
+    box(tar,-9.6,3.23,0,.29,.18,3.44)
+    box(0x952936,-9.6,2.01,0,.1,2.24,2.34)
+    box(gold,-9.53,2.01,0,.12,.87,.87,.78)
+  })
+  fortProp(0,0,'Сундук гарнизона',0,({box})=>{
+    box(tar,0,.32,0,1.29,.68,.83)
+    box(0x34716a,0,.77,0,1.34,.27,.87)
+    for(const x of [-.48,.48])box(brass,x,.48,0,.12,.93,.91)
+  })
+  const pumpKey=fortProp(0,0,'Ключ от насоса',0,({box,pole})=>{
+    pole(gold,-.3,1.35,0,.26,.12,.26)
+    pole(tar,-.3,1.35,0,.135,.13,.135)
+    box(gold,.18,1.35,0,.68,.13,.14)
+    for(const x of [.29,.48])box(gold,x,1.35,.1,.09,.13,.21)
+  })
   for(const b of crossings){
     const {x,z,length,width,h0,h1,name}=b
     span(x,z,true,length,width,u=>{
@@ -216,7 +290,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   })
   function deck(x,z){
     if(x>=J-23&&x<=J-12&&Math.abs(z-K-7)<1.35)return 1.69+.02*(x-J+23)
-    if(x<X-32||x>X+145)return null
+    if(x<X-47||x>X+145)return null
     for(const r of routes){
       const u=(x-r.x)*r.dx+(z-r.z)*r.dz,v=(z-r.z)*r.dx-(x-r.x)*r.dz
       if(u>=0&&u<=r.length&&Math.abs(v)<r.width/2)return r.profile(u)
@@ -224,6 +298,17 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     return null
   }
   function contact(p){
+    if(Math.abs(p.x-fortX)<15&&Math.abs(p.z-fortZ)<15){
+      for(const [x,z,r] of barricades){
+        const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz)
+        if(d<r){p.x=x+r*(d?dx/d:1);p.z=z+r*(d?dz/d:0)}
+      }
+      const dx=p.x-fortX,dz=p.z-fortZ,d=Math.hypot(dx,dz)
+      if(Math.abs(dx)>2.13&&Math.abs(dz)>2.3&&Math.abs(d-11.76)<.56){
+        const k=(d<11.76?11.2:12.32)/d
+        p.x=fortX+dx*k;p.z=fortZ+dz*k
+      }
+    }
     if(Math.hypot(p.x-J,p.z-K)<38)for(const [x,z,r] of teeth){
       const u=p.x-J-x,v=p.z-K-z,d=Math.hypot(u,v)
       if(d<r&&d>.001){p.x+=u*(r/d-1);p.z+=v*(r/d-1)}
@@ -249,7 +334,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
     beach:[1080,shore(1080)-3],port:port(0,-5),boat:port(0,35),
     camp:offset([0,9]),fire:offset(ForestPost.radio),
     cell:offset([ForestPost.cage[0],ForestPost.cage[1]+1.82]),
-    marsh:[X,Z],west:[X-24,Z+18],east:[X+24,Z+18],sluice:[X,Z+20],
+    bogfort:[fortX,fortZ],marsh:[X,Z],west:[X-24,Z+18],east:[X+24,Z+18],sluice:[X,Z+20],
     sands:[1232,2366],dawn:[1253,2351],noon:[1267,2371],dusk:[1238,2380],
     landing:[J-22,K+7],journal:[J-6,K+2.7],core:[J,K-7.9],sounder:[J+10.7,K+4.4]
   }
@@ -427,5 +512,5 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   const keeper=islandCharacter(art,'keeper')
   keeper.name="Шлюз · Фонарщик"
   keeper.position.set(gate.x+1.12,gate.y-1.26,gate.z+.24);scene.add(keeper)
-  return {sites,moorings,teeth,deck,contact,devices,cutter,routes,wrecks,ranger,keeper,lamps,patrol:ForestPost.patrol.map(offset)}
+  return {sites,pumpKey,moorings,teeth,deck,contact,devices,cutter,routes,wrecks,ranger,keeper,lamps,patrol:ForestPost.patrol.map(offset)}
 }

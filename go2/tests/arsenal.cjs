@@ -188,3 +188,12 @@ test('sewing makes regular clothing, never armor or duplicate gear',()=>{
  assert.equal(a.sew('boots'),false)
  assert.equal(a.qty('hemp'),1)
 })
+test('legacy worn armour regains missing durability without repairing damaged gear',()=>{
+ const a=boot()
+ a.restore({bag:{helm:1,steel:1},clips:[],wear:{head:'helm',body:'steel'},hp:{steel:2}})
+ assert.equal(a.protection,4)
+ a.absorb();assert.equal(a.protection,3)
+ a.absorb();assert.equal(a.protection,2)
+ a.restore({bag:{gold:1},clips:[],wear:{body:'gold'}})
+ assert.equal(a.protection,10)
+})
