@@ -153,6 +153,16 @@
         if(savedAccount()!==first.id){invalidate();throw failure('signedout',state.message)}
         throw failure('auth','Аккаунт BLUE не подтверждён сервером. Войдите в лаунчер снова.');
       }
+      // The public preload includes game code, but normal entry must not even
+      // hydrate a campaign/offer to migrate legacy saves before release. The
+      // allowlist uses the identity just verified by the auth server, never
+      // the email supplied by the mutable browser session.
+      if(opts.authorizePlay){
+        const allowed=await opts.authorizePlay(response.data.user);
+        current();
+        if(savedAccount()!==first.id){invalidate();throw failure('signedout',state.message)}
+        if(allowed!==true)throw failure('prelaunch','Предзагрузка уже доступна в BLUE Launcher. Запуск игры для вашего аккаунта откроется после релиза.');
+      }
       userId=first.id;bound=true;current();
       committed=serverSnapshot(await rpc('blue_go2_load'));current();
       notice('ok','Облачное сохранение BLUE готово.');return snapshot();
@@ -380,7 +390,15 @@
       try{client=win.BluePlatform?.client||shell.BluePlatform?.client||(config&&win.supabase?.createClient(config.url,config.key,
         {auth:{storageKey:config.storageKey,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}))}catch{}
       let storage;try{storage=win.localStorage}catch{}
-      shell.__go2CloudV1=create({host:shell,config,client,storage:storage||{getItem(){return null}}});
+      // This volatile root policy is fetched outside the child resource pack
+      // on every fresh entry. Flipping the release switch does not invalidate
+      // the already installed game assets. A missing policy is fail-closed.
+      const authorizePlay=async account=>{
+        const access=await shell.BlueGo2AccessReady;
+        if(typeof access?.canPlay!=='function')throw failure('policy','Не удалось получить правила доступа к KNOPIK GO 2. Проверьте подключение и повторите.');
+        return access.canPlay(account);
+      };
+      shell.__go2CloudV1=create({host:shell,config,client,storage:storage||{getItem(){return null}},authorizePlay});
       shell.addEventListener?.('pagehide',e=>{if(!e.persisted){shell.__go2CloudV1?.close();delete shell.__go2CloudV1}});
     }
     win.Go2Cloud=shell.__go2CloudV1;return win.Go2Cloud;

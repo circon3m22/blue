@@ -714,6 +714,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="game-builds.js"></script>
 <script src="auth-config.js"></script>
 <script src="supabase.js"></script>
+<script src="go2-access.js"></script>
 <script src="go2-install.js"></script>
 <script src="platform.js"></script>
 <dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">—</strong></div></dialog>
@@ -732,16 +733,16 @@ const G=[
  {id:'blue-one',app:true,n:'BLUE ONE',m:'ONE',art:'blue-one.webp',wallpaper:'blue-one-wallpaper.webp',fullArt:true,c:'#638bb5',g:'Программа',d:'Твои достижения во всех играх BLUE.'}
 ];
 const builds={...window.BLUE_GAME_BUILDS};
-// GO2 stays on its existing restricted card; the catalog alone does not grant access.
+// Discoverability belongs to this launcher release, not to the catalog or URL.
 delete builds.go2;
 const islandGame={
   id:'go2',n:'Knopik GO 2',m:'GO2',art:'../../go2/icon-512.png?v=palm-crown-6901521c10',wallpaper:'go2-coast-ed58bef21514.webp',
   fullArt:true,c:'#583872',g:'Приключение',
-  d:'После кораблекрушения Кнопик приходит в себя на берегу Корды. В порту Ракушек пропадают суда, а из замка доносится колокольный звон. Проберись в лагеря сахуров, проведи катер сквозь шторм и выясни, почему погас Северный маяк.'
+  d:'После кораблекрушения Кнопик приходит в себя на берегу Корды. В порту Ракушек пропадают суда, а из замка доносится колокольный звон. Проберись в лагеря сахуров, проведи катер сквозь шторм и выясни, почему погас Северный маяк. Для игры и облачных сохранений нужен интернет.'
 };
-function gazan(account){
-  return !!account?.id&&account.email?.toLowerCase()==='gazan@knopik.local';
-}
+// A missing release policy must never accidentally open a prerelease game.
+function canSeeGo2(account){return window.BlueGo2Access?.canInstall(account)===true}
+function canPlayGo2(account){return window.BlueGo2Access?.canPlay(account)===true}
 const q=s=>document.querySelector(s),root=document.documentElement;
 const bg=q('#bg'),stage=q('#stage'),main=q('#main'),cap=q('#cap'),dots=q('#dots'),prev=q('#prev'),next=q('#next'),play=q('#play'),lbl=q('#lbl'),detail=q('#detail');
 const settingsDefaults=()=>({anim:true,wallpaper:true,glow:true,snd:true,music:true,rollover:true,transitions:true,hints:true,stats:true,resume:true});
@@ -782,7 +783,7 @@ dots.innerHTML=G.map(g=>`<button aria-label="${g.n}"></button>`).join('');
 const tiles=[...stage.children];
 // GO2 has its own offline installer and a stable /go2/ entry outside /games/.
 function syncIslandCard(){
-  const visible=gazan(user);
+  const visible=canSeeGo2(user);
   if(visible===G.includes(islandGame))return;
   if(visible){
     const index=G.length;
@@ -908,10 +909,10 @@ function renderProfileLibrary(){
     if(g.app)return;
     const entry=profileEntry(g,index), ms=playedMs(g.id),exists=Boolean(builds[g.id]);
     total+=ms;available+=exists?1:0;count+=exists&&installed.has(g.id)?1:0;
-    const pending=updates.has(g.id);
+    const pending=updates.has(g.id), preload=g.id==='go2'&&!canPlayGo2(user);
     entry.button.disabled=!exists;
     entry.status.textContent=!exists?'Недоступно':!hasAccess(g.id)?'Закрытый доступ':
-      pending?'Есть обновление':installed.has(g.id)?'Установлено':damagedPacks.has(g.id)?'Нужно восстановить':partialPacks.has(g.id)?'Не загружено до конца':profileChecked.has(g.id)?'Не установлено':'—';
+      pending?'Есть обновление':installed.has(g.id)?(preload?'Предзагружено':'Установлено'):damagedPacks.has(g.id)?'Нужно восстановить':partialPacks.has(g.id)?'Не загружено до конца':profileChecked.has(g.id)?(preload?'Предзагрузка':'Не установлено'):'—';
     entry.status.toggleAttribute('data-update',pending&&hasAccess(g.id));
     entry.time.textContent=ms>0?playedLabel(ms):'';
     entry.time.hidden=!ms;
@@ -977,13 +978,14 @@ function resetPlay(){
   const {id}=G[i], build=builds[id], downloading=installing.has(id), updating=updates.has(id);
   const available=installed.has(id), online=navigator.onLine, busy=downloading||launching.has(id);
   const allowed=Boolean(build&&authReady&&user&&hasAccess(id));
+  const preload=id==='go2'&&allowed&&!canPlayGo2(user);
   const percent=downloading?Math.min(100,Math.floor(installing.get(id)*100/build.bytes)):0;
   play.disabled=!build||busy||!authReady||Boolean(user&&(!allowed||(!available&&!online)));
   const update=q('#update-game');
   const showUpdate=allowed&&updating&&available, applyingUpdate=downloading&&showUpdate;
   const mandatory=showUpdate&&auraUpgradeRequired.has(id);
   play.hidden=mandatory;
-  if(mandatory)play.disabled=true;
+  if(mandatory||preload&&available)play.disabled=true;
   const action=launching.get(id), error=allowed?installErrors.get(id):undefined;
   const repair=damagedPacks.has(id), partial=partialPacks.has(id);
   const remove=q('#remove-game');
@@ -1007,25 +1009,25 @@ function resetPlay(){
   update.toggleAttribute('data-installing',applyingUpdate);
   lbl.textContent=!build?'Недоступно':!authReady?'Проверяем профиль…':!user?'Войти':!hasAccess(id)?
     'Закрытый доступ':downloading&&!applyingUpdate?progressLabel:
-    action==='remove'?'Удаляем…':action==='install'?'Проверяем…':available?(updating?'Играть без обновления':playError&&error.action==='play'?'Повторить запуск':'Играть'):
-    repair?'Восстановить':partial?'Продолжить загрузку':playError&&error.action==='install'?'Повторить установку':'Установить';
-  play.title=playError?error.message:allowed&&!available&&!online?'Для установки игры нужен интернет.':'';
+    action==='remove'?'Удаляем…':action==='install'?'Проверяем…':available?(preload?'Релиз скоро':updating?'Играть без обновления':playError&&error.action==='play'?'Повторить запуск':'Играть'):
+    repair?'Восстановить':partial?'Продолжить загрузку':playError&&error.action==='install'?'Повторить установку':preload?'Предзагрузить':'Установить';
+  play.title=playError?error.message:allowed&&!available&&!online?'Для установки игры нужен интернет.':preload&&available?'Игра откроется после релиза.':'';
   q('#install-progress').hidden=!downloading||applyingUpdate;
   q('#install-progress').value=percent;
-  const notice=error?.message??(allowed&&repair?'Не все файлы игры на месте. '+(online?'Восстановите игру, чтобы продолжить.':'Подключитесь к интернету, чтобы восстановить игру.'):'');
+  const notice=error?.message??(allowed&&repair?'Не все файлы игры на месте. '+(online?'Восстановите игру, чтобы продолжить.':'Подключитесь к интернету, чтобы восстановить игру.'):preload?(available?'Игра откроется после релиза. Файлы уже на устройстве.':'Предзагрузка доступна сейчас. Игра откроется после релиза.'):'');
   const feedback=q('#install-feedback');
   feedback.textContent=notice;
   feedback.toggleAttribute('data-visible',Boolean(notice));
 }
 function hasAccess(id){
-  if(id==='go2')return gazan(user)&&!!builds.go2;
+  if(id==='go2')return canSeeGo2(user)&&!!builds.go2;
   return !builds[id]?.allowedUsers||builds[id].allowedUsers.includes(user?.id)
 }
 function badges(){
   tiles.forEach((tile,k)=>{
-    const {id,app}=G[k];
+    const {id,app}=G[k], preload=id==='go2'&&!canPlayGo2(user);
     tile.querySelector('.bdg').textContent=app?'':!builds[id]?'Недоступно':
-      installing.has(id)?(updates.has(id)?'Обновление':'Скачивание'):updates.has(id)?'Есть обновление':installed.has(id)?'✓':damagedPacks.has(id)?'Нужно восстановить':partialPacks.has(id)?'Загрузка прервана':'';
+      installing.has(id)?(updates.has(id)?'Обновление':'Скачивание'):updates.has(id)?'Есть обновление':installed.has(id)?(preload?'Готово к релизу':'✓'):damagedPacks.has(id)?'Нужно восстановить':partialPacks.has(id)?'Загрузка прервана':preload?'Предзагрузка':'';
   });
 }
 function setArtwork(image,g){
@@ -1040,7 +1042,7 @@ function setArtwork(image,g){
   }
 }
 function renderCont(){
-  const g=user&&G.find(game=>game.id===last&&installed.has(game.id)&&hasAccess(game.id));
+  const g=user&&G.find(game=>game.id===last&&installed.has(game.id)&&hasAccess(game.id)&&(game.id!=='go2'||canPlayGo2(user)));
   q('#cont').hidden=!g||auraUpgradeRequired.has(g.id);
   if(!g)return;
   q('#cont').disabled=installing.has(g.id)||launching.has(g.id);
@@ -1224,7 +1226,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
   if(!builds[id]||installing.has(id)||launching.has(id)||!authReady)return;
   if(action==='play'&&[...launching.values()].includes('play'))return;
   if(!user){openDrawer('acc');return}
-  if(!hasAccess(id))return;
+  if(!hasAccess(id)||action==='play'&&id==='go2'&&!canPlayGo2(user))return;
   let navigating=false;
   const owner=user.id;
   const epoch=action==='play'&&!fromContinue?detailPlayEpoch:null;
@@ -1237,7 +1239,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
     if(action!=='play'&&navigator.onLine)await BluePlatform.checkForUpdates();
     const status=builds[id]?.direct?{installed:true}:await BluePlatform.request('status',id);
     applyStatus(id,status);
-    if(!stillWanted()||user?.id!==owner||!hasAccess(id))return;
+    if(!stillWanted()||user?.id!==owner||!hasAccess(id)||action==='play'&&id==='go2'&&!canPlayGo2(user))return;
     if(action==='play'){
       if(status.auraUpgradeRequired){revealContinueError(id,fromContinue);return;}
       if(!status.installed){
@@ -1260,7 +1262,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
         }catch{/* An unavailable renderer must never block launch. */}
         finally{clearTimeout(effectTimeout);}
       }
-      if(!stillWanted()||user?.id!==owner||!hasAccess(id))return;
+      if(!stillWanted()||user?.id!==owner||!hasAccess(id)||action==='play'&&id==='go2'&&!canPlayGo2(user))return;
       last=id;
       try{localStorage.setItem(lastGameKey(owner),id)}catch{}
       const params = !fromContinue && id === 'knopik-go' && new URLSearchParams(location.search);

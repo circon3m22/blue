@@ -7,6 +7,9 @@ body #folio.exchange::backdrop{background:#0d0820a6;backdrop-filter:blur(8px)}
 body #folio.exchange .bar{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#211933;color:#ffebbe;border-bottom:1px solid var(--line);font-size:1.1em;z-index:1;padding:.12em 1em;text-align:left;letter-spacing:.07em}
 body #folio.exchange .bar button{background:none;color:var(--paper);border:0;box-shadow:none;font:27px Tiny,monospace;min-width:44px;min-height:44px;padding:0;cursor:pointer}
 body #folio.exchange .exchange-content{padding:clamp(10px,2.1dvh,20px) 4%;display:grid;gap:clamp(8px,2dvh,15px)}
+/* The game disables native touch gestures globally. A swipe may start on
+   a balance, a label, or the paper itself when the cash desk overflows. */
+#folio.exchange :where(.exchange-content,.exchange-content *){touch-action:pan-y}
 #folio.exchange .exchange-head{display:flex;align-items:center;gap:1em}
 #folio.exchange .exchange-head div{display:grid;gap:.22em}
 #folio.exchange .exchange-head small{letter-spacing:.12em;color:#e3b46d;font-size:.73em}

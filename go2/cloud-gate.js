@@ -4,7 +4,7 @@
 (()=>{
   const $=s=>document.querySelector(s),gate=$('#cloudGate'),head=$('#cloudGateTitle'),desc=$('#cloudGateText'),retry=$('#cloudGateRetry'),login=$('#cloudGateLogin'),importOld=$('#cloudGateImport'),skip=$('#cloudGateSkip');
   const entry=new URL('../',location.href);entry.searchParams.set('game','go2');login.href=entry;
-  let opened=false,working=false,choice=null,pause=true,conflict=false,onResume=null,routing=false;
+  let opened=false,working=false,choice=null,pause=true,conflict=false,onResume=null,routing=false,checkReleaseAgain=false;
   window.go2CloudFrameReady=false;window.go2CloudPaused=true;
   function quiesce(value){
     window.go2CloudPaused=value;
@@ -17,9 +17,9 @@
     if(pause===value&&window.go2CloudPaused===value)return;
     pause=value;quiesce(value);window.dispatchEvent(new Event('go2cloudgate'));
   }
-  function show(title,message,{action='Повторить подключение',legacy=null,showLogin=true}={}){
+  function show(title,message,{action='Повторить подключение',legacy=null,showLogin=true,loginText='Войти в BLUE'}={}){
     gate.hidden=false;freeze(true);head.textContent=title;desc.textContent=message;
-    retry.textContent=action;retry.hidden=!!legacy;login.hidden=!showLogin;
+    retry.textContent=action;retry.hidden=!!legacy;login.hidden=!showLogin;login.textContent=loginText;
     importOld.hidden=!legacy?.canImport;skip.hidden=!legacy;choice=legacy;
     retry.disabled=false;importOld.disabled=false;skip.disabled=false;
   }
@@ -42,7 +42,12 @@
       if(!result?.userId)throw Error('Войдите в аккаунт BLUE в лаунчере.');
       if(!Go2Storage.status?.canWrite){const r=await Go2Storage.retry();if(!r?.ok||!Go2Storage.status.canWrite)throw Error(r?.message||'Сервер BLUE недоступен.')}
       pass();
-    }catch(e){const s=window.Go2Storage?.status;show('KNOPIK GO 2',s?.message||String(e?.message||e)||'Не удалось загрузить облачное сохранение.');}
+    }catch(e){
+      const s=window.Go2Storage?.status;
+      checkReleaseAgain=e?.code==='prelaunch'||e?.code==='policy';
+      if(e?.code==='prelaunch')show('Игра ещё не вышла',e.message,{action:'Проверить доступ',loginText:'Вернуться в лаунчер'});
+      else show('KNOPIK GO 2',s?.message||String(e?.message||e)||'Не удалось загрузить облачное сохранение.',checkReleaseAgain?{action:'Проверить доступ',loginText:'Вернуться в лаунчер'}:{});
+    }
     finally{working=false;retry.disabled=false}
   }
   async function legacy(action){
@@ -53,7 +58,17 @@
   }
   retry.onclick=async()=>{
     if(working)return;
-    if(!opened){if(navigator.onLine!==false&&(!window.BLUE_AUTH||!window.supabase?.createClient)){location.reload();return}await connect();return}
+    if(!opened){
+      // A cold offline launch can fail before awaiting its independent
+      // policy download; the old promise then remains null after reconnect.
+      // Reload the empty shell on the FIRST retry, just as after sign-in.
+      // No game was opened and there is no gameplay draft to discard here.
+      if(navigator.onLine!==false){
+        const access=await window.BlueGo2AccessReady;
+        if(checkReleaseAgain||typeof access?.canPlay!=='function'||!window.BLUE_AUTH||!window.supabase?.createClient||window.Go2Storage?.status?.state==='signedout'){location.reload();return}
+      }
+      await connect();return
+    }
     if(conflict){if(confirm('Загрузить последнюю подтверждённую копию BLUE? Изменения, которые сервер ещё не принял, будут потеряны.'))location.reload();return}
     working=true;retry.disabled=true;desc.textContent='Восстанавливаем соединение и проверяем сохранение…';
     try{const r=await Go2Storage.retry();if(r?.ok&&Go2Storage.status?.canWrite){pass();return}throw Error(r?.message||'Не удалось подтвердить сохранение.')}

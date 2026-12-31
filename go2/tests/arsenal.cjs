@@ -234,3 +234,12 @@ test('new guns share reserves and retain their own clips and selection',()=>{
  assert.equal(b.weapon,7)
  assert.deepEqual([...b.clips.slice(6)],[11,1])
 })
+test('valid legacy inventory without magazine history keeps items, gear and thermal hearts across startup',()=>{
+ const data={'go2.armory.1':JSON.stringify({bag:{berry:17,helm:1},wear:{head:'helm'},hp:{helm:1},thermalHearts:6})};
+ const input=JSON.parse(data['go2.armory.1']);
+ assert.equal(require('../save-store.js').validateValue('go2.armory.1',JSON.stringify(input)),true);
+ const a=boot(data);assert.equal(a.qty('berry'),17);assert.equal(a.qty('helm'),1);
+ assert.equal(a.state.thermalHearts,6);assert.equal(a.state.wear.head,'helm');
+ assert.equal(a.state.hp.helm,1);assert.deepEqual([...a.clips],Array(8).fill(0));
+ assert.equal(boot(data).qty('berry'),17);
+});

@@ -136,7 +136,7 @@ await writeFile(join(target, '.nojekyll'), '');
 const catalogPath = 'game-builds.js';
 const shell = [
   'playtime.js', 'sounds.js', 'console.css',
-  'index.html', 'auth-config.js', 'supabase.js', 'go2-install.js', 'platform.js', 'music.js', 'aura.js', 'play-shader.js',
+  'index.html', 'auth-config.js', 'supabase.js', 'go2-access.js', 'go2-install.js', 'platform.js', 'music.js', 'aura.js', 'play-shader.js',
   'blue-one/index.html', 'blue-one/achievements.js', 'blue-one/cloud.js', 'blue-one/one.js', 'blue-one/style.css',
   'blue-one/art.js',
   'aura-icon.svg', 'aura-icon.png', 'manifest.webmanifest', 'assets/icon-32.png', 'assets/icon-180.png',

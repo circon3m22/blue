@@ -84,3 +84,21 @@ test('core guard losses survive a reload and peace mode never requires a kill',(
  for(const i of [1,2]){calm.at(calm.plan.sites.pylons[i]);calm.act()}
  assert.equal(base.ending.step,7)
 })
+
+
+test('the first visit and a later re-entry show actionable, stage-specific journal and radio directions',()=>{
+ const m=make();m.b.enter()
+ assert.match(m.log.at(-1).text,/смотрител/i)
+ assert.notEqual(m.log.at(-1).text,m.log.at(-1).title)
+ const n=make({end:true,eyrie:{done:true,line:{complete:true}},ending:{step:5,records:1,anchor:[0,17]}})
+ n.b.enter();n.tick()
+ assert.match(n.log.at(-1).text,/запис|улики/i);assert.notEqual(n.log.at(-1).title,n.log.at(-1).text)
+ assert.doesNotMatch(n.nodes.small.textContent,/Найди смотрителя/)
+})
+test('the archive puzzle map pin and hint agree even when a nearer unaligned lever is a detour',()=>{
+ const m=make({end:true,eyrie:{done:true,line:{complete:true}},ending:{step:2,gears:[0,2,1]}})
+ m.b.enter();const i=m.plan.solution([0,2,1])[0],other=(i+1)%3
+ m.at(m.plan.sites.switches[other]);const actual=m.b.signal().target
+ assert.deepEqual([actual.x-m.api.beacon.x,actual.z-m.api.beacon.z-20],Array.from(m.plan.sites.switches[i]))
+ assert.match(m.nodes['.act'].textContent,new RegExp('рукоять '+(other+1)))
+})

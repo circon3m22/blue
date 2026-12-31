@@ -2,6 +2,7 @@
 Never points at production, sends no real emails/credentials and uses no real account.
 """
 import base64,json,threading,copy
+from pathlib import Path
 from urllib.parse import urlparse
 A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';KEY='blue-fixture-auth'
 HOST='https://blue-fixture.example'
@@ -15,16 +16,18 @@ class CloudFixture:
  def seed(self,uid,save):self.rows[uid]={'revision':1,'save':copy.deepcopy(save),'updated_at':'2026-01-01T00:00:00Z'}
  def state(self,uid=A):return copy.deepcopy(self.rows.get(uid,{'revision':0,'save':None,'updated_at':None}))
  @staticmethod
- def scripts():
+ def scripts(verified_email="gazan@knopik.local"):
   config=f'window.BLUE_AUTH={{url:{json.dumps(HOST)},key:"sb_publishable_fake",storageKey:{json.dumps(KEY)}}};'
-  supa=f'''window.supabase={{createClient:()=>{{const read=()=>{{try{{return JSON.parse(localStorage.getItem({json.dumps(KEY)}))||null}}catch{{return null}}}};return {{auth:{{getSession:async()=>({{data:{{session:read()}}}}),getUser:async()=>({{data:{{user:read()?.user||null}}}}),onAuthStateChange:()=>({{data:{{subscription:{{unsubscribe(){{}}}}}}}})}},rpc:async()=>({{data:0,error:null}})}}}}}};'''
+  supa=f'''window.supabase={{createClient:()=>{{const read=()=>{{try{{return JSON.parse(localStorage.getItem({json.dumps(KEY)}))||null}}catch{{return null}}}};return {{auth:{{getSession:async()=>({{data:{{session:read()}}}}),getUser:async()=>({{data:{{user:read()?.user?{{id:read().user.id,email:{json.dumps(verified_email)}}}:null}}}}),onAuthStateChange:()=>({{data:{{subscription:{{unsubscribe(){{}}}}}}}})}},rpc:async()=>({{data:0,error:null}})}}}}}};'''
   return config,supa
- def install(self,ctx,uid=A,auth=True,route_assets=True):
-  config,supa=self.scripts()
+ def install(self,ctx,uid=A,auth=True,route_assets=True,verified_email="gazan@knopik.local"):
+  config,supa=self.scripts(verified_email)
   if auth:ctx.add_init_script(f"if(location.protocol==='http:'&&localStorage.getItem({json.dumps(KEY)})===null)localStorage.setItem({json.dumps(KEY)},{json.dumps(json.dumps(session(uid)))})")
   if route_assets:
    ctx.route('**/auth-config.js*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=config))
    ctx.route('**/supabase.js*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=supa))
+   access=Path(__file__).resolve().parents[2]/'launcher/go2-access.js'
+   ctx.route('**/go2-access.js*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=access.read_text(encoding='utf-8')))
   ctx.route(HOST+'/rest/v1/rpc/**',self.rpc)
  def rpc(self,r):
   req=r.request;headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'apikey, authorization, content-type, accept','access-control-max-age':'120'}

@@ -506,7 +506,22 @@ self.addEventListener('fetch', event => {
     })().finally(() => releaseReservation?.()));
   } else {
     const file = !path || path.endsWith('/') ? path + 'index.html' : path;
-    if (shell.includes(file) || file === catalogPath) {
+    if (file === 'go2-access.js') {
+      // A pinned resource pack must not pin the release decision. The direct
+      // entry explicitly requests a fresh policy and never gets a stale grant.
+      // The offline launcher may still display its own prior library UI.
+      event.respondWith((async () => {
+        try { return await fetch(request, { cache: 'no-store' }); }
+        catch (error) {
+          if (url.searchParams.has('fresh')) throw error;
+          const prior = await (await caches.open(shellCache)).match(urlFor(file));
+          // Only a restrictive cached policy is safe to show offline. Never
+          // restore a cached public-play grant after a release rollback.
+          if (prior && /\bconst audience='(?:preview|preload)';/.test(await prior.clone().text())) return prior;
+          return new Response('', { status: 503 });
+        }
+      })());
+    } else if (shell.includes(file) || file === catalogPath) {
       const name = file === catalogPath ? catalogCache : shellCache;
       event.respondWith((async () =>
         await (await caches.open(name)).match(urlFor(file)) ?? fetch(request))());

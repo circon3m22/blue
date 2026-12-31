@@ -2,6 +2,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {runInNewContext}=require('node:vm')
 const script=require('node:fs').readFileSync(__dirname+'/../campaign.js','utf8')
+const journal=require('node:fs').readFileSync(__dirname+'/../story-journal.js','utf8')
 
 function boot(data,hash='',search='',pathname='/blue/go2/'){
   const classes=new Set()
@@ -16,8 +17,8 @@ function boot(data,hash='',search='',pathname='/blue/go2/'){
   const localStorage={getItem:k=>data[k]??null,setItem:(k,v)=>data[k]=v,removeItem:k=>delete data[k]}
   const history={replaceState:(state,title,url)=>navigate(url)}
   const document={documentElement:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}}}
-  const api=runInNewContext(script+';Campaign',{Arsenal:{state:{bag:{tea:1}}},location,localStorage,history,URL,URLSearchParams,document,window:{addEventListener(){}}})
-  return {api,classes,location}
+  const {api,story}=runInNewContext(journal+';\n'+script+';({api:Campaign,story:StoryJournal})',{Arsenal:{state:{bag:{tea:1}}},location,localStorage,history,URL,URLSearchParams,document,window:{addEventListener(){}}})
+  return {api,story,classes,location}
 }
 test('first opening clears only GO 2 progress once, then follows the winter checkpoint',()=>{
   const keys=['go2.save.auto','go2.save.manual','go2.delivery.2','go2.journal.1','go2.keep.1','go2.rescue.1','go2.started']
@@ -167,4 +168,21 @@ test('difficulty is optional: legacy profiles keep story, explicit challenge pre
  assert.equal(boot({}).api.challenge,'story')
  assert.equal(boot({'go2.pref.challenge':'challenge'}).api.challenge,'challenge')
  assert.equal(boot({'go2.pref.challenge':'invalid'}).api.challenge,'story')
+})
+
+const note=(id)=>JSON.stringify({version:1,entries:[{id,type:'clue',title:id,text:id,at:0}]})
+test('restoring a winter manual slot reloads the narrative journal before the next radio message',()=>{
+ const before=note('future-ending'),earlier=note('found-radio'),data={'go2.campaign.1':'island','go2.storyjournal.1':before,
+  'go2.save.manual':JSON.stringify({winter:'chapter:journal',date:114,storyJournal:earlier})}
+ const {story}=boot(data,'#chapter:journal','?manual=114','/blue/go2/winter.html')
+ assert.deepEqual(Array.from(story.entries,e=>e.id),['found-radio']);story.recordRadio('Черемша','Приём.')
+ assert.deepEqual(JSON.parse(data['go2.storyjournal.1']).entries.filter(e=>e.type==='clue').map(e=>e.id),['found-radio'])
+})
+test('a fresh game and an explicit chapter replay do not resurrect completed objectives or spoilers',()=>{
+ for(const [hash,search,path] of [['#intro:approach','?chapterStart=new','/blue/go2/winter.html'],['#mission3','?chapterStart=select','/blue/go2/']]){
+  const data={'go2.campaign.1':'island','go2.storyjournal.1':note('end-spoiler')}
+  const {story}=boot(data,hash,search,path)
+  assert.deepEqual(Array.from(story.entries),[]);story.task({id:'goal',title:'Цель',text:'Ищи рацию.'})
+  assert.deepEqual(JSON.parse(data['go2.storyjournal.1']).entries.map(e=>e.id),['goal'])
+ }
 })

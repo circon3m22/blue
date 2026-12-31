@@ -28,11 +28,13 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
  snow=site/'games/snow/audio';snow.mkdir(parents=True)
  # Actual launcher UI and scripts, no real account, commercial audio, or
  # artwork downloads from the network. The package builder hashes fixture bytes.
- scripts=['index.html','console.css','platform.js','go2-install.js','sw.js','sounds.js','music.js','aura.js','playtime.js','play-shader.js']
+ scripts=['index.html','console.css','platform.js','go2-access.js','go2-install.js','sw.js','sounds.js','music.js','aura.js','playtime.js','play-shader.js']
  for file in scripts:shutil.copy2(ROOT/'launcher'/file,site/file)
+ policy=site/'go2-access.js';candidate=policy.read_text().replace("const audience='preview';","const audience='preload';").replace("const audience='blue-accounts';","const audience='preload';")
+ assert "const audience='preload';" in candidate;policy.write_text(candidate)
  (site/'auth-config.js').write_text('window.BLUE_AUTH={url:"https://example.test",key:"test",storageKey:"fixture"}')
  (site/'supabase.js').write_text('''window.supabase={createClient:()=>({
-  auth:{getSession:async()=>({data:{session:{user:{id:"launcher-fixture",email:"gazan@knopik.local"}}}}),onAuthStateChange(){}},
+  auth:{getSession:async()=>({data:{session:{user:{id:"launcher-fixture",email:localStorage.getItem("qa.email")||"gazan@knopik.local"}}}}),onAuthStateChange(){}},
   rpc:async()=>({data:0,error:null})
  })};''')
  for file in ['offline-sw.js','offline.js']:shutil.copy2(ROOT/'go2'/file,game/file)
@@ -59,6 +61,50 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
  with sync_playwright() as pw:
   browser=pw.chromium.launch(executable_path=os.environ.get('CHROME'),args=['--disable-dev-shm-usage','--no-sandbox'])
   try:
+   # Ordinary accounts can download, check, repair and remove the actual
+   # pack, but even a stale Continue button and forced keyboard paths cannot
+   # navigate to the gameplay shell. Reviewer regression runs separately.
+   for mobile in [False,True]:
+    ctx=browser.new_context(service_workers='allow',reduced_motion='reduce',viewport={'width':390,'height':844} if mobile else {'width':1200,'height':800},has_touch=mobile,is_mobile=mobile)
+    ctx.add_init_script('localStorage.setItem("qa.email","regular@test.invalid");localStorage.setItem("blue:welcome:v1:launcher-fixture","1");localStorage.setItem("bluelauncher.lastGame.launcher-fixture","go2")')
+    p=ctx.new_page();p.set_default_timeout(25000);documents=[];p.on('framenavigated',lambda frame:documents.append(frame.url));p.goto(base+'?game=go2')
+    p.wait_for_function("document.querySelector('#lbl')?.textContent==='Предзагрузить'&&!document.querySelector('#play').disabled")
+    p.wait_for_function("navigator.serviceWorker.controller?.scriptURL.endsWith('/sw.js')")
+    assert p.locator('#cont').is_hidden() and 'Предзагрузка' in p.locator('#install-feedback').inner_text()
+    click=lambda loc:loc.tap() if mobile else loc.click()
+    click(p.locator('#play'))
+    p.wait_for_function("document.querySelector('#lbl')?.textContent==='Релиз скоро'&&document.querySelector('#play').disabled",timeout=60000)
+    st=p.evaluate("()=>BluePlatform.request('status','go2')");assert st['installed'] and st['release']==manifest['release'],st
+    assert p.locator('#cont').is_hidden()
+    assert p.locator('#remove-game').is_enabled()
+    # Normal activation, stale last-game shortcut and direct launcher calls
+    # all use the same permission gate.
+    p.evaluate("async()=>{await launch('go2','play');await launch('go2','play',true);await document.querySelector('#play').onclick();await document.querySelector('#cont').onclick()}")
+    p.keyboard.press('Enter')
+    assert p.url.endswith('?game=go2') and p.locator('#play').is_disabled()
+    # The full game files were downloaded as assets only; no document
+    # navigation and no startup frame.
+    assert not any('/go2/' in url for url in documents),documents
+    assert p.evaluate("!document.querySelector('iframe')")
+    # Enter may legitimately activate the accessible Back action when Play
+    # is disabled; revisit the card before testing its repair button.
+    p.goto(base+'?game=go2');p.wait_for_function("document.querySelector('#lbl')?.textContent==='Релиз скоро'&&document.querySelector('#play').disabled")
+    p.locator('#play').wait_for(state='visible')
+    p.evaluate("""async()=>{const marker=new URL('go2/.go2-offline-complete',location.href);
+      for(const name of await caches.keys())if(name.startsWith('go2-offline-v2-')){
+        const cache=await caches.open(name);if(await cache.match(marker))await cache.delete(new URL('go2/asset.bin',location.href))
+      }}""")
+    p.evaluate("()=>syncInstalled()")
+    p.wait_for_function("document.querySelector('#lbl')?.textContent==='Восстановить'&&!document.querySelector('#play').disabled")
+    click(p.locator('#play'))
+    p.wait_for_function("document.querySelector('#lbl')?.textContent==='Релиз скоро'&&document.querySelector('#play').disabled",timeout=60000)
+    p.goto(base+'?game=go2');p.wait_for_function("document.querySelector('#lbl')?.textContent==='Релиз скоро'&&document.querySelector('#play').disabled")
+    assert p.locator('#cont').is_hidden()
+    p.on('dialog',lambda dialog:dialog.accept());click(p.locator('#remove-game'))
+    p.wait_for_function("document.querySelector('#lbl')?.textContent==='Предзагрузить'&&!document.querySelector('#play').disabled")
+    assert p.evaluate("async()=>!(await navigator.serviceWorker.getRegistrations()).some(r=>r.scope.endsWith('/go2/'))")
+    print(('MOBILE' if mobile else 'DESKTOP')+' ORDINARY PRELOAD / NO PLAY / REPAIR / REMOVE PASS',flush=True)
+    ctx.close()
    for mobile in [False,True]:
     ctx=browser.new_context(service_workers='allow',reduced_motion='reduce',viewport={'width':390,'height':844} if mobile else {'width':1200,'height':800},has_touch=mobile,is_mobile=mobile)
     ctx.add_init_script('localStorage.setItem("blue:welcome:v1:launcher-fixture","1")')
@@ -68,7 +114,7 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
     p.wait_for_function("navigator.serviceWorker.controller?.scriptURL.endsWith('/sw.js')")
     assert p.evaluate("async()=>!(await navigator.serviceWorker.getRegistrations()).some(r=>r.scope.endsWith('/go2/'))")
     assert not any(path in server.requests[start:] for path in ['/blue/go2/landscape.html','/blue/go2/index.html','/blue/go2/offline-sw.js'])
-    assert 'МБ' in p.locator('#mSize').inner_text()
+    p.wait_for_function("document.querySelector('#mSize').textContent.includes('МБ')")
     p.evaluate('''()=>{window.progress=[];navigator.serviceWorker.addEventListener('message',e=>{
       if(e.data?.type==='GO2_OFFLINE_PROGRESS')progress.push(e.data)})}''')
     (p.locator('#play').tap() if mobile else p.locator('#play').click())
@@ -115,11 +161,11 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
    # package. A successful retry changes the installed release only; it must
    # not launch the game, and unchanged bytes can be reused.
    ctx=browser.new_context(service_workers='allow',reduced_motion='reduce')
-   ctx.add_init_script('localStorage.setItem("blue:welcome:v1:launcher-fixture","1")')
+   ctx.add_init_script('localStorage.setItem("qa.email","regular@test.invalid");localStorage.setItem("blue:welcome:v1:launcher-fixture","1")')
    p=ctx.new_page();p.set_default_timeout(25000);p.goto(base+'?game=go2')
-   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Установить'")
+   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Предзагрузить'")
    p.locator('#play').click()
-   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Играть'&&!document.querySelector('#play').disabled",timeout=60000)
+   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Релиз скоро'&&document.querySelector('#play').disabled",timeout=60000)
    (game/'index.html').write_text('<html><h1>GO2 release two</h1></html>')
    good=b'new-valid-asset';(game/'asset.bin').write_bytes(good);updated=build()
    (game/'asset.bin').write_bytes(b'broken-length-mismatch')
@@ -128,7 +174,7 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
    start=len(server.requests)
    p.evaluate("()=>BluePlatform.checkForUpdates(true)")
    p.wait_for_function("(release)=>window.BLUE_GAME_BUILDS?.go2?.release===release",arg=updated['release'],timeout=60000)
-   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Играть без обновления'&&!document.querySelector('#update-game').hidden")
+   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Релиз скоро'&&document.querySelector('#play').disabled&&!document.querySelector('#update-game').hidden")
    assert '/blue/go2/asset.bin' not in server.requests[start:]
    p.locator('#update-game').click()
    p.wait_for_function("document.querySelector('#update-label')?.textContent==='Повторить обновление'",timeout=60000)
@@ -137,12 +183,20 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
    assert p.url.endswith('?game=go2')
    (game/'asset.bin').write_bytes(good)
    p.locator('#update-game').click()
-   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Играть'&&!document.querySelector('#play').disabled",timeout=60000)
+   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Релиз скоро'&&document.querySelector('#play').disabled&&document.querySelector('#update-game').hidden&&!launching.has('go2')&&!installing.has('go2')",timeout=60000)
    current=p.evaluate("()=>BluePlatform.request('status','go2')")
    assert current['installed'] and current['release']==updated['release'] and not current['updateAvailable'],current
    assert p.url.endswith('?game=go2')
-   ctx.set_offline(True);p.locator('#play').click();p.wait_for_url('**/go2/landscape.html?query=launch%3Dblue')
+   # Explicit release only: update the small shared policy, without
+   # changing the GO2 manifest, then reload the same cached launcher shell.
+   assert p.locator('#play').is_disabled()
+   access=site/'go2-access.js';candidate=access.read_text().replace("const audience='preload';","const audience='blue-accounts';")
+   assert "const audience='blue-accounts';" in candidate;access.write_text(candidate)
+   start=len(server.requests);p.reload();p.wait_for_function("document.querySelector('#lbl')?.textContent==='Играть'&&!document.querySelector('#play').disabled")
+   assert p.evaluate("()=>BluePlatform.request('status','go2')")['release']==updated['release']
+   assert '/blue/go2/asset.bin' not in server.requests[start:]
+   p.locator('#play').click();p.wait_for_url('**/go2/landscape.html?query=launch%3Dblue')
    assert p.frame_locator('iframe').locator('h1').inner_text()=='GO2 release two'
-   print('CATALOG UPDATE / FAILED UPDATE RETENTION / RETRY PASS',flush=True)
+   print('ORDINARY UPDATE / FAILED UPDATE RETENTION / RETRY / RELEASE WITHOUT REDOWNLOAD PASS',flush=True)
    ctx.close()
   finally:browser.close();server.shutdown()

@@ -233,6 +233,23 @@ function createBeaconFinale(T,scene,art,castle,api){
     }
   }
   const titles=['Встреча у северного маяка','01 · Архив смотрителя','02 · Восстановление сети','03 · Обратная волна','04 · Дозор короны','05 · Три улики','06 · Резонатор','07 · Последний сигнал','08 · Возвращение'];
+  const directions=[
+    'Покажи Черемше пластину у люка северного маяка.',
+    'Найди смотрителя в архиве и узнай, как восстановить питание.',
+    'Поверни сцепленные рукояти так, чтобы все три метки стали бирюзовыми.',
+    'Дойди до восточного затвора. Замкни его, когда поплавок опустится.',
+    'Подключи щит регистраторов. Победи дозор или укрой щит дымом.',
+    'Найди три записи в подземных залах. Их можно читать в любом порядке.',
+    'Доберись до резонатора, пройди охрану и отключи три отвода.',
+    'Верни маяк на обычный контур у центральной линзы.',
+    'Вернись к подъёмнику и поднимись к Черемше.'
+  ];
+  let guidanceKey='',guidanceLever;
+  function suggestedLever(gears){
+    const key=gears[0]+3*gears[1]+9*gears[2];
+    if(key!==guidanceKey){guidanceKey=key;guidanceLever=plan.solution(gears)[0]}
+    return guidanceLever;
+  }
   const logs=[
     ['Промер Пасти','04:08 — девять метров под килем. 04:10 — первый толчок. Изолирующая заслонка подняла риф после перегрузки. Судовой курс был верен.'],
     ['Контур короны','Медные камертоны короны подключили к старой береговой системе. Каждый резонанс усиливал волнение. Король вызывал штормы, а аварийная защита поднимала риф.'],
@@ -242,7 +259,7 @@ function createBeaconFinale(T,scene,art,castle,api){
   const objective=(id,title,text)=>globalThis.StoryJournal?.task({id:'beacon-'+id,title,text});
   function note(text,seconds=6){const quoted=globalThis.FieldRadio?.quote(text,seconds);notice=quoted?'':text;until=clock+(quoted?0:seconds)}
   function persist(){castle.persist();api.save?.()}
-  function advance(step,anchor,text){const s=state();globalThis.StoryJournal?.complete('beacon-step'+s.step);s.step=step;s.anchor=anchor;route=null;last=-2;api.checkpoint(pos(...anchor));persist();if(text)note(text);objective('step'+step,titles[step],text||titles[step]);}
+  function advance(step,anchor,text){const s=state();globalThis.StoryJournal?.complete('beacon-step'+s.step);s.step=step;s.anchor=anchor;route=null;last=-2;api.checkpoint(pos(...anchor));objective('step'+step,titles[step],directions[step]);persist();if(text)note(text);}
   function showDialogue(title,lines,done){
     if(dialog)return;api.stop();dialog=document.createElement('dialog');dialog.id='beaconDialogue';
     const h=document.createElement('h2'),p=document.createElement('p'),b=document.createElement('button');h.textContent=title;b.textContent='Дальше';dialog.append(h,p,b);document.body.append(dialog);
@@ -268,13 +285,13 @@ function createBeaconFinale(T,scene,art,castle,api){
     if(!at)at=state().anchor||sites.entry;p.x=bx+at[0];p.z=baseZ+at[1];
   }
   function enter(restore=false,where){
-    if(!enabled())return false;exterior();build();const s=state();
+    if(!enabled())return false;exterior();build();const s=state(),firstVisit=s.step===0;
     if(!inside)oldTop=api.fixed();inside=stage.visible=true;outside.visible=false;chart.hidden=true;route=null;last=-2;pending=null;api.change(true);
-    if(s.step===0){globalThis.StoryJournal?.complete('beacon-step0');s.step=1;s.anchor=sites.entry.slice();journal('meet','Встреча у маяка','Черемша открыл люк по пластине из обсерватории. Источник сигнала найден под существующим маяком.');objective('step1',titles[1],'Найди смотрителя в архиве.');}
+    if(s.step===0){globalThis.StoryJournal?.complete('beacon-step0');s.step=1;s.anchor=sites.entry.slice();journal('meet','Встреча у маяка','Черемша открыл люк по пластине из обсерватории. Источник сигнала найден под существующим маяком.');}
     let p=pos(...(s.anchor&&free(...s.anchor)?s.anchor:sites.entry));
     if(restore&&where&&free(where.x-bx,where.z-baseZ))p.set(where.x,baseY,where.z);
-    api.travel(p,true);api.checkpoint(p);updateObjects(s);persist();if(!s.complete)objective('step'+s.step,titles[s.step],titles[s.step]);
-    if(!restore&&!s.complete)note('Черемша · Мы добрались! Найди смотрителя. Я останусь у люка, чтобы цепь не оборвалась.');
+    api.travel(p,true);api.checkpoint(p);updateObjects(s);if(!s.complete)objective('step'+s.step,titles[s.step],directions[s.step]);persist();
+    if(!restore&&!s.complete)note(firstVisit?'Черемша · Мы добрались! Найди смотрителя. Я останусь у люка, чтобы цепь не оборвалась.':'Черемша · '+directions[s.step]);
     return true;
   }
   function close(){inside=stage.visible=false;ui.hidden=true;chart.hidden=true;pending=null;api.change(false)}
@@ -318,7 +335,7 @@ function createBeaconFinale(T,scene,art,castle,api){
   function offered(text,fn){pending=fn;act.hidden=false;act.textContent=text}
   function action(){if(!pending||api.paused()||dialog||!chart.hidden)return;const fn=pending;pending=null;act.hidden=true;fn()}
   act.onclick=action;
-  function hintText(){const s=state();if(s.step===2){const next=plan.solution(s.gears)[0];return next===undefined?'Сеть уже восстановлена.':'Следующая полезная рукоять: '+(next+1)+'. Бирюзовый — верно.'}if(s.step===3)return 'Дождись нижней отметки поплавка; используй прыжок или перекат, когда приближается оранжевая дуга.';if(s.step===4)return 'Дым у щита позволяет открыть его, даже если дозор не побеждён.';if(s.step===5)return 'Пункты записи можно посетить в любом порядке.';if(s.step===6)return 'После каждой волны караула отключай один из трёх отводов. Уходи перекатом или прыгай через бегущую волну.';return 'Следуй к жёлтой отметке на карте.'}
+  function hintText(){const s=state();if(s.step===2){const next=suggestedLever(s.gears);return next===undefined?'Сеть уже восстановлена.':'Следующая полезная рукоять: '+(next+1)+'. Бирюзовый — верно.'}if(s.step===3)return 'Дождись нижней отметки поплавка; используй прыжок или перекат, когда приближается оранжевая дуга.';if(s.step===4)return 'Дым у щита позволяет открыть его, даже если дозор не побеждён.';if(s.step===5)return 'Пункты записи можно посетить в любом порядке.';if(s.step===6)return 'После каждой волны караула отключай один из трёх отводов. Уходи перекатом или прыгай через бегущую волну.';return 'Следуй к жёлтой отметке на карте.'}
   hint.onclick=()=>{api.stop();note(hintText(),7)};
   const isolated=s=>[1,2,4].filter(bit=>s.pylons&bit).length
   function combat(dt,s){
@@ -381,10 +398,10 @@ function createBeaconFinale(T,scene,art,castle,api){
       'Кнопик · Тогда сначала вернём связь регистраторам, потом изолируем резонатор. Никто больше не должен попасть в эту ловушку.'
     ],()=>{journal('keeper','Архив смотрителя','Старая сеть маяка и машина прилива сохранили аварийный контур после поражения короля. Ответ на сигнал передал живой смотритель.','clue');advance(2,sites.archive,'Смотритель · Три сцепленные рукояти. Восстанови бирюзовые метки на каждой.')}));}
     else if(s.step===2){
-      const order=sites.switches.map((q,i)=>({q,i})).sort((a,b)=>dist(p,pos(...a.q))-dist(p,pos(...b.q)));target=(order.find(({i})=>s.gears[i]!==0)||order[0]).q;
+      const order=sites.switches.map((q,i)=>({q,i})).sort((a,b)=>dist(p,pos(...a.q))-dist(p,pos(...b.q)));target=sites.switches[suggestedLever(s.gears)]||order[0].q;
       text='Соедини сеть · '+s.gears.map(v=>['◆','▲','●'][v]).join('  ')+' · повернёшь рукоять — соседняя идёт обратно.';
       const a=order[0];if(near(a.q))offered('Повернуть рукоять '+(a.i+1),()=>{s.gears=plan.rotate(s.gears,a.i);api.play('signal',p,.5,1+.12*a.i);if(s.gears.every(v=>v===0))advance(3,a.q,'Смотритель · Есть питание. Восточный затвор открывается только в отлив.');else persist();});
-    }else if(s.step===3){target=sites.sluice;const low=.5+.5*sin(pulse*1.16);text=low<.38?'Поплавок внизу · замкни затвор':'Пересечь канал · дождаться отлива ('+Math.round(low*100)+'%)';if(near(target)&&low<.38)offered('Замкнуть затвор в отлив',()=>{journal('sluice','Обратная волна','Подмаячная насосная защищает древние шлюзы от обратной волны.');advance(4,sites.sluice,'Черемша · Путь открыт. У щита ещё оставшийся дозор Сахуров. Дым сработает, если подойдёшь к самому щиту.');});}
+    }else if(s.step===3){target=sites.sluice;const low=.5+.5*sin(pulse*1.16);text=low<.38?'Поплавок внизу · замкни затвор':'Пересечь канал · дождаться отлива ('+Math.round(low*100)+'%)';if(near(target)&&low<.38)offered('Замкнуть затвор в отлив',()=>{journal('sluice','Обратная волна','Подмаячная насосная защищает древние шлюзы от обратной волны.');advance(4,sites.sluice,'Черемша · Путь открыт. У щита остался дозор сахуров. Дым сработает, если подойдёшь к самому щиту.');});}
     else if(s.step===4){target=sites.guard;const live=units.filter(g=>g.id<3&&g.hp),concealed=!!api.cover?.(p,p);text=api.peace()||!live.length?'Щит свободен · подключи регистраторы':'Дозор · '+live.length+' · победи его или укрой щит дымом';if(near(target)&&(!live.length||concealed||api.peace()))offered('Подключить регистраторы',()=>{for(const g of units)g.root.visible=g.ring.visible=false;advance(5,sites.guard,'Смотритель · Записи из трёх комнат. Прочти их в любом порядке.');});}
     else if(s.step===5){const left=options(sites.records,s.records),a=left[0];target=a?.q||sites.guard;text='Собери доказательства · '+[0,1,2].filter(i=>s.records&1<<i).length+'/3';if(a&&near(a.q))offered('Исследовать '+logs[a.i][0].toLowerCase(),()=>{
       s.records|=1<<a.i;journal('record'+a.i,logs[a.i][0],logs[a.i][1],'clue');api.play('signal',p,.6,1.12);note('Кнопик · '+logs[a.i][1],9);

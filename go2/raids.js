@@ -349,7 +349,7 @@ const SahurRaids=(()=>{
     }
     function trace(a,b){
       let best=1;const dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y,den=dx*dx+dz*dz;
-      if(!den)return 1;
+      if(!den&&!dy)return 1;
       // Most field rays never enter any camp. Exclude distant courtyards
       // before inspecting individual buildings or allocating filtered arrays.
       const minX=Math.min(a.x,b.x),maxX=Math.max(a.x,b.x),minZ=Math.min(a.z,b.z),maxZ=Math.max(a.z,b.z);
@@ -358,13 +358,22 @@ const SahurRaids=(()=>{
         if(x+r<minX||x-r>maxX||z+r<minZ||z-r>maxZ)continue;
         for(const s of c.structures){
           if(s.data.hp<=0)continue;
-          const ux=a.x-s.p.x,uz=a.z-s.p.z,q=ux*dx+uz*dz,d=q*q-den*(ux*ux+uz*uz-s.r*s.r);
-          if(d<=0)continue;
-          const t=(-q-Math.sqrt(d))/den,end=(-q+Math.sqrt(d))/den;
-          const u=Math.max(0,t),v=Math.min(best,end);
-          if(u>=v)continue;
-          const low=Math.min(a.y+dy*u,a.y+dy*v),hi=Math.max(a.y+dy*u,a.y+dy*v);
-          if(hi>=s.p.y-.25&&low<=s.p.y+s.h)best=u;
+          const ux=a.x-s.p.x,uz=a.z-s.p.z,radial=ux*ux+uz*uz-s.r*s.r;
+          let enter=0,exit=best;
+          if(den){
+            const q=ux*dx+uz*dz,d=q*q-den*radial;
+            if(d<=0)continue;
+            const span=Math.sqrt(d);enter=Math.max(enter,(-q-span)/den);exit=Math.min(exit,(-q+span)/den);
+            if(enter>=exit)continue;
+          }else if(radial>=0)continue;
+          // Clip to the actual roof and footing, not just the footprint.
+          // Looking into a courtyard from above must not see through a roof.
+          const floorY=s.p.y-.25,roofY=s.p.y+s.h;
+          if(dy){
+            const aY=(floorY-a.y)/dy,bY=(roofY-a.y)/dy;
+            enter=Math.max(enter,Math.min(aY,bY));exit=Math.min(exit,Math.max(aY,bY));
+          }else if(a.y<floorY||a.y>roofY)continue;
+          if(enter<exit)best=enter;
         }
       }
       return best;
@@ -600,9 +609,11 @@ const SahurRaids=(()=>{
         // Wait until the player has left the occupied district; a respawn
         // cannot occur behind the player inside a captured courtyard.
         if(data.temporary&&!data.cleared&&enabled&&!peace&&dt>0){
-          if(data.respawnAt&&t>=data.respawnAt)reset(c);
-          else if(d>c.radius+45&&!data.respawnAt){data.respawnAt=t+delay;save()}
-          else if(d<c.radius+35&&data.respawnAt){data.respawnAt=0;save()}
+          // After a suspended frame or cold load the deadline can be overdue
+          // while the first observed position is already inside the safe ring.
+          if(data.respawnAt&&d<c.radius+35){data.respawnAt=0;save()}
+          else if(data.respawnAt&&t>=data.respawnAt)reset(c);
+          else if(!data.respawnAt&&d>c.radius+45){data.respawnAt=t+delay;save()}
         }
         c.group.visible=enabled&&d<136;
         if(!c.group.visible)continue;

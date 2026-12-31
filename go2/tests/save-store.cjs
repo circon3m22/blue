@@ -210,3 +210,41 @@ test('lost exchange ACK keeps the mirror and stale writers locked; retry adopts 
  assert.equal((await a.retry()).status,'applied');assert.equal(a.coins(),53);assert.equal(live,53);assert.equal(wallet.applied,1);assert.equal(wallet.aura,6);
  a.select('creative');assert.equal((await a.exchange(1,()=>true)).ok,false);assert.equal(wallet.applied,1);
 });
+
+test('first campaign entry never erases confirmed legacy progress when only the campaign marker is absent',async()=>{
+ const arms=JSON.stringify({bag:{berry:17},clips:[0,0],thermalHearts:6});
+ const journal=JSON.stringify({tiles:[15],loot:{'Дублон':27}});
+ const raw=memory({'go2.armory.1':arms,'go2.journal.1':journal,'go2.rescue.1':'8','go2.started':'1'});
+ const {a,db}=await create(raw);assert.equal((await a.resolveLegacy('import')).ok,true);
+ assert.equal(raw.getItem('go2.armory.1'),null); // the acknowledged cloud copy is now the sole source
+ const run=campaign(a,'');await a.flush();
+ assert.equal(get(db)['go2.armory.1'],arms);assert.equal(get(db)['go2.journal.1'],journal);
+ assert.equal(get(db)['go2.rescue.1'],'8');assert.equal(get(db)['go2.campaign.1'],'island');
+ assert.equal(run.api.destination(),'#arrival');
+});
+
+test('markerless winter and ambiguous inventory-only saves retain items; blank account starts winter',async()=>{
+ for(const [keys,phase] of [
+  [{'go2.armory.1':bag(5),'go2.winter.1':'chapter:journal'},'winter'],
+  [{'go2.armory.1':bag(8)},'winter'],
+  [{},'winter']
+ ]){
+  const db=server();db.save('blue-A',0,version({campaign:keys}));
+  const {a}=await create(memory(),db);campaign(a,'');await a.flush();
+  assert.equal(get(db)['go2.campaign.1'],phase);
+  for(const [key,value] of Object.entries(keys))assert.equal(get(db)[key],value);
+ }
+});
+
+test('a bare opening-viewed marker never gates a new or returning account as a legacy campaign',async()=>{
+ for(const returning of [false,true]){
+  const raw=memory({'go2.ident.v5.seen':'1','go2.music':'off',[S.LEASE]:'old tab'});
+  const db=server();if(returning)db.save('blue-A',0,version({campaign:{'go2.campaign.1':'island','go2.armory.1':bag(7)}}));
+  const {a,r}=await create(raw,db);
+  assert.equal(r.legacy.needsChoice,false);assert.equal(r.legacy.kind,'none');
+  assert.equal(a.get('campaign','go2.ident.v5.seen'),null);
+  assert.equal(raw.getItem('go2.ident.v5.seen'),'1');assert.equal(raw.getItem('go2.music'),'off');
+  assert.equal(raw.getItem(S.OWNER),null);assert.equal(raw.removals.length,0);
+  assert.equal(db.load('blue-A').revision,returning?1:0);
+ }
+});

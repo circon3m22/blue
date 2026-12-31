@@ -22,14 +22,26 @@
 <link rel="icon" href="./icon-32.png?v=palm-crown-6901521c10"><link rel="apple-touch-icon" href="./icon-180.png?v=palm-crown-6901521c10">
 <script defer src="./shore.js?v=studio6"></script>
 <body>
-<script src="../auth-config.js"></script><script src="../supabase.js"></script><script src="./cloud-store.js?v=qa-784bd133c678"></script><script src="./save-store.js?v=qa-c763e89b729c"></script><script src="./phone.js?v=qa-cc9be86d814f"></script>
+<script>
+  // The release switch lives in the launcher root, outside the immutable
+  // GO2 download. Fetch a fresh policy before touching the authenticated save.
+  window.BlueGo2AccessReady=new Promise(resolve=>{
+    const policy=document.createElement('script'),url=new URL('../go2-access.js',location.href);
+    url.searchParams.set('fresh',Date.now().toString(36));
+    let finished=false;const finish=access=>{if(finished)return;finished=true;clearTimeout(timer);resolve(access||null)};
+    const timer=setTimeout(()=>{policy.remove();finish(null)},15000);
+    policy.onload=()=>finish(window.BlueGo2Access);policy.onerror=()=>finish(null);
+    policy.src=url.href;document.head.appendChild(policy);
+  });
+</script>
+<script src="../auth-config.js"></script><script src="../supabase.js"></script><script src="./cloud-store.js?v=qa-dfa8014b606a"></script><script src="./save-store.js?v=qa-01ddd8521b0b"></script><script src="./phone.js?v=qa-cc9be86d814f"></script>
 <iframe title="Кнопик ГО 2" allow="fullscreen; autoplay" inert></iframe>
 <main id="cloudGate" role="region" aria-labelledby="cloudGateTitle"><section>
   <div class="mark"><img src="./icon-192.png?v=palm-crown-6901521c10" alt="">BLUE · ОБЛАЧНЫЙ ПРОГРЕСС</div>
   <h1 id="cloudGateTitle">Подключаем BLUE</h1><p id="cloudGateText" role="status">Проверяем аккаунт и загружаем сохранение…</p>
   <button id="cloudGateRetry" type="button" disabled>Подключение…</button><button id="cloudGateImport" type="button" hidden>Это мой сейв — перенести</button>
   <button id="cloudGateSkip" type="button" hidden>Играть с облачным сохранением</button><a id="cloudGateLogin" href="../?game=go2">Войти в BLUE</a>
-</section></main><script src="./cloud-gate.js?v=qa-ce1e9a9036bc"></script>
+</section></main><script src="./cloud-gate.js?v=qa-b718d647a6c0"></script>
 <script>
   let frame = document.querySelector('iframe')
   // Parent amendments are route requests, not a second simulation.

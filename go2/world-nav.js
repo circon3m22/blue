@@ -123,9 +123,22 @@ globalThis.WorldNav=(()=>{
         memo={tag,start,route:pathBetween(start,end),time:Date.now()};
       }
       if(!memo.route)return null;
-      let next=1;
-      // Advance the cursor as the player comes to a mapped junction.
-      while(next<memo.route.length-1&&distance(start,memo.route[next])<2.9)next++;
+      let next=memo.next||1;
+      // A bend can be close across water or a wall. Only retire it when
+      // the shortcut is walkable, and never steer back to a retired bend.
+      // Probe at most once per 20 cm, not on every HUD/minimap draw.
+      if(next<memo.route.length-1&&distance(start,memo.route[next])<2.9&&
+        (!memo.probe||distance(start,memo.probe)>=.2)){
+        memo.probe=start;
+        while(next<memo.route.length-1&&distance(start,memo.route[next])<2.9){
+          const bend=memo.route[next],after=memo.route[next+1];
+          if(bend.layer!==start.layer)break;
+          const portal=start.layer!==after.layer&&bend.portal&&after.portal&&distance(start,bend)<.75&&ground(start)?.portal;
+          if(!clear(start,after,portal))break;
+          next++;
+        }
+        memo.next=next;
+      }
       const route=[{...start,y:player.y},...memo.route.slice(next)];
       const length=route.slice(1).reduce((sum,p,i)=>sum+distance(route[i],p),0);
       return {points:route,heading:route[1],length};

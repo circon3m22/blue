@@ -50,7 +50,10 @@ const Arsenal=(()=>{
   let state,batch=0,deferredPersist=false
   function restore(value){
     const fresh={bag:{},wear:{},hp:{},clips:guns.map(()=>0),opened:{},weapon:0}
-    state=value?.bag&&value?.clips?value:fresh
+    // A pre-magazine inventory is still a valid BLUE save. Fill only the
+    // missing magazines, never replace its bag, hearts or quest objects.
+    state=value?.bag&&typeof value.bag==='object'&&!Array.isArray(value.bag)?value:fresh
+    if(!Array.isArray(state.clips))state.clips=[]
     state.opened??={}
     state.thermalHearts=Math.min(6,Math.max(0,Number.isFinite(state.thermalHearts)?Math.floor(state.thermalHearts):0))
     if(!state.pendingDrops||typeof state.pendingDrops!=="object"||Array.isArray(state.pendingDrops))state.pendingDrops={}

@@ -7,6 +7,7 @@ from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
+from cloud_fixture import CloudFixture,envelope
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('capes',ROOT/'tests/south-capes.py')
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -34,8 +35,11 @@ with sync_playwright() as pw:
   assert mode in ('desktop','touch'),mode
   mobile=mode=='touch'
   ctx=br.new_context(is_mobile=mobile,has_touch=mobile,viewport={'width':844,'height':390})
+  # A disposable account uses the real cloud shell (never reach a production service).
+  ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(f'http://127.0.0.1:{srv.server_port}/') or r.request.url.startswith(('blob:','data:')) else r.abort())
+  CloudFixture(envelope({'go2.ident.v5.seen':'1'})).install(ctx)
   errs=[];page=ctx.new_page();page.on('pageerror',lambda e:errs.append(str(e)))
-  ctx.add_init_script(m.INIT);ctx.add_init_script("window.qaOffset=0;localStorage.setItem('go2.ident.v5.seen','1');localStorage.setItem('go2.music','off')")
+  ctx.add_init_script(m.INIT);ctx.add_init_script("window.qaOffset=0;localStorage.setItem('go2.music','off')")
   ctx.route('**/go2/*',lambda r:r.fulfill(content_type='text/html',body=source) if r.request.url.split('?')[0].endswith(('/go2/','/go2/index.html')) else r.fallback())
   ctx.route('**/raids.js*',lambda r:r.fulfill(content_type='application/javascript',body=(ROOT/'raids.js').read_text().replace('api.now||(()=>Date.now())','api.now||(()=>Date.now()+window.qaOffset)')))
   ctx.route('**/audio/**',lambda r:r.fulfill(status=404,body=''))
@@ -54,13 +58,19 @@ with sync_playwright() as pw:
   f.evaluate("qaCamp.place('away')");f.wait_for_function('qaCamp.read().guards>0')
   f.evaluate("qaCamp.prepare();qaCamp.place('cage')");m.frames(f,3);print('AT CAGE',mobile,f.evaluate('qaCamp.read()'),flush=True);f.wait_for_function("qaCamp.read().cur==='rescueCaptive'&&!document.querySelector('#rescue button.gold:not(#rescueHint)').hidden")
   print('INPUT',f.url,f.evaluate("[document.querySelector('#fieldCarry').hidden,document.querySelector('#rescue > button.gold').textContent,document.activeElement?.tagName]"),flush=True)
+  page.bring_to_front()
   if mobile:f.locator('#rescue > button.gold').tap()
-  else:f.locator('body').press('e')
+  else:
+   # The BLUE shell initially owns keyboard focus, not the embedded scene.
+   # Focus an actual in-game control; only the real E key activates rescue.
+   f.locator('#rescue > button.gold').focus()
+   assert f.evaluate('document.hasFocus()')
+   page.keyboard.press('e')
   m.frames(f,3);print('AFTER RESCUE',mobile,f.evaluate('qaCamp.read()'),flush=True)
   f.wait_for_function('qaCamp.read().quiet&&qaCamp.read().stored===1')
   f.evaluate("window.qaOffset+=200000");m.frames(f,3);assert f.evaluate('qaCamp.read().t===0')
   f.evaluate("qaCamp.place('away')");f.wait_for_function('qaCamp.read().t>0')
-  f.evaluate("window.qaOffset+=120000;qaCamp.place('center')");f.wait_for_function('qaCamp.read().t===0')
+  f.evaluate("window.qaOffset+=181000;qaCamp.place('center')");f.wait_for_function('qaCamp.read().t===0');assert f.evaluate('qaCamp.read().cycle===0&&qaCamp.read().guards===0')
   f.evaluate("qaCamp.place('away')");f.wait_for_function('qaCamp.read().t>0')
   f.evaluate("window.qaOffset+=181000");f.wait_for_function('qaCamp.read().cycle===1')
   f.evaluate("qaCamp.place('cage')");f.wait_for_function('qaCamp.read().guards>0')

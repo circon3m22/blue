@@ -14,6 +14,7 @@
   const own = registration => registration?.scope === scope.href &&
     [registration.active, registration.waiting, registration.installing].some(ownWorker);
   const catalogue = () => window.BLUE_GAME_BUILDS?.go2;
+  const stallMs = 240000;
   let operation;
 
   async function registration() {
@@ -21,7 +22,7 @@
     return own(found) ? found : null;
   }
 
-  function inspect(worker, type='GO2_OFFLINE_STATUS', timeout=5000) {
+  function inspect(worker, type='GO2_OFFLINE_STATUS', timeout=5000, deadline) {
     return new Promise(resolve => {
       if (!ownWorker(worker)) return resolve(null);
       const channel = new MessageChannel();
@@ -31,7 +32,12 @@
         channel.port1.close();
         resolve(value);
       };
-      timer = setTimeout(() => finish(null), timeout);
+      const timedOut = () => {
+        const remaining = deadline ? deadline() - Date.now() : 0;
+        if (remaining > 0) timer = setTimeout(timedOut, remaining);
+        else finish(null);
+      };
+      timer = setTimeout(timedOut, timeout);
       channel.port1.onmessage = ({ data }) => finish(data);
       try { worker.postMessage({ type }, [channel.port2]); }
       catch { finish(null); }
@@ -109,9 +115,8 @@
   }
 
   async function checkActive(found, build, failure) {
-    const deadline = Date.now() + 240000;
     let repaired = false, waitingAt = 0;
-    while (Date.now() < deadline) {
+    while (Date.now() < failure.expires) {
       if (failure.message) throw Error(failure.message);
       if (found.installing) { waitingAt = 0; await wait(250); continue; }
       if (found.waiting) {
@@ -133,7 +138,7 @@
         }
         if (state?.release === build.release && !repaired) {
           repaired = true;
-          const result = await inspect(found.active, 'GO2_OFFLINE_REPAIR', 240000);
+          const result = await inspect(found.active, 'GO2_OFFLINE_REPAIR', stallMs, () => failure.expires);
           if (result?.state === 'ready') continue;
           throw Error(result?.message || 'Не удалось восстановить файлы GO2.');
         }
@@ -155,13 +160,23 @@
     if (!sw || !window.caches || !build) throw Error('В этом браузере недоступна установка игры.');
     const current = await status();
     if (current.installed && !current.updateAvailable) return current;
-    const failure = { message: '' };
+    const failure = { message: '', expires: Date.now() + stallMs };
+    let lastPhase = 'download', lastDone = 0, lastBytes = 0;
     const progress = event => {
       const data = event.data;
       if (!ownWorker(event.source) || data?.type !== 'GO2_OFFLINE_PROGRESS' || data.release !== build.release) return;
       if (data.state === 'error') failure.message = data.message || 'Не удалось загрузить GO2.';
-      if (data.state === 'downloading' || data.state === 'ready')
-        callback?.(data.loadedBytes || 0, data.phase || 'download');
+      if (data.state === 'downloading' || data.state === 'ready') {
+        // A 44 MB pack can legitimately take more than four minutes on mobile.
+        // Time out idle work, not the age of an otherwise healthy transfer.
+        const phase = data.phase || 'download', done = data.done || 0, bytes = data.loadedBytes || 0;
+        if ((lastPhase === 'download' && phase === 'verify') ||
+            (phase === lastPhase && (done > lastDone || bytes > lastBytes))) {
+          lastPhase = phase; lastDone = done; lastBytes = bytes;
+          failure.expires = Date.now() + stallMs;
+        }
+        callback?.(bytes, phase);
+      }
     };
     sw.addEventListener('message', progress);
     try {

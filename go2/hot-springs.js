@@ -207,11 +207,13 @@ const HotSprings=(()=>{
         col*=mix(1.,.48,night);gl_FragColor=vec4(col,.84);
         #include <colorspace_fragment>
         }`});
+    // Each pool is a single open sheet, not a closed translucent volume.
+    waterMat.forceSinglePass=true;
     for(const p of site.pools){
       const pos=[p.x,p.water,p.z],uv=[.5,.5],indices=[];
       for(let i=0;i<64;i++){const a=i*TAU/64,[x,z]=edge(p,a,1.05);pos.push(x,p.water+.006,z);uv.push(.5+.5*cos(a),.5+.5*sin(a));indices.push(0,1+(i+1)%64,i+1)}
       const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeBoundingSphere();
-      const mesh=new T.Mesh(geo,waterMat);mesh.renderOrder=8;mesh.name='Термальная вода';root.add(mesh);
+      const mesh=KordaWaterInk.mark(new T.Mesh(geo,waterMat),'surface');mesh.renderOrder=8;mesh.name='Термальная вода';root.add(mesh);
     }
     // Real bounded 3D density integration in local volume, not camera-facing
     // fog sprites. Wind and three-dimensional turbulence lift steam upward.

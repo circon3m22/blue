@@ -146,7 +146,9 @@
       try{rows=rowsFor('');}catch{return null;}scope='';owned=marker===uid;
       if(rows.size&&marker&&marker!==uid)return {blocked:true,owned:false,scope,rows:new Map()};
     }
-    if(!rows.size||[...rows.keys()].every(k=>k===LEASE))return null;
+    // A standalone viewed-film flag is not an old campaign. Keep its local
+    // bytes unclaimed; include it as before whenever actual progress exists.
+    if(!rows.size||[...rows.keys()].every(k=>k===LEASE||k==='go2.ident.v5.seen'))return null;
     const rawEnvelope=rows.get(KEY)?.value??null,backup=rows.get(BACKUP)?.value??null;
     const main=rawEnvelope&&decode(rawEnvelope,true),fallback=backup&&decode(backup,true);
     let envelope=main?.envelope??fallback?.envelope??null,partial=!!rawEnvelope&&!main;

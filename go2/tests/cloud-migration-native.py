@@ -15,7 +15,7 @@ class H(SimpleHTTPRequestHandler):
 srv=ThreadingHTTPServer(('127.0.0.1',0),partial(H,directory=ROOT));srv.daemon_threads=True;srv.handle_error=lambda *a:None
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{srv.server_port}/go2/'
-old=json.dumps({'bag':{'berry':17},'clips':[0]*8})
+old=json.dumps({'bag':{'berry':17},'thermalHearts':6})
 foreign=f'blue:save:{B}:go2:go2.armory.1'
 def prepare(br,fixture,uid=A,auth=True,legacy=None):
  ctx=br.new_context(viewport={'width':844,'height':390},has_touch=TOUCH,is_mobile=TOUCH)
@@ -42,7 +42,16 @@ with sync_playwright() as pw:
  ctx=prepare(br,f,auth=False);p=ctx.new_page();shell(p,'#beach')
  assert p.evaluate("!window.go2CloudFrameReady&&!document.querySelector('iframe').hasAttribute('src')")
  assert p.evaluate("Go2Storage.status.state")=='signedout';assert native(p,'go2.save.store.v2') is None
- print('SIGNED OUT: direct route stayed locked, no local save',flush=True);ctx.close()
+ print('SIGNED OUT: direct route stayed locked, no local save',flush=True)
+ # If the user signs into BLUE in a second tab while the cold gate is open,
+ # explicit Retry must start a fresh cloud client, never reuse the fenced one.
+ ctx.route(base+'signin-fixture',lambda r:r.fulfill(status=200,content_type='text/html',body='<meta charset=utf-8>'))
+ signin=ctx.new_page();signin.goto(base+'signin-fixture',wait_until='commit')
+ signin.evaluate('(s)=>localStorage.setItem('+json.dumps(KEY)+',JSON.stringify(s))',session(A))
+ press(p.locator('#cloudGateRetry'));p.wait_for_function('window.go2CloudFrameReady&&Go2Storage.status.canWrite',timeout=12000)
+ assert p.evaluate('Go2Storage.status.userId')==A and f.state(B)['revision']==0
+ print('SIGNED IN ELSEWHERE: explicit retry opened the verified account; other account untouched',flush=True)
+ ctx.close();f=CloudFixture()
  # Native legacy choice, offline first attempt, ACK and exact local removal.
  ctx=prepare(br,f,legacy={'go2.armory.1':old,'go2.ident.v5.seen':'1',foreign:'FOREIGN!'})
  p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
@@ -52,9 +61,19 @@ with sync_playwright() as pw:
  p.wait_for_function("!document.querySelector('#cloudGateImport').disabled",timeout=40000)
  assert native(p,'go2.armory.1')==old and not p.evaluate('window.go2CloudFrameReady')
  f.reject=False;press(p.locator('#cloudGateImport'));waitReady(p)
- assert f.state(A)['save']['branches']['campaign']['go2.armory.1']==old
+ assert json.loads(f.state(A)['save']['branches']['campaign']['go2.armory.1'])['bag']['berry']==17
  assert native(p,'go2.armory.1') is None and native(p,foreign)=='FOREIGN!'
  assert native(p,'go2.ident.v5.seen') is None and native(p,'go2.save.store.v2') is None
+
+ # Wait for the actual game child to boot and flush its first campaign change.
+ # Testing only the gate's successful migration ACK would miss destructive
+ # initialization that runs moments later when a legacy bag has no phase.
+ p.wait_for_function("window.go2CloudFrameReady&&localStorage.getItem('go2.campaign.1')==='winter'",timeout=90000)
+ assert p.evaluate("Go2Storage.flush()")['ok']
+ assert json.loads(f.state(A)['save']['branches']['campaign']['go2.armory.1'])['bag']['berry']==17
+ assert native(p,'go2.armory.1') is None and native(p,foreign)=='FOREIGN!'
+ assert json.loads(f.state(A)['save']['branches']['campaign']['go2.armory.1'])['thermalHearts']==6
+ print('BOOT: original markerless inventory survived actual child startup and second server acknowledgement',flush=True)
  # Actual persistent shell localStorage facade accepts an arbitrary GO2 key.
  p.evaluate("localStorage.setItem('go2.qa.progress','arbitrary progress');localStorage.setItem('go2.pref.resolution','60')")
  assert p.evaluate("Go2Storage.flush()")['ok'];assert native(p,'go2.qa.progress') is None

@@ -4,9 +4,9 @@ const {create}=require('../cloud-store.js');
 const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const config={url:'https://blue.example',key:'sb_publishable_test',storageKey:'fixture-auth'};
 const save=n=>({format:'KNOPIK-GO2-SAVE',version:2,mode:'campaign',branches:{campaign:{'go2.journal.1':JSON.stringify({loot:{'Дублон':n}})}}});
-const session=id=>({user:{id},access_token:'e30.'+Buffer.from(JSON.stringify({sub:id})).toString('base64url')+'.fixture'});
+const session=id=>({user:{id,email:'gazan@knopik.local'},access_token:'e30.'+Buffer.from(JSON.stringify({sub:id})).toString('base64url')+'.fixture'});
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{promise,resolve,reject}};
-const fixture=({initial=null,rev=0,delay=0}={})=>{
+const fixture=({initial=null,rev=0,delay=0,verifiedEmail='gazan@knopik.local',authorizePlay}={})=>{
  let id=A,net=true,sub,serial=0,verify=0;
  const users=new Map([[A,{revision:rev,save:initial}],[B,{revision:0,save:null}]]);
  const receipts=new Map(),swaps=new Map(),wire=[],events=new Map(),wallets=new Map([[A,9],[B,6]]);
@@ -15,7 +15,7 @@ const fixture=({initial=null,rev=0,delay=0}={})=>{
  const host={navigator:{get onLine(){return net}},addEventListener(n,f){events.set(n,f)},removeEventListener(n){events.delete(n)}};
  const auth={
    async getSession(){if(authHook)await authHook();return {data:{session:id?session(id):null}}},
-   async getUser(token){verify++;const user=decodeToken(token);return {data:{user:{id:user}}}},
+   async getUser(token){verify++;const user=decodeToken(token);return {data:{user:{id:user,email:verifiedEmail}}}},
    onAuthStateChange(fn){sub=fn;return{data:{subscription:{unsubscribe(){sub=null}}}}}
  };
  function decodeToken(token){return JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString()).sub}
@@ -56,7 +56,7 @@ const fixture=({initial=null,rev=0,delay=0}={})=>{
    if(after)await after({name,clientId,args,row});
    return {ok:true,status:200,json:async()=>structuredClone(row)};
  };
- let cloud=create({config,client:{auth},storage,host,fetch:fetcher,uuid:()=>String(++serial),debounce:100000,timeout:5000});
+ let cloud=create({config,client:{auth},storage,host,fetch:fetcher,uuid:()=>String(++serial),debounce:100000,timeout:5000,authorizePlay});
  const controls={cloud,users,wire,events,wallets,get swapCount(){return swaps.size},get verify(){return verify},get receiptCount(){return receipts.size},setHook(fn){hook=fn},setAfter(fn){after=fn},setAuthHook(fn){authHook=fn},
   changeId(next,event=true){id=next;if(event){sub?.(id?'SIGNED_IN':'SIGNED_OUT',id?session(id):null);events.get('storage')?.({key:config.storageKey})}},
   offline(){net=false;events.get('offline')?.()},online(){net=true},close(){cloud.close()}};
@@ -178,3 +178,36 @@ test('fresh exchange receipt is checked against current head before live adoptio
  const result=await f.cloud.exchange(1,()=>assert.fail('fresh ack was stale in transit'));
  assert.equal(result.status,'conflict');assert.equal(result.transactionApplied,true);assert.equal(f.cloud.status.state,'readonly');assert.equal(f.wallets.get(A),10);await assert.rejects(f.cloud.ready(),{code:'readonly'});
  }finally{f.close()}});
+
+test('preload permits download but denies verified non-reviewer before fetching or writing any save',async()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../../launcher/go2-access.js'),'utf8');
+ const access=require('node:vm').runInNewContext(source.replace(/const audience='[^']+';/,"const audience='preload';")+';BlueGo2Access',{});
+ const f=fixture({initial:save(7),rev:9,verifiedEmail:'ordinary@example.test',authorizePlay:access.canPlay});
+ try{
+   assert.equal(access.canInstall({id:A,email:'ordinary@example.test'}),true);
+   assert.equal(access.canPlay({id:A,email:'ordinary@example.test'}),false);
+   // The fake browser session claims to be Gazan, but getUser() verifies
+   // another account email. Local session metadata never grants access.
+   await assert.rejects(f.cloud.ready(),{code:'prelaunch'});
+   assert.equal(f.verify,1);assert.equal(f.wire.length,0);
+   assert.equal(f.cloud.status.canWrite,false);
+   assert.throws(()=>f.cloud.enqueue(save(999)),{code:'readonly'});
+   assert.deepEqual(f.users.get(A),{save:save(7),revision:9});
+ }finally{f.close()}
+});
+test('verified reviewer can enter during preload; blocked/missing policy never hydrates',async()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../../launcher/go2-access.js'),'utf8');
+ const access=require('node:vm').runInNewContext(source.replace(/const audience='[^']+';/,"const audience='preload';")+';BlueGo2Access',{});
+ const reviewer=fixture({verifiedEmail:'GAZAN@KNOPIK.LOCAL',authorizePlay:access.canPlay});
+ try{await reviewer.cloud.ready();assert.equal(reviewer.wire.length,1);assert.equal(reviewer.cloud.status.canWrite,true)}
+ finally{reviewer.close()}
+ const missing=fixture({authorizePlay:async()=>{throw Object.assign(Error('Missing policy'),{code:'policy'})}});
+ try{await assert.rejects(missing.cloud.ready(),{code:'policy'});assert.equal(missing.wire.length,0);assert.equal(missing.cloud.status.canWrite,false)}
+ finally{missing.close()}
+});
+test('identity change while fresh release policy is pending cannot load another account',async()=>{
+ const when=defer(),started=defer();
+ const f=fixture({authorizePlay:async()=>{started.resolve();await when.promise;return true}});
+ try{const task=f.cloud.ready();await started.promise;f.changeId(B);when.resolve();await assert.rejects(task,{code:'signedout'});assert.equal(f.wire.length,0);}
+ finally{f.close()}
+});

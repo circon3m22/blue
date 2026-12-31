@@ -3,8 +3,8 @@
 // vertex displacement and test against the actual opaque scene depth.
 ;(function(global){
   'use strict';
-  const marked=new Map();
-  function mark(mesh,kind){marked.set(mesh,kind);return mesh}
+  const marked=new Map(),holes=new WeakMap();
+  function mark(mesh,kind,hole){marked.set(mesh,kind);if(hole)holes.set(mesh,hole);return mesh}
   const tests={
     ocean:{head:'varying vec3 sea; varying vec2 floorMask; uniform sampler2D quayFace;',body:`
       float gap=sea.y-floorMask.x;if(gap<.003||floorMask.y<.003)discard;
@@ -12,20 +12,51 @@
       if(abs(port.x)<96.&&port.y<19.){float faceZ=texture2D(quayFace,vec2((port.x+96.)/192.,.5)).r*25.5-9.;if(faceZ>-8.96&&port.y-faceZ<-.13)discard;}`},
     shore:{head:'varying vec3 wp; varying float bed,margin;',body:'if(wp.y-bed<.001||margin>=85.||cameraPosition.y>610.)discard;'},
     swamp:{head:'varying float swampD;',body:'if(swampD<.004)discard;'},
-    river:{head:'',body:''}
+    river:{head:'',body:''},surface:{head:'',body:''}
   };
   const shader=`
     uniform bool waterInkEnabled;
     uniform highp sampler2D waterInk;
     float go2WaterAt(vec2 uv){return waterInkEnabled?texture2D(waterInk,clamp(uv,vec2(0.),vec2(1.))).r:0.;}
   `;
-  function visible(mesh,world,camera,frustum){
+  function visible(mesh,world,camera,frustum,horizonVisible){
     if(!mesh.layers.test(camera.layers)||!mesh.geometry||(!mesh.visible))return false;
+    // Thousands of scene children can contain a water patch. Do not scan
+    // their sibling lists for a patch already outside this camera's frustum.
+    if(mesh.frustumCulled&&!frustum.intersectsObject(mesh))return false;
+    const hole=holes.get(mesh);
+    if(hole&&!horizonVisible(mesh,hole))return false;
     for(let o=mesh;o!==world;o=o.parent){if(!o||!o.visible||!o.parent||!o.parent.children.includes(o))return false}
-    return !mesh.frustumCulled||frustum.intersectsObject(mesh);
+    return true;
   }
   function create(T){
     let target,scene,failed=false,matrices=new T.Matrix4(),frustum=new T.Frustum();
+    const fromClip=new T.Matrix4(),corners=Array.from({length:8},()=>new T.Vector3());
+    // The offshore mesh is an annulus outside the surveyed rectangle. Intersect
+    // the actual camera frustum with its vertical wave slab. If every vertex
+    // of that convex slice is strictly inside the land hole (or the slice is
+    // empty), no offshore triangle can touch this view. A single sphere or
+    // four giant strip AABBs produce false positives for pitched island views.
+    function horizonVisible(mesh,hole){
+      fromClip.multiplyMatrices(matrices,mesh.matrixWorld).invert();
+      const a=hole.min,b=hole.max,epsilon=.05;
+      const outside=(x,z)=>!(x>a.x+epsilon&&x<b.x-epsilon&&z>a.z+epsilon&&z<b.z-epsilon);
+      for(let i=0;i<8;i++){
+        const p=corners[i].set(i&1?1:-1,i&2?1:-1,i&4?1:-1).applyMatrix4(fromClip);
+        if(!Number.isFinite(p.x+p.y+p.z))return true;
+        if(p.y>=a.y&&p.y<=b.y&&outside(p.x,p.z))return true;
+      }
+      for(let i=0;i<8;i++)for(let axis=1;axis<=4;axis*=2){
+        if(i&axis)continue;
+        const p=corners[i],q=corners[i|axis];
+        for(let side=0;side<2;side++){
+          const y=side?a.y:b.y;if((p.y<y)===(q.y<y))continue;
+          const f=(y-p.y)/(q.y-p.y);
+          if(outside(p.x+(q.x-p.x)*f,p.z+(q.z-p.z)*f))return true;
+        }
+      }
+      return false;
+    }
     let wrappers=new Map(),materials=new Map();
     const uniforms={waterInkEnabled:{value:false},waterInk:{value:null}},shared={opaqueDepth:{value:null},inkSize:{value:new T.Vector2()},inkNearFar:{value:new T.Vector2()},inkOrtho:{value:false}};
     function material(original,kind){
@@ -57,7 +88,7 @@
       const active=[];
       for(const [mesh,kind] of marked){
         if(!mesh.parent){marked.delete(mesh);const proxy=wrappers.get(mesh);proxy?.removeFromParent();wrappers.delete(mesh);continue}
-        if(visible(mesh,world,camera,frustum))active.push([mesh,kind]);
+        if(visible(mesh,world,camera,frustum,horizonVisible))active.push([mesh,kind]);
       }
       if(!active.length)return;
       if(!target)allocate();

@@ -60,6 +60,19 @@ test('reoccupation needs three minutes away, survives cold restart, and never re
  assert.equal(b.world.claim(camp),false);assert.equal(b.counters.rescues,0);assert.equal(b.counters.rewards,0);
  assert.equal(a.counters.rewards,1);assert.equal(a.counters.rescues,1);
 });
+test('an overdue reoccupation never spawns enemies on a returning player, including after reload',()=>{
+ const a=setup(),w=a.world,c=w.camps[0],away=c.center.clone().add(new T.Vector3(c.radius+50,0,0));
+ w.update(c.center,.05,true,false);kill(w,c);w.releaseCaptive(c,0);
+ w.update(away,.05,true,false);assert.equal(c.data.respawnAt,a.time+180000);
+ for(const offset of [180000,240000]){
+   const b=setup(JSON.parse(JSON.stringify(a.state)),a.time+offset),camp=b.world.camps[0];
+   b.world.update(camp.center,.05,true,false);
+   assert.equal(camp.data.cycle,0);assert.equal(camp.data.respawnAt,0);assert.equal(camp.units.length,0);
+   b.world.update(away,.05,true,false);assert.equal(camp.data.respawnAt,b.time+180000);
+   b.advance(179999);b.world.update(away,.05,true,false);assert.equal(camp.data.cycle,0);
+   b.advance(1);b.world.update(away,.05,true,false);assert.equal(camp.data.cycle,1);
+ }
+});
 test('migration honours prior rescues and does not instantly repopulate at an old deadline',()=>{
  const a=setup(),c=a.world.camps[0],d=c.data;
  delete d.occupationVersion;delete d.temporary;d.dead=c.full;d.rescued=0;d.everRescued=1;d.respawnAt=a.time-100;
@@ -144,6 +157,17 @@ test('liberation film waits for the last attached airborne wave to end',()=>{
  for(const s of c.structures)world.hitStructures(s.p,'explosion',20,.1);
  assert.equal(c.data.cleared,false);
  active=false;world.update(c.center,.05,true,false);assert.equal(c.data.cleared,true)
+});
+test('intact outpost roofs block vertical and sloping game-space traces at the roof surface',()=>{
+ const a=setup(),w=a.world,c=w.camps[0],s=c.structures[0],roof=s.p.y+s.h;
+ // Test just the chosen structure; other props are not part of this segment.
+ const at=(x,y)=>new T.Vector3(s.p.x+x,roof+y,s.p.z);
+ assert.ok(Math.abs(w.trace(at(0,2),at(0,-2))-.5)<1e-8);
+ assert.ok(Math.abs(w.trace(at(-s.r*1.1,2),at(s.r*.9,-2))-.5)<1e-8);
+ assert.equal(w.trace(at(0,.1),at(.3,.1)),1);
+ assert.equal(w.trace(at(s.r+.2,2),at(s.r+.2,-2)),1);
+ w.hitStructures(s.p,'explosion',20,.1);
+ assert.equal(w.trace(at(0,2),at(0,-2)),1);
 });
 test('native transfer only ignites a touched footing and blocks screened blast splash, not a direct roof contact',()=>{
  const a=setup(),w=a.world,c=w.camps[0],s=c.structures[0],p=s.p.clone();p.x+=s.r+.5;

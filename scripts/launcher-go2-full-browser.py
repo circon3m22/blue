@@ -1,6 +1,9 @@
 """Full GO2 package: actual launcher, SHA-256 install, cloud-only gate + mandatory film on desktop/mobile and winter navigation.
 CHROME=/path/to/chromium python scripts/launcher-go2-full-browser.py
 Uses a disposable authenticated fixture and real repository assets, not user data.
+--release-audience exercises the explicitly open launch switch with an ordinary
+account on the temporary site; --preload-only verifies the normal prerelease
+account downloads resources but cannot enter the actual world. No live BLUE access.
 """
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
@@ -9,7 +12,12 @@ from playwright.sync_api import sync_playwright
 import hashlib,json,os,shutil,subprocess,tempfile,threading,time,sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'go2/tests'))
-from cloud_fixture import CloudFixture,A,B
+from cloud_fixture import CloudFixture,A,B,KEY,session
+release_qa='--release-audience' in sys.argv
+preload_qa='--preload-only' in sys.argv
+assert not (release_qa and preload_qa)
+ordinary=release_qa or preload_qa
+verified_email='ordinary-player@test.invalid' if ordinary else 'gazan@knopik.local'
 def sha(data):return hashlib.sha256(data).hexdigest()
 class Handler(SimpleHTTPRequestHandler):
  def do_GET(self):
@@ -40,9 +48,15 @@ with tempfile.TemporaryDirectory(prefix='go2-full-cache-') as name:
  root=Path(name);site=root/'blue';site.mkdir();game=site/'go2'
  shutil.copytree(ROOT/'go2',game,ignore=shutil.ignore_patterns('tests','downloads','trailer','__pycache__'))
  shutil.copytree(ROOT/'games/snow/dist/audio',site/'games/snow/audio')
- scripts=['index.html','console.css','platform.js','go2-install.js','sw.js','sounds.js','music.js','aura.js','playtime.js','play-shader.js']
+ scripts=['index.html','console.css','platform.js','go2-access.js','go2-install.js','sw.js','sounds.js','music.js','aura.js','playtime.js','play-shader.js']
  for file in scripts:shutil.copy2(ROOT/'launcher'/file,site/file)
- cloud=CloudFixture();config,supa=cloud.scripts();(site/'auth-config.js').write_text(config);(site/'supabase.js').write_text(supa)
+ if release_qa or preload_qa:
+  policy=site/'go2-access.js';source=policy.read_text();mode='preload' if preload_qa else 'blue-accounts'
+  desired="const audience="+repr(mode)+";"
+  candidate=source.replace("const audience='preload';",desired).replace("const audience='preview';",desired).replace("const audience='blue-accounts';",desired)
+  assert candidate.count(desired)==1
+  policy.write_text(candidate)
+ cloud=CloudFixture();config,supa=cloud.scripts(verified_email=verified_email);(site/'auth-config.js').write_text(config);(site/'supabase.js').write_text(supa)
  subprocess.run(['node','--input-type=module','-e',f'import {{buildGo2Offline}} from {json.dumps((ROOT/"scripts/go2-offline.mjs").as_uri())};await buildGo2Offline({json.dumps(str(site))})'],check=True,capture_output=True,text=True)
  m=json.loads((game/'offline-manifest.js').read_text().split('=',1)[1].rstrip(';\n'))
  catalog={'go2':{'version':'1.0','release':m['release'],'bytes':m['bytes'],'paths':[e[0] for e in m['entries']],'launch':'./go2/landscape.html?query=launch%3Dblue'}}
@@ -59,7 +73,10 @@ with tempfile.TemporaryDirectory(prefix='go2-full-cache-') as name:
    for mobile in ([False] if '--desktop-only' in sys.argv else [True] if '--mobile-only' in sys.argv else [False,True]):
     label='mobile' if mobile else 'desktop'
     ctx=browser.new_context(service_workers='allow',reduced_motion='reduce',viewport={'width':844,'height':390} if mobile else {'width':1200,'height':800},has_touch=mobile,is_mobile=mobile)
-    uid=B if mobile else A;cloud.install(ctx,uid,route_assets=False)
+    uid=B if mobile else A;cloud.install(ctx,uid,auth=not ordinary,route_assets=False,verified_email=verified_email)
+    if ordinary:
+     token=session(uid);token['user']['email']='ordinary-player@test.invalid'
+     ctx.add_init_script(f"if(location.protocol==='http:'&&localStorage.getItem({json.dumps(KEY)})===null)localStorage.setItem({json.dumps(KEY)},{json.dumps(json.dumps(token))})")
     ctx.add_init_script(f'localStorage.setItem("blue:welcome:v1:{uid}","1");localStorage.setItem("go2-south-graphics","1");localStorage.setItem("go2.pref.resolution","50")')
     ctx.add_init_script(PROBE);p=ctx.new_page();p.set_default_timeout(120000)
     logs=[];errors=[];cues={}
@@ -69,14 +86,26 @@ with tempfile.TemporaryDirectory(prefix='go2-full-cache-') as name:
     p.on('console',message)
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(base+'?game=go2',wait_until='domcontentloaded')
-    p.wait_for_function("document.querySelector('#lbl')?.textContent==='Установить'&&!document.querySelector('#play').disabled")
+    start_label='Предзагрузить' if preload_qa else 'Установить'
+    p.wait_for_function("(label)=>document.querySelector('#lbl')?.textContent===label&&!document.querySelector('#play').disabled",arg=start_label)
     p.wait_for_function("navigator.serviceWorker.controller?.scriptURL.endsWith('/sw.js')")
     p.locator('#play').tap() if mobile else p.locator('#play').click()
-    p.wait_for_function("document.querySelector('#lbl')?.textContent==='Играть'&&!document.querySelector('#play').disabled",timeout=180000)
+    p.wait_for_function("(preload)=>document.querySelector('#lbl')?.textContent===(preload?'Релиз скоро':'Играть')&&document.querySelector('#play').disabled===preload",arg=preload_qa,timeout=180000)
     status=p.evaluate("()=>BluePlatform.request('status','go2')")
     assert status['installed'] and status['release']==m['release'],status
     print(label,'INSTALLED',status,flush=True)
     assert p.url.endswith('?game=go2')
+    if preload_qa:
+     assert p.locator('#cont').is_hidden()
+     p.evaluate("async()=>{await launch('go2','play');await launch('go2','play',true)}")
+     assert p.url.endswith('?game=go2')
+     p.goto(base+'go2/landscape.html',wait_until='commit');p.locator('#cloudGateTitle',has_text='Игра ещё не вышла').wait_for(timeout=30000)
+     assert p.evaluate("!document.querySelector('iframe').hasAttribute('src')")
+     assert not any(request[0]==uid for request in cloud.requests)
+     assert not any(text.startswith('QA-FILM-START') for _,text in logs)
+     print(label,'PRELOADED ACTUAL GAME / DIRECT ENTRY BLOCKED / CLOUD SAVE UNTOUCHED',flush=True)
+     ctx.close();continue
+    prelaunch=len(server.requests)
     ctx.set_offline(True)
     p.locator('#play').tap() if mobile else p.locator('#play').click()
     p.wait_for_url('**/go2/**',timeout=120000)
@@ -107,6 +136,9 @@ with tempfile.TemporaryDirectory(prefix='go2-full-cache-') as name:
     assert any(v.startswith('QA-FILM-START') for _,v in logs) and any(v.startswith('QA-COLLAGE') for _,v in logs),logs
     assert not any(v.startswith(('QA-OVERLAY','QA-SKIP','QA-INTRO-FAULT')) for _,v in logs),logs
     assert not errors,errors
+    intro_refetch=[r for r in server.requests[prelaunch:] if '/go2/intro/' in r or '/go2/audio/blue-intro' in r]
+    assert not intro_refetch,('intro not served from installed resources',intro_refetch)
+    print(label,'INTRO ASSET NETWORK REFETCHES',len(intro_refetch),flush=True)
     assert time.monotonic()-cues['QA-COLLAGE']>=10.8,('collage ended early',logs)
     assert f.evaluate('async()=> (await Go2Storage.flush()).ok')
     assert cloud.state(uid)['save']['branches']['campaign']['go2.ident.v5.seen']=='1'

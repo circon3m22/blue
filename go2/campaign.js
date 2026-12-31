@@ -24,13 +24,16 @@ const Campaign=(()=>{
   }
   if(!get(version)){
     try{
-      // Preserve valid pre-migration saves even if the old campaign marker
-      // was lost. The new journal never deletes the original legacy records.
-      let slot
-      try{slot=JSON.parse(get('go2.save.auto')||'null')}catch{}
-      if(storage&&(validateSlot(slot)&&slot?.p||get('go2.delivery.2')||get('go2.keep.1')))atomic(()=>localStorage.setItem(version,'island'))
-      else if(storage&&get(checkpoint))atomic(()=>localStorage.setItem(version,'winter'))
-      else reset(!storage&&!new URLSearchParams(location.search).has('chapterStart'))
+      if(storage){
+        // A missing phase is not consent to start over. In particular a
+        // confirmed legacy transfer may have already removed its local copy.
+        // Infer only the route; keep every other key in the selected branch.
+        let slot
+        try{slot=JSON.parse(get('go2.save.auto')||'null')}catch{}
+        const island=validateSlot(slot)&&slot?.p||get('go2.delivery.2')||get('go2.keep.1')||
+          !get(checkpoint)&&(get('go2.started')==='1'||Number(get('go2.rescue.1'))>0)
+        atomic(()=>localStorage.setItem(version,island?'island':'winter'))
+      }else reset(!new URLSearchParams(location.search).has('chapterStart'))
     }catch{}
   }
   const winterStages=[
@@ -174,7 +177,7 @@ const Campaign=(()=>{
           let book
           try{book=JSON.parse(get('go2.delivery.2'))}catch{}
           for(const field of ['med','opened','outposts'])if(book?.[field]!=null)carry[field]=book[field]
-          for(const key of ['go2.rescue.1','go2.delivery.2','go2.keep.1','go2.started','go2.save.auto',checkpoint])localStorage.removeItem(key)
+          for(const key of ['go2.rescue.1','go2.delivery.2','go2.keep.1','go2.started','go2.save.auto','go2.storyjournal.1',checkpoint])localStorage.removeItem(key)
           localStorage.setItem(version,winter?'winter':'island')
           if(Object.keys(carry).length)localStorage.setItem('go2.delivery.2',JSON.stringify({...carry,stage:-1}))
         }else reset(false)
@@ -201,6 +204,10 @@ const Campaign=(()=>{
       hash='';history.replaceState(null,'',route(location.pathname))
     }
   }
+  // The journal script precedes Campaign in both game documents. A chapter
+  // transaction may switch branches, restore a winter slot or reset the run.
+  // Read its committed journal before the first new objective/radio is written.
+  globalThis.StoryJournal?.reload?.()
   if(winter&&!hash&&get(version)==='winter'&&valid(winterStages,get(checkpoint))){
     history.replaceState(null,'','#'+get(checkpoint))
   }

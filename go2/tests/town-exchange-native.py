@@ -1,5 +1,5 @@
 """Actual GO2 entry/room/modal/save mirror + synthetic BLUE CAS/economic RPCs.
-CHROME=/path/to/chromium python go2/tests/town-exchange-native.py [--touch] [--lost-ack]
+CHROME=/path/to/chromium python go2/tests/town-exchange-native.py [--touch|--small-touch] [--lost-ack]
 Never contacts the production ledger or changes a real account.
 """
 from functools import partial
@@ -12,7 +12,8 @@ from playwright.sync_api import sync_playwright
 ROOT=Path(os.environ.get('GO2_TEST_ROOT',Path(__file__).resolve().parents[2]))
 sys.path.insert(0,str(ROOT/'go2/tests'))
 from cloud_fixture import CloudFixture,A,KEY,HOST,envelope
-touch='--touch' in sys.argv
+small='--small-touch' in sys.argv
+touch='--touch' in sys.argv or small
 class ExchangeFixture(CloudFixture):
  def __init__(self):
   journal=lambda d:json.dumps({'tiles':[],'loot':{'Дублон':d},'stamps':[],'capes':[],'timber':[],'events':[]},ensure_ascii=False)
@@ -99,7 +100,7 @@ url=f'http://127.0.0.1:{server.server_port}/go2/';site=url.rsplit('/go2/',1)[0]
 fixture=ExchangeFixture()
 with sync_playwright() as pw:
  br=pw.chromium.launch(executable_path=os.environ.get('CHROME') or None,args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage','--mute-audio'])
- ctx=br.new_context(viewport={'width':844,'height':390} if touch else {'width':1024,'height':576},has_touch=touch,is_mobile=touch,device_scale_factor=1,reduced_motion='reduce')
+ ctx=br.new_context(viewport={'width':568,'height':262} if small else {'width':844,'height':390} if touch else {'width':1024,'height':576},has_touch=touch,is_mobile=touch,device_scale_factor=1,reduced_motion='reduce')
  # The production account/ledger and every outside URL are inaccessible.
  ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(site) or r.request.url.startswith(('blob:','data:')) else r.abort())
  fixture.install(ctx)
@@ -133,6 +134,25 @@ with sync_playwright() as pw:
    f.locator('body').evaluate("b=>{b.tabIndex=-1;b.focus({preventScroll:true})}");p.keyboard.press('KeyE')
   f.wait_for_function("document.querySelector('#folio.exchange[open] [data-doubloons]')?.textContent==='41'")
   assert f.locator('[data-aura]').inner_text()=='2'
+  def swipe_content(selector):
+   # Use a physical touch sequence on real text, not an artificial scrollTop
+   # assignment or Playwright's automatic scrolling around a button click.
+   dlg=f.locator('#folio[open]');el=f.locator(selector).first
+   dlg.evaluate("n=>n.scrollTop=0")
+   assert dlg.evaluate("n=>n.scrollHeight>n.clientHeight+10"),'fixture should overflow'
+   r=el.bounding_box();x=r['x']+r['width']/2;y=r['y']+r['height']/2
+   assert el.evaluate("(n,[x,y])=>n.contains(document.elementFromPoint(x,y))",[x,y]),(selector,x,y)
+   c=ctx.new_cdp_session(p)
+   try:
+    c.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
+    for i in range(1,11):
+     c.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y-i*7}]})
+     p.wait_for_timeout(18)
+    c.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    f.wait_for_function("document.querySelector('#folio').scrollTop>8",timeout=3000)
+   finally:c.detach()
+   print('FINGER SCROLL',selector,dlg.evaluate("n=>n.scrollTop"),flush=True)
+  if small:swipe_content('[data-doubloons]')
   act=lambda loc:loc.tap() if touch else loc.click()
   act(f.locator('[data-inc]'));assert f.locator('[data-spent]').inner_text()=='20 ◈'
   act(f.locator('[data-confirm]'))
@@ -160,6 +180,13 @@ with sync_playwright() as pw:
   else:
    f.locator('#shutBook').focus();p.keyboard.press('Escape')
   f.wait_for_function("!document.querySelector('#folio').open",timeout=30000)
+  if small:
+   f.locator('#portrait').tap()
+   f.wait_for_function("document.querySelector('#folio.satchel[open] .reserves b')")
+   swipe_content('#folio.satchel .reserves b')
+   assert f.locator('#folio .turntable canvas').evaluate("n=>getComputedStyle(n).touchAction")=='none'
+   f.locator('#shutBook').tap()
+   f.wait_for_function("!document.querySelector('#folio').open")
   assert f.evaluate('txQA.persist()')['ok'] and fixture.coins()==21,'stale live journal resurrected debit'
   assert f.evaluate('txQA.pick()')['ok'] and fixture.coins()==22,'new pickup did not build on post-exchange balance'
   assert f.evaluate("qaNative.getItem('go2.journal.1')===null"),'progress copied to device storage'
