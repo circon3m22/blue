@@ -944,7 +944,7 @@ function renderGo2Countdown(){
 }
 // Refresh the already-open launcher at the release boundary. Access comes
 // exclusively from the shared policy; the countdown itself grants nothing.
-let observedGo2Audience=window.BlueGo2Access?.audience;
+let observedGo2Audience=globalThis.BlueGo2Access?.audience;
 function tickGo2Release(){
   const audience=window.BlueGo2Access?.audience;
   if(audience!==observedGo2Audience){
