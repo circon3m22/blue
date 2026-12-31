@@ -891,6 +891,7 @@ function playedLabel(ms){
   return hours?hours.toLocaleString('ru-RU')+' ч '+(mins%60)+' мин':mins+' мин';
 }
 function renderPlaytime(){
+  renderGo2Countdown();
   const game=G[i],version=builds[game.id]?.version;
   const ms=user?playedMs(game.id):0;
   q('#mTime').textContent=user?playedLabel(ms):'—';
@@ -963,7 +964,7 @@ function show(first){
   const g=G[i];
   scheduleWallpaper(g);
   q('#genre').textContent=g.g;
-  q('#nm').textContent=g.n;renderPlaytime();renderGo2Countdown();
+  q('#nm').textContent=g.n;renderPlaytime();
   if(!calm&&!first){
     [...cap.children].forEach((el,index)=>{
       el.getAnimations().forEach(animation=>animation.cancel());
@@ -1001,7 +1002,6 @@ function syncFocus(){
   q('#drawer').inert=!drawerOpen;
 }
 function resetPlay(){
-  renderGo2Countdown();
   if(G[i].app){
     play.hidden=false;
     play.disabled=!authReady;
@@ -2031,11 +2031,11 @@ if(requestedGame>=0){
   }
 }
 apply();layout();show(true);refreshLibrary();
-setInterval(renderGo2Countdown,250);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderGo2Countdown()});
 if(requestedGame>=0)openDetail();
 syncWelcome();
 void startAuthStartup();
+setInterval(renderGo2Countdown,250);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderGo2Countdown()});
 requestAnimationFrame(()=>requestAnimationFrame(()=>stage.classList.add('ready')));
 </script>
 </body>
