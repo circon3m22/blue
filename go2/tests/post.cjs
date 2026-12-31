@@ -109,12 +109,12 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
    }
    assert.notEqual(m.r.current.site,mirror)
  }
- m.visit('sands');m.act();assert.equal(m.r.chapter,5)
+ m.visit('sands');m.act();m.visit('dusk');m.clear();m.act();assert.equal(m.r.chapter,5)
  m.visit('boat');m.act();m.act();assert.equal(m.r.current.site,'boat');m.world.arrive()
  m.visit('journal');m.act();m.visit('core');m.act()
  m.visit('sounder');m.clear()
  assert.match(m.r.current.name,/ленту/)
- m.act();m.visit('landing');m.act()
+ m.act();m.visit('journal');m.act();m.visit('sounder');m.act();m.visit('landing');m.act()
  assert.equal(m.r.chapter,5)
  m.world.arrive()
  assert.equal(m.r.chapter,6)
@@ -129,25 +129,33 @@ test('forest guard saves, rescue, both sluices, pump and three mirrors',()=>{
      assert.deepEqual([goal.x,goal.z],m.world.sites[next].slice(0,2))
    }
  }
+ assert(!m.r.finale)
+ for(const site of ['high','middle','low','middle','high']){
+   m=boot(saved);m.visit(site);m.act()
+ }
  assert(m.r.finale)
  m.world.barbacan=()=>new T.Vector3(1200,0,1800);m.tick()
- assert.match(m.r.objectiveText(),/барбакана/)
- assert.equal(m.r.signal(m.hero).target.z,1800)
+ assert.equal(m.r.objectiveText(),'')
+ assert.equal(m.r.signal(m.hero).target,undefined)
  const pin=m.r.signal(m.hero,[33,99])
  assert.equal(pin.pinned,true)
  assert.equal(pin.target.z,99)
  assert.ok(pin.route.length>1)
 })
-test('returning the medicine on the pier starts the forest mission without a second prompt',()=>{
+test('forest stays optional after delivery, including a walk past camp and reload',()=>{
  const saved={'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:false,club:true,stage:0})}
  const m=boot(saved)
  m.visit('port')
  assert.equal(m.r.current.kind,'finish')
  m.act()
  assert.equal(m.r.chapter,2)
- assert.equal(m.r.inMission,true)
- assert.equal(m.r.current.site,'camp')
+ assert.equal(m.r.inMission,false)
+ assert.equal(m.r.current.site,'port')
  const restored=boot(saved)
+ restored.visit('camp')
+ assert.equal(restored.r.guards.length,0)
+ assert.equal(restored.r.signal(restored.hero).route.length,0)
+ restored.visit('port');restored.act()
  restored.visit('camp')
  assert.equal(restored.r.guards.length,2)
  assert(!restored.r.campCleared)
@@ -196,5 +204,20 @@ test('the reef sample can be taken first and survives a reload before the logboo
  assert.equal(m.r.current.site,'journal')
  m.visit('journal');m.act()
  m.visit('sounder');m.clear();m.act()
+ assert.equal(m.r.current.site,'journal')
+ m.visit('journal');m.act();m.visit('sounder');m.act()
  assert.equal(m.r.current.site,'landing')
+})
+
+test('unstarted chapters and expeditions leave navigation to the player',()=>{
+ for(let next=2;next<=7;next++){
+   const m=boot({'go2.rescue.1':'15','go2.delivery.2':JSON.stringify({done:true,next,stage:-1})})
+   m.world.nextName=()=>'Последняя смена'
+   m.world.nestEntrance=()=>new T.Vector3(100,0,100)
+   m.visit(['','','port','marsh','sands','boat','north','camp'][next])
+   const q=m.r.signal(m.hero)
+   assert(!m.r.inMission&&!q.mission&&!q.target&&!q.heading&&!q.route.length)
+   assert.equal(m.r.objectiveText(),'')
+   assert(m.r.signal(m.hero,[33,99]).pinned)
+ }
 })

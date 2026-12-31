@@ -8,7 +8,7 @@ function make(saved={end:true,eyrie:{done:true,saved:7,line:{chapter:2,step:6,co
  const env=vm.createContext({document:{createElement:tag=>new Node(tag),getElementById:()=>new Node(),body:new Node('body')},StoryJournal:{record:o=>journal.push(o),task:o=>log.push(o),complete:nil}});
  vm.runInContext(src,env);
  const plan=vm.runInContext('BeaconFinale',env),castle={data:saved,persist(){persisted=JSON.stringify(saved)}};
- const api={beacon:{x:1200,z:1800},floor:(x,z)=>26+.5*Math.sin(x*.17+z*.13),guard:()=>({root:new T.Group(),pose:nil}),fixed:()=>true,dodge:()=>false,peace:()=>peace,cover:()=>cover,play:nil,paused:()=>false,stop:nil,travel:v=>p.copy(v),checkpoint:v=>{checkpoint=v.clone()},change:nil,hurt:()=>hurts++,music:nil,coin:()=>rewards.push('coin'),heal:()=>rewards.push('heal'),supply:x=>rewards.push(x),save:nil,film(title,lines,frame,finish){assert.equal(title,'ПОСЛЕДНИЙ СВЕТ');const cam=new T.PerspectiveCamera();frame(cam,4,(a,b)=>Math.max(0,Math.min(1,(4-a)/(b-a))));assert(cam.position.toArray().every(Number.isFinite));finish?.()}};
+ const api={beacon:{x:1200,z:1800},floor:(x,z)=>26+.5*Math.sin(x*.17+z*.13),guard:()=>({root:new T.Group(),pose:nil}),fixed:()=>true,dodge:()=>false,peace:()=>peace,cover:()=>cover,play:nil,paused:()=>false,stop:nil,travel:v=>p.copy(v),checkpoint:v=>{checkpoint=v.clone()},change:nil,hurt:()=>hurts++,music:nil,coin:()=>rewards.push('coin'),heal:()=>rewards.push('heal'),supply:x=>rewards.push(x),save:nil,film(title,lines,frame,finish){assert.equal(title,saved.ending.complete?'КОРДА  ·  СВОБОДНЫЙ ФАРВАТЕР':'ПОСЛЕДНИЙ СВЕТ');const cam=new T.PerspectiveCamera();frame(cam,4,(a,b)=>Math.max(0,Math.min(1,(4-a)/(b-a))));assert(cam.position.toArray().every(Number.isFinite));finish?.()}};
  const art=(draw,name)=>{const check=(...args)=>assert.ok(args.flat(Infinity).every(Number.isFinite),name+' NaN');draw({box:check,bud:check,rod:check,pole:check,cone:check,tri:check});return new T.Group()};
  const b=env.createBeaconFinale(T,scene,art,castle,api),at=q=>{p.set(api.beacon.x+q[0],b.geometryFloor,api.beacon.z+20+q[1]);b.tick(p,.05,true)},tick=()=>b.tick(p,.05,true),act=()=>{assert.equal(nodes['.act'].hidden,false,nodes.small?.textContent);nodes['.act'].onclick();tick()},finishDialog=()=>{let d=dialogs.at(-1),button=d.children.at(-1);for(let i=0;d.open&&i<20;i++)button.onclick();assert.equal(d.open,false)};
  return {p,b,scene,nodes,plan,api,saved,rewards,journal,log,get checkpoint(){return checkpoint},get persisted(){return persisted},get hurts(){return hurts},at,tick,act,finishDialog};
@@ -40,7 +40,14 @@ test('actual state-machine walkthrough: lighthouse, power puzzle, tide, fighting
  for(const g of b.targets){g.hp=0;b.struck(g)}m.tick();m.act();assert.equal(saved.ending.step,5);
  for(const i of [1,2,0]){m.at(plan.sites.records[i]);m.act()}
  assert.equal(saved.ending.records,7);assert.equal(saved.ending.step,6);assert.equal(m.journal.filter(x=>x.type==='clue').length,4);
- for(const i of [2,0,1]){m.at(plan.sites.pylons[i]);m.act()}
+ for(const [phase,i] of [2,0,1].entries()){
+   m.at(plan.sites.pylons[i])
+   assert.equal(b.targets.length,phase===2?3:2)
+   assert.ok(nodes['.act'].hidden)
+   for(const g of b.targets){g.hp=0;b.struck(g)}
+   m.tick();m.act()
+ }
+ assert.equal(saved.ending.siege,127)
  assert.equal(saved.ending.pylons,7);assert.equal(saved.ending.step,7);
  m.at(plan.sites.core);m.act();assert.equal(saved.ending.step,8);
  m.at(plan.sites.entry);m.act();assert.ok(saved.ending.complete&&saved.ending.rewarded);assert.equal(b.destination,null);assert.equal(b.followup,null);assert.equal(b.inside,false);m.finishDialog();
@@ -66,3 +73,14 @@ test('seven indoor lamps illuminate the playable floor without adding per-enemy 
  assert.equal(lights.length,7);assert.equal(m.b.stage.userData.hazeSources.length,3);
  for(const lamp of lights){assert.ok(lamp.intensity>=16&&lamp.intensity<=30);assert.ok(lamp.position.y-m.b.geometryFloor>=2.6);assert.equal(lamp.distance,17)}
 });
+
+test('core guard losses survive a reload and peace mode never requires a kill',()=>{
+ const base={end:true,eyrie:{done:true,line:{complete:true}},ending:{step:6,pylons:1,records:7}}
+ const m=make(base);m.b.enter();m.at(m.plan.sites.core)
+ const g=m.b.targets[0];g.hp=0;m.b.struck(g)
+ const after=make(JSON.parse(m.persisted));after.b.enter(true);after.at(after.plan.sites.core)
+ assert.equal(after.b.targets.length,3)
+ const calm=make(base,{peace:true});calm.b.enter()
+ for(const i of [1,2]){calm.at(calm.plan.sites.pylons[i]);calm.act()}
+ assert.equal(base.ending.step,7)
+})

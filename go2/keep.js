@@ -1002,7 +1002,6 @@ function createKeep(T,scene,art,api){
   function victory(){
     phase=0;save.end=true;save.bossHP=0;save.flags['r5!']=true
     globalThis.StoryJournal?.complete('castle');globalThis.StoryJournal?.record({id:'castle-victory',title:'Королевская корона',text:'Король пытался вернуть утраченного сына, удерживая судоходство бурями. Кнопик разорвал его сделку; медник переплавит корону.',type:'clue'})
-    globalThis.StoryJournal?.task({id:'nests',title:'Пещеры скебобов',text:'Найди три гнезда в западных горах, освободи птенцов и доберись до Белого Клюва.'})
     const king=targets.find(g=>g.role==='K')
     trophy=model('fallen crown',({pole,cone,bud})=>{
       pole(0xe4a044,0,.24,0,.77,.41,.77)
@@ -1252,6 +1251,11 @@ function createKeep(T,scene,art,api){
       nearest=d;pending=fn;btn.textContent=title
     }
     if(R===ground){
+      if(!save.started&&!save.end)offer(pos(0,31),'Ответить Черемше',()=>{
+        save.started=true;persist()
+        globalThis.StoryJournal?.task({id:'castle',title:'Замок',text:'Освободи лоцмана и медника. Найди путь через канализацию и останови штормовые колокола.'})
+        globalThis.FieldRadio?.show('Черемша','Кнопик, лоцман и медник в подземелье. Слева от ворот два жёлтых фонаря. Под ними вход в сток.',6)
+      },3.5)
       if(save.started&&save.flags.cart)offer(pos(-15,24.4),'Спуститься в канализацию',()=>{
         api.descend(pos(-15,23.7),()=>{enter('b8','out');return origin.clone()})
       },2.38)
@@ -1318,7 +1322,7 @@ function createKeep(T,scene,art,api){
       warnings.forEach(discard);warnings.length=0
       for(const g of targets){g.alert=false;g.wind=0;g.timer=1}
     }
-    const near=walking&&(inside()||nearby&&eligible)
+    const near=walking&&(inside()||nearby&&eligible&&(save.started||save.end||hypot(p.x-X,p.z-Z-31)<4))
     if(!near){
       if(active){
         if(inside())enter('out')
@@ -1335,11 +1339,6 @@ function createKeep(T,scene,art,api){
       ui.hidden=false;active=true;equipMed();document.body.setAttribute('data-keep','')
       if(!R)enter('out')
       collide(hero)
-    }
-    if(R===ground&&!save.started&&!save.end&&p.z>Z+23&&abs(p.x-X)<22){
-      save.started=true;persist()
-      globalThis.StoryJournal?.task({id:'castle',title:'Замок',text:'Освободи лоцмана и медника. Найди путь через канализацию и останови штормовые колокола.'})
-      globalThis.FieldRadio?.show('Черемша','Кнопик, лоцман и медник в подземелье. Слева от ворот два жёлтых фонаря. Под ними вход в сток.',6)
     }
     clock+=dt
     for(const o of props)o.actor?.pose(clock)
@@ -1370,7 +1369,7 @@ function createKeep(T,scene,art,api){
   }
   // Search the unlocked graph, never highlighting inhabitants beyond a door.
   function signal(){
-    if(!R||dialog)return null
+    if(!R||dialog||R===ground&&!save.started)return null
     const f=save.flags
     const hints=props.filter(o=>!save.used[o.id]&&!o.caskLoot&&o.kind!=='barrel').map(o=>o.p)
     const enemies=EagleSight.active?targets.filter(g=>g.hp&&g.root.visible).map(g=>g.p):[]

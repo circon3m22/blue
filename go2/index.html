@@ -560,13 +560,13 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./world-events.js?v=qa-9e37db8d1aa0"></script><script src="./world-nav.js?v=qa-c385845adb68"></script>
 <link rel="stylesheet" href="./eyrie.css?v=qa-66c345bb7eda"><link rel="stylesheet" href="./beacon-finale.css?v=qa-16c9d0fa8f74">
 <script src="./skebob.js?v=qa-f52fbe13a954"></script>
-<script src="./grotto.js?v=2"></script><script src="./afterglow.js?v=qa-04b05f8d2260"></script><script src="./beacon-finale.js?v=qa-697259f3ddaf"></script><script src="./eyrie.js?v=qa-07509a0278ed"></script>
-<script src="./keep.js?v=qa-62c9132998cf"></script>
+<script src="./grotto.js?v=2"></script><script src="./afterglow.js?v=qa-6d620f9ed18e"></script><script src="./beacon-finale.js?v=qa-cb21b08a18cb"></script><script src="./eyrie.js?v=qa-7559068d77fe"></script>
+<script src="./keep.js?v=qa-de63f96e300d"></script>
 <script src="./forest.js?v=qa-b8270bac3719"></script>
 <script src="./islanders.js?v=1"></script><script src="./resident-stories.js?v=qa-f2ccb19b97d5"></script><script src="./pump-basin.js?v=qa-7ac042d80fe7"></script><script src="./voyage.js?v=qa-e9f1e8b25036"></script>
 <script src="./radio.js?v=qa-086adc8cdadb"></script>
 <script src="./field-camp-art.js?v=qa-ef677e2df463"></script>
-<script src="./raids.js?v=qa-0f77ded8017f"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-70a98e6a7130"></script>
+<script src="./raids.js?v=qa-0f77ded8017f"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-01bdb445387a"></script>
 <script src="./jungle.js?v=qa-c3f38b6abada"></script><script src="./townsfolk.js?v=qa-1669ce4d92e8"></script><script src="./bay.js?v=qa-9f0ee0afaddf"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-4b5bf818d731"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f67148ab5297"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-fcc61074ee3f"></script><script src="./house-details.js?v=qa-855472a20061"></script><script src="./house-loot.js?v=qa-5a49770734ad"></script><script src="./locker.js?v=qa-c6c23d43a9a2"></script><link rel="stylesheet" href="./locker.css?v=qa-43e3a6a96cf5">
 <script src="./score.js?v=qa-d3d71763f528"></script>
 <script src="./matter.js?v=spark2"></script>
@@ -8840,6 +8840,7 @@ for(let i=2;i<Se-2;i++){
       await shoreline();
     }
     function add(x,z,k,s,a,y=Mn(x,z)){
+      if(distance(x,z,Afterglow.mine)<8)return;
       if(k<5&&ShellBay.clearView(...Nf(x,z)))return;
       if((k<5||k===7||k===8||k===9)&&SahurRaids.reserved(x,z,k<5?Math.max(5,5.2*s):1.5*s))return;
       if(Ridge.bank(x,z,k<5?3*s:1))return;
@@ -9715,6 +9716,9 @@ for(let j=-3;j<=2;j++){
         houses.push({room,front,roof});
       }
       const post=ForestPost.build(group(camp,Mn(...camp)),art,block,home);
+      const mine=group(Afterglow.mine,Mn(...Afterglow.mine))
+      art(mine,'Заброшенная шахта',0,0,0,Afterglow.headframe)
+      block(mine,0,-3.6,7,3.8,4)
       const mill=group(millSite,Mn(...millSite));
       block(mill,0,0,5,5,10);
       art(mill,"Старая мельница",0,0,0,({pole,cone,box,rod,bud})=>{
@@ -9910,7 +9914,7 @@ for(let col=0;col<Se;col++,k++){
    if(Math.abs(u)<105+r&&v>-138-r&&v<45+r||u>-116-r&&u<-24+r&&v>45-r&&v<132+r)return false;
    if(sinkField(x,z)>.01||Ridge.nests.some(([a,b])=>Math.hypot(x-a,z-b)<25+r)||
        Ridge.camps.some(([a,b])=>Math.hypot(x-a,z-b)<13+r))return false;
-   const protectedSites=[[1080,2522,52],...Wilds.sites.map(([a,b],i)=>[a,b,i?57:29]),
+   const protectedSites=[[...Afterglow.mine,9],[1080,2522,52],...Wilds.sites.map(([a,b],i)=>[a,b,i?57:29]),
      [...Wilds.millSite,12],[mapX(1198),mapZ(115),65],[mapX(2270),mapZ(2680),47],
      [1232,2366,17],[1253,2351,12],[1267,2371,12],[1238,2380,12]];
    if(protectedSites.some(([a,b,d])=>Math.hypot(x-a,z-b)<r+d))return false;
@@ -10998,6 +11002,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         ["Западный мыс",...CapeExplore.entry("west"),"cave",false],
         ["Восточный мыс · арка ветров",...CapeExplore.entry("east"),"arch",false],
         [Cedar.name,Cedar.X,Cedar.Z,"village",true,[Cedar.X+28,Cedar.Z+5]],
+        ["Заброшенная шахта",...Afterglow.mine,"cave",false],
         ["Старая мельница",...Wilds.millSite,"mill",false,[Wilds.millSite[0],Wilds.millSite[1]+8]],
       ];
       for(const l of CapeExplore.landmarks()){
@@ -11118,7 +11123,15 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         if(eyrie?.destination){
           const q=eyrie.destination,x=sx(rx(q.x)),y=sy(ry(q.z))
           ctx.save();ctx.translate(x,y);ctx.fillStyle="#221d34";ctx.fillRect(-10,-20,20,20)
-          ctx.fillStyle="#ffcc58";ctx.font="bold 18px monospace";ctx.textAlign="center";ctx.fillText("!",0,-4);ctx.restore()
+          ctx.fillStyle="#ffcc58";ctx.font="bold 18px monospace";ctx.textAlign="center";ctx.fillText("!",0,-4)
+          if(eyrie.followup){
+            const name=eyrie.followup
+            ctx.font="bold 14px monospace"
+            const width=ctx.measureText(name).width+14
+            ctx.fillStyle="#221d34";ctx.fillRect(-width/2,-44,width,23)
+            ctx.fillStyle="#ffe2a8";ctx.fillText(name,0,-28)
+          }
+          ctx.restore()
         }
         if(keep&&(rescue.finale||keep.data.started)&&!keep.data.end){
           const x=sx(rx(fort[0]+gate[0])),y=sy(ry(fort[1]+gate[1]))
@@ -27078,14 +27091,6 @@ diffuseColor.a*=wetlandAlpha;`,
     voyage.residents=ResidentStories.create(be,c,CoveArt,Harbour,Fl,questFloor,voyage,()=>({chapter:rescue.chapter,delivered:!rescue.prologue,freed:rescue.campCleared,castle:castle.data}));
     voyage.mountainRaid=()=>eyrie?.patrolling;
     voyage.cover=Bombs.cover;
-    voyage.nestEntrance=()=>eyrie?.destination;
-    voyage.nextName=()=>eyrie?.followup;
-    voyage.barbacan=()=>{
-      if(!castle.data.started&&!castle.data.end){
-        const [dx,dz]=keepExteriorPlan().entrance,[x,z]=Wilds.sites[1]
-        return new Z(x+dx,questFloor(x+dx,z+dz),z+dz)
-      }
-    }
     voyage.blocked=(a,b)=>Wilds.blocked(a,b)||(rescue?.raidsOnLand?.trace(a,b)??1)<1;
     voyage.raidApproach=(a,b)=>{
       const x=a.x,z=a.z,g=Cove.floor(x,z);
@@ -27197,6 +27202,7 @@ diffuseColor.a*=wetlandAlpha;`,
       play:(...args)=>g.play(...args),music:()=>KordaScore.combat(),acquire:Journey.acquire});
     const castle=keep=createKeep(be,c,CoveArt,castleAPI);
     eyrie=createEyrie(be,c,CoveArt,castle,{...castleAPI,ridge:Ridge,floor:Mn,beacon:{x:mapX(1198),z:mapZ(115)},
+      stations:[Afterglow.mine,voyage.sites.sluice,[Wilds.millSite[0],Wilds.millSite[1]+6]],stationFloor:questFloor,
       guard:()=>makeGuard('guard'),bird:()=>makeBird(),cover:Bombs.cover,play:(...args)=>g.play(...args),music:()=>KordaScore.combat(),
       change:inside=>{keep=inside?eyrie:castle;document.body.classList.toggle("inEyrie",inside)},
       supply:items=>Arsenal.collect(items),save:()=>snapshot("auto"),forceTop:()=>w.fixedMode(true)
@@ -28455,7 +28461,8 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     if(location.hash==="#beacon"&&castle.data.eyrie?.line?.complete)visitHeights(1198,145);
     if(Afterglow.codes.includes(location.hash.slice(1))&&castle.data.eyrie?.done){
-      visitColony();eyrie.enterLine()
+      const site=eyrie.destination
+      if(site){Yt(true,false,Cove.district(site.x,site.z));C.checkpoint(site.x,site.z);w.reset(C.p);C.refresh(w,dt);nt()}
     }
     const mission=location.hash.match(/^#mission([2-6])$/)?.[1]
     if(mission){

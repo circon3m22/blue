@@ -56,6 +56,7 @@ const BeaconFinale=(()=>{
     // Every legal turn preserves the sum modulo 3. Recover malformed old saves.
     if(s.gears.reduce((a,b)=>a+b,0)%3)s.gears=[1,2,0];
     for(const field of ['records','pylons','dead'])s[field]=Number(s[field])&7;
+    s.siege=Number(s.siege)&127;
     s.anchor=Array.isArray(s.anchor)&&s.anchor.length===2&&s.anchor.every(Number.isFinite)?s.anchor:null;
     if(s.complete){s.step=8;s.records=s.pylons=7;s.gears=[0,0,0]}
     else{if(s.step>=3)s.gears=[0,0,0];if(s.step>=6)s.records=7;if(s.step>=7)s.pylons=7}
@@ -218,10 +219,17 @@ function createBeaconFinale(T,scene,art,castle,api){
     if(typeof islandCharacter==='function'){
       operator=islandCharacter(art,'keeper');operator.name='Смотритель Северного маяка';operator.position.copy(pos(1.8,-.9));operator.scale.setScalar(1.02);stage.add(operator);
     }
-    for(const [i,[x,z]] of [[-3,18],[3,18],[0,22]].entries()){
+    for(const [i,[x,z]] of [[-3,18],[3,18],[0,22],[-4,35],[4,35],[-4,41],[4,41],[-2,36],[2,36],[0,42]].entries()){
       const g=api.guard(),home=pos(x,z);g.root.position.copy(home);g.root.visible=false;
       const ring=new T.Mesh(new T.RingGeometry(.92,1,32),new T.MeshBasicMaterial({color:0xff6550,side:T.DoubleSide}));ring.rotation.x=-PI/2;ring.visible=false;
-      stage.add(g.root,ring);Object.assign(g,{rook:true,beacon:true,tag:'beacon-'+i,id:i,home,p:g.root.position,hp:5+i,ring,wind:0,timer:.5+.25*i,hit:0,radius:.62});units.push(g);
+      if(i===9){
+        g.root.scale.setScalar(1.48)
+        mesh(g.root,'Начальник караула',({box,cone})=>{
+          for(const d of [-1,1]){box(iron,d*.41,1.08,0,.39,.27,.54);cone(copper,d*.48,1.36,0,.12,.34,.12)}
+          box(amber,0,.92,.35,.34,.32,.08,0,0,.79)
+        })
+      }
+      stage.add(g.root,ring);Object.assign(g,{rook:true,beacon:true,tag:'beacon-'+i,id:i,home,p:g.root.position,hp:i===9?16:i>=3?4:5+i,ring,wind:0,timer:.5+.25*i,hit:0,radius:.62});units.push(g);
     }
   }
   const titles=['Встреча у северного маяка','01 · Архив смотрителя','02 · Восстановление сети','03 · Обратная волна','04 · Дозор короны','05 · Три улики','06 · Резонатор','07 · Последний сигнал','08 · Возвращение'];
@@ -276,12 +284,22 @@ function createBeaconFinale(T,scene,art,castle,api){
       castle.persist();if(!s.rewarded){s.rewarded=true;castle.persist();for(let i=0;i<12;i++)api.coin();api.heal();api.supply?.({tea:1,ammo:30});}
     }
     close();api.travel(mouth.clone().add(new T.Vector3(0,0,1.4)),oldTop);persist();
-    if(finish)showDialogue('КОРДА · ПОСЛЕДНИЙ СВЕТ',[
+    if(!finish)return
+    const farewell=()=>showDialogue('КОРДА · ПОСЛЕДНИЙ СВЕТ',[
       'Черемша · Теперь слышен только обычный маяк. Я передал в Ракушки: в море снова безопасно.',
       'Кнопик · Значит, больше ни одного корабля не заберёт корона. А лекарства наконец добрались до тех, кто ждал.',
       'Черемша · Хорошая работа, друг. Теперь остров наш дом. Куда пойдём дальше?',
       'ИСТОРИЯ ЗАВЕРШЕНА · Награда: 12 дублонов, припасы и полное здоровье. Можно продолжать свободное исследование Корды.'
     ],()=>{persist()});
+    if(!api.film)return farewell()
+    api.film('КОРДА  ·  СВОБОДНЫЙ ФАРВАТЕР',[
+      [.36,'Черемша · Видишь огни за мысом? Первое судно уже прошло над рифом.'],
+      [3.51,'Кнопик · «Ласточка» вызывает порт. Ракушки, встречайте!']
+    ],(cam,t,ease)=>{
+      const u=ease(0,6.6),a=.22+u*1.15,r=8+u*24
+      cam.position.set(bx+r*sin(a),mouth.y+3+u*15,bz+8+r*cos(a))
+      cam.lookAt(bx,mouth.y+1+u*7,bz+10-12*u)
+    },farewell)
   }
   function updateObjects(s){
     if(!built)return;
@@ -294,28 +312,30 @@ function createBeaconFinale(T,scene,art,castle,api){
     }
     gate.visible=locked();const coreColor=s.step>=8||s.complete?teal:amber;coreLens.material.color.setHex(coreColor);coreLens.material.emissive.setHex(coreColor);coreLens.rotation.y=clock*.53;
     if(lights.length)lights.at(-1).color.setHex(s.step>=8||s.complete?0x9ee5d5:0xffd095);
-    for(const g of units){if(s.dead&1<<g.id){g.hp=0;g.root.visible=false;g.ring.visible=false}}
+    for(const g of units){if(g.id<3?s.dead&1<<g.id:s.siege&1<<(g.id-3)){g.hp=0;g.root.visible=false;g.ring.visible=false}}
     operator?.pose?.(clock,0);if(operator)operator.rotation.y=hero?Math.atan2(hero.x-operator.position.x,hero.z-operator.position.z):0;
   }
   function offered(text,fn){pending=fn;act.hidden=false;act.textContent=text}
   function action(){if(!pending||api.paused()||dialog||!chart.hidden)return;const fn=pending;pending=null;act.hidden=true;fn()}
   act.onclick=action;
-  function hintText(){const s=state();if(s.step===2){const next=plan.solution(s.gears)[0];return next===undefined?'Сеть уже восстановлена.':'Следующая полезная рукоять: '+(next+1)+'. Бирюзовый — верно.'}if(s.step===3)return 'Дождись нижней отметки поплавка; используй прыжок или перекат, когда приближается оранжевая дуга.';if(s.step===4)return 'Дым у щита позволяет открыть его, даже если дозор не побеждён.';if(s.step===5)return 'Пункты записи можно посетить в любом порядке.';if(s.step===6)return 'Погаси три изолятора по краям камеры. Уходи перекатом или прыгай через бегущую волну.';return 'Следуй к жёлтой отметке на карте.'}
+  function hintText(){const s=state();if(s.step===2){const next=plan.solution(s.gears)[0];return next===undefined?'Сеть уже восстановлена.':'Следующая полезная рукоять: '+(next+1)+'. Бирюзовый — верно.'}if(s.step===3)return 'Дождись нижней отметки поплавка; используй прыжок или перекат, когда приближается оранжевая дуга.';if(s.step===4)return 'Дым у щита позволяет открыть его, даже если дозор не побеждён.';if(s.step===5)return 'Пункты записи можно посетить в любом порядке.';if(s.step===6)return 'После каждой волны караула отключай один из трёх отводов. Уходи перекатом или прыгай через бегущую волну.';return 'Следуй к жёлтой отметке на карте.'}
   hint.onclick=()=>{api.stop();note(hintText(),7)};
+  const isolated=s=>[1,2,4].filter(bit=>s.pylons&bit).length
   function combat(dt,s){
     for(const g of units){
-      const live=s.step===4&&!api.peace()&&g.hp>0;g.root.visible=live;g.ring.visible=false;if(!live||g.gearStun){g.wind=0;continue}
+      const live=(g.id<3?s.step===4:s.step===6&&g.id<[5,7,10][isolated(s)])&&!api.peace()&&g.hp>0;g.root.visible=live;g.ring.visible=false;if(!live||g.gearStun){g.wind=0;continue}
       if(api.cover?.(g.p,hero)){g.wind=0;continue}
+      const captain=g.id===9,reach=captain?2.75:1.6,windup=captain?.94:.62
       const d=dist(g.p,hero),v=hero.clone().sub(g.p);v.y=0;v.normalize();if(d>.18)g.root.rotation.y=Math.atan2(v.x,v.z);
       g.timer-=dt;g.hit=max(0,g.hit-dt);let swing=0,walk=0;
-      if(g.wind){g.wind=max(0,g.wind-dt);g.ring.visible=true;g.ring.position.copy(g.aim);g.ring.position.y+=.09;g.ring.scale.setScalar(1.5);swing=1-g.wind/.62;
-        if(g.wind===0){if(dist(g.aim,hero)<1.6&&!api.dodge()&&trace(g.aim,hero)>.98)api.hurt();api.play('choppy',g.p,.47);g.timer=1.27;}
-      }else if(d<1.6&&g.timer<=0&&trace(g.p,hero)>.98){g.wind=.62;g.aim=hero.clone();g.aim.y=baseY;fighting=clock+4;api.music()}
-      else if(d<15&&d>1.18&&trace(g.p,hero)>.98){g.p.addScaledVector(v,dt*(g.hit?.56:1.8));collide(g.p);walk=1}
+      if(g.wind){g.wind=max(0,g.wind-dt);g.ring.visible=true;g.ring.position.copy(g.aim);g.ring.position.y+=.09;g.ring.scale.setScalar(reach);swing=1-g.wind/windup;
+        if(g.wind===0){if(dist(g.aim,hero)<reach&&!api.dodge()&&trace(g.aim,hero)>.98)api.hurt();api.play('choppy',g.p,.47);g.timer=1.27;}
+      }else if(d<reach&&g.timer<=0&&trace(g.p,hero)>.98){g.wind=windup;g.aim=hero.clone();g.aim.y=baseY;fighting=clock+4;api.music()}
+      else if(d<15&&d>1.18&&trace(g.p,hero)>.98){g.p.addScaledVector(v,dt*(g.hit?.56:captain?2.4:1.8));collide(g.p);walk=1}
       g.p.y=baseY;g.pose(clock*9,walk,1.55*sin(swing*PI),false);
     }
   }
-  function struck(g){if(!g?.beacon)return false;if(!g.hp){const s=state();s.dead|=1<<g.id;persist()}return true}
+  function struck(g){if(!g?.beacon)return false;if(!g.hp){const s=state();if(g.id<3)s.dead|=1<<g.id;else s.siege|=1<<(g.id-3);persist()}return true}
   function hazards(dt,s){
     surge.visible=s.step===3;coreRing.visible=s.step===6&&!s.complete;
     if(s.step===3){
@@ -325,7 +345,7 @@ function createBeaconFinale(T,scene,art,castle,api){
       const u=hero.x-bx,v=hero.z-baseZ;if(!pulseHit&&!api.peace()&&abs(u-15)<4.4&&abs(v-z)<.49){pulseHit=true;if(!api.dodge())api.hurt()}
     }
     if(s.step===6){
-      wave+=dt;const r=(wave%4.6)*2.1;coreRing.position.copy(pos(...sites.core,.085));coreRing.scale.setScalar(max(.01,r));
+      wave+=dt;const r=(wave%4.6)*(2.1+.48*isolated(s));coreRing.position.copy(pos(...sites.core,.085));coreRing.scale.setScalar(max(.01,r));
       if(r<previousWave)waveHit=false;previousWave=r;const d=dist(hero,pos(...sites.core));
       if(!waveHit&&!api.peace()&&d>1&&abs(d-r)<.49){waveHit=true;if(!api.dodge())api.hurt()}
     }
@@ -365,12 +385,34 @@ function createBeaconFinale(T,scene,art,castle,api){
       text='Соедини сеть · '+s.gears.map(v=>['◆','▲','●'][v]).join('  ')+' · повернёшь рукоять — соседняя идёт обратно.';
       const a=order[0];if(near(a.q))offered('Повернуть рукоять '+(a.i+1),()=>{s.gears=plan.rotate(s.gears,a.i);api.play('signal',p,.5,1+.12*a.i);if(s.gears.every(v=>v===0))advance(3,a.q,'Смотритель · Есть питание. Восточный затвор открывается только в отлив.');else persist();});
     }else if(s.step===3){target=sites.sluice;const low=.5+.5*sin(pulse*1.16);text=low<.38?'Поплавок внизу · замкни затвор':'Пересечь канал · дождаться отлива ('+Math.round(low*100)+'%)';if(near(target)&&low<.38)offered('Замкнуть затвор в отлив',()=>{journal('sluice','Обратная волна','Подмаячная насосная защищает древние шлюзы от обратной волны.');advance(4,sites.sluice,'Черемша · Путь открыт. У щита ещё оставшийся дозор Сахуров. Дым сработает, если подойдёшь к самому щиту.');});}
-    else if(s.step===4){target=sites.guard;const live=units.filter(g=>g.hp),concealed=!!api.cover?.(p,p);text=api.peace()||!live.length?'Щит свободен · подключи регистраторы':'Дозор · '+live.length+' · победи его или укрой щит дымом';if(near(target)&&(!live.length||concealed||api.peace()))offered('Подключить регистраторы',()=>{for(const g of units)g.root.visible=g.ring.visible=false;advance(5,sites.guard,'Смотритель · Записи из трёх комнат. Прочти их в любом порядке.');});}
+    else if(s.step===4){target=sites.guard;const live=units.filter(g=>g.id<3&&g.hp),concealed=!!api.cover?.(p,p);text=api.peace()||!live.length?'Щит свободен · подключи регистраторы':'Дозор · '+live.length+' · победи его или укрой щит дымом';if(near(target)&&(!live.length||concealed||api.peace()))offered('Подключить регистраторы',()=>{for(const g of units)g.root.visible=g.ring.visible=false;advance(5,sites.guard,'Смотритель · Записи из трёх комнат. Прочти их в любом порядке.');});}
     else if(s.step===5){const left=options(sites.records,s.records),a=left[0];target=a?.q||sites.guard;text='Собери доказательства · '+[0,1,2].filter(i=>s.records&1<<i).length+'/3';if(a&&near(a.q))offered('Исследовать '+logs[a.i][0].toLowerCase(),()=>{
       s.records|=1<<a.i;journal('record'+a.i,logs[a.i][0],logs[a.i][1],'clue');api.play('signal',p,.6,1.12);note('Кнопик · '+logs[a.i][1],9);
       if(s.records===7)advance(6,a.q,'Смотритель · Теперь ясно, что произошло. Главная дверь открыта. Изолируй три питающих отвода, не подходи к бегущему кольцу.');else persist();
     });}
-    else if(s.step===6){const left=options(sites.pylons,s.pylons),a=left[0];target=a?.q||sites.core;text='Изолируй резонатор · '+[0,1,2].filter(i=>s.pylons&1<<i).length+'/3 · уходи от волны';if(a&&near(a.q))offered('Отсоединить отвод '+(a.i+1),()=>{s.pylons|=1<<a.i;api.play('signal',p,.75,.73);if(s.pylons===7)advance(7,a.q,'Кнопик · Все отводы отключены. Остался безопасный перевод на обычный свет.');else persist();});}
+    else if(s.step===6){
+      const guards=units.filter(g=>g.id>=3&&g.hp&&g.root.visible)
+      const a=options(sites.pylons,s.pylons)[0]
+      target=a?.q||sites.core
+      const phase=isolated(s)
+      text='Резонатор · '+phase+'/3 · перепрыгни кольцо'
+      if(guards.length){
+        text=(phase===2?'Последний караул':'Защита резонатора')+' · осталось '+guards.length
+        if(near(sites.core,10)){
+          const enemy=guards[0].p
+          target=[enemy.x-bx,enemy.z-baseZ]
+        }
+      }else if(a&&near(a.q))offered('Отсоединить отвод '+(a.i+1),()=>{
+        s.pylons|=1<<a.i;api.play('signal',p,.75,.73)
+        if(s.pylons===7){
+          coreRing.visible=false
+          advance(7,a.q,'Кнопик · Все отводы отключены. Остался безопасный перевод на обычный свет.')
+        }else{
+          s.anchor=a.q.slice();api.checkpoint(pos(...a.q));persist()
+          note(phase?'Черемша · Начальник караула у линзы! Уходи из широкого круга.':'Смотритель · Разряд ускоряется! Ещё один отряд у северных опор.',3)
+        }
+      })
+    }
     else if(s.step===7){target=sites.core;text='Перевести маяк на обычный, независимый контур';if(near(target,2.65))offered('Восстановить маяк',()=>{
       journal('answer','Причина шторма','Король использовал резонаторы короны, чтобы усилить шторм, пытаясь вернуть сына. Машину прилива перегрузило: её защитный механизм поднял риф. Повреждённая сеть выпускала жёлтую энергию. Смотритель повторил SOS «Ласточки». Опасный контур изолирован.','clue');
       const restored='Черемша · Ура! Нормальный сигнал маяка вернулся. Поднимайся, я жду наверху.';

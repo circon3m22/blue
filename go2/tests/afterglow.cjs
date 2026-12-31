@@ -8,7 +8,7 @@ function run(data={end:true,eyrie:{done:true,saved:7,dead:{}}},peace=false){
   const env=vm.createContext({document:{createElement:node,getElementById:node},addEventListener:nil,
     Grotto:{iceWave:()=>({cancel:nil})},SkebobFlight:{hide:nil}})
   vm.runInContext(['skebob','afterglow','eyrie'].map(read).join('\n;'),env)
-  const api={ridge:{nests:[[5,12,93]]},guard:()=>({root:new T.Group(),pose:nil}),
+  const api={stations:[[1202,2155],[890,2150],[1119,1756]],ridge:{nests:[[5,12,93]]},guard:()=>({root:new T.Group(),pose:nil}),
     dodge:()=>false,peace:()=>peace,fixed:()=>true,paused:()=>false,play:nil,heal:nil,coin:nil,
     travel:v=>p.copy(v),checkpoint:nil,forceTop:nil,floor:()=>3,change:nil,hurt:nil,music:nil}
   const y=env.createEyrie(T,scene,()=>new T.Group(),{data,persist:nil},api)
@@ -26,10 +26,20 @@ test('all stations, guards and the full cart track have a return route on the co
 test('legacy victory opens rail, escort waits, tide cycles, lenses align, final exit stays cleared',()=>{
   const {y,p,items,tick,line}=run(undefined,true)
   assert.ok(y.destination)
-  y.enterLine()
   const visits=new Set()
   let waited=false,locks=0
-  for(let n=0;y.inside&&n<1800;n++){
+  for(let n=0;n<2800&&!line()?.complete;n++){
+    if(!y.inside){
+      const site=y.destination
+      assert.equal(site.x,[1202,890,1119][visits.size])
+      tick()
+      assert.equal(y.inside,false)
+      p.copy(site);tick()
+      assert.equal(y.inside,false)
+      assert.equal(items.button.textContent,'Начать миссию')
+      items.button.onclick()
+      assert.equal(y.inside,true)
+    }
     tick()
     visits.add(y.roomId)
     if(line().step===3&&line().chapter===0&&!waited){
