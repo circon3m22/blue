@@ -89,17 +89,9 @@ main{position:relative;height:100dvh;overflow:clip;display:flex;flex-direction:c
 #genre{display:flex;justify-content:center;gap:12px;align-items:center;text-transform:uppercase;letter-spacing:.16em;font-size:clamp(11px,1vw,15px);font-weight:600}
 #nm{font:700 clamp(36px,min(4.5vw,7dvh),68px)/1.13 var(--disp);letter-spacing:-.05em;margin:10px 0 6px}
 .library-stats{margin-top:7px;min-height:1.5em;color:#e4ebff;font-size:14px;font-variant-numeric:tabular-nums}
-/* The GO2 reveal clock is presentation only; release access is independent. */
-.go2-countdown[hidden]{display:none}
-.go2-countdown{display:flex;align-items:center;gap:6px 12px;color:#e7dfea;font-size:12px;line-height:1.25;flex-wrap:wrap}
-.go2-countdown strong{font:650 24px/1 var(--disp);font-variant-numeric:tabular-nums;letter-spacing:.045em;color:#ffdf80;white-space:nowrap}
-.go2-countdown.shelf{justify-content:center;margin:3px 0 9px}
-.go2-countdown.shelf strong{font-size:clamp(18px,3.8dvh,24px)}
-.go2-countdown.detail-clock{margin:0 0 14px;padding:12px 15px;border:1px solid #f4d68b38;border-radius:14px;background:#1b1528b8;max-width:480px}
-.go2-countdown.detail-clock strong{font-size:clamp(26px,5vw,36px)}
-.go2-countdown.detail-clock span{display:flex;flex-direction:column;gap:3px;min-width:0}
-.go2-countdown small{color:#c3b9cf;font-size:11px}
-@media(max-height:465px){.go2-countdown.shelf{margin:2px 0 5px}.go2-countdown.shelf strong{font-size:17px}.go2-countdown.detail-clock{padding:9px 12px;margin-bottom:8px}}
+/* GO2 reveal countdown is displayed inside the disabled launch button only. */
+#go2-button-countdown[hidden],#play[data-go2-countdown] #lbl{display:none}
+#play[data-go2-countdown] #go2-button-countdown{font-size:clamp(17px,4vw,23px);font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:.045em;white-space:nowrap}
 .dots{display:flex;align-items:center;justify-content:center;margin-top:6px}
 .dots button{width:26px;height:32px;padding:0;display:grid;place-items:center}
 .dots button::after{content:"";width:7px;height:7px;border-radius:8px;background:#ffffff75;transition:width .5s var(--ease),background .3s}
@@ -505,9 +497,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
       <div id="genre"></div>
       <h1 id="nm"></h1>
     </div>
-    <div class="go2-countdown shelf" id="go2-shelf-countdown" role="timer" aria-live="off" hidden>
-      <span data-clock-label>До релиза</span><strong data-clock-value>--:--:--</strong>
-    </div>
     <div class="shelf-controls">
       <button class="ib nav prev" id="prev" aria-label="Предыдущая игра"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
       <button class="shelf-action" id="shelfAction" type="button" aria-labelledby="shelfLabel nm" aria-controls="detail"><span id="shelfLabel">Открыть</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
@@ -541,10 +530,6 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
         <div class="meta-size"><small>Размер</small><b id="mSize">—</b></div>
       </div>
       <div id="game-controls" style="--k:4">
-        <div class="go2-countdown detail-clock" id="go2-detail-countdown" role="timer" aria-live="off" hidden>
-          <strong data-clock-value>--:--:--</strong>
-          <span><b data-clock-label>До релиза</b><small>31 декабря · 17:00 · Хабаровск</small></span>
-        </div>
         <p class="auth-startup-feedback" id="auth-startup-feedback" role="status" hidden></p>
         <span class="install-status" id="install-feedback" role="status"></span>
         <div class="game-actions">
@@ -556,6 +541,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
           <button class="play" id="play" type="button" aria-describedby="install-feedback">
             <svg class="i f i-play" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
             <span id="lbl">Играть</span>
+            <span id="go2-button-countdown" role="timer" aria-live="off" hidden>--:--:--</span>
             <progress class="install-progress" id="install-progress" max="100" value="0" aria-hidden="true" hidden></progress>
           </button>
           <button class="ib remove-game" id="remove-game" type="button" aria-label="Удалить файлы игры с устройства" title="Удалить файлы игры с устройства" aria-describedby="install-feedback" hidden>
@@ -948,17 +934,13 @@ function go2Countdown(now=Date.now()){
   return {value:[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(pad).join(':'),done:seconds===0};
 }
 function renderGo2Countdown(){
-  const show=G[i]?.id==='go2'&&canSeeGo2(user)&&window.BlueGo2Access?.audience==='preload';
-  for(const id of ['#go2-shelf-countdown','#go2-detail-countdown']){
-    const timer=q(id);
-    timer.hidden=!show;
-    if(!show)continue;
-    const {value,done}=go2Countdown();
-    const label=done?'Ожидаем открытия доступа':'До релиза';
-    const digits=timer.querySelector('[data-clock-value]'),caption=timer.querySelector('[data-clock-label]');
-    if(digits.textContent!==value)digits.textContent=value;
-    if(caption.textContent!==label)caption.textContent=label;
-  }
+  const show=G[i]?.id==='go2'&&canSeeGo2(user)&&!canPlayGo2(user)&&window.BlueGo2Access?.audience==='preload'&&play.disabled&&!play.hidden&&lbl.textContent==='Релиз скоро';
+  const timer=q('#go2-button-countdown');
+  play.toggleAttribute('data-go2-countdown',show);
+  timer.hidden=!show;
+  if(!show)return;
+  const {value}=go2Countdown();
+  if(timer.textContent!==value)timer.textContent=value;
 }
 function show(first){
   const g=G[i];
@@ -1050,10 +1032,10 @@ function resetPlay(){
     'Закрытый доступ':downloading&&!applyingUpdate?progressLabel:
     action==='remove'?'Удаляем…':action==='install'?'Проверяем…':available?(preload?'Релиз скоро':updating?'Играть без обновления':playError&&error.action==='play'?'Повторить запуск':'Играть'):
     repair?'Восстановить':partial?'Продолжить загрузку':playError&&error.action==='install'?'Повторить установку':preload?'Предзагрузить':'Установить';
-  play.title=playError?error.message:allowed&&!available&&!online?'Для установки игры нужен интернет.':preload&&available?'Игра откроется после релиза.':'';
+  play.title=playError?error.message:allowed&&!available&&!online?'Для установки игры нужен интернет.':preload&&available?'Запуск пока закрыт.':'';
   q('#install-progress').hidden=!downloading||applyingUpdate;
   q('#install-progress').value=percent;
-  const notice=error?.message??(allowed&&repair?'Не все файлы игры на месте. '+(online?'Восстановите игру, чтобы продолжить.':'Подключитесь к интернету, чтобы восстановить игру.'):preload?(available?'Игра откроется после релиза. Файлы уже на устройстве.':'Предзагрузка доступна сейчас. Игра откроется после релиза.'):'');
+  const notice=error?.message??(allowed&&repair?'Не все файлы игры на месте. '+(online?'Восстановите игру, чтобы продолжить.':'Подключитесь к интернету, чтобы восстановить игру.'):preload?(available?'Файлы уже на устройстве. Ожидаем открытия доступа.':'Предзагрузка доступна сейчас. Запуск пока закрыт.'):'');
   const feedback=q('#install-feedback');
   feedback.textContent=notice;
   feedback.toggleAttribute('data-visible',Boolean(notice));

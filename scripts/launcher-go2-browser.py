@@ -82,19 +82,19 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
     # The reveal countdown uses Khabarovsk's absolute time, updates without
     # a reload, clamps to zero, and never opens a preloaded game.
     p.evaluate("""()=>{window.realNow=Date.now;window.qaNow=Date.parse('2026-12-31T16:59:58+10:00');Date.now=()=>window.qaNow}""")
-    p.wait_for_function("document.querySelector('#go2-detail-countdown [data-clock-value]').textContent==='00:00:02'")
-    assert p.locator('#go2-detail-countdown').is_visible()
+    p.wait_for_function("document.querySelector('#go2-button-countdown').textContent==='00:00:02'")
+    assert p.locator('#play #go2-button-countdown').is_visible() and p.locator('#lbl').is_hidden()
     p.evaluate("()=>{window.qaNow+=1000}")
-    p.wait_for_function("document.querySelector('#go2-detail-countdown [data-clock-value]').textContent==='00:00:01'")
+    p.wait_for_function("document.querySelector('#go2-button-countdown').textContent==='00:00:01'")
     p.evaluate("()=>{window.qaNow+=1000}")
-    p.wait_for_function("document.querySelector('#go2-detail-countdown [data-clock-value]').textContent==='00:00:00'")
-    assert 'Ожидаем открытия доступа' in p.locator('#go2-detail-countdown').inner_text()
+    p.wait_for_function("document.querySelector('#go2-button-countdown').textContent==='00:00:00'")
+    assert 'Ожидаем открытия доступа' in p.locator('#install-feedback').text_content()
     assert p.locator('#play').is_disabled() and p.evaluate("!BlueGo2Access.canPlay({id:'ordinary',email:'ordinary@test.invalid'})")
     p.evaluate("()=>{window.qaNow+=86400000}")
     assert p.evaluate("go2Countdown().value")== '00:00:00'
     p.locator('#back').click()
-    assert p.locator('#go2-shelf-countdown').is_visible()
-    assert p.locator('#go2-shelf-countdown [data-clock-value]').inner_text()=='00:00:00'
+    assert p.locator('#go2-shelf-countdown, #go2-detail-countdown').count()==0
+    p.locator('#go2-button-countdown').wait_for(state='hidden')
     p.locator('#shelfAction').click()
     p.evaluate("()=>{Date.now=window.realNow;renderGo2Countdown()}")
     # Normal activation, stale last-game shortcut and direct launcher calls
