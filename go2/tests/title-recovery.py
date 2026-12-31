@@ -1,4 +1,4 @@
-"""Real mandatory GO2 intro: interrupted HTTP media, recovery, failed artwork.
+"""Real mandatory GO2 intro: preflight, interrupted HTTP audio, failed artwork.
 CHROME=/path/to/chromium python go2/tests/title-recovery.py
 Uses actual MP3 and original WebGL assets. No artificial media clock.
 """
@@ -26,7 +26,8 @@ class Handler(SimpleHTTPRequestHandler):
             network.append((mode,dest))
             if mode == 'error':
                 self.send_error(404); return
-            if (mode == 'partial' and dest == 'audio') or mode == 'stalled':
+            if mode == 'slow-audio': time.sleep(8)
+            if mode == 'stalled':
                 # A valid stream starts near BLUE PRESENTS; the connection
                 # is left open without EOF, an error or further bytes.
                 self.send_response(200)
@@ -47,7 +48,7 @@ probe = """
 window.cues=[]
 const orig=HTMLMediaElement.prototype.play
 HTMLMediaElement.prototype.play=function(...args){
- if(this.src.includes('/audio/blue-intro.mp3')||this.src.startsWith('blob:')){
+ if(this.src.startsWith('blob:')){
     window.track=this
     cues.push(['play',performance.now(),this.src.startsWith('blob:')?'buffered':'native',navigator.userActivation.isActive])
     this.addEventListener('playing',()=>cues.push(['playing',performance.now(),this.currentTime]),{once:true})
@@ -81,7 +82,7 @@ def start(frame,mobile=False):
     item.tap() if mobile else item.click()
 
 def scene_visible(f):
-    return f.locator('#introScene').is_visible()
+    return f.locator('#introScene:not([hidden])').count()>0
 
 def complete(page,f):
     f.locator('#gameStart').wait_for()
@@ -96,41 +97,40 @@ def complete(page,f):
     assert collage and 2.85<=collage[-1][2]<3.65,cues
     assert (finishes[-1][1]-collage[-1][1])>=11000,cues
     assert not f.locator('#introFailure').is_visible()
+    assert not any(q[0]=='status' for q in cues),cues
     return cues
 
 def proof(page,name):
     if os.getenv('QA_PROOF'):
         page.screenshot(path=str(Path(os.environ['QA_PROOF'])/('intro-'+name+'.png')))
 
-def partial_audio(browser):
-    global mode
-    p,f,errors=open_game(browser,'partial')
-    start(f)
-    # First packet rendered, then real currentTime remains stuck in BLUE.
-    p.wait_for_timeout(4500)
-    state=f.locator('body').evaluate('()=>[track.currentTime,track.readyState]')
-    assert .1<state[0]<3,state
-    assert not scene_visible(f)
+def delayed_preflight(browser,case,mobile=False):
+    p,f,errors=open_game(browser,case,mobile)
+    f.locator('#opening').wait_for()
+    p.wait_for_timeout(2000)
+    # Both artwork and the complete audio precede the film clock. The
+    # waiting frame is black, no overlay, no skip, and no playing media.
+    assert f.locator('body').evaluate("()=>!window.track&&document.querySelector('#introStatus').hidden")
+    assert not f.locator('#unlockReel').is_visible()
+    assert f.locator('#skipReel,.go2-skip').count()==0
     assert not f.locator('#gameStart').is_visible()
-    proof(p,'buffering')
-    # Ordinary activation must not provide a shortcut while the first packet
-    # is stuck. The explicit skip affordance (or Escape after BLUE) is tested separately.
-    assert f.locator('#skipReel').is_visible()
-    for key in ('Space','Enter'):
+    proof(p,case+'-preflight')
+    start(f,mobile)
+    f.locator('#introScene:not([hidden])').wait_for()
+    for key in ('Escape','Space','Enter'):
         p.keyboard.press(key)
     assert not f.locator('#gameStart').is_visible()
     cues=complete(p,f)
     assert any(q[0]=='play' and q[2]=='buffered' for q in cues),cues
-    assert any(q[0]=='status' and 'Восстанавливаем' in q[2] for q in cues),cues
-    assert ('partial','empty') in network,network
-    print('PARTIAL RECOVERED',state,cues,flush=True)
+    assert (case,'empty') in network,network
+    assert not any(k==case and d=='audio' for k,d in network),network
+    print(case.upper(),'PREFLIGHT COMPLETED',cues[-6:],flush=True)
     release.set();p.close()
     assert not errors,errors
 
 def failure(browser,case,mobile=False):
     global mode
     p,f,errors=open_game(browser,case,mobile)
-    if case!='art':start(f,mobile)
     f.locator('#introFailure').wait_for()
     proof(p,case+'-fault')
     assert not f.locator('#gameStart').is_visible()
@@ -149,43 +149,37 @@ def failure(browser,case,mobile=False):
         start(f)
     elif mobile:f.locator('#introRetry').tap()
     else:f.locator('#introRetry').click()
+    # A browser that lost user activation while the retry preloaded may
+    # require the pre-film icon. It never advances an active film.
+    f.locator('#introScene:not([hidden]),#unlockReel:not([hidden])').first.wait_for()
+    if f.locator('#unlockReel').is_visible():start(f,mobile)
     cues=complete(p,f);print(case.upper(),'RETRY COMPLETED',cues[-6:],flush=True)
     if case=='error':
         f.locator('#replay').click()
-        f.locator('#introScene').wait_for(state='visible')
-        # Do not deliberately activate Skip when verifying the full replay.
+        f.locator('#introScene:not([hidden]),#unlockReel:not([hidden])').first.wait_for()
+        if f.locator('#unlockReel').is_visible():start(f,mobile)
+        f.locator('#introScene:not([hidden])').wait_for()
         assert not f.locator('#gameStart').is_visible()
         cues=complete(p,f);print('DESKTOP REPLAY',cues[-5:],flush=True)
     p.close()
     assert not errors,errors
 
-def deliberate_skip(browser):
-    p,f,errors=open_game(browser,'stalled')
+def mandatory(browser):
+    p,f,errors=open_game(browser,'normal')
+    f.locator('#unlockReel').wait_for()
+    # An obsolete dismissed marker from the former skip feature must not
+    # suppress the first complete viewing.
+    p.evaluate("localStorage.setItem('go2.ident.v5.dismissed','1')")
+    p.reload(wait_until='commit');f=p.frame_locator('iframe').first
     start(f)
-    skip=f.locator('#skipReel')
-    skip.wait_for(timeout=8000)
-    # A short pointer tap is not an accidental skip. Then deliberate hold
-    # exits while the actual media is stalled; no fabricated watched marker.
-    skip.click()
+    f.locator('#introScene:not([hidden])').wait_for()
+    for key in ('Escape','Space','Enter','ArrowRight'):
+        p.keyboard.press(key)
+    p.mouse.dblclick(400,220)
+    assert f.locator('#skipReel,.go2-skip').count()==0
     assert not f.locator('#gameStart').is_visible()
-    before=time.monotonic();skip.click(delay=850)
-    f.locator('#gameStart').wait_for(timeout=2000)
-    assert time.monotonic()-before<2.1
-    assert f.locator('body').evaluate("()=>localStorage.getItem('go2.ident.v5.seen')") is None
-    assert f.locator('body').evaluate("()=>localStorage.getItem('go2.ident.v5.dismissed')")=='1'
-    p.reload(wait_until='commit');p.frame_locator('iframe').first.locator('#gameStart').wait_for(timeout=15000)
-    release.set();p.close();assert not errors,errors
-    print('DELIBERATE SKIP',flush=True)
-
-def slow_graphics(browser):
-    p,f,errors=open_game(browser,'slow-graphics')
-    start(f)
-    f.locator('#introStatus').filter(has_text='Загружаем графику').wait_for()
-    proof(p,'graphics-wait')
-    assert not f.locator('#gameStart').is_visible()
-    assert f.locator('body').evaluate("()=>localStorage.getItem('go2.ident.v5.seen')") is None
-    cues=complete(p,f);print('SLOW GRAPHICS',cues,flush=True)
-    assert not errors,errors;p.close()
+    cues=complete(p,f);print('MANDATORY',cues[-6:],flush=True)
+    p.close();assert not errors,errors
 
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=root))
@@ -196,12 +190,12 @@ if __name__=='__main__':
             browser=pw.chromium.launch(executable_path=os.getenv('CHROME') or None,
              args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader',
                    '--autoplay-policy=document-user-activation-required','--disable-dev-shm-usage','--mute-audio'])
-            deliberate_skip(browser)
-            partial_audio(browser)
+            mandatory(browser)
+            delayed_preflight(browser,'slow-audio')
+            delayed_preflight(browser,'slow-graphics',True)
             failure(browser,'error')
             failure(browser,'stalled')
             failure(browser,'art',True)
-            slow_graphics(browser)
             browser.close()
     finally:
         release.set();server.shutdown()

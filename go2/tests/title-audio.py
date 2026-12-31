@@ -29,7 +29,7 @@ probe = """
 window.cues = []
 const play = HTMLMediaElement.prototype.play
 HTMLMediaElement.prototype.play = function() {
-  if (this.src.includes('blue-intro.mp3')) {
+  if (this.src.includes('blue-intro.mp3') || this.src.startsWith('blob:')) {
     cues.push(['play',navigator.userActivation.isActive])
     window.track = this
     this.addEventListener('playing', () => {
@@ -66,10 +66,13 @@ def check(browser, mobile):
     assert game.locator('#skipReel,.go2-skip').count()==0
     button = game.locator('#unlockReel')
     if mobile:
-        button.tap()
-        # Hold the first packet longer than the old silent fallback.
+        # Slow cold network: the unlock only appears when the complete
+        # audio and artwork are locally ready. No media clock can run yet.
+        game.locator('#opening').wait_for()
         time.sleep(4.5)
+        assert game.evaluate('!window.track && document.getElementById("introStatus").hidden')
         release.set()
+        button.tap()
     else:
         button.click()
     game.wait_for_selector('#gameStart')
@@ -78,7 +81,7 @@ def check(browser, mobile):
     cues = game.evaluate('cues')
     print('mobile' if mobile else 'desktop', cues)
     assert cues[0] == ['play', True]
-    # The scene loader can pause and resume the same track at the cut.
+    # The authored cut follows the already-prepared first frame.
     assert any(c[:2] == ['sound', True] for c in cues)
     assert any(c[0] == 'collage' and 3 <= c[1] < 15 for c in cues)
     if mobile:

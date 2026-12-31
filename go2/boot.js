@@ -48,10 +48,13 @@
  function watch(){
   cancelWait()
   if((!winter&&typeof KordaTitle!=='undefined'&&KordaTitle.active)||document.hidden||!needsFrame()||panel.dataset.state==='timeout')return
+  // A mandatory cinematic begins on a clean black frame; its cold GPU
+  // preparation is not a progress overlay. Keep bounded real recovery.
+  const cinematic=['north-film','blue-entry'].some(name=>document.documentElement.classList.contains?.(name))
   timer=setTimeout(()=>{
    timer=null
    if(!document.hidden&&needsFrame())show('timeout','Карта пока не нарисовалась','Можно подождать ещё или перезагрузить карту.','GOAT-FIRST-FRAME-TIMEOUT')
-  },15000)
+  },cinematic?45000:15000)
  }
  function fail(code,error,afterReady=false){
   if(!needsFrame()&&!(afterReady&&(code==='shader'||code==='render'||code==='runtime')&&ready&&!failed&&!lost))return

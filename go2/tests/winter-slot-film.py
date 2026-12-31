@@ -69,6 +69,10 @@ with sync_playwright() as pw:
             replay=f.locator('#replay')
             replay.tap() if mobile else replay.click()
             opening.wait_for(state='visible');start=time.monotonic()
+            f.locator('#introScene:not([hidden]),#unlockReel:not([hidden])').first.wait_for()
+            if f.locator('#unlockReel').is_visible():
+                f.locator('#unlockReel').tap() if mobile else f.locator('#unlockReel').click()
+                start=time.monotonic()
             insist_full('explicit replay must not skip')
             f.locator('#gameStart').wait_for(state='visible')
             replay_elapsed=time.monotonic()-start
@@ -98,7 +102,8 @@ with sync_playwright() as pw:
         p=browser.new_page(viewport={'width':800,'height':450})
         p.route('**/intro/index.html*',lambda r:r.fulfill(content_type='text/html',body='<html><body></body></html>'))
         p.goto(url,wait_until='commit');f=child(p,'/go2/')
-        f.locator('#unlockReel').click()
+        f.locator('#introFailure').wait_for(state='visible',timeout=120000)
+        f.locator('#introExit').click()
         f.locator('#gameStart').wait_for(state='visible',timeout=120000)
         assert p.evaluate("localStorage.getItem('go2.ident.v5.seen')") is None
         assert f.locator('#skipReel,.go2-skip').count()==0

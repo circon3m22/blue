@@ -126,22 +126,44 @@ test('revised scripts and styles use a consistent content-based URL',()=>{
  }
 });
 
-// First-entry film may now be skipped at the player's express choice after
-// BLUE. The voyage and arrival keep their original native cutscenes.
-test('controlled title skip is deliberate, independent of successful watching, and not a legacy global cutscene bypass',()=>{
+// Opening and subsequent native cutscenes are mandatory. The two
+// opening parts may not start until both actual resources are prepared.
+test('opening uses real preflight and cannot be skipped by keys, pointer or an old dismissed marker',()=>{
  for(const name of ['index.html','winter.html'])assert.ok(!read(name).includes('scene-skip.css'))
- for(const name of ['crossing.js','landing.js'])assert.ok(!/skipReel|crossingSkip|go2-skip|skipRequested|go2\.ident\.started/.test(read(name)),`legacy skip hook in ${name}`)
- const title=read('title.js');assert.match(title,/if\(watched\).*go2\.ident\.v5\.seen/);assert.match(title,/if\(skipped\)write\('go2\.ident\.v5\.dismissed','1'\)/);
- const block=title.slice(title.indexOf('  function clearSkip(){'),title.indexOf('  function intro(replay'));
- assert.ok(block.includes('skip.onpointerdown')&&block.includes('skip.onclick')&&block.includes('allowSkip'));
- const api=vm.runInNewContext(`let film=true,faulted=false,skipStarted=false,skipTimer,holdSkip,skipPointer=null,clock=0,results=[],timers=new Map(),sequence=0;
- let skip={hidden:true,classList:{add(){},remove(){}},setPointerCapture(){}};
- const setTimeout=(fn,ms)=>{timers.set(++sequence,{fn,at:clock+ms});return sequence},clearTimeout=id=>timers.delete(id);
- function tick(ms){let target=clock+ms;while(true){const next=[...timers].filter(([,v])=>v.at<=target).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;clock=next[1].at;timers.delete(next[0]);next[1].fn()}clock=target}
- function finish(watched,skipped){results.push([watched,skipped]);clearSkip();film=false}
- `+block+`;({skip,allowSkip,tick,results,press(){skip.onpointerdown({button:0,pointerId:1,stopPropagation(){}})},release(){skip.onpointerup({pointerId:1})},activate(){skip.onclick({detail:0,stopPropagation(){}})}})`);
- api.allowSkip();api.tick(2999);assert.equal(api.skip.hidden,true);api.tick(1);assert.equal(api.skip.hidden,false);
- api.press();api.tick(200);api.release();api.tick(700);assert.equal(api.results.length,0);
- api.press();api.tick(699);assert.equal(api.results.length,0);api.tick(1);assert.deepEqual(JSON.parse(JSON.stringify(api.results)),[[false,true]]);
- assert.equal(api.skip.hidden,true);api.activate();assert.equal(api.results.length,1);
+ for(const name of ['title.js','crossing.js','landing.js','interface.css'])assert.ok(!/skipReel|crossingSkip|go2-skip|skipRequested|skipFilm|allowSkip|go2\.ident\.dismissed|go2\.ident\.v5\.dismissed/.test(read(name)),`legacy skip hook in ${name}`)
+ const title=read('title.js');assert.match(title,/if\(watched\).*go2\.ident\.v5\.seen/);
+ assert.match(title,/clock>=filmTime\)\{finish\(true\)/);
+ assert.match(title,/if\(!film\|\|!watched&&!faulted\)return/);
+ assert.doesNotMatch(title,/Загружаем графику заставки|Буферизация заставки|Восстанавливаем звук заставки/);
+ assert.ok(title.includes("if(!winter&&!introCompleted&&!get('go2.ident.v5.seen'))"));
+ const block=title.slice(title.indexOf('  function prepared(){'),title.indexOf('  async function prepareAudio'));
+ const api=vm.runInNewContext(`let film=true,faulted=false,preparing=true,drawScene=null,audioReady=false,automatic=true,plays=0,gestures=0,cleared=0,animated=0;
+ const hidden=()=>false,playFilm=()=>plays++,showGesture=()=>gestures++,clearPreparation=()=>cleared++,animate=()=>animated++;
+ `+block+`;({prepared,graphics(){drawScene=()=>{};prepared()},audio(){audioReady=true;prepared()},counts(){return [plays,gestures,cleared,animated]}})`);
+ api.prepared();api.graphics();assert.deepEqual(Array.from(api.counts()),[0,0,0,0]);
+ api.audio();assert.deepEqual(Array.from(api.counts()),[1,0,1,1]);
+ api.prepared();assert.deepEqual(Array.from(api.counts()),[1,0,1,1]);
+ const engine=read('intro/engine.js'),child=read('intro/index.html');
+ assert.match(engine,/length:4/);assert.match(engine,/async function prime/);assert.match(child,/await engine.prime/);
+ assert.ok(title.includes('./intro/index.html?v='+cache('intro/index.html')));
+ assert.ok(child.includes('engine.js?v='+cache('intro/engine.js')));
+})
+
+test('confirmed New Game cannot bypass the opening or generate a destructive route while rotating or after a failure',()=>{
+ const title=read('title.js');
+ const consume=title.slice(title.indexOf('  function takeNewGame(watched){'),title.indexOf('  function finish(watched){'));
+ const click=title.slice(title.indexOf('  function beginNewGame(){'),title.indexOf("  by('titleLoad').onclick=()=>{"));
+ const api=vm.runInNewContext(`let newGamePending=false,launch=true,accepted=false,rotation,starts=0,routes=0,confirmations=0;
+ const window={go2Portrait:true,go2LandscapeAction(run){rotation=run}},button={},by=()=>button,
+ confirm=()=>{confirmations++;return accepted},intro=()=>{starts++},Campaign={newGameRoute:()=>{routes++;return 'winter-confirmed'}};
+ `+consume+click+`;({click(){button.onclick()},allow(){accepted=true},rotate(){window.go2Portrait=false;rotation()},takeNewGame,stats(){return [starts,routes,confirmations,newGamePending]}})`);
+ api.click();assert.deepEqual(Array.from(api.stats()),[0,0,1,false]); // cancelled confirmation
+ api.allow();api.click();assert.deepEqual(Array.from(api.stats()),[0,0,2,false]); // accepted, waiting rotation
+ assert.equal(api.takeNewGame(true),null); // no route before rotation
+ api.rotate();assert.deepEqual(Array.from(api.stats()),[1,0,2,true]);
+ assert.equal(api.takeNewGame(false),null);assert.deepEqual(Array.from(api.stats()),[1,0,2,false]); // genuine failure/exit
+ api.click();assert.deepEqual(Array.from(api.stats()),[2,0,3,true]); // accepted, now landscape
+ assert.equal(api.takeNewGame(true),'winter-confirmed');assert.deepEqual(Array.from(api.stats()),[2,1,3,false]);
+ assert.equal(api.takeNewGame(true),null);assert.equal(api.stats()[1],1); // once only
+ assert.match(title,/function finish\(watched\)\{[\s\S]*?const newTarget=takeNewGame\(watched\)/);
 })

@@ -69,6 +69,19 @@
   }
 
   async function request(action, id, callback) {
+    if (id === 'go2') {
+      // Finish the launcher's own shell install first, just like ordinary
+      // games. GO2 uses a different, more specific service-worker scope.
+      if (action === 'install') await worker();
+      const status = await window.BlueGo2Installer.request(action, callback);
+      // The marker is only a UI hint; every play still verifies the actual
+      // dedicated registration and cache.
+      try {
+        if (status.installed) localStorage.setItem(markerKey(id), status.release);
+        else localStorage.removeItem(markerKey(id));
+      } catch { /* Do not misreport a verified package when a hint cannot be saved. */ }
+      return status;
+    }
     const active = await worker();
     const release = window.BLUE_GAME_BUILDS[id].release;
     return new Promise((resolve, reject) => {

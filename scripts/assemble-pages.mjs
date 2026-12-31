@@ -71,8 +71,15 @@ await cp(join(root, 'games/goat/map/index.html'), join(target, 'games/goat/map/i
 await cp(join(root, 'korda'), join(target, 'korda'), { recursive: true });
 await cp(join(root, 'go2'), join(target, 'go2'), { recursive: true });
 const go2Offline=await buildGo2Offline(target);
-console.log(`GO2 optional offline pack: ${go2Offline.entries.length} files, ${go2Offline.bytes} bytes, ${go2Offline.release}`);
-const catalog = {};
+console.log(`GO2 launcher offline pack: ${go2Offline.entries.length} files, ${go2Offline.bytes} bytes, ${go2Offline.release}`);
+// GO2 is served by its own scoped worker. Keep the release and canonical
+// resource paths in the launcher catalog, but not in the root worker's games/
+// packs, so scope and storage remain independent.
+const catalog = { go2: {
+  version: go2Offline.release.slice(0,8), release: go2Offline.release, bytes: go2Offline.bytes,
+  paths: go2Offline.entries.map(([path]) => path),
+  launch: './go2/landscape.html?query=launch%3Dblue',
+} };
 const packs = {};
 for (const [id, build] of Object.entries(builds)) {
   const destination = join(target, 'games', id);
@@ -129,7 +136,7 @@ await writeFile(join(target, '.nojekyll'), '');
 const catalogPath = 'game-builds.js';
 const shell = [
   'playtime.js', 'sounds.js', 'console.css',
-  'index.html', 'auth-config.js', 'supabase.js', 'platform.js', 'music.js', 'aura.js', 'play-shader.js',
+  'index.html', 'auth-config.js', 'supabase.js', 'go2-install.js', 'platform.js', 'music.js', 'aura.js', 'play-shader.js',
   'blue-one/index.html', 'blue-one/achievements.js', 'blue-one/cloud.js', 'blue-one/one.js', 'blue-one/style.css',
   'blue-one/art.js',
   'aura-icon.svg', 'aura-icon.png', 'manifest.webmanifest', 'assets/icon-32.png', 'assets/icon-180.png',

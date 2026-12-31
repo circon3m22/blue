@@ -714,6 +714,7 @@ kbd{font:500 12px var(--ui);padding:4px 8px;border-radius:7px;background:var(--s
 <script src="game-builds.js"></script>
 <script src="auth-config.js"></script>
 <script src="supabase.js"></script>
+<script src="go2-install.js"></script>
 <script src="platform.js"></script>
 <dialog id="aura-dialog" aria-label="Кошелёк AURA"><div class="aura-shade"></div><div class="aura-world" id="aura-world"></div><button id="aura-close" class="ib" aria-label="Закрыть" type="button">×</button><div class="aura-readout"><small>AURA</small><strong id="aura-menu-total">—</strong></div></dialog>
 <script src="music.js"></script>
@@ -731,6 +732,8 @@ const G=[
  {id:'blue-one',app:true,n:'BLUE ONE',m:'ONE',art:'blue-one.webp',wallpaper:'blue-one-wallpaper.webp',fullArt:true,c:'#638bb5',g:'Программа',d:'Твои достижения во всех играх BLUE.'}
 ];
 const builds={...window.BLUE_GAME_BUILDS};
+// GO2 stays on its existing restricted card; the catalog alone does not grant access.
+delete builds.go2;
 const islandGame={
   id:'go2',n:'Knopik GO 2',m:'GO2',art:'../../go2/icon-512.png?v=palm2',wallpaper:'go2-coast.webp',
   fullArt:true,c:'#583872',g:'Приключение',
@@ -784,8 +787,7 @@ function syncIslandCard(){
   if(visible){
     const index=G.length;
     G.push(islandGame);
-    builds.go2={direct:'./go2/landscape.html?query=launch%3Dblue'};
-    applyStatus('go2',{installed:true});
+    if(window.BLUE_GAME_BUILDS?.go2)builds.go2=window.BLUE_GAME_BUILDS.go2;
     stage.insertAdjacentHTML('beforeend',tileMarkup(islandGame,index));
     tiles.push(stage.lastElementChild);
     const dot=document.createElement('button');
@@ -800,7 +802,8 @@ function syncIslandCard(){
     G.pop();tiles.pop().remove();dots.lastElementChild.remove();
     profileRows.get('go2')?.button.parentElement.remove();
     profileRows.delete('go2');
-    installed.delete('go2');profileChecked.delete('go2');delete builds.go2;
+    for(const set of [installed,updates,damagedPacks,partialPacks,removablePacks,profileChecked])set.delete('go2');
+    installErrors.delete('go2');delete builds.go2;
   }
   layout();show(true);
   if(visible&&requestedParams.get('game')==='go2'){
@@ -1264,7 +1267,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
       const code = params && params.get('game') === id && params.get('coop');
       const invite = code && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)
         ? `?coop=${encodeURIComponent(code)}` : '';
-      location.assign(builds[id].direct||`./games/${id}/${invite}`);
+      location.assign(builds[id].launch||builds[id].direct||`./games/${id}/${invite}`);
       navigating=true;
       return;
     }

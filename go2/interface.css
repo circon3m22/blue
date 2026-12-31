@@ -76,6 +76,12 @@ body:not([data-beach-graphics="3"]) #filmHelp{display:none}
 }
 #reel{position:absolute;inset:0;image-rendering:pixelated;width:100%;height:100%;pointer-events:none}
 #introScene{position:absolute;inset:0;pointer-events:none;border:0}
+#titleScene #introScene[hidden]{display:block!important;opacity:0}
+#titleScene.waiting-reel,#titleScene.reel-faulted{background:#000}
+#titleScene.waiting-reel #reel,#titleScene.reel-faulted #reel{visibility:hidden}
+#titleScene.showReel #introStatus:not([hidden]),#titleScene.showReel #introFailure:not([hidden]){display:none}
+#titleScene.reel-faulted #introStatus:not([hidden]){display:block}
+#titleScene.reel-faulted #introFailure:not([hidden]){display:flex}
 #titleScene.showReel :is(#reel,#introScene){width:min(100vw,177.778dvh);height:min(56.25vw,100dvh);margin:auto}
 #titleScene.showReel :is(.titleLockup,#menuSound,#replay){display:none}
 #titleScene.showReel:has(#unlockReel:not([hidden])) #reel{
@@ -85,7 +91,7 @@ body:not([data-beach-graphics="3"]) #filmHelp{display:none}
 #titleScene #opening:has(#unlockReel:not([hidden])){cursor:pointer;background:linear-gradient(transparent 62%,#100e26c4)}
 #titleScene #unlockReel{
  position:absolute;white-space:nowrap;bottom:10%;left:50%;transform:translateX(-50%);
- padding:.54em .94em .65em;gap:.56em;color:#251834;background:#ffd143;
+ padding:.54em .8em .65em;gap:0;color:#251834;background:#ffd143;min-width:44px;min-height:44px;justify-content:center;
  font-size:clamp(16px,min(5.1dvh,4.7vw),36px);clip-path:var(--cutout);
  box-shadow:inset 0 3px #fff3a7,inset 0 -5px #db742e
 }
@@ -240,15 +246,6 @@ body.at-title #titleScene .titleLockup button{white-space:nowrap}
  background:#101a31dc;border:2px solid #ffffff47;box-shadow:inset 0 -4px #0005;pointer-events:none}
 #thrustLever[data-gear=ahead] span:first-child{background:#ffcb54;color:#271c30}
 #thrustLever[data-gear=astern] span:last-child{background:#bc4939}
-
-/* Deliberate intro skip; preserving the unabridged default reel. */
-#titleScene #skipReel{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));min-height:44px;background:#1a2038e8;color:#fff4d8;padding:8px 13px;font:clamp(15px,3.8dvh,20px)/1 Tiny,monospace;clip-path:var(--ui-cut);z-index:2;isolation:isolate;touch-action:manipulation}
-#titleScene #skipReel span{color:#ffca57}
-#titleScene #skipReel:after{content:"";position:absolute;inset:auto 0 0;height:4px;background:#ffca57;transform:scaleX(0);transform-origin:left;transition:transform .13s;z-index:-1}
-#titleScene #skipReel.holding:after{transform:scaleX(1);transition-duration:.7s;transition-timing-function:linear}
-#titleScene #skipReel[hidden]{display:none!important}
-#titleScene #skipReel:focus-visible{color:#ffca57}
-@media (prefers-reduced-motion:reduce){#titleScene #skipReel:after{transition:none}}
 
 /* One scrollable, large-target portrait menu without booting the 3D world. */
 @media (orientation:portrait){

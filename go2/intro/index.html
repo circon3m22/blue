@@ -8,7 +8,7 @@
 </style>
 <canvas width="1920" height="1080"></canvas>
 <script src="assets.js?v=classic-f6f7714"></script>
-<script src="engine.js?v=classic-f6f7714"></script>
+<script src="engine.js?v=qa-2988abb3d470"></script>
 <script src="layout.js?v=classic-f6f7714"></script>
 <script src="logo.js?v=classic-f6f7714"></script>
 <script>
@@ -21,7 +21,7 @@
     const engine=await createEngine(canvas,ASSETS)
     TEX=engine.tex
     const draw=t=>engine.render(Math.min(t,DURATION-1e-4),SCENE,LOGO)
-    draw(0)
+    await engine.prime(SCENE,LOGO)
     return draw
   }
   function release(){

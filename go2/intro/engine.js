@@ -142,10 +142,31 @@ async function createEngine(canvas, ASSETS) {
     return t;
   };
   const tex = {};
-  await Promise.all(Object.entries(ASSETS.images).map(async ([k, url]) => {
-    const im = new Image(); im.src = url; await im.decode();
-    tex[k] = { t: texture(im, !k.startsWith('icon'), k.startsWith('icon') ? gl.NEAREST : gl.LINEAR), w: im.width, h: im.height };
-  }));
+  const images=Object.entries(ASSETS.images);
+  // Forty-six authored textures decode to more than 100 MiB. Upload a
+  // bounded group immediately, release its source image, then load the next.
+  // onload is sufficient for texImage2D and avoids Image.decode() promises
+  // that can remain pending indefinitely in a staged/invisible mobile frame.
+  let next=0;
+  async function upload(){
+    while(next<images.length){
+      const [k,url]=images[next++];
+      const im=await new Promise((resolve,reject)=>{
+        const image=new Image();
+        const timer=setTimeout(()=>failed(Error('Intro image timeout: '+url)),25000);
+        const done=()=>{clearTimeout(timer);image.onload=image.onerror=null;resolve(image)};
+        const failed=error=>{clearTimeout(timer);image.onload=image.onerror=null;reject(error)};
+        image.onload=done;image.onerror=()=>failed(Error('Missing intro image: '+url));
+        image.src=url;
+        if(image.complete&&image.naturalWidth)done();
+      });
+      if(gl.isContextLost())throw Error('Intro graphics context lost');
+      tex[k]={t:texture(im,!k.startsWith('icon'),k.startsWith('icon')?gl.NEAREST:gl.LINEAR),w:im.naturalWidth,h:im.naturalHeight};
+      // Drop the decoded CPU image reference after the synchronous upload.
+      im.removeAttribute('src');
+    }
+  }
+  await Promise.all(Array.from({length:4},upload));
   const lut = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_3D, lut);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -241,5 +262,23 @@ async function createEngine(canvas, ASSETS) {
     pending = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
   }
-  return { render, tex };
+  // Commit the actual first frame before the parent starts the soundtrack.
+  // A bounded fence check avoids starting BLUE only to discover deferred
+  // shader compilation / texture uploads at the collage cut.
+  async function prime(SC,logo){
+    render(0,SC,logo);
+    const deadline=performance.now()+15000;
+    while(pending){
+      const state=gl.clientWaitSync(pending,0,0);
+      if(state===gl.ALREADY_SIGNALED||state===gl.CONDITION_SATISFIED){
+        gl.deleteSync(pending);pending=null;break;
+      }
+      if(state===gl.WAIT_FAILED||gl.isContextLost()||performance.now()>deadline)
+        throw Error('Intro first frame did not render');
+      await new Promise(resolve=>setTimeout(resolve,16));
+    }
+    const error=gl.getError();
+    if(error!==gl.NO_ERROR)throw Error('Intro graphics error '+error);
+  }
+  return { render, tex, prime };
 }

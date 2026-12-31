@@ -44,7 +44,10 @@ with tempfile.TemporaryDirectory(prefix='go2-offline-browser-') as name:
      const watch=w=>{if(!w)return;const capture=()=>qaUpdate.push(w.state);capture();w.addEventListener('statechange',capture)};
      r.addEventListener('updatefound',()=>watch(r.installing));watch(r.installing);
      navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='GO2_OFFLINE_PROGRESS')qaProgress.push(e.data)})}""")
-   (game/'index.html').write_text('<h1>release-two</h1>');build();(game/'asset.bin').write_bytes(b'broken-length-mismatch')
+   (game/'index.html').write_text('<h1>release-two</h1>')
+   # Change the manifest hash before corrupting the network bytes; unchanged
+   # assets can legitimately be reused from the verified previous package.
+   (game/'asset.bin').write_bytes(b'new-valid-asset');build();(game/'asset.bin').write_bytes(b'broken-length-mismatch')
    ctx.set_offline(False)
    p.evaluate("async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()}")
    p.wait_for_function("(old)=>qaUpdate.includes('redundant')||qaProgress.some(m=>m.release!==old&&m.state==='error')",arg=status['release'],timeout=30000)
