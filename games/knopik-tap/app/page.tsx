@@ -90,6 +90,7 @@ import { resolveMiniGameBet } from "./mini-game-engine";
 import { UpdateCenter } from "./update-center";
 import { GAME_VERSION } from "./release-notes.js";
 import { startDeadlineClock } from "./deadline-clock";
+import { createIdleRestClock } from "./idle-rest-clock";
 import {
   appendVisualParticle,
   DESKTOP_VISIBLE_PARTICLES,
@@ -476,7 +477,11 @@ function KnopikGame({
   const ultraTwoSecondRewardRef = useRef(400);
   const ultraDoomedRef = useRef(false);
   const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const idleRestClock = useMemo(() => createIdleRestClock({
+    now: () => Date.now(),
+    schedule: (callback, delay) => setTimeout(callback, delay),
+    cancel: (timer) => clearTimeout(timer),
+  }), []);
   const recoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const angryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -666,8 +671,8 @@ function KnopikGame({
   );
 
   const clearRoundTimers = useCallback(() => {
+    idleRestClock.clear();
     [
-      idleTimerRef,
       recoveryTimerRef,
       angryTimerRef,
       flashTimerRef,
@@ -678,7 +683,7 @@ function KnopikGame({
         timerRef.current = null;
       },
     );
-  }, []);
+  }, [idleRestClock]);
 
   const resetSeries = useCallback(() => {
     seriesTapsRef.current = 0;
@@ -1088,7 +1093,10 @@ function KnopikGame({
     : 0;
 
   const stopHoldVisual = useCallback(
-    (result: UltraStopResult) => {
+    (result: UltraStopResult, preserveIdle = false) => {
+      // A completed or overheated hold replaces the previous round timer.
+      // Only a cancelled gesture is allowed to resume the suspended rest.
+      if (!preserveIdle) idleRestClock.discardSuspended();
       if (holdIntervalRef.current) {
         clearInterval(holdIntervalRef.current);
         holdIntervalRef.current = null;
@@ -1103,7 +1111,7 @@ function KnopikGame({
       setUltraPreview(0);
       getSound().stopUltraLoop(result);
     },
-    [getSound],
+    [getSound, idleRestClock],
   );
 
   const enterTiredMood = useCallback(
@@ -1227,9 +1235,8 @@ function KnopikGame({
 
   const armIdleTimer = useCallback(
     (state: "calm" | "tired" | "warning") => {
-      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
       const baseDelay = state === "warning" ? WARNING_REST_MS : CALM_SERIES_RESET_MS;
-      idleTimerRef.current = setTimeout(
+      idleRestClock.arm(
         () => {
           if (state === "warning" && dogStateRef.current === "warning") {
             beginRecovery("rest");
@@ -1242,7 +1249,7 @@ function KnopikGame({
         difficultyDuration(baseDelay, difficultyRef.current),
       );
     },
-    [beginRecovery, resetSeries],
+    [beginRecovery, resetSeries, idleRestClock],
   );
 
   const handleEarTap = useCallback(
@@ -1443,6 +1450,8 @@ function KnopikGame({
     (x: number, y: number) => {
       if (riskPhaseRef.current !== "normal") return;
       if (holdingRef.current) return;
+      // A restored timer may have been throttled while the page was hidden.
+      idleRestClock.refreshResumed();
       const currentState = dogStateRef.current;
       if (currentState === "angry" || currentState === "recovering") return;
       if (currentState === "warning") {
@@ -1450,10 +1459,7 @@ function KnopikGame({
         return;
       }
 
-      if (idleTimerRef.current) {
-        clearTimeout(idleTimerRef.current);
-        idleTimerRef.current = null;
-      }
+      idleRestClock.suspend();
       getSound().unlock();
       holdPointRef.current = { x, y };
       holdStartRef.current = performance.now();
@@ -1538,7 +1544,7 @@ function KnopikGame({
         }
       }, 120);
     },
-    [getSound, handleNormalWarningPress, hatEquipped, hatLevel, triggerBite],
+    [getSound, handleNormalWarningPress, hatEquipped, hatLevel, idleRestClock, triggerBite],
   );
 
   const finishHold = useCallback(
@@ -1548,7 +1554,10 @@ function KnopikGame({
       const point = holdPointRef.current;
 
       if (cancelled) {
-        stopHoldVisual("cancel");
+        // Cancellation is neither a tap nor an ultra: keep the original
+        // inactivity deadline instead of leaving the old series armed forever.
+        stopHoldVisual("cancel", true);
+        idleRestClock.resume();
         return;
       }
 
@@ -1624,6 +1633,7 @@ function KnopikGame({
       awardCoins,
       beginRecovery,
       finishRecovery,
+      idleRestClock,
       registerTap,
       resetSeries,
       stopHoldVisual,
@@ -1651,10 +1661,21 @@ function KnopikGame({
     // Cancelling a hidden hold never grants or subtracts coins.
     const handleVisibility = () => {
       if (document.hidden && holdingRef.current) finishHold(true);
+      else if (!document.hidden) idleRestClock.refreshResumed();
     };
+    const handlePageHide = () => {
+      if (holdingRef.current) finishHold(true);
+    };
+    const handlePageShow = () => idleRestClock.refreshResumed();
     document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [finishHold]);
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, [finishHold, idleRestClock]);
 
   const showRiskNotice = useCallback((message: string) => {
     setRiskMessage(message);
