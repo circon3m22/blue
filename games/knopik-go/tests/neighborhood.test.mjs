@@ -75,3 +75,32 @@ test('the camera follows both axes, culls distant sprites and lights the face co
  e.player.x=2150;e.player.y=1600;r.paint(e,true);assert.notEqual(svg.getAttribute('viewBox'),initial);assert.notEqual(svg.querySelector('[data-actor-light]').getAttribute('values'),shade);assert.equal(svg.querySelector('[data-world-object="home"]').getAttribute('display'),'none');
  const count=svg.querySelectorAll('path').length;for(let i=0;i<120;i++)r.paint(e);assert.equal(svg.querySelectorAll('path').length,count);assert.ok(svg.querySelector('[data-neighborhood-player]').getAttribute('transform').includes('2150'));
 });
+
+
+test('neighborhood pause uses a distinct held touch and releases movement and input on pause or interruption',async()=>{
+ const source=readFileSync(new URL('../app/neighborhood-game.tsx',import.meta.url),'utf8');
+ assert.match(source,/secondaryPauseGesture\(pausePointer,pauseClickPointer,id=>!disabled&&pointer\.touch&&id!==pointer\.id,pause\)/);
+ assert.match(source,/keys\.current\.clear\(\);pointer\.release\(\);pausePointer\.release\(\);engineRef\.current\?\.clearInput\(\)/);
+ assert.match(source,/onPause=\{pauseFromHud\} secondaryPauseTouch=\{secondaryPauseTouch\}/);
+ const {secondaryPauseGesture,pauseGestureClickWasHandled}=await import('../app/game-play-hud.tsx');
+ const {HeldGamePointer}=await import('../app/joystick-release.ts');
+ const {engine:e}=game(),stick=new HeldGamePointer(),pausePointer=new HeldGamePointer(),lastTouch={current:null},captures=new Set();
+ const target={setPointerCapture:id=>captures.add(id),hasPointerCapture:id=>captures.has(id),releasePointerCapture:id=>captures.delete(id),getBoundingClientRect:()=>({left:0,top:0,right:44,bottom:44})};
+ const ev=(id,change={})=>({pointerId:id,pointerType:'touch',isPrimary:id===1,button:0,clientX:22,clientY:22,currentTarget:target,preventDefault(){},...change});
+ let disabled=false,pauses=0;
+ function pause(){pauses++;stick.release();pausePointer.release();e.pause();}
+ const h=secondaryPauseGesture(pausePointer,lastTouch,id=>!disabled&&stick.touch&&id!==stick.id,pause);
+ const click=event=>{if(!pauseGestureClickWasHandled(lastTouch.current,event))pause();};
+ stick.press(ev(1));e.setInput(1,0);e.advance(.2);const moving=e.player.x;
+ h.onPointerDown(ev(2));assert.equal(pauses,0);e.advance(.1);assert.ok(e.player.x>moving);
+ h.onPointerUp(ev(2));click(ev(2));assert.equal(pauses,1);assert.equal(stick.id,null);assert.equal(pausePointer.id,null);assert.ok(e.paused);
+ const stopped={x:e.player.x,y:e.player.y,time:e.time};e.advance(.9);assert.deepEqual({x:e.player.x,y:e.player.y,time:e.time},stopped);
+ e.resume();e.advance(.2);assert.equal(e.player.x,stopped.x);assert.equal(e.player.y,stopped.y);
+ stick.press(ev(1));e.setInput(1,0);h.onPointerDown(ev(2));h.onPointerMove(ev(2,{clientX:60}));h.onPointerUp(ev(2));assert.equal(pauses,1,'drag-off cancels');
+ h.onPointerDown(ev(3));h.onPointerCancel(ev(3));h.onPointerUp(ev(3));assert.equal(pauses,1,'cancel cannot pause');
+ h.onPointerDown(ev(4));pausePointer.release();stick.release();e.clearInput();h.onPointerUp(ev(4));assert.equal(pauses,1,'interruption releases pending gesture');
+ h.onPointerDown(ev(1));h.onPointerUp(ev(1));click(ev(1));assert.equal(pauses,2,'primary tap uses normal click');e.resume();
+ stick.press(ev(1,{pointerType:'mouse'}));h.onPointerDown(ev(2));h.onPointerUp(ev(2));assert.equal(pauses,2,'mouse-held stick is not a touch owner');stick.release();
+ stick.press(ev(1));disabled=true;h.onPointerDown(ev(2));h.onPointerUp(ev(2));assert.equal(pauses,2,'concealed or disabled HUD cannot acquire');stick.release();assert.equal(captures.size,0);
+ const rules=readFileSync(new URL('../app/hunter-bestiary.tsx',import.meta.url),'utf8');assert.match(rules,/J или левая кнопка мыши — атака, Пробел\/K\/Shift — перекат/);assert.doesNotMatch(rules,/J\/Пробел — атака/);
+});

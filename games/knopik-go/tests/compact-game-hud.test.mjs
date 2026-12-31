@@ -16,7 +16,7 @@ test("weapon and buffs overlay viewport rather than enlarge controller footer",a
  assert.ok(css.includes("grid-template-columns:repeat(2,minmax(0,1fr))"));
 });
 test("street exposes only map and pause; the journal remains accessible inside the map",async()=>{
- const s=await read("neighborhood-game.tsx");assert.match(s,/onMap=\{openMap\}/);assert.match(s,/onPause=\{pause\}/);
+ const s=await read("neighborhood-game.tsx");assert.match(s,/onMap=\{openMap\}/);assert.match(s,/onPause=\{pauseFromHud\} secondaryPauseTouch=\{secondaryPauseTouch\}/);
  assert.match(s,/mapLabel="Карта района"/);assert.match(s,/onClick=\{openJournal\}>Все задания/);
  const l=await read("layout.tsx");assert.ok(l.includes('import "./gameplay-compact-hud.css";'));
 });

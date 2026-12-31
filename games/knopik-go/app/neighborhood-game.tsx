@@ -3,10 +3,10 @@ import {startVisibleFrameLoop} from "./visible-frame-loop";
 import {refreshControlBackdrops} from "./game-control-backdrop";
 import {useGraphicsQuality} from "./use-graphics-quality";
 import type { KnopikEquipment } from "./knopik-equipment";
-import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent } from "react";
 import {GameControlSurface} from "./game-control-surface";
 import {WorldMapCard} from "./world-map-card";
-import { GamePlayHud } from "./game-play-hud";
+import { GamePlayHud, pauseGestureClickWasHandled, secondaryPauseGesture } from "./game-play-hud";
 import { GameMovementStick } from "./game-movement-stick";
 import {HeldGamePointer,observeControlOrientation,observeGameInterruption,observeJoystickRelease} from "./joystick-release";
 import { GameUiIcon } from "./game-ui-icon";
@@ -33,6 +33,8 @@ export function NeighborhoodGame(props:Props){
   const prefix=`neighborhood-${useId().replaceAll(":","")}`,night=props.theme==="night";
   const propsRef=useRef(props),engineRef=useRef<NeighborhoodEngine|null>(null),svgRef=useRef<SVGSVGElement>(null),nubRef=useRef<SVGSVGElement>(null),stickRef=useRef<HTMLButtonElement>(null),mapPlayerRef=useRef<SVGGElement>(null),stickLastActivity=useRef(0),keys=useRef(new Set<string>());
   const [pointer]=useState(()=>new HeldGamePointer());
+  const [pausePointer]=useState(()=>new HeldGamePointer());
+  const pauseClickPointer=useRef<number|null>(null);
   const [view,setView]=useState<NeighborhoodView>(()=>new NeighborhoodEngine(props.progress,silent).view());
   const [mapOpen,setMapOpen]=useState(false);
   const [mapOrigin,setMapOrigin]=useState({x:410,y:655});
@@ -54,9 +56,9 @@ export function NeighborhoodGame(props:Props){
     updateKeyboard();
   },[pointer,updateKeyboard]);
   const clear=useCallback(()=>{
-    keys.current.clear();pointer.release();engineRef.current?.clearInput();
+    keys.current.clear();pointer.release();pausePointer.release();engineRef.current?.clearInput();
     if(nubRef.current)nubRef.current.style.transform="translate(0,0)";
-  },[pointer]);
+  },[pointer,pausePointer]);
   useEffect(()=>{
     const unwatch=observeJoystickRelease(window,()=>pointer.id,stopStick,()=>pointer.touch);
     const timer=window.setInterval(()=>{if(pointer.id!==null&&!pointer.captured&&Date.now()-stickLastActivity.current>12000)stopStick();},500);
@@ -93,6 +95,8 @@ export function NeighborhoodGame(props:Props){
     return()=>{unwatchOrientation();unwatch();window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);clear();};
   },[clear,pause,resume,mapOpen,updateKeyboard]);
   const disabled=props.suspended||view.paused||!!view.dialogue||mapOpen||journalOpen||preferences.active;
+  const pauseFromHud=(event?:ReactMouseEvent<HTMLButtonElement>)=>{if(!pauseGestureClickWasHandled(pauseClickPointer.current,event?.nativeEvent))pause();};
+  const secondaryPauseTouch=secondaryPauseGesture(pausePointer,pauseClickPointer,id=>!disabled&&pointer.touch&&id!==pointer.id,pause);
   const move=(e:PointerEvent<HTMLButtonElement>)=>{
     if(pointer.id!==e.pointerId||disabled)return;
     stickLastActivity.current=Date.now();
@@ -106,7 +110,7 @@ export function NeighborhoodGame(props:Props){
   const openJournal=()=>{pause();setMapOpen(false);setJournalOpen(true);};const closeJournal=()=>{setJournalOpen(false);resume();};
   return <GameModal className={`adventure-game neighborhood-game pixel-game theme-${props.theme} ${desktop?"is-desktop":""} ${ultra&&graphicsQuality==="ultra"?"is-pc-ultra":""} ${night?"is-night":""} ${props.suspended?"is-suspended":""}`} label="Прогулка по району Кнопика" hideFrameRate={disabled} onDismiss={()=>{if(propsRef.current.suspended)return;if(journalOpen)closeJournal();else if(mapOpen)closeMap();else if(view.dialogue){clear();engineRef.current?.closeDialogue();}else if(view.paused)resume();else pause();}}>
     <div data-world-chrome-hidden={disabled?"true":"false"} data-world-graphics={props.worldGraphics??"soft"} className={`neighborhood-layout adventure-layout ${mapOpen?"is-map-open":""}`} data-paused={view.paused?"true":"false"}>
-      <GamePlayHud place={view.zone} eyebrow="РАЙОН КНОПИКА" hp={3} balance={props.balance} concealed={disabled} onMap={openMap} onPause={pause} mapDisabled={props.suspended} pauseDisabled={props.suspended} mapLabel="Карта района"/>
+      <GamePlayHud place={view.zone} eyebrow="РАЙОН КНОПИКА" hp={3} balance={props.balance} concealed={disabled} onMap={openMap} onPause={pauseFromHud} secondaryPauseTouch={secondaryPauseTouch} mapDisabled={props.suspended} pauseDisabled={props.suspended} mapLabel="Карта района"/>
 
       <div className="neighborhood-viewport" ref={viewportRef} tabIndex={0} aria-label="Район Кнопика. WASD — движение, пробел — кувырок, E — действие">
         <NeighborhoodScene key={night?"night":"day"} ref={svgRef} prefix={prefix} night={night}/>
