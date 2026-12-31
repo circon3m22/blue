@@ -11,7 +11,7 @@ import {HeldGamePointer,observeControlOrientation,observeGameInterruption,observ
 import {WEAPON_ORDER,type AdventureWeapon} from "./adventure-levels";
 import type {CoopControls} from "./coop-protocol";
 
-export function CoopGameControls({controls,disabled,dodgeReady,onPause,onInterrupt,weapon,interaction,cape,energyReady,concealed=false,skin}:{skin?:KnopikSkin;concealed?:boolean;interaction:string;cape:boolean;energyReady:boolean;controls:{set:(patch:Partial<CoopControls>)=>void;dodge:()=>void;energy:()=>void};disabled:boolean;dodgeReady:boolean;onPause:()=>void;onInterrupt:()=>void;weapon:AdventureWeapon}){
+export function CoopGameControls({controls,disabled,dodgeReady,onPause,onInterrupt,weapon,interaction,cape,energyReady,concealed=false,skin,heldTouchIds}:{heldTouchIds?:Set<number>;skin?:KnopikSkin;concealed?:boolean;interaction:string;cape:boolean;energyReady:boolean;controls:{set:(patch:Partial<CoopControls>)=>void;dodge:()=>void;energy:()=>void};disabled:boolean;dodgeReady:boolean;onPause:()=>void;onInterrupt:()=>void;weapon:AdventureWeapon}){
  const stick=useRef<HTMLButtonElement>(null),nub=useRef<SVGSVGElement>(null);
  const [movement]=useState(()=>new HeldGamePointer());
  const [attack]=useState(()=>new HeldGamePointer());
@@ -24,6 +24,9 @@ export function CoopGameControls({controls,disabled,dodgeReady,onPause,onInterru
  useEffect(()=>{actions.current={onPause,onInterrupt};},[onPause,onInterrupt]);
 
  const sync=()=>{
+  // The HUD may receive a second finger while any held touch still owns a
+  // control. Expose actual pointer ownership, not a guessed touch count.
+  if(heldTouchIds){heldTouchIds.clear();for(const pointer of [movement,attack,interact])if(pointer.touch&&pointer.id!==null)heldTouchIds.add(pointer.id);}
   const keys=held.current;
   const vector=movement.id!==null?stickVector.current:{
    x:Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft")),

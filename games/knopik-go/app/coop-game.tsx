@@ -6,13 +6,14 @@ import {encounteredSahurs,type SahurKind} from "./sahur-journal";
 import {refreshControlBackdrops} from "./game-control-backdrop";
 import {getGraphicsQuality,graphicsModes} from "./graphics-quality";
 import {useGraphicsQuality} from "./use-graphics-quality";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState,type MouseEvent as ReactMouseEvent} from "react";
 import {AdventureRenderer,AdventureScene} from "./adventure-artwork";
 import {AdventureWeaponArt} from "./adventure-level-art";
 import {DungeonMap} from "./dungeon-menu";
 import {GameModal} from "./game-modal";
 import {GameControlSurface} from "./game-control-surface";
-import {GamePlayHud} from "./game-play-hud";
+import {GamePlayHud,pauseGestureClickWasHandled,secondaryPauseGesture} from "./game-play-hud";
+import {HeldGamePointer,observeControlOrientation} from "./joystick-release";
 import {CoopGameControls} from "./coop-controls";
 import {CoopEngine,readCoopSnapshot,type CoopSnapshot} from "./coop-engine";
 import {CoopInputInbox,COOP_INPUT_MS,COOP_STATE_MS,COOP_STALE_MS,idleCoopControls,type CoopRoom} from "./coop-protocol";
@@ -38,6 +39,9 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
  useEffect(()=>{discoverRef.current=onDiscoverSahur;for(const kind of seenSahurs)discovered.current.add(kind);},[onDiscoverSahur,seenSahurs]);
  const slot=session.slot,other=slot===0?1:0,round=room.round,worldKey=coopWorldKey(room);
  const controls=useRef(idleCoopControls()),remote=useRef(new CoopInputInbox());
+ const [heldTouchIds]=useState(()=>new Set<number>());
+ const [pausePointer]=useState(()=>new HeldGamePointer());
+ const pauseClickPointer=useRef<number|null>(null);
  const soundRef=useRef(onSound);useEffect(()=>{soundRef.current=onSound;},[onSound]);
  const sceneCoop=useMemo(()=>({slot,self:slot===0?room.host_name:room.guest_name??"Напарник",partner:slot===0?room.guest_name??"Напарник":room.host_name}),[slot,room.host_name,room.guest_name]);
  const [engine]=useState(()=>{
@@ -51,8 +55,8 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
  const fpsRef=useRef(fpsLimit);useEffect(()=>{fpsRef.current=fpsLimit;},[fpsLimit]);
  const inputApi=useMemo(()=>({set:(patch:Partial<ReturnType<typeof idleCoopControls>>)=>{if(patch.attack===true&&!controls.current.attack)controls.current.attackPress=(controls.current.attackPress??0)+1;if(patch.interact===true&&!controls.current.interact)controls.current.action++;Object.assign(controls.current,patch);},dodge:()=>{controls.current.dodge++;},energy:()=>{controls.current.energy++;}}),[]);
  const [hud,setHud]=useState<Hud>({hp:3,otherHp:3,room:0,otherRoom:0,cleared:0,phase:"paused",dodgeReady:true,revive:0,down:false,waiting:true,weapon:engine.weapon,objective:engine.coopObjective,interaction:"Действие / помощь · E",energyReady:true,cape:false,notice:""});
- const pause=()=>{if(engine.phase==="won"||engine.phase==="dead")return;controls.current.paused=true;localPaused.current=true;setPaused(true);};
- const resume=()=>{controls.current.paused=false;localPaused.current=false;setPaused(false);setMap(false);mapRef.current=false;};
+ const pause=()=>{pausePointer.release();if(engine.phase==="won"||engine.phase==="dead")return;controls.current.paused=true;localPaused.current=true;setPaused(true);};
+ const resume=()=>{pausePointer.release();controls.current.paused=false;localPaused.current=false;setPaused(false);setMap(false);mapRef.current=false;};
  useEffect(()=>{
   engine.syncAttackPress(slot,controls.current);
   controls.current.weapon=engine.actors[slot].weapon;controls.current.energy=engine.actors[slot].energySerial;controls.current.action=engine.actors[slot].actionSerial;
@@ -170,6 +174,13 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
  const status=connection.error||(!connection.connected?"Восстанавливаем соединение…":!connection.peerOnline?"Ждём подключения напарника…":!connection.peerVisible?"Напарник свернул игру. Ждём возвращения…":hud.waiting?"Синхронизируем игру…":!paused&&hud.phase==="paused"?"Напарник поставил игру на паузу":"");
  const chromeHidden=paused||map||leaving||hud.waiting||hud.phase!=="playing"||Boolean(status);
  const nextRoute=nextCoopRoute(room.mode,room.level_id);
+ const pauseFromHud=(event?:ReactMouseEvent<HTMLButtonElement>)=>{if(!pauseGestureClickWasHandled(pauseClickPointer.current,event?.nativeEvent))pause();};
+ const secondaryPauseTouch=secondaryPauseGesture(pausePointer,pauseClickPointer,id=>!chromeHidden&&Array.from(heldTouchIds).some(active=>active!==id),pause);
+ useEffect(()=>{if(chromeHidden)pausePointer.release();},[chromeHidden,pausePointer]);
+ useEffect(()=>{
+  const stop=observeControlOrientation(window.matchMedia("(orientation: landscape)"),()=>pausePointer.release());
+  return()=>{stop();pausePointer.release();};
+ },[pausePointer]);
  useEffect(()=>{
   const key=(event:KeyboardEvent)=>{
    if(event.code!=="KeyM"||event.repeat||terminal||leaving||ignoreGameKey(event)||!(event.target as Element)?.closest?.(".coop-game"))return;
@@ -181,7 +192,7 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
  return <GameModal className={`adventure-game coop-game pixel-game theme-${theme} ${desktop?"is-desktop":""}`} label="Кооператив на двоих" hideFrameRate={chromeHidden} onDismiss={map||paused?resume:pause}>
   <DamagePulse surfaceRef={damageRef} concealed={paused||map||leaving||hud.waiting||Boolean(status)}/>
   <div className="adventure-layout coop-layout" data-world-chrome-hidden={chromeHidden?"true":"false"} data-world-graphics={graphicsQuality==="low"||graphicsQuality==="medium"?graphicsModes(graphicsQuality).world:worldGraphics} data-dungeon-mobile={!desktop?"true":undefined}>
-   <GamePlayHud place={engine.levelData.name} eyebrow="ВЫЛАЗКА ВДВОЁМ" hp={hud.hp} balance={balance} partner={{name:names[other],hp:hud.otherHp}} concealed={chromeHidden} onMap={()=>{pause();setMap(true);mapRef.current=true;}} onPause={pause} mapDisabled={terminal} pauseDisabled={terminal} mapLabel="Карта вылазки"/>
+   <GamePlayHud place={engine.levelData.name} eyebrow="ВЫЛАЗКА ВДВОЁМ" hp={hud.hp} balance={balance} partner={{name:names[other],hp:hud.otherHp}} concealed={chromeHidden} onMap={()=>{pause();setMap(true);mapRef.current=true;}} onPause={pauseFromHud} secondaryPauseTouch={secondaryPauseTouch} mapDisabled={terminal} pauseDisabled={terminal} mapLabel="Карта вылазки"/>
 
    <div className="adventure-viewport" tabIndex={0} onClickCapture={event=>{if(desktop&&event.detail>0&&(event.target as Element).closest("button")&&!(event.target as Element).closest(".adventure-overlay"))event.currentTarget.focus({preventScroll:true});}} aria-label="Кооператив. WASD — движение, мышь — прицел, ЛКМ или J — атака, пробел — кувырок" onPointerMove={event=>{if(!desktop||blocked||event.pointerType!=="mouse"||(event.target as Element).closest("button,.adventure-overlay"))return;const r=event.currentTarget.getBoundingClientRect();mousePosition.current={x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height};}} onPointerLeave={event=>{if(event.buttons===0){mousePosition.current=null;delete controls.current.aim;}}}>
     <AdventureScene pcUltra={desktop&&ultra&&getGraphicsQuality()==="ultra"} ref={svg} layout={engine.levelData} area="sewer" theme={theme} level={engine.level} coop={sceneCoop}/>
@@ -196,7 +207,7 @@ export function CoopGame({seenSahurs=[],onDiscoverSahur,session,room,theme,fpsLi
     {!blocked&&<div className="coop-weapons" aria-label="Оружие">{engine.availableWeapons.map((weapon,i)=><button data-game-control="weapon" key={weapon} type="button" aria-label={`${ADVENTURE_WEAPONS[weapon].name} · ${i+1}`} aria-pressed={hud.weapon===weapon} onClick={()=>{controls.current.weapon=weapon;}}><GameControlSurface/><AdventureWeaponArt weapon={weapon} icon skin={engine.actors[slot].equipment.skin}/></button>)}</div>}
    </div>
    {desktop&&<DesktopControlGuide/>}
-   <CoopGameControls skin={engine.actors[slot].equipment.skin} concealed={chromeHidden} controls={inputApi} interaction={hud.interaction} cape={hud.cape} energyReady={hud.energyReady} weapon={hud.weapon} disabled={blocked} dodgeReady={hud.dodgeReady} onPause={paused||map?resume:pause} onInterrupt={pause}/>
+   <CoopGameControls skin={engine.actors[slot].equipment.skin} heldTouchIds={heldTouchIds} concealed={chromeHidden} controls={inputApi} interaction={hud.interaction} cape={hud.cape} energyReady={hud.energyReady} weapon={hud.weapon} disabled={blocked} dodgeReady={hud.dodgeReady} onPause={paused||map?resume:pause} onInterrupt={pause}/>
   </div>
  </GameModal>;
 }
