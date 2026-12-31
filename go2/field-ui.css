@@ -178,6 +178,23 @@ body #folio.atlas #mapTip{max-width:min(44vw,calc(100vw - 230px))}
 #campStatus b{color:#ffca57;font-weight:400}#campStatus small{font:.86em/1.08 Tiny,monospace;color:#c7e9e3}#campStatus[data-stage=alarm]{border-left-color:#ff735b}#campStatus[data-stage=alarm] b{color:#ffad7b}#campStatus[data-stage=cleared]{border-color:#75e0cc}#campStatus[data-stage=cleared] b{color:#75e0cc}
 #campStatus[hidden],#saveHealthNotice[hidden],body.at-title #campStatus,body:has(dialog[open]) #campStatus,body[data-beach-view=photo] #campStatus{display:none!important}
 @media (max-height:360px){#campStatus{font-size:12px;padding:4px 6px;max-width:42vw}}
+/* The raid and campaign share a single top card. Only the original text
+   panel is hidden; the separate world-action button and mission logic remain. */
+body:has(#campStatus:not([hidden])) #southBeachHud #rescue .panel{display:none!important}
+#campStatus .campMission{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 7px;border-top:1px solid #cbbaff45;padding-top:4px;color:#fff4d8}
+#campStatus .campMission span{min-width:0;flex:1 1 11em;overflow-wrap:anywhere}
+#campStatus .campMission [hidden],#campStatus .campMission[hidden]{display:none!important}
+#campStatus .campMission button{pointer-events:auto;font:inherit;color:#2b1831;background:#ffd255;border:2px solid #2b1831;padding:3px 6px;cursor:pointer;min-height:28px;touch-action:manipulation;clip-path:var(--ui-cut)}
+#campStatus > small[hidden]{display:none!important}
+#campStatus.raidScroll{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;pointer-events:auto}
+#campStatus.raidScroll *{touch-action:pan-y}
+
+@media (max-height:440px) and (orientation:landscape){
+ #campStatus{gap:2px;padding:4px 7px;line-height:1.08}
+ #campStatus .campMission{padding-top:3px;gap:3px 6px}
+}
+body:has(#wheel.open,#southMenu:not([hidden])) #campStatus{display:none!important}
+
 
 #storyJournal .journalVoice{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 

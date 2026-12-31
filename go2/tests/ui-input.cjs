@@ -50,3 +50,29 @@ test('camp HUD warning is active only during an ongoing alarm; historical wave f
  }
  const active=UI.campView({...camp,stage:'alarm',alarm:true,guardsRemaining:2});assert.match(active.title,/ТРЕВОГА/);assert.match(active.info,/Подкрепление!/);assert.match(active.info,/Воздушная атака!/);
 });
+
+test('raid card stays centered when clear and shifts beside context actions rather than down through gameplay',()=>{
+ const UI=vm.runInNewContext(src('ui-input.js')+';Go2UI');
+ const rect=(left,top,width,height)=>({left,right:left+width,top,bottom:top+height,height});
+ const box=rect(173.5,13,320,122),vitals=rect(7,10,241,38),header=rect(565,7,95,44),
+   tool=rect(530,66,125,48),action=rect(478,112,177,44);
+ const plain=UI.raidPosition(box,[header,tool],667);
+ assert.equal(plain.left,box.left);assert.equal(plain.top,box.top);
+ const crowded=[vitals,header,tool,action];
+ const r=UI.raidPosition(box,crowded,667);
+ assert.ok(r.top<95,r);assert.ok(r.left+320<=action.left-4,r);
+ for(const q of crowded)assert.ok(r.left>=q.right+4||r.left+320<=q.left-4||r.top>=q.bottom+4||r.top+box.height<=q.top-4,r);
+ const errors=[...crowded,rect(175,4,320,45),rect(185,61,300,18)];
+ const withWarnings=UI.raidPosition(box,errors,667);
+ for(const q of errors)assert.ok(withWarnings.left>=q.right+4||withWarnings.left+320<=q.left-4||withWarnings.top>=q.bottom+4||withWarnings.top+box.height<=q.top-4,withWarnings);
+});
+
+test('short screens keep a single raid card within view even with critical warnings',()=>{
+ const UI=vm.runInNewContext(src('ui-input.js')+';Go2UI');
+ const rect=(left,top,width,height)=>({left,right:left+width,top,bottom:top+height,height});
+ const box=rect(165,13,239,125);
+ const blocks=[rect(0,0,568,84),rect(0,210,568,52)];
+ const p=UI.raidPosition(box,blocks,568,4,262);
+ assert.ok(p.maxHeight>40,'must retain a useful single scrollable card');
+ assert.ok(p.top>=88&&p.top+p.maxHeight<=206,p);
+});
