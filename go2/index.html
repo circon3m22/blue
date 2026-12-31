@@ -557,6 +557,15 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./cape-explore.js?v=reef3"></script>
 <script src="./strata.js?v=1"></script><script src="./outcrops.js?v=1"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
+<script src="./pitbike.js?v=qa-f106911346b4"></script>
+<style>
+#southBeachHud :is(#pitAction,#pitSpeed){position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:18;font:clamp(15px,3.8dvh,23px)/1.1 Tiny,monospace}
+#southBeachHud #pitAction{pointer-events:auto;bottom:23%;background:#ffcf53;color:#231634;border:3px solid #20172d;box-shadow:inset 0 3px #fff3ac,inset 0 -4px #b4642c;min-height:44px;padding:8px 14px}
+body.pitRiding #southBeachHud #southTouchActions{display:none!important}
+body.pitRiding #southBeachHud #pitAction{bottom:max(10px,env(safe-area-inset-bottom))}
+#southBeachHud #pitSpeed{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 49px);background:#19122de8;color:#ffdf91;padding:6px;pointer-events:none}
+#pitAction[hidden],#pitSpeed[hidden],body:not(.walking) :is(#pitAction,#pitSpeed),body.at-title :is(#pitAction,#pitSpeed){display:none!important}
+</style>
 <script src="./mountain-art.js?v=bedrock1"></script><script src="./hot-springs.js?v=qa-7fbf50927c9e"></script>
 <script src="./cedar.js?v=qa-ee6ea78f096d"></script>
 <script src="./waves.js?v=qa-981c4f15833e"></script>
@@ -7503,7 +7512,7 @@ for(let i=190;i<426;i++){
     const cells=new Map(),fixed=[],sizes=[10,10,9,8,7,3,7,7,3,2,3,1,1,1,1];
     function put(x,z,k,s,rot,planted=false){
       if(!planted&&(Cedar.reserved(x,z)||SahurRaids.reserved(x,z,k<8?Math.max(4,4.6*s):1.4*s)))return;
-      if(HotSprings.reserved(x,z,Math.max(.5,s*1.6))||Ridge.bank(x,z,Math.max(1.6,s*2.7)))return;
+      if(PitBike.reserved(x,z,Math.max(.5,s*1.6))||HotSprings.reserved(x,z,Math.max(.5,s*1.6))||Ridge.bank(x,z,Math.max(1.6,s*2.7)))return;
       if(Ridge.nests.some(([a,b])=>Math.abs(x-a)<11&&z>b-3&&z<b+16))return;
       if(z<1980&&k<=10){
         const steep=Math.hypot(Mn(x+1.8,z)-Mn(x-1.8,z),Mn(x,z+1.8)-Mn(x,z-1.8))/3.6;
@@ -7537,7 +7546,7 @@ for(let i=190;i<426;i++){
       }
     }
     function allowed(x,z,y,r){
-      if(HotSprings.reserved(x,z,Math.max(0,r))||Ridge.zone(x,z,y)<.11||sc(x,z)||Wilds.trail(x,z)<2+r||r>0&&Ridge.nearSpan(x,z)||hypot(x-mapX(1198),z-mapZ(115))<23)return false;
+      if(PitBike.reserved(x,z,Math.max(0,r))||HotSprings.reserved(x,z,Math.max(0,r))||Ridge.zone(x,z,y)<.11||sc(x,z)||Wilds.trail(x,z)<2+r||r>0&&Ridge.nearSpan(x,z)||hypot(x-mapX(1198),z-mapZ(115))<23)return false;
       const river=Ridge.channel(z);
       if(river&&abs(x-river.x)<river.w+1.4+r)return false;
       if((Ridge.roads.get(Ridge.index({x,z}))?.d??8)<1.9+r||Ridge.camps.some(([a,b])=>hypot(a-x,b-z)<6+r))return false;
@@ -8849,7 +8858,7 @@ for(let i=2;i<Se-2;i++){
       await shoreline();
     }
     function add(x,z,k,s,a,y=Mn(x,z)){
-      if(HotSprings.reserved(x,z,k<5?2*s:.5*s))return;
+      if(PitBike.reserved(x,z,k<5?2*s:.5*s)||HotSprings.reserved(x,z,k<5?2*s:.5*s))return;
       if(distance(x,z,Afterglow.mine)<8)return;
       if(k<5&&ShellBay.clearView(...Nf(x,z)))return;
       if((k<5||k===7||k===8||k===9)&&SahurRaids.reserved(x,z,k<5?Math.max(5,5.2*s):1.5*s))return;
@@ -9960,8 +9969,9 @@ for(let col=0;col<Se;col++,k++){
    return true;
  }
  const thermalTrails=Ridge.trails.map(q=>q.map(([x,z])=>[mapX(x),mapZ(z)]));
+ PitBike.grade(cn,xOrigin,zOrigin,Ue,Se);
  HotSprings.plan({paths:thermalTrails,height:Mn,safe(x,z,r){
-   return campRoadClear(x,z,r)&&!Ridge.bank(x,z,r+3)&&!Ridge.nearSpan(x,z)&&!Cedar.near(x,z,r+5)
+   return !PitBike.reserved(x,z,r)&&campRoadClear(x,z,r)&&!Ridge.bank(x,z,r+3)&&!Ridge.nearSpan(x,z)&&!Cedar.near(x,z,r+5)
      &&!sc(x,z)&&!CapeExplore.reserved(x,z,r+3)&&!nearCrossing(x,z,r+3)
      &&Ridge.zone(x,z,Mn(x,z))>.18
      &&!Ridge.nests.some(([a,b])=>Math.hypot(x-a,z-b)<25+r)
@@ -9970,7 +9980,7 @@ for(let col=0;col<Se;col++,k++){
  }});
  HotSprings.carve(cn,xOrigin,zOrigin,Ue,Se);
  SahurRaids.configure({height:Mn,safe(x,z,r){
-   if(HotSprings.reserved(x,z,r+3)||!campRoadClear(x,z,r+3)||CapeExplore.reserved(x,z,r+2)||Cedar.near(x,z,r+10)||
+   if(PitBike.reserved(x,z,r+3)||HotSprings.reserved(x,z,r+3)||!campRoadClear(x,z,r+3)||CapeExplore.reserved(x,z,r+2)||Cedar.near(x,z,r+10)||
        nearCrossing(x,z,r+3)||Ridge.nearSpan(x,z)||Ridge.bank(x,z,r+3)||SouthCoast.reserved(x,z,r+2))return false;
    if(Cove.route(x,z)&&Cove.trace(x,z).d<r+6||Math.abs(x-Cove.X)<40+r&&Math.abs(z-Cove.Z0)<40+r)return false;
    const [u,v]=Nf(x,z);
@@ -9991,6 +10001,7 @@ for(let col=0;col<Se;col++,k++){
  const pixels=data.pixels;
  await Ridge.paint(pixels,surface);await Wilds.populate(pixels,surface);
  HotSprings.paint(pixels,xOrigin,zOrigin,Ue,Se);
+ PitBike.grade(cn,xOrigin,zOrigin,Ue,Se,pixels,surface);
  const forest=await plantRidge(i,pixels);
  const details=groundPrints();
  for(let idx=0;idx<cn.length;idx++){
@@ -11126,6 +11137,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       for(const [i,b] of Ridge.spans.entries())points.push([i?"Северная переправа":"Мост у каскадов",b.x,b.z,"bridge",false,[b.x,b.z],true]);
       const coastBridge=SouthCoast.bridge;points.push(["Мост у пляжа",coastBridge.x,coastBridge.z,"bridge",false,null,true]);
       for(const [x,z] of Ridge.camps)points.push(["Горный привал",x,z,"camp",false,null,true]);
+      points.push([PitBike.label,...PitBike.home,"camp",true,[PitBike.home[0],PitBike.home[1]+4]]);
       if(HotSprings.site)points.push([HotSprings.site.label,HotSprings.site.x,HotSprings.site.z,"spring",false,HotSprings.site.entry]);
       const openAt=(x,z)=>{
         const u=x/step-.5,v=z/step-.5;
@@ -24138,7 +24150,7 @@ void main(){
     function X(_, J) {
       let { camera: ct, cursor: ft, fire: yt, fly: Mt, moving: nt } = J,
         St = sr("#ret"),
-        Dt = J.rolling || J.swim || FieldStealth.isCarrying();
+        Dt = J.rolling || J.swim || PitBike.riding || FieldStealth.isCarrying();
       if (((K = J.time), (st = J.rolling), A.tick(_, K, m), i.sea.visible && f.breakers(J.camera, K), Mt)) {
         (f.tick(_, K), (rt.visible = !1), (St.hidden = !0), (et.light.intensity = 0), at.setAttribute("hidden", ""));
         return;
@@ -25526,6 +25538,7 @@ diffuseColor.a*=wetlandAlpha;`,
     }
     function xt() {
       if (!u) return;
+      PitBike.stop();
       let qt = u.zone,
         [Lt, G, savedY, savedLayer] = u.spawn||qt.entry;
       const hint=Number.isFinite(savedY)?{x:Lt,y:savedY,z:G}:null;
@@ -25648,6 +25661,7 @@ diffuseColor.a*=wetlandAlpha;`,
       (u.battle.peaceful(h), u.battle.refreshHUD(), Vt(), xt());
     }
     function Et() {
+      PitBike.stop();
       u &&
         ((u.arena.visible = !1),
         u.battle.clearRoom(),
@@ -25708,6 +25722,7 @@ diffuseColor.a*=wetlandAlpha;`,
           if(w.y<drop.y-2.6&&Math.abs(w.x-drop.x)<drop.w+.3&&w.z>drop.z&&w.z<drop.z+Ue)w.z=drop.z+Ue;
         }
       }
+      PitBike.contact(w);
       islandSurvey.outcrops.contact(w);
       rescue?.raidsOnLand?.contact(w);cedar.contact(w);Wilds.contact(w);Cove.contact(w);Ridge.rail(w);voyage.contact(w);port(w,I);Cove.limit(w);keep?.perimeter.push(w);
     }
@@ -25745,6 +25760,12 @@ diffuseColor.a*=wetlandAlpha;`,
         ct = uu(Ct(J, w.x, w.z,w), z, b),
         ft = ut * sa(G) - gt * Tn(G),
         yt = gt * sa(G) + ut * Tn(G);
+      if(PitBike.riding){
+        O=false;U=k=0
+        PitBike.step(w,ft,yt,qt,(x,z)=>Ct(J,x,z,w),()=>Ot(J),_)
+        T.set(Tn(A.rotation.y),0,sa(A.rotation.y)).multiplyScalar(PitBike.speed)
+        return
+      }
       const powder=w.z<2100&&w.y>72&&ct.id==="island"?Ridge.powder(w.x,w.z,w.y,0):0;
       if(!I)ct.speedScale*=Arsenal.outfit.feet==="snow"?1:1-.14*powder;
       const suction=contact.seal;
@@ -25870,6 +25891,35 @@ diffuseColor.a*=wetlandAlpha;`,
     return {
       p: w,
       dog: A,
+      stepOff(yaw){
+        const origin=w.clone()
+        for(const sign of [1,-1]){
+          w.set(origin.x+sign*.94*sa(yaw),origin.y,origin.z-sign*.94*Tn(yaw))
+          const x=w.x,z=w.z
+          Ot(u.zone)
+          const support=Ct(u.zone,w.x,w.z,w)
+          if(gc(w.x-x,w.z-z)<.06&&support.waterDepth<.1&&Math.abs(support.floor-origin.y)<.48){
+            w.y=support.floor;return
+          }
+        }
+        w.copy(origin)
+      },
+      bikePose(s){
+        if(!s){
+          T.set(0,0,0);V.rotation.set(0,0,0);V.position.y=.79;D.position.set(0,-.79,0)
+          Ut(0,j,0);return
+        }
+        A.rotation.y=s.yaw
+        this.pilotPose(j,s.steer,s.lean,s.pitch)
+        V.position.y=1.28-s.compression;V.rotation.set(s.pitch,0,s.lean)
+        D.position.set(0,-.79,-.08)
+        m.rotation.x=.24
+        for(let i=0;i<2;i++){
+          v[i].rotation.set(-.86,0,i?.31:-.31)
+          M[i].rotation.x=-1.52
+        }
+        u.battle.showWeapon(false)
+      },
       pilotPose(time,helm,heel,pitch){
         if(time==null){Ut(0,0,0);return}
         V.rotation.set(0,0,0);V.position.y=.79
@@ -25950,7 +26000,7 @@ diffuseColor.a*=wetlandAlpha;`,
       get active() {
         return u?.zone ?? null;
       },
-      get airborne(){return I>.035},
+      get airborne(){return I>.035||PitBike.airborne},
       foot(x,z){return Ct(u.zone,x,z).floor},
       get swimming() {
         return z;
@@ -26756,7 +26806,7 @@ diffuseColor.a*=wetlandAlpha;`,
         return Amber.mask(x,z)>.12?"sandstone":y>58?"granite":y<10?"limestone":"shale"
       },
       safe(x,z,r){
-        if(HotSprings.reserved(x,z,r)||p0(x,z)||SahurRaids.reserved(x,z,r+1)||CapeExplore.reserved(x,z,r)||SouthCoast.reserved(x,z,r)||sinkField(x,z)>.01||
+        if(PitBike.reserved(x,z,r)||HotSprings.reserved(x,z,r)||p0(x,z)||SahurRaids.reserved(x,z,r+1)||CapeExplore.reserved(x,z,r)||SouthCoast.reserved(x,z,r)||sinkField(x,z)>.01||
           nearCrossing(x,z,r)||Wilds.trail(x,z)<2.2+r||Ridge.bank(x,z,r)||Ridge.nearSpan(x,z)||
           (Ridge.roads.get(Ridge.index({x,z}))?.d??16)<2.8+r||Cedar.near(x,z,r)||
           Cove.route(x,z)&&Cove.trace(x,z).d<3.4+r||Math.abs(x-Cove.X)<34+r&&Math.abs(z-Cove.Z0)<34+r||
@@ -27517,13 +27567,14 @@ diffuseColor.a*=wetlandAlpha;`,
         {name:'Мост у пляжа',x:SouthCoast.bridge.x,z:SouthCoast.bridge.z}
       ]
       bridges.forEach((b,i)=>list.push({...b,id:'structure-bridge-'+i,r:9}))
+      list.push({id:"structure-pitbike",name:PitBike.label,x:PitBike.home[0],z:PitBike.home[1],r:12});
       if(HotSprings.site)list.push({id:"structure-hot-springs",name:HotSprings.site.label,x:HotSprings.site.x,z:HotSprings.site.z,r:9});
       FieldBook.buildings(list)
       for(const c of rescue.raidsOnLand.camps)if(c.data.cleared||c.data.taken)FieldBook.mark('raid-'+c.id)
       if(keep.data.started)FieldBook.mark('fortress')
     }
     const forage=createForage(be,c,CoveArt,Cove.floor,(x,z,r)=>{
-      if(HotSprings.reserved(x,z,r)||SahurRaids.reserved(x,z,r)||r>1&&Wilds.trail(x,z)<2.4)return false
+      if(PitBike.reserved(x,z,r)||HotSprings.reserved(x,z,r)||SahurRaids.reserved(x,z,r)||r>1&&Wilds.trail(x,z)<2.4)return false
       if(Harbour.zone(x,z)){
         const [u,v]=Nf(x,z)
         if(Harbour.lot(u,v,r+.8)||Harbour.paved(u,v,r+.55))return false
@@ -27534,7 +27585,7 @@ diffuseColor.a*=wetlandAlpha;`,
       return !Wilds.search(x,z,4,hits)&&!forest.block(x,z,4,hits)&&!groves.block(x,z,4,hits)
     },Journey.toast,(x,z)=>sc(x,z)?'bog':Wilds.search(x,z,15,t=>t.k<5)||forest.block(x,z,12,t=>t.k<8)?'forest':null)
     const worldEvents=WorldEvents.create(be,c,CoveArt,Cove.floor,(x,z,r)=>{
-      if(HotSprings.reserved(x,z,r)||x<xOrigin+5||z<zOrigin+5||x>xOrigin+(Se-1)*Ue-5||z>zOrigin+(Hs-1)*Ue-5||SahurRaids.reserved(x,z,r+9)||
+      if(PitBike.reserved(x,z,r)||HotSprings.reserved(x,z,r)||x<xOrigin+5||z<zOrigin+5||x>xOrigin+(Se-1)*Ue-5||z>zOrigin+(Hs-1)*Ue-5||SahurRaids.reserved(x,z,r+9)||
         Harbour.zone(x,z)||Cedar.near(x,z,3)||Wilds.room({x,z})||Cove.room(x,z)||CapeExplore.cavity(x,z)||SouthCoast.reserved(x,z,r)||nearCrossing(x,z,r+1))return false;
       if(V?.blocked(x,z,r)||Math.abs(Mn(x+r,z)-Mn(x-r,z))+Math.abs(Mn(x,z+r)-Mn(x,z-r))>r*1.05)return false;
       const hits=t=>(t.x-x)**2+(t.z-z)**2<((t.collar??.45)+r)**2;
@@ -27614,6 +27665,9 @@ diffuseColor.a*=wetlandAlpha;`,
       if(e.code==="KeyE"&&!exchangeButton.hidden&&townExchangeAct()){e.preventDefault();e.stopImmediatePropagation();return}
       if(e.code==="KeyE"&&keyboardCarryAllowed()&&carryAct()){e.preventDefault();e.stopImmediatePropagation()}
     },true);
+    PitBike.init(be,c,Mn,g,()=>W&&!!T&&!w.photo&&!landing&&!helm.active&&!keep.active&&!qt.paused&&
+      !qt.combat.wheelOpen&&!KordaTitle.active&&!LastLight.active&&!Go2UI.modal()&&!FieldStealth.isCarrying()&&
+      (PitBike.riding||!C.swimming&&!C.rolling&&!C.airborne&&!fieldAction()),Journey.toast)
     let nextSurvey=-1
     const sightGate=keepExteriorPlan().entrance;
     let lastSupplyTime=0;
@@ -27657,13 +27711,14 @@ diffuseColor.a*=wetlandAlpha;`,
         detailsHome.update(spot,k().p,dt,live&&!keep.inside&&!helm.active);
 
       }
+      PitBike.draw(k(),live&&!!T,elapsed);
       const walker=k(),stealthRoom=keep.inside&&keep.roomId;
       FieldStealth.update(walker.p,elapsed,{paused:!LastLight.active&&(qt.paused||w.photo),active:live&&!walker.swimming,room:stealthRoom,yaw:walker.dog.rotation.y,running:!FieldStealth.crouching&&!FieldStealth.isCarrying()&&(et||pe("ShiftLeft")||pe("ShiftRight")),swimming:walker.swimming,trace:stealthTrace,floor:questFloor});
       const actionPriority=fieldAction();
       exchangeButton.hidden=!live||!!actionPriority||!townExchangeReady();
-      carryButton.hidden=!live||walker.swimming||!FieldStealth.available(walker.p)||!FieldStealth.isCarrying()&&(!!actionPriority||!exchangeButton.hidden);
+      carryButton.hidden=PitBike.riding||!live||walker.swimming||!FieldStealth.available(walker.p)||!FieldStealth.isCarrying()&&(!!actionPriority||!exchangeButton.hidden);
       if(!carryButton.hidden)syncCarryLabel();
-      quietButton.hidden=!live||walker.swimming||!!keep.inside||rescue.prologue;
+      quietButton.hidden=PitBike.riding||!live||walker.swimming||!!keep.inside||rescue.prologue;
       if(quietButton.hidden)releaseQuiet();
       quietButton.setAttribute("aria-pressed",String(FieldStealth.crouching));
       if(!LastLight.active&&!w.photo&&!helm.active&&!landing&&!keep.inside){
@@ -28060,7 +28115,7 @@ diffuseColor.a*=wetlandAlpha;`,
             if(!ht.repeat && !landing && !keep.frozen && !qt.combat.wheelOpen)Q=true;
             return;
           }
-          if (W && !helm.active && !w.photo && !Go2UI.uiTarget(ht) && qt.combat.keyDown(ht)) {
+          if (W && !helm.active && !PitBike.riding && !w.photo && !Go2UI.uiTarget(ht) && qt.combat.keyDown(ht)) {
             ht.preventDefault();
             return;
           }
@@ -28408,6 +28463,7 @@ diffuseColor.a*=wetlandAlpha;`,
     let savedAt=-1
     function snapshot(slot){
       if(LastLight.active||!W||landing||w.photo||!Vi||Vi.contextLost||Vi.needsFrame||(slot!=="manual"&&KordaTitle.active))return false
+      PitBike.checkpoint();
       const {p,yaw,kit,capeLayer}=helm.active?departure:k().depart()
       if(!p.toArray().every(Number.isFinite)||kit?.hp<=0)return false
       const place=helm.active?(p.z>2500?"Причал Пасти":"Пирс Ракушек"):z?"Ракушки":T?Wilds.title(p.x,p.z,k().p)||Ridge.title(p.x,p.z)||T.label:"Южный пляж"
@@ -28486,7 +28542,7 @@ diffuseColor.a*=wetlandAlpha;`,
         difficulty:Campaign.challenge||'story',mode:Campaign.mode||'campaign',hp:kit.hp,weapon:Arsenal.guns[kit.slot],camp:camp?{alarm:camp.alarm,reinforcements:camp.reinforcements,airRaid:camp.airRaid,stage:camp.stage,guards:camp.guardsRemaining,prisoners:camp.prisonersFreed,buildings:camp.buildingsRemaining}:null,
         reserve:Arsenal.qty('ammo'),clips:Arsenal.clips,armor:Arsenal.outfit.body,protection:Arsenal.protection,coins:Journey.coinCount,meds:rescue.med.count};
     });
-    LastLight.bind(()=>{CombatLedger.event('death');FieldStealth.release();yt();EagleSight.hide()},yt,()=>w.reanchor(k().p));
+    LastLight.bind(()=>{CombatLedger.event('death');PitBike.stop();FieldStealth.release();yt();EagleSight.hide()},yt,()=>w.reanchor(k().p));
     function drawLastLight(){
       const cam=It();X(0);LastLight.draw(be,t,cam,k().dog,shot=>{_t(shot);return e?.composited()?"graded":"optical"});
     }
@@ -28506,6 +28562,8 @@ diffuseColor.a*=wetlandAlpha;`,
       gameSubstep=false;ps();
     }
     function runFrame(ht) {
+      if(PitBike.riding&&(window.go2CloudPaused||qt.paused||w.photo||landing||keep.frozen||KordaTitle.active||document.hidden||qt.combat.wheelOpen||window.go2Portrait))PitBike.mute()
+      if(PitBike.riding&&(landing||keep.active||helm.active))PitBike.stop()
       if(window.go2CloudPaused){Ne=ht;ps();return}
       updateGameplayLook();
       if (((or = !1), Vi.contextLost)) return;
@@ -28560,7 +28618,7 @@ diffuseColor.a*=wetlandAlpha;`,
         }
         if(!keep.frozen&&!document.hidden){CombatLedger.observe(te);Arsenal.advanceEnergy(te)}
         let hn = !FieldStealth.crouching&&!FieldStealth.isCarrying()&&(et || pe("ShiftLeft") || pe("ShiftRight"));
-        w.sprint(hn&&Math.hypot(Ce,ze)>.12&&!w.photo);
+        w.sprint(PitBike.riding?PitBike.speed>8:hn&&Math.hypot(Ce,ze)>.12&&!w.photo);
         const tickEncounters=()=>{
           if(!eyrie.inside)castle.tick(k().p,te,!!T&&!w.photo,rescue.finale||castle.data.started);
           eyrie.tick(k().p,te,!!T&&!w.photo);
@@ -28569,10 +28627,11 @@ diffuseColor.a*=wetlandAlpha;`,
         topFrame.update(w.camera);
         let xi = w.camera;
         if(!w.fixed&&!w.photo){qt.combat.cursor.set(0,0);qt.combat.cursor.manual=true}
-        const Dd = { fire: !FieldStealth.isCarrying()&&(Kt || jt), fly: w.photo, cursor: qt.combat.cursor, touch: qt.combat.touch };
+        const Dd = { fire: !PitBike.riding&&!FieldStealth.isCarrying()&&(Kt || jt), fly: w.photo, cursor: qt.combat.cursor, touch: qt.combat.touch };
         if (T) {
           C.update(dt,te,{view:w,x:Ce,z:ze,run:hn,jump:Q});tickEncounters();
           if(!keep.frozen)C.combatStep(te,dt,w.camera,Dd);
+          if(PitBike.riding)C.attack("showWeapon",false);
           if(T!==C.active){
             T=C.active;document.body.dataset.swamp=T.id;
             qt.setCombatRegion(T.id);C.setPeace(qt.peaceful);Te("#southRegionTitle").textContent=T.label;

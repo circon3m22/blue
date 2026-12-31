@@ -50,7 +50,7 @@ test('production planting preserves obstacle footprint, tree heights, route excl
   const {Fl,Nf}=vm.runInNewContext(text.slice(start,end)+';({Fl,Nf})');
   assert.match(text,/<script src="\.\/bay.js[^"]*"><\/script>/);
   const Afterglow=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../afterglow.js'),'utf8')+';Afterglow');
-  const ctx={HotSprings:vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../hot-springs.js'),'utf8')+';HotSprings'),Afterglow,ShellBay,Nf,SahurRaids,Cedar,ForestPost,camp:[3440/3,6788/3],InlandEcology:E,CapeExplore:{reserved:()=>false},nearCrossing:()=>block,distance:()=>1000,trail:()=>8,rocks,trees,rows:queue,
+  const ctx={PitBike:vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../pitbike.js'),'utf8')+';PitBike'),HotSprings:vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../hot-springs.js'),'utf8')+';HotSprings'),Afterglow,ShellBay,Nf,SahurRaids,Cedar,ForestPost,camp:[3440/3,6788/3],InlandEcology:E,CapeExplore:{reserved:()=>false},nearCrossing:()=>block,distance:()=>1000,trail:()=>8,rocks,trees,rows:queue,
     tiles,heights,Mn:()=>20,Ridge:{bank:()=>false,nearSpan:()=>false,roads:new Map(),index:()=>3},fort:[0,0],light:[0,0],jaw:[0,0],
     mapX:x=>x,mapZ:z=>z,sc:()=>wet,p0:()=>false,meadow:()=>2,...Object.fromEntries(['floor','abs','max','min','hypot'].map(k=>[k,Math[k]]))};
   const add=vm.runInNewContext(text.slice(a,b)+';add',ctx);
