@@ -66,6 +66,7 @@ shader(gl.FRAGMENT_SHADER,`
 precision highp float;
 uniform highp usampler2D art;
 uniform float size;
+uniform bool branded;
 out vec4 frag;
 int tile(ivec2 p){return int(texelFetch(art,p,0).r);}
 vec3 rgb(int c){return vec3(c>>16,(c>>8)&255,c&255)/255.;}
@@ -86,6 +87,19 @@ void main(){
     c=rgb(k==4?(shadow?0x136078:0x149486):(p.y<21?0x6aeda5:0x31d8a0));
     if(edge&&(k==6||p.y<17))c=rgb(p.y<19?0xffef99:0xbafa95);
   }
+  if(branded){
+    float y=(floor(uv.y*128.)+.5)/128.;
+    vec3 sky=mix(rgb(0x352557),rgb(0x603775),smoothstep(.0,.56,y));
+    sky=mix(sky,rgb(0x8e476e),smoothstep(.48,.81,y));
+    sky=mix(sky,rgb(0x412352),smoothstep(.79,1.,y));
+    c=sky;
+    if(k>0){
+      c=rgb(0x211638);
+      if(k==4||k==1)c=rgb(0x211638);
+      if(tile(p+ivec2(0,1))==0)c=rgb(0x281b42);
+      c=mix(sky,c,.61);
+    }
+  }
   frag=vec4(c,1.);
 }`)
 gl.linkProgram(program)
@@ -94,12 +108,48 @@ gl.useProgram(program)
 gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
 for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST)
 gl.texImage2D(gl.TEXTURE_2D,0,gl.R8UI,N,N,0,gl.RED_INTEGER,gl.UNSIGNED_BYTE,ink)
-function render(n){
+// Snapshot of Campaign.brand() so the artwork can be opened without booting a save.
+  function brand(){
+    // BLUE pixel lettering, with the sequel lockup in sun yellow.
+    const glyph={K:[17,18,20,24,20,18,17],N:[17,25,21,19,17,17,17],O:[14,17,17,17,17,17,14],P:[30,17,17,30,16,16,16],I:[31,4,4,4,4,4,31],G:[14,17,16,23,17,17,14],2:[14,17,1,6,8,16,31]}
+    const pixels=(word,left,step,pitch=4)=>[...word].map((letter,i)=>glyph[letter].map((bits,y)=>
+      [0,1,2,3,4].map(x=>(bits&(16>>x))?'M'+(left+step*i+pitch*x)+' '+(9+4*y)+'h5v5h-5z':'').join('')).join('')).join('')
+    const name=pixels('KNOPIK',5,25),go=pixels('GO2',166,29,5)
+    return '<path d="'+name+'" stroke="#2b1938" stroke-width="7" transform="translate(0 3)"/><path d="'+name+'" stroke="#2b1938" stroke-width="5"/><path d="'+name+'" fill="#fff3d4"/><path fill="#24172f" d="M162 0h90v4h5v42h-5v4h-90v-4h-5V4h5z"/><path fill="#e98622" d="M162 4h90v39h-90z"/><path fill="#ffd43f" d="M162 4h90v36h-90z"/><path fill="#fff39a" d="M162 4h90v2h-90z"/><path fill="#281933" d="'+go+'"/>'
+  }
+
+const logo=document.createElementNS('http://www.w3.org/2000/svg','svg')
+logo.innerHTML=brand()
+const output=document.createElement('canvas')
+canvas.replaceWith(output)
+function render(n,branded=true){
+  gl.uniform1i(gl.getUniformLocation(program,'branded'),Number(branded))
   canvas.width=canvas.height=n
   gl.viewport(0,0,n,n)
   gl.uniform1f(gl.getUniformLocation(program,'size'),n)
   gl.drawArrays(gl.TRIANGLES,0,3)
-  return canvas.toDataURL()
+  output.width=output.height=n
+  const ctx=output.getContext('2d')
+  ctx.drawImage(canvas,0,0)
+  if(branded){
+    const scale=n/286
+    ctx.setTransform(scale,0,0,scale,12*scale,118*scale)
+    for(const node of logo.children){
+      ctx.save()
+      const t=node.transform.baseVal.consolidate()
+      if(t)ctx.transform(...['a','b','c','d','e','f'].map(key=>t.matrix[key]))
+      const path=new Path2D(node.getAttribute('d'))
+      ctx.fillStyle=node.getAttribute('fill')||'#2b1938'
+      ctx.fill(path)
+      if(node.hasAttribute('stroke')){
+        ctx.strokeStyle=node.getAttribute('stroke')
+        ctx.lineWidth=+node.getAttribute('stroke-width')
+        ctx.stroke(path)
+      }
+      ctx.restore()
+    }
+  }
+  return output.toDataURL()
 }
 render(1024)
 </script>
