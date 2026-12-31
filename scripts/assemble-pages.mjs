@@ -76,7 +76,7 @@ console.log(`GO2 launcher offline pack: ${go2Offline.entries.length} files, ${go
 // resource paths in the launcher catalog, but not in the root worker's games/
 // packs, so scope and storage remain independent.
 const catalog = { go2: {
-  version: go2Offline.release.slice(0,8), release: go2Offline.release, bytes: go2Offline.bytes,
+  version: '1.0.0', release: go2Offline.release, bytes: go2Offline.bytes,
   paths: go2Offline.entries.map(([path]) => path),
   launch: './go2/landscape.html?query=launch%3Dblue',
 } };
