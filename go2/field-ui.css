@@ -156,7 +156,7 @@ body #southBeachHud #rescue .panel,body #southBeachHud #ammo,body.winter #hud .p
 #storyJournal article.done{border-left-color:var(--ui-aqua)}
 #storyJournal article p{margin:.45em 0;white-space:pre-wrap;overflow-wrap:anywhere}
 #storyJournal .journalEmpty{color:var(--ui-soft);text-align:center}
-@media (pointer:coarse){#storyJournal[open]{inset:0;margin:0;width:100vw;height:100dvh;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border:0}#titleScene .titleLockup #titleJournal:is(.selected,:active){transform:none}}
+@media (pointer:coarse){#storyJournal[open]{inset:0;margin:0;width:100vw;height:100dvh;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border:0}}
 
 body #folio.atlas .atlasTools{position:absolute;z-index:3;left:auto;right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 53px);transform:none;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:4px;max-width:70vw;pointer-events:none}
 body #folio.atlas .atlasTools button,body #folio.atlas .atlasLegend summary{min-height:44px;min-width:44px;padding:4px 8px;font:clamp(14px,1.7vw,19px)/1 Tiny,monospace;pointer-events:auto;background:#243550;color:var(--ui-text);border:1px solid #587997;box-shadow:var(--ui-edge);cursor:pointer}

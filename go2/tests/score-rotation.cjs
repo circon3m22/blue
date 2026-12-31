@@ -7,7 +7,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve))
 function setup(missing=[]){
   let time=0,seq=0
   const queue=new Map(),plays=[],requests=[],button={setAttribute(){}}
-  const ctx={get currentTime(){return time},createGain:()=>({gain:{setTargetAtTime(){}},connect(){}}),
+  const ctx={get currentTime(){return time},createGain:()=>({gain:{setTargetAtTime(){},cancelScheduledValues(){},setValueAtTime(){}},connect(){}}),
     decodeAudioData:name=>({duration:44,name}),
     createBufferSource:()=>({connect:x=>x,start(){plays.push(this)},stop(t){this.stopTime=t}})}
   const score=vm.runInNewContext(code+';KordaScore',{
@@ -16,7 +16,7 @@ function setup(missing=[]){
     clearTimeout(id){queue.delete(id)},
     fetch:async url=>{
       const name=url.split('/').pop().split('.')[0]
-      requests.push(name)
+      if(name!=='last-light')requests.push(name)
       return {ok:!missing.includes(name),arrayBuffer:()=>name}
     }
   })
@@ -64,4 +64,24 @@ test('muting cancels rotations and a missing alternate leaves the original playi
   s.button.onclick();await s.advance(43)
   assert.deepEqual(s.plays.map(p=>p.buffer.name),['dunes'])
   assert.equal(s.plays[0].stopTime,undefined)
+})
+test('death cuts music, cancels incoming combat and suppresses region changes until revival',async()=>{
+  for(const name of ['winter','harbour']){
+    const s=setup()
+    await s.start(name)
+    s.score.combat()
+    s.score.death(true);s.score.death(true)
+    s.score.enter('dawn');s.score.combat()
+    await settle()
+    assert.equal(s.plays[0].stopTime,0)
+    assert.deepEqual(s.plays.map(p=>p.buffer.name),[name+'-b','last-light'])
+    await s.advance(4.64)
+    s.score.death(false);await settle()
+    assert.equal(s.plays.at(-1).buffer.name,'dawn-b')
+    s.button.onclick()
+    s.score.death(true);await settle()
+    assert.equal(s.plays.at(-1).buffer.name,'last-light')
+    s.score.death(false);await settle()
+    assert.equal(s.plays.length,4)
+  }
 })

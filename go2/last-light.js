@@ -29,6 +29,7 @@ const LastLight=(()=>{
   function begin(next){
     if(busy)return false;
     dom();busy=true;moved=false;t=0;revive=next;reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches||false;
+    if(typeof KordaScore!=='undefined')KordaScore.death(true);
     setup?.();overlay.hidden=false;document.body.classList.add('last-light');paint(envelope(t));return true;
   }
   function paint(e){
@@ -43,7 +44,9 @@ const LastLight=(()=>{
     paint(envelope(t));
     if(!moved&&t>=MOVE){moved=true;const original=revive;revive=null;original();onMove?.();}
     if(t>=END){busy=false;overlay.hidden=true;document.body.classList.remove('last-light');
-      document.body.style.removeProperty('--ll-hud');releasePlate();onEnd?.();}
+      document.body.style.removeProperty('--ll-hud');releasePlate();
+      if(typeof KordaScore!=='undefined')KordaScore.death(false);
+      onEnd?.();}
   }
   // One texture fetch per pixel, no readback and no second world render. Copy only the
   // framebuffer the player actually sees (works with the game's fallback rendering too).

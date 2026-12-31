@@ -2,6 +2,45 @@
 // fading predecessor play. Keep a small decoded cache for border crossings.
 const KordaScore = (() => {
   let context, output, current, region, combatTimer, fighting = false, pending
+  let dying=false, deathClip, deathBus, sting
+  // Keep the one-shot out of the three-track rotation cache and music fader.
+  function preloadDeath(ctx){
+    return fetch('./audio/last-light.mp3').then(response=>{
+      if(!response.ok)throw Error('HTTP '+response.status)
+      return response.arrayBuffer()
+    }).then(data=>ctx.decodeAudioData(data)).catch(error=>{
+      if(ctx===context)deathClip=null
+      console.warn('Last Light audio',error)
+    })
+  }
+  function death(active){
+    if(dying===active)return
+    dying=active
+    if(!context||context.state==='closed')return
+    if(!active){
+      if(sting?.buffer)sting.stop()
+      sting=null
+      update()
+      return
+    }
+    clearTimeout(timer);clearTimeout(combatTimer)
+    pending=null;fighting=false
+    const ctx=context, now=ctx.currentTime
+    // Close the entire music bus, including any previous crossfade.
+    output.gain.cancelScheduledValues(now)
+    output.gain.setValueAtTime(0,now)
+    current?.source.stop(now)
+    current=null
+    const shot=sting=ctx.createBufferSource()
+    ;(deathClip??=preloadDeath(ctx)).then(buffer=>{
+      if(!buffer||sting!==shot||!dying||ctx.state==='closed')return
+      const elapsed=ctx.currentTime-now
+      if(elapsed>=buffer.duration)return
+      shot.buffer=buffer
+      shot.connect(deathBus)
+      shot.start(0,elapsed)
+    })
+  }
   let enabled = true
   try { enabled = localStorage.getItem('go2.music') !== 'off' } catch {}
   const tracks = new Map()
@@ -48,7 +87,7 @@ const KordaScore = (() => {
   }
   const desired=()=>region==='siege'||region==='vault'&&fighting?'siege':fighting?'battle':region
   async function update(advance=false) {
-    if (!context) return
+    if (!context || dying) return
     const name=desired()
     output.gain.setTargetAtTime(enabled ? Campaign.musicLevel*(name === 'battle'||name==='siege' ? .37 : .36) : 0, context.currentTime, .08)
     if (!enabled) { clearTimeout(timer); pending=null; return }
@@ -98,7 +137,9 @@ const KordaScore = (() => {
     }
   }
   function bind(ctx,destination,initial='island') {
+    if(context!==ctx)deathClip=preloadDeath(ctx)
     context=ctx
+    deathBus=globalThis.KordaMix?.channel(ctx,destination,'sfx')??destination
     output=ctx.createGain()
     output.gain.value=0
     output.connect(destination)
@@ -125,6 +166,7 @@ const KordaScore = (() => {
     update()
   }
   function combat() {
+    if(dying)return
     // Let the original South Beach theme play through the first fight.
     if (region === 'island'||region==='echoes'||region==='talons') return
     clearTimeout(combatTimer)
@@ -146,5 +188,5 @@ const KordaScore = (() => {
       update()
     }
   }
-  return { bind, enter, combat, winter, prepare }
+  return { bind, enter, combat, winter, prepare, death }
 })()

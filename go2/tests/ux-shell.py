@@ -32,8 +32,7 @@ with sync_playwright() as pw:
   settings.locator('[data-tab='+name+']').tap();assert settings.locator('#prefs-'+name).is_visible()
  assert '1–8' in settings.locator('#prefs-controls dl').inner_text() or 'Свайп' in settings.locator('#prefs-controls dl').inner_text()
  settings.locator('.leave').tap();settings.wait_for(state='hidden')
- f.locator('#titleJournal').scroll_into_view_if_needed();f.locator('#titleJournal').tap();f.locator('#storyJournal[open]').wait_for();shot(mobile,'ux-portrait-journal')
- f.locator('[data-journal-tab=radio]').tap();assert 'Сообщения' in f.locator('.journalEmpty').inner_text();f.locator('#storyJournal header button').tap()
+ assert f.locator('#titleJournal').count()==0
  f.locator('#gameStart').scroll_into_view_if_needed();f.locator('#gameStart').tap();mobile.locator('#turnDevice[open]').wait_for();assert mobile.evaluate('()=>document.querySelector("iframe").inert')
  shot(mobile,'ux-rotate-on-play')
  mobile.locator('#turnMenu').tap();mobile.locator('#turnDevice[open]').wait_for(state='hidden');f.locator('#gameStart').wait_for()
