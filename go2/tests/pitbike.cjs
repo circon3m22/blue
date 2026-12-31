@@ -70,3 +70,42 @@ test('airborne steering cannot redirect momentum, landing compresses suspension'
  for(let i=0;i<10;i++)bike.drive(s,p,0,1,1/60,flat,()=>{})
  assert.equal(s.air,0);assert.ok(s.compression>0)
 })
+test('low speed turns roll forward, small stick drift and paused frames do not move the bike',()=>{
+ const s=bike.chassis(0),p={x:0,y:1,z:0},free=()=>{}
+ bike.drive(s,p,0,1,0,flat,free,false)
+ bike.drive(s,p,.03,-.02,.2,flat,free,false)
+ assert.deepEqual(p,{x:0,y:1,z:0});assert.equal(s.yaw,0)
+ bike.drive(s,p,1,0,.25,flat,free,false)
+ assert.ok(p.z>.15&&s.speed>1&&s.yaw>0)
+})
+test('oblique impacts keep rolling along the wall',()=>{
+ const s=bike.chassis(.45),p={x:0,y:1,z:0}
+ s.speed=12
+ bike.drive(s,p,.44,.9,.15,flat,()=>{p.x=Math.min(0,p.x)},false)
+ assert.equal(p.x,0);assert.ok(p.z>1.3&&s.speed>7)
+})
+test('paws follow the grips and pegs during steering, compression and leaning',()=>{
+ const T=require('three'),frame=new T.Group(),offset=new T.Group(),body=new T.Group(),pair=()=>[new T.Group(),new T.Group()]
+ const actor={body,head:new T.Group(),tail:new T.Group(),arms:pair(),legs:pair(),eyes:pair(),ears:pair()}
+ frame.add(offset);offset.add(body,...actor.legs);body.add(...actor.arms)
+ const pose=bike.seat(T,actor,frame,offset)
+ for(const [speed,steer,lean,weight,crouch] of [[0,0,0,0,0],[2,1,-.12,0,0],[17,-1,.48,.06,0],[10,1,-.32,-.08,0],[10,0,0,.03,.085]]){
+   const s=Object.assign(bike.chassis(0),{speed,steer,lean,weight,crouch,pitch:.23,compression:.09})
+   pose(s,0)
+   const u=Math.min(speed/16,1),theta=steer*(.42-.26*u*u*(3-2*u))
+   const fork=new T.Group()
+   fork.rotation.y=theta;fork.position.set(0,.85,.335)
+   for(let i=0;i<2;i++){
+     const side=i?1:-1
+     const grip=fork.localToWorld(new T.Vector3(side*.297,.199,-.05)).multiplyScalar(1.1)
+     const peg=new T.Vector3(side*.202,.567,.033).multiplyScalar(1.1)
+     const hand=frame.worldToLocal(actor.arms[i].localToWorld(new T.Vector3(side*.049,-.329,.014)))
+     const foot=frame.worldToLocal(actor.legs[i].localToWorld(new T.Vector3(0,-.336,.035)))
+     assert.ok(hand.distanceTo(grip)<.025)
+     assert.ok(foot.distanceTo(peg)<.015)
+   }
+ }
+ pose(null)
+ for(const limb of [...actor.arms,...actor.legs])assert.deepEqual(limb.scale.toArray(),[1,1,1])
+ assert.equal(frame.position.y+offset.position.y,0)
+})

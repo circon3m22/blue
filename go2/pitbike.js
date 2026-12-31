@@ -1,6 +1,7 @@
 // North Cape • natural dirt circuit. World metres, +Z is the front of the bike.
 const PitBike=(()=>{
   const {sin,cos,hypot,abs,min,max,atan2,PI}=Math, tau=2*PI
+  const size=1.1,axleOffset=.62*size,radius=.315*size
   const X=1161,Z=1837,rx=27,rz=14,home=[X-5,Z-2],label='Мототрасса «Северный вираж»'
   const clamp=(n,a=0,b=1)=>max(a,min(b,n)),smooth=n=>clamp(n)**2*(3-2*clamp(n))
   const reserved=(x,z,r=0)=>abs(x-X)<34+r&&abs(z-Z)<21+r
@@ -61,21 +62,22 @@ const PitBike=(()=>{
     }
   }
   function chassis(yaw){
-    return {yaw,course:yaw,speed:0,steer:0,vy:0,air:0,pitch:0,lean:0,spin:0,spring:0,compression:0,load:0,slip:0,brakeTime:0}
+    return {yaw,course:yaw,roadPitch:0,weight:0,crouch:0,speed:0,steer:0,vy:0,air:0,pitch:0,lean:0,spin:0,spring:0,compression:0,load:0,slip:0,brakeTime:0}
   }
   const wrap=a=>atan2(sin(a),cos(a))
   // The wheelbase bridges small ruts. Limit height changes at walls and cliffs.
   function axle(p,yaw,sample,center){
-    const x=.62*sin(yaw),z=.62*cos(yaw)
+    const x=axleOffset*sin(yaw),z=axleOffset*cos(yaw)
     const wheel=d=>{
       const y=sample(p.x+d*x,p.z+d*z).floor
       return Number.isFinite(y)&&abs(y-center)<.68?y:center
     }
     const a=wheel(1),b=wheel(-1)
-    return {floor:max(center-.07,(a+b)*.5),pitch:atan2(b-a,1.24)}
+    return {floor:max(center-.07,(a+b)*.5),pitch:atan2(b-a,2*axleOffset)}
   }
   function drive(s,p,dx,dz,dt,sample,collide,brake){
-    const throttle=min(1,hypot(dx,dz)),n=max(1,Math.ceil(dt*120)),h=dt/n
+    if(!(dt>0)||!Number.isFinite(dt))return
+    const throttle=clamp((hypot(dx,dz)-.055)/.945),n=max(1,Math.ceil(dt*120)),h=dt/n
     if(brake)s.brakeTime=.46
     let ground=sample(p.x,p.z),contact=axle(p,s.yaw,sample,ground.floor)
     const ease=k=>1-Math.exp(-h*k)
@@ -83,13 +85,16 @@ const PitBike=(()=>{
       const braking=s.brakeTime>0
       s.brakeTime=max(0,s.brakeTime-h)
       const angle=wrap(atan2(dx,dz)-s.yaw),flying=s.air>.006
-      const turn=throttle>.06?clamp(angle*2.7,-1,1):0
+      // Keep the chosen side when the stick crosses the +/- pi seam.
+      const error=abs(angle)>2.94&&abs(s.steer)>.2?Math.sign(s.steer)*abs(angle):angle
+      const turn=throttle?clamp(error*1.95,-1,1):0
       const grip=ground.waterDepth>.05?.64:ground.material==='silt'?.75:1
-      s.steer+=(turn-s.steer)*ease(14)
-      const rate=s.steer*min(3.65,23/max(1,s.speed))*(flying?.14:grip)
+      s.steer+=(turn-s.steer)*ease(throttle?10:17)
+      const yawLimit=min(3.3,25/max(1,s.speed),.48+s.speed*1.36)
+      const rate=s.steer*yawLimit*(flying?.14:grip)
       s.yaw+=rate*h
-      const pivot=s.speed<2.6&&abs(angle)>.56
-      const want=braking||pivot?0:throttle*17*(1-.82*smooth((abs(angle)-.32)/1.65))
+      // Roll through tight turns rather than stopping to pivot on the spot.
+      const want=braking?0:throttle*17*(1-.87*smooth((abs(error)-.36)/1.76))
       const old=s.speed
       if(!flying){
         // Front tyre leads, rear follows. Reduced traction under hard braking.
@@ -97,7 +102,7 @@ const PitBike=(()=>{
         const traction=(braking?6:11)*grip+22*(1-smooth(s.speed/9))
         s.course+=lag*ease(traction)
         s.slip=wrap(s.yaw-s.course)
-        const accel=want>old?10.6:braking?19:throttle>.08?14:7
+        const accel=want>old?10.6:braking?19:throttle?9+5*smooth(abs(error)/2):4.4+.16*old
         const loss=abs(s.slip)*4+(ground.waterDepth>.05?5:0)
         s.speed=clamp(old+clamp(want-old,-accel*h*grip,accel*h*grip)
           +h*(sin(contact.pitch)*9.81-loss),0,19)
@@ -108,9 +113,19 @@ const PitBike=(()=>{
       p.x+=vx;p.z+=vz
       collide()
       const f=sample(p.x,p.z),rise=f.floor-ground.floor
-      if(!Number.isFinite(f.floor)||f.waterDepth>.31||rise>step*.98+.018||rise< -step*1.35-.055||hypot(p.x-x-vx,p.z-z-vz)>.004){
-        p.x=x;p.z=z;s.speed*=.19
-      }else ground=f
+      const mx=p.x-x,mz=p.z-z,travel=hypot(mx,mz)
+      if(!Number.isFinite(f.floor)||f.waterDepth>.31||rise>step*.98+.018||rise< -step*1.35-.055||travel>step+.004){
+        p.x=x;p.z=z;s.speed=0
+      }else{
+        // Preserve the tangential component of a glancing contact.
+        if(hypot(mx-vx,mz-vz)>.0001){
+          if(travel>.0001&&mx*vx+mz*vz>0){
+            s.speed=min(s.speed,travel/h)
+            s.course=atan2(mx,mz)
+          }else{s.speed=0;p.x=x;p.z=z}
+        }
+        if(p.x!==x||p.z!==z)ground=f
+      }
       const previous=contact.floor
       contact=axle(p,s.yaw,sample,ground.floor)
       const slopeSpeed=clamp((contact.floor-previous)/h,-9,8)
@@ -126,7 +141,53 @@ const PitBike=(()=>{
       s.spring+=(-175*s.compression-18*s.spring)*h
       s.compression=clamp(s.compression+s.spring*h,-.04,.115)
       s.lean+=(-.56*Math.tanh(rate*s.speed/17)-s.lean)*ease(flying?2:8)
-      s.spin+=s.speed*h/.315
+      s.roadPitch=s.air>.006?s.pitch:contact.pitch
+      // The rider braces under braking and absorbs impacts after the frame.
+      s.weight+=(clamp(-s.load*1.65,-.08,.09)-s.weight)*ease(6)
+      s.crouch+=(clamp(s.compression*.65+s.air*.09,0,.085)-s.crouch)*ease(12)
+      s.spin+=s.speed*h/radius
+    }
+  }
+  const steering=s=>s.steer*(.42-.26*smooth(s.speed/16))
+  // Work in the suspended frame. Knopik has single-piece limbs, so align the
+  // paw centres with the moving grips and boots with the fixed foot pegs.
+  function seat(T,actor,frame,offset){
+    const {body,head,tail,arms,legs,eyes,ears}=actor
+    const target=new T.Vector3(),axis=new T.Vector3(),inverse=new T.Quaternion()
+    function reach(limb,x,y,z){
+      axis.set(x,y,z)
+      const length=abs(y),distance=Math.sqrt(max(0,target.lengthSq()-x*x-z*z))
+      limb.scale.set(1,clamp(distance/length,.85,1.23),1)
+      axis.y*=limb.scale.y
+      limb.quaternion.setFromUnitVectors(axis.normalize(),target.normalize())
+    }
+    return (s,time)=>{
+      if(!s){
+        frame.position.set(0,.79,0);frame.rotation.set(0,0,0);offset.position.set(0,-.79,0)
+        for(const limb of [...arms,...legs]){limb.rotation.set(0,0,0);limb.scale.setScalar(1)}
+        return
+      }
+      frame.position.set(0,-s.compression,0);frame.rotation.set(s.pitch,0,s.lean)
+      offset.position.set(0,0,0)
+      const steer=steering(s),tuck=.13+.082*s.speed/17+s.weight+s.crouch
+      body.rotation.set(tuck,steer*.94,-s.lean*.12)
+      body.position.set(0,.859*size+.215-s.crouch*.24,-.046+.2*sin(tuck))
+      head.position.set(0,.616-s.crouch*.55,.035)
+      head.rotation.set(-tuck*.77-s.pitch*.42,steer*.68,-s.lean*.41)
+      tail.rotation.set(.28,.65+.12*sin(time*4),s.lean*.4)
+      inverse.copy(body.quaternion).invert()
+      for(let i=0;i<2;i++){
+        const side=i?1:-1,arm=arms[i],leg=legs[i]
+        arm.position.set(side*.28,.21,0)
+        target.set(side*.297*cos(steer)-.05*sin(steer),1.049,.335-.05*cos(steer)-side*.297*sin(steer))
+          .multiplyScalar(size).sub(body.position).applyQuaternion(inverse).sub(arm.position)
+        reach(arm,side*.049,-.329,.014)
+        leg.position.set(side*.147,.859*size+.04,-.061)
+        target.set(side*.202*size,.567*size,.033*size).sub(leg.position)
+        reach(leg,0,-.336,.035)
+        eyes[i].scale.y=max(.07,min(1,abs(time%3.8-3)*13))
+        ears[i].rotation.x=-s.speed*.009+.04*sin(time*9+i)
+      }
     }
   }
   function lap(p,dt,toast){
@@ -231,7 +292,7 @@ const PitBike=(()=>{
     seal();finish()
     // Compact electric dirt bike. Local +Z points towards the fork.
     const orange=0xff7110,edge=0xffa331,carbon=0x141521,rubber=0x101018,graphite=0x303240
-    rig=group(scene);body=group(rig)
+    rig=group(scene);rig.scale.setScalar(size);body=group(rig)
     const weld=batch(body),part=body.box
     function beam(box,color,x,y,z,Y,Z,w,h=w){
       box(color,x,(y+Y)/2,(z+Z)/2,w,h,hypot(Y-y,Z-z),atan2(y-Y,Z-z))
@@ -271,7 +332,8 @@ const PitBike=(()=>{
       bar(orange,x*1.24,.709,-.25,.875,-.633,.01,.012)
       bar(orange,x*1.24,.709,-.25,.845,.154,.01,.012)
       part(steel,side*.125,.421,-.19,.025,.032,.032)
-      part(carbon,side*.194,.252,-.08,.104,.03,.067)
+      bar(steel,side*.145,.41,-.19,.55,.033,.036)
+      part(carbon,side*.194,.55,.033,.14,.034,.095)
     }
     bar(orange,-.097,.405,-.448,.43,-.698,.018,.027)
     for(const h of [-.08,.08])bar(graphite,-.077,.315+h,-.62,.41+h*.6,-.19,.014)
@@ -314,23 +376,23 @@ const PitBike=(()=>{
     stand.box(carbon,-.18,-.015,-.17,.056,.015,.069)
     finishStand()
     body.rotation.z=.085
-    rig.position.set(park.x,height(park.x,park.z)+.065,park.z)
+    rig.position.set(park.x,height(park.x,park.z),park.z)
     rig.rotation.y=park.yaw
     fx=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xeac498,transparent:true,opacity:.58}),18)
     fx.frustumCulled=false;fx.visible=false;scene.add(fx)
     const mote=new T.Object3D()
     return (p,s)=>{
       rig.position.copy(p);rig.rotation.y=s.yaw
-      body.rotation.set(s.pitch,0,s.lean);body.position.y=-s.compression
+      body.rotation.set(s.pitch,0,s.lean);body.position.y=-s.compression/size
       for(const [j,w] of wheels.entries()){
         w.rotation.x=s.spin
         const z=j?.62:-.62
-        w.parent.rotation.z=s.lean
-        const steer=j?.35*s.steer:0
-        w.parent.position.set(-.315*sin(s.lean)+.285*sin(steer),.315*cos(s.lean)-z*sin(s.pitch),
+        w.parent.rotation.set(0,0,s.lean)
+        const steer=j?steering(s):0
+        w.parent.position.set(-.315*sin(s.lean)+.285*sin(steer),.315*cos(s.lean)-z*sin(s.roadPitch),
           z*cos(s.pitch)+.315*sin(s.pitch)+.285*(cos(steer)-1))
       }
-      fork.rotation.y=front.rotation.y=.35*s.steer
+      fork.rotation.y=front.rotation.y=steering(s)
       stand.visible=false
       fx.visible=s.speed>5&&s.air<.03
       if(!fx.visible)return
@@ -368,7 +430,7 @@ const PitBike=(()=>{
     document.body.classList.remove('pitRiding')
     rider.bikePose(null)
     fx.visible=false
-    rig.position.set(park.x,terrain(park.x,park.z)+.03,park.z)
+    rig.position.set(park.x,terrain(park.x,park.z),park.z)
     rig.rotation.y=park.yaw;body.rotation.set(0,0,.085);body.position.y=0
     stand.visible=true;fork.rotation.y=0
     for(const wheel of wheels){wheel.parent.position.set(0,.315,wheel===wheels[0]?-.62:.62);wheel.parent.rotation.set(0,0,0)}
@@ -386,7 +448,7 @@ const PitBike=(()=>{
       stop();rider.stepOff(park.yaw)
     }else if(hypot(p.x-park.x,p.z-park.z)>2.25){
       park={x:home[0],z:home[1],yaw:0}
-      rig.position.set(park.x,52.07,park.z);rig.rotation.y=0;save()
+      rig.position.set(park.x,52,park.z);rig.rotation.y=0;save()
       notify('Питбайк вернулся в контейнер')
     }else{
       rider.cancel();riding=true;stand.visible=false;state=chassis(park.yaw)
@@ -448,7 +510,7 @@ const PitBike=(()=>{
     motor?.(state.speed)
     if(clock-lastDust>.4){lastDust=clock;FieldStealth.noise(p,12+state.speed,'engine')}
   }
-  return {init,draw,step,stop,contact,reserved,grade,path,label,home,drive,chassis,
+  return {init,draw,step,seat,stop,contact,reserved,grade,path,label,home,drive,chassis,
     get riding(){return riding},get speed(){return state?.speed||0},get airborne(){return riding&&state.air>.04},
     checkpoint(){if(riding)save()},mute(){motor?.(0,true);motor=null}}
 })()

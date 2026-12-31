@@ -557,7 +557,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./cape-explore.js?v=reef3"></script>
 <script src="./strata.js?v=1"></script><script src="./outcrops.js?v=1"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
-<script src="./pitbike.js?v=qa-d4313a24b210"></script>
+<script src="./pitbike.js?v=qa-f7f2608248a2"></script>
 <style>
 #southBeachHud :is(#pitAction,#pitSpeed){position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:18;font:clamp(15px,3.8dvh,23px)/1.1 Tiny,monospace}
 #southBeachHud #pitAction{pointer-events:auto;bottom:23%;background:#ffcf53;color:#231634;border:3px solid #20172d;box-shadow:inset 0 3px #fff3ac,inset 0 -4px #b4642c;min-height:44px;padding:8px 14px}
@@ -25413,6 +25413,7 @@ diffuseColor.a*=wetlandAlpha;`,
       V = new ge(),
       x = [...A.children];
     ((V.position.y = 0.79), (D.position.y = -0.79), A.add(V), V.add(D), D.add(...x));
+    const seatRider=PitBike.seat(be,f,V,D)
     const contact=mudContact(),sand=sandMotion(),fitPaw=KordaPaw.create(be);
     let E = fv(i, t, { renderLayer: o, reducedMotion: a() }),
       b = {},
@@ -25910,19 +25911,9 @@ diffuseColor.a*=wetlandAlpha;`,
         w.copy(origin)
       },
       bikePose(s){
-        if(!s){
-          T.set(0,0,0);V.rotation.set(0,0,0);V.position.y=.79;D.position.set(0,-.79,0)
-          Ut(0,j,0);return
-        }
+        seatRider(s,j)
+        if(!s){T.set(0,0,0);Ut(0,j,0);return}
         A.rotation.y=s.yaw
-        this.pilotPose(j,s.steer,s.lean,s.pitch)
-        V.position.y=1.28-s.compression;V.rotation.set(s.pitch,0,s.lean)
-        D.position.set(0,-.79,-.08)
-        m.rotation.x=.24
-        for(let i=0;i<2;i++){
-          v[i].rotation.set(-.86,0,i?.31:-.31)
-          M[i].rotation.x=-1.52
-        }
         u.battle.showWeapon(false)
       },
       pilotPose(time,helm,heel,pitch){
