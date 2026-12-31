@@ -6,9 +6,10 @@ export function PauseSettingsButton({className=""}:{className?:string}){const se
 
 const launcherBuild = process.env.NEXT_PUBLIC_BLUE_LAUNCHER === "true";
 
-export function ExitGameButton({ className = "" }: { className?: string }) {
+export function ExitGameButton({ className = "", beforeExit }: { className?: string; beforeExit?: () => void }) {
   if (!launcherBuild) return null;
   const exit = () => {
+    beforeExit?.();
     const home = (window as Window & { BLUE_PLATFORM_HOME?: string }).BLUE_PLATFORM_HOME;
     const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "/blue/games/knopik-go";
     window.location.assign(home ?? base.replace(/\/games\/knopik-go\/?$/, "") + "/");

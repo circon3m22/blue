@@ -8,7 +8,7 @@ import {runnerUpcomingDistrict} from "./runner-districts";
 import {observeControlOrientation} from "./joystick-release";
 import {discardRunnerGesture, type RunnerGesture} from "./runner-input";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { GameModal } from "./game-modal";
 import { ExitGameButton, PauseSettingsButton, useGameSettingsAccess } from "./game-settings-access";
 import { CoinArtwork } from "./collectible-artwork";
@@ -282,6 +282,10 @@ export function RunnerGame(props: Props) {
   }, [prefix, artRevision,pulseDamage]);
 
   const close = () => { engineRef.current?.close(); props.onClose(); };
+  // Explicit exit to BLUE navigates out of this document. Commit the same
+  // idempotent result as the menu exit before pagehide; the existing save
+  // effect can journal it locally even if the cloud write is interrupted.
+  const settleBeforeLauncherExit=()=>{flushSync(()=>engineRef.current?.close());};
   const start = () => { if(!graphicsReady)return;bestBeforeRun.current = props.best; props.getSound().unlock(); props.getSound().startRunnerMusic(); engineRef.current?.start(); };
   const dismiss = () => { if (phase === "running" || phase === "intro") engineRef.current?.pause(); else if (phase === "ready" || phase === "finished") close(); };
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -343,7 +347,7 @@ export function RunnerGame(props: Props) {
         </div>
       </div>}
       {phase === "intro" && <span className="runner-sahur-call" aria-hidden="true">ТУН. ТУН. ТУН!</span>}
-      {phase === "paused" && <section className="runner-overlay runner-pause-screen" aria-labelledby="runner-pause-title"><small>{resumeCountdown ? "ГОТОВЬСЯ" : "ПОГОНЯ НА ПАУЗЕ"}</small><h2 id="runner-pause-title">{resumeCountdown ? "Продолжаем" : "Переведи дух"}</h2>{resumeCountdown ? <strong className="runner-countdown" role="status">{resumeCountdown}</strong> : <><button type="button" className="runner-primary" autoFocus onClick={() => setResumeCountdown(3)}>Продолжить</button><PauseSettingsButton/><button type="button" onClick={() => { bestBeforeRun.current = Math.max(props.best, Math.floor(engineRef.current?.distance ?? 0)); engineRef.current?.restart(); }}>Начать заново</button><button type="button" onClick={close}>{props.returnLabel}</button><ExitGameButton/><p>{desktop?<>A / D — полоса · W — прыжок<br/>Пробел — кувырок · Esc — пауза</>:<>Свайп в сторону — полоса<br/>Вверх — прыжок · вниз — кувырок</>}</p></>}</section>}
+      {phase === "paused" && <section className="runner-overlay runner-pause-screen" aria-labelledby="runner-pause-title"><small>{resumeCountdown ? "ГОТОВЬСЯ" : "ПОГОНЯ НА ПАУЗЕ"}</small><h2 id="runner-pause-title">{resumeCountdown ? "Продолжаем" : "Переведи дух"}</h2>{resumeCountdown ? <strong className="runner-countdown" role="status">{resumeCountdown}</strong> : <><button type="button" className="runner-primary" autoFocus onClick={() => setResumeCountdown(3)}>Продолжить</button><PauseSettingsButton/><button type="button" onClick={() => { bestBeforeRun.current = Math.max(props.best, Math.floor(engineRef.current?.distance ?? 0)); engineRef.current?.restart(); }}>Начать заново</button><button type="button" onClick={close}>{props.returnLabel}</button><ExitGameButton beforeExit={settleBeforeLauncherExit}/><p>{desktop?<>A / D — полоса · W — прыжок<br/>Пробел — кувырок · Esc — пауза</>:<>Свайп в сторону — полоса<br/>Вверх — прыжок · вниз — кувырок</>}</p></>}</section>}
       {phase === "finished" && result && <section className="runner-overlay runner-finish-screen" aria-labelledby="runner-finish-title"><small>{newRecord ? "НОВЫЙ РЕКОРД" : "САХУР ДОГНАЛ"}</small><h2 id="runner-finish-title">{result.distance.toLocaleString("ru-RU")} <span>м</span></h2><div className="runner-result-coins"><CoinArtwork /><strong>+{result.coins}</strong></div><p>Монеты уже на балансе</p><button type="button" className="runner-primary" autoFocus onClick={start}>Ещё забег</button><button type="button" onClick={close}>{props.returnLabel}</button></section>}
     </div>
     <p className="runner-sr" role="status">{phase === "paused" ? "Погоня приостановлена" : phase === "finished" && result ? `Забег завершён: ${result.distance} метров, ${result.coins} монет` : ""}</p>
