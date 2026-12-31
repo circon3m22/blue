@@ -1,15 +1,17 @@
 @font-face{font-family:Turn;src:url(./turn.woff2);font-display:swap}
-/* Layer the original icon art, a soft pool of light and a moving glint.
+/* Staggered island tiles keep their aspect ratio on rotation.
    Composited separately from the game so a waiting screen needs no 3D context. */
 body .palmScreen.palmScreen,#titleScene button#unlockReel.palmScreen{
- isolation:isolate;background:#180f2d;color:#fff4db
+ isolation:isolate;background:radial-gradient(ellipse at 50% 62%,#392059,#201337 60%,#130c26);color:#fff4db
 }
 .palmScreen:before,.palmScreen:after{
  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1
 }
 .palmScreen:before{
- background:radial-gradient(ellipse at center,#1c1036ed 4%,#24123eb0 52%,#10092470),
-   url(./palms.png) center/100% 100% no-repeat;image-rendering:pixelated
+ background:url(./palm-weave.svg) center / clamp(148px,23vmin,240px) auto repeat;
+ opacity:.24;
+ -webkit-mask-image:radial-gradient(ellipse,#0001 12%,#000 82%);
+ mask-image:radial-gradient(ellipse,#0001 12%,#000 82%)
 }
 .palmScreen:after{
  background:radial-gradient(ellipse at 32% 80%,#fb6a9928,transparent 45%),

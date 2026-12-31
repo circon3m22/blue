@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="144" viewBox="0 0 160 144" shape-rendering="crispEdges">
+ <defs>
+  <g id="isle">
+   <path fill="#9567ca" d="M-19 22h5v-2h6v-2h4v-7h2V5h2v-7h3V8H1v8h-1v2h8v2h5v2h5v2h-37zM-12 27H1v2h-13zm17 0h5v2H5z"/>
+   <path id="fan" fill="#986ad4" d="M1 0v-5h-3v-4h-5v-2h-7v2h-4v3h-3v4h4v-2h5v-2h2v2h5v2h-6v2h-4v3h-2v7h2V8h3V5h2V2h2v2h3V1h4v-1z"/>
+   <use href="#fan" transform="translate(2 0) scale(-1 1)"/>
+   <path fill="#b586e3" d="M0-5v-7h-3v-4h-4v-2h-4v-2h8v2h4v3h2v-3h4v-2h6v2h-3v2H7v4H5v5H3v2z"/>
+   <path fill="#e297ab" d="M-1-2h4v4h-4zM-5 8h3v2h-3zm-2 6h3v2h-3z"/>
+  </g>
+  <path id="star" fill="#e6aed8" d="M-1-5h2v3h1v1h3v2H2v1H1v3h-2V2h-1V1h-3v-2h3v-1h1z"/>
+ </defs>
+ <use href="#isle" transform="translate(40 32)"/>
+ <use href="#isle" transform="translate(120 104) scale(-1 1)"/>
+ <use href="#star" x="125" y="34"/><use href="#star" x="34" y="107"/>
+ <path fill="#9266c6" d="M78 72h4v4h-4zM8 60h2v2H8zm140 19h2v2h-2zM76 14h2v2h-2zM62 121h2v2h-2z"/>
+</svg>
