@@ -37,13 +37,48 @@ function createFauna(T,scene,art,floor,blocked){
     const paw=art(({bud})=>{bud(coat,0,-.044,0,.041,.087,.042);bud(0x533429,0,-.115,.037,.04,.027,.082)},'Лапа')
     models[id]={body,tail,paw}
   }
+  for(const id of ['coati','dartfrog']){
+    const frog=id==='dartfrog',coat=frog?0x167de2:0xb76232,dark=0x251c28,light=frog?0xffcd28:0xffe6bc
+    const body=art(({bud})=>{
+      bud(coat,0,0,0,.159,.15,.279)
+      bud(light,0,.067,.205,.157,.128,.139)
+      if(!frog){
+        bud(coat,0,.127,.208,.15,.108,.13)
+        bud(light,0,.032,.346,.081,.069,.113)
+        bud(dark,0,.012,.451,.045,.034,.035)
+      }
+      for(const side of [-1,1]){
+        bud(dark,side*.102,.109,.281,.062,.054,.051)
+        bud(0xffffff,side*.12,.127,.322,.014,.013,.012)
+        if(frog){
+          for(let j=0;j<4;j++)bud(dark,side*.085,.119-j*.012,.082-j*.069,.042,.034,.039)
+          bud(light,side*.137,.024,0,.035,.038,.16)
+        }else{
+          bud(dark,side*.123,.201,.147,.058,.068,.037)
+          bud(light,side*.099,.166,.273,.046,.017,.041)
+        }
+      }
+    },id)
+    const tail=frog?null:art(({rod})=>{
+      const tip=t=>[0,.69*t,-.26*Math.sin(t*2.7)]
+      for(let j=0;j<10;j++)rod(j%2?dark:0xefad66,tip(j/10),tip((j+1)/10),.063-j*.002)
+    },'Кольчатый хвост')
+    const paw=art(({bud})=>{
+      bud(frog?coat:dark,0,-.045,0,.048,.095,.052)
+      bud(frog?light:dark,0,-.12,.048,.052,.025,.089)
+    },'Лапа')
+    models[id]={body,tail,paw}
+  }
   function spawn(id,x,z,key){
-    const {body,tail,paw}=models[id],node=new T.Group(),rig=body.clone(),brush=tail.clone()
+    const {body,tail,paw}=models[id],node=new T.Group(),rig=body.clone(),brush=tail?.clone()
+    if(id==='dartfrog')node.scale.setScalar(.64)
+    if(id==='coati')node.scale.setScalar(1.23)
     node.add(rig);rig.position.y=.185
-    if(id!=='hedgehog'){brush.position.z=-.207;rig.add(brush)}
+    if(brush&&id!=='hedgehog'){brush.position.z=-.207;rig.add(brush)}
     const legs=[]
     for(let i=0;i<4;i++){
       const leg=paw.clone();leg.position.set(i%2?.117:-.117,.145,i<2?.13:-.13)
+      if(id==='dartfrog'&&i>=2)leg.scale.set(1.62,1,1.6)
       node.add(leg);legs.push(leg)
     }
     node.position.set(x,floor(x,z).floor,z);root.add(node)
@@ -70,35 +105,45 @@ function createFauna(T,scene,art,floor,blocked){
       }
       const turn=a.target-a.angle
       a.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*9)
+      const frog=a.species==='dartfrog'
+      if(frog&&!a.vy&&clock>=(a.hopAt||0)&&(scared||a.walk)){
+        a.vy=scared?3.2:2.1;a.hopAt=clock+(scared?.62:1.45)
+      }
       const fast=a.species==='hedgehog'?1.65:3.85
-      a.v+=((scared?fast:a.walk?.64:0)-a.v)*Math.min(1,dt*6)
+      if(frog)a.v=a.vy?(scared?2.9:1.35):0
+      else a.v+=((scared?fast:a.walk?.64:0)-a.v)*Math.min(1,dt*6)
       const x=q.x+Math.sin(a.angle)*a.v*dt,z=q.z+Math.cos(a.angle)*a.v*dt
       const g=floor(x,z)
-      if(g.waterDepth>.035||Math.abs(g.floor-q.y)>.39||g.id==='board'||blocked(x,z)){
-        a.target=a.angle+2.4;a.v=0;a.wait=.6
+      let ground=g.floor
+      const oldFloor=a.vy?floor(q.x,q.z).floor:q.y
+      if(g.waterDepth>.035||Math.abs(g.floor-oldFloor)>.39||g.id==='board'||blocked(x,z)){
+        ground=oldFloor;a.target=a.angle+2.4;a.v=0;a.wait=.6
       }else{
         q.x=x;q.z=z
         a.phase+=a.v*dt*9
         if(scared&&a.species==='squirrel'&&q.y<=g.floor+.01&&a.v>2)a.vy=1.96
-        a.vy-=dt*12
-        q.y=Math.max(g.floor,q.y+a.vy*dt)
-        if(q.y===g.floor)a.vy=0
       }
+      a.vy-=dt*12
+      q.y=Math.max(ground,q.y+a.vy*dt)
+      if(q.y===ground)a.vy=0
       a.root.rotation.y=a.angle
       a.rig.position.y=.19+Math.sin(a.phase*2)*.018*Math.min(1,a.v)
       a.rig.rotation.x=-a.vy*.14
-      a.brush.rotation.y=.42*Math.sin(a.phase*.55+clock)
-      a.legs.forEach((leg,j)=>leg.rotation.x=(j===0||j===3?1:-1)*Math.sin(a.phase)*Math.min(.78,a.v))
+      if(a.species==='coati'&&a.v<.1)a.rig.rotation.x+=.26+.12*Math.sin(clock*6)
+      if(a.brush)a.brush.rotation.y=.42*Math.sin(a.phase*.55+clock)
+      a.legs.forEach((leg,j)=>leg.rotation.x=frog?a.vy*.31:(j===0||j===3?1:-1)*Math.sin(a.phase)*Math.min(.78,a.v))
     }
     if(clock<next)return
     next=clock+.6
     const i=Math.floor(p.x/18),j=Math.floor(p.z/18)
     for(let u=i-2;u<=i+2;u++)for(let v=j-2;v<=j+2;v++){
       const key=u*8192+v,h=(Math.imul(u,73856093)^Math.imul(v,19349663))>>>0
-      if(h%3||animals.length>=9||cooldown.get(key)>clock||animals.some(a=>a.key===key))continue
+      if(animals.length>=9||cooldown.get(key)>clock||animals.some(a=>a.key===key))continue
       const x=18*u+4+h%11,z=18*v+4+(h>>>8)%11,g=floor(x,z)
+      const jungle=RainForest.deep(x,z,g.floor)
+      if(jungle?h%4===0:h%3)continue
       if(g.floor<.44||g.floor>86||g.waterDepth>.02||g.id==='board'||blocked(x,z)||Math.hypot(x-p.x,z-p.z)>34)continue
-      spawn(z>2430?'iguana':h%2?'squirrel':'hedgehog',x,z,key)
+      spawn(jungle?['coati','dartfrog','iguana'][(h>>>12)%3]:z>2430?'iguana':h%2?'squirrel':'hedgehog',x,z,key)
     }
   }
   return {update,animals}

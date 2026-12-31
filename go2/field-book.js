@@ -10,14 +10,14 @@ const FieldBook=(()=>{
     'ghost-caps':'Белые грибы','fen-iris':'Болотный ирис','cotton-grass':'Пушица','water-lily':'Кувшинка',
     'sun-cup':'Калужница','brackish-sedge':'Осока',sphagnum:'Сфагнум','mire-grass':'Болотная трава',
     cattail:'Рогоз','marsh-fern':'Болотный папоротник'}
-  const trees={spruce:'Сизая ель',silverFir:'Пихта',birch:'Берёза',rowan:'Рябина',beachPine:'Прибрежная сосна',
+  const trees={ravenala:'Равенала',spruce:'Сизая ель',silverFir:'Пихта',birch:'Берёза',rowan:'Рябина',beachPine:'Прибрежная сосна',
     maple:'Клён',dwarf:'Стланик',frost:'Иней',almond:'Миндаль',hibiscus:'Гибискус',coconut:'Кокосовая пальма',kapok:'Капок',banana:'Банан',banyan:'Баньян',pandan:'Панданус',ironwood:'Железное дерево',treeFern:'Древовидный папоротник',apple:'Яблоня',pine:'Сосна',fir:'Ель',tree:'Лиственное дерево',palm:'Пальма',
     oak:'Дуб',orange:'Апельсин',cypress:'Кипарис',larch:'Лиственница',
     'red-mangrove':'Красный мангр','saltwind-shelf-mangrove':'Прибрежный мангр','black-mangrove':'Чёрный мангр',
     bruguiera:'Бругиера','ember-cypress':'Болотный кипарис','tidal-arch':'Арочный мангр','veil-willow':'Ива',
     'lightning-snag':'Сухостой','stilt-pandan':'Пандан','silver-buttonwood':'Серебристый конокарпус',
     'bog-paperbark':'Бумажное дерево','bog-larch':'Болотная лиственница'}
-  const fauna={iguana:'Игуана',squirrel:'Белка',hedgehog:'Ёж',swallow:'Ласточка',sparrow:'Воробей',rabbit:'Кролик',hare:'Заяц',owl:'Сова',ptarmigan:'Куропатка',raven:'Ворон',toad:'Жаба',
+  const fauna={coati:'Носуха',dartfrog:'Древолаз',iguana:'Игуана',squirrel:'Белка',hedgehog:'Ёж',swallow:'Ласточка',sparrow:'Воробей',rabbit:'Кролик',hare:'Заяц',owl:'Сова',ptarmigan:'Куропатка',raven:'Ворон',toad:'Жаба',
     lizard:'Ящерица',crab:'Краб',purple:'Фиолетовый краб',butterfly:'Бабочка',firefly:'Светлячок'}
   const enemies={sahur:'Сахур',scout:'Лазутчик',spear:'Копейщик',hammer:'Молотобоец',gun:'Стрелок',
     grenadier:'Гренадёр',captain:'Капитан Гром',chief:'Старшина',watch:'Дозорный',guard:'Страж гнезда',
@@ -78,6 +78,8 @@ const FieldBook=(()=>{
     'raven','toad','lizard','crab','purple','butterfly','firefly'
   ]
   function art(id,group,i){
+    if(id==='coati'||id==='dartfrog')return GearKit.icon('game_'+id)
+    if(id==='ravenala')return '<svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#c68e58" d="M7 5H9V15H7Z"/><path fill="#63c989" d="M7 10L1 5V2H4L7 7V1H9V7L12 2H15V5L9 10Z"/></svg>'
     if(group<3){
       const tile=specimens.indexOf(id)
       return '<i class="specimen" aria-hidden="true" style="background-position:'+((tile%10)*100/9)+'% '+(Math.floor(tile/10)*100/8)+'%"></i>'

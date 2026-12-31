@@ -7,7 +7,7 @@ test('inventory references one exact transparent atlas covering every saleable t
  const png=fs.readFileSync(path.join(root,'trophy-previews.png'));
  assert.equal(png.subarray(12,16).toString('ascii'),'IHDR');
  assert.equal(png.readUInt32BE(16),800);
- assert.equal(png.readUInt32BE(20),320);
+ assert.equal(png.readUInt32BE(20),480);
  assert.equal(png[25],6,'RGBA transparent sprites');
  assert(png.length<100_000,'single small texture, no live icon renderer');
  const js=read('locker.js'),stamp='qa-'+createHash('sha256').update(png).digest('hex').slice(0,12);
@@ -15,13 +15,13 @@ test('inventory references one exact transparent atlas covering every saleable t
  const ids=JSON.parse(js.match(/const trophyTiles=(\[[^\]]+\])/)[1].replace(/'/g,'"'));
  const vm=require('node:vm');
  const prices=vm.runInNewContext(read('arsenal.js')+';Arsenal.gamePrices',{localStorage:{getItem(){return null},setItem(){}}});
- assert.equal(ids.length,10);
+ assert.equal(ids.length,12);
  assert.deepEqual([...ids].sort(),Object.keys(prices).sort());
  // The native atlas is baked from these exact models -- regenerate if any
  // sculpt changes. No separate artist-authored SVG for this inventory.
  const sculpt=js.slice(js.indexOf('  function trophyMesh('),js.indexOf('  function world('))+
    js.slice(js.indexOf('    models.carcass=art('),js.indexOf('    const entries=[]'));
- assert.equal(createHash('sha256').update(sculpt).digest('hex'),'8280dffa822b66d14fb1a04290060ba6bd319a8ed765c001bf1aa40eca728d2f',
+ assert.equal(createHash('sha256').update(sculpt).digest('hex'),'a1064bfeea68dbf634e0680f4f4d76aa518615ba240917500994cf804bd3e1bb',
    'Regenerate trophy-previews.png with tests/render-trophy-previews.py after editing a world trophy model.');
  assert.ok(js.includes('viewBox="${x} ${y} 160 160"'));
  assert.ok(js.includes('if(unavailable)return'));

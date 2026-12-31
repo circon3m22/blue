@@ -2,7 +2,7 @@
 // trunk curve, crown centre, phyllotaxis and root collar.
 const RainForest=(()=>{
   const {sin,cos,PI}=Math
-  const contains=(x,z)=>z>2322+17*sin(x*.057)&&x<1069+15*sin(z*.049)
+  const contains=(x,z)=>z>2322+17*sin(x*.057)&&x<1077+5*sin(z*.049)
   const names=['coconut','kapok','banana','banyan','pandan']
   function tree({rod,bud,tri},k,h,lod){
     const tall=k===1||k===3,pandan=k===4
@@ -71,8 +71,13 @@ const RainForest=(()=>{
   // biomes continue to use their existing models, placement and palette.
   const clamp=t=>Math.max(0,Math.min(1,t));
   const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
-  const depth=(x,z,y)=>x>=1037||z<=2356||y<=3.6||y>=60?0:
-    ease((1037-x)/18)*ease((z-2356)/20)*ease((y-3.6)/4.3)*ease((60-y)/6)*Number(contains(x,z));
+  // The western headland continues below the old inland altitude cutoff.
+  // Leave the waterline clear and blend into the path at the beach settlement.
+  function depth(x,z,y){
+    if(z<=2356||x>=1076||y<=.12||y>=60)return 0
+    const fringe=1069+6*sin(z*.049)+2*sin(z*.14)
+    return ease((fringe-x)/15)*ease((z-2356)/20)*ease((y-.12)/1.28)*ease((60-y)/6)
+  }
   // A pair of stable canopy voices in world coordinates. Sector assignment is
   // continuous at its edges; each emitter fades by distance in the ambient mixer.
   const sourceCells=new Map();
@@ -88,8 +93,53 @@ const RainForest=(()=>{
     sourceCells.set(id,out);return out;
   }
   const deep=(x,z,y)=>depth(x,z,y)>.24;
+  // Two silhouettes share a tapered ringed stem. Local geometry can also be
+  // written into the cape's static batches without adding more draw calls.
+  function crown({tri},kind,h,lod,ox=0,oy=0,oz=0,yaw=0){
+    const fern=kind===1,scale=h/7,cs=cos(yaw),sn=sin(yaw)
+    const world=(x,y,z)=>[ox+scale*(x*cs+z*sn),oy+scale*y,oz+scale*(z*cs-x*sn)]
+    const n=[8,6,4][lod],tiers=[12,6,3][lod],H=fern?4.65:3.72
+    const stem=(t,i)=>{
+      const r=.148+.068*(1-t)+.21*Math.exp(-t*18),a=i*2*PI/n
+      return world(.32*t*t+r*cos(a),t*H,r*sin(a))
+    }
+    for(let i=0;i<n;i++)for(let j=0;j<tiers;j++){
+      const a=stem(j/tiers,i),b=stem(j/tiers,i+1),c=stem((j+1)/tiers,i),d=stem((j+1)/tiers,i+1)
+      const bark=(i+j)%3===0?0x664335:fern?0x48322b:0x806147
+      tri(bark,a,c,b);tri(bark,b,c,d)
+    }
+    const leaves=fern?[15,11,7][lod]:[13,11,9][lod],steps=[9,5,3][lod]
+    for(let i=0;i<leaves;i++){
+      const angle=fern?i*2.4:(i/(leaves-1)-.5)*2.85
+      const length=fern?2.45+.53*sin(i*7):3.31-.33*Math.abs(angle)
+      const green=fern?[0x32734e,0x469557,0x78a341]:[0x137455,0x259162,0x73ad51]
+      const point=(t,w)=>{
+        const bend=.34*sin(PI*t)-Math.abs(w)*.31
+        if(fern){
+          const d=length*t
+          return world(.32+d*cos(angle)-w*sin(angle),H+1.16*sin(t*PI*.91)-t*t*(.83+.8*sin(i)),d*sin(angle)+w*cos(angle))
+        }
+        return world(.32+length*t*sin(angle)+w*cos(angle),H+length*t*cos(angle)-w*sin(angle)+bend-.52*t*t,(i%2?.54:-.54)*t+w*.52)
+      }
+      for(let j=0;j<steps;j++){
+        const t=j/steps,u=(j+1)/steps
+        const width=v=>fern?.41*(1-v*.85):.055+.42*Math.max(0,sin((v-.23)*PI*1.24))
+        const a=point(t,0),b=point(u,0)
+        for(const s of [-1,1]){
+          const c=point(fern?t+.09:t,width(t)*s),d=point(fern?u+.04:u,width(u)*s)
+          tri(green[(i+(s>0?1:0))%3],a,b,c)
+          if(!fern||lod>0)tri(s<0?0x226845:green[i%3],b,d,c)
+          if(!lod)tri(0xb3c457,a,b,point(t,.017*s))
+        }
+      }
+    }
+    if(!fern&&lod<2)for(let i=0;i<5;i++){
+      const a=i*2.4
+      tri(i%2?0xef6431:0xffbd4b,world(.3,H-.45,0),world(.32+.8*cos(a),H+.2,.72*sin(a)),world(.46,H,.21))
+    }
+  }
   function deepTree(A,k,h,lod){
-    if(k===0){tree(A,k,h,lod);return} // identical coastal coconut
+    if(k===0||k===4)return crown(A,k===4?1:0,h,lod)
     const {tri,bud,rod}=A,H=h*(k===1?.7:k===3?.59:.77);
     const spine=t=>[h*.043*sin(t*1.76+k)-h*.043*sin(k),H*t,.28*sin(t*PI)];
     const bark=[0x55423b,0x776047,0x413b32,0x695341,0x695647,0x3b4034],
@@ -245,5 +295,5 @@ const RainForest=(()=>{
       }
     }
   }
-  return {contains,tree,names,depth,deep,deepTree,undergrowth,sources}
+  return {contains,tree,names,crown,depth,deep,deepTree,undergrowth,sources}
 })()

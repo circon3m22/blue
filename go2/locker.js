@@ -3,13 +3,13 @@ const Locker=(()=>{
   // These are not redrawn icons: the transparent atlas contains the original
   // world meshes, with the same vertex colours and materials. See the native
   // renderer in tests/render-trophy-previews.py for reproducible generation.
-  const trophyTiles=['carcass','game_crab','game_purple','game_squirrel','game_hedgehog','game_rabbit','game_iguana','game_lizard','game_toad','game_worm']
-  const trophyAtlas='./trophy-previews.png?v=qa-438cf8efdf52'
+  const trophyTiles=['carcass','game_crab','game_purple','game_squirrel','game_hedgehog','game_rabbit','game_iguana','game_lizard','game_toad','game_worm','game_coati','game_dartfrog']
+  const trophyAtlas='./trophy-previews.png?v=qa-3017fb19532c'
   function art(id){
     const trophy=trophyTiles.indexOf(id)
     if(trophy>=0){
       const x=trophy%5*160,y=Math.floor(trophy/5)*160
-      return `<svg viewBox="${x} ${y} 160 160" aria-hidden="true" focusable="false" style="overflow:hidden"><image href="${trophyAtlas}" width="800" height="320"/></svg>`
+      return `<svg viewBox="${x} ${y} 160 160" aria-hidden="true" focusable="false" style="overflow:hidden"><image href="${trophyAtlas}" width="800" height="480"/></svg>`
     }
     if(A.guns.includes(id))return GearKit.icon(A.gunIcon(A.guns.indexOf(id)))
     if(A.throws.includes(id))return GearKit.icon(4+A.throws.indexOf(id))
@@ -382,6 +382,28 @@ const Locker=(()=>{
         }
         bud(0xc59e7f,.27,.11,.015,.11,.1,.09)
         box(0x584551,.27,.14,.086,.084,.025,.02)
+      }else if(id==='coati'){
+        bud(0x995032,0,.135,-.06,.153,.127,.234)
+        bud(0x643227,0,.15,.142,.135,.113,.144)
+        bud(cream,0,.114,.27,.078,.067,.117)
+        bud(ink,0,.078,.372,.043,.039,.037)
+        for(const s of [-1,1]){
+          bud(0xa05639,s*.093,.242,.082,.054,.053,.041)
+          bud(cream,s*.084,.19,.218,.048,.03,.044)
+          box(ink,s*.085,.196,.255,.04,.012,.02)
+          bud(ink,s*.127,.062,.105,.054,.038,.086)
+        }
+        const tip=t=>[.23+.24*Math.cos(t),.086,-.14+.26*Math.sin(t)]
+        for(let i=0;i<10;i++)rod(i%2?0x462432:0xdd9958,tip(3+i*.4),tip(3.4+i*.4),.056)
+      }else if(id==='dartfrog'){
+        bud(0x1350a6,0,.113,-.035,.162,.11,.203)
+        bud(0xff9a27,0,.151,.133,.16,.083,.106)
+        for(const s of [-1,1]){
+          bud(0x178ed0,.174*s,.092,-.088,.076,.064,.13,0,.61*s)
+          rod(0x32d4db,[.22*s,.07,-.15],[.16*s,.045,.02],.035)
+          bud(ink,s*.098,.196,.171,.051,.041,.046)
+          bud(0xffbc28,s*.074,.195,-.04,.046,.026,.057)
+        }
       }else if(id==='toad'){
         bud(0x546547,0,.13,0,.203,.12,.22);bud(0x8c9759,0,.16,.173,.181,.094,.105)
         for(const s of [-1,1]){

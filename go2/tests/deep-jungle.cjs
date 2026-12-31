@@ -18,16 +18,17 @@ function draw(fn){
  fn(A);
  return calls
 }
-test('inland-only region fades continuously, preserving shore palms and other biomes',()=>{
+test('jungle reaches the western cape but excludes water and other biomes',()=>{
  assert(Jungle.deep(950,2440,9));assert(Jungle.deep(870,2580,14));
- for(const [x,z,y] of [[1040,2440,8],[1100,2460,8],[950,2352,4],[950,2440,3.55],[950,2300,15],[1400,2250,7],[1050,1827,40]])
+ for(const [x,z,y] of [[1040,2440,8],[950,2440,3.55],[950,2680,1.8],[1050,2540,2.4]])assert(Jungle.deep(x,z,y));
+ for(const [x,z,y] of [[1080,2440,9],[950,2352,4],[950,2440,0],[950,2300,15],[1400,2250,7],[1050,1827,40]])
   assert.equal(Jungle.deep(x,z,y),false);
  for(let x=805;x<1040;x+=3)for(let z=2356;z<2670;z+=3)assert(Jungle.depth(x,z,9)>=0&&Jungle.depth(x,z,9)<=1);
  for(let lod=0;lod<3;lod++)
-  assert.deepEqual(draw(A=>Jungle.deepTree(A,0,10,lod)),draw(A=>Jungle.tree(A,0,10,lod)));
+  assert.notDeepEqual(draw(A=>Jungle.deepTree(A,0,10,lod)),draw(A=>Jungle.tree(A,0,10,lod)));
 });
-test('new kapok, banyan, banana and pandan use deterministic finite geometry at all three LODs',()=>{
- for(let k=1;k<=4;k++){
+test('ravenala, kapok, banyan, banana and fern use deterministic finite geometry at all three LODs',()=>{
+ for(let k=0;k<=4;k++){
   const counts=[];
   for(let lod=0;lod<3;lod++){
    const a=draw(A=>Jungle.deepTree(A,k,9,lod));assert.deepEqual(a,draw(A=>Jungle.deepTree(A,k,9,lod)));
@@ -46,7 +47,7 @@ test('three opaque understory designs are finite, wind-ready and leaf-shaped, no
  }
  assert.equal(new Set(forms).size,3);
  const src=read('index.html');
- assert(src.includes('p.deep=p.tropical&&k!==0&&RainForest.deep(x,z,y)'));
+ assert(src.includes('p.deep=p.tropical&&RainForest.deep(x,z,y)'));
  assert(src.includes('row.deep?96:row.tropical?32:0'));
  assert(src.includes('RainForest.deepTree({tri,bud,rod}'));
  assert(src.includes('RainForest.undergrowth({tri,rod,bud}'));

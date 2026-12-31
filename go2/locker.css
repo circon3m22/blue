@@ -148,3 +148,23 @@ body.winter #shieldCount:not([hidden]){left:0}
 body #folio.satchel[open] .patterns button{flex:none;display:flex;align-items:center;background:var(--gold);color:#241733;padding:3px;min-height:40px}
 body #folio.satchel[open] .patterns button:disabled{background:#342950;color:#b29fc8}
 #folio .patterns svg{width:clamp(25px,5vw,46px)}
+
+#streetMarket.selling .goods{display:none}
+#streetMarket.selling{background:#140f28a8}
+#streetMarket .buyer{
+ position:absolute;inset:clamp(54px,12vh,82px) 0 max(40px,9vh) 0;margin:auto;
+ width:min(92vw,570px);max-height:490px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+ background:#211834;color:#fff4d8;clip-path:var(--ui-cut);padding:8px;gap:6px;
+ font:clamp(13px,2.4vw,19px) Tiny,monospace;text-shadow:none
+}
+#streetMarket .buyer header,#streetMarket .buyer button{
+ position:static;display:flex;align-items:center;gap:.45em;justify-content:space-between;
+ width:100%;font:inherit;padding:.32em .6em;box-sizing:border-box
+}
+#streetMarket .buyer small,#streetMarket .buyer b{font:inherit;color:#ffd565;white-space:nowrap}
+#streetMarket .buyer div{overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#streetMarket .buyer div button{background:#312547;min-height:44px;margin-bottom:3px;color:inherit;touch-action:pan-y}
+#streetMarket .buyer button:is(:hover,:focus-visible){box-shadow:inset 4px 0 #ffce58, inset 0 0 0 2px #ffd865}
+#streetMarket .buyer>button{background:#ffcf56;color:#261738;justify-content:center;min-height:38px}
+#streetMarket .buyer span{flex:1;text-align:left}
+#streetMarket .buyer svg{width:2em;height:2em}

@@ -4,9 +4,9 @@ const Arsenal=(()=>{
   const craftCost=5
   // The key 'carcass' belongs to old saves; its unidentified contents keep their old value.
   const gamePrices=Object.freeze({carcass:2,game_crab:2,game_purple:7,game_squirrel:4,
-    game_hedgehog:6,game_rabbit:5,game_iguana:8,game_lizard:3,game_toad:1,game_worm:9})
+    game_hedgehog:6,game_rabbit:5,game_iguana:8,game_lizard:3,game_toad:1,game_worm:9,game_coati:11,game_dartfrog:10})
   const gameNames={crab:'краба',purple:'фиолетового краба',squirrel:'белки',hedgehog:'ежа',
-    rabbit:'кролика',iguana:'игуаны',lizard:'пустынной ящерицы',toad:'жабы',worm:'болотного червя'}
+    rabbit:'кролика',iguana:'игуаны',lizard:'пустынной ящерицы',toad:'жабы',worm:'болотного червя',coati:'носухи',dartfrog:'древолаза'}
   function trophyFor(target){
     const species=target.crab?(target.purple?'purple':'crab'):
       target.rabbit?(target.species||'rabbit'):target.wild?target.species:null
@@ -324,7 +324,16 @@ const Arsenal=(()=>{
     }
     return {count,value}
   }
-  function sellGame(){
+  function sellGame(id){
+    if(id!==undefined){
+      if(!Object.hasOwn(gamePrices,id))return 0
+      const count=qty(id)
+      if(!Number.isSafeInteger(count)||count<1)return 0
+      if(count===1)delete state.bag[id]
+      else state.bag[id]=count-1
+      persist()
+      return gamePrices[id]
+    }
     const {value}=gameQuote()
     if(!value||!Number.isSafeInteger(value))return 0
     for(const id of Object.keys(gamePrices))delete state.bag[id]

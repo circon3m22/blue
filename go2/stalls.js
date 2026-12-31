@@ -316,19 +316,64 @@ const Stalls=(()=>{
       info.textContent=name+(count>1?' ×'+count:'')+' · '+(note||desc+' · Ещё раз — '+verb.toLowerCase()+' за '+price)+'　◈ '+balance()
     }
     info.textContent=shops[entry.id][0]+' · Выбери товар　◈ '+balance()
-    const lot=Arsenal.gameQuote()
-    if(lot.count){
+    let buyer=null
+    if(Arsenal.gameQuote().count){
       const sell=document.createElement('button')
       sell.className='sellGame'
-      sell.textContent='Скупщик · Продать тушки ×'+lot.count+'   ◈ '+lot.value
+      sell.setAttribute('aria-keyshortcuts','B')
+      sell.title='Скупщик · B'
+      sell.textContent='Скупщик · '+Arsenal.gameQuote().count
+      layer.append(sell)
+      const closeBuyer=()=>{
+        buyer?.remove();buyer=null
+        layer.classList.remove('selling')
+        sell.textContent='Скупщик · '+Arsenal.gameQuote().count
+        sell.hidden=!Arsenal.gameQuote().count
+        if(!sell.hidden)info.textContent=shops[entry.id][0]+'　◈ '+balance()
+        if(!sell.hidden)sell.focus()
+      }
       sell.onclick=()=>{
         if(leaving||age<.85)return
-        const coins=Arsenal.sellGame()
-        if(!coins)return
-        loot.Дублон=balance()+coins;save();sell.remove()
-        info.textContent='Продано · +'+coins+' ◈';GearKit.sound('pick')
+        if(buyer)return closeBuyer()
+        selected=-1
+        buyer=document.createElement('section')
+        buyer.className='buyer'
+        buyer.innerHTML='<header>Скупщик <small></small></header><div></div><button>Продать всё</button>'
+        layer.append(buyer);layer.classList.add('selling')
+        sell.textContent='‹ К товарам'
+        const [header,list,all]=buyer.children
+        function refresh(){
+          const lot=Arsenal.gameQuote()
+          header.firstElementChild.textContent='◈ '+balance()
+          all.textContent='Продать всё ×'+lot.count+'   ◈ '+lot.value
+          list.replaceChildren()
+          for(const [id,price] of Object.entries(Arsenal.gamePrices)){
+            const count=Arsenal.qty(id)
+            if(!count)continue
+            const row=document.createElement('button')
+            row.innerHTML=GearKit.icon(id)+'<span>'+Arsenal.catalog[id][0]+' ×'+count+'</span><b>Продать 1　◈ '+price+'</b>'
+            row.onclick=()=>trade(id)
+            list.append(row)
+          }
+        }
+        function trade(id){
+          if(!buyer||leaving)return
+          const coins=Arsenal.sellGame(id)
+          if(!coins)return
+          loot.Дублон=balance()+coins;save()
+          info.textContent='Продано · +'+coins+' ◈　Баланс '+balance()+' ◈'
+          GearKit.sound('pick')
+          const remaining=Arsenal.gameQuote().count
+          if(!remaining)return closeBuyer()
+          const index=Array.from(list.children).indexOf(document.activeElement)
+          refresh()
+          if(index>=0)list.children[Math.min(index,list.children.length-1)].focus({preventScroll:true})
+        }
+        all.onclick=()=>trade()
+        refresh()
+        list.firstElementChild.focus()
+        info.textContent='Выбери тушку для продажи'
       }
-      layer.append(sell)
     }
     function pick(i){
       if(leaving||age<.85)return
@@ -355,6 +400,18 @@ const Stalls=(()=>{
     function key(e){
       e.stopImmediatePropagation();e.preventDefault()
       if(e.repeat)return
+      if(e.code==='KeyB')return layer.querySelector('.sellGame:not([hidden])')?.click()
+      if(buyer){
+        if(e.code==='Escape'||e.code==='KeyE')return layer.querySelector('.sellGame').click()
+        const buttons=[...buyer.querySelectorAll('button')]
+        const index=buttons.indexOf(document.activeElement)
+        if(e.code==='Space'||e.code==='Enter')buttons[index]?.click()
+        else if(['Tab','ArrowUp','ArrowDown'].includes(e.code)){
+          const step=e.shiftKey||e.code==='ArrowUp'?-1:1
+          buttons[(index+step+buttons.length)%buttons.length].focus()
+        }
+        return
+      }
       if(e.code==='Escape'||e.code==='KeyE')leave()
       else if(e.code==='Enter'||e.code==='Space')pick(Math.max(0,selected))
       else if(e.code.startsWith('Arrow')){

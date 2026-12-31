@@ -226,6 +226,8 @@ test('wildlife trophies survive pickup and reload, sell once at individual price
   const {A:B}=beach(saved)
   const expected=ids.reduce((sum,id)=>sum+A.gamePrices[id],6)
   assert.equal(B.gameQuote().count,12);assert.equal(B.gameQuote().value,expected)
+  B.give('game_coati',2);assert.equal(B.sellGame('game_coati'),11);assert.equal(beach(saved).A.qty('game_coati'),1)
+  assert.equal(B.sellGame('game_coati'),11);assert.equal(B.sellGame('game_coati'),0);assert.equal(B.sellGame('ammo'),0)
   assert.equal(B.sellGame(),expected);assert.equal(B.sellGame(),0)
   assert.equal(B.qty('ammo'),17)
   assert.equal(beach(saved).A.sellGame(),0)

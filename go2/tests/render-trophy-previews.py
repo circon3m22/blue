@@ -27,13 +27,14 @@ html=(game/'index.html').read_text(encoding='utf-8')
 assert html.count(hook)==1
 probe=r'''
 globalThis.renderTrophyAtlas=()=>{
- const ids=['carcass','game_crab','game_purple','game_squirrel','game_hedgehog','game_rabbit','game_iguana','game_lizard','game_toad','game_worm'];
+ const ids=['carcass','game_crab','game_purple','game_squirrel','game_hedgehog','game_rabbit','game_iguana','game_lizard','game_toad','game_worm','game_coati','game_dartfrog'];
  const p=k().p.clone(),start=supplies.group.children.length;
  Arsenal.scatter(p,{carcass:1});
  Arsenal.drop({crab:true,p});Arsenal.drop({crab:true,purple:true,p});
  for(const species of ['squirrel','hedgehog','rabbit','iguana'])Arsenal.drop({rabbit:true,species,p});
  for(const species of ['lizard','toad'])Arsenal.drop({wild:true,species,p});
  Arsenal.scatter(p,{game_worm:1});
+ for(const species of ['coati','dartfrog'])Arsenal.drop({rabbit:true,species,p});
  const meshes=supplies.group.children.slice(start);
  if(meshes.length!==ids.length)throw Error('Missing a world trophy');
  const r=new be.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
@@ -73,13 +74,20 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=chrome,args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage','--mute-audio'])
     page=browser.new_page(viewport={'width':700,'height':394})
     errors=[]
-    page.on('pageerror',lambda e: errors.append(str(e)))
-    page.route(f'http://127.0.0.1:{server.server_port}/go2/',lambda route:route.fulfill(content_type='text/html',body=html))
-    page.set_default_timeout(120000)
-    page.goto(f'http://127.0.0.1:{server.server_port}/go2/#shells',wait_until='domcontentloaded')
+    page.on('pageerror',lambda e: (errors.append(str(e)),print(e.stack)))
+    page.route(f'http://127.0.0.1:{server.server_port}/go2/?*',lambda route:route.fulfill(content_type='text/html',body=html))
+    import runpy
+    page.add_init_script(runpy.run_path(str(game/'tests/south-capes.py'))['INIT'])
+    from cloud_fixture import CloudFixture,envelope
+    CloudFixture(envelope({'go2.ident.v5.seen':'1','go2.campaign.1':'island'})).install(page.context)
+    page.set_default_timeout(240000)
+    page.goto(f'http://127.0.0.1:{server.server_port}/go2/index.html?chapterStart=select#west',wait_until='domcontentloaded')
+    page.frame_locator('iframe').locator('#goatBoot').wait_for(state='attached')
+    page=next(f for f in page.frames if f.parent_frame)
     page.wait_for_function("document.querySelector('#goatBoot')?.dataset.state==='ready'")
+    page.evaluate("window.capeRaster=true")
     results=page.evaluate('renderTrophyAtlas()')
-    atlas=Image.new('RGBA',(800,320))
+    atlas=Image.new('RGBA',(800,480))
     for i,res in enumerate(results):
         pic=Image.open(io.BytesIO(base64.b64decode(res['png'].split(',')[1]))).convert('RGBA')
         box=pic.getbbox()

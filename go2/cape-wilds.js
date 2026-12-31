@@ -266,7 +266,11 @@ globalThis.CapeWilds=(()=>{
         if(y<1.3||!clear(x,z,1.45)||abs(ground(x+1,z)-ground(x-1,z))>1.25)continue;
         if(side&&abs(z-2638)<10&&abs(x-1306)<30||solids.some(q=>hypot(x-q.x,z-q.z)<q.rx+2.14))continue;
         const h=5.1+3.8*rnd(),a=PI*rnd();
-        objects[0].push(api=>palm(api,x,y-.32,z,h,a,i));
+        if(!side&&i%3&&typeof RainForest!=='undefined'){
+          const kind=i%2;
+          objects[0].push(api=>RainForest.crown(api,kind,h,1,x,y-.32,z,a));
+          if(typeof FieldBook!=='undefined')FieldBook.plant(x,z,kind?'treeFern':'ravenala');
+        }else objects[0].push(api=>palm(api,x,y-.32,z,h,a,i));
         register(x,z,.29,.29,0,y+h);
       }
       for(let i=0;i<1200;i++){
