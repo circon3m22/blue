@@ -77,6 +77,24 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
     st=p.evaluate("()=>BluePlatform.request('status','go2')");assert st['installed'] and st['release']==manifest['release'],st
     assert p.locator('#cont').is_hidden()
     assert p.locator('#remove-game').is_enabled()
+    # The reveal countdown uses Khabarovsk's absolute time, updates without
+    # a reload, clamps to zero, and never opens a preloaded game.
+    p.evaluate("""()=>{window.realNow=Date.now;window.qaNow=Date.parse('2026-12-31T16:59:58+10:00');Date.now=()=>window.qaNow}""")
+    p.wait_for_function("document.querySelector('#go2-detail-countdown [data-clock-value]').textContent==='00:00:02'")
+    assert p.locator('#go2-detail-countdown').is_visible()
+    p.evaluate("()=>{window.qaNow+=1000}")
+    p.wait_for_function("document.querySelector('#go2-detail-countdown [data-clock-value]').textContent==='00:00:01'")
+    p.evaluate("()=>{window.qaNow+=1000}")
+    p.wait_for_function("document.querySelector('#go2-detail-countdown [data-clock-value]').textContent==='00:00:00'")
+    assert 'Ожидаем открытия доступа' in p.locator('#go2-detail-countdown').inner_text()
+    assert p.locator('#play').is_disabled() and p.evaluate("!BlueGo2Access.canPlay({id:'ordinary',email:'ordinary@test.invalid'})")
+    p.evaluate("()=>{window.qaNow+=86400000}")
+    assert p.evaluate("go2Countdown().value")== '00:00:00'
+    p.locator('#back').click()
+    assert p.locator('#go2-shelf-countdown').is_visible()
+    assert p.locator('#go2-shelf-countdown [data-clock-value]').inner_text()=='00:00:00'
+    p.locator('#shelfAction').click()
+    p.evaluate("()=>{Date.now=window.realNow;renderGo2Countdown()}")
     # Normal activation, stale last-game shortcut and direct launcher calls
     # all use the same permission gate.
     p.evaluate("async()=>{await launch('go2','play');await launch('go2','play',true);await document.querySelector('#play').onclick();await document.querySelector('#cont').onclick()}")
