@@ -1,104 +1,15 @@
 import {writeFile,copyFile} from 'node:fs/promises';
-import {createRequire} from 'node:module';
-const sharp=createRequire(import.meta.url)('sharp');
-
-// The exact flat 5×7 wordmark from PixelLogoDrawing in app/pixel-artwork.tsx.
-const glyphs = {
-  K:[17,18,20,24,20,18,17], N:[17,25,21,19,17,17,17],
-  O:[14,17,17,17,17,17,14], P:[30,17,17,30,16,16,16],
-  I:[31,4,4,4,4,4,31], G:[14,17,16,23,17,17,14]
-};
-function letters(word,left,step){
-  let d='';
-  for(const [i,char] of [...word].entries()){
-    glyphs[char].forEach((bits,y)=>{
-      for(let x=0;x<5;x++)if(bits & (16>>x))d+='M'+(left+i*step+x)+' '+(y+2)+'h1v1h-1z';
-    });
-  }
-  return d;
-}
-const name=letters('KNOPIK',0,6), go=letters('GO',41,7);
-// Original PixelLogoDrawing badge color (no bevel / fake depth).
-const logo=`<g data-app-icon-lettermark="KNOPIK GO">
-  <path d="${name}" fill="#fff5da"/>
-  <path fill="#8e473d" d="M38 0h18v11H38Z"/>
-  <path fill="#fff1d1" d="${go}"/>
-</g>`;
-
-// Staggered rows of two hand-pixelled, two-tone stamps.
-const pistol=[
-  '  +         +  ',
-  ' ++++++++++++++',
-  ' ##+#++++++++++',
-  ' ##############',
-  '  #######   ## ',
-  '  ###  # #     ',
-  ' +###    #     ',
-  ' ####+###      ',
-  ' +###          ',
-  '####           ',
-  '++++           '
-];
-const burst=[
-  '       +     + ',
-  '  +    ++      ',
-  '   +#  +#   #  ',
-  '   +##  ## ##  ',
-  '    ########   ',
-  ' +###++##+###++',
-  '   ##++++###   ',
-  '  ###+++++##   ',
-  ' ###+++++####  ',
-  '++###++##+###+ ',
-  '    ######     ',
-  '   ### # ##  + ',
-  '  +#   #  #    ',
-  '       +   +   ',
-  ' +             '
-];
-function stamp(rows){
-  const paths={'#':'','+':''};
-  rows.forEach((row,y)=>[...row].forEach((pixel,x)=>{
-    if(pixel!==' ')paths[pixel]+='M'+(x*2-15)+' '+(y*2-rows.length)+'h2v2h-2z';
-  }));
-  return `<path fill="#081727" fill-opacity=".38" d="${paths['#']}"/><path fill="#8194b2" fill-opacity=".16" d="${paths['+']}"/>`;
-}
-const stamps=[];
-for(const row of [-3,-2,-1,1,2,3]){
-  for(let col=-1;col<6;col++){
-    const gun=(row+col)%2===0;
-    stamps.push(`<use xlink:href="#${gun?'pistol':'burst'}" transform="translate(${col*52+12+row*16} ${128+row*40+Math.sign(row)*4})"/>`);
-  }
-}
-function source(maskable=false){
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 256 256" shape-rendering="crispEdges">
-<title>KNOPIK GO</title>
-<defs>
-  <radialGradient id="night" cx="52%" cy="58%" r="74%">
-    <stop stop-color="#20334b"/><stop offset=".62" stop-color="#19213e"/><stop offset="1" stop-color="#101d2c"/>
-  </radialGradient>
-  <g id="pistol">${stamp(pistol)}</g>
-  <g id="burst">${stamp(burst)}</g>
-</defs>
-<rect width="256" height="256" fill="url(#night)"/>
-${stamps.join('\n')}
-<g transform="translate(128 128) scale(${maskable ? 3.35 : 4}) translate(-28 -5.5)">${logo}</g>
-</svg>\n`;
-}
-
-const svg=source();
-await writeFile('public/go-icon.svg',svg);
-async function raster(file,size,art=svg){
-  await sharp(Buffer.from(art),{density:288}).resize(size,size,{kernel:'nearest'}).removeAlpha().png({compressionLevel:9}).toFile(file);
-}
-await raster('../../launcher/assets/library/knopik-go.png',2048);
-await raster('public/go-512.png',512);
-await raster('public/go-192.png',192);
-await raster('public/go-apple-touch.png',180);
-await raster('public/go-maskable-512.png',512,source(true));
-await copyFile('public/go-512.png','public/go-cover.png');
-for(const alias of ['go-button','go-mark']){
-  await copyFile('public/go-icon.svg','public/'+alias+'.svg');
-  for(const suffix of ['192','512','apple-touch'])await copyFile('public/go-'+suffix+'.png','public/'+alias+'-'+suffix+'.png');
-}
-await copyFile('public/go-maskable-512.png','public/go-button-maskable-512.png');
+import sharp from 'sharp';
+// A hand-drawn stepped key, flat red enamel and large 5x7 GO glyphs.
+const letters={G:['01111','10000','10000','10111','10001','10001','01110'],O:['01110','10001','10001','10001','10001','10001','01110']};
+let path='';for(const[i,letter]of['G','O'].entries())for(const[y,row]of letters[letter].entries())for(const[x,on]of[...row].entries())if(on==='1')path+=`M${20+i*48+x*8} ${32+y*8}h8v8h-8Z`;
+function key(x,y,w,h){return `M${x+8} ${y}H${x+w-8}v4h4v4h4v${h-16}h-4v4h-4v4H${x+8}v-4h-4v-4H${x}V${y+8}h4v-4h4Z`;}
+const mark=`<g data-app-icon-button="pixel-red"><path d="${key(10,16,108,100)}" fill="#65372f"/><path d="${key(10,10,108,100)}" fill="#512f2b"/><path d="${key(14,14,100,92)}" fill="#b76253"/><path d="M22 14h84v4H22ZM18 18h4v4h-4ZM14 22h4v68h-4Z" fill="#d88e71"/><path d="M110 26h4v72h-4v4h-4v4H22v-4h84v-4h4Z" fill="#93483d"/><g data-app-icon-lettermark="GO"><path d="${path}" transform="translate(0 3)" fill="#8e473d"/><path d="${path}" fill="#fff1d1"/></g></g>`;
+const source=(maskable=false)=>`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" shape-rendering="crispEdges"><title>KNOPIK GO</title><path fill="#8e473d" d="M0 0h128v128H0Z"/>${maskable?`<g transform="translate(20 20) scale(.6875)">${mark}</g>`:mark}</svg>`;
+await writeFile('public/go-icon.svg',source()+'\n');
+const pixels=await sharp(Buffer.from(source())).png().toBuffer();
+for(const[file,size]of[['go-cover.png',512],['go-512.png',512],['go-192.png',192],['go-apple-touch.png',180]])await sharp(pixels).resize(size,size,{kernel:'nearest'}).png({compressionLevel:9}).toFile('public/'+file);
+const maskPixels=await sharp(Buffer.from(source(true))).png().toBuffer();
+await sharp(maskPixels).resize(512,512,{kernel:'nearest'}).png({compressionLevel:9}).toFile('public/go-maskable-512.png');
+// Fresh URLs avoid a preceding icon returned by an older installed worker.
+for(const[from,to]of[['go-icon.svg','go-mark.svg'],['go-512.png','go-mark-512.png'],['go-192.png','go-mark-192.png'],['go-apple-touch.png','go-mark-apple-touch.png'],['go-icon.svg','go-button.svg'],['go-512.png','go-button-512.png'],['go-192.png','go-button-192.png'],['go-apple-touch.png','go-button-apple-touch.png'],['go-maskable-512.png','go-button-maskable-512.png']])await copyFile('public/'+from,'public/'+to);

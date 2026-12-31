@@ -4,28 +4,26 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 const file=name=>readFileSync(new URL('../'+name,import.meta.url));
-test('GO2 icon uses the exact original sequel logo over the contour pattern extracted from the approved palm',()=>{
+test('GO2 icon uses only the exact original yellow badge over the selected native palm crown',()=>{
  const campaign=file('go2/campaign.js').toString();
  const start=campaign.indexOf('function brand(){');
  const logo=runInNewContext('('+campaign.slice(start,campaign.indexOf('// Preferences shared',start)).trim()+')()');
+ const badge=logo.slice(logo.indexOf('<path fill="#24172f"'));
  const svg=file('go2/icon.svg').toString();
- assert.ok(svg.includes(logo));
- assert.match(svg,/data-app-icon-lettermark="KNOPIK GO2"/);
- const illustration=file('games/goat/go2-icon-background.png');
- assert.equal(illustration.readUInt32BE(16),256);
- assert.equal(illustration.readUInt32BE(20),256);
+ assert.ok(svg.includes(badge));
+ assert.ok(!svg.includes(logo));
+ assert.match(svg,/data-app-icon-lettermark="GO2" transform="translate\(64 64\) scale\(\.5\) translate\(-207 -25\)"/);
+ const illustration=file('games/goat/go2-icon-crown-background.png');
+ assert.equal(illustration.readUInt32BE(16),128);
+ assert.equal(illustration.readUInt32BE(20),128);
  assert.equal(illustration[25],2,'Opaque RGB source');
- const sourceHash=createHash('sha256').update(illustration).digest('hex');
- assert.ok(svg.includes('data-source-sha256="'+sourceHash+'"'));
- assert.match(svg,/id="palm-outline" data-palm-contour="approved-centered-palm"/);
- assert.equal((svg.match(/xlink:href="#palm-outline"/g)||[]).length,8);
- assert.equal((svg.match(/xlink:href="#palm-shape"/g)||[]).length,8);
- assert.match(svg,/#20142e/); // deep violet backdrop
- assert.doesNotMatch(svg,/<(?:image|filter|text)\b/); // contour only, never the detailed artwork
-
+ assert.equal((svg.match(/<image /g)||[]).length,1);
+ assert.match(svg,/data-pixel-art-background="native-palm-crown"/);
+ assert.ok(svg.includes('data:image/png;base64,'+illustration.toString('base64')));
+ assert.doesNotMatch(svg,/<(?:use|filter|text)\b/); // one actual palm only
 });
 test('GO2 icon sizes and content hashed URLs agree',()=>{
- const suffix='pattern-'+createHash('sha256').update(file('go2/icon-512.png')).digest('hex').slice(0,10);
+ const suffix='palm-crown-'+createHash('sha256').update(file('go2/icon-512.png')).digest('hex').slice(0,10);
  for(const size of [32,180,192,512,1024]){
  const png=file('go2/icon-'+size+'.png');
  assert.equal(png.subarray(1,4).toString(),'PNG');

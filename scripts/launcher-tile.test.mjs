@@ -55,7 +55,7 @@ test('Knopik GO publishes one content URL and retains the canonical URL for earl
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('Knopik GO converts the original navy and flat burgundy-chocolate wordmark with the regular launcher encoder', async () => {
+test('Knopik GO converts the exact restored source with the regular launcher encoder', async () => {
   const root = await mkdtemp(join(tmpdir(), 'go-tile-restored-'));
   const library = join(root, 'assets', 'library');
   const source = new URL('../launcher/assets/library/knopik-go.png', import.meta.url);
@@ -66,7 +66,7 @@ test('Knopik GO converts the original navy and flat burgundy-chocolate wordmark 
   try {
     await mkdir(library, { recursive: true });
     const original = await readFile(source);
-    assert.equal(digest(original), 'd0d6ede608b69e89345a8a5e713b8a53ca33518d34e0b6de410c0c87a2dfbac0');
+    assert.equal(digest(original), 'b6ed980252a9a978d6cc7bfb17551a9eeb5bfbd215e3da772cb0b6c9b4ddfff8');
     assert.equal(digest(compatibility), '44980c7f44709c06c8bd1d9c0c24b29b0107d441379b14a2c736eda7031d17fb');
     await writeFile(join(library, compatibilityName), compatibility);
     const ffmpeg = (args, options = {}) => execFileSync('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y', ...args], options);
