@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { SAVE_VERSION, createDefaultSave, sanitizeSave, type CoinState, type DogState, type GameSettings, type GameStats, type SaveData, } from "./game-logic";
 import { FATIGUE_DURATION_MS, ULTRA_TAP_MIN_HOLD_MS, appendTapInterval, calculateFatigueRatio, calculateTapLimit, calculateTempoRatio, calculateUltraTapCoins, chooseUltraTapOverheatDeadline, chooseUltraTapTwoSecondReward, chooseFatigueDuration, isUltraTapOverheated, rollingAverageTapInterval, } from "./tempo-engine";
 import { createSoundEngine, type KnopikSoundEngine, type UltraStopResult, } from "./sound-engine";
-import { addLevelCoins, levelMultiplier, levelProgressDetails, sanitizeLevelState, type LevelState, } from "./level-engine";
+import { addLevelCoins, levelMultiplier, sanitizeLevelState, type LevelState, } from "./level-engine";
 import { createCaseRewards, COMMON_CASE_PRICE, BIG_CASE_PRICE, type CaseKind, type CaseReward, } from "./case-engine";
 import { createRiskOutcome, riskMultiplier, type RiskChance, } from "./risk-engine";
 import { clampDifficulty, difficultyDuration, difficultyLuckMultiplier, difficultyPatienceMultiplier, difficultyRewardMultiplier, difficultyTiredChanceMultiplier, difficultyTiredSnapMultiplier, difficultyUltraFailureChance, difficultyUltraDeadlineMultiplier, difficultyWithBalancePenalty, } from "./difficulty-engine";
@@ -2703,8 +2703,6 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
         riskPhase === "transition" ||
         riskPhase === "spinning" ||
         riskPhase === "result";
-    const levelDetails = levelProgressDetails(levelState);
-    const levelProgress = levelDetails.progressRatio;
     const paleCalm = riskPhase === "normal" &&
         dogState === "calm" &&
         (!seriesTaps || averageInterval >= 380);
@@ -2742,7 +2740,6 @@ export function KnopikGoGame({ runnerEntry=false, account, initialSave, syncStat
     }, [currentScene]);
     const gameStyle = {
         "--calm-scene": calmScene,
-        "--level-progress": levelProgress,
         "--ultra-progress": `${Math.min(100, ultraPreview / 10)}%`,
         "--ultra-fill": `${Math.round(ultraCharge * 1000) / 10}%`,
         "--risk-chance": `${riskChance * 3.6}deg`,
