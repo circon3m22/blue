@@ -2,7 +2,7 @@
 // to the actual encounter controller, and leaves ordinary combat available.
 const FieldStealth=(()=>{
   let hooks={},clock=0,room=false,live=false,crouch=false,carried=null,previous=null,speed=0,stepAt=-1;
-  const bodies=[],sounds=[];let serial=0;
+  const bodies=[],sounds=[];let serial=0,nextScan=0,lastScan=null,scanRoom=null;
   const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
   const face=g=>g.root?.rotation?.y??g.yaw??g.bearing??0;
   function configure(api={}){hooks={...hooks,...api}}
@@ -27,18 +27,19 @@ const FieldStealth=(()=>{
     if(!g?.hp||g.gearStun)return {visible:false,audible:false,detected:false,reason:'none'};
     const sneaking=ctx.crouch??crouch,range=(ctx.night?8:13)*(sneaking?.65:1)*(ctx.cover ? .6:1);
     const visible=sees(g,hero,{...ctx,near:sneaking?.45:1.5},range);
-    const audible=sounds.some(s=>{
-      if(s.room!==room||clock-s.time>1.25||Math.abs(g.p.y-s.p.y)>=4)return false
-      const d=flat(g.p,s.p)
-      if(d>s.radius)return false
-      // Walls muffle footsteps and dragged equipment, but not gunfire.
-      if(!/^(step|sprint|drag|body)$/.test(s.kind))return true
-      if(d<=s.radius*.28)return true
-      const a=g.p.clone(),b=s.p.clone()
-      if(typeof ctx.visible!=='function'){a.y+=.7;b.y+=.5}
-      return los(ctx,a,b)
-    });
-    return {visible,audible,detected:visible||audible,reason:visible?'visible':audible?'noise':'none'};
+    let heard=null;
+    for(let i=sounds.length-1;i>=0;i--){const s=sounds[i];
+      if(s.room!==room||clock-s.time>1.25||Math.abs(g.p.y-s.p.y)>=4)continue;
+      const d=flat(g.p,s.p);if(d>s.radius)continue;
+      if(/^(step|sprint|drag|body)$/.test(s.kind)&&d>s.radius*.28){
+        const a=g.p.clone(),b=s.p.clone();
+        if(typeof ctx.visible!=='function'){a.y+=.7;b.y+=.5}
+        if(!los(ctx,a,b))continue;
+      }
+      heard=s;break;
+    }
+    const audible=!!heard;
+    return {visible,audible,detected:visible||audible,reason:visible?'visible':audible?'noise':'none',point:visible?hero:heard?.p||null};
   }
   function corpseSight(g,ctx={}){
     if(!g?.hp||g.gearStun)return null;
@@ -49,10 +50,14 @@ const FieldStealth=(()=>{
     return null;
   }
   function silentStrike(g,hero,weapon){
-    if(!g?.hp||!g.camp||g.alert||g.camp.alert||g.gearStun||g.king||g.big||g.air||g.role==='captain'||g.role==='chief'||![0,2].includes(weapon))return false;
-    if(!finite(g.p)||flat(g.p,hero)>(weapon===2?2.08:1.38)||Math.abs(g.p.y-hero.y)>1.4)return false;
+    if(!g?.hp||!g.camp||g.alert||g.camp.alert||g.gearStun||g.king||g.big||g.air||g.role==='chief'||![0,2].includes(weapon))return false;
+    if(!finite(g.p)||!finite(hero))return false;
+    // Camp captains are ordinary elite guards, not story bosses. Their rear
+    // opening is narrower and requires quiet movement, but a full silent clear is possible.
+    if(g.role==='captain'&&(!crouch||(g.suspicion||0)>.18||flat(g.p,hero)>1.24))return false;
+    if(flat(g.p,hero)>(weapon===2?2.08:1.38)||Math.abs(g.p.y-hero.y)>1.4)return false;
     const toHero=Math.atan2(hero.x-g.p.x,hero.z-g.p.z);
-    if(Math.cos(toHero-face(g))>-.45)return false;
+    if(Math.cos(toHero-face(g))>(g.role==='captain'?-.8:-.45))return false;
     const a=hero.clone(),b=g.p.clone();a.y+=.8;b.y+=.8
     if((hooks.trace?.(a,b)??1)<.998)return false
     return !perceive(g,hero,{crouch:true,visible:true}).audible;
@@ -104,6 +109,9 @@ const FieldStealth=(()=>{
     q.y-=.38;b.body.position.copy(q);return f>=.999;
   }
   function update(p,dt,api={}){
+    // Pausing, the atlas and photo mode freeze interaction; they must not
+    // silently detach a body or manufacture footsteps on returning.
+    if(api.paused){live=false;previous=null;return}
     if(!finite(p))return;
     dt=Math.max(0,Math.min(.12,dt||0));clock+=dt;live=!!api.active;
     const nextRoom=api.room||false;
@@ -115,9 +123,16 @@ const FieldStealth=(()=>{
       const radius=carried?3.5:api.running?8:crouch?.65:2.6;
       noise(p,radius,api.running?'sprint':'step');stepAt=clock+(api.running?.22:.42);
     }
-    if(live&&hooks.readBodies&&hooks.restoreBody){
+    if(live&&hooks.readBodies&&hooks.restoreBody&&(clock>=nextScan||room!==scanRoom||!lastScan||flat(lastScan,p)>15)){
+      // The visible world needs only nearby saved bodies. Don't scan/allocate
+      // an entire late-game save every frame or exceed the locker's 96-rig pool.
+      nextScan=clock+.55;scanRoom=room;lastScan??=p.clone();lastScan.copy(p);
       const known=new Set(bodies.map(b=>b.id));
-      for(const row of Object.values(hooks.readBodies()||{}))if(row?.room===room&&Array.isArray(row.p)&&row.p.length===3&&row.p.every(Number.isFinite)&&typeof row.role==='string'&&!known.has(row.id)&&Math.hypot(p.x-row.p[0],p.z-row.p[2])<100)hooks.restoreBody(row);
+      const rows=Object.values(hooks.readBodies()||{}).filter(row=>row?.room===room&&typeof row.id==='string'&&Array.isArray(row.p)&&row.p.length===3&&row.p.every(Number.isFinite)&&typeof row.role==='string');
+      const distance2=r=>(r.p[0]-p.x)**2+(r.p[2]-p.z)**2;
+      const close=rows.filter(r=>distance2(r)<10000).sort((a,b)=>distance2(a)-distance2(b)).slice(0,64);
+      let spawned=0;
+      for(const row of close)if(!known.has(row.id)){hooks.restoreBody(row);if(++spawned>=4){nextScan=clock+.12;break}}
     }
     if(carried){
       const q=carried.body.position,back=-.98,yaw=api.yaw||0;

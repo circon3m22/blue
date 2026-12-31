@@ -23,3 +23,9 @@ test('inspection only near the correct live ground-floor spot, unique once, hide
  assert.equal(notes.length,1);assert.ok(seen.has('house:house-loot-v1:cove:0'));
  h.update(null,new T.Vector3(1,2,5),3,true);assert.equal(h.root.visible,false);
 });
+test('actual port house labels distinguish tailor, post, fruit, vintner and boatwright, even if they contain «порт»/«дом»/«морская»',()=>{
+ const expected={'Дом портного':'spools','Фруктовая':'fruit','Морская почта':'post','Винный погреб':'cellar','Дом сетевяза':'net','Дом старого боцмана':'frame','Мастерская саней':'frame','Маячная мастерская':'lantern','Школа навигации':'map','Дом стеклодува':'pot','Мастерская парусов':'spools'};
+ for(const [label,theme] of Object.entries(expected)){
+  const d=D.design('house-loot-v1:port:42',label,'port');assert.equal(d.theme,theme,label);assert.ok(D.model(art,d).isObject3D);assert.ok(d.note.includes(label));
+ }
+});

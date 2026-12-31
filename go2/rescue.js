@@ -658,7 +658,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     visible:(a,b)=>(world.sight?world.sight(a,b):!world.blocked?.(a,b))&&!world.cover?.(a,b),approach:(a,b)=>world.raidApproach?.(a,b)!==false,
     night:()=>world.night?.()||false,
     liberate:c=>world.liberate?.(c),
-    airRaid(){campRaidPending=true;nextRaid=0},
+    airRaid(c){campRaidPending=true;campRaidOwner=c.id;nextRaid=0},
+    airborne(c){return campRaidPending&&campRaidOwner===c.id},
     rescued(c,i){if(typeof FieldBook!=='undefined')FieldBook.mark('camp-rescue:'+c.id+':'+i);coin();state.med++;save();audio.play('chest',player,.5)},
     cleared(c){if(typeof FieldBook!=='undefined')FieldBook.mark('camp-clear:'+c.id);audio.play('delivery',player,.65)},
     reward(loot){
@@ -813,11 +814,12 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   root.add(raidGroup)
   const circle=new T.RingGeometry(.96,1.08,32).rotateX(-Math.PI/2)
   const warning=new T.MeshBasicMaterial({color:0xff4b26,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide})
-  let nextRaid=48+Math.random()*56,campRaidPending=false
+  let nextRaid=48+Math.random()*56,campRaidPending=false,campRaidOwner=null
   function raids(p,dt,indoor){
     raidGroup.visible=(state.done||campRaidPending)&&!peace&&!indoor&&!world?.mountainRaid?.()
     if(!raidGroup.visible){
       flock.forEach(SkebobFlight.hide)
+      if(campRaidPending){campRaidPending=false;campRaidOwner=null}
       return
     }
     if(!canAct()||!bird)return
@@ -837,7 +839,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     SkebobFlight.tick(flock,p,dt,clock,floor,()=>command('hurt'),world?.cover,
       (...args)=>audio.play(...args))
-    if(campRaidPending&&nextRaid>0&&!flock.some(g=>g.hp&&g.root.visible))campRaidPending=false
+    // A queued skebob has neither HP nor a visible mesh until its turn.
+    if(campRaidPending&&nextRaid>0&&!flock.some(g=>g.flight)){campRaidPending=false;campRaidOwner=null}
   }
   // Interaction range and navigation have different lifetimes. Opening a
   // chest or walking past another crate must not move the mission waypoint.

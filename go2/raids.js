@@ -23,7 +23,14 @@ const SahurRaids=(()=>{
     {id:'ocean-fort',name:'Форт разбитых вёсел',variant:'coast',size:'large',box:[1220,1290,2474,2530],preferred:[[1257,2506],[1265,2514],[1249,2506]],roles:['scout','spear','gun','hammer','grenadier','captain'],loot:{ammo:36,c4:1,coat:1}},
     {id:'east-watch',name:'Смотровая у восточной кромки',variant:'grass',size:'small',box:[1290,1420,2000,2120],preferred:[[1329,2074],[1337,2066],[1337,2074]],roles:['spear','scout','gun'],loot:{ammo:18,flash:1}},
     {id:'west-ridge',name:'Сторожка над долиной',variant:'mountain',size:'small',box:[800,1180,1760,2000],roles:['spear','gun','scout'],loot:{ammo:18,berry:2}},
-    {id:'lost-flags',name:'Урочище потерянных знамён',variant:'grass',size:'small',box:[1015,1180,2100,2230],preferred:[[1025,2162],[1057,2186],[1137,2170]],roles:['hammer','scout','spear'],loot:{ammo:20,tea:1}}
+    {id:'lost-flags',name:'Урочище потерянных знамён',variant:'grass',size:'small',box:[1015,1180,2100,2230],preferred:[[1025,2162],[1057,2186],[1137,2170]],roles:['hammer','scout','spear'],loot:{ammo:20,tea:1}},
+    // Second survey: previously empty spokes of the island. Their fixed first
+    // plots were walked on the native terrain; a bounded local fallback keeps
+    // them on the same shore/ridge after any later terrain edits.
+    {id:'root-crossing',name:'Крепость Охристого брода',variant:'mangrove',size:'large',later:1,bearing:0,box:[880,906,2064,2086],preferred:[[892,2076]],roles:['scout','spear','gun','hammer','grenadier','captain'],loot:{ammo:32,smoke:1,frag:2}},
+    {id:'high-saddle',name:'Стан под облаками',variant:'mountain',size:'small',later:1,bearing:7*Math.PI/4,box:[1384,1408,1836,1860],preferred:[[1396,1848]],roles:['scout','gun','spear'],loot:{ammo:20,tea:1}},
+    {id:'tide-watch',name:'Дозор отлива',variant:'coast',size:'small',later:1,bearing:0,box:[1504,1528,2172,2196],preferred:[[1516,2184]],roles:['spear','hammer','gun'],loot:{ammo:20,smoke:1}},
+    {id:'southern-shoal',name:'Бивуак ракушечного мыса',variant:'coast',size:'small',later:1,bearing:0,box:[1348,1372,2592,2616],preferred:[[1360,2604]],roles:['scout','spear','grenadier'],loot:{ammo:18,berry:3}}
   ];
   const sizeOf=d=>d?.size==='large'?22:10.5;
   const legacy=districts.map(([name,plots,roles,loot],i)=>({id:'legacy-'+i,name,plots,roles,loot,variant:['mangrove','grass','jungle','grass','mountain'][i],size:'small'}));
@@ -88,7 +95,7 @@ const SahurRaids=(()=>{
     });
     if(!env)return rows; // isolated legacy fixtures keep the five original plots
     const used=new Set(rows.map(q=>q.id)),separated=(x,z,r)=>rows.every(q=>Math.hypot(x-q.x,z-q.z)>Math.max(60,r+sizeOf(specById(q.id))+24));
-    for(const d of [...additions].sort((a,b)=>sizeOf(b)-sizeOf(a))){
+    for(const d of [...additions].sort((a,b)=>(a.later||0)-(b.later||0)||sizeOf(b)-sizeOf(a))){
       const old=saved?.find(q=>q.id===d.id);const r=sizeOf(d);
       // Version-stable seeds give repeatable sites in new profiles; original
       // save coordinates survive a reload unless they have become impossible.
@@ -107,7 +114,7 @@ const SahurRaids=(()=>{
       choices.sort((a,b)=>a[2]-b[2]);
       let site=null;
       for(const [x,z] of choices){
-        const base=rnd()*Math.PI*2;
+        const base=d.bearing??rnd()*Math.PI*2;
         for(let i=0;i<8;i++){
           const turn=base+i*Math.PI/4;
           if(fitLayout(x,z,d,env,turn)){site={id:d.id,x,z,turn,dead:0,taken:false};break}
@@ -194,7 +201,15 @@ const SahurRaids=(()=>{
       data.id??=spec.id;data.dead=Number(data.dead)||0;data.taken=!!data.taken;
       data.buildings??={};data.rescued=Number(data.rescued)||0;data.everRescued=Number(data.everRescued)||0;
       data.cycle=Number(data.cycle)||0;data.alarm=!!data.alarm;data.waves=Number(data.waves)||0;
-      data.airRaid=!!data.airRaid;data.respawnAt=Number(data.respawnAt)||0;data.cleared=!!data.cleared;data.waveArrived=Number(data.waveArrived)||0;if(data.waves&&!Array.isArray(data.arrivalRoutes))data.waveArrived=mask(spec.roles.length+(spec.size==="large"?3:2));
+      data.airRaid=!!data.airRaid;data.respawnAt=Number(data.respawnAt)||0;data.cleared=!!data.cleared;
+      // Older versions started this timer on liberation, even with Knopik
+      // still in the courtyard. Begin measuring an actual absence instead.
+      if (!Number.isInteger(data.occupationVersion)) {
+        data.temporary=!!data.respawnAt&&!data.cleared;data.respawnAt=0;
+        data.occupationVersion=1;
+      }
+      data.rescued|=data.everRescued;
+      data.waveArrived=Number(data.waveArrived)||0;if(data.waves&&!Array.isArray(data.arrivalRoutes))data.waveArrived=mask(spec.roles.length+(spec.size==="large"?3:2));
       const {x,z,turn}=data,center=new T.Vector3(x,floor(x,z),z);
       const group=new T.Group(),troops=new T.Group();group.name=spec.name;group.visible=false;group.add(troops);root.add(group);
       const pos=(a,r)=>{
@@ -335,14 +350,22 @@ const SahurRaids=(()=>{
     function trace(a,b){
       let best=1;const dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y,den=dx*dx+dz*dz;
       if(!den)return 1;
-      for(const c of camps)for(const s of standing(c)){
-        const ux=a.x-s.p.x,uz=a.z-s.p.z,q=ux*dx+uz*dz,d=q*q-den*(ux*ux+uz*uz-s.r*s.r);
-        if(d<=0)continue;
-        const t=(-q-Math.sqrt(d))/den,end=(-q+Math.sqrt(d))/den;
-        const u=Math.max(0,t),v=Math.min(best,end);
-        if(u>=v)continue;
-        const low=Math.min(a.y+dy*u,a.y+dy*v),hi=Math.max(a.y+dy*u,a.y+dy*v);
-        if(hi>=s.p.y-.25&&low<=s.p.y+s.h)best=u;
+      // Most field rays never enter any camp. Exclude distant courtyards
+      // before inspecting individual buildings or allocating filtered arrays.
+      const minX=Math.min(a.x,b.x),maxX=Math.max(a.x,b.x),minZ=Math.min(a.z,b.z),maxZ=Math.max(a.z,b.z);
+      for(const c of camps){
+        const {x,z}=c.center,r=c.radius+3;
+        if(x+r<minX||x-r>maxX||z+r<minZ||z-r>maxZ)continue;
+        for(const s of c.structures){
+          if(s.data.hp<=0)continue;
+          const ux=a.x-s.p.x,uz=a.z-s.p.z,q=ux*dx+uz*dz,d=q*q-den*(ux*ux+uz*uz-s.r*s.r);
+          if(d<=0)continue;
+          const t=(-q-Math.sqrt(d))/den,end=(-q+Math.sqrt(d))/den;
+          const u=Math.max(0,t),v=Math.min(best,end);
+          if(u>=v)continue;
+          const low=Math.min(a.y+dy*u,a.y+dy*v),hi=Math.max(a.y+dy*u,a.y+dy*v);
+          if(hi>=s.p.y-.25&&low<=s.p.y+s.h)best=u;
+        }
       }
       return best;
     }
@@ -364,7 +387,7 @@ const SahurRaids=(()=>{
       if(typeof KordaScore!=='undefined')KordaScore.combat();save();return true;
     }
     function signalNoise(p,radius=12,kind='noise'){
-      let count=0;if(!p||/step|sprint|walk|drag|crouch/i.test(kind))return count;
+      let count=0;if(!p||/step|sprint|walk|drag|crouch|body/i.test(kind))return count;
       for(const c of camps){
         if(c.data.cleared||c.data.alarm||!c.group.visible)continue;
         if(Math.hypot(p.x-c.center.x,p.z-c.center.z)>c.radius+radius)continue;
@@ -465,7 +488,7 @@ const SahurRaids=(()=>{
     function reset(c){
       globalThis.FieldStealth?.clearCamp?.(c.id);
       clearUnits(c);
-      c.data.dead=0;c.data.rescued=0;c.data.alarm=false;c.data.alarmAt=0;c.data.waves=0;c.data.airRaid=false;c.data.respawnAt=0;c.data.waveArrived=0;delete c.data.arrivalRoutes;
+      c.data.temporary=false;c.data.dead=0;c.data.rescued|=c.data.everRescued;c.data.alarm=false;c.data.alarmAt=0;c.data.waves=0;c.data.airRaid=false;c.data.respawnAt=0;c.data.waveArrived=0;delete c.data.arrivalRoutes;
       c.data.cycle=inc(c.data.cycle);c.alert=false;c.dtAlert=0;
       // Surviving buildings enable rebuilding. Cleared bases never call reset.
       for(const s of c.structures){s.data.hp=s.max;s.data.burnUntil=0;s.data.burnAt=0}
@@ -478,11 +501,12 @@ const SahurRaids=(()=>{
       // A triggered alarm can summon one ground wave if the defenders are
       // gone but a standing signal network remains.
       if(c.data.alarm&&!c.data.waves&&standing(c).length)return;
+      if(c.data.airRaid&&api.airborne?.(c))return;
       if(!standing(c).length){
-        c.data.cleared=true;c.data.filmPending=true;c.data.alarm=false;c.alert=false;c.data.respawnAt=0;
+        c.data.temporary=false;c.data.cleared=true;c.data.filmPending=true;c.data.alarm=false;c.alert=false;c.data.respawnAt=0;
         api.say(c.name+' · База освобождена навсегда!',3);api.cleared?.(c);save();
-      }else if(!c.data.respawnAt){
-        c.data.respawnAt=now()+delay;c.alert=false;c.data.alarm=false;
+      }else if(!c.data.temporary){
+        c.data.temporary=true;c.data.respawnAt=0;c.alert=false;c.data.alarm=false;
         api.say(c.name+' · Освобождено. Разрушь постройки, чтобы враги не вернулись.',3);save();
       }
     }
@@ -504,7 +528,7 @@ const SahurRaids=(()=>{
       else if(t>=s.data.burnUntil){s.data.burnUntil=0;save()}
       else if(Math.floor(s.data.hp)!==Math.floor(s.data.hp+elapsed*1.3))save();
     }
-    function hitStructures(p,kind,amount=1,radius=3.0){
+    function hitStructures(p,kind,amount=1,radius=3.0,receives=null){
       if(!p||radius<0||amount<=0||![p.x,p.y,p.z,radius,amount].every(Number.isFinite))return 0;
       const fire=/fire|molotov|flame|burn/i.test(kind),blast=/blast|explos|frag|grenade|c4/i.test(kind);
       if(!fire&&!blast)return 0;
@@ -514,6 +538,26 @@ const SahurRaids=(()=>{
         const before=hits;
         for(const s of standing(c)){
           if(Math.hypot(p.x-s.p.x,p.z-s.p.z)>s.r+Math.max(.5,radius)||p.y>s.p.y+s.h+radius||p.y<s.p.y-radius-1)continue;
+          // A dry spill must actually touch the building at ground level.
+          // A blast probes the nearest cylindrical face (not its hidden centre);
+          // direct wall/roof contacts belong to the receiving structure.
+          if(receives){
+            const dx=p.x-s.p.x,dz=p.z-s.p.z,len=Math.hypot(dx,dz),u=len?dx/len:1,v=len?dz/len:0;
+            const y=Math.min(s.p.y+s.h,Math.max(s.p.y,p.y));
+            if(fire){
+              const near=Math.min(s.r,len),q=s.p.clone();
+              const test=(x,z)=>{q.x=x;q.z=z;q.y=floor(x,z)+.08;return receives(p,q)};
+              if(!test(s.p.x+u*near,s.p.z+v*near)&&!test(s.p.x,s.p.z)){
+                let touched=false;
+                for(let i=0;i<12&&!touched;i++){const a=i*Math.PI/6;touched=test(s.p.x+Math.cos(a)*s.r,s.p.z+Math.sin(a)*s.r)}
+                if(!touched)continue;
+              }
+            }else if(len>s.r+.06||Math.abs(p.y-y)>.1){
+              const near=Math.min(s.r+.08,len),q=s.p.clone();
+              q.x+=u*near;q.z+=v*near;q.y=y+Math.sign(p.y-y)*.06;
+              if(!receives(p,q))continue;
+            }
+          }
           fireTick(c,s,t)
           if(!s.data.hp)continue
           hits++;if(blast)s.data.hp=Math.max(0,s.data.hp-Math.max(2,Math.min(16,amount*3)));
@@ -541,7 +585,7 @@ const SahurRaids=(()=>{
       const c=camps.map(c=>[c,Math.hypot(p.x-c.center.x,p.z-c.center.z)]).filter(([c,d])=>d<c.radius+14).sort((a,b)=>a[1]-b[1])[0]?.[0];
       if(!c)return null;
       const buildingsRemaining=standing(c).length,guardsRemaining=remaining(c),prisonersFreed=c.prisoners.filter(q=>c.data.rescued&1<<q.i).length;
-      return {id:c.id,name:c.name,alarm:c.data.alarm,stage:c.data.cleared?'cleared':c.data.respawnAt?'abandoned':c.data.alarm?'alarm':'idle',
+      return {id:c.id,name:c.name,alarm:c.data.alarm,stage:c.data.cleared?'cleared':c.data.temporary?'abandoned':c.data.alarm?'alarm':'idle',
         guardsRemaining,buildingsRemaining,buildingsTotal:c.structures.length,prisonersFreed,prisonersTotal:c.prisoners.length,
         reinforcements:c.data.waves,airRaid:c.data.airRaid,cleared:c.data.cleared,rewarded:c.data.taken};
     }
@@ -555,7 +599,11 @@ const SahurRaids=(()=>{
         for(const s of c.structures)fireTick(c,s,t);
         // Wait until the player has left the occupied district; a respawn
         // cannot occur behind the player inside a captured courtyard.
-        if(!data.cleared&&data.respawnAt&&t>=data.respawnAt&&d>c.radius+45)reset(c);
+        if(data.temporary&&!data.cleared&&enabled&&!peace&&dt>0){
+          if(data.respawnAt&&t>=data.respawnAt)reset(c);
+          else if(d>c.radius+45&&!data.respawnAt){data.respawnAt=t+delay;save()}
+          else if(d<c.radius+35&&data.respawnAt){data.respawnAt=0;save()}
+        }
         c.group.visible=enabled&&d<136;
         if(!c.group.visible)continue;
         if(!c.built)furnish(c);
@@ -629,7 +677,8 @@ const SahurRaids=(()=>{
           if(data.alarm){
             api.fight(g,live,p,dt,center);
           }else if(g.suspicion>.18){
-            if(sees.visible||sees.audible)g.root.rotation.y=Math.atan2(p.x-g.p.x,p.z-g.p.z)
+            const focus=sees.visible?p:sees.point;
+            if(focus)g.root.rotation.y=Math.atan2(focus.x-g.p.x,focus.z-g.p.z)
             g.pose(api.clock()*7,0,0,false)
           }else{
             g.wind=g.ray.visible=g.ring.visible=false;

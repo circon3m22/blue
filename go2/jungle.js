@@ -67,5 +67,183 @@ const RainForest=(()=>{
       }
     }
   }
-  return {contains,tree,names}
+  // Only the inland south-west rainforest. Shore palms and the other
+  // biomes continue to use their existing models, placement and palette.
+  const clamp=t=>Math.max(0,Math.min(1,t));
+  const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+  const depth=(x,z,y)=>x>=1037||z<=2356||y<=3.6||y>=60?0:
+    ease((1037-x)/18)*ease((z-2356)/20)*ease((y-3.6)/4.3)*ease((60-y)/6)*Number(contains(x,z));
+  // A pair of stable canopy voices in world coordinates. Sector assignment is
+  // continuous at its edges; each emitter fades by distance in the ambient mixer.
+  const sourceCells=new Map();
+  function sources(p){
+    const ix=Math.floor(p.x/22),iz=Math.floor(p.z/22),id=ix+iz*2048;
+    if(sourceCells.has(id))return sourceCells.get(id);
+    const out=[];
+    for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++){
+      const n=(Math.imul(i,894371)^Math.imul(j,7537))>>>0;
+      out.push({x:i*22+5+(n%13),z:j*22+4+((n>>>5)%15),y:p.y+3.3});
+    }
+    if(sourceCells.size>=16)sourceCells.clear();
+    sourceCells.set(id,out);return out;
+  }
+  const deep=(x,z,y)=>depth(x,z,y)>.24;
+  function deepTree(A,k,h,lod){
+    if(k===0){tree(A,k,h,lod);return} // identical coastal coconut
+    const {tri,bud,rod}=A,H=h*(k===1?.7:k===3?.59:.77);
+    const spine=t=>[h*.043*sin(t*1.76+k)-h*.043*sin(k),H*t,.28*sin(t*PI)];
+    const bark=[0x55423b,0x776047,0x413b32,0x695341,0x695647,0x3b4034],
+      leaves=[0x234d41,0x315e43,0x436d40,0x527d43,0x729149,0x1e4c40,0x597c3c];
+    const rim=(pt,r,i,n,phase=0)=>[pt[0]+r*cos(2*PI*i/n+phase),pt[1],pt[2]+r*sin(2*PI*i/n+phase)];
+    const broad=k===1||k===3;
+    // Enlarged buttress feet are part of the original physical trunk. They
+    // flatten to ground before extending beyond its collision collar.
+    const n=lod===0?9:lod===1?7:5,levels=lod===0?8:lod===1?4:2;
+    const radius=h*(broad?.044:.025);
+    for(let i=0;i<levels;i++)for(let j=0;j<n;j++){
+      const t=i/levels,u=(i+1)/levels,a=spine(t),b=spine(u);
+      if(!i)a[1]-=.18;
+      const ra=radius*(1.29-.80*t),rb=radius*(1.29-.80*u);
+      const points=(p,r,j,l)=>rim(p,r*(1+.095*sin(j*3.1+l*6)),j,n,.14*k);
+      const P=points(a,ra,j,t),Q=points(a,ra,j+1,t),R=points(b,rb,j+1,u),S=points(b,rb,j,u);
+      tri(bark[j%6],P,R,Q);tri(bark[(j+i%3)%6],P,S,R);
+    }
+    if(lod<2){
+      for(let j=0;j<(lod?4:7);j++){
+        const a=j*2.39+k,c=cos(a),s=sin(a),r=h*(broad?.145:.11),foot=[c*r,-.07,s*r],
+          top=[c*radius*.74,H*(broad?.27:.13),s*radius*.74],
+          heel=[c*radius*.66,.08,s*radius*.66];
+        const w=radius*.57,L=[heel[0]+s*w,-.05,heel[2]-c*w],R=[heel[0]-s*w,-.05,heel[2]+c*w];
+        tri(bark[1],L,top,foot);tri(bark[2],foot,top,R);tri(bark[0],R,top,L);
+        if(!lod)tri(0x546a43,L,foot,[c*r*.55+s*w*.2,.011,s*r*.55-c*w*.2]);
+      }
+    }
+    if(broad){
+      const size=k===3?1.18:1,branches=lod===0?8:lod===1?6:5;
+      for(let j=0;j<branches;j++){
+        const turn=j*2.399+k,c=cos(turn),s=sin(turn),d=h*(.20+.048*sin(j*3.06))*size,
+          a=spine(.50+.10*(j%3)),b=[d*.55*c,H*(.82+.04*sin(j)),d*.55*s],
+          tip=[d*c,H+h*(.12+.071*cos(j*2.17)),d*s];
+        if(lod!==2){rod(bark[j%6],a,b,h*.020);rod(bark[(j+1)%6],b,tip,h*.011)}
+        // A forked limb supports distinct irregular crown lobes.
+        const twigs=lod===0?3:lod===1?2:1;
+        for(let l=0;l<twigs;l++){
+          const side=(l-(twigs-1)/2)*.10*h,
+            x=tip[0]+s*side,y=tip[1]+h*(.037*cos(l*2.7+j)),z=tip[2]-c*side,
+            r=h*(.123+.023*sin(j+2*l))*size;
+          if(!lod&&l!==1)rod(bark[(j+l)%6],b,[x,y,z],h*.0065);
+          bud(leaves[(j+l)%6],x,y,z,r,h*.098,r*.91,.15,turn);
+          if(lod!==2)bud(leaves[(l+j+2)%7],x-.033*h*c,y+.058*h,z-.023*h*s,r*.8,h*.063,r*.75,0,turn);
+          if(lod===0){
+            // Serrated, folded leaf sprays break hard crown edges without
+            // individual transparent sprites; six opaque facets per spray.
+            for(let u=0;u<3;u++){
+              const phi=turn+u*2.39,leaf=[x+r*.82*cos(phi),y+h*.021,z+r*.82*sin(phi)],
+                tip=[x+r*1.52*cos(phi),y-h*.026,z+r*1.52*sin(phi)],left=[leaf[0]-.21*r*sin(phi),leaf[1]+.067*h,leaf[2]+.21*r*cos(phi)],
+                right=[leaf[0]+.31*r*sin(phi),leaf[1]-.028*h,leaf[2]-.31*r*cos(phi)];
+              tri(leaves[(j+u+4)%7],leaf,left,tip);tri(leaves[(j+u+1)%7],leaf,tip,right);
+            }
+          }
+        }
+        // Strangler roots and creepers drape from branches; the lowest end
+        // stays above walking head height unless directly on the trunk.
+        if(lod===0&&j%2===0){
+          const len=Math.min(tip[1]-2.12,h*(k===3?.64:.29)*(.8+.12*sin(j)));
+          const point=t=>[tip[0]+.29*sin(t*7+j),tip[1]-Math.max(.4,len)*t,tip[2]+.23*sin(t*5+j)];
+          for(let l=0;l<6;l++){
+            const t=l/6,p=point(t);rod(k===3?0x6a5941:0x42603b,p,point((l+1)/6),k===3?.037:.026);
+            if(k===1||l%2===0){
+              const angle=l*2.39+j;tri(0x649144,p,[p[0]+.27*cos(angle),p[1]-.14,p[2]+.27*sin(angle)],[p[0]+.12*sin(angle),p[1]-.29,p[2]-.12*cos(angle)]);
+            }
+          }
+        }
+      }
+      const top=spine(1);bud(0x73954e,top[0],H+h*.24,top[2],h*.205*size,h*.118,h*.177*size);
+      if(!lod){
+        bud(0x416d40,top[0]-.14*h,H+h*.18,top[2]+.075*h,h*.137,h*.09,h*.16);
+        // Epiphytic bromeliads rooted in the branch forks.
+        for(let i=0;i<3;i++){
+          const p=spine(.49+i*.13),a=i*2.4;
+          for(let j=0;j<7;j++){
+            const b=j*.9+a,base=[p[0]+radius*cos(a),p[1],p[2]+radius*sin(a)],
+              tip=[base[0]+.49*cos(b),base[1]+.31+.12*sin(j),base[2]+.49*sin(b)];
+            tri(j%2?0x7d9c46:0x3b7545,base,[base[0]+.15*sin(b),base[1]+.18,base[2]-.15*cos(b)],tip);
+          }
+        }
+      }
+    }else{
+      // Banana leaves / screwpine: torn longitudinal blades with a pronounced
+      // midrib, not the coconut frond silhouette used on the beach.
+      const leavesN=lod===0?11:lod===1?8:6,segments=lod===0?8:lod===1?4:2,top=spine(1);
+      const len=h*(k===2?.37:.25);
+      for(let j=0;j<leavesN;j++){
+        const a=j*2.399,c=cos(a),s=sin(a),length=len*(.81+.22*sin(j*3.03)),lift=h*(.15-.12*j/leavesN);
+        const point=(t,w=0,down=0)=>[top[0]+length*t*c-w*s,top[1]+lift*sin(t*PI*.78)-length*.49*t*t-down,top[2]+length*t*s+w*c];
+        for(let i=0;i<segments;i++){
+          const t=i/segments,u=(i+1)/segments,mid=(t+u)*.5,w=length*(k===2?.145:.065)*sin(mid*PI);
+          for(const d of [-1,1]){
+            const slash=(k===2&&!lod&&i%3===1)?(u-t)*.24:0,A=point(t),B=point(u),C=point(u-slash,d*w,.15*w),D=point(t+slash,d*w*.88,.12*w);
+            tri(leaves[d<0?1+j%2:3+j%2],A,B,C);tri(leaves[d<0?2:4],A,C,D)
+          }
+          if(!lod){ // two facets, not an eight-sided cylinder per leaf segment
+            const w=h*.0025;
+            tri(0x9ca85c,point(t,-w,-w),point(u,-w,-w),point(u,w,-w));
+            tri(0x9ca85c,point(t,-w,-w),point(u,w,-w),point(t,w,-w));
+          }
+        }
+      }
+      if(!lod&&k===2){
+        const [x,y,z]=top;
+        for(let i=0;i<7;i++)bud(i%2?0xa9a944:0x8e9848,x+.13*sin(i*2.4),y-.24-i*.067,z+.13*cos(i*2.4),.088,.139,.086,.3);
+      }
+    }
+  }
+  function undergrowth(A,k){
+    const {tri}=A,pal=[0x244d3b,0x356b45,0x527b48,0x819d53,0x95b568];
+    // Folded tropical foliage with low triangle counts and no alpha images.
+    const origin=[0,-.024,0];
+    const blade=(a,len,h,w,bend=0)=>{
+      const p=(t,d)=>[t*len*cos(a)-d*sin(a),h*Math.sin(t*PI*.76)-.28*h*t*t+bend*t,-.04+t*len*sin(a)+d*cos(a)];
+      for(let i=0;i<4;i++){
+        const t=i/4,u=(i+1)/4,wide=w*sin(PI*(t+u)/2);
+        for(const s of [-1,1]){
+          tri(pal[(i+(s>0?1:0))%5],p(t,0),p(u,0),p(u,s*wide));
+          tri(pal[(i+2)%5],p(t,0),p(u,s*wide),p(t,s*wide*.86));
+        }
+      }
+      return p
+    };
+    if(k===0){
+      for(let j=0;j<9;j++){
+        const a=j*2.399,stem=blade(a,.94+.15*sin(j),.46+.085*cos(j),.071);
+        // Fern pinnae flank the central rachis, tapered toward the edge.
+        for(let i=1;i<=5;i++)for(const d of [-1,1]){
+          const t=i/6,r=.17*sin(PI*t),a0=stem(t,0),b=stem(t+.055,d*r),c=stem(t+.14,0);
+          tri(pal[(j+i)%5],a0,b,c);
+        }
+      }
+    }else if(k===1){
+      for(let j=0;j<6;j++)blade(j*2.399,.64+.22*sin(j),.65+.08*cos(j),.205);
+      for(let i=0;i<3;i++){
+        const a=i*2.4,h=.49+.13*sin(i*2.1),p=[.12*cos(a),h,.12*sin(a)];
+        tri(0x768650,origin,[p[0]-.022,p[1],p[2]+.022],p);
+        for(let j=0;j<6;j++){
+          const a=j*PI/3,b=(j+1)*PI/3;
+          tri(j%2?0xf0c173:0xcf7c47,p,[p[0]+.095*cos(a),h+.024,p[2]+.095*sin(a)],[p[0]+.11*cos(b),h+.039,p[2]+.11*sin(b)]);
+        }
+        tri(0xac573e,[p[0]-.025,h+.03,p[2]],[p[0]+.024,h+.034,p[2]],[p[0],h+.073,p[2]+.018])
+      }
+    }else{
+      for(let j=0;j<8;j++)blade(j*2.399,.62+.24*sin(j),.52+.22*cos(j),.17,.08);
+      for(let j=0;j<3;j++){
+        const a=j*2.4,p=[.15*cos(a),.77+.09*cos(j),.15*sin(a)];
+        tri(0xae8c49,origin,[p[0]-.02,p[1],p[2]-.023],p);
+        for(let l=0;l<3;l++){
+          const tip=[p[0]+.13*cos(a),p[1]-.08*l,p[2]+.13*sin(a)];
+          tri(l%2?0xbe613a:0xe9a957,[p[0],p[1]-.07*l,p[2]],tip,[tip[0]-.052,p[1]-.11*l-.06,tip[2]+.06]);
+        }
+      }
+    }
+  }
+  return {contains,tree,names,depth,deep,deepTree,undergrowth,sources}
 })()

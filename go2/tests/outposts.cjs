@@ -15,7 +15,7 @@ function setup(prior,clock=1000000,hooks={}){
 function kill(world,c){for(const g of c.units){if(!g.hp)continue;g.hp=0;g.silentKill=true;world.struck(g)}}
 test('new sites selected against the supplied native-safe mask, separated and stable across serialized layout',()=>{
  const a=setup(),camps=a.world.camps;
- assert.ok(camps.length>=12);assert.equal(camps.filter(c=>c.spec.size==='large').length,3);
+ assert.ok(camps.length>=12);assert.equal(camps.filter(c=>c.spec.size==='large').length,4);
  for(let i=0;i<camps.length;i++)for(let j=i+1;j<camps.length;j++)assert.ok(camps[i].center.distanceTo(camps[j].center)>=60);
  const copy=setup(JSON.parse(JSON.stringify(a.state)));
  assert.equal(JSON.stringify(copy.state.outposts.map(x=>[x.id,x.x,x.z,x.turn])),JSON.stringify(a.state.outposts.map(x=>[x.id,x.x,x.z,x.turn])));
@@ -27,6 +27,7 @@ test('native large base: quiet strike stays quiet, audible combat triggers one g
  world.update(p,.05,true,false);assert.equal(c.units.length,6);
  const g=c.units[0];g.hp=0;g.silentKill=true;world.struck(g);assert.equal(c.data.alarm,false);
  const guard=c.units[1];assert.equal(world.signalNoise(guard.p,5,'step'),0);
+ assert.equal(world.signalNoise(guard.p,5,'body'),0);
  assert.equal(world.signalNoise(guard.p,5,'shot'),1);
  a.advance(11000);world.update(p,.05,true,false);assert.equal(c.data.waves,1);
  assert.equal(c.units.length,9);assert.equal(c.data.airRaid,false);
@@ -41,16 +42,30 @@ test('native large base: quiet strike stays quiet, audible combat triggers one g
  const resumed=setup(JSON.parse(JSON.stringify(a.state)),a.time),other=resumed.world.camps.find(x=>x.id===c.id);
  resumed.world.update(other.center,.05,true,false);assert.equal(other.data.alarm,true);assert.equal(other.units.length,8);
 });
-test('temporary liberation is not permanent: prisoners and guards return only after departure and delay; reward cannot repeat',()=>{
+test('reoccupation needs three minutes away, survives cold restart, and never recaptures rescued civilians',()=>{
  const a=setup(),{world}=a,c=world.camps[0];world.update(c.center,.05,true,false);kill(world,c);
  assert.equal(world.claim(c),true);assert.equal(world.claim(c),false);
  assert.equal(world.releaseCaptive(c,0),true);assert.equal(world.releaseCaptive(c,0),false);
- assert.equal(c.data.cleared,false);assert.ok(c.data.respawnAt>a.time);
- a.advance(200000);world.update(c.center,.05,true,false);assert.equal(c.data.cycle,0);
- const away=c.center.clone();away.x+=100;world.update(away,.05,true,false);assert.equal(c.data.cycle,1);
- world.update(c.center,.05,true,false);assert.equal(c.units.length,c.roles.length);assert.equal(c.data.rescued,0);
- kill(world,c);assert.equal(world.claim(c),false);assert.equal(world.releaseCaptive(c,0),true);
+ const away=c.center.clone();away.x+=100;
+ assert.equal(c.data.cleared,false);assert.equal(c.data.respawnAt,0);
+ a.advance(300000);world.update(c.center,.05,true,false);assert.equal(c.data.cycle,0);
+ world.update(away,.05,true,false);assert.equal(c.data.respawnAt,a.time+180000);
+ a.advance(140000);world.update(c.center,.05,true,false);assert.equal(c.data.respawnAt,0);
+ world.update(away,.05,true,false);a.advance(90000);
+ const b=setup(JSON.parse(JSON.stringify(a.state)),a.time),camp=b.world.camps[0];
+ b.world.update(away,.05,true,false);assert.equal(camp.data.cycle,0);
+ b.advance(90001);b.world.update(away,.05,true,false);assert.equal(camp.data.cycle,1);
+ b.world.update(camp.center,.05,true,false);assert.equal(camp.units.length,camp.roles.length);
+ assert.equal(camp.data.rescued,camp.prisonMask);assert.equal(b.world.releaseCaptive(camp,0),false);
+ assert.equal(b.world.claim(camp),false);assert.equal(b.counters.rescues,0);assert.equal(b.counters.rewards,0);
  assert.equal(a.counters.rewards,1);assert.equal(a.counters.rescues,1);
+});
+test('migration honours prior rescues and does not instantly repopulate at an old deadline',()=>{
+ const a=setup(),c=a.world.camps[0],d=c.data;
+ delete d.occupationVersion;delete d.temporary;d.dead=c.full;d.rescued=0;d.everRescued=1;d.respawnAt=a.time-100;
+ const b=setup(JSON.parse(JSON.stringify(a.state)),a.time),s=b.world.camps[0];
+ b.world.update(s.center,.05,true,false);assert.equal(s.data.respawnAt,0);
+ assert.equal(s.data.temporary,true);assert.equal(s.data.rescued,1);assert.equal(s.data.cycle,0)
 });
 test('permanent clearing requires every hostile structure, all guards and all captive releases, persists on reload',()=>{
  const a=setup(),{world}=a,c=world.camps.find(c=>c.spec.size==='large');world.update(c.center,.05,true,false);
@@ -120,3 +135,37 @@ test('a glimpse fades behind cover, sustained sight raises the alarm',()=>{
  for(let i=0;i<12;i++)step()
  assert.ok(c.data.alarm)
 })
+
+test('liberation film waits for the last attached airborne wave to end',()=>{
+ let active=true;
+ const {world,counters}=setup(undefined,1,{airborne:()=>active}),c=world.camps[0];
+ world.update(c.center,.05,true,false);c.data.airRaid=true;
+ kill(world,c);for(const q of c.prisoners)world.releaseCaptive(c,q.i);
+ for(const s of c.structures)world.hitStructures(s.p,'explosion',20,.1);
+ assert.equal(c.data.cleared,false);
+ active=false;world.update(c.center,.05,true,false);assert.equal(c.data.cleared,true)
+});
+test('native transfer only ignites a touched footing and blocks screened blast splash, not a direct roof contact',()=>{
+ const a=setup(),w=a.world,c=w.camps[0],s=c.structures[0],p=s.p.clone();p.x+=s.r+.5;
+ const old=s.data.hp;
+ assert.equal(w.hitStructures(p,'fire',1,1,()=>false),0);assert.equal(s.data.burnUntil,0);
+ assert.equal(w.hitStructures(p,'blast',3,1,()=>false),0);assert.equal(s.data.hp,old);
+ assert.ok(w.hitStructures(p,'fire',1,1,(_,r)=>Math.abs(r.x-s.p.x-s.r)<.01&&Math.abs(r.z-s.p.z)<.01));assert(s.data.burnUntil>a.time);
+ const roof=s.p.clone();roof.y+=s.h+.04;assert.ok(w.hitStructures(roof,'blast',8,1,()=>false));assert.equal(s.data.hp,0);
+});
+test('both native walkers gate camp ordnance by water and interiors, fuel spread uses the rendered spill',()=>{
+ const page=fs.readFileSync(__dirname+'/../index.html','utf8');
+ assert.equal((page.match(/\.hitStructures\?\.\([^;]+?"explosion"/g)||[]).length,2);
+ assert(page.includes('if(!keep?.inside&&!(V(nt)<ot(nt)&&nt.y<ot(nt)+.65))rescue.raidsOnLand?.hitStructures'));
+ assert(page.includes('if(!keep?.inside&&!(w(_)<Y(_)&&_.y<Y(_)+.65))rescue.raidsOnLand?.hitStructures'));
+ assert(page.includes('if(a.campFire)rescue?.raidsOnLand?.hitStructures?.(mesh.position,"fire",1,3,(p,q)=>a.fire.burns(q,a.age))'));
+});
+test('new northern, eastern and southern posts append without displacing existing saved sites',()=>{
+ const a=setup(),old=JSON.parse(JSON.stringify(a.state));old.outposts=old.outposts.filter(c=>!a.raids.additions.find(d=>d.id===c.id)?.later);
+ const site=old.outposts.find(c=>c.id==='ocean-fort');site.dead=3;site.rescued=1;site.taken=true;
+ const before=old.outposts.map(c=>[c.id,c.x,c.z,c.turn,c.dead,c.rescued,c.taken]);
+ const b=setup(old),all=b.state.outposts;
+ assert.equal(JSON.stringify(all.slice(0,before.length).map(c=>[c.id,c.x,c.z,c.turn,c.dead,c.rescued,c.taken])),JSON.stringify(before));
+ assert.deepEqual(Array.from(all.slice(before.length),c=>c.id),['root-crossing','high-saddle','tide-watch','southern-shoal']);
+ assert.equal(new Set(all.map(c=>c.id)).size,all.length);
+});

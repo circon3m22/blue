@@ -54,3 +54,36 @@ test('a wall blocks a rear takedown and muffles footsteps, but a gunshot still c
  s.update(p,.05,{room:'new',active:true})
  assert.equal(s.perceive(g,p,{visible:()=>false}).audible,false)
 })
+test('a pause freezes the drag and ignores input until gameplay resumes',()=>{
+ const s=boot(),g=actor(),parent=new T.Group(),body=new T.Group();body.position.set(0,.42,1);parent.add(body);
+ const p=new T.Vector3();s.onDeath(g,{body,room:false,age:4,bed:0});s.update(p,.02,{active:true});assert.ok(s.interact(p));
+ s.update(p,.02,{paused:true});assert.ok(s.isCarrying());assert.equal(s.interact(p),false);
+ s.update(p,.02,{active:true});assert.ok(s.interact(p));assert.equal(s.isCarrying(),false);
+});
+test('cold saves restore closest bodies in a bounded batch, not a full scan every frame',()=>{
+ const s=boot(),p=new T.Vector3(),rows={},calls=[];let scans=0;
+ for(let i=119;i>=0;i--)rows['b'+i]={id:'b'+i,room:false,role:'guard',p:[i/2,0,0]};
+ s.configure({readBodies(){scans++;return rows},restoreBody(r){calls.push(r.id);const body=new T.Group();body.position.fromArray(r.p);new T.Group().add(body);s.onDeath(actor(),{body,age:4,room:false,bed:0},r)}});
+ s.update(p,.01,{active:true});assert.deepEqual(calls,['b0','b1','b2','b3']);for(let i=0;i<2000;i++)s.update(p,.01,{active:true});
+ assert.equal(calls.length,64);assert.ok(scans<65);
+});
+test('hearing a dropped body locates the actual sound, not the invisible player',()=>{
+ const s=boot(),g=actor(),player=new T.Vector3(10,0,-10),impact=new T.Vector3(-3,0,-1);
+ s.noise(impact,5,'body');assert.equal(s.perceive(g,player,{visible:()=>false}).audible,false);
+ const q=s.perceive(g,player,{visible:()=>true});assert.equal(q.audible,true);assert.equal(q.visible,false);assert.equal(q.point.x,impact.x);
+});
+test('a large outpost captain has a narrow silent route; bosses and alerted guards do not',()=>{
+ const s=boot(),g=actor(),p=new T.Vector3(0,0,-1.1);g.role='captain';assert.equal(s.silentStrike(g,p,0),false);
+ s.setCrouch(true);for(const w of [0,2])assert.equal(s.silentStrike(g,p,w),true);
+ assert.equal(s.silentStrike(g,new T.Vector3(1,0,-.5),2),false);g.suspicion=.6;assert.equal(s.silentStrike(g,p,2),false);
+ g.suspicion=0;g.king=true;assert.equal(s.silentStrike(g,p,2),false);
+});
+
+test('E frees an adjacent prisoner before picking up a body; a held body can always be dropped',()=>{
+ const html=fs.readFileSync(__dirname+'/../index.html','utf8'),fn=html.match(/function keyboardCarryAllowed\(\)\{[^}]+\}/)?.[0];
+ assert.ok(fn);assert.ok(html.includes('e.code==="KeyE"&&keyboardCarryAllowed()&&carryAct()'));
+ const probe=(body,panel,action,holding)=>vm.runInNewContext(fn+';keyboardCarryAllowed()',{carryButton:{hidden:!body},rescueAction:{hidden:!action,parentElement:{hidden:!panel}},FieldStealth:{isCarrying:()=>holding}});
+ assert.equal(probe(true,true,true,false),false);assert.equal(probe(true,true,true,true),true);
+ assert.equal(probe(true,true,false,false),true);assert.equal(probe(true,false,true,false),true);
+ assert.equal(probe(false,true,true,true),false);
+});
