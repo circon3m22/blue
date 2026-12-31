@@ -52,3 +52,21 @@ test('a complete powered lap stays inside the gates at 30 and 60 Hz',()=>{
    assert.ok(air>.3)
  }
 })
+test('a single swipe brakes consistently, and tyres trail the steering',()=>{
+ for(const fps of [20,30,60,120]){
+   const p={x:0,y:1,z:0},s=bike.chassis(0)
+   s.speed=16
+   for(let i=0;i<fps*.4;i++)bike.drive(s,p,0,1,1/fps,flat,()=>{},i===0)
+   assert.ok(s.speed>8&&s.speed<9)
+   for(let i=0;i<fps*.25;i++)bike.drive(s,p,1,0,1/fps,flat,()=>{})
+   assert.ok(s.yaw>s.course&&s.course>0&&s.lean<0)
+ }
+})
+test('airborne steering cannot redirect momentum, landing compresses suspension',()=>{
+ const p={x:0,y:2,z:0},s=bike.chassis(0)
+ s.air=1;s.speed=11
+ for(let i=0;i<12;i++)bike.drive(s,p,1,0,1/60,flat,()=>{},true)
+ assert.equal(p.x,0);assert.equal(s.speed,11)
+ for(let i=0;i<10;i++)bike.drive(s,p,0,1,1/60,flat,()=>{})
+ assert.equal(s.air,0);assert.ok(s.compression>0)
+})

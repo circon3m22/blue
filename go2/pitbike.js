@@ -34,7 +34,7 @@ const PitBike=(()=>{
       }
   }
   const key='go2.pitbike.1'
-  let world,rig,wheels,door,roof,park,front,body,hud,action,terrain,motor,fx,clock=0,opening=0
+  let world,rig,stand,fork,wheels,door,roof,park,front,body,hud,action,terrain,motor,fx,clock=0,opening=0
   let unlocked=false,riding=false,best=0,race=null,buttonText='',state
   function save(){
     try{localStorage.setItem(key,JSON.stringify({unlocked,best,park}))}catch{}
@@ -60,45 +60,72 @@ const PitBike=(()=>{
       else if(abs(dx)>1.24)p.x=home[0]+Math.sign(dx)*(abs(dx)>1.56?1.86:1.24)
     }
   }
-  function chassis(yaw){return {yaw,speed:0,steer:0,vy:0,air:0,pitch:0,lean:0,spin:0,spring:0,compression:0}}
-  // Fixed small substeps prevent tunnelling past thin rails on a slow frame.
+  function chassis(yaw){
+    return {yaw,course:yaw,speed:0,steer:0,vy:0,air:0,pitch:0,lean:0,spin:0,spring:0,compression:0,load:0,slip:0,brakeTime:0}
+  }
+  const wrap=a=>atan2(sin(a),cos(a))
+  // The wheelbase bridges small ruts. Limit height changes at walls and cliffs.
+  function axle(p,yaw,sample,center){
+    const x=.62*sin(yaw),z=.62*cos(yaw)
+    const wheel=d=>{
+      const y=sample(p.x+d*x,p.z+d*z).floor
+      return Number.isFinite(y)&&abs(y-center)<.68?y:center
+    }
+    const a=wheel(1),b=wheel(-1)
+    return {floor:max(center-.07,(a+b)*.5),pitch:atan2(b-a,1.24)}
+  }
   function drive(s,p,dx,dz,dt,sample,collide,brake){
     const throttle=min(1,hypot(dx,dz)),n=max(1,Math.ceil(dt*120)),h=dt/n
-    let floor=sample(p.x,p.z).floor
+    if(brake)s.brakeTime=.46
+    let ground=sample(p.x,p.z),contact=axle(p,s.yaw,sample,ground.floor)
+    const ease=k=>1-Math.exp(-h*k)
     for(let i=0;i<n;i++){
-      const target=atan2(dx,dz)-s.yaw,angle=atan2(sin(target),cos(target))
+      const braking=s.brakeTime>0
+      s.brakeTime=max(0,s.brakeTime-h)
+      const angle=wrap(atan2(dx,dz)-s.yaw),flying=s.air>.006
       const turn=throttle>.06?clamp(angle*2.7,-1,1):0
-      const grip=s.air>.04?.09:1
-      s.steer+=(turn-s.steer)*(1-Math.exp(-h*12))
-      const rate=s.steer*min(3.65,24/max(1,s.speed))*grip
+      const grip=ground.waterDepth>.05?.64:ground.material==='silt'?.75:1
+      s.steer+=(turn-s.steer)*ease(14)
+      const rate=s.steer*min(3.65,23/max(1,s.speed))*(flying?.14:grip)
       s.yaw+=rate*h
-      const sx=sin(s.yaw),sz=cos(s.yaw)
-      // Let the rider pivot at walking speed, including inside the narrow shed.
       const pivot=s.speed<2.6&&abs(angle)>.56
-      const want=brake||pivot?0:throttle*17*(1-.82*smooth((abs(angle)-.32)/1.65))
-      const accel=want>s.speed?10.6:brake?24:throttle>.08?15:8
-      s.speed+=clamp(want-s.speed,-accel*h*grip,accel*h*grip)
-      const x=p.x,z=p.z,y=p.y,step=s.speed*h
-      p.x+=sx*step;p.z+=sz*step
-      collide()
-      const f=sample(p.x,p.z),rise=f.floor-floor
-      if(!Number.isFinite(f.floor)||f.waterDepth>.31||rise>step*.98+.018||rise< -step*1.35-.055||hypot(p.x-x-sx*step,p.z-z-sz*step)>.004){
-        p.x=x;p.z=z;s.speed*=.19
-      }else{
-        floor=f.floor
-        const slope=step>.002?rise/step:0
-        s.speed=clamp(s.speed-h*grip*(slope*11+(f.waterDepth>.05?5:0)),0,19)
-        s.pitch+=(-Math.atan(slope)-s.pitch)*(1-Math.exp(-h*(grip*13+1)))
+      const want=braking||pivot?0:throttle*17*(1-.82*smooth((abs(angle)-.32)/1.65))
+      const old=s.speed
+      if(!flying){
+        // Front tyre leads, rear follows. Reduced traction under hard braking.
+        const lag=wrap(s.yaw-s.course)
+        const traction=(braking?6:11)*grip+22*(1-smooth(s.speed/9))
+        s.course+=lag*ease(traction)
+        s.slip=wrap(s.yaw-s.course)
+        const accel=want>old?10.6:braking?19:throttle>.08?14:7
+        const loss=abs(s.slip)*4+(ground.waterDepth>.05?5:0)
+        s.speed=clamp(old+clamp(want-old,-accel*h*grip,accel*h*grip)
+          +h*(sin(contact.pitch)*9.81-loss),0,19)
+        if((!throttle||braking)&&old<.18)s.speed=0
       }
+      const x=p.x,z=p.z,y=p.y,step=s.speed*h
+      const vx=sin(s.course)*step,vz=cos(s.course)*step
+      p.x+=vx;p.z+=vz
+      collide()
+      const f=sample(p.x,p.z),rise=f.floor-ground.floor
+      if(!Number.isFinite(f.floor)||f.waterDepth>.31||rise>step*.98+.018||rise< -step*1.35-.055||hypot(p.x-x-vx,p.z-z-vz)>.004){
+        p.x=x;p.z=z;s.speed*=.19
+      }else ground=f
+      const previous=contact.floor
+      contact=axle(p,s.yaw,sample,ground.floor)
+      const slopeSpeed=clamp((contact.floor-previous)/h,-9,8)
+      const free=y+s.vy*h-11*h*h
       s.vy-=22*h
-      const free=y+s.vy*h
-      if(free<=floor+.004){
-        if(s.air>.04)s.spring+=min(2.4,-s.vy*.24)
-        s.vy=s.air>.004?0:clamp((floor-y)/h,-8,7.6);s.air=0;p.y=floor
-      }else{p.y=free;s.air=free-floor}
+      if(free<=contact.floor+.002){
+        if(flying)s.spring+=clamp((slopeSpeed-s.vy)*.23,0,2.7)
+        s.vy=slopeSpeed;s.air=0;p.y=contact.floor
+      }else{p.y=free;s.air=free-contact.floor}
+      s.load+=(clamp((old-s.speed)/h,-10,17)*.004-s.load)*ease(9)
+      const attitude=s.air>.006?-atan2(s.vy,max(s.speed,3)):contact.pitch+s.load
+      s.pitch+=(attitude-s.pitch)*ease(s.air>.006?3.5:16)
       s.spring+=(-175*s.compression-18*s.spring)*h
       s.compression=clamp(s.compression+s.spring*h,-.04,.115)
-      s.lean+=(-.49*Math.tanh(rate*s.speed/17)-s.lean)*(1-Math.exp(-h*8))
+      s.lean+=(-.56*Math.tanh(rate*s.speed/17)-s.lean)*ease(flying?2:8)
       s.spin+=s.speed*h/.315
     }
   }
@@ -202,43 +229,91 @@ const PitBike=(()=>{
     }
     for(let i=0;i<3;i++)box(0x825232,i-.97,.34,-2,.87,.68,.91)
     seal();finish()
-    rig=group(scene);body=group(rig);const weld=batch(body),part=body.box
+    // Compact electric dirt bike. Local +Z points towards the fork.
+    const orange=0xff7110,edge=0xffa331,carbon=0x141521,rubber=0x101018,graphite=0x303240
+    rig=group(scene);body=group(rig)
+    const weld=batch(body),part=body.box
+    function beam(box,color,x,y,z,Y,Z,w,h=w){
+      box(color,x,(y+Y)/2,(z+Z)/2,w,h,hypot(Y-y,Z-z),atan2(y-Y,Z-z))
+    }
+    const bar=(...args)=>beam(part,...args)
     wheels=[]
     for(const side of [-1,1]){
       const pivot=group(rig,0,.315,side*.62)
       if(side>0)front=pivot
-      const wheel=group(pivot),join=batch(wheel)
+      const wheel=group(pivot),join=batch(wheel),rim=wheel.box
       wheels.push(wheel)
-      for(let i=0;i<20;i++){
-        const a=i*tau/20
-        wheel.box(dark,0,.262*cos(a),.262*sin(a),.17,.094,.1,a)
-        wheel.box(0x383440,0,.308*cos(a),.308*sin(a),.19,.027,.057,a)
-        wheel.box(gold,0,.208*cos(a),.208*sin(a),.09,.025,.074,a)
-        if(i%2===0)wheel.box(steel,0,.11*cos(a),.11*sin(a),.025,.2,.016,a)
+      for(let i=0;i<32;i++){
+        const a=i*tau/32,c=cos(a),s=sin(a),offset=i%2?1:-1
+        rim(rubber,0,.276*c,.276*s,.105,.058,.061,a)
+        rim(graphite,offset*.026,.306*c,.306*s,.088,.018,.036,a)
+        rim(orange,0,.242*c,.242*s,.085,.023,.052,a)
+        rim(edge,0,.231*c,.231*s,.087,.006,.048,a)
+        beam(rim,graphite,.019*offset,.04*cos(a+.42*offset),.04*sin(a+.42*offset),.23*c,.23*s,.008)
+        rim(steel,.055,.094*c,.094*s,.01,.02,.02,a)
+        if(i%4===0)rim(steel,.055,.057*c,.057*s,.012,.08,.014,a)
+        if(side<0)rim(carbon,-.06,.08*c,.08*s,.015,.048,.019,a)
       }
-      wheel.box(steel,0,0,0,.24,.112,.112);join()
-      part(steel,side*.102,.51,-.08,.06,.12,.91,-.44)
-      part(red,side*.133,.62,.03,.046,.09,.72,.48)
-      part(steel,side*.12,.59,.53,.048,.67,.05,-.3)
-      part(gold,side*.12,.82,.46,.062,.36,.065,-.3)
-      part(dark,side*.268,1.04,.35,.21,.06,.065)
-      part(white,side*.159,.694,-.31,.04,.16,.34,.31)
-      part(dark,side*.183,.694,-.31,.016,.105,.04,.31)
+      rim(carbon,0,0,0,.16,.084,.084);rim(steel,0,0,0,.217,.032,.032);join()
+      const x=.091*side
+      bar(carbon,x,.315,-.62,.419,-.195,.044,.058)
+      bar(graphite,x,.315,-.62,.542,-.236,.031)
+      bar(orange,x,.43,-.19,.659,-.12,.032)
+      bar(orange,x,.41,-.19,.828,.315,.046,.054)
+      bar(orange,x,.665,-.11,.884,.308,.038)
+      bar(orange,x,.41,-.19,.26,-.134,.034)
+      bar(orange,x,.26,-.134,.26,-.02,.034)
+      bar(graphite,x,.67,-.11,.817,.22,.025)
+      for(let i=0;i<4;i++)part(carbon,x*1.28,.512+i*.029,-.042+i*.035,.009,.012,.032,-.69)
+      // A stepped saddle, thin contrasting piping and upswept tail.
+      bar(carbon,x,.425,-.19,.749,-.263,.032)
+      bar(graphite,x,.625,-.26,.842,-.618,.032,.044)
+      bar(orange,x*1.24,.709,-.25,.875,-.633,.01,.012)
+      bar(orange,x*1.24,.709,-.25,.845,.154,.01,.012)
+      part(steel,side*.125,.421,-.19,.025,.032,.032)
+      part(carbon,side*.194,.252,-.08,.104,.03,.067)
     }
-    part(dark,0,.44,0,.31,.25,.35)
-    for(let i=0;i<5;i++)part(steel,0,.41+i*.04,.094,.35,.019,.19)
-    part(red,0,.73,.173,.34,.25,.42,-.22)
-    part(dark,0,.79,-.205,.273,.104,.57,.084)
-    part(red,0,.82,-.63,.24,.083,.46,.15)
-    part(red,0,.735,.707,.224,.069,.48,-.18)
-    part(steel,.21,.61,-.58,.119,.125,.49,.28)
-    part(dark,.21,.68,-.832,.085,.085,.04)
-    part(white,0,.899,.54,.32,.241,.077,-.22)
-    part(dark,0,.91,.591,.234,.134,.027)
-    part(0xffda73,0,.913,.612,.187,.079,.026)
-    part(steel,0,1.04,.35,.66,.044,.044)
-    part(steel,0,.359,-.085,.56,.05,.07)
+    bar(orange,-.097,.405,-.448,.43,-.698,.018,.027)
+    for(const h of [-.08,.08])bar(graphite,-.077,.315+h,-.62,.41+h*.6,-.19,.014)
+    bar(orange,0,.795,.349,.929,.296,.203,.058)
+    bar(carbon,0,.358,-.083,.643,.18,.157,.234)
+    bar(graphite,0,.39,-.134,.658,.095,.16,.105)
+    part(carbon,0,.39,-.091,.161,.215,.146)
+    for(let i=0;i<6;i++)part(steel,0,.578+i*.015,.241-i*.014,.17,.011,.078,-.76)
+    bar(steel,0,.452,-.197,.707,.015,.062)
+    for(let i=0;i<8;i++)part(orange,0,.503+i*.023,-.155+i*.019,.08,.013,.087,-.69)
+    bar(carbon,0,.717,-.14,.795,.195,.17,.061)
+    bar(carbon,0,.75,-.25,.872,.166,.22,.106)
+    bar(carbon,0,.75,-.26,.877,-.599,.219,.098)
+    bar(graphite,0,.802,-.252,.92,.16,.205,.032)
+    bar(graphite,0,.802,-.252,.915,-.602,.191,.03)
+    bar(carbon,0,.886,-.55,.936,-.737,.17,.032)
+    part(red,0,.89,-.676,.098,.029,.045,.24)
     weld()
+    fork=group(body,0,.85,.335)
+    const finishFork=batch(fork),f=fork.box
+    for(const side of [-1,1]){
+      const x=.092*side
+      beam(f,carbon,x,.135,-.065,-.346,.184,.045)
+      beam(f,orange,x,-.296,.157,-.535,.285,.038)
+      beam(f,steel,x,-.428,.226,-.535,.285,.042)
+      f(carbon,side*.142,.165,-.02,.21,.03,.034,0,.22*side,.36*side)
+      f(rubber,side*.297,.199,-.05,.157,.046,.052)
+      f(steel,side*.279,.182,.014,.118,.012,.017,0,.25*side)
+    }
+    f(carbon,0,.116,0,.26,.048,.057)
+    f(carbon,0,.029,.072,.15,.207,.045,-.44)
+    f(graphite,0,.019,.098,.12,.099,.025,-.44)
+    f(white,0,.016,.115,.084,.029,.012,-.44)
+    beam(f,carbon,0,-.038,.052,-.015,.263,.165,.035)
+    beam(f,carbon,0,-.015,.263,-.05,.449,.143,.024)
+    finishFork()
+    stand=group(body)
+    const finishStand=batch(stand)
+    beam(stand.box,carbon,-.18,.295,-.121,-.015,-.17,.022)
+    stand.box(carbon,-.18,-.015,-.17,.056,.015,.069)
+    finishStand()
+    body.rotation.z=.085
     rig.position.set(park.x,height(park.x,park.z)+.065,park.z)
     rig.rotation.y=park.yaw
     fx=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xeac498,transparent:true,opacity:.58}),18)
@@ -249,9 +324,14 @@ const PitBike=(()=>{
       body.rotation.set(s.pitch,0,s.lean);body.position.y=-s.compression
       for(const [j,w] of wheels.entries()){
         w.rotation.x=s.spin
-        w.parent.position.y=.315+(j?-.62:.62)*sin(s.pitch)
+        const z=j?.62:-.62
+        w.parent.rotation.z=s.lean
+        const steer=j?.35*s.steer:0
+        w.parent.position.set(-.315*sin(s.lean)+.285*sin(steer),.315*cos(s.lean)-z*sin(s.pitch),
+          z*cos(s.pitch)+.315*sin(s.pitch)+.285*(cos(steer)-1))
       }
-      front.rotation.y=.35*s.steer
+      fork.rotation.y=front.rotation.y=.35*s.steer
+      stand.visible=false
       fx.visible=s.speed>5&&s.air<.03
       if(!fx.visible)return
       for(let i=0;i<18;i++){
@@ -290,7 +370,8 @@ const PitBike=(()=>{
     fx.visible=false
     rig.position.set(park.x,terrain(park.x,park.z)+.03,park.z)
     rig.rotation.y=park.yaw;body.rotation.set(0,0,.085);body.position.y=0
-    for(const wheel of wheels)wheel.parent.position.y=.315
+    stand.visible=true;fork.rotation.y=0
+    for(const wheel of wheels){wheel.parent.position.set(0,.315,wheel===wheels[0]?-.62:.62);wheel.parent.rotation.set(0,0,0)}
     action.hidden=hud.hidden=true
     save()
   }
@@ -308,11 +389,11 @@ const PitBike=(()=>{
       rig.position.set(park.x,52.07,park.z);rig.rotation.y=0;save()
       notify('Питбайк вернулся в контейнер')
     }else{
-      rider.cancel();riding=true;state=chassis(park.yaw)
+      rider.cancel();riding=true;stand.visible=false;state=chassis(park.yaw)
       p.copy(rig.position);p.y=terrain(p.x,p.z)
       document.body.classList.add('pitRiding')
       mountAudio()
-      notify('Двигайся джойстиком или WASD · отпусти для торможения')
+      notify('Управление · джойстик или WASD · тормоз · свайп вверх или пробел')
     }
     return true
   }
