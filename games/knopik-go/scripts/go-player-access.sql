@@ -1,14 +1,18 @@
 -- Access only; never create/reset users or copy TAP/another player's progress.
--- UUIDs are resolved once from the existing verified profiles and embedded in
--- restrictive policies. User-editable metadata cannot grant game access.
+-- Authorize pinned profile UUIDs, never usernames or user-editable metadata.
+-- Abort if a verified ID no longer belongs to its expected login.
 do $go_players$
 declare player_ids uuid[]; table_name text;
 begin
-  if (select count(distinct lower(username)) from public.profiles where lower(username) in ('foma','proclick','gazan')) <> 3 then
-    raise exception 'Expected one verified profile for each of Foma, Proclick and Gazan';
-  end if;
-  select array_agg(id order by id) into player_ids from public.profiles where lower(username) in ('foma','proclick','gazan');
-  if cardinality(player_ids) <> 3 or not ('bf214a80-2673-440b-9dfe-bd14c93f9ca0'::uuid = any(player_ids)) then
+  select array_agg(v.id order by v.id) into player_ids
+    from (values
+      ('14b063d8-1790-451b-a354-1f7dcaa41f13'::uuid, 'foma'),
+      ('f53a06e6-f782-4969-935a-124a0ea9abe5'::uuid, 'proclick'),
+      ('bf214a80-2673-440b-9dfe-bd14c93f9ca0'::uuid, 'gazan'),
+      ('fe41c821-bc46-4e4c-a495-4bb16d3498fb'::uuid, 'proclicker')
+    ) as v(id, login)
+    join public.profiles p on p.id = v.id and lower(p.username) = v.login;
+  if coalesce(cardinality(player_ids),0) <> 4 then
     raise exception 'Unexpected Knopik GO player identities';
   end if;
   execute format($helper$
