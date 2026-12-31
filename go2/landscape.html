@@ -9,15 +9,6 @@
   html,body { margin:0; overflow:hidden; background:#231935; touch-action:manipulation }
   iframe { position:fixed; inset:0; border:0; width:100%; height:100% }
   iframe[inert]{visibility:hidden}
-  #cloudGate{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 48% 30%,#443056,#171321 66%,#0f0d17);color:#fff3dc;font:600 16px system-ui;padding:16px;box-sizing:border-box}
-  #cloudGate[hidden]{display:none}
-  #cloudGate section{width:min(440px,100%);box-sizing:border-box;padding:clamp(18px,4vw,36px);background:#201a2a;border:1px solid #6a5677;box-shadow:0 12px 45px #0e0a17a3;border-radius:12px}
-  #cloudGate .mark{display:flex;gap:12px;align-items:center;color:#e3ba84;font-size:12px;letter-spacing:.16em}
-  #cloudGate img{width:44px;height:44px;border-radius:8px}
-  #cloudGate h1{font-size:clamp(22px,6vw,32px);line-height:1.13;letter-spacing:-.03em;margin:20px 0 8px}
-  #cloudGate p{font-size:14px;line-height:1.5;color:#d0c3d5;white-space:pre-line;margin:0 0 18px;font-weight:470}
-  #cloudGate button,#cloudGate a{display:block;width:100%;text-align:center;min-height:44px;padding:12px;box-sizing:border-box;margin:7px 0 0;border:1px solid #9a7a5b;border-radius:7px;background:#d4a961;color:#281b22;text-decoration:none;font:inherit;cursor:pointer}
-  #cloudGate a,#cloudGate #cloudGateSkip{background:#332843;color:#f6e8d1;border-color:#77638c}#cloudGate button:disabled{opacity:.55}#cloudGate [hidden]{display:none}
 </style>
 <link rel="icon" href="./icon-32.png?v=palm-pattern-3140e81fdc"><link rel="apple-touch-icon" href="./icon-180.png?v=palm-pattern-3140e81fdc">
 <script defer src="./shore.js?v=qa-0d4e63d2ca45"></script>
@@ -34,14 +25,14 @@
     policy.src=url.href;document.head.appendChild(policy);
   });
 </script>
-<script src="../auth-config.js"></script><script src="../supabase.js"></script><script src="./cloud-store.js?v=qa-dfa8014b606a"></script><script src="./save-store.js?v=qa-01ddd8521b0b"></script><script src="./phone.js?v=qa-cc9be86d814f"></script>
+<script src="../auth-config.js"></script><script src="../supabase.js"></script><script src="./cloud-store.js?v=qa-dfa8014b606a"></script><script src="./save-store.js?v=qa-3b3d05838536"></script><link rel="stylesheet" href="./turn.css?v=qa-a17a2963c0d2"><script src="./phone.js?v=qa-0297dea298ff"></script>
 <iframe title="Кнопик ГО 2" allow="fullscreen; autoplay" inert></iframe>
-<main id="cloudGate" role="region" aria-labelledby="cloudGateTitle"><section>
-  <div class="mark"><img src="./icon-192.png?v=palm-pattern-3140e81fdc" alt="">BLUE · ОБЛАЧНЫЙ ПРОГРЕСС</div>
-  <h1 id="cloudGateTitle">Подключаем BLUE</h1><p id="cloudGateText" role="status">Проверяем аккаунт и загружаем сохранение…</p>
-  <button id="cloudGateRetry" type="button" disabled>Подключение…</button><button id="cloudGateImport" type="button" hidden>Это мой сейв — перенести</button>
-  <button id="cloudGateSkip" type="button" hidden>Играть с облачным сохранением</button><a id="cloudGateLogin" href="../?game=go2">Войти в BLUE</a>
-</section></main><script src="./cloud-gate.js?v=qa-b718d647a6c0"></script>
+<main class="palmScreen" id="cloudGate" role="region" aria-labelledby="cloudGateTitle"><section>
+  <svg class="cloudIcon" viewBox="0 0 32 24" aria-hidden="true"><path fill="#d6baff" d="M2 12h2V9h4V6h2V4h3V2h7v2h3v2h2v4h4v2h2v7h-2v2H3v-2H1v-5h1Z"/><path fill="#7355ab" d="M3 16h2v2h22v-2h3v3h-2v1H4v-1H3Z"/><path fill="#fff3d4" d="M10 8h2V6h3V4h4v2h-4v2h-3v2h-2Z"/><path fill="#3c215f" d="M15 8h3v5h3v1h-1v1h-1v1h-1v1h-3v-1h-1v-1h-1v-1h-1v-1h3Z"/></svg>
+  <h1 id="cloudGateTitle">Загружаем сохранение</h1><p id="cloudGateText" role="status">Подключаемся к BLUE…</p>
+  <button id="cloudGateRetry" type="button" disabled hidden>Подключение…</button><button id="cloudGateImport" type="button" hidden>Это мой сейв — перенести</button>
+  <button id="cloudGateSkip" type="button" hidden>Играть с облачным сохранением</button><a id="cloudGateLogin" hidden href="../?game=go2">Войти в BLUE</a>
+</section></main><script src="./cloud-gate.js?v=qa-3ad4ffbbc3ca"></script>
 <script>
   let frame = document.querySelector('iframe')
   // Parent amendments are route requests, not a second simulation.

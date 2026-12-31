@@ -248,3 +248,50 @@ test('a bare opening-viewed marker never gates a new or returning account as a l
   assert.equal(db.load('blue-A').revision,returning?1:0);
  }
 });
+
+test('full reset replaces all branches, fences departing checkpoints and boots into winter',async()=>{
+ const raw=memory({'go2.pref.motion':'0','go2.music':'off'}),db=server();
+ db.save('blue-A',0,version({campaign:{'go2.campaign.1':'island','go2.save.manual':JSON.stringify(validSlot),
+   'go2.journal.1':JSON.stringify({loot:{'Дублон':45}}),'go2.ident.v5.seen':'1'},creative:{'go2.started':'1'},replay:{}},'creative'));
+ const {a}=await create(raw,db),before=a.epoch;
+ const result=await a.resetProgress();
+ assert.equal(result.ok,true);
+ assert.throws(()=>a.set('creative','go2.started','1',before));
+ assert.throws(()=>a.select('replay'));
+ const {a:next}=await create(raw,db);
+ assert.equal(next.activeMode,'campaign');
+ assert.deepEqual(JSON.parse(next.exportSave()).branches,{campaign:{'go2.campaign.1':'winter','go2.freshStart':'1'}});
+ assert.equal(next.coins(),0);
+ assert.equal(raw.getItem('go2.pref.motion'),'0');
+ assert.equal(raw.getItem('go2.music'),'off');
+ assert.equal(db.load('blue-B').revision,0);
+});
+test('failed reset cannot overwrite a newer BLUE save',async()=>{
+ const db=server(),{a,c}=await create(memory(),db);
+ c.setOffline(true);
+ assert.equal((await a.resetProgress()).ok,false);
+ assert.equal(c.pending,null);
+ c.setOffline(false);
+ db.save('blue-A',0,version({campaign:{'go2.started':'1'}}));
+ assert.equal((await a.resetProgress()).ok,false);
+ assert.deepEqual(get(db),{'go2.started':'1'});
+});
+test('a dropped reset acknowledgement retries without restoring the previous world',async()=>{
+ const {a,c,db}=await create(memory());
+ a.set('campaign','go2.started','1',a.epoch);
+ await a.flush();
+ const send=c.flush;
+ let lost=true;
+ c.flush=async()=>{
+   const reset=c.pending?.branches.campaign['go2.freshStart'];
+   const result=await send();
+   if(reset&&lost){lost=false;return {ok:false,message:'Connection lost'}}
+   return result;
+ };
+ const token=a.epoch;
+ assert.equal((await a.resetProgress()).ok,false);
+ assert.throws(()=>a.set('campaign','go2.started','1',token));
+ assert.equal((await a.resetProgress()).ok,true);
+ assert.equal(get(db)['go2.started'],undefined);
+ assert.equal(db.load('blue-A').revision,2);
+});

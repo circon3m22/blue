@@ -25,7 +25,7 @@
   }
   function pass(){opened=true;choice=null;conflict=false;window.go2CloudFrameReady=true;gate.hidden=true;freeze(false);window.dispatchEvent(new Event('go2cloudgate'));const next=onResume;onResume=null;next?.()}
   function status(s=window.Go2Storage?.status){
-    if(!opened||working||!s)return;
+    if(!opened||working||resetRequested||!s)return;
     if(s.state==='exchanging'){quiesce(true);return}
     if(s.canWrite===true){if(!conflict&&pause)pass();else if(!routing&&window.go2CloudPaused&&!pause)quiesce(false);return}
     conflict=s.state==='conflict'||s.state==='readonly'||s.state==='signedout'||s.state==='changed'||s.state==='account-changed';
@@ -34,7 +34,7 @@
   }
   async function connect(){
     if(working)return;working=true;
-    show('Подключаем BLUE','Проверяем аккаунт и загружаем ваш прогресс из облака…',{action:'Подключение…'});retry.disabled=true;
+    show('Загружаем сохранение','Подключаемся к BLUE…',{showLogin:false});retry.hidden=true;
     try{
       if(!window.Go2Storage?.ready)throw Error('Не удалось загрузить клиент облачного сохранения. Проверьте сеть и обновите страницу.');
       const result=await Go2Storage.ready();
@@ -56,7 +56,25 @@
     catch(e){desc.textContent=String(e?.message||e);}
     finally{working=false;importOld.disabled=skip.disabled=false}
   }
+  let resetRequested=false;
+  async function resetAndExit(){
+    if(!opened||working||routing||conflict)return;
+    working=resetRequested=true;onResume=null;
+    show('Сбрасываем прогресс','Ждём подтверждения BLUE…',{showLogin:false});
+    retry.hidden=true;
+    try{
+      const result=await Go2Storage.resetProgress();
+      if(!result.ok)throw Error(result.message);
+      window.go2CloudExitConfirmed=true;
+      try{sessionStorage.removeItem('go2.newgame.intent');delete window.__go2NewGameIntent}catch{}
+      location.replace(entry.href);
+    }catch(e){
+      conflict=['readonly','signedout'].includes(Go2Storage.status.state);
+      show('Сброс не подтверждён',String(e.message||e),{action:conflict?'Загрузить данные BLUE':'Повторить сброс',loginText:'В лаунчер'});
+    }finally{working=false}
+  }
   retry.onclick=async()=>{
+    if(resetRequested&&!conflict)return resetAndExit();
     if(working)return;
     if(!opened){
       // A cold offline launch can fail before awaiting its independent
@@ -85,9 +103,9 @@
   });
   if(window.Go2Storage?.subscribe)Go2Storage.subscribe(status);
   addEventListener('go2storagehealth',()=>status());addEventListener('go2storagechange',()=>status());
-  addEventListener('offline',()=>{if(opened){show('Нет соединения','Подключитесь к интернету, чтобы продолжить. Новых локальных сохранений игра не создаёт.')}});
-  addEventListener('online',()=>{if(opened&&!conflict&&!working&&!choice&&pause)retry.click()});
-  window.Go2CloudGate={get ready(){return opened&&!pause},get paused(){return pause},async beforeRoute(run){
+  addEventListener('offline',()=>{if(opened&&!resetRequested){show('Нет соединения','Подключитесь к интернету, чтобы продолжить. Новых локальных сохранений игра не создаёт.')}});
+  addEventListener('online',()=>{if(opened&&!resetRequested&&!conflict&&!working&&!choice&&pause)retry.click()});
+  window.Go2CloudGate={resetAndExit,get ready(){return opened&&!pause},get paused(){return pause},async beforeRoute(run){
     if(!opened||pause){onResume=run;return false}
     if(routing)return false;routing=true;
     try{const frame=document.querySelector('iframe:not([data-standby])');frame?.contentWindow?.go2CheckpointForCloud?.();quiesce(true);const r=await Go2Storage.flush();if(r?.ok&&Go2Storage.status.canWrite){quiesce(false);run();return true}throw Error(r?.message||'Сервер пока не подтвердил прогресс.')}

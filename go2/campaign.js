@@ -484,12 +484,32 @@ const Campaign=(()=>{
     }
     rows('general').append(creative)
     }
+    if(storage&&window.top.Go2CloudGate?.resetAndExit){
+      const reset=add('general','<button class="option" data-setting="resetProgress"><span>Полный сброс прогресса</span><output>×</output></button>')
+      reset.onclick=()=>{
+        const prompt=document.createElement('dialog')
+        prompt.id='resetProgress';prompt.className='palmScreen'
+        prompt.setAttribute('aria-labelledby','resetHeading')
+        prompt.innerHTML=`<section><h2 id="resetHeading">Сбросить весь прогресс?</h2>
+          <p>Из облака BLUE исчезнут все сохранения GO2, включая повтор глав, творчество, предметы и дублоны. Отменить сброс нельзя.</p>
+          <p>Вы вернётесь в лаунчер. При следующем запуске игра начнётся с заставки и зимнего пролога.</p>
+          <div><button autofocus>Отмена</button><button data-erase>Сбросить и выйти</button></div></section>`
+        panel.append(prompt)
+        prompt.onclose=()=>{prompt.remove();window.go2PanelLight?.()}
+        prompt.querySelector('button').onclick=()=>prompt.close()
+        prompt.querySelector('[data-erase]').onclick=()=>{
+          prompt.close()
+          window.top.Go2CloudGate.resetAndExit()
+        }
+        prompt.showModal();window.go2PanelLight?.()
+      }
+    }
     panel.showModal()
     select(tabs[0])
     tabs[0].focus({preventScroll:true})
   }
   window.addEventListener('keydown',e=>{
-    if(!document.getElementById('goSettings'))return
+    if(!document.getElementById('goSettings')||document.getElementById('resetProgress'))return
     e.stopImmediatePropagation()
     if(e.key==='Escape'){
       e.preventDefault()

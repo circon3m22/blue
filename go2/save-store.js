@@ -194,6 +194,7 @@
     const cloud=()=>typeof cloudSource==='function'?cloudSource():cloudSource;
     const now=opts.now||Date.now,id=opts.owner||('go2-'+Math.random().toString(36).slice(2)+'-'+now());
     const subscribers=new Set();let userId=null,draft=blank(),epoch=0,depth=0,dirty=false,hydrated=false,invalidated=false;
+    let resetting=false;
     let legacy=null,pendingMigration=false,pendingEnvelope=null,readyPromise=null,subscribed=false,closed=false,localError=null,exchangeOp=null,exchangeTask=null;
     let legacyState={kind:'none',needsChoice:false,canImport:false,owned:false,message:''};
     let status={state:'loading',canWrite:false,revision:0,userId:null,message:'Подключаем облачное сохранение…'};
@@ -255,6 +256,8 @@
         // If a former transfer committed remotely but the tab closed before
         // removal, an authenticated, identical server save can prove it now.
         if(legacy?.owned&&response.envelope&&equivalent(legacy.envelope,draft)&&cleanLegacyAfterAck(raw,legacy,userId,draft))legacy=null;
+        // A confirmed reset must not offer to restore an obsolete device copy.
+        if(draft.branches.campaign['go2.freshStart']==='1')legacy=null;
         legacyState=describeLegacy(response.envelope);
         hydrated=true;epoch++;
         notify({...c.status,state:legacyState.needsChoice?'migration':'ok',canWrite:!legacyState.needsChoice&&!!c.status.canWrite,
@@ -346,6 +349,7 @@
       }
     }
     function assertWritable(){
+      if(resetting)throw error('Идёт сброс прогресса.');
       ensureReady();
       if(exchangeOp)throw error('Дождитесь подтверждения обмена дублонов.');
       if(['readonly','signedout','loading','exchanging'].includes(cloud().status?.state))throw error(cloud().status.message||'Запись пока недоступна.');
@@ -384,6 +388,31 @@
         ensureReady();if(exchangeOp)return {ok:false,status:status.state,message:'Обмен ещё не завершён.'};if(dirty)publish();
         const result=await cloud().flush();fence();return {...result,message:result.message||status.message};
       }catch(e){return {ok:false,message:String(e.message||e),status:status.state};}
+    }
+    // The old worlds stay fenced even if the acknowledgement is lost.
+    // Retry the same queued write, never save their last checkpoint on exit.
+    async function resetProgress(){
+      try{
+        ensureReady();
+        if(!resetting){
+          assertWritable();
+          if(depth)throw error('Дождитесь сохранения прогресса.');
+          const token=epoch, prior=await flush();
+          if(!prior.ok)return prior;
+          ensureEpoch(token);assertWritable();
+          if(!cloud().status.canWrite)throw error('Для сброса подключитесь к BLUE.');
+          transaction(()=>{
+            const previous=draft.revision;
+            draft=blank({'go2.campaign.1':'winter','go2.freshStart':'1'});
+            draft.revision=previous;dirty=true;
+          });
+          resetting=true;epoch++;
+        }
+        const result=await flush();
+        if(!result.ok)return result;
+        if(!same(result.envelope,draft))throw error('Сервер не подтвердил сброс.');
+        return {ok:true};
+      }catch(e){return {ok:false,message:String(e.message||e)};}
     }
     async function importSave(text){
       const next=decode(text,true);if(!next)return {ok:false,message:'Файл не является корректной копией сохранения KNOPIK GO2.'};
@@ -435,7 +464,7 @@
     function close(){
       closed=true;hydrated=false;epoch++;draft=blank();legacy=null;pendingEnvelope=null;subscribers.clear();
     }
-    return {ready,resolveLegacy,get,names,set,remove,transaction,select,flush,importSave,exchange,retry,restoreJournal,coins,close,
+    return {ready,resolveLegacy,get,names,set,remove,transaction,select,flush,resetProgress,importSave,exchange,retry,restoreJournal,coins,close,
       exportSave(){ensureReady();if(exchangeOp)throw error('Дождитесь подтверждения обмена.');return JSON.stringify(copy(draft));},
       subscribe(fn){subscribers.add(fn);return ()=>subscribers.delete(fn);},
       get activeMode(){return draft.mode;},get epoch(){return epoch;},get status(){try{fence()}catch{}return {...status};},
@@ -494,7 +523,7 @@
         catch(e){return {ok:false,message:core.status.message||e.message};}
       },returnCampaign(){return api.enterMode('campaign');},
       exportSave:()=>core.exportSave(),export:()=>core.exportSave(),importSave:text=>core.importSave(text),import:text=>core.importSave(text),
-      flush:()=>core.flush(),retry:()=>core.retry(),
+      resetProgress:()=>core.resetProgress(),flush:()=>core.flush(),retry:()=>core.retry(),
       exchange(units,applyLive){sync();if(mode!=='campaign'||core.activeMode!=='campaign')return Promise.resolve({ok:false,status:'not_campaign',message:'Обмен доступен только в кампании.'});return core.exchange(units,applyLive)},
       restoreJournal:value=>{sync();return core.restoreJournal(value,mode);},coins:()=>{sync();return core.coins(mode)},
       get legacy(){return core.legacy;},

@@ -31,28 +31,81 @@
     return false
   }
   window.go2CancelLandscapeAction=()=>{if(!pendingLandscape)return false;pendingLandscape=null;window.go2Journey?.titleState?.(window,true);return true}
-  let notice,art,frame,previous=0
-  function paint(now){
-    if(!notice.open)return
-    if(!art&&typeof blueReel==='function')art=blueReel(notice.querySelector('canvas'))
-    if(art&&(!previous||now-previous>=50)){
-      art.horizon(now/1000,true)
-      previous=now
-      if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  // One small light pass for all entry panels. Never allocate a graphics
+  // context during world rendering, and keep the CSS fallback on weak GPUs.
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    let target,canvas,gl,program,timer,phase
+    function paint(){
+      if(!target||document.hidden)return
+      gl.uniform1f(phase,performance.now()/1000)
+      gl.drawArrays(gl.TRIANGLES,0,3)
+      timer=setTimeout(paint,80)
     }
-    frame=requestAnimationFrame(paint)
+    function illuminate(next){
+      if(target===next)return
+      clearTimeout(timer)
+      canvas?.remove()
+      target=next
+      if(!next){
+        gl?.getExtension('WEBGL_lose_context')?.loseContext()
+        gl=canvas=null
+        return
+      }
+      if(!canvas){
+        canvas=document.createElement('canvas')
+        canvas.className='palmLight'
+        canvas.setAttribute('aria-hidden','true')
+        canvas.width=192;canvas.height=108
+        gl=canvas.getContext('webgl',{antialias:false,depth:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true})
+        if(!gl)return
+        program=gl.createProgram()
+        const attach=(type,source)=>{
+          const shader=gl.createShader(type)
+          gl.shaderSource(shader,source);gl.compileShader(shader)
+          gl.attachShader(program,shader);gl.deleteShader(shader)
+        }
+        attach(gl.VERTEX_SHADER,`attribute vec2 p;varying vec2 uv;
+          void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`)
+        attach(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 uv;uniform float t;
+          void main(){
+            vec2 q=uv-.5;
+            float rim=smoothstep(.22,.6,length(q));
+            float ray=uv.x+.31*uv.y+.02*sin(uv.y*8.+t*.6);
+            float light=sin(ray*19.-t*.7)+.4*sin(ray*41.+t);
+            float a=rim*(.053+.036*light);
+            gl_FragColor=vec4(vec3(.82,.53,1.)*a,a);
+          }`)
+        gl.linkProgram(program)
+        if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl=null;return}
+        gl.useProgram(program)
+        const pos=gl.getAttribLocation(program,'p')
+        gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW)
+        gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0)
+        canvas.onwebglcontextlost=e=>{if(e.target===canvas){clearTimeout(timer);gl=null}}
+        phase=gl.getUniformLocation(program,'t')
+      }
+      if(gl){next.prepend(canvas);paint()}
+    }
+    document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(gl)paint()})
+    const updateLight=()=>illuminate(document.querySelector('#turnDevice[open],#cloudGate:not([hidden]),#resetProgress[open],#unlockReel:not([hidden]),#titleScene.palmScreen:not([hidden]):not(.showReel)'))
+    window.go2PanelLight=updateLight
+    document.addEventListener('DOMContentLoaded',()=>{
+      const observer=new MutationObserver(updateLight)
+      for(const node of document.querySelectorAll('#cloudGate,#titleScene,#unlockReel'))
+        observer.observe(node,{attributes:true,attributeFilter:['hidden','class']})
+      updateLight()
+    })
   }
+  let notice
   function rotate(){
     if(!notice){
-      const style=document.createElement('link')
-      style.rel='stylesheet'
-      style.href='./turn.css?v=qa-72a0b3dbaa8a'
-      document.head.append(style)
       notice=document.createElement('dialog')
       notice.id='turnDevice'
       notice.setAttribute('aria-labelledby','turnPrompt')
       notice.oncancel=e=>e.preventDefault()
-      notice.innerHTML=`<canvas width="224" height="252" aria-hidden="true"></canvas>
+      notice.className='palmScreen'
+      notice.innerHTML=`
         <div class="turnCopy">
           <svg viewBox="0 0 96 80" aria-hidden="true">
             <path d="M37 9h6V6h19v3h8v4h6v5h5v7h4v11h-5V26h-4v-6h-5v-4h-5v-3H43v3h-6v4L26 12 37 4Z"/>
@@ -67,7 +120,7 @@
               <path fill="#ffb772" d="M44 46h7v1h-7ZM46 49h4v1h-4Z"/>
             </g>
           </svg>
-          <div id="turnPrompt">Поверните <span>устройство</span></div>
+          <div id="turnPrompt">Поверните <span>экран</span></div>
           <button id="turnMenu" type="button">В меню</button>
         </div>`
       document.body.append(notice)
@@ -78,16 +131,14 @@
       }
     }
     if(!notice.open){
-      notice.showModal()
-      previous=0
-      frame=requestAnimationFrame(paint)
+      notice.showModal();window.go2PanelLight?.()
     }
   }
   function update(){
     const blocked=vertical()
     if(window===top&&document.body){
       if(blocked&&!window.go2PortraitMenu&&(!shell||window.Go2CloudGate?.ready))rotate()
-      else if(notice?.open){cancelAnimationFrame(frame);notice.close()}
+      else if(notice?.open){notice.close();window.go2PanelLight?.()}
     }
     if(window.go2Portrait===blocked)return
     window.go2Portrait=blocked

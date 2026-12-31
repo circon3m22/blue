@@ -17,7 +17,7 @@ const KordaTitle=(()=>{
   document.body.insertAdjacentHTML('beforeend',`<main id="titleScene" aria-label="Главное меню" hidden>
  <canvas id="reel" aria-hidden="true"></canvas>
  <div id="opening" hidden aria-label="BLUE GAMES PRESENTS · вступительный ролик">
-  <button id="unlockReel" hidden aria-label="Воспроизвести заставку"></button>
+  <button id="unlockReel" class="palmScreen" hidden aria-label="Нажмите для старта"><span>Нажмите для старта</span></button>
   <div id="introStatus" role="status" hidden></div>
   <div id="introFailure" hidden>
    <button id="introRetry">Повторить заставку</button>
@@ -49,7 +49,8 @@ const KordaTitle=(()=>{
   const by=id=>document.getElementById(id)
   const title=by('titleScene'),game=by('gameStart'),opening=by('opening'),unlock=by('unlockReel')
   // Use one media element so the gesture that starts the film also unlocks the theme on iOS.
-  let launch=!winter&&!location.hash&&new URLSearchParams(location.search).get('launch')==='blue'
+  const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
+  let launch=!winter&&!location.hash&&(new URLSearchParams(location.search).get('launch')==='blue'||get('go2.freshStart')==='1')
   const theme=new Audio()
   theme.preload='auto'
   const introTrack='./audio/blue-intro.mp3?v=classic-f6f7714'
@@ -63,7 +64,6 @@ const KordaTitle=(()=>{
   const status=by('introStatus'),failure=by('introFailure')
   const message=text=>{if(status.textContent!==text)status.textContent=text;if(status.hidden!==!text)status.hidden=!text}
   let page='titleActions',selected=game,bookOpen=false,introCompleted=false,newGamePending=false
-  const get=key=>{try{return localStorage.getItem(key)}catch{return null}}
   const write=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
   let mode=KordaPro.read(),start,returnToGame
   let active=!winter&&!location.hash,loading=false
@@ -139,8 +139,6 @@ const KordaTitle=(()=>{
   }
   function showGesture(){
     // Browser autoplay rules can discard the launcher gesture on navigation.
-    // Offer a single icon-only Play input BEFORE the clock starts rather
-    // than playing a silent film or putting instructions across the artwork.
     title.classList.remove('waiting-reel')
     unlock.hidden=false
   }
@@ -252,8 +250,7 @@ const KordaTitle=(()=>{
       if(film){
         if(faulted)return
         if(preparing||recovering){/* black, no timeline and no labels */}
-        else if(!unlock.hidden)view.horizon(now/1000)
-        else if(started){
+        else if(unlock.hidden&&started){
           const media=theme.currentTime
           if(Math.abs(media-lastMedia)>.014){lastMedia=media;stallAge=0}
           else stallAge+=dt
@@ -282,7 +279,7 @@ const KordaTitle=(()=>{
             return
           }
         }
-      }else view.menu(reduce.matches||!Campaign.motion||window.go2Portrait?0:now/1000,now)
+      }else if(!title.classList.contains('palmScreen'))view.menu(reduce.matches||!Campaign.motion||window.go2Portrait?0:now/1000,now)
     }
     requestNext()
   }
@@ -298,6 +295,7 @@ const KordaTitle=(()=>{
   function intro(replay=false){
     if(window.go2Portrait&&window.go2LandscapeAction){window.go2LandscapeAction(()=>{window.go2Journey?.titleState?.(window,true);intro(replay)});return}
     if(film&&!faulted)return
+    title.classList.remove('palmScreen')
     revision++;film=true;faulted=recovering=cutSeeked=started=false
     preparing=true;automatic=replay;audioReady=false
     clock=stallAge=lastMedia=audioAttempts=0
@@ -336,7 +334,7 @@ const KordaTitle=(()=>{
     if(!film||!watched&&!faulted)return
     // Only the actual full media clock can record viewing. Fault recovery
     // may return to menu, but Play must retry the mandatory opening.
-    if(watched){introCompleted=true;try{localStorage.setItem('go2.ident.v5.seen','1')}catch{}}
+    if(watched){introCompleted=true;try{localStorage.setItem('go2.ident.v5.seen','1');localStorage.removeItem('go2.freshStart')}catch{}}
     revision++;film=false;faulted=recovering=preparing=started=false
     clearPreparation();releaseScene()
     theme.onended=theme.onerror=null;theme.pause();releaseAudio()
@@ -394,6 +392,7 @@ const KordaTitle=(()=>{
     }catch{}
   }
   function options(next='titleActions',focus=true){
+    title.classList.toggle('palmScreen',next==='slots')
     page=next
     for(const id of ['preferences','titleActions','slots'])by(id).hidden=page!==id
     const first=by(page).querySelector('button:not([hidden]):not(:disabled)')
@@ -419,9 +418,9 @@ const KordaTitle=(()=>{
   by('titleExit').onclick=()=>{if(window.go2Journey?.exit)window.go2Journey.exit();else location.assign('../')}
   const saveButton=by('saveSlot')
   saveButton.onclick=async()=>{
-    saveButton.disabled=true;saveButton.lastChild.textContent='Сохранение…';
+    saveButton.disabled=true;title.classList.add('savingGame','palmScreen');saveButton.lastChild.textContent='Сохранение…';
     try{const ok=winter?Campaign.saveWinter():returnToGame?.();const result=ok?await Go2Storage.flush():null;saveButton.lastChild.textContent=result?.ok?'Сохранено в BLUE':'Не подтверждено сервером'}
-    catch{saveButton.lastChild.textContent='Не подтверждено сервером'}finally{saveButton.disabled=false}
+    catch{saveButton.lastChild.textContent='Не подтверждено сервером'}finally{saveButton.disabled=false;title.classList.remove('savingGame');if(page!=='slots')title.classList.remove('palmScreen')}
   }
   function beginNewGame(){
     newGamePending=true;launch=false
@@ -530,7 +529,7 @@ const KordaTitle=(()=>{
     if(!film&&!e.target.closest('#menuSound,#titleMusic,#replay'))play()
   })
   document.addEventListener('keydown',e=>{
-    if(!active||hidden()||document.getElementById('fieldBook')||document.getElementById('storyJournal')||(typeof KordaPhotoGallery!=='undefined'&&KordaPhotoGallery.isOpen))return
+    if(!active||hidden()||document.getElementById('goSettings')||document.getElementById('fieldBook')||document.getElementById('storyJournal')||(typeof KordaPhotoGallery!=='undefined'&&KordaPhotoGallery.isOpen))return
     e.stopImmediatePropagation()
     const activate=e.code==='Space'||e.code==='Enter'
     if(film){

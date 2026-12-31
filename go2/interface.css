@@ -84,20 +84,29 @@ body:not([data-beach-graphics="3"]) #filmHelp{display:none}
 #titleScene.reel-faulted #introFailure:not([hidden]){display:flex}
 #titleScene.showReel :is(#reel,#introScene){width:min(100vw,177.778dvh);height:min(56.25vw,100dvh);margin:auto}
 #titleScene.showReel :is(.titleLockup,#menuSound,#replay){display:none}
-#titleScene.showReel:has(#unlockReel:not([hidden])) #reel{
- width:100%;height:100%;object-fit:cover;object-position:24% 54%
-}
 #titleScene #opening{position:absolute;inset:0}
-#titleScene #opening:has(#unlockReel:not([hidden])){cursor:pointer;background:linear-gradient(transparent 62%,#100e26c4)}
 #titleScene #unlockReel{
- position:absolute;white-space:nowrap;bottom:10%;left:50%;transform:translateX(-50%);
- padding:.54em .8em .65em;gap:0;color:#251834;background:#ffd143;min-width:44px;min-height:44px;justify-content:center;
- font-size:clamp(16px,min(5.1dvh,4.7vw),36px);clip-path:var(--cutout);
- box-shadow:inset 0 3px #fff3a7,inset 0 -5px #db742e
+ position:absolute;inset:0;width:100%;height:100%;justify-content:center;flex-direction:column;
+ gap:clamp(16px,5dvh,38px);font-size:clamp(18px,min(5.8dvh,4.7vw),36px);
+ color:#fff1d2;cursor:pointer;text-shadow:0 3px #1c102a
 }
-#unlockReel::before{content:"";width:.55em;height:.75em;background:currentColor;
- clip-path:polygon(0 0,33% 0,33% 14%,66% 14%,66% 29%,100% 29%,100% 71%,66% 71%,66% 86%,33% 86%,33% 100%,0 100%)}
-#titleScene #unlockReel:active{transform:translate(-50%,3px)}
+#unlockReel span:before{
+ content:"";display:block;width:1.55em;height:1.85em;margin:0 auto .86em;background:#ffd35f;
+ clip-path:polygon(0 0,20% 0,20% 10%,40% 10%,40% 20%,60% 20%,60% 30%,80% 30%,80% 40%,100% 40%,100% 60%,80% 60%,80% 70%,60% 70%,60% 80%,40% 80%,40% 90%,20% 90%,20% 100%,0 100%)
+}
+#unlockReel:active span{transform:translateY(3px)}
+#titleScene.palmScreen:not(.showReel) :is(#reel,#replay,#menuSound,#titleModeTag,.titleLockup h1){display:none}
+body #titleScene.palmScreen:not(.showReel) .titleLockup{
+ inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(88vw,470px);max-height:88dvh;gap:0;animation:none
+}
+body #titleScene.palmScreen #slots{width:100%;font-size:clamp(16px,3.8dvh,23px);gap:7px;overflow:auto;max-height:86dvh;padding-right:0}
+body #titleScene.palmScreen #slots button{background:#24163be6;color:#ffefcf;min-height:44px;height:auto;padding:.6em 1em}
+body #titleScene.palmScreen #slots button.selected{color:#24163b;transform:none}
+body #titleScene.palmScreen #slots button:disabled{opacity:.6}
+body #titleScene.palmScreen #slots small{font-size:.84em;line-height:1.15}
+body #titleScene.savingGame #titleActions button:not(#saveSlot){display:none}
+body #titleScene.savingGame #saveSlot{justify-content:center;opacity:1;color:#ffdb70;transform:none;pointer-events:none}
+body #titleScene.savingGame #saveSlot::before,body #titleScene.savingGame #saveSlot::after{display:none}
 /* Only the real intro fault exposes retry/menu; buffering keeps the reel
    active and cannot advance the mandatory film. */
 #introStatus{

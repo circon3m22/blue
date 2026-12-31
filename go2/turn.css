@@ -1,26 +1,36 @@
-@font-face{font-family:Turn;src:url(./turn.woff2)}
-#turnDevice{
- margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;
- background:radial-gradient(ellipse at 50% 43%,#4a2965,transparent 58%),linear-gradient(#120e2c,#271749 48%,#47237c);
- color:#fff1ca;text-align:center;outline:0;overflow:hidden;
- font:clamp(20px,min(9.3vw,6.8dvh),62px)/1 Turn,monospace;text-shadow:0 .09em #231636;
+@font-face{font-family:Turn;src:url(./turn.woff2);font-display:swap}
+/* Layer the original icon art, a soft pool of light and a moving glint.
+   Composited separately from the game so a waiting screen needs no 3D context. */
+body .palmScreen.palmScreen,#titleScene button#unlockReel.palmScreen{
+ isolation:isolate;background:#180f2d;color:#fff4db
 }
-#turnDevice::backdrop{background:#120e2c}
-#turnDevice canvas{
- position:absolute;bottom:0;left:0;width:100%;height:min(112.5vw,55dvh);
- object-fit:cover;object-position:50% 60%;image-rendering:pixelated;
- mask-image:linear-gradient(transparent,#000 22%);-webkit-mask-image:linear-gradient(transparent,#000 22%)
+.palmScreen:before,.palmScreen:after{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:-1
 }
-#turnDevice::before{
- content:"";position:absolute;inset:0 0 42%;opacity:.6;
- background:radial-gradient(circle,#fffbd4 1px,transparent 1.4px) 2px 6px/81px 119px,
- radial-gradient(circle,#b9a2ff 1px,transparent 1.5px) 8px 21px/131px 97px
+.palmScreen:before{
+ background:radial-gradient(ellipse at center,#1c1036ed 4%,#24123eb0 52%,#10092470),
+   url(./palms.png) center/100% 100% no-repeat;image-rendering:pixelated
 }
-#turnDevice .turnCopy{
- position:absolute;inset:max(env(safe-area-inset-top),1dvh) 0 auto;height:49%;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.6dvh
+.palmScreen:after{
+ background:radial-gradient(ellipse at 32% 80%,#fb6a9928,transparent 45%),
+ linear-gradient(113deg,transparent 36%,#ac87ff1c 48%,transparent 60%) 0 0/250% 100%;
+ mix-blend-mode:screen
 }
-#turnDevice svg{width:min(52vw,28dvh);fill:#ffd143;filter:drop-shadow(0 5px #1c1436)}
+@media(prefers-reduced-motion:no-preference){
+ .palmScreen:after{animation:palmLight 10s ease-in-out infinite alternate}
+ @keyframes palmLight{to{background-position:0 0,100% 0}}
+}
+#turnDevice,#cloudGate,dialog#resetProgress{
+ position:fixed;inset:0;margin:0;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-left),env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom));
+ box-sizing:border-box;border:none;width:100%;height:100%;max-width:none;max-height:none;overflow:auto;
+ text-align:center;font:18px/1.2 Turn,monospace;text-shadow:0 2px #100920
+}
+#turnDevice[open],#cloudGate:not([hidden]),dialog#resetProgress[open]{display:flex;flex-direction:column;align-items:center}
+#turnDevice::backdrop,#resetProgress::backdrop{background:#160e29}
+#turnDevice .turnCopy,#cloudGate section,dialog#resetProgress section{margin:auto;width:min(100%,520px)}
+#turnDevice svg{display:block;width:min(34vw,19dvh);fill:#ffd96c;margin:0 auto 2dvh;filter:drop-shadow(0 4px #180c2d)}
+#turnDevice #turnPrompt{font-size:clamp(23px,min(7.6vw,4.6dvh),40px);line-height:1.04}
+#turnDevice #turnMenu{font:18px Turn,monospace;color:#d9c3ff;min-height:44px;background:none;border:0;margin-top:3dvh;padding:0 18px}
 #turnDevice g{transform-origin:48px 40px;transform:rotate(-90deg)}
 #turnPrompt{margin:0;color:#fff4d5;font:inherit}
 #turnPrompt span{display:block;color:#ffda56}
@@ -31,6 +41,24 @@
   94%{transform:rotate(-90deg);opacity:0}95%,100%{transform:none;opacity:0}
  }
 }
-
-#turnDevice #turnMenu{z-index:2;min-height:44px;padding:8px 18px;font:18px/1 Turn,monospace;color:#271a38;background:#ffda56;border:3px solid #271a38;box-shadow:0 3px #241638;cursor:pointer;text-shadow:none;touch-action:manipulation}
-#turnDevice #turnMenu:focus-visible{outline:3px solid #fff4d5;outline-offset:3px}
+#cloudGate{z-index:2000}
+#cloudGate [hidden],#cloudGate[hidden]{display:none}
+#cloudGate .cloudIcon{width:clamp(44px,13dvh,75px);shape-rendering:crispEdges}
+#cloudGate h1,dialog#resetProgress h2{color:#ffdc79;font:clamp(22px,5.5dvh,32px)/1.1 Turn,monospace;margin:10px auto}
+#cloudGate p,dialog#resetProgress p{font:clamp(16px,3.8dvh,20px)/1.28 Turn,monospace;color:#eee0ff;white-space:pre-line;text-wrap:balance;margin:10px 0}
+#cloudGate :is(button,a),dialog#resetProgress button{
+ box-sizing:border-box;display:inline-flex;justify-content:center;align-items:center;
+ min-height:44px;max-width:100%;cursor:pointer;color:#271437;background:#ffd86c;
+ padding:10px 16px;border:0;border-radius:0;margin:6px 4px;text-decoration:none;
+ font:18px/1.15 Turn,monospace;text-shadow:none;box-shadow:inset 0 -3px #be783c;
+ clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px)
+}
+#cloudGate :is(a,#cloudGateSkip),dialog#resetProgress button[data-erase]{background:#432962;color:#fceaff;box-shadow:inset 0 -3px #301c49}
+#cloudGate button:disabled{opacity:.55}
+#goSettings [data-setting=resetProgress],dialog#resetProgress button[data-erase]{color:#ffabaa}
+dialog#resetProgress button:focus-visible,#cloudGate :is(button,a):focus-visible{box-shadow:inset 0 0 0 3px #fff}
+@media(max-height:400px){#cloudGate .cloudIcon{width:36px}#cloudGate h1{margin-top:4px}}
+body .palmScreen canvas.palmLight,#goSettings #resetProgress canvas.palmLight{
+ position:absolute;inset:0;pointer-events:none;width:100%;height:100%;z-index:-1;
+ image-rendering:pixelated;mix-blend-mode:screen
+}
