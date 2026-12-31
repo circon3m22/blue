@@ -5,7 +5,8 @@ const T=require('node:module').createRequire(__dirname+'/../../games/goat/packag
 function boot({hash='',islandSave=false,preload=false}={}){
  const nodes=[],keys=new Map(),reports={marked:[],prepared:[],routes:[],restored:0}
  const node=()=>({style:{},classList:{toggle(){}},remove(){this.removed=true},setAttribute(){},getContext:()=>({fillRect(){},fillText(){}})})
- const ctx={document:{createElement:node,querySelector:node,body:{append(item){nodes.push(item)}}},
+ const fade=node()
+ const ctx={document:{createElement:node,querySelector:id=>id==="#fadeWinter"?fade:node(),body:{append(item){nodes.push(item)}}},
    location:{hash,replace:target=>reports.routes.push(target)},
    Campaign:{destination:()=>islandSave?'#load-auto':'./winter.html#chapter:crossed',markWinter:v=>reports.marked.push(v),route:v=>v},
    Arsenal:{restore(){reports.restored++}},
@@ -31,7 +32,7 @@ function boot({hash='',islandSave=false,preload=false}={}){
    vessel(parent){const ship=group(parent);return {ship,flag:group(ship),radar:group(ship),load:group(ship)}},
    crossingWater:()=>({material:new T.MeshPhongMaterial(),seaState:{value:new T.Vector4()}})
  })
- return {show,dog,sounds,nodes,keys,reports,get arrived(){return arrived}}
+ return {show,fade,dog,sounds,nodes,keys,reports,get arrived(){return arrived}}
 }
 
 test('north coast cut list carries the hero through the storm and hands off once',()=>{
@@ -50,7 +51,12 @@ test('north coast cut list carries the hero through the storm and hands off once
  assert.equal(scenes.size,15)
  assert.ok(sounds.includes('thunder')&&sounds.includes('foghorn'))
  assert.equal(m.arrived,0)
- show.update(.2,camera);show.update(.2,camera)
+ show.update(.05,camera)
+ assert.equal(m.fade.style.backgroundColor,'#000')
+ assert.equal(m.fade.style.opacity,1)
+ show.update(2.98,camera)
+ assert.equal(m.arrived,0)
+ show.update(.03,camera);show.update(.2,camera)
  assert.equal(m.arrived,1)
 })
 
@@ -95,7 +101,7 @@ test('selected voyage waits for Play, then runs the full natural timeline',()=>{
  assert(!blocked)
  play.onclick();play.onclick()
  attempts(m);m.show.update(.016,c);assert.equal(m.arrived,0)
- m.show.update(60,c);m.show.update(.1,c)
+ m.show.update(61,c);m.show.update(.1,c)
  assert.equal(m.arrived,1);assert.equal(m.reports.prepared.length,1)
  assert.equal(m.reports.restored,1);assert(m.nodes.every(n=>n.removed))
 })
@@ -104,7 +110,7 @@ test('natural replay from an island profile returns to its own save without shor
  attempts(m);m.show.update(60,c);assert.equal(m.show.ended,false)
  m.nodes.find(n=>n.className==='playCrossing').onclick()
  attempts(m);m.show.update(.1,c);assert.equal(m.reports.routes.length,0)
- m.show.update(60,c);m.show.update(.1,c)
+ m.show.update(61,c);m.show.update(.1,c)
  assert.equal(m.arrived,0,'replay must not call the new-arrival handoff')
  assert.equal(m.show.ended,true)
  assert.deepEqual(m.reports.routes,['./#load-auto'])

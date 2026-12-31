@@ -203,6 +203,7 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
    const roll=Math.atan2(swell(x+.55,z,clock-36)-swell(x-.55,z,clock-36),1.1)
    obj.rotation.set(.66*pitch,.21*t,.68*roll)
  }
+ const blackAt=57.94,blackHold=3
  function update(dt,cam){
    if(ended)return
    if(waiting)dt=0
@@ -210,6 +211,12 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
    // alive instead of holding a black frame or advancing the beach dialogue.
    if(clock>=56.6&&globalThis.go2Journey?.loading&&drift<24)drift+=dt
    else clock+=dt
+   if(clock>=blackAt){
+     fade.style.backgroundColor='#000'
+     fade.style.opacity=1
+     caption.style.opacity=0
+     if(clock<blackAt+blackHold)return
+   }
    while(clock>=scenes[index].end){
      const old=scenes[index++]
      old.sun.shadow.dispose()
@@ -233,8 +240,8 @@ function northbound(avatar,island,audio,api,{weatherDeck,driftSnow,tackle}){
      caption.classList.toggle('location',!last.includes('·'))
    }
    caption.style.opacity=line?min(ease(0,.25,clock-line[0]),ease(0,.32,line[1]-clock)):0
-   fade.style.backgroundColor='#050e1d'
-   fade.style.opacity=waiting?0:max(1-ease(0,.65,clock),ease(56.7,57.94,clock),
+   fade.style.backgroundColor=clock>=56.7?'#000':'#050e1d'
+   fade.style.opacity=waiting?0:max(1-ease(0,.65,clock),ease(56.7,blackAt,clock),
       index===3?ease(14,14.5,clock):index===4?1-ease(14.5,15,clock):0)
    const lightning=(at,rate)=>Math.exp(-abs(t-at)*rate)
    const flash=under?0:.65*lightning(-.67,12)+.51*lightning(2.78,22)+lightning(3,10)+.78*lightning(9.2,11)+lightning(15.67,8)
