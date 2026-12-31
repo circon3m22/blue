@@ -93,3 +93,18 @@ test('outpost layout follows saved sites, construction damage and stable field b
   const rows=art.buildings([],[camp],voyage,[1,2],[4,3],[2,1],[9,9])
   assert.ok(rows.some(row=>row.id==='raid-north'&&row.x===41&&row.z===33))
 })
+test('the atlas follows the current objective from the coast through the fortress and beyond',()=>{
+ const fort=[950,2050],gate=[0,25],court={x:937.69,z:2074.76}
+ const mission={pos:{x:930,z:2690},name:'Пирс'},rescue={mapGoal:()=>mission}
+ const keep={data:{},signal:()=>({target:court})},next={destination:{x:970,z:1900},followup:'Маяк'}
+ const read=()=>art.objective(rescue,keep,next,fort,gate)
+ assert.equal(read(),mission)
+ rescue.mapGoal=()=>null;rescue.finale=true
+ assert.deepEqual([read().pos.x,read().pos.z],[950,2075])
+ keep.data.started=true;assert.equal(read().pos,court)
+ keep.data.end=true;assert.equal(read().pos,next.destination)
+ const {ctx,calls,stack}=canvas()
+ art.objectivePin(ctx,77,43)
+ assert.equal(stack.length,0);assert.deepEqual(calls[1].slice(0,3),['translate',77,43])
+ next.destination=null;assert.equal(read(),null)
+})

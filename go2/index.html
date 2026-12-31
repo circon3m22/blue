@@ -537,7 +537,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 #southBeachHud:has(#wheel.open) :is(header,#southKeys,#citadel,#southBattleHud){visibility:hidden}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
-</style><link rel="stylesheet" href="./eagle.css?v=qa-d0dd16e85520"><link rel="stylesheet" href="./field-ui.css?v=qa-3be40be76036"><script src="./meadow.js?v=qa-ea64b9ba1044"></script><script src="./canopy.js?v=qa-fe4e31f42b0b"></script><script src="./tree-surface.js?v=trail11"></script><script src="./render-ink.js?v=qa-ee6bf8da707f"></script><script src="./paw-contact.js?v=qa-d0fc6cd52662"></script>
+</style><link rel="stylesheet" href="./eagle.css?v=qa-d0dd16e85520"><link rel="stylesheet" href="./field-ui.css?v=qa-c0c7e2674975"><script src="./meadow.js?v=qa-ea64b9ba1044"></script><script src="./canopy.js?v=qa-fe4e31f42b0b"></script><script src="./tree-surface.js?v=trail11"></script><script src="./render-ink.js?v=qa-ee6bf8da707f"></script><script src="./paw-contact.js?v=qa-d0fc6cd52662"></script>
 <script src="./water-ink.js?v=qa-6252116ff4d5"></script>
 <script src="./pro-light.js?v=qa-9754f742761e"></script><script src="./pro-volume.js?v=qa-22e7b98469a0"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=prism1"></script><link rel="stylesheet" href="./touch-play.css?v=qa-69de305163b0"><script src="./touch-play.js?v=qa-dd94897fb671"></script><script src="./photo-touch.js?v=1"></script>
 <script src="./timber.js?v=qa-522d709731aa"></script>
@@ -564,7 +564,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <link rel="stylesheet" href="./keep.css?v=trail11">
 <script src="./keep-plan.js?v=trail11"></script>
 <script src="./stone-light.js?v=2"></script><script src="./keep-art.js?v=qa-1797fd08c1e1"></script>
-<script src="./atlas-landmarks.js?v=qa-a8af8b1c2e83"></script>
+<script src="./atlas-landmarks.js?v=qa-343cdac12b3b"></script>
 <script src="./island-encounters.js?v=qa-9876cc7b58cf"></script><script src="./world-events.js?v=qa-9e37db8d1aa0"></script><script src="./world-nav.js?v=qa-a1d5dd5c819d"></script>
 <link rel="stylesheet" href="./eyrie.css?v=qa-66c345bb7eda"><link rel="stylesheet" href="./beacon-finale.css?v=qa-16c9d0fa8f74">
 <script src="./skebob.js?v=qa-f52fbe13a954"></script>
@@ -575,7 +575,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./radio.js?v=qa-086adc8cdadb"></script>
 <script src="./field-camp-art.js?v=qa-90fe6296940e"></script>
 <link rel="stylesheet" href="./town-exchange.css?v=qa-37ff4639b6b9"><script src="./town-exchange.js?v=qa-59ff80769bb3"></script>
-<script src="./raids.js?v=qa-69b0b4208a48"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-c88b3ecd90cd"></script>
+<script src="./raids.js?v=qa-69b0b4208a48"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-6aa0d1cd273a"></script>
 <script src="./jungle.js?v=qa-63dee8ac7396"></script><script src="./townsfolk.js?v=qa-1669ce4d92e8"></script><script src="./bay.js?v=qa-9f0ee0afaddf"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-7edc5fb537d7"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-5c2811484682"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-c22693230014"></script><script src="./house-details.js?v=qa-aff0a2dff799"></script><script src="./house-loot.js?v=qa-5a49770734ad"></script><script src="./locker.js?v=qa-4b64b1297548"></script><link rel="stylesheet" href="./locker.css?v=qa-2d57e3c0bce0">
 <script src="./score.js?v=qa-b3385e26df6c"></script>
 <script src="./matter.js?v=spark2"></script>
@@ -11074,7 +11074,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
     }
     let atlasKey;
     function atlas(){
-      if(!where||!open("atlas",bar('<div><small>О С Т Р О В</small>Корда<em>Вид с воздуха</em></div>')+'<canvas></canvas><div id="mapTip"></div>'))return;
+      if(!where||!open("atlas",bar('<div>КОРДА</div>')+'<canvas></canvas><div id="mapTip"></div>'))return;
       const canvas=panel.querySelector("canvas"),ctx=canvas.getContext("2d"),W=360,H=416,X=613,Y=1618;
       const rx=x=>(x-X)/3,ry=z=>(z-Y)/3;
       chart??=aerialChart(X,Y,W,H);
@@ -11082,6 +11082,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       // Landmark position is the real authored model; optional destination
       // is its walkable entrance, never the interior solid or open sea.
       const fort=Wilds.sites[1],gate=keepExteriorPlan().entrance,beacon=[mapX(1198),mapZ(115)];
+      const goal=IslandAtlas.objective(rescue,keep,eyrie,fort,gate);
       const points=[
         ["Дикий пляж",1080,he(1080)-14.5,"beach",true],
         ["Ракушки",...Fl(0,-29),"town",true],
@@ -11159,6 +11160,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         const pinX=sx(rx(where.x)),pinY=sy(ry(where.z));
         const compassY=h<501?104:124;
         const boxes=[[pinX,pinY,11,12],[w-39,compassY,30,39]];
+        if(goal)boxes.push([sx(rx(goal.pos.x)),sy(ry(goal.pos.z))-18,17,20]);
         clouds.draw(ctx,(X+3*(cx-w/(2*scale)))/step,(Y+3*(cy-h/(2*scale)))/step,scale*step/3);
         if(street)for(const house of houses){
           if(!house.door||!openAt(house.x,house.z))continue;
@@ -11174,7 +11176,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
           boxes.push([x+7,y-12,13,16]);
           ctx.fillStyle="#223451";ctx.fillRect(x-2,y-26,5,27);ctx.fillRect(x-1,y-25,19,15);
           ctx.fillStyle="#ffe19c";ctx.fillRect(x,y-25,2,25);ctx.fillRect(x+2,y-23,14,11);
-          ctx.fillStyle="#e34442";ctx.fillRect(x+2,y-23,11,8);
+          ctx.fillStyle="#ffbf35";ctx.fillRect(x+2,y-23,11,8);
         }
         const major=new Set(points.flatMap((p,i)=>p[4]?[i]:[]));
         const visible=i=>available(i)&&(!points[i][6]||scale>4.5);
@@ -11214,26 +11216,6 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         labels.filter(l=>major.has(l[3])).forEach(placeName);
         labels.filter(l=>!major.has(l[3])).forEach(placeName);
         rescue?.chart(ctx,sx,sy,rx,ry);
-        if(eyrie?.destination){
-          const q=eyrie.destination,x=sx(rx(q.x)),y=sy(ry(q.z))
-          ctx.save();ctx.translate(x,y);ctx.fillStyle="#221d34";ctx.fillRect(-10,-20,20,20)
-          ctx.fillStyle="#ffcc58";ctx.font="bold 18px monospace";ctx.textAlign="center";ctx.fillText("!",0,-4)
-          if(eyrie.followup){
-            const name=eyrie.followup
-            ctx.font="bold 14px monospace"
-            const width=ctx.measureText(name).width+14
-            ctx.fillStyle="#221d34";ctx.fillRect(-width/2,-44,width,23)
-            ctx.fillStyle="#ffe2a8";ctx.fillText(name,0,-28)
-          }
-          ctx.restore()
-        }
-        if(keep&&(rescue.finale||keep.data.started)&&!keep.data.end){
-          const x=sx(rx(fort[0]+gate[0])),y=sy(ry(fort[1]+gate[1]))
-          ctx.save();ctx.translate(x,y)
-          ctx.fillStyle="#302033";ctx.fillRect(-10,-19,20,20)
-          ctx.fillStyle="#ffcc58";ctx.fillRect(-7,-16,14,14)
-          ctx.fillStyle="#381c3c";ctx.fillRect(-1,-14,3,6);ctx.fillRect(-1,-7,3,3);ctx.restore()
-        }
         const x=sx(rx(where.x)),y=sy(ry(where.z));
         for(const [color,r] of [["#18243f",10],["#fff6b8",7],["#ff4f38",5]]){
           ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.fill();
@@ -11243,6 +11225,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
           ctx.beginPath();ctx.moveTo(-6,-10);ctx.lineTo(0,-20);ctx.lineTo(6,-10);ctx.fill();
           ctx.fillStyle="#ffd557";ctx.fillRect(-2,-15,4,4);ctx.restore();
         }
+        if(goal)IslandAtlas.objectivePin(ctx,sx(rx(goal.pos.x)),sy(ry(goal.pos.z)));
         ctx.save();ctx.translate(w-39,compassY);
         ctx.strokeStyle="#ffe7a0";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(0,0,19,0,Math.PI*2);ctx.stroke();
         for(let i=0;i<8;i++){
@@ -11253,11 +11236,19 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
           ctx.rotate(Math.PI/4);
         }
         ctx.fillStyle="#173852";ctx.font="15px Tiny";ctx.strokeStyle="#fff6da";ctx.lineWidth=3;ctx.strokeText("С",0,-29);ctx.fillText("С",0,-29);ctx.restore();
-        ctx.strokeStyle="#f6db95";ctx.lineWidth=2;ctx.strokeRect(5,5,w-10,h-10);
+
         clearTimeout(cloudTimer)
         if(!clouds.reduced)cloudTimer=setTimeout(()=>{if(!document.hidden)redraw?.()},75)
       };
       const fingers=new Map(),help=$("mapTip");
+      if(goal){
+        const focus=document.createElement('button')
+        focus.className='mapGoal'
+        focus.setAttribute('aria-label','Показать цель · '+goal.name)
+        focus.textContent=goal.name+' · '+Math.round(Math.hypot(goal.pos.x-where.x,goal.pos.z-where.z))+' м'
+        focus.onclick=()=>{cx=rx(goal.pos.x);cy=ry(goal.pos.z);constrain();redraw()}
+        panel.querySelector('.bar').append(focus)
+      }
       let tap=null;
       function constrain(){
         cx=Math.max(0,Math.min(W,cx));cy=Math.max(0,Math.min(H,cy));
@@ -11274,7 +11265,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       const blockedText="Метки недоступны до завершения задания";
       help.setAttribute('role','status');
       function status(){
-        help.textContent=locked()?(rescue?.inMission?rescue.objectiveText():blockedText):destination?"До метки · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":rescue?.objectiveText()||"Нажми на карту, чтобы поставить метку";
+        help.textContent=locked()?"":destination?"До метки · "+Math.round(Math.hypot(destination[0]-where.x,destination[1]-where.z))+" м":"";
       }
       // No input path may alter an existing journal pin during a mission or
       // castle encounter. Clearing a pin is subject to the same guard.
@@ -11300,7 +11291,7 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       const list=document.createElement('select'),choices=new Map(),choiceCenters=new Map();
       list.setAttribute('aria-label','Поставить метку')
       list.setAttribute('aria-describedby','mapTip')
-      list.style.cssText='position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:46vw;min-height:44px;z-index:3;font:inherit;background:#211e39;color:#fff4cc'
+      list.className='atlasPlaces';list.hidden=locked()
       list.add(new Option('Места на карте',''))
       points.forEach(([name],i)=>{
         if(!available(i))return;
@@ -11346,9 +11337,12 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
       function tool(label,spoken,run){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',spoken);b.onclick=()=>{run();constrain();redraw()};tools.append(b)}
       tool('−','Уменьшить карту',()=>zoomAt(canvas.width/2,canvas.height/2,.8));
       tool('+','Увеличить карту',()=>zoomAt(canvas.width/2,canvas.height/2,1.25));
-      tool('К себе','К месту игрока',()=>{cx=rx(where.x);cy=ry(where.z)});
-      tool('Весь остров','Весь остров, сохраняя туман',()=>{const view=IslandAtlas.overview(W,H);cx=view.cx;cy=view.cy;zoom=view.zoom});
-      const legend=document.createElement('details');legend.className='atlasLegend';legend.innerHTML='<summary>Легенда</summary><div class="atlasLegendCopy"><p>◆ Вы · ⚑ Метка · ! Задание</p><p>Значки мест · разведанные районы</p><p>Туман · неисследованная земля</p></div>';tools.append(legend);panel.append(tools);
+      tool('◎','К игроку или обзор острова',()=>{
+        if(zoom>1&&Math.hypot(cx-rx(where.x),cy-ry(where.z))<.1){
+          const view=IslandAtlas.overview(W,H);cx=view.cx;cy=view.cy;zoom=view.zoom
+        }else{cx=rx(where.x);cy=ry(where.z);zoom=Math.max(zoom,4)}
+      });
+      const legend=document.createElement('details');legend.className='atlasLegend';legend.innerHTML='<summary aria-label="Легенда">?</summary><div class="atlasLegendCopy"><p>◆ Вы · ⚑ Метка · <b>! Задание</b></p><p>Значки мест · разведанные районы</p><p>Туман · неисследованная земля</p></div>';tools.append(legend);panel.append(tools);
       canvas.focus()
       canvas.onwheel=e=>{e.preventDefault();e.stopPropagation();zoomAt(e.clientX,e.clientY,Math.exp(-Math.max(-450,Math.min(450,e.deltaY))*.002))};
       function span(){

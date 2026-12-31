@@ -232,5 +232,28 @@ globalThis.IslandAtlas=(()=>{
   // Overview mode intentionally fits the whole atlas while the world
   // discovery state is left untouched. Returning restores the earlier view.
   function overview(w,h){return {cx:w/2,cy:h/2,zoom:1}}
-  return {districts,buildings,castle,castleHit,houses,houseHit,wreck,lighthouse,mill,nest,marker,overview};
+  // Use the outside encounter's live target once the siege has started.
+  function objective(rescue,keep,eyrie,fort,gate){
+    if(keep&&!keep.data.end&&(keep.data.started||rescue?.finale)){
+      const target=keep.data.started&&keep.signal()?.target
+      const pos=target||{x:fort[0]+gate[0],z:fort[1]+gate[1]}
+      return {pos,name:target?'Замок сахуров · двор':'Замок сахуров · ворота'}
+    }
+    const mission=rescue?.mapGoal()
+    if(mission)return mission
+    const pos=eyrie?.destination
+    return pos?{pos,name:eyrie.followup||'Гнёзда скебобов'}:null
+  }
+  function objectivePin(g,x,y){
+    g.save();g.translate(x,y)
+    for(const [color,r] of [['#1a132f',13],['#bd84ff',10]]){
+      g.fillStyle=color
+      g.fillRect(-r,-18-r,r*2,r*2)
+      g.fillRect(-r+3,-21-r,r*2-6,3)
+      for(let i=0;i<4;i++)g.fillRect(-8+i*2,-18+r+i*2,16-i*4,2)
+    }
+    g.fillStyle='#211733';g.fillRect(-2,-27,4,10);g.fillRect(-2,-15,4,4)
+    g.restore()
+  }
+  return {objective,objectivePin,districts,buildings,castle,castleHit,houses,houseHit,wreck,lighthouse,mill,nest,marker,overview};
 })();

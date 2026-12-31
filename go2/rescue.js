@@ -956,32 +956,14 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     notice.hidden=time>=until&&!objective
     label.textContent=time<until?message:objective?objectiveText()+' · '+Math.round(dist(p,waypoint.pos))+' м':''
   }
+  function mapGoal(){
+    if(!world||chapter()>6)return null
+    if(idle())return {pos:at(starts[chapter()]),name:titles[chapter()]}
+    return waypoint&&{pos:waypoint.pos,name:objectiveText()}
+  }
   function chart(ctx,sx,sy,rx,ry){
+    if(!waypoint||idle()||chapter()>6)return
     const xy=p=>[sx(rx(p.x)),sy(ry(p.z))]
-    if(world&&idle()){
-      const n=chapter(),[x,y]=xy(at(starts[n]))
-      ctx.save();ctx.translate(x,y)
-      ctx.fillStyle='#212442';ctx.fillRect(-2,-36,4,36);ctx.fillRect(-2,-37,37,24)
-      ctx.fillStyle='#ffcb53';ctx.fillRect(1,-34,31,18)
-      ctx.font="bold 15px monospace";ctx.textAlign="center";ctx.textBaseline="middle"
-      ctx.fillStyle='#352033';ctx.fillText(n===1?'П':number(),16,-24)
-      const title=titles[n],w=ctx.measureText(title).width
-      ctx.fillStyle='#212442';ctx.fillRect(-w/2-6,-60,w+12,23)
-      ctx.fillStyle='#ffe2a8';ctx.fillText(title,0,-48)
-      ctx.restore();return
-    }
-    if(!waypoint)return
-    if(chapter()===3&&!state.valves&&state.stage===0){
-      const [a,b]=xy(at(waypoint.site==='west'?'east':'west'))
-      ctx.fillStyle='#281838';ctx.fillRect(a-5,b-5,10,10)
-      ctx.fillStyle='#ffeca1';ctx.fillRect(a-3,b-3,6,6)
-    }
-    for(const entry of quest){
-      if(entry===waypoint||entry.kind==='chest')continue
-      const [a,b]=xy(entry.pos)
-      ctx.fillStyle='#281838';ctx.fillRect(a-5,b-5,10,10)
-      ctx.fillStyle='#ffeca1';ctx.fillRect(a-3,b-3,6,6)
-    }
     const [x,y]=xy(waypoint.pos)
     ctx.save()
     if(dist(player,waypoint.pos)>=1.3){
@@ -996,7 +978,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       ctx.lineJoin="round"
       for(const [w,c] of [[6,"#552077"],[3,wash]]){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke()}
     }
-    ctx.fillStyle="#3a1c4d";ctx.fillRect(x-7,y-7,14,14);ctx.fillStyle="#ffcb44";ctx.fillRect(x-5,y-5,10,10);ctx.restore()
+    ctx.restore()
   }
   function signal(p,pin){
     const mission=chapter()<=6&&!idle()
@@ -1070,5 +1052,5 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     refresh(){aid.hidden=!state.med;doses.textContent=state.med},
     give(count){state.med+=count;this.refresh();save()},
   }
-  return {med,ashore,askHint,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=6&&!idle()},get chapter(){return chapter()},get pumpSupplies(){return !!state.pumpSupplies},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,setup,struck,objectiveText,get finale(){return chapter()>6},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},raidsOnLand,get guards(){return raidsOnLand?.enemies.length&&root.visible?guards.concat(raidsOnLand.enemies):guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
+  return {med,ashore,askHint,get campCleared(){return !!state.freed||chapter()>2},get inMission(){return chapter()<=6&&!idle()},get chapter(){return chapter()},get pumpSupplies(){return !!state.pumpSupplies},get prologue(){return chapter()===1},get ambush(){return state.ambush&&!state.done&&mask!==15},signal,update,chart,mapGoal,setup,struck,objectiveText,get finale(){return chapter()>6},models(pair){make??=pair.sahur;bird??=pair.skebob},get club(){return state.club},get raiders(){return root.visible&&raidGroup.visible?flock.filter(g=>g.hp):[]},raidsOnLand,get guards(){return raidsOnLand?.enemies.length&&root.visible?guards.concat(raidsOnLand.enemies):guards},get waiting(){return chapter()===1&&(idle()||!state.ambush)},get duel(){return !state.club},get current(){return current}}
 }
