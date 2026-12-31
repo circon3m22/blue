@@ -39,15 +39,49 @@ function createPlayUI({onWake,onSuspend,onReplay,onSound,isReady}){
   function resume(){
     panel.close();room.focus({preventScroll:true});onSound();onWake();
   }
-  el('pause').onclick=pause;
-  el('panel-play').onclick=resume;
+  // Browsers can suppress click for a second/third contact while a player
+  // is steering or pouring. Treat only that touch as a release-inside tap;
+  // the existing click path still owns ordinary touch, mouse and keyboard.
+  function bindSecondaryTap(button,available,activate){
+    let press=null,suppressClick=false;
+    const owns=e=>press===e.pointerId;
+    button.addEventListener('pointerdown',e=>{
+      suppressClick=false;
+      if(e.pointerType!=='touch'||e.button!==0||press!==null||!available())return;
+      const touch=gesture.read();
+      if(e.isPrimary&&!touch.active&&!touch.pouring)return;
+      press=e.pointerId;
+      e.preventDefault();
+      button.setPointerCapture(e.pointerId);
+    });
+    button.addEventListener('pointerup',e=>{
+      if(!owns(e))return;
+      press=null;suppressClick=true;
+      e.preventDefault();
+      if(available()&&button.contains(document.elementFromPoint(e.clientX,e.clientY)))activate();
+    });
+    for(const type of ['pointercancel','lostpointercapture'])button.addEventListener(type,e=>{
+      if(owns(e)){press=null;suppressClick=true;}
+    });
+    button.onclick=e=>{
+      // Some engines still dispatch click after a captured touch. Never
+      // repeat it or activate after a cancelled/outside release. A new
+      // pointerdown or a keyboard click remains a normal action.
+      if(suppressClick&&e.detail!==0){suppressClick=false;return;}
+      if(available())activate();
+    };
+    // Visibility, rotation and replay use the same input release as the sheet.
+    return ()=>{if(press!==null){press=null;suppressClick=true;}};
+  }
+  const releasePause=bindSecondaryTap(el('pause'),()=>!blocked()&&!solved,pause);
+  const releaseResume=bindSecondaryTap(el('panel-play'),()=>panel.open,resume);
   el('panel-replay').onclick=()=>{onReplay();resume();};
   panel.oncancel=e=>{e.preventDefault();resume();};
   return {
     blocked,canRender:()=>!document.hidden,pause,
     showStatus:value=>{status=value;},
     showInk:value=>{inkLevel=Math.round(value*100);},
-    release:gesture.release,touch:gesture.read,
+    release:()=>{gesture.release();releasePause();releaseResume();},touch:gesture.read,
     complete:()=>saveChapter(levelNumber,true),
     cue:chapter.cue
   };
