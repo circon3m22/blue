@@ -19440,7 +19440,11 @@ for(let j=iz-139;j<=iz+139;j++){
       let mt = 1/(.96+.13*chase)*(keep?.phase&&!keep.focus ? .85 : 1);
       TM(s.zoom - mt) > 1e-4 && ((s.zoom = mt), s.updateProjectionMatrix());
       const lowerCape=CapeExplore.underground(W);
-      let lt = u ? Ci(w||keep?.inside||lowerCape ? dt : Ridge.deck(W.x,W.z)??Cove.walk(W.x,W.z)??t(W.x, W.z), -0.64) : dt + (W.y - dt) * 0.38;
+      // Sealed interiors have their own floor, sometimes far below the ocean.
+      // Applying the outdoor waterline here pans the hero out of view after reset.
+      const lt = !u ? dt + (W.y - dt) * 0.38
+        : keep?.inside ? dt
+        : Ci(w||lowerCape ? dt : Ridge.deck(W.x,W.z)??Cove.walk(W.x,W.z)??t(W.x, W.z), -0.64);
       if (((v += (lt - v) * (1 - IM(-et * 12))), u)) {
         if(keep?.inside&&et>0&&a.distanceTo(W)<(eyrie?.inside?5:38)){
           a.lerp(c.set(W.x,v+1.04,W.z),1-IM(-et*(keep.focus?3.5:12)))

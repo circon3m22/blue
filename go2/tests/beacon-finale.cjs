@@ -126,3 +126,19 @@ test('the collapsing ceiling locks its mark, then stops permanently after the fi
  m.at(m.plan.sites.entry);m.act()
  assert.equal(films,1)
 })
+test('top camera keeps Knopik centred below sea level after entry and restore',()=>{
+ const html=fs.readFileSync(__dirname+'/../index.html','utf8')
+ const cameraCode=html.slice(html.indexOf('  var { PI: Zl, sin: ws'),html.indexOf('  function RM(i = !1)'))
+ const resize=html.slice(html.indexOf('  function kg(i, t, e)'),html.indexOf('  function Uy(i, t)'))
+ const camera=vm.runInNewContext(resize+cameraCode+';rV',{bi:T.OrthographicCamera,sn:T.PerspectiveCamera,Z:T.Vector3,
+   keep:{inside:true},eyrie:{inside:true},CapeExplore:{underground:()=>false},topFrame:{update:nil},_g:()=>1})
+ for(const [x,y,z] of [[1119,-14,1757],[1104,-20,1774]]){
+   const view=camera({ground:()=>7,seabed:()=>5}),p=new T.Vector3(x,y,z)
+   view.resize(844,390);view.fixedMode(true);view.reset(p);view.setTopSpan(7)
+   for(let i=0;i<180;i++){
+     const cam=view.frame(p,1/60,null,[],y)
+     const centre=p.clone().add(new T.Vector3(0,1.04,0)).project(cam)
+     assert(Math.abs(centre.y)<.01&&Math.abs(centre.x)<.01&&Math.abs(centre.z)<1)
+   }
+ }
+})
