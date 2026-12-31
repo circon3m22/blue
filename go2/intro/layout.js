@@ -6,9 +6,12 @@ const STATION = [-6, -26, -46, -66, -88];       // где камера оста�
 const MID = [-16, -36, -56, -77];               // где одна сцена растворяется в следующей
 const BGS = ['bg_beach', 'bg_swamp', 'bg_desert', 'bg_castle', 'bg_sky'];
 
-const camZ = spline([[0,16],[.45,15.6],[1.2,13.2],[1.62,7],[2.02,-3],[2.6,-6.6],[3.2,-9],[3.72,-22],[4.1,-26],[4.62,-28.6],
+const pathZ = spline([[0,16],[.45,15.6],[1.2,13.2],[1.62,7],[2.02,-3],[2.6,-6.6],[3.2,-9],[3.72,-22],[4.1,-26],[4.62,-28.6],
   [5.14,-43],[5.5,-46],[6.0,-48.6],[6.45,-62],[6.8,-66],[7.12,-70],[7.7,-86.2],[8.25,-87.5],[9.2,-88.6],   // пролёт вперёд
   [9.45,-80],[9.75,-46],[10.02,-10],[10.28,5],[10.55,14.6],[10.85,16],[12,16]]);                       // быстро назад
+// Symmetric filter keeps the camera on the soundtrack's timeline.
+const camZ = t => (pathZ(t-.12) + 4*pathZ(t-.06) + 6*pathZ(t) + 4*pathZ(t+.06) + pathZ(t+.12))/16;
+const dissolve = (z, i) => smooth((MID[i] + 4.5 - z)/9);
 const camRoll = spline([[0,0],[1.3,0],[1.8,.06],[2.4,-.02],[3.5,.05],[4.2,-.012],[5,-.055],[5.6,0],[6.5,.045],[7,-.012],[7.7,-.022],[8.4,0],[9.45,.09],[10,-.09],[10.55,0],[12,0]]);
 const SHAKES = [[5.30,.5],[5.55,.5],[5.83,1.3],[7.68,1.0],[11.27,.55]];
 
@@ -18,18 +21,18 @@ const inner = z => { const x = z + 6; return x <= 0 ? z : -6 + .22*x + .78*(1 - 
 function camera(t) {
   const z = camZ(t), env = smooth(seg(t, 1.9, 2.5))*(1 - smooth(seg(t, 9.9, 10.4)));
   let x = Math.sin(t*1.9)*.24*env, y = Math.sin(t*2.6 + 1)*.13*env, amp = 0;
-  for (const [at, k] of SHAKES) if (t >= at) amp += k*Math.exp(-(t - at)*13);
-  x += Math.sin(t*190)*amp*.085; y += Math.cos(t*163)*amp*.07;
+  for (const [at, k] of SHAKES) if (t >= at) amp += k*(1 - Math.exp(-(t - at)*56))*Math.exp(-(t - at)*13);
+  x += Math.sin(t*56)*amp*.052; y += Math.cos(t*44)*amp*.044;
   const speed = Math.abs(camZ(t + 1/120) - camZ(t - 1/120))*60;
   return { z, zi: inner(z), x, y, roll: camRoll(t), blur: clamp((speed - 16)/620, 0, .17) };
 }
 
 function background(t, cam) {
   const z = cam.zi; let i = 0, p = 0;
-  while (i < 4) { p = smooth((MID[i] + 3.5 - z)/7); if (p < 1) break; i++; p = 0; }
+  while (i < 4) { p = dissolve(z, i); if (p < 1) break; i++; p = 0; }
   const zoom = k => clamp(1.02 + (STATION[k] + 3 - z)*.022, 1, 1.3);
   const j = p > 0 ? i + 1 : i;
-  return { a: BGS[i], b: BGS[j], p, za: zoom(i), zb: zoom(j), water: i <= 1 ? 1 : 0 };
+  return { a: BGS[i], b: BGS[j], p, za: zoom(i), zb: zoom(j), water: i <= 1 ? 1 : 0, waterB: j <= 1 ? 1 : 0 };
 }
 
 /* ---------------- слои ---------------- */
@@ -72,7 +75,7 @@ L(1,'lantern', 8, -.36,.62,.44, { sway: .07 });  L(1,'lantern', 8.2, .4,.72,.36,
 L(1,'a_walk', 8.4, -.3,-.4,.66, { ...A(12), shadow: true, ...bob(.012,.012,6) });
 L(1,'a_walk', 8.6, .24,-.48,.5, { ...A(12, 3), flip: true, shadow: true });
 L(1,'reeds', 7.5, -.2,-.9,.46, { sway: .03 });  L(1,'reeds', 7.6, .56,-.86,.54, { sway: .04, flip: true });  L(1,'reeds', 7.4, -.76,-.84,.6, { sway: .035 });
-L(1,'a_bird', 7, .62,.1,.7, { ...A(11), shadow: true, f: t => ({ x: lerp(1.5, .56, back(seg(t, 3.55, 4.3), 1.2)) - seg(t, 4.3, 5)*.1, y: .1 + Math.sin(t*7)*.03 }) });
+L(1,'a_bird', 7, .62,.1,.7, { ...A(11), shadow: true, f: t => ({ x: lerp(1.5, .72, back(seg(t, 3.55, 4.3), 1.2)), y: .3 + Math.sin(t*7)*.03 + .24*smooth(seg(t, 4.3, 4.83)) }) });
 L(1,'a_swing', 5, -.95,-.55,1.15, { ...A(10), shadow: true, f: t => ({ x: lerp(-1.6, -.9, back(seg(t, 3.7, 4.25))) }) });
 L(1,'reeds', 3.5, 1.08,-.72,1.05, { flip: true, ...tint('ink', .5) });
 L(1,'lantern', 3.6, -1.02,.68,.72, { sway: .1 });
@@ -87,14 +90,16 @@ L(2,'flag', 9.6, -.9,.02,1.15, { sway: .035 });  L(2,'flag', 9.6, .92,.02,1.15, 
 L(2,'rock1', 9, -.78,-.6,.44, { shadow: true });  L(2,'rock1', 9, .8,-.64,.4, { flip: true, shadow: true });
 L(2,'a_walk', 9.6, .74,-.27,.46, { ...A(12, 2), shadow: true });
 L(2,'a_swing', 8, .44,-.36,.74, { ...A(12), shadow: true, f: t => { const hit = SHOTS.some(a => between(t, a + .06, a + .12));
-  return { x: .44 + recoil(t - .06)*.025, tk: hit ? .75 : 0, tint: C.cream }; } });
+  const fall = seg(t, 5.86, 6.24);
+  return { x: .44 + recoil(t - .06)*.025 + .25*fall, y: -.36 + .16*Math.sin(Math.PI*fall) - .21*fall*fall,
+    rot: -1.52*smooth(fall), frame: fall ? 6 : undefined, tk: hit ? .75 : 0, tint: C.cream }; } });
 L(2,'a_dogrun', 8, -.46,-.37,.74, { flip: true, shadow: true, f: t => ({ x: KX(t) - recoil(t)*.02, frame: t < 5.28 ? Math.floor(t*14) % 8 : 0 }), anim: 14 });
 L(2,'icon1', 7.9, -.27,-.43,.19, { shadow: true, f: t => ({ x: KX(t) + .19 - recoil(t)*.035, rot: recoil(t)*.35 }) });
 for (const a of SHOTS) {
   L(2,'flash', 7.8, -.1,-.39,.24, { f: t => ({ hide: !between(t, a, a + .07), x: KX(t) + .33, h: .24 - (t - a)*1.2 }) });
   L(2,'white', 7.85, 0,-.39,.014, { ar: 10, ...tint('cream', .62), f: t => ({ hide: !between(t, a, a + .09), x: lerp(KX(t) + .36, .36, seg(t, a, a + .09)) }) });
 }
-L(2,'a_burst', 7.6, .43,-.22,.95, { f: t => ({ hide: !between(t, 5.83, 6.3), frame: Math.floor(seg(t, 5.83, 6.3)*7.99) }), anim: 1 });
+L(2,'a_burst', 7.6, .43,-.22,.57, { f: t => ({ hide: !between(t, 5.83, 6.3), frame: Math.floor(seg(t, 5.83, 6.3)*7.99) }), anim: 1 });
 L(2,'icon4', 6, 0,.2,.26, { shadow: true, f: t => ({ x: lerp(-.3, .22, seg(t, 4.9, 6.3)), y: .08 + Math.sin(seg(t, 4.9, 6.3)*2.6)*.5, rot: t*7 }) });
 L(2,'icon5', 6.6, -.14,.66,.25, { rot: -.3, sway: .25, ...bob(0,.04,4), shadow: true });
 L(2,'icon3', 6.2, .84,.62,.22, { rot: .2, sway: .15, ...bob(0,.04,3,1), shadow: true });
@@ -139,6 +144,17 @@ for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, x = s*(.3 + .11*i), y = 
 L(4,'bush', 5.5, -1.14,-1.02,.52);  L(4,'bush', 5.5, 1.14,-1.02,.52, { flip: true });
 L(4,'flower_c', 5, -.94,-1.0,.34);  L(4,'flower_y', 5, .96,-1.0,.32);
 
+// Sparks drift up from the two braziers. Fade before wrapping.
+for (const side of [-1, 1]) for (let i = 0; i < 10; i++) {
+  const x = side*.62, seed = i + side*17;
+  L(3,'white',7.85,x,-.55,.006 + .006*rnd(seed),{ ...tint('coral', .82), ar: .6,
+    f: t => {
+      const age = (t*(.68 + .4*rnd(seed+1)) + rnd(seed+2)) % 1;
+      return { x: x + (.03 + .055*age)*Math.sin(5*t + seed), y: -.56 + age*.8,
+        a: Math.sin(age*Math.PI), rot: .4*Math.cos(5*t + seed) };
+    } });
+}
+
 /* светлячки, пыль, искры */
 for (const [st, n, col, sz, vy] of [[0,26,'gold',.009,.05],[1,44,'gold',.011,.08],[2,34,'cream',.008,.01],[3,26,'coral',.01,.14],[4,56,'gold',.01,.16]])
   for (let i = 0; i < n; i++) { const s = st*101 + i*7, x = rnd(s)*2.2 - 1.1, y = rnd(s+1)*2 - 1;
@@ -151,7 +167,7 @@ let TEX = null;   // задаётся после загрузки картино
 function sprites(t, cam) {
   const out = [], cr = Math.cos(cam.roll), sr = Math.sin(cam.roll);
   for (const s of LAYERS) {
-    const vis = s.st === 0 ? 1 : smooth((MID[s.st-1] + 3.5 - cam.zi)/7);
+    const vis = s.st === 0 ? 1 : dissolve(cam.zi, s.st-1);
     if (vis <= 0) continue;
     const dist = cam.zi - (STATION[s.st] - s.d);
     if (dist < .5) continue;
@@ -159,6 +175,11 @@ function sprites(t, cam) {
     if (o.hide || o.h <= 0) continue;
     const tx = TEX[s.tex], hh = s.d*TAN;
     let wx = o.x*hh*ASPECT, wy = o.y*hh;
+    // Clear the lens on either side while the patrol is still fully opaque.
+    if (s.tex === 'a_walk' || s.tex === 'a_swing') {
+      const step = smooth((.94 - dist/s.d)/.61);
+      wx += Math.sign(s.x)*step*.43*hh*ASPECT;
+    }
     if (s.bob) { wx += Math.sin(t*s.bob[2] + s.bob[3])*s.bob[0]*hh; wy += Math.cos(t*s.bob[2] + s.bob[3])*s.bob[1]*hh; }
     const k = 540/(dist*TAN);
     const sx = (wx - cam.x)*k, sy = (wy - cam.y)*k;

@@ -194,8 +194,26 @@ function blueReel(canvas,transparent=false){
     const lamp=ctx.createRadialGradient(70,84,1,70,84,18+16*pulse)
     lamp.addColorStop(0,'#fffada');lamp.addColorStop(.2,'#ffcc6d8a');lamp.addColorStop(1,'#ff9b4200')
     box(lamp,34,48,72,72);star(70,84,round(3+5*pulse),cream)
+    // Small timber landing on the far shore, picked up by the reflection pass.
+    box('#0b1936',367,151,53,3)
+    line('#28456b',367,150,416,150)
+    for(let i=0;i<6;i++)box('#071633',368+i*9,148,2,10)
+    for(const x of [371,398]){
+      box('#091934',x,139,1,13)
+      box('#0b1936',x-2,138,5,1)
+      box('#ffd287',x-1,139,3,3)
+      const glow=ctx.createRadialGradient(x,140,0,x,140,8)
+      glow.addColorStop(0,'#ffb251a8');glow.addColorStop(1,'#ff9b4200')
+      box(glow,x-8,132,16,16)
+    }
     // Low fishing boat in silhouette, mirrored by the water pass below.
     const bx=round(300+clock*5),by=round(154+sin(clock*4))
+    for(let i=0;i<12;i++){
+      const age=(clock*.64+rand(i+8))%1
+      ctx.globalAlpha=(1-age)*.7
+      box('#a2edff',bx+4-age*32,156+sin(i+clock*3),2+rand(i)*5)
+    }
+    ctx.globalAlpha=1
     box('#112248',bx,by,24,2);box('#112248',bx+3,by+2,18)
     box('#173058',bx+7,by-5,10,5);box('#091d40',bx+12,by-15,1,12)
     line('#264675',bx+12,by-13,bx+21,by)
@@ -226,6 +244,7 @@ function blueReel(canvas,transparent=false){
       ctx.drawImage(canvas,0,156-round(i*1.45+delta*3),448,1,shift,158+i,448,1)
       ctx.globalAlpha=smooth(clock/.85)*(.28+.17*sin(clock*3+i*8))*(1-depth)
       box('#a2edff',rand(i)*448+shift,158+i,8+14*depth)
+      if(i%4===0)box('#ffca77',371+shift,158+i,2+rand(i)*3)
       if(i%3)box('#ffd793',70+shift*1.4,158+i,rand(i)*6)
     }
     ctx.globalAlpha=1-smooth(t/.46)+smooth((t-2.42)/.58)

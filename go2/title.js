@@ -241,13 +241,13 @@ const KordaTitle=(()=>{
       }
     }
     element.onerror=()=>{if(scene===element)failIntro('Не удалось загрузить заставку. Повторите загрузку.')}
-    element.src='./intro/index.html?v=qa-8a3f10233a63'
+    element.src='./intro/index.html?v=qa-3fdcaac4fa50'
     opening.before(element)
   }
   function tick(now){
     if(!active||hidden()||bookOpen)return
     const dt=last?Math.max(0,now-last):0
-    if(dt>=(film&&unlock.hidden?15:32)||!last){
+    if((film&&unlock.hidden)||dt>=32||!last){
       last=now
       if(film){
         if(faulted)return

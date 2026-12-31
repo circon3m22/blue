@@ -43,14 +43,17 @@ void main(){ vec4 c = texture(uTex, uv); if(c.a < .004) discard;
   vec3 r = c.rgb/c.a; float l = dot(r, vec3(.3,.59,.11));
   r = mix(r, uTint*(.45 + l*1.15), uTk); o = vec4(r*c.a, c.a)*uAlpha; }`,
 
-bg: `uniform sampler2D uA, uB; uniform float uProg, uZoomA, uZoomB, uTime, uWaterA; uniform vec2 uOff;
+bg: `uniform sampler2D uA, uB; uniform float uProg, uZoomA, uZoomB, uTime, uWaterA, uWaterB; uniform vec2 uOff;
 vec3 pick(sampler2D t, float z, float water){ vec2 q = (uv - .5)/z + .5 + uOff;
   if(water > 0. && q.y < .46) q.x += sin(q.y*190. + uTime*3.1)*.0022*(.46 - q.y)*3.;
   return texture(t, clamp(q, .001, .999)).rgb; }
 void main(){ vec2 b = floor(uv*vec2(80.,45.)); vec2 q = b*24./vec2(1920.,1080.) - .5;
-  float th = length(q*vec2(1.78,1.))*.62 + hash(b)*.34; float p = uProg*1.12 - .04;
-  vec3 c = p > th ? pick(uB, uZoomB, 0.) : pick(uA, uZoomA, uWaterA);
-  if(uProg > 0. && uProg < 1. && p > th && p - th < .045) c = mix(c, vec3(1.,.82,.4), .75);
+  vec3 c = pick(uA, uZoomA, uWaterA);
+  if(uProg > 0.){
+    float edge = uProg*1.24 - .16 - length(q*vec2(1.78,1.))*.62 - hash(b)*.28;
+    c = mix(c, pick(uB, uZoomB, uWaterB), smoothstep(-.15,.15,edge));
+    c = mix(c, vec3(1.,.82,.4), .13*(1.-smoothstep(0.,.11,abs(edge))));
+  }
   o = vec4(c, 1.); }`,
 
 portal: `uniform vec3 uCam; uniform vec2 uCenter; uniform float uRoll, uScale, uSolid, uFoil, uRays, uTime;
@@ -222,7 +225,7 @@ async function createEngine(canvas, ASSETS) {
     bind(0, tex[bg.a].t); bind(1, tex[bg.b].t);
     gl.uniform1i(P.bg.u('uA'), 0); gl.uniform1i(P.bg.u('uB'), 1);
     gl.uniform1f(P.bg.u('uProg'), bg.p); gl.uniform1f(P.bg.u('uZoomA'), bg.za); gl.uniform1f(P.bg.u('uZoomB'), bg.zb);
-    gl.uniform1f(P.bg.u('uTime'), t); gl.uniform1f(P.bg.u('uWaterA'), bg.water);
+    gl.uniform1f(P.bg.u('uTime'), t); gl.uniform1f(P.bg.u('uWaterA'), bg.water); gl.uniform1f(P.bg.u('uWaterB'), bg.waterB);
     gl.uniform2f(P.bg.u('uOff'), cam.x*.004, cam.y*.004);
     draw();
     // слои коллажа, от дальних к ближним
