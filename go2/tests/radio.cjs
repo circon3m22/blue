@@ -25,4 +25,5 @@ test('transmissions use a single portrait panel and the master bus, without read
  next()
  assert(panel.hidden)
  assert.equal(stopped,started)
+ assert(r.quote('Катрол · Вижу огни у плотины.',3));assert.equal(nodes.b.textContent,'Катрол')
 })

@@ -96,7 +96,7 @@ body #fieldRadio:not([hidden]){
 }
 #fieldRadio>i{
  width:clamp(50px,8vw,68px);aspect-ratio:1;flex:none;image-rendering:pixelated;
- background:#315565 url(./radio-faces.png) 0 center/400% 100% no-repeat;
+ background:#315565 url(./radio-faces.png?v=56cba67d156d) 0 center/400% 100% no-repeat;
  clip-path:var(--ui-cut);box-shadow:inset 0 0 0 2px #7bb9c6
 }
 #fieldRadio[data-face="1"]>i{background-position:33.333% center;background-color:#315277}

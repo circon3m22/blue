@@ -40,7 +40,7 @@ globalThis.FieldRadio=(()=>{
     source.start(0,0,length)
   }
   // Four orthographic renders of the actual island actors, in sheet order.
-  const faces=['Кнопик','Черемша','Рыжик','Фонарщик']
+  const faces=['Кнопик','Черемша','Катрол','Фонарщик']
   function hide(){
     clearTimeout(timeout);silence()
     if(panel)panel.hidden=true
@@ -62,7 +62,7 @@ globalThis.FieldRadio=(()=>{
     if(seconds)timeout=setTimeout(hide,seconds*1000)
   }
   function quote(line,seconds){
-    const m=/^(Черемша|Кнопик|Рыжик|Фонарщик)(?: +\/ +по рации)? · (.+)$/.exec(line)
+    const m=/^(Черемша|Кнопик|Катрол|Фонарщик)(?: +\/ +по рации)? · (.+)$/.exec(line)
     if(!m)return false
     show(m[1],m[2],seconds)
     return true

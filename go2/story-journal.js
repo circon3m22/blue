@@ -3,7 +3,13 @@
 ;(()=>{
   const key='go2.storyjournal.1',TYPES=new Set(['clue','radio','event','task']);
   const clean=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
-  function read(){try{const p=JSON.parse(localStorage.getItem(key));if(p?.version===1&&Array.isArray(p.entries))return p.entries.filter(e=>clean(e.id,180)&&TYPES.has(e.type)&&clean(e.text,2400))}catch{}return []}
+  function currentNames(e){
+    const rename=s=>clean(s,2400).replace(/Рыжик/g,'Катрол')
+    const title=rename(e.title),text=rename(e.text)
+    if(title===e.title&&text===e.text)return e
+    return {...e,title,text,id:e.type==='radio'?idOf(title,text):e.id}
+  }
+  function read(){try{const p=JSON.parse(localStorage.getItem(key));if(p?.version===1&&Array.isArray(p.entries))return p.entries.filter(e=>clean(e.id,180)&&TYPES.has(e.type)&&clean(e.text,2400)).map(currentNames)}catch{}return []}
   let entries=read(),dialog,focus,category='task';
   function persist(){try{localStorage.setItem(key,JSON.stringify({version:1,entries}))}catch{}if(dialog?.open)render()}
   function idOf(name,text){let h=2166136261;for(const c of name+'\n'+text){h=Math.imul(h^c.charCodeAt(0),16777619)>>>0}return 'radio:'+h.toString(36)}

@@ -5,7 +5,7 @@ test('native UI keys distinguish a button and canvas',()=>{
  const button={target:{closest:()=>true},key:'Enter',code:'Enter'},canvas={target:{closest:()=>false},key:' ',code:'Space'};
  assert.equal(UI.nativeKey(button),true);assert.equal(UI.nativeKey(canvas),false);assert.equal(UI.nativeKey({...canvas,key:'Tab',code:'Tab'}),true);
  const help=Array.from(UI.desktop,e=>e.join(' ')).join(' ');
- for(const binding of ['1–8','Перезарядка X','Перекат Q','ЛКМ · J','Граната G','Действие · поднять / использовать / нести E','Тихий шаг V','Рюкзак R · I','Карта M'])assert.ok(help.includes(binding),binding);
+ for(const binding of ['1–8','Перезарядка X','Перекат Q','ЛКМ · J','Граната G','Действие · поднять / использовать / нести E','Тихий шаг Ctrl (удерживать)','Рюкзак R · I','Карта M'])assert.ok(help.includes(binding),binding);
  assert.ok(UI.touch.some(e=>e[0]==='Перекат'&&e[1].includes('кнопка')));
 });
 test('journal facts, objectives and radio survive reload without duplicates',()=>{
@@ -75,4 +75,29 @@ test('short screens keep a single raid card within view even with critical warni
  const p=UI.raidPosition(box,blocks,568,4,262);
  assert.ok(p.maxHeight>40,'must retain a useful single scrollable card');
  assert.ok(p.top>=88&&p.top+p.maxHeight<=206,p);
+});
+test('quiet movement lasts until both Ctrl keys are released, including loss of focus',()=>{
+ const html=src('index.html'),listeners={},bind=(name,fn)=>listeners[name]=fn;
+ const state={quiet:false},quietButton={hidden:false},qt={paused:false};
+ vm.runInNewContext(html.slice(html.indexOf('    function releaseQuiet('),html.indexOf('    function quietToggle(')),{
+   qt,quietButton,quietKeys:new Set(),addEventListener:bind,document:{addEventListener:bind},
+   W:true,w:{},landing:null,helm:{},keep:{},LastLight:{},KordaTitle:{},Go2UI:{nativeKey:()=>false,modal:()=>false},
+   FieldStealth:{setCrouch:v=>state.quiet=v}
+ });
+ const press=(code,repeat=false)=>listeners.keydown({code,repeat,ctrlKey:true});
+ const release=code=>listeners.keyup({type:'keyup',code});
+ press('ControlLeft');press('ControlLeft',true);press('ControlRight');release('ControlLeft');release('KeyW');
+ assert.equal(state.quiet,true);release('ControlRight');assert.equal(state.quiet,false);
+ press('ControlRight');listeners.blur({type:'blur'});assert.equal(state.quiet,false);
+ press('ControlLeft');listeners.visibilitychange({type:'visibilitychange'});assert.equal(state.quiet,false);
+ quietButton.hidden=true;press('ControlLeft');assert.equal(state.quiet,false);
+ quietButton.hidden=false;qt.paused=true;press('ControlLeft');assert.equal(state.quiet,false);
+});
+test('existing journal entries refer to Katrol without losing completion or duplicating radio calls',()=>{
+ const data={};const localStorage={getItem:k=>data[k]??null,setItem:(k,v)=>data[k]=v};
+ const boot=()=>vm.runInNewContext(src('story-journal.js')+';StoryJournal',{localStorage});
+ const old=boot();old.recordRadio('Рыжик','Приём.');old.task({id:'forest',title:'Стан',text:'Освободить Рыжика'});old.complete('forest');
+ const current=boot();assert.equal(current.entries[0].title,'Катрол');
+ assert.equal(current.recordRadio('Катрол','Приём.'),false);
+ assert.equal(current.entries[1].text,'Освободить Катрола');assert.equal(current.entries[1].done,true);
 });

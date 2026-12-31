@@ -480,7 +480,7 @@ function createEyrie(T,scene,art,castle,api){
     if(!restore&&!st.step)radio([
       'Черемша · На ветке у мельницы опять ходят составы. В старом депо остался ручной перевод стрелки. Посмотри там.',
       'Фонарщик · Я работал здесь до войны. Ищи щит между колёсами. Под ногами может ударить током.',
-      'Рыжик · Катушка встанет в проектор у входа. Прокрути плёнку с самого начала.'
+      'Катрол · У входа есть проектор. Заправь плёнку и отмотай к началу.'
     ][i])
     castle.persist()
   }
@@ -514,11 +514,11 @@ function createEyrie(T,scene,art,castle,api){
       const shot=line
       let note=0
       api.film(ending?'КООРДИНАТЫ ИСТОЧНИКА':'ГОРОД ПОД МАЯКОМ',ending?[
-        [.4,'Кнопик · Смотри, на схеме под маяком мигает огонь. Это сигнал о помощи!'],
+        [.4,'Кнопик · На схеме под маяком мигает точка. Три коротких, три длинных…'],
         [3.4,'Черемша · Нашёл люк на дорожке у башни. Приноси пластину, когда будешь готов.']
       ]:[
-        [.5,'Кнопик · Жёлтая энергия складывается в карту. Видишь башню посередине?'],
-        [3.38,'Черемша · Это наш маяк. Слышишь? Кто-то снизу отвечает на ваш сигнал бедствия.']
+        [.5,'Кнопик · На полу проступает карта побережья. В центре башня.'],
+        [3.38,'Черемша · Северный маяк. Под ним кто-то принял наш сигнал бедствия.']
       ],(cam,time,ease,dt)=>{
         if(shot!==line)return
         const rise=ease(.5,3.8),a=-.86+1.36*ease(0,6.6)
@@ -647,7 +647,7 @@ function createEyrie(T,scene,art,castle,api){
         interact=()=>{if(aligned){line.angle=0;nextStep()}else{st.lensTurn=(st.lensTurn+1)%8;api.play('signal',hero,.4,1);lineSave()}}
       }else if(!st.relay){
         target=pos(...line.plan.relay);near=dist(hero,target)<2.45;text='Восстанови отражатель на боковой галерее';actionName='Включить отражатель'
-        interact=()=>{st.relay=true;lineSave();api.play('signal',hero,.67,1.1);radio('Рыжик · Отражатель включён. Вернись к восточной линзе и замкни луч.')}
+        interact=()=>{st.relay=true;lineSave();api.play('signal',hero,.67,1.1);radio('Катрол · Отражатель включён. Вернись к восточной линзе и замкни луч.')}
       }else{
         line.angle=centre;text='Луч на метке · закрепи отражённую цепь!';actionName='Закрепить';interact=()=>{line.angle=0;nextStep()}
       }
@@ -717,7 +717,7 @@ function createEyrie(T,scene,art,castle,api){
     if(!restore&&!state().done)globalThis.StoryJournal?.task({id:'nests',title:'Гнёзда скебобов',text:'Освободи трёх птенцов и доберись до Белого Клюва.'})
     if(!restore&&api.film&&!saved.seenNest&&!saved.done&&!saved.saved){
       saved.seenNest=true;castle.persist();ui.hidden=true
-      api.film('ГОЛОСА ПОДО ЛЬДОМ',[[.5,'Кнопик · Слышишь? Это птенцы перекликаются.'],[3.4,'Черемша · Три голоса. Ищи клетки по обе стороны колодца и за ним.']],(cam,t,ease)=>{
+      api.film('ГОЛОСА ПОДО ЛЬДОМ',[[.5,'Кнопик · Слышу птенцов. Эхо мешает понять, откуда зовут.'],[3.4,'Черемша · Три голоса. Ищи клетки по обе стороны колодца и за ним.']],(cam,t,ease)=>{
         const id=Math.min(2,Math.floor(t/2.2)),q=cages[id].position
         const u=ease(id*2.2,id*2.2+2.2)
         torch.value.copy(q);torch.value.y+=2

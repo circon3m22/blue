@@ -396,7 +396,7 @@ function buildVoyage(scene,art,cove,port,shore,terrain,crossings=[]){
   }
   const [fx,fz]=offset(ForestPost.cage)
   const ranger=islandCharacter(art,'ranger')
-  ranger.name="Стан · следопыт Рыжик"
+  ranger.name="Стан · следопыт Катрол"
   ranger.position.set(fx,terrain(fx,fz),fz);scene.add(ranger)
   for(const name of ['journal','core','sounder']){
     const [x,z]=sites[name]

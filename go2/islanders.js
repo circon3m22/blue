@@ -1,9 +1,10 @@
 // Knopik proportions. Each articulated part is baked into one coloured mesh.
 // The face and its blinking eyes are separate so the muzzle never deforms.
 function islandCharacter(art,role){
-  const fox=role==='ranger',bear=role==='keeper',pilot=role==='pilot',smith=role==='smith'
+  const katrol=role==='ranger',fox=role==='cartographer',bear=role==='keeper',pilot=role==='pilot',smith=role==='smith'
   const [fur,shade,coat,collar,iris]={
-    ranger:[0xe57327,0x79332b,0x386047,0xe55734,0x65b175],
+    ranger:[0x884a33,0x542a24,0x1b6061,0xe29b38,0xbd772f],
+    cartographer:[0xe57327,0x79332b,0x386047,0xe55734,0x65b175],
     keeper:[0xae6240,0x60303a,0x226178,0xe3852b,0x63c1cc],
     pilot:[0x987663,0x503847,0x344c73,0x59baba,0x6bbbe3],
     smith:[0x707486,0x332b3c,0x684239,0x30958a,0xd19347]
@@ -46,15 +47,21 @@ function islandCharacter(art,role){
       oval(coat,s*.319,.63,.036,.13,.196,.146)
       oval(shade,s*.372,.485,.148,.118,.123,.119)
       oval(fur,s*.373,.477,.19,.102,.099,.098)
-      for(let j=-1;j<=1;j++)oval(cream,s*.375+j*.052,.46,.268,.024,.036,.024)
+      for(let j=-1;j<=1;j++)oval(katrol?fur:cream,s*.375+j*.052,.46,.268,.024,.036,.024)
       box(belt,s*.25,.371,.181,.118,.155,.09,0,s*.63)
       oval(gold,s*.264,.398,.222,.021,.022,.021)
     }
-    if(fox){
+    if(fox||katrol){
       box(belt,0,.601,-.24,.51,.51,.238)
       box(0xc78244,0,.719,-.357,.45,.21,.076)
       rod(belt,[-.214,.75,.19],[.223,.436,.254],.05)
       box(gold,-.074,.656,.283,.078,.084,.026,0,0,-.55)
+      if(katrol){
+        box(ink,.211,.58,.243,.134,.198,.087,0,.24)
+        box(0x84e8c1,.219,.628,.29,.097,.04,.019,0,.24)
+        for(let i=0;i<3;i++)box(0x65727a,.224,.565-.024*i,.292,.081,.009,.012,0,.24)
+        rod(ink,[.275,.654,.213],[.327,.872,.204],.013)
+      }
     }else if(bear){
       rod(ink,[.375,.5,.21],[.525,.557,.326],.024)
       box(0xffbf38,.52,.345,.33,.2,.26,.18)
@@ -73,6 +80,36 @@ function islandCharacter(art,role){
     oval(collar,.049,.744,.275,.09,.079,.07)
   })
   const head=part('face',({ring,box,pole,rod,oval,tri})=>{
+    if(katrol){
+      // A separate human silhouette on the shared blinking and walking rig.
+      const hair=0x211923
+      ring([shade,fur,fur,fur,fur,fur,fur],[
+        [-.37,0,0,.07],[-.317,.24,.247,.06],[-.2,.397,.376,.044],[-.046,.461,.436],
+        [.128,.47,.42],[.288,.44,.384],[.402,.32,.28],[.449,0,0]],16)
+      for(const s of pairs){
+        oval(fur,s*.45,-.034,.012,.09,.118,.074)
+        oval(shade,s*.469,-.027,.058,.044,.069,.032)
+        oval(0xffedce,s*.205,.019,.376,.119,.126,.069)
+        rod(hair,[s*.111,.164,.419],[s*.269,.183,.348],.027)
+        rod(shade,[0,-.212,.429],[s*.086,-.198,.421],.012)
+      }
+      oval(0x99583e,0,-.096,.434,.06,.044,.039)
+      oval(hair,0,.338,-.056,.501,.265,.454)
+      for(let j=0;j<14;j++){
+        const a=j*Math.PI/7,r=.124+.021*Math.sin(j*23)
+        oval(j%3?hair:0x32232a,.406*Math.sin(a),.363+.034*Math.cos(3*a),.348*Math.cos(a)-.028,r,r*1.14,r)
+      }
+      for(let j=-2;j<=2;j++)oval(0x2d2027,j*.146,.525-j*j*.012,.086,.146,.114,.157)
+      ring([0x124349,0x26857a,0x47af96],[[.203,.483,.433],[.224,.502,.45],[.305,.505,.456],[.332,.49,.442]],16)
+      box(gold,-.203,.26,.418,.092,.068,.024,0,-.41)
+      // Left ear receiver and boom microphone.
+      oval(ink,-.474,-.012,.045,.089,.148,.118)
+      oval(0x317a79,-.528,-.012,.05,.043,.104,.087)
+      rod(ink,[-.5,-.05,.113],[-.388,-.181,.312],.017)
+      rod(ink,[-.388,-.181,.312],[-.209,-.214,.427],.017)
+      oval(ink,-.209,-.214,.427,.052,.033,.031)
+      return
+    }
     ring([cream,cream,fur,fur,fur,fur,fur],[
       [-.365,0,0,.049],[-.314,.305,.261,.027],[-.203,.457,.369,.021],[-.066,.52,.444],
       [.145,.499,.417],[.292,.422,.351],[.389,.29,.25],[.425,0,0]])
@@ -153,6 +190,7 @@ function islandCharacter(art,role){
     })
     foot.position.set(.158*s,.278,0);body.add(foot);return foot
   })
+  if(katrol)body.scale.setScalar(.91)
   let tail
   if(fox){
     tail=part('brush',({ring})=>ring([shade,fur,fur,cream,cream],[[0,0,0],[.147,.13,.144,-.132,.18],
