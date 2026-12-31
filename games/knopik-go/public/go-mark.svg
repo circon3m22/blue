@@ -1,63 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 256 256" shape-rendering="crispEdges">
 <title>KNOPIK GO</title>
 <defs>
-  <radialGradient id="wine" cx="52%" cy="58%" r="74%">
-    <stop stop-color="#982e42"/><stop offset=".62" stop-color="#741d33"/><stop offset="1" stop-color="#491126"/>
+  <radialGradient id="night" cx="52%" cy="58%" r="74%">
+    <stop stop-color="#20334b"/><stop offset=".62" stop-color="#19213e"/><stop offset="1" stop-color="#101d2c"/>
   </radialGradient>
-  <g id="pistol"><path fill="#270e20" fill-opacity=".29" d="M-13 -7h2v2h-2zM-11 -7h2v2h-2zM-7 -7h2v2h-2zM-13 -5h2v2h-2zM-11 -5h2v2h-2zM-9 -5h2v2h-2zM-7 -5h2v2h-2zM-5 -5h2v2h-2zM-3 -5h2v2h-2zM-1 -5h2v2h-2zM1 -5h2v2h-2zM3 -5h2v2h-2zM5 -5h2v2h-2zM7 -5h2v2h-2zM9 -5h2v2h-2zM11 -5h2v2h-2zM13 -5h2v2h-2zM-11 -3h2v2h-2zM-9 -3h2v2h-2zM-7 -3h2v2h-2zM-5 -3h2v2h-2zM-3 -3h2v2h-2zM-1 -3h2v2h-2zM1 -3h2v2h-2zM9 -3h2v2h-2zM11 -3h2v2h-2zM-11 -1h2v2h-2zM-9 -1h2v2h-2zM-7 -1h2v2h-2zM-1 -1h2v2h-2zM3 -1h2v2h-2zM-11 1h2v2h-2zM-9 1h2v2h-2zM-7 1h2v2h-2zM3 1h2v2h-2zM-13 3h2v2h-2zM-11 3h2v2h-2zM-9 3h2v2h-2zM-7 3h2v2h-2zM-3 3h2v2h-2zM-1 3h2v2h-2zM1 3h2v2h-2zM-11 5h2v2h-2zM-9 5h2v2h-2zM-7 5h2v2h-2zM-15 7h2v2h-2zM-13 7h2v2h-2zM-11 7h2v2h-2zM-9 7h2v2h-2z"/><path fill="#ffb38b" fill-opacity=".105" d="M-11 -11h2v2h-2zM9 -11h2v2h-2zM-13 -9h2v2h-2zM-11 -9h2v2h-2zM-9 -9h2v2h-2zM-7 -9h2v2h-2zM-5 -9h2v2h-2zM-3 -9h2v2h-2zM-1 -9h2v2h-2zM1 -9h2v2h-2zM3 -9h2v2h-2zM5 -9h2v2h-2zM7 -9h2v2h-2zM9 -9h2v2h-2zM11 -9h2v2h-2zM13 -9h2v2h-2zM-9 -7h2v2h-2zM-5 -7h2v2h-2zM-3 -7h2v2h-2zM-1 -7h2v2h-2zM1 -7h2v2h-2zM3 -7h2v2h-2zM5 -7h2v2h-2zM7 -7h2v2h-2zM9 -7h2v2h-2zM11 -7h2v2h-2zM13 -7h2v2h-2zM-13 1h2v2h-2zM-5 3h2v2h-2zM-13 5h2v2h-2zM-15 9h2v2h-2zM-13 9h2v2h-2zM-11 9h2v2h-2zM-9 9h2v2h-2z"/></g>
-  <g id="burst"><path fill="#270e20" fill-opacity=".29" d="M-7 -11h2v2h-2zM1 -11h2v2h-2zM9 -11h2v2h-2zM-7 -9h2v2h-2zM-5 -9h2v2h-2zM1 -9h2v2h-2zM3 -9h2v2h-2zM7 -9h2v2h-2zM9 -9h2v2h-2zM-7 -7h2v2h-2zM-5 -7h2v2h-2zM-3 -7h2v2h-2zM-1 -7h2v2h-2zM1 -7h2v2h-2zM3 -7h2v2h-2zM5 -7h2v2h-2zM7 -7h2v2h-2zM-11 -5h2v2h-2zM-9 -5h2v2h-2zM-7 -5h2v2h-2zM-1 -5h2v2h-2zM1 -5h2v2h-2zM5 -5h2v2h-2zM7 -5h2v2h-2zM9 -5h2v2h-2zM-9 -3h2v2h-2zM-7 -3h2v2h-2zM3 -3h2v2h-2zM5 -3h2v2h-2zM7 -3h2v2h-2zM-11 -1h2v2h-2zM-9 -1h2v2h-2zM-7 -1h2v2h-2zM5 -1h2v2h-2zM7 -1h2v2h-2zM-13 1h2v2h-2zM-11 1h2v2h-2zM-9 1h2v2h-2zM3 1h2v2h-2zM5 1h2v2h-2zM7 1h2v2h-2zM9 1h2v2h-2zM-11 3h2v2h-2zM-9 3h2v2h-2zM-7 3h2v2h-2zM-1 3h2v2h-2zM1 3h2v2h-2zM5 3h2v2h-2zM7 3h2v2h-2zM9 3h2v2h-2zM-7 5h2v2h-2zM-5 5h2v2h-2zM-3 5h2v2h-2zM-1 5h2v2h-2zM1 5h2v2h-2zM3 5h2v2h-2zM-9 7h2v2h-2zM-7 7h2v2h-2zM-5 7h2v2h-2zM-1 7h2v2h-2zM3 7h2v2h-2zM5 7h2v2h-2zM-9 9h2v2h-2zM-1 9h2v2h-2zM5 9h2v2h-2z"/><path fill="#ffb38b" fill-opacity=".105" d="M-1 -15h2v2h-2zM11 -15h2v2h-2zM-11 -13h2v2h-2zM-1 -13h2v2h-2zM1 -13h2v2h-2zM-9 -11h2v2h-2zM-1 -11h2v2h-2zM-9 -9h2v2h-2zM-13 -5h2v2h-2zM-5 -5h2v2h-2zM-3 -5h2v2h-2zM3 -5h2v2h-2zM11 -5h2v2h-2zM13 -5h2v2h-2zM-5 -3h2v2h-2zM-3 -3h2v2h-2zM-1 -3h2v2h-2zM1 -3h2v2h-2zM-5 -1h2v2h-2zM-3 -1h2v2h-2zM-1 -1h2v2h-2zM1 -1h2v2h-2zM3 -1h2v2h-2zM-7 1h2v2h-2zM-5 1h2v2h-2zM-3 1h2v2h-2zM-1 1h2v2h-2zM1 1h2v2h-2zM-15 3h2v2h-2zM-13 3h2v2h-2zM-5 3h2v2h-2zM-3 3h2v2h-2zM3 3h2v2h-2zM11 3h2v2h-2zM11 7h2v2h-2zM-11 9h2v2h-2zM-1 11h2v2h-2zM7 11h2v2h-2zM-13 13h2v2h-2z"/></g>
+  <g id="pistol"><path fill="#081727" fill-opacity=".38" d="M-13 -7h2v2h-2zM-11 -7h2v2h-2zM-7 -7h2v2h-2zM-13 -5h2v2h-2zM-11 -5h2v2h-2zM-9 -5h2v2h-2zM-7 -5h2v2h-2zM-5 -5h2v2h-2zM-3 -5h2v2h-2zM-1 -5h2v2h-2zM1 -5h2v2h-2zM3 -5h2v2h-2zM5 -5h2v2h-2zM7 -5h2v2h-2zM9 -5h2v2h-2zM11 -5h2v2h-2zM13 -5h2v2h-2zM-11 -3h2v2h-2zM-9 -3h2v2h-2zM-7 -3h2v2h-2zM-5 -3h2v2h-2zM-3 -3h2v2h-2zM-1 -3h2v2h-2zM1 -3h2v2h-2zM9 -3h2v2h-2zM11 -3h2v2h-2zM-11 -1h2v2h-2zM-9 -1h2v2h-2zM-7 -1h2v2h-2zM-1 -1h2v2h-2zM3 -1h2v2h-2zM-11 1h2v2h-2zM-9 1h2v2h-2zM-7 1h2v2h-2zM3 1h2v2h-2zM-13 3h2v2h-2zM-11 3h2v2h-2zM-9 3h2v2h-2zM-7 3h2v2h-2zM-3 3h2v2h-2zM-1 3h2v2h-2zM1 3h2v2h-2zM-11 5h2v2h-2zM-9 5h2v2h-2zM-7 5h2v2h-2zM-15 7h2v2h-2zM-13 7h2v2h-2zM-11 7h2v2h-2zM-9 7h2v2h-2z"/><path fill="#8194b2" fill-opacity=".16" d="M-11 -11h2v2h-2zM9 -11h2v2h-2zM-13 -9h2v2h-2zM-11 -9h2v2h-2zM-9 -9h2v2h-2zM-7 -9h2v2h-2zM-5 -9h2v2h-2zM-3 -9h2v2h-2zM-1 -9h2v2h-2zM1 -9h2v2h-2zM3 -9h2v2h-2zM5 -9h2v2h-2zM7 -9h2v2h-2zM9 -9h2v2h-2zM11 -9h2v2h-2zM13 -9h2v2h-2zM-9 -7h2v2h-2zM-5 -7h2v2h-2zM-3 -7h2v2h-2zM-1 -7h2v2h-2zM1 -7h2v2h-2zM3 -7h2v2h-2zM5 -7h2v2h-2zM7 -7h2v2h-2zM9 -7h2v2h-2zM11 -7h2v2h-2zM13 -7h2v2h-2zM-13 1h2v2h-2zM-5 3h2v2h-2zM-13 5h2v2h-2zM-15 9h2v2h-2zM-13 9h2v2h-2zM-11 9h2v2h-2zM-9 9h2v2h-2z"/></g>
+  <g id="burst"><path fill="#081727" fill-opacity=".38" d="M-7 -11h2v2h-2zM1 -11h2v2h-2zM9 -11h2v2h-2zM-7 -9h2v2h-2zM-5 -9h2v2h-2zM1 -9h2v2h-2zM3 -9h2v2h-2zM7 -9h2v2h-2zM9 -9h2v2h-2zM-7 -7h2v2h-2zM-5 -7h2v2h-2zM-3 -7h2v2h-2zM-1 -7h2v2h-2zM1 -7h2v2h-2zM3 -7h2v2h-2zM5 -7h2v2h-2zM7 -7h2v2h-2zM-11 -5h2v2h-2zM-9 -5h2v2h-2zM-7 -5h2v2h-2zM-1 -5h2v2h-2zM1 -5h2v2h-2zM5 -5h2v2h-2zM7 -5h2v2h-2zM9 -5h2v2h-2zM-9 -3h2v2h-2zM-7 -3h2v2h-2zM3 -3h2v2h-2zM5 -3h2v2h-2zM7 -3h2v2h-2zM-11 -1h2v2h-2zM-9 -1h2v2h-2zM-7 -1h2v2h-2zM5 -1h2v2h-2zM7 -1h2v2h-2zM-13 1h2v2h-2zM-11 1h2v2h-2zM-9 1h2v2h-2zM3 1h2v2h-2zM5 1h2v2h-2zM7 1h2v2h-2zM9 1h2v2h-2zM-11 3h2v2h-2zM-9 3h2v2h-2zM-7 3h2v2h-2zM-1 3h2v2h-2zM1 3h2v2h-2zM5 3h2v2h-2zM7 3h2v2h-2zM9 3h2v2h-2zM-7 5h2v2h-2zM-5 5h2v2h-2zM-3 5h2v2h-2zM-1 5h2v2h-2zM1 5h2v2h-2zM3 5h2v2h-2zM-9 7h2v2h-2zM-7 7h2v2h-2zM-5 7h2v2h-2zM-1 7h2v2h-2zM3 7h2v2h-2zM5 7h2v2h-2zM-9 9h2v2h-2zM-1 9h2v2h-2zM5 9h2v2h-2z"/><path fill="#8194b2" fill-opacity=".16" d="M-1 -15h2v2h-2zM11 -15h2v2h-2zM-11 -13h2v2h-2zM-1 -13h2v2h-2zM1 -13h2v2h-2zM-9 -11h2v2h-2zM-1 -11h2v2h-2zM-9 -9h2v2h-2zM-13 -5h2v2h-2zM-5 -5h2v2h-2zM-3 -5h2v2h-2zM3 -5h2v2h-2zM11 -5h2v2h-2zM13 -5h2v2h-2zM-5 -3h2v2h-2zM-3 -3h2v2h-2zM-1 -3h2v2h-2zM1 -3h2v2h-2zM-5 -1h2v2h-2zM-3 -1h2v2h-2zM-1 -1h2v2h-2zM1 -1h2v2h-2zM3 -1h2v2h-2zM-7 1h2v2h-2zM-5 1h2v2h-2zM-3 1h2v2h-2zM-1 1h2v2h-2zM1 1h2v2h-2zM-15 3h2v2h-2zM-13 3h2v2h-2zM-5 3h2v2h-2zM-3 3h2v2h-2zM3 3h2v2h-2zM11 3h2v2h-2zM11 7h2v2h-2zM-11 9h2v2h-2zM-1 11h2v2h-2zM7 11h2v2h-2zM-13 13h2v2h-2z"/></g>
 </defs>
-<rect width="256" height="256" fill="url(#wine)"/>
-<use xlink:href="#pistol" transform="translate(-88 4) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(-36 4) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(16 4) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(68 4) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(120 4) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(172 4) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(224 4) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(-72 44) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(-20 44) rotate(23)"/>
-<use xlink:href="#burst" transform="translate(32 44) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(84 44) rotate(23)"/>
-<use xlink:href="#burst" transform="translate(136 44) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(188 44) rotate(23)"/>
-<use xlink:href="#burst" transform="translate(240 44) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(-56 84) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(-4 84) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(48 84) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(100 84) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(152 84) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(204 84) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(256 84) rotate(-26)"/>
-<use xlink:href="#pistol" transform="translate(-24 172) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(28 172) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(80 172) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(132 172) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(184 172) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(236 172) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(288 172) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(-8 212) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(44 212) rotate(23)"/>
-<use xlink:href="#burst" transform="translate(96 212) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(148 212) rotate(23)"/>
-<use xlink:href="#burst" transform="translate(200 212) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(252 212) rotate(23)"/>
-<use xlink:href="#burst" transform="translate(304 212) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(8 252) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(60 252) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(112 252) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(164 252) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(216 252) rotate(-26)"/>
-<use xlink:href="#burst" transform="translate(268 252) rotate(0)"/>
-<use xlink:href="#pistol" transform="translate(320 252) rotate(-26)"/>
-<g transform="translate(128 128) scale(1) translate(-115 -25)"><g data-app-icon-lettermark="KNOPIK GO">
-  <path d="M5 9h5v5h-5zM21 9h5v5h-5zM5 13h5v5h-5zM17 13h5v5h-5zM5 17h5v5h-5zM13 17h5v5h-5zM5 21h5v5h-5zM9 21h5v5h-5zM5 25h5v5h-5zM13 25h5v5h-5zM5 29h5v5h-5zM17 29h5v5h-5zM5 33h5v5h-5zM21 33h5v5h-5zM30 9h5v5h-5zM46 9h5v5h-5zM30 13h5v5h-5zM34 13h5v5h-5zM46 13h5v5h-5zM30 17h5v5h-5zM38 17h5v5h-5zM46 17h5v5h-5zM30 21h5v5h-5zM42 21h5v5h-5zM46 21h5v5h-5zM30 25h5v5h-5zM46 25h5v5h-5zM30 29h5v5h-5zM46 29h5v5h-5zM30 33h5v5h-5zM46 33h5v5h-5zM59 9h5v5h-5zM63 9h5v5h-5zM67 9h5v5h-5zM55 13h5v5h-5zM71 13h5v5h-5zM55 17h5v5h-5zM71 17h5v5h-5zM55 21h5v5h-5zM71 21h5v5h-5zM55 25h5v5h-5zM71 25h5v5h-5zM55 29h5v5h-5zM71 29h5v5h-5zM59 33h5v5h-5zM63 33h5v5h-5zM67 33h5v5h-5zM80 9h5v5h-5zM84 9h5v5h-5zM88 9h5v5h-5zM92 9h5v5h-5zM80 13h5v5h-5zM96 13h5v5h-5zM80 17h5v5h-5zM96 17h5v5h-5zM80 21h5v5h-5zM84 21h5v5h-5zM88 21h5v5h-5zM92 21h5v5h-5zM80 25h5v5h-5zM80 29h5v5h-5zM80 33h5v5h-5zM105 9h5v5h-5zM109 9h5v5h-5zM113 9h5v5h-5zM117 9h5v5h-5zM121 9h5v5h-5zM113 13h5v5h-5zM113 17h5v5h-5zM113 21h5v5h-5zM113 25h5v5h-5zM113 29h5v5h-5zM105 33h5v5h-5zM109 33h5v5h-5zM113 33h5v5h-5zM117 33h5v5h-5zM121 33h5v5h-5zM130 9h5v5h-5zM146 9h5v5h-5zM130 13h5v5h-5zM142 13h5v5h-5zM130 17h5v5h-5zM138 17h5v5h-5zM130 21h5v5h-5zM134 21h5v5h-5zM130 25h5v5h-5zM138 25h5v5h-5zM130 29h5v5h-5zM142 29h5v5h-5zM130 33h5v5h-5zM146 33h5v5h-5z" fill="#301224" stroke="#301224" stroke-width="7" transform="translate(0 3)"/>
-  <path d="M5 9h5v5h-5zM21 9h5v5h-5zM5 13h5v5h-5zM17 13h5v5h-5zM5 17h5v5h-5zM13 17h5v5h-5zM5 21h5v5h-5zM9 21h5v5h-5zM5 25h5v5h-5zM13 25h5v5h-5zM5 29h5v5h-5zM17 29h5v5h-5zM5 33h5v5h-5zM21 33h5v5h-5zM30 9h5v5h-5zM46 9h5v5h-5zM30 13h5v5h-5zM34 13h5v5h-5zM46 13h5v5h-5zM30 17h5v5h-5zM38 17h5v5h-5zM46 17h5v5h-5zM30 21h5v5h-5zM42 21h5v5h-5zM46 21h5v5h-5zM30 25h5v5h-5zM46 25h5v5h-5zM30 29h5v5h-5zM46 29h5v5h-5zM30 33h5v5h-5zM46 33h5v5h-5zM59 9h5v5h-5zM63 9h5v5h-5zM67 9h5v5h-5zM55 13h5v5h-5zM71 13h5v5h-5zM55 17h5v5h-5zM71 17h5v5h-5zM55 21h5v5h-5zM71 21h5v5h-5zM55 25h5v5h-5zM71 25h5v5h-5zM55 29h5v5h-5zM71 29h5v5h-5zM59 33h5v5h-5zM63 33h5v5h-5zM67 33h5v5h-5zM80 9h5v5h-5zM84 9h5v5h-5zM88 9h5v5h-5zM92 9h5v5h-5zM80 13h5v5h-5zM96 13h5v5h-5zM80 17h5v5h-5zM96 17h5v5h-5zM80 21h5v5h-5zM84 21h5v5h-5zM88 21h5v5h-5zM92 21h5v5h-5zM80 25h5v5h-5zM80 29h5v5h-5zM80 33h5v5h-5zM105 9h5v5h-5zM109 9h5v5h-5zM113 9h5v5h-5zM117 9h5v5h-5zM121 9h5v5h-5zM113 13h5v5h-5zM113 17h5v5h-5zM113 21h5v5h-5zM113 25h5v5h-5zM113 29h5v5h-5zM105 33h5v5h-5zM109 33h5v5h-5zM113 33h5v5h-5zM117 33h5v5h-5zM121 33h5v5h-5zM130 9h5v5h-5zM146 9h5v5h-5zM130 13h5v5h-5zM142 13h5v5h-5zM130 17h5v5h-5zM138 17h5v5h-5zM130 21h5v5h-5zM134 21h5v5h-5zM130 25h5v5h-5zM138 25h5v5h-5zM130 29h5v5h-5zM142 29h5v5h-5zM130 33h5v5h-5zM146 33h5v5h-5z" fill="#301224" stroke="#301224" stroke-width="5"/>
-  <path d="M5 9h5v5h-5zM21 9h5v5h-5zM5 13h5v5h-5zM17 13h5v5h-5zM5 17h5v5h-5zM13 17h5v5h-5zM5 21h5v5h-5zM9 21h5v5h-5zM5 25h5v5h-5zM13 25h5v5h-5zM5 29h5v5h-5zM17 29h5v5h-5zM5 33h5v5h-5zM21 33h5v5h-5zM30 9h5v5h-5zM46 9h5v5h-5zM30 13h5v5h-5zM34 13h5v5h-5zM46 13h5v5h-5zM30 17h5v5h-5zM38 17h5v5h-5zM46 17h5v5h-5zM30 21h5v5h-5zM42 21h5v5h-5zM46 21h5v5h-5zM30 25h5v5h-5zM46 25h5v5h-5zM30 29h5v5h-5zM46 29h5v5h-5zM30 33h5v5h-5zM46 33h5v5h-5zM59 9h5v5h-5zM63 9h5v5h-5zM67 9h5v5h-5zM55 13h5v5h-5zM71 13h5v5h-5zM55 17h5v5h-5zM71 17h5v5h-5zM55 21h5v5h-5zM71 21h5v5h-5zM55 25h5v5h-5zM71 25h5v5h-5zM55 29h5v5h-5zM71 29h5v5h-5zM59 33h5v5h-5zM63 33h5v5h-5zM67 33h5v5h-5zM80 9h5v5h-5zM84 9h5v5h-5zM88 9h5v5h-5zM92 9h5v5h-5zM80 13h5v5h-5zM96 13h5v5h-5zM80 17h5v5h-5zM96 17h5v5h-5zM80 21h5v5h-5zM84 21h5v5h-5zM88 21h5v5h-5zM92 21h5v5h-5zM80 25h5v5h-5zM80 29h5v5h-5zM80 33h5v5h-5zM105 9h5v5h-5zM109 9h5v5h-5zM113 9h5v5h-5zM117 9h5v5h-5zM121 9h5v5h-5zM113 13h5v5h-5zM113 17h5v5h-5zM113 21h5v5h-5zM113 25h5v5h-5zM113 29h5v5h-5zM105 33h5v5h-5zM109 33h5v5h-5zM113 33h5v5h-5zM117 33h5v5h-5zM121 33h5v5h-5zM130 9h5v5h-5zM146 9h5v5h-5zM130 13h5v5h-5zM142 13h5v5h-5zM130 17h5v5h-5zM138 17h5v5h-5zM130 21h5v5h-5zM134 21h5v5h-5zM130 25h5v5h-5zM138 25h5v5h-5zM130 29h5v5h-5zM142 29h5v5h-5zM130 33h5v5h-5zM146 33h5v5h-5z" fill="#fff1d1"/>
-  <path fill="#291321" d="M162 0h62v4h5v42h-5v4h-62v-4h-5V4h5z"/>
-  <path fill="#e98622" d="M162 4h62v39h-62z"/>
-  <path fill="#ffd43f" d="M162 4h62v36h-62z"/>
-  <path fill="#fff39a" d="M162 4h62v2h-62z"/>
-  <path fill="#281933" d="M171 9h5v5h-5zM176 9h5v5h-5zM181 9h5v5h-5zM166 13h5v5h-5zM186 13h5v5h-5zM166 17h5v5h-5zM166 21h5v5h-5zM176 21h5v5h-5zM181 21h5v5h-5zM186 21h5v5h-5zM166 25h5v5h-5zM186 25h5v5h-5zM166 29h5v5h-5zM186 29h5v5h-5zM171 33h5v5h-5zM176 33h5v5h-5zM181 33h5v5h-5zM200 9h5v5h-5zM205 9h5v5h-5zM210 9h5v5h-5zM195 13h5v5h-5zM215 13h5v5h-5zM195 17h5v5h-5zM215 17h5v5h-5zM195 21h5v5h-5zM215 21h5v5h-5zM195 25h5v5h-5zM215 25h5v5h-5zM195 29h5v5h-5zM215 29h5v5h-5zM200 33h5v5h-5zM205 33h5v5h-5zM210 33h5v5h-5z"/>
+<rect width="256" height="256" fill="url(#night)"/>
+<use xlink:href="#pistol" transform="translate(-88 4)"/>
+<use xlink:href="#burst" transform="translate(-36 4)"/>
+<use xlink:href="#pistol" transform="translate(16 4)"/>
+<use xlink:href="#burst" transform="translate(68 4)"/>
+<use xlink:href="#pistol" transform="translate(120 4)"/>
+<use xlink:href="#burst" transform="translate(172 4)"/>
+<use xlink:href="#pistol" transform="translate(224 4)"/>
+<use xlink:href="#burst" transform="translate(-72 44)"/>
+<use xlink:href="#pistol" transform="translate(-20 44)"/>
+<use xlink:href="#burst" transform="translate(32 44)"/>
+<use xlink:href="#pistol" transform="translate(84 44)"/>
+<use xlink:href="#burst" transform="translate(136 44)"/>
+<use xlink:href="#pistol" transform="translate(188 44)"/>
+<use xlink:href="#burst" transform="translate(240 44)"/>
+<use xlink:href="#pistol" transform="translate(-56 84)"/>
+<use xlink:href="#burst" transform="translate(-4 84)"/>
+<use xlink:href="#pistol" transform="translate(48 84)"/>
+<use xlink:href="#burst" transform="translate(100 84)"/>
+<use xlink:href="#pistol" transform="translate(152 84)"/>
+<use xlink:href="#burst" transform="translate(204 84)"/>
+<use xlink:href="#pistol" transform="translate(256 84)"/>
+<use xlink:href="#pistol" transform="translate(-24 172)"/>
+<use xlink:href="#burst" transform="translate(28 172)"/>
+<use xlink:href="#pistol" transform="translate(80 172)"/>
+<use xlink:href="#burst" transform="translate(132 172)"/>
+<use xlink:href="#pistol" transform="translate(184 172)"/>
+<use xlink:href="#burst" transform="translate(236 172)"/>
+<use xlink:href="#pistol" transform="translate(288 172)"/>
+<use xlink:href="#burst" transform="translate(-8 212)"/>
+<use xlink:href="#pistol" transform="translate(44 212)"/>
+<use xlink:href="#burst" transform="translate(96 212)"/>
+<use xlink:href="#pistol" transform="translate(148 212)"/>
+<use xlink:href="#burst" transform="translate(200 212)"/>
+<use xlink:href="#pistol" transform="translate(252 212)"/>
+<use xlink:href="#burst" transform="translate(304 212)"/>
+<use xlink:href="#pistol" transform="translate(8 252)"/>
+<use xlink:href="#burst" transform="translate(60 252)"/>
+<use xlink:href="#pistol" transform="translate(112 252)"/>
+<use xlink:href="#burst" transform="translate(164 252)"/>
+<use xlink:href="#pistol" transform="translate(216 252)"/>
+<use xlink:href="#burst" transform="translate(268 252)"/>
+<use xlink:href="#pistol" transform="translate(320 252)"/>
+<g transform="translate(128 128) scale(4) translate(-28 -5.5)"><g data-app-icon-lettermark="KNOPIK GO">
+  <path d="M0 2h1v1h-1zM4 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM0 7h1v1h-1zM3 7h1v1h-1zM0 8h1v1h-1zM4 8h1v1h-1zM6 2h1v1h-1zM10 2h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM10 3h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM6 6h1v1h-1zM10 6h1v1h-1zM6 7h1v1h-1zM10 7h1v1h-1zM6 8h1v1h-1zM10 8h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM16 3h1v1h-1zM12 4h1v1h-1zM16 4h1v1h-1zM12 5h1v1h-1zM16 5h1v1h-1zM12 6h1v1h-1zM16 6h1v1h-1zM12 7h1v1h-1zM16 7h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM15 8h1v1h-1zM18 2h1v1h-1zM19 2h1v1h-1zM20 2h1v1h-1zM21 2h1v1h-1zM18 3h1v1h-1zM22 3h1v1h-1zM18 4h1v1h-1zM22 4h1v1h-1zM18 5h1v1h-1zM19 5h1v1h-1zM20 5h1v1h-1zM21 5h1v1h-1zM18 6h1v1h-1zM18 7h1v1h-1zM18 8h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM27 2h1v1h-1zM28 2h1v1h-1zM26 3h1v1h-1zM26 4h1v1h-1zM26 5h1v1h-1zM26 6h1v1h-1zM26 7h1v1h-1zM24 8h1v1h-1zM25 8h1v1h-1zM26 8h1v1h-1zM27 8h1v1h-1zM28 8h1v1h-1zM30 2h1v1h-1zM34 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h1v1h-1zM32 4h1v1h-1zM30 5h1v1h-1zM31 5h1v1h-1zM30 6h1v1h-1zM32 6h1v1h-1zM30 7h1v1h-1zM33 7h1v1h-1zM30 8h1v1h-1zM34 8h1v1h-1z" fill="#fff5da"/>
+  <path fill="#8e473d" d="M38 0h18v11H38Z"/>
+  <path fill="#fff1d1" d="M42 2h1v1h-1zM43 2h1v1h-1zM44 2h1v1h-1zM41 3h1v1h-1zM45 3h1v1h-1zM41 4h1v1h-1zM41 5h1v1h-1zM43 5h1v1h-1zM44 5h1v1h-1zM45 5h1v1h-1zM41 6h1v1h-1zM45 6h1v1h-1zM41 7h1v1h-1zM45 7h1v1h-1zM42 8h1v1h-1zM43 8h1v1h-1zM44 8h1v1h-1zM49 2h1v1h-1zM50 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM52 3h1v1h-1zM48 4h1v1h-1zM52 4h1v1h-1zM48 5h1v1h-1zM52 5h1v1h-1zM48 6h1v1h-1zM52 6h1v1h-1zM48 7h1v1h-1zM52 7h1v1h-1zM49 8h1v1h-1zM50 8h1v1h-1zM51 8h1v1h-1z"/>
 </g></g>
 </svg>

@@ -16,7 +16,7 @@ const Arsenal=(()=>{
     ...Object.fromEntries(Object.entries(gameNames).map(([id,name])=>[
       'game_'+id,['Тушка '+name,0,1,'Скупщик · '+gamePrices['game_'+id]+' ◈ за штуку']])),
     // Keep the old item key so existing purchases become bottles.
-    tea:['Живчик',18,1,'20 с · скорость +40% · урон ×2 · защита от одного удара'],
+    tea:['Живчик',18,1,'20 с · скорость +40% · урон ×2 · защита от одного удара · −1 дополнительное сердце'],
     carcass:['Тушка',0,1,'Скупщик в лавке · 2 дублона'],
     hemp:['Конопля',0,1,'Волокно для пошива одежды'],
     berry:['Клюква',0,1,craftCost+' ягод → 1 шприц'],
@@ -52,6 +52,7 @@ const Arsenal=(()=>{
     const fresh={bag:{},wear:{},hp:{},clips:guns.map(()=>0),opened:{},weapon:0}
     state=value?.bag&&value?.clips?value:fresh
     state.opened??={}
+    state.thermalHearts=Math.min(6,Math.max(0,Number.isFinite(state.thermalHearts)?Math.floor(state.thermalHearts):0))
     if(!state.pendingDrops||typeof state.pendingDrops!=="object"||Array.isArray(state.pendingDrops))state.pendingDrops={}
     if(!Number.isSafeInteger(state.dropSerial)||state.dropSerial<0)state.dropSerial=0
     for(const id of Object.keys(state.pendingDrops)){
@@ -81,7 +82,7 @@ const Arsenal=(()=>{
     if(batch){deferredPersist=true;return}
     try{localStorage.setItem(key,JSON.stringify(state))}catch{}
     if(typeof FieldBook!=='undefined')FieldBook.inventory(state.bag)
-    api.changed?.()
+    api.changed?.();renderThermalHearts()
   }
   const qty=id=>state.bag[id]||0
   const allowed=i=>i===0||qty(guns[i])>0
@@ -118,6 +119,7 @@ const Arsenal=(()=>{
     if(!qty('tea')||state.energy>0)return false
     if(!--state.bag.tea)delete state.bag.tea
     state.energy=20;state.guard=true
+    if(state.thermalHearts>0)state.thermalHearts--
     persist()
     return true
   }
@@ -154,7 +156,31 @@ const Arsenal=(()=>{
       persist()
       return true
     }
+    if(state.thermalHearts>0){
+      state.thermalHearts--;persist();api.note?.('Дополнительное сердце · удар поглощён');return true
+    }
     return false
+  }
+  function gainThermal(){
+    if(state.thermalHearts>=6)return false;
+    state.thermalHearts++;persist();return true
+  }
+  function renderThermalHearts(){
+    if(typeof document==='undefined')return;
+    const hearts=document.getElementById?.('hearts'),base=hearts?.querySelector?.('.heart');if(!hearts||!base)return;
+    let group=hearts.querySelector('#thermalHearts');
+    if(!state.thermalHearts&&!group?.children?.length)return;
+    if(!group){group=document.createElement('span');group.id='thermalHearts';group.setAttribute('role','img');hearts.append(group);}
+    if(!group.children||typeof group.replaceChildren!=='function')return;
+    if(group.children.length!==state.thermalHearts){
+      group.replaceChildren();
+      for(let i=0;i<state.thermalHearts;i++){
+        const heart=base.cloneNode(true);heart.setAttribute('class','thermal-heart');heart.style.cssText='width:clamp(13px,3.8vw,20px);height:clamp(13px,3.8vw,20px);color:#e5ae49';
+        const highlights=heart.querySelectorAll('.glint');if(highlights[0])highlights[0].setAttribute('fill','#f8c76d');if(highlights[1])highlights[1].setAttribute('fill','#ffe1a0');
+        group.append(heart);
+      }
+    }
+    group.setAttribute('aria-label','Дополнительные сердца: '+state.thermalHearts+' из 6');
   }
   function reload(i,capacity){
     if(!allowed(i)||!capacity)return 0
@@ -327,7 +353,7 @@ const Arsenal=(()=>{
     return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)*load
   }
   const api={storeDrop,claimDrop,claimSnapshot,restoreClaim,storeBody,clearBodies,trophyFor,gamePrices,gameQuote,craftCost,patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
-    get state(){return state},get weapon(){return state.weapon},
+    gainThermal,renderThermalHearts,get thermalHearts(){return state.thermalHearts},get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},
     get protection(){return Object.values(state.wear).reduce((s,id)=>s+(state.hp[id]||0),0)}}

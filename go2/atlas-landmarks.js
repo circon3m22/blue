@@ -208,6 +208,9 @@ globalThis.IslandAtlas=(()=>{
       }else{
         rect(g,-3,0,2,10,'#fff2c6');poly(g,[[-2,-5],[5,-5],[3,-2],[5,1],[-2,1]],'#fff2c6')
       }
+    }else if(kind==='spring'){
+      oval(g,0,3,5,'#367b83');rect(g,0,3,7,1,'#b4e1ce');
+      for(const x of [-3,0,3]){rect(g,x,-2,1,5,ink);rect(g,x+1,-5,1,3,ink);}
     }else if(kind==='camp'){
       poly(g,[[-6,4],[0,-5],[6,4]],ink);poly(g,[[0,-1],[2,4],[-2,4]],gold);
     }else if(kind==='nest'){

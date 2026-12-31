@@ -260,3 +260,14 @@ body.at-title #titleScene .titleLockup button{white-space:nowrap}
 #titleModeTag:not([hidden]){position:absolute;top:max(8px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));padding:6px 9px;background:#27203fdb;border-left:3px solid #ffca57;font:clamp(12px,2.4dvh,18px)/1.1 Tiny,monospace;color:#ffe1a0;pointer-events:none;z-index:3}
 #titleScene.showReel #titleModeTag{display:none}
 html:has(body.at-title),body.at-title,#titleScene:not(.showReel),#titleScene:not(.showReel) .titleLockup,#titleScene:not(.showReel) .titleLockup *{touch-action:pan-y pinch-zoom}
+
+/* Thermal reserve: no extra empty slots and no interference with base HP. */
+#thermalHearts{display:inline-flex;gap:1px;align-items:center;margin-left:3px;color:#edb954}
+#thermalHearts:empty{display:none}
+#thermalHearts .thermal-heart{width:20px;height:19px;flex:none}
+#springRest.panel{margin-top:5px;max-width:min(230px,48vw);display:grid;grid-template-columns:1fr;gap:3px;padding:5px 8px;color:#e3e7d0}
+#springRest[hidden]{display:none!important}
+#springRest strong{color:#8ed8ca;font-size:12px}
+#springRest span{font-size:12px;color:#f2dda4}
+#springRest i{height:3px;background:linear-gradient(90deg,#efbd67 var(--spring-progress,0%),#403b50 var(--spring-progress,0%))}
+@media(max-height:500px),(max-width:760px){#thermalHearts .thermal-heart{width:15px;height:15px}#thermalHearts{gap:0;margin-left:2px}}

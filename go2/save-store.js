@@ -29,6 +29,7 @@
     if(v.hp!=null&&Object.values(v.hp).some(x=>!int(x)))return false;
     if(v.clips!=null&&(!Array.isArray(v.clips)||v.clips.length>32||v.clips.some(x=>!int(x))))return false;
     if(v.weapon!=null&&(!int(v.weapon)||v.weapon>=32))return false;
+    if(v.thermalHearts!=null&&(!int(v.thermalHearts)||v.thermalHearts>6))return false;
     return true;
   }
   function keepData(v){return safeObj(v)&&['seen','dead','used','opened','loot','flags'].every(k=>!Object.hasOwn(v,k)||safeObj(v[k]))&&['eyrie','ending'].every(k=>v[k]==null||safeObj(v[k]));}

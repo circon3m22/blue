@@ -159,9 +159,10 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     bottle.classList.toggle('charged',left>0)
   }
   bottle.onclick=()=>{
+    const extra=Arsenal.thermalHearts;
     if(!canAct()||document.querySelector('dialog[open]')||!Arsenal.drink())return
     refreshDrink();audio.play('heal',player,.52,1.35)
-    say('Живчик · 20 с',1.25)
+    say(extra?'Живчик · 20 с · −1 доп. сердце':'Живчик · 20 с',1.25)
   }
   const journal=(id,title,text,type='event')=>globalThis.StoryJournal?.record({id,title,text,type})
   const task=(n,text)=>globalThis.StoryJournal?.task({id:'mission-'+n,title:titles[n]||'Замок',text})

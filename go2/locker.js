@@ -336,8 +336,9 @@ const Locker=(()=>{
           message=selected==='apple'?'+1 Живчик':'+1 шприц'
           if(!A.qty(selected))selected=null
         }else if(selected==='tea'){
+          const extra=A.thermalHearts;
           if(!A.drink())return
-          message='Живчик действует'
+          message=extra?'Живчик действует · −1 доп. сердце':'Живчик действует'
         }else if(slot)A.wear(selected)
         else if(weapon>=0){A.pick(weapon);message='Оружие выбрано'}
         else{choose(bomb);message='Выбрано для броска'}
