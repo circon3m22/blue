@@ -12,7 +12,31 @@ const Arsenal=(()=>{
       target.rabbit?(target.species||'rabbit'):target.wild?target.species:null
     return species&&Object.hasOwn(gameNames,species)?'game_'+species:null
   }
+  // KORDA • shop pieces are permanent, cosmetic and use the standard slots.
+  const collection={
+    skipper:['Фуражка «Бриз»',14,'head','efe6cd','233659','Лаковый козырёк, золотой шнур'],
+    reefs:['Панама «Риф»',8,'head','29998f','f5db88','Лён с контрастной строчкой'],
+    summit:['Шапка «Перевал»',7,'head','a53849','ffe8c9','Рельефная вязка и помпон'],
+    canyon:['Шляпа «Бархан»',12,'head','b97c41','532e31','Широкие поля и перо'],
+    aviator:['Шлем «Пилот»',18,'head','61362d','71c9d3','Кожа и очки в медной оправе'],
+    neon:['Козырёк «Волна»',9,'head','503485','65f1cd','Мятная окантовка и открытый верх'],
+    varsity:['Бомбер «Клуб 02»',16,'body','8e253f','ffe8bc','Светлые рукава и нашивка K'],
+    diver:['Гидрокостюм «Глубина»',15,'body','20374a','23ccc0','Бирюзовые вставки и баллон'],
+    palmprint:['Рубашка «Оазис»',10,'body','f17a55','215f58','Пальмовый принт и костяные пуговицы'],
+    officer:['Китель «Адмирал»',25,'body','202947','eabd59','Эполеты и два ряда латунных пуговиц'],
+    trek:['Жилет «Атлас»',13,'body','8a904b','e6be78','Накладные карманы и походный ранец'],
+    glacier:['Пуховик «Иней»',19,'body','5088c0','e6f4f3','Стёганый нейлон и меховой ворот'],
+    street:['Худи «Сирень»',12,'body','9061bd','ffcbdf','Объёмный капюшон и карман кенгуру'],
+    regatta:['Поло «Регата»',9,'body','f0e2b9','245ac1','Диагональная полоса и номер 2'],
+    ember:['Косуха «Искра»',21,'body','30283b','ff6845','Косая молния и огненная вышивка'],
+    court:['Кеды «Корт»',6,'feet','f0e5cd','3c897c','Зелёные полосы и резиновый носок'],
+    alpine:['Ботинки «Склон»',11,'feet','90502f','ffd151','Рифлёная подошва и жёлтые шнурки'],
+    tide:['Сапоги «Прилив»',8,'feet','e4a126','29435a','Высокие голенища с манжетами'],
+    dash:['Кроссовки «Импульс»',13,'feet','303260','ff5683','Клинья на пятках и яркий рант'],
+    deck:['Топсайдеры «Яхта»',9,'feet','336395','f0c897','Плетёный кант и кожаные завязки']
+  }
   const catalog={
+    ...Object.fromEntries(Object.entries(collection).map(([id,[name,price,slot,c,,detail]])=>[id,[name,price,1,detail,slot,0,c]])),
     ...Object.fromEntries(Object.entries(gameNames).map(([id,name])=>[
       'game_'+id,['Тушка '+name,0,1,'Скупщик · '+gamePrices['game_'+id]+' ◈ за штуку']])),
     // Keep the old item key so existing purchases become bottles.
@@ -364,7 +388,7 @@ const Arsenal=(()=>{
     const load=challenge&&running&&boots?(state.wear.body==='gold'?.90:state.wear.body==='steel'?.94:1):1;
     return brush*(state.energy>0?1.4:1)*(running&&boots&&state.wear.feet==='boots'?1.1:1)*load
   }
-  const api={storeDrop,claimDrop,claimSnapshot,restoreClaim,storeBody,clearBodies,trophyFor,gamePrices,gameQuote,craftCost,patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
+  const api={collection,storeDrop,claimDrop,claimSnapshot,restoreClaim,storeBody,clearBodies,trophyFor,gamePrices,gameQuote,craftCost,patterns,sew,sellGame,melee,craft,landSpeed,catalog,guns,gunIcon,shoot,volley,sparks,sidearms,throws,slots,qty,drink,advanceEnergy,power,chest,allowed,give,wear,absorb,reload,fire,toss,reward,collect,buy,restore,persist,
     gainThermal,renderThermalHearts,get thermalHearts(){return state.thermalHearts},get state(){return state},get weapon(){return state.weapon},
     select(i){if(allowed(i)&&state.weapon!==i){state.weapon=i;persist()}},
     get clips(){return state.clips},get outfit(){return state.wear},

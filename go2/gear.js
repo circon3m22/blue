@@ -48,7 +48,47 @@ const GearKit=(()=>{
       box(ink,x,y,w,5);box(wood,x,y+1,w,3);box('e78448',x+1,y+1,w-3,1)
       box(brass,17,y-1,6,6);box(lemon,17,y-1,5,4);box(plum,18,y+1,3,2)
     }
-    if(id===0){
+    const design=typeof Arsenal!=='undefined'&&Arsenal.collection?.[id]
+    if(design){
+      const [,,slot,c,a]=design
+      if(slot==='head'){
+        if(id!=='neon')oval(c,19,19,12,9)
+        rim(6,18,27,6,c,ink,a)
+        if(id==='summit'){
+          oval(a,19,8,4,4);for(let x=12;x<=27;x+=4)box(a,x,12,1,6)
+          rim(5,22,29,6,a,ink,c)
+        }else if(id==='aviator'){
+          for(const x of [12,25]){
+            box(c,x-4,20,7,10);oval(brass,x,18,6,6);oval(a,x,18,4,4);box(white,x-2,15,2,3)
+          }
+        }else if(id==='skipper'){
+          oval(c,19,12,14,6);oval(a,23,24,11,3);box(gold,18,15,5,6)
+        }else if(id==='canyon'){
+          oval(c,20,24,17,4);box(a,8,18,23,4);line(red,11,19,7,8,3)
+        }else if(id==='neon'){
+          oval(a,24,25,12,4);oval(c,24,24,11,3)
+        }else{oval(c,20,23,16,5);box(a,6,24,28,2)}
+      }else if(slot==='body'){
+        for(const x of [4,27])rim(x,9,10,14,id==='varsity'?a:c,ink,a)
+        rim(10,8,21,26,c,ink,a);box(a,11,29,18,2);box(ink,16,7,8,4)
+        if(id==='regatta')line(a,10,14,26,24,4)
+        else if(id==='glacier')for(let j=14;j<30;j+=5)box(a,11,j,17,2)
+        else if(id==='trek')for(const x of [12,21])for(const y of [14,22])rim(x,y,7,7,a,ink,white)
+        else if(id==='officer')for(const x of [15,22])for(const y of [13,19,25])stud(x,y)
+        else if(id==='street'){oval(a,20,9,9,5);oval(c,20,10,6,3);box(a,14,22,11,5)}
+        else if(id==='palmprint')for(const x of [13,21])for(const y of [13,22]){box(a,x+2,y,2,6);box(a,x,y+1,6,2)}
+        else if(id==='varsity'){box(a,20,14,2,9);for(const y of [14,21])line(a,22,18,25,y,2)}
+        else if(id==='ember'){line(steel,14,28,23,10,2);line(a,12,10,18,18,3)}
+        else for(const x of [12,25])line(a,x,12,19,27,3)
+      }else{
+        const y=id==='tide'?8:id==='alpine'?12:17
+        rim(7,y,14,29-y,c,ink,a);rim(7,22,26,10,c,ink,a);box(id==='dash'?white:ink,7,30,24,2)
+        if(id==='alpine')for(let i=0;i<4;i++)box(ink,8+i*6,31,4,3)
+        if(id==='court'||id==='dash')for(const x of [11,16])line(a,x,27,x+4,22,2)
+        if(id==='deck')for(const x of [16,24])oval(a,x,21,4,2)
+        if(id==='tide')box(a,9,14,10,3)
+      }
+    }else if(id===0){
       for(const [x,y] of [[7,17],[14,10],[24,9],[32,15]]){
         oval('923e36',x,y,4,6);oval('ef893d',x,y-1,4,5)
         oval('ffcc74',x-1,y-2,3,3);box(white,x-2,y-4,2,2)

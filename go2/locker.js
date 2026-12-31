@@ -22,8 +22,167 @@ const Locker=(()=>{
     row.hidden=!n;row.dataset.points=n;row.setAttribute('aria-label','Защита · '+n)
     row.innerHTML='<svg viewBox="0 0 14 15" aria-hidden="true" shape-rendering="crispEdges"><path fill="#221d32" d="M0 1h5V0h4v1h5v9h-2v2h-2v2H8v1H6v-1H4v-2H2v-2H0Z"/><path fill="#b9cee0" d="M1 2h4V1h4v1h4v7h-2v2H9v2H5v-2H3V9H1Z"/><path fill="#4a6481" d="M7 3h4v5H9v2H7Z"/><path fill="#fff9db" d="M2 3h4v1H3v3H2Z"/></svg>'.repeat(n)
   }
+  function garment(id,{bud,pole,box,tri}){
+    const [,,slot,base,accent]=A.collection[id],c=parseInt(base,16),a=parseInt(accent,16)
+    const ink=0x251e33,gold=0xfcc85b,linen=0xffefd4,sides=[-1,1]
+    if(slot==='head'){
+      const band=(col,y,r,h)=>pole(col,0,y,0,r,h,r*.91)
+      const visor=(col,y)=>bud(col,0,y,.399,.399,.033,.234)
+      if(id!=='neon')bud(c,0,.354,0,.466,.21,.428)
+      band(id==='neon'?c:a,.326,.47,.074)
+      if(id==='skipper'){
+        visor(ink,.281);bud(c,0,.447,.014,.52,.148,.465)
+        band(gold,.294,.472,.018)
+        box(a,0,.417,.456,.136,.128,.03,0,0,.785)
+        box(gold,0,.417,.481,.074,.074,.026,0,0,.785)
+      }else if(id==='reefs'){
+        band(c,.421,.45,.17);band(c,.301,.576,.051)
+        band(a,.336,.47,.022);band(a,.281,.57,.018)
+        for(const s of sides)for(const x of [.15,.23])bud(ink,s*x,.437,.384-x*x,.026,.026,.025)
+      }else if(id==='summit'){
+        for(let i=0;i<20;i++)bud(c,Math.sin(i*.314)*.442,.367,Math.cos(i*.314)*.401,.048,.118,.048)
+        band(a,.307,.484,.086);band(c,.335,.488,.018)
+        bud(a,0,.595,0,.116,.117,.111)
+      }else if(id==='canyon'){
+        band(c,.279,.639,.048);band(c,.439,.396,.184);band(a,.364,.456,.072)
+        bud(0xc03c39,-.377,.516,.236,.05,.207,.043,0,0,.43)
+        box(gold,-.295,.37,.325,.081,.064,.03,0,-.7)
+      }else if(id==='aviator'){
+        for(const s of sides){
+          bud(c,s*.439,.179,.01,.093,.203,.146)
+          for(const [z,r,col] of [[.391,.177,ink],[.427,.153,0xcb8041],[.451,.124,a]])bud(col,s*.18,.384,z,r,r*.86,.062)
+          box(linen,s*.18-.046,.42,.51,.025,.085,.014,0,0,-.5)
+        }
+        box(gold,0,.383,.442,.106,.043,.033)
+      }else{
+        band(a,.36,.472,.024);visor(a,.287);visor(c,.306)
+        for(let i=0;i<3;i++)box(a,.043*i-.042,.328,.429,.023,.042,.029,0,0,-.45)
+      }
+      return
+    }
+    if(slot==='feet'){
+      const high=id==='tide'||id==='alpine'
+      pole(c,0,high?-.175:-.219,0,.125,high?.214:.109,.129)
+      pole(a,0,high?-.092:-.177,0,.135,.039,.14)
+      bud(c,0,-.265,.046,.151,.093,.194)
+      box(id==='court'||id==='dash'?linen:ink,0,-.325,.05,.267,.049,.317)
+      if(id==='court'){
+        bud(linen,0,-.277,.177,.14,.054,.074)
+        for(const s of sides)for(let i=0;i<2;i++)box(a,s*.142,-.259,i*.059,.022,.09,.028,-.49)
+      }else if(id==='alpine'){
+        for(let i=0;i<4;i++)box(ink,0,-.352,i*.086-.084,.28,.028,.046)
+        for(const s of sides)box(a,0,-.182,.135,.151,.02,.025,0,0,s*.55)
+      }else if(id==='tide'){
+        bud(a,0,-.273,.185,.145,.061,.063)
+        box(a,0,-.11,-.139,.067,.117,.031)
+        box(linen,0,-.154,.128,.073,.038,.015)
+      }else if(id==='dash'){
+        box(a,0,-.292,-.116,.26,.071,.085,.21)
+        for(const s of sides)box(a,s*.142,-.254,.064,.025,.035,.163,.34)
+        for(let j=0;j<3;j++)box(0x74dce4,0,-.215-j*.019,.144+j*.03,.119,.018,.02)
+      }else{
+        pole(a,0,-.221,.015,.15,.021,.156)
+        for(const s of sides)bud(a,s*.055,-.206,.151,.06,.02,.036,0,0,s*.45)
+      }
+      return
+    }
+    const rim=(col,y,h,r=.36)=>pole(col,0,y,0,r,h,r*.909)
+    const button=(col,x,y,r=.019)=>bud(col,x,y,.339-x*x,r,r,.016)
+    const stripe=(col,x,y,w,h,ang=0)=>box(col,x,y,.334-x*x,w,h,.029,0,x*2,ang)
+    // Cut the torso to Knopik's shoulders, waist and hem. The winter
+    // accessory baker exposes only primitives, so it uses the simpler lining.
+    if(tri){
+      const cut=[[-.225,.345,.317],[-.16,.362,.329],[-.033,.366,.33],[.102,.347,.321],[.18,.326,.304],[.222,.271,.246]]
+      const point=([y,w,d],i)=>[w*Math.sin(i*Math.PI/8),y,d*Math.cos(i*Math.PI/8)]
+      for(let j=1;j<cut.length;j++)for(let i=0;i<16;i++){
+        const lo=cut[j-1],hi=cut[j],p=point(lo,i),q=point(lo,i+1),r=point(hi,i),t=point(hi,i+1)
+        tri(c,p,q,r);tri(c,r,q,t)
+      }
+    }else rim(c,-.016,.428)
+    rim(id==='diver'?ink:a,-.219,.042,.363)
+    rim(a,.198,.064,.333)
+    for(const s of sides)bud(id==='varsity'?a:c,s*.323,.135,0,.115,.139,.177)
+    if(id==='varsity'){
+      stripe(ink,0,0,.033,.39)
+      for(let j=0;j<4;j++)button(linen,0,.135-.092*j)
+      stripe(a,.11,.06,.027,.123)
+      for(const s of sides)stripe(a,.149,.06+s*.029,.024,.079,s*-.78)
+      rim(c,-.217,.014,.367)
+      // A stitched 02 across the back.
+      for(const x of [-.079,.079]){
+        for(const y of [-.098,.097])box(a,x,y,-.33,.117,.034,.027,0,-x*2)
+        for(const side of sides)box(a,x+.047*side,x<0?0:side*.05,-.33,.032,x<0?.195:.098,.029)
+      }
+      box(a,.079,0,-.334,.117,.034,.027)
+    }else if(id==='diver'){
+      for(const s of sides){
+        stripe(a,s*.174,.014,.045,.367,-s*.33)
+        pole(0x9caeae,s*.123,.014,-.327,.099,.462,.093)
+        for(const y of [-.088,.116])pole(ink,s*.123,y,-.327,.105,.05,.1)
+      }
+      stripe(ink,0,.03,.063,.323);button(gold,0,.132,.029)
+    }else if(id==='palmprint'){
+      for(const s of sides){
+        stripe(linen,s*.067,.14,.074,.155,-s*.65)
+        for(const y of [-.124,.049]){
+          const x=s*(y<0?.12:.208)
+          stripe(a,x,y,.014,.109,.19)
+          for(const d of sides)stripe(a,x+d*.033,y+.04,.078,.031,-d*.39)
+        }
+      }
+      for(let i=0;i<3;i++)button(linen,0,.048-i*.093)
+    }else if(id==='officer'){
+      for(const s of sides){
+        bud(a,s*.31,.219,0,.135,.054,.174)
+        for(let j=0;j<3;j++){
+          button(a,s*.088,.116-j*.122,.027)
+          box(a,s*.387,.179,.075*j-.075,.037,.091,.032)
+        }
+      }
+      stripe(0xb64534,.178,.124,.092,.046)
+    }else if(id==='trek'){
+      box(0x55452c,0,.006,-.318,.46,.497,.236)
+      box(a,0,.107,-.444,.442,.143,.044)
+      for(const s of sides){
+        stripe(0x493932,s*.144,.073,.058,.259)
+        for(const y of [-.101,.061]){
+          box(a,s*.152,y,.319,.195,.133,.079,0,s*.37)
+          box(0x6a6536,s*.158,y+.043,.36,.199,.051,.041,0,s*.37)
+        }
+      }
+    }else if(id==='glacier'){
+      for(let j=0;j<4;j++)bud(j===2?a:c,0,.128-j*.103,0,.39,.093,.361)
+      for(let j=0;j<14;j++)bud(a,Math.sin(.449*j)*.327,.208,Math.cos(.449*j)*.3,.09,.07,.092)
+      box(ink,0,0,.364,.026,.38,.023)
+    }else if(id==='street'){
+      bud(c,0,.133,-.318,.361,.215,.156)
+      bud(a,0,.183,-.366,.284,.143,.13)
+      box(0x653d93,0,-.111,.326,.333,.132,.059)
+      for(const s of sides){
+        stripe(a,s*.057,.091,.018,.202,s*.12)
+        button(linen,s*.069,-.01,.021)
+      }
+    }else if(id==='regatta'){
+      for(const s of sides)stripe(a,s*.059,.145,.063,.152,-s*.64)
+      for(let i=-5;i<=5;i++)stripe(a,i*.045,-.029-i*.025,.058,.071,-.51)
+      for(let i=0;i<3;i++)stripe(0xb1343c,.127,.144-i*.044,.068,.018)
+      for(const s of sides)stripe(0xb1343c,.128+s*.027,.1+s*.022,.014,.05)
+    }else if(id==='ember'){
+      stripe(0xb6b8bf,0,0,.023,.411,-.36)
+      for(const s of sides){
+        stripe(a,s*.109,.121,.11,.18,s*.74)
+        button(linen,s*.114,.129)
+        stripe(0xb6b8bf,s*.167,-.088,.12,.021,s*.31)
+      }
+      for(let j=-2;j<=2;j++)box(a,j*.053,-.02,-.331+j*j*.002,.05,.213-.045*Math.abs(j),.029,0,0,.22)
+    }
+  }
   function dress(head,body,legs,mount){
     for(const [id,[,,,,slot,,hex]] of Object.entries(items)){
+      if(A.collection?.[id]){
+        for(const parent of slot==='feet'?legs:[slot==='head'?head:body])mount(parent,id,api=>garment(id,api))
+        continue
+      }
       const c=parseInt(hex,16),dark=0x392b27,trim=id==='steel'||id==='helm'?0xbac1bd:0xb98d51
       if(slot==='head')mount(head,id,({pole,box,bud})=>{
         if(id==='beret'){
@@ -179,7 +338,7 @@ const Locker=(()=>{
       paint()
       frame=requestAnimationFrame(tick)
     }
-    showModel=el=>{
+    showModel=(el,trial)=>{
       if(unavailable)return
       if(!renderer){
         try{setup()}
@@ -192,17 +351,63 @@ const Locker=(()=>{
         }
       }
       drag=null
+      // Only the fitting-room rig changes. Never edit the player's saved loadout for a preview.
+      const trialSlot=items[trial]?.[4]
+      rig.dog.traverse(mesh=>{
+        const slot=mesh.userData.clothingSlot
+        if(slot)mesh.visible=mesh.name===(trialSlot===slot?trial:A.outfit[slot])
+      })
       el.querySelector('.turntable').append(renderer.domElement)
       cancelAnimationFrame(frame)
       paint()
       frame=requestAnimationFrame(tick)
     }
   }
+  function boutique(host,loot,save){
+    const ids=Object.keys(A.collection)
+    host.innerHTML='<div class="fitting"><div class="turntable"></div><span></span></div><div class="rack" role="group" aria-label="Коллекция KORDA"></div><div class="ticket"><strong></strong><small></small><button type="button"></button></div>'
+    const rack=host.querySelector('.rack'),[title,detail,action]=host.querySelector('.ticket').children
+    const wallet=host.querySelector('.fitting span')
+    let selected=ids[0]
+    const balance=()=>Number(loot.Дублон||0)
+    function select(id){
+      selected=id
+      const [name,price,,,slot]=items[id],owned=A.qty(id),worn=A.outfit[slot]===id
+      for(const b of rack.children){
+        b.setAttribute('aria-pressed',String(b.dataset.item===id))
+        b.querySelector('small').textContent=A.qty(b.dataset.item)?'✓':''
+      }
+      wallet.textContent='◈ '+balance()
+      title.textContent=name;detail.textContent=items[id][3]
+      action.disabled=worn||(!owned&&balance()<price)
+      action.textContent=worn?'Надето':owned?'Надеть':balance()<price?'Не хватает ◈ '+(price-balance):'Купить ◈ '+price
+      if(!owned&&balance()<price)detail.textContent+=' · Цена ◈ '+price
+      showModel(host,id)
+    }
+    for(const id of ids){
+      const b=document.createElement('button')
+      b.type='button';b.dataset.item=id;b.title=items[id][0]
+      b.setAttribute('aria-label',b.title+' · '+items[id][1]+' дубл.')
+      b.innerHTML=art(id)+'<small></small>';b.onclick=()=>select(id)
+      rack.append(b)
+    }
+    action.onclick=()=>{
+      if(!A.qty(selected)){
+        const price=A.buy(selected,balance())
+        if(!price)return select(selected)
+        loot.Дублон=balance()-price;save()
+      }
+      if(A.outfit[items[selected][4]]!==selected)A.wear(selected)
+      GearKit.sound('pick')
+      select(selected)
+    }
+    select(selected)
+  }
   let chart
   // The three compartments stay put even when the last item is used.
   const compartments=[
     {name:'Оружие',columns:4,ids:[]},
-    {name:'Броня',columns:3,ids:[]},
+    {name:'Одежда',columns:3,ids:[]},
     {name:'Предметы',columns:2,ids:[]}
   ]
   for(const id of Object.keys(items)){
@@ -262,7 +467,7 @@ const Locker=(()=>{
         <div class="compartments">
           ${compartments.map(({name,columns,ids})=>{
             const held=ids.filter(id=>A.qty(id))
-            const rows=Math.max(3,Math.ceil(ids.length/columns))
+            const rows=Math.max(3,Math.ceil(Math.max(held.length,ids.filter(id=>!A.collection?.[id]).length)/columns))
             return `<div role="group" aria-label="${name}" style="--cols:${columns}">
               <div class="compartmentTitle">${name}</div>
               <div class="tiles">
@@ -535,6 +740,10 @@ const Locker=(()=>{
     const [marketX,marketZ,marketYaw=0]=sites.market
     const quay=place('quay','shop',marketX,marketZ,null)
     if(quay)quay.mesh.rotation.y=marketYaw
+    if(sites.atelier){
+      const [x,z,yaw]=sites.atelier,shop=place('atelier','shop',x,z,null)
+      if(shop)shop.mesh.rotation.y=yaw
+    }
     // The gate is at z=13 in the yard. Leave room inside it for the
     // 6.1 m camera approach as well as a clear path past the watchtower.
     near('wood','shop',sites.camp,4.65,-2.6)
@@ -762,7 +971,7 @@ const Locker=(()=>{
       if(target&&document.querySelector(priority))target=null
       button.hidden=!target
       if(target){
-        const text=(touch?.matches?'':'E · ')+({shop:'Торговать',chest:'Открыть сундук',cache:'Открыть тайник'}[target.type])
+        const text=(touch?.matches?'':'E · ')+({shop:target.id==='atelier'?'KORDA · Одежда':'Торговать',chest:'Открыть сундук',cache:'Открыть тайник'}[target.type])
         if(button.textContent!==text)button.textContent=text
       }
     }
@@ -811,5 +1020,5 @@ const Locker=(()=>{
       }
     },true)
   }
-  return {shields,dress,render,world,winter,preview}
+  return {garment,boutique,shields,dress,render,world,winter,preview}
 })()

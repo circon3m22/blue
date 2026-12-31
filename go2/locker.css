@@ -168,3 +168,29 @@ body #folio.satchel[open] .patterns button:disabled{background:#342950;color:#b2
 #streetMarket .buyer>button{background:#ffcf56;color:#261738;justify-content:center;min-height:38px}
 #streetMarket .buyer span{flex:1;text-align:left}
 #streetMarket .buyer svg{width:2em;height:2em}
+
+/* KORDA fitting room */
+#folio.satchel .boutique{
+ display:grid;grid-template-columns:34% minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+ gap:var(--space) 3%;padding:var(--space) 2.6%;height:min(76dvh,620px);box-sizing:border-box
+}
+#folio .boutique .fitting{grid-row:1/3;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#241c40;text-align:center}
+#folio .fitting .turntable{position:relative;min-height:0}
+#folio .fitting span{padding:.49em;color:var(--gold);font-size:1.15em;background:#100e26}
+#folio .boutique .rack{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:clamp(3px,.75dvh,8px)}
+body #folio.satchel[open] .rack button{
+ position:relative;min-height:0;padding:0;display:grid;place-items:center;background:#302649;box-shadow:inset 0 -3px #201930
+}
+#folio .rack svg{position:absolute;width:90%;height:96%}
+#folio .rack small{position:absolute;right:5%;bottom:4%;color:#96ffdb;text-shadow:1px 2px #161128}
+body #folio.satchel[open] .rack button:is(:hover,:focus-visible){background:#463968}
+body #folio.satchel[open] .rack button[aria-pressed=true]{background:#59434c;box-shadow:inset 0 0 0 3px var(--gold)}
+#folio .boutique .ticket{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:.45em 0;border-top:1px solid var(--line)}
+#folio .ticket strong{font-weight:400;color:var(--gold)}
+#folio .ticket small{grid-column:1;font-size:.95em;color:var(--paper)}
+body #folio.satchel[open] .ticket button{grid-column:2;grid-row:1/3;background:var(--gold);color:#191431;padding:.55em .75em;clip-path:var(--ui-cut);min-height:40px}
+body #folio.satchel[open] .ticket button:disabled{background:#393254;color:#ded6f7;cursor:default}
+@media(max-height:400px){
+ #folio.satchel .boutique{height:calc(100dvh - 60px);padding-block:5px;grid-template-columns:30% minmax(0,1fr);gap:5px 2%}
+ #folio .boutique .ticket{padding:0;font-size:13px}
+}

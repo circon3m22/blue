@@ -1,6 +1,7 @@
 // The shelves, carved tags, merchant and wares live on the street.
 const Stalls=(()=>{
   const shops={
+    atelier:['KORDA',0x127871,0xffdb94],
     quay:['Медный якорь · Боцман',0xa4343d,0xfbc176,'uzi','coat','cap','volley','carbine'],
     wood:['Под лисичкой · Боровик',0x156958,0xf4bc53,'revolver','hide','boots','flash','fire'],
     north:['Полярная звезда · Иней',0x384d8c,0xacebff,'c4','snow','helm','gold','steel']
@@ -11,7 +12,9 @@ const Stalls=(()=>{
     boots:'Сапоги',hide:'Кожа',snow:'Снегоступы',gold:'Панцирь',steel:'Кольчуга'}
   function layout(id){
     const [,,,feature,...upper]=shops[id]
-    return ['ammo',id==='wood'?'twin':'pistol',feature,'frag','smoke','tea',...upper].map((key,i)=>{
+    const display=id==='atelier'?['summit','alpine','aviator','canyon','tide','skipper','varsity','street','glacier','officer']:
+      ['ammo',id==='wood'?'twin':'pistol',feature,'frag','smoke','tea',...upper]
+    return display.map((key,i)=>{
       const high=i>=6
       return {key,high,x:(high?[-2.00,-1.19,1.19,2][i-6]:(i-2.5)*.81),y:high?1.794:1.041,z:high?-.018:.715}
     })
@@ -30,7 +33,7 @@ const Stalls=(()=>{
       ctx.fillStyle='#54332a';ctx.fillRect(0,0,w,3)
       ctx.fillStyle='#ffedbe';ctx.font='bold 24px Tiny, sans-serif'
       ctx.textBaseline='middle'
-      ctx.fillText(titles[key],5,21,105)
+      ctx.fillText(titles[key]||Arsenal.catalog[key][0].split(' «')[0],5,21,105)
       ctx.fillStyle='#ed8f35';ctx.fillRect(115,13,12,16)
       ctx.fillStyle='#ffcf49';ctx.fillRect(115,11,10,15)
       ctx.fillStyle='#fff4a8';ctx.fillRect(116,12,4,9)
@@ -169,6 +172,7 @@ const Stalls=(()=>{
   }
   function build(T,art,id){
     const [,cloth,trim]=shops[id],root=new T.Group(),slots=layout(id)
+    root.name=shops[id][0]
     const north=id==='north',wood=id==='wood'
     const timber=north?0x674039:wood?0x74422b:0x8e482c
     const velvet=north?0x192640:wood?0x153539:0x372037
@@ -187,6 +191,21 @@ const Stalls=(()=>{
       return mesh
     }
     const counter=carved(({box,pole,bud,rod})=>{
+      if(id==='atelier'){
+        // Enamel sign and pixel lettering in relief, visible from the street.
+        box(0x152536,0,3.257,.273,3.62,.695,.168)
+        for(const y of [2.945,3.569])box(brass,0,y,.369,3.62,.037,.026)
+        const letters=[[17,18,20,24,20,18,17],[14,17,17,17,17,17,14],[30,17,17,30,20,18,17],[30,17,17,17,17,17,30],[14,17,17,31,17,17,17]]
+        letters.forEach((rows,i)=>rows.forEach((bits,j)=>{
+          for(let k=0;k<5;k++)if(bits&(16>>k))box(bone,(i-2)*.49+(k-2)*.071,3.257+(.07*(3-j)),.374,.073,.072,.052)
+        }))
+        for(const side of [-1,1]){
+          const x=side*1.467
+          box(cloth,x,3.252,.378,.199,.292,.05)
+          box(cloth,x,3.333,.378,.35,.112,.05)
+          box(brass,x,3.367,.412,.09,.062,.025)
+        }
+      }
       if(id==='quay'){
         // Match the sloping limestone paving on the fountain square.
         box(0x9b8166,0,-.106,.063,5.24,.284,2.088)
@@ -268,7 +287,7 @@ const Stalls=(()=>{
     counter.add(labels(T,slots))
     root.add(counter,merchant(T,carved,id,cloth,trim))
     for(const {key,x,y,z} of slots){
-      const item=carved(api=>StockArt.model(key,api))
+      const item=carved(api=>id==='atelier'?Locker.garment(key,api):StockArt.model(key,api))
       const pivot=new T.Group()
       pivot.name=key;pivot.add(item);root.add(pivot)
       const bounds=new T.Box3().setFromObject(item),size=bounds.getSize(new T.Vector3())

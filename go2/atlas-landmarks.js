@@ -184,7 +184,10 @@ globalThis.IslandAtlas=(()=>{
     g.save();g.translate(Math.round(x),Math.round(y));g.scale(r/8,r/8);
     rect(g,0,0,16,16,'#182a44');rect(g,0,0,13,13,'#f2dfa7');
     const ink='#493848',gold='#bb8148',blue='#356f86';
-    if(kind==='castle'){
+    if(kind==='atelier'){
+      rect(g,0,0,7,10,'#216761');rect(g,0,-3,11,4,'#216761');rect(g,0,-4,3,2,'#f2dfa7')
+      rect(g,1,0,2,2,'#ffb545')
+    }else if(kind==='castle'){
       rect(g,0,1,8,7,ink);rect(g,-4,-1,3,10,ink);rect(g,4,-1,3,10,ink);
       for(const s of [-4,0,4])rect(g,s,-5,2,2,ink);rect(g,0,3,2,4,'#f2dfa7');
     }else if(kind==='lighthouse'){
