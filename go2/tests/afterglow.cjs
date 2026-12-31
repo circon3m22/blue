@@ -102,3 +102,15 @@ test('expedition gear opens a cache once, bypasses the lever and hides the hero 
   assert.equal(items.button.textContent,'Включить запись')
   items.button.onclick();assert.equal(line().step,4)
 })
+test('observatory charge pauses outside the safe zone and unlocks the lift after six seconds',()=>{
+ const {y,p,tick,items,line}=run({end:true,eyrie:{done:true,saved:7,dead:{},line:{chapter:2,step:9}}})
+ y.enterLine();p.set(864,119,1870);tick()
+ for(const g of y.targets){g.hp=0;y.struck(g)}
+ for(let i=0;i<62;i++)tick()
+ assert.ok(items.button.hidden)
+ p.x+=6;for(let i=0;i<100;i++)tick()
+ p.x-=6;tick();assert.ok(items.button.hidden)
+ for(let i=0;i<62;i++)tick()
+ assert.equal(items.button.hidden,false);items.button.onclick()
+ assert.equal(line().step,10)
+})

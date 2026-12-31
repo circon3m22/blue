@@ -6,12 +6,13 @@ const BeaconFinale=(()=>{
   const rooms=[
     [0,-10,4.4,'Площадка подъёмника'],[0,0,5,'Архив смотрителя'],
     [-15,7,7,'Импульсная сеть'],[15,8,7,'Затворный канал'],
-    [0,17,6,'Дозорный двор'],[-16,26,6,'Рифовый регистратор'],
+    [0,17,6,'Дозорный двор'],[-16,26,6,'Рифовая арка'],
     [16,26,6,'Приёмная станция'],[0,27,5,'Пункт связи'],
-    [0,38,8,'Сердце маяка']
+    [0,38,9.5,'Сердце маяка'],[-29,19,6,'Соляные доки'],[29,19,6,'Звонница'],
+    [-32,2,6,'Квартал литейщиков'],[32,3,6,'Гавань'],[-17,39,6,'Западная арка'],[17,39,6,'Восточная арка']
   ];
-  const links=[[0,1],[1,2],[1,3],[2,4],[3,4],[4,5],[4,6],[4,7],[5,7],[6,7],[7,8]];
-  const sites={entry:[0,-10],archive:[0,0],switches:[[-20,7],[-15,3],[-11,10]],sluice:[17,9],guard:[0,17],records:[[-16,26],[16,26],[0,27]],pylons:[[-5,37],[5,37],[0,43]],core:[0,38]};
+  const links=[[0,1],[1,2],[1,3],[2,4],[3,4],[4,5],[4,6],[4,7],[5,7],[6,7],[7,8],[2,11],[11,9],[9,5],[3,12],[12,10],[10,6],[5,13],[13,8],[6,14],[14,8]];
+  const sites={entry:[0,-10],archive:[0,0],switches:[[-20,7],[-15,3],[-11,10]],sluice:[17,9],guard:[0,17],records:[[-29,19],[29,19],[0,27]],pylons:[[-5,37],[5,37],[0,43]],core:[0,38]};
   const sealZ=32;
   const key=(x,z)=>{x=Math.round(x);z=Math.round(z);return abs(x)>half||abs(z)>half?-1:x+half+n*(z+half)};
   const point=k=>[k%n-half,Math.floor(k/n)-half];
@@ -104,6 +105,77 @@ function createBeaconFinale(T,scene,art,castle,api){
     });
     if(typeof globalThis.createCheremsha==='function'){
       friend=globalThis.createCheremsha(T);friend.position.set(2.8,api.floor(mouth.x+2.8,mouth.z+.7)-mouth.y,.7);friend.rotation.y=-.63;outside.add(friend);
+    }
+  }
+  let halo,embers,blade,warning,fall,alarmTime=0,impact=false,spin=0,prevSweep=0
+  const cables=[]
+  function cityscape(){
+    // Masonry is batched. The inhabited terraces stand outside walkable cells.
+    make('Семь ярусов · дома солеваров',0,0,({box,rod,pole,cone})=>{
+      for(const side of [-1,1])for(let row=0;row<2;row++)for(let j=0;j<14;j++){
+        const z=-10+j*4.4,x=side*(row?39:9+((j*7)%23))
+        let clear=true
+        for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)
+          if(grid[plan.key(x+dx,z+dz)])clear=false
+        if(!clear)continue
+        const h=2+(j*13%5)*.8+row
+        box(0x282e48,x,h/2-3,z,3.8,h+6,3.8)
+        for(let k=0;k<3;k++){
+          box(k===1?copper:slate,x,h-.26*k,z,4.2-k*.14,.16,4.2-k*.14)
+          for(const d of [-1,1])for(const a of [-1,1]){
+            const y=h-1.23-k*1.35,c=(j+k)%3?0xffbe64:teal
+            box(c,x+1.91*d,y,z+a*.74,.08,.71,.37)
+            box(c,x+a*.74,y,z+1.91*d,.37,.71,.08)
+          }
+        }
+        cone(0x30717c,x,h+.95,z,2.52,2.06,2.52)
+        pole(copper,x,h+2.18,z,.09,1,.09)
+        if(j%2)rod(amber,[x-.41,h+2.35,z],[x+.41,h+2.35,z],.05)
+      }
+      for(const [x,z] of [[-29,19],[29,19],[-17,39],[17,39]]){
+        for(const d of [-1,1]){
+          pole(iron,x+d*2.7,2,z,.49,4,.49)
+          pole(copper,x+d*2.7,3.8,z,.64,.34,.64)
+          rod(teal,[x+d*2.7,3.7,z],[x,5.1,z],.16)
+        }
+        for(let j=0;j<8;j++)box(j%2?teal:amber,x-2.45+j*.7,.03,z,.36,.045,.36)
+      }
+    })
+    halo=make('Гироскоп короны',0,38,({rod,bud})=>{
+      for(let j=0;j<48;j++){
+        const at=i=>[1.82*sin(i*PI/24),0,1.82*cos(i*PI/24)]
+        rod(j%3?copper:teal,at(j),at(j+1),.072)
+        if(j%4===0)bud(amber,...at(j),.13,.14,.13)
+      }
+    },4.65)
+    const points=[]
+    for(let i=0;i<620;i++)points.push(37*sin(i*15.3),i%67*.09,17+29*cos(i*5.31))
+    const dust=new T.BufferGeometry()
+    dust.setAttribute('position',new T.Float32BufferAttribute(points,3))
+    embers=new T.Points(dust,new T.PointsMaterial({color:0xffd484,size:.075,transparent:true,opacity:.76,depthWrite:false,blending:T.AdditiveBlending}))
+    embers.position.copy(pos(0,0));stage.add(embers)
+    for(const [x,z] of sites.pylons){
+      const a=pos(x,z,1.34),b=pos(0,38,4.63)
+      const ray=new T.Mesh(new T.BoxGeometry(.095,.095,a.distanceTo(b)),new T.MeshBasicMaterial({color:0x65faff,transparent:true,opacity:.68,depthWrite:false,blending:T.AdditiveBlending}))
+      ray.position.copy(a).lerp(b,.5);ray.lookAt(b);stage.add(ray);cables.push(ray)
+    }
+    blade=new T.Mesh(new T.BoxGeometry(.31,.18,18),new T.MeshBasicMaterial({color:0xff5029,transparent:true,opacity:.85}))
+    blade.position.copy(pos(0,38,.22))
+    warning=new T.Mesh(new T.RingGeometry(1.76,2,48),new T.MeshBasicMaterial({color:0xff483a,side:T.DoubleSide}))
+    warning.rotation.x=-PI/2
+    fall=make('Обвал · осколки свода',0,0,({bud})=>{
+      for(let j=0;j<13;j++)bud(j%3?slate:copper,sin(j*11)*1.12,j%4*.27,cos(j*3),.28,.45,.32,j*.21,j)
+    })
+    blade.visible=fall.visible=warning.visible=false
+    stage.add(warning,blade)
+  }
+  function machinery(s,time){
+    halo.rotation.set(.53*sin(time),time*1.2,.7)
+    coreLens.position.y=baseY+4.65+.19*sin(time*2.2)
+    embers.position.y=baseY+.44*sin(time*.8)
+    for(const [i,ray] of cables.entries()){
+      ray.visible=!(s.pylons&1<<i)
+      ray.material.opacity=.52+.31*sin(time*6+i)
     }
   }
   function build(){
@@ -211,10 +283,11 @@ function createBeaconFinale(T,scene,art,castle,api){
       pole(iron,0,.22,0,1.65,.44,1.65);pole(0x71a1a0,0,3.55,0,.96,.19,.96);cone(copper,0,4.09,0,1.2,.96,1.2);
     });
     coreLens=new T.Mesh(new T.OctahedronGeometry(.86,0),new T.MeshStandardMaterial({color:amber,emissive:amber,emissiveIntensity:.32,roughness:.36,metalness:.22,flatShading:true}));coreLens.position.copy(pos(0,38,4.65));stage.add(coreLens);
+    cityscape()
     coreRing=new T.Mesh(new T.RingGeometry(.91,1,64),new T.MeshBasicMaterial({color:0xff7147,transparent:true,opacity:.83,side:T.DoubleSide}));coreRing.rotation.x=-PI/2;coreRing.visible=false;stage.add(coreRing);
     // Keep seven real lights, no per-station or per-enemy GPU lights. Each
     // is placed at the playable part of a hall, leaving the rock shoulders dark.
-    for(const [x,z,c,p,h] of [[0,-2,0xffd49b,16],[-15,7,0x9ce3d6,19],[15,8,0x9cc8ff,19],[0,19,0xffd5a5,21],[-16,26,0xb6cffc,16],[16,26,0xffd3a0,16],[0,38,0xffd095,30,4.35]])lamp(x,z,c,p,h);
+    for(const [x,z,c,p,h] of [[0,-2,0xffd49b,16],[-15,7,0x9ce3d6,19],[15,8,0x9cc8ff,19],[0,19,0xffd5a5,21],[-29,19,0xb6cffc,19],[29,19,0xffd3a0,19],[0,38,0xffd095,30,4.35]])lamp(x,z,c,p,h);
     stage.userData.hazeSources=lights.filter((_,i)=>[1,3,6].includes(i));
     if(typeof islandCharacter==='function'){
       operator=islandCharacter(art,'keeper');operator.name='Смотритель Северного маяка';operator.position.copy(pos(1.8,-.9));operator.scale.setScalar(1.02);stage.add(operator);
@@ -286,12 +359,20 @@ function createBeaconFinale(T,scene,art,castle,api){
   }
   function enter(restore=false,where){
     if(!enabled())return false;exterior();build();const s=state(),firstVisit=s.step===0;
+    alarmTime=prevSweep=0;blade.visible=warning.visible=fall.visible=false;
     if(!inside)oldTop=api.fixed();inside=stage.visible=true;outside.visible=false;chart.hidden=true;route=null;last=-2;pending=null;api.change(true);
     if(s.step===0){globalThis.StoryJournal?.complete('beacon-step0');s.step=1;s.anchor=sites.entry.slice();journal('meet','Встреча у маяка','Черемша открыл люк по пластине из обсерватории. Источник сигнала найден под существующим маяком.');}
-    let p=pos(...(s.anchor&&free(...s.anchor)?s.anchor:sites.entry));
+    let p=pos(...(!s.complete&&s.anchor&&free(...s.anchor)?s.anchor:sites.entry));
     if(restore&&where&&free(where.x-bx,where.z-baseZ))p.set(where.x,baseY,where.z);
     api.travel(p,true);api.checkpoint(p);updateObjects(s);if(!s.complete)objective('step'+s.step,titles[s.step],directions[s.step]);persist();
-    if(!restore&&!s.complete)note(firstVisit?'Черемша · Мы добрались! Найди смотрителя. Я останусь у люка, чтобы цепь не оборвалась.':'Черемша · '+directions[s.step]);
+    if(!restore&&!s.complete&&firstVisit&&api.film){
+      ui.hidden=true
+      api.film('ГОРОД ПОД МАЯКОМ',[[.5,'Черемша · Под нами целый город. Смотри, окна загораются одно за другим.'],[3.5,'Смотритель · Не подходите к свету. Корона снова тянет воду из бухты!']],(cam,t,ease)=>{
+        const u=ease(0,6.6)
+        cam.position.copy(pos(-13+15*u,23-32*u,8-4*u))
+        cam.lookAt(pos(0,38-38*u,3-u));machinery(s,t)
+      },()=>{ui.hidden=false})
+    }else if(!restore&&!s.complete)note(firstVisit?'Черемша · Мы добрались! Найди смотрителя. Я останусь у люка, чтобы цепь не оборвалась.':'Черемша · '+directions[s.step]);
     return true;
   }
   function close(){inside=stage.visible=false;ui.hidden=true;chart.hidden=true;pending=null;api.change(false)}
@@ -300,8 +381,17 @@ function createBeaconFinale(T,scene,art,castle,api){
       globalThis.StoryJournal?.complete('beacon-step8');journal('finished','История завершена','Корона больше не соединена с аварийным контуром. Маяк восстановлен, опасный аварийный сигнал прекращён. Черемша ждёт на поверхности.');
       castle.persist();if(!s.rewarded){s.rewarded=true;castle.persist();for(let i=0;i<12;i++)api.coin();api.heal();api.supply?.({tea:1,ammo:30});}
     }
-    close();api.travel(mouth.clone().add(new T.Vector3(0,0,1.4)),oldTop);persist();
+    close()
+    const bank=mouth.clone().add(new T.Vector3(0,0,1.4))
+    bank.y=api.floor(bank.x,bank.z)
+    api.travel(bank,oldTop);api.checkpoint(bank);persist()
     if(!finish)return
+    if(api.curtain){
+      outside.visible=true
+      if(friend)friend.visible=true
+      api.curtain(mouth,()=>{persist();api.stop()})
+      return
+    }
     const farewell=()=>showDialogue('КОРДА · ПОСЛЕДНИЙ СВЕТ',[
       'Черемша · Теперь слышен только обычный маяк. Я передал в Ракушки: в море снова безопасно.',
       'Кнопик · Значит, больше ни одного корабля не заберёт корона. А лекарства наконец добрались до тех, кто ждал.',
@@ -320,6 +410,7 @@ function createBeaconFinale(T,scene,art,castle,api){
   }
   function updateObjects(s){
     if(!built)return;
+    machinery(s,clock)
     const colors=[teal,amber,0xed7763];for(const [i,g] of gears.entries()){
       g.knob.rotation.y=s.gears[i]*2*PI/3;g.indicator.material.color.setHex(colors[s.gears[i]]);
     }
@@ -340,28 +431,67 @@ function createBeaconFinale(T,scene,art,castle,api){
   const isolated=s=>[1,2,4].filter(bit=>s.pylons&bit).length
   function combat(dt,s){
     for(const g of units){
-      const live=(g.id<3?s.step===4:s.step===6&&g.id<[5,7,10][isolated(s)])&&!api.peace()&&g.hp>0;g.root.visible=live;g.ring.visible=false;if(!live||g.gearStun){g.wind=0;continue}
-      if(api.cover?.(g.p,hero)){g.wind=0;continue}
-      const captain=g.id===9,reach=captain?2.75:1.6,windup=captain?.94:.62
+      const live=(g.id<3?s.step===4:s.step===6&&g.id<[5,7,10][isolated(s)])&&!api.peace()&&g.hp>0;g.root.visible=live;g.ring.visible=false;if(!live||g.gearStun){g.wind=0;g.p.y=baseY;continue}
+      if(api.cover?.(g.p,hero)){g.wind=0;g.p.y=baseY;continue}
+      const captain=g.id===9,charged=captain&&g.hp<=8
+      const reach=captain?(charged?3.15:2.75):1.6,windup=captain?(charged?.78:.94):.62
       const d=dist(g.p,hero),v=hero.clone().sub(g.p);v.y=0;v.normalize();if(d>.18)g.root.rotation.y=Math.atan2(v.x,v.z);
       g.timer-=dt;g.hit=max(0,g.hit-dt);let swing=0,walk=0;
       if(g.wind){g.wind=max(0,g.wind-dt);g.ring.visible=true;g.ring.position.copy(g.aim);g.ring.position.y+=.09;g.ring.scale.setScalar(reach);swing=1-g.wind/windup;
-        if(g.wind===0){if(dist(g.aim,hero)<reach&&!api.dodge()&&trace(g.aim,hero)>.98)api.hurt();api.play('choppy',g.p,.47);g.timer=1.27;}
-      }else if(d<reach&&g.timer<=0&&trace(g.p,hero)>.98){g.wind=windup;g.aim=hero.clone();g.aim.y=baseY;fighting=clock+4;api.music()}
+        if(captain&&g.wind<.28&&trace(g.p,g.aim)>.98){
+          const u=1-g.wind/.28
+          g.p.copy(g.launch).lerp(g.aim,u*u*(3-2*u));collide(g.p)
+          g.root.position.y=baseY+1.4*sin(u*PI)
+        }
+        if(g.wind===0){
+          if(captain)api.play('boom',g.p,.56,.71)
+          if(dist(g.aim,hero)<reach&&!api.dodge()&&trace(g.aim,hero)>.98)api.hurt();api.play('choppy',g.p,.47);g.timer=1.27;}
+      }else if(d<(captain?7:reach)&&g.timer<=0&&trace(g.p,hero)>.98){g.wind=windup;if(captain)g.launch=g.p.clone();g.aim=hero.clone();g.aim.y=baseY;fighting=clock+4;api.music()}
       else if(d<15&&d>1.18&&trace(g.p,hero)>.98){g.p.addScaledVector(v,dt*(g.hit?.56:captain?2.4:1.8));collide(g.p);walk=1}
-      g.p.y=baseY;g.pose(clock*9,walk,1.55*sin(swing*PI),false);
+      if(!(captain&&g.wind>0&&g.wind<.28))g.p.y=baseY;g.pose(clock*9,walk,1.55*sin(swing*PI),false);
     }
   }
   function struck(g){if(!g?.beacon)return false;if(!g.hp){const s=state();if(g.id<3)s.dead|=1<<g.id;else s.siege|=1<<(g.id-3);persist()}return true}
   function hazards(dt,s){
-    surge.visible=s.step===3;coreRing.visible=s.step===6&&!s.complete;
+    const phase=isolated(s),inArena=dist(hero,pos(...sites.core))<9.5
+    // A rotating low beam and a delayed impact have distinct dodge windows.
+    blade.visible=s.step===6&&phase>0&&inArena&&!api.peace()
+    if(blade.visible){
+      spin+=dt*(phase===1?.83:1.12)
+      blade.rotation.y=spin
+      const x=hero.x-bx,z=hero.z-baseZ-38
+      const side=x*cos(spin)-z*sin(spin)
+      if(prevSweep*side<0&&hypot(x,z)>1.3&&hypot(x,z)<9&&!api.dodge())api.hurt()
+      prevSweep=side
+    }else prevSweep=0
+    const collapse=!s.complete&&!api.peace()&&(s.step===8||s.step===6&&phase===2&&inArena)
+    warning.visible=fall.visible=false
+    if(collapse){
+      if(alarmTime<=0){
+        alarmTime=s.step===8?2.45:3.85;impact=false
+        warning.position.copy(hero);warning.position.y=baseY+.075
+        api.play('choppy',hero,.38,.55)
+      }
+      const age=(s.step===8?2.45:3.85)-alarmTime
+      alarmTime-=dt
+      warning.visible=age<1.46
+      warning.material.color.setHex(age<1?0xffac37:0xff3227)
+      fall.visible=age>.82&&age<1.95
+      fall.position.copy(warning.position);fall.position.y+=max(0,5-12*(age-.82)**2)
+      fall.scale.setScalar(min(1,max(.01,(1.95-age)*2)))
+      if(!impact&&age>=1.46){
+        impact=true;api.play('boom',warning.position,.6,.81)
+        if(dist(hero,warning.position)<2&&!api.dodge())api.hurt()
+      }
+    }else alarmTime=0
+    surge.visible=s.step===3;coreRing.visible=s.step===6&&inArena&&!s.complete&&!api.peace();
     if(s.step===3){
       pulse+=dt;const low=.5+.5*sin(pulse*1.16),z=5+(pulse%3.8)*1.6;
       water.position.y=baseY+.065+low*.14;water.material.opacity=.32+low*.45;
       surge.position.copy(pos(15,z,.075));if(z<previousPulse)pulseHit=false;previousPulse=z;
       const u=hero.x-bx,v=hero.z-baseZ;if(!pulseHit&&!api.peace()&&abs(u-15)<4.4&&abs(v-z)<.49){pulseHit=true;if(!api.dodge())api.hurt()}
     }
-    if(s.step===6){
+    if(s.step===6&&inArena){
       wave+=dt;const r=(wave%4.6)*(2.1+.48*isolated(s));coreRing.position.copy(pos(...sites.core,.085));coreRing.scale.setScalar(max(.01,r));
       if(r<previousWave)waveHit=false;previousWave=r;const d=dist(hero,pos(...sites.core));
       if(!waveHit&&!api.peace()&&d>1&&abs(d-r)<.49){waveHit=true;if(!api.dodge())api.hurt()}
@@ -405,7 +535,17 @@ function createBeaconFinale(T,scene,art,castle,api){
     else if(s.step===4){target=sites.guard;const live=units.filter(g=>g.id<3&&g.hp),concealed=!!api.cover?.(p,p);text=api.peace()||!live.length?'Щит свободен · подключи регистраторы':'Дозор · '+live.length+' · победи его или укрой щит дымом';if(near(target)&&(!live.length||concealed||api.peace()))offered('Подключить регистраторы',()=>{for(const g of units)g.root.visible=g.ring.visible=false;advance(5,sites.guard,'Смотритель · Записи из трёх комнат. Прочти их в любом порядке.');});}
     else if(s.step===5){const left=options(sites.records,s.records),a=left[0];target=a?.q||sites.guard;text='Собери доказательства · '+[0,1,2].filter(i=>s.records&1<<i).length+'/3';if(a&&near(a.q))offered('Исследовать '+logs[a.i][0].toLowerCase(),()=>{
       s.records|=1<<a.i;journal('record'+a.i,logs[a.i][0],logs[a.i][1],'clue');api.play('signal',p,.6,1.12);note('Кнопик · '+logs[a.i][1],9);
-      if(s.records===7)advance(6,a.q,'Смотритель · Теперь ясно, что произошло. Главная дверь открыта. Изолируй три питающих отвода, не подходи к бегущему кольцу.');else persist();
+      if(s.records===7){advance(6,a.q,'Смотритель · Теперь ясно, что произошло. Главная дверь открыта. Изолируй три питающих отвода, не подходи к бегущему кольцу.')
+        api.supply?.({ammo:42,tea:1})
+        if(api.film){
+          gate.visible=false;globalThis.FieldRadio?.hide();ui.hidden=true
+          api.film('СЕРДЦЕ МАЯКА',[[.5,'Смотритель · Мы опоздали. Корона уже наводит луч на «Ласточку».'],[3.6,'Кнопик · Прикройте порт. Я отключу все три отвода.']],(cam,t,ease)=>{
+            const u=ease(0,6.6)
+            cam.position.copy(pos(5*sin(t*.71),27+9*u,4+2*u))
+            cam.lookAt(pos(0,38,2+2*u));machinery(s,t)
+          },()=>{ui.hidden=false})
+        }
+      }else persist();
     });}
     else if(s.step===6){
       const guards=units.filter(g=>g.id>=3&&g.hp&&g.root.visible)
@@ -419,13 +559,16 @@ function createBeaconFinale(T,scene,art,castle,api){
           const enemy=guards[0].p
           target=[enemy.x-bx,enemy.z-baseZ]
         }
-      }else if(a&&near(a.q))offered('Отсоединить отвод '+(a.i+1),()=>{
+      }else text='Отключи отвод · '+phase+'/3'
+      if(phase===1)text+=' · перепрыгни луч'
+      if(phase===2)text+=guards.some(g=>g.id===9)?' · командир '+units[9].hp+' ОЗ · уклонись':' · уйди из круга'
+      if(!guards.length&&a&&near(a.q))offered('Отсоединить отвод '+(a.i+1),()=>{
         s.pylons|=1<<a.i;api.play('signal',p,.75,.73)
         if(s.pylons===7){
           coreRing.visible=false
           advance(7,a.q,'Кнопик · Все отводы отключены. Остался безопасный перевод на обычный свет.')
         }else{
-          s.anchor=a.q.slice();api.checkpoint(pos(...a.q));persist()
+          api.supply?.({ammo:18});s.anchor=a.q.slice();api.checkpoint(pos(...a.q));persist()
           note(phase?'Черемша · Начальник караула у линзы! Уходи из широкого круга.':'Смотритель · Разряд ускоряется! Ещё один отряд у северных опор.',3)
         }
       })
@@ -435,12 +578,13 @@ function createBeaconFinale(T,scene,art,castle,api){
       const restored='Черемша · Ура! Нормальный сигнал маяка вернулся. Поднимайся, я жду наверху.';
       advance(8,sites.core,restored);updateObjects(s);
       if(api.film){
+        blade.visible=fall.visible=warning.visible=false
         // The film has authored subtitles; only resume radio once the camera returns.
         globalThis.FieldRadio?.hide();notice='';until=clock;
-        api.film('ПОСЛЕДНИЙ СВЕТ',[[.58,'Кнопик · Утечка погасла. Теперь море снова будет свободным.'],[3.33,'Смотритель · Спасибо. Свет остаётся, резонанс замолкает.']],(cam,t,ease)=>{const a=-.8+1.6*ease(0,6.6),r=8+4*ease(0,6.6);cam.position.copy(pos(r*sin(a),38+r*cos(a),9));cam.lookAt(pos(0,38,1.9));coreLens.rotation.y=t*.45;},()=>note(restored));
+        api.film('ПОСЛЕДНИЙ СВЕТ',[[.58,'Кнопик · Утечка погасла. Теперь море снова будет свободным.'],[3.33,'Смотритель · Спасибо. Свет остаётся, резонанс замолкает.']],(cam,t,ease)=>{const a=-.8+1.6*ease(0,6.6),r=8+4*ease(0,6.6);cam.position.copy(pos(r*sin(a),38+r*cos(a),9));cam.lookAt(pos(0,38,1.9));machinery(s,t);coreLens.rotation.y=t*.45;halo.scale.setScalar(1+ease(2,5)*1.35);},()=>note(restored));
       }
     });}
-    else if(s.step===8){target=sites.entry;text='Последний сигнал отправлен. Вернись к Черемше.';if(near(target))offered('Подняться к Черемше',()=>exit(true));}
+    else if(s.step===8){target=sites.entry;text=api.peace()?'Вернись к подъёмнику':'Обвал! Беги к лифту · уходи из круга';if(near(target))offered('Подняться к Черемше',()=>exit(true));}
     if(!pending&&s.step!==8&&!s.complete&&near(sites.entry))offered('На поверхность · сохранить путь',()=>exit());
     goal=pos(...target);task.textContent=(clock<until?notice:text)+' · '+Math.round(dist(p,goal))+' м';
     return true;
@@ -457,6 +601,6 @@ function createBeaconFinale(T,scene,art,castle,api){
   }
   chart.onclick=map;
   function keys(e){if(ui.hidden||dialog||api.paused()||e.repeat)return false;if(inside&&(e.code==='KeyM'||!chart.hidden&&e.code==='Escape')){map();return true}if(e.code==='KeyE'&&pending){action();return true}return false}
-  function revive(){const s=state();for(const g of units){g.p.copy(g.home);g.wind=0;g.timer=1.3}wave=pulse=0;pulseHit=waveHit=false;api.travel(pos(...(s.anchor&&free(...s.anchor)?s.anchor:sites.entry)),true);note('Ты вернулся к безопасной точке. Прогресс сохранён.');}
+  function revive(){const s=state();for(const g of units){g.p.copy(g.home);g.wind=0;g.timer=1.3}wave=pulse=alarmTime=prevSweep=0;pulseHit=waveHit=false;api.travel(pos(...(s.anchor&&free(...s.anchor)?s.anchor:sites.entry)),true);note('Ты вернулся к безопасной точке. Прогресс сохранён.');}
   return {stage,floor,trace,collide,signal,map,keys,enter,exit,close,tick,struck,revive,get inside(){return inside},get frozen(){return !!dialog||!chart.hidden},get fighting(){return clock<fighting},get targets(){return units.filter(g=>g.hp&&g.root.visible)},get destination(){return enabled()&&!data()?.complete?mouth:null},get followup(){return enabled()&&!data()?.complete?'Финал · Город под маяком':null},get roomId(){return 'beacon'+(data()?.step||1)},get name(){return 'Город под маяком'},get roof(){return roof},get geometryFloor(){return baseY}};
 }

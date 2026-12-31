@@ -420,6 +420,7 @@ function createEyrie(T,scene,art,castle,api){
   }
   function leaveLine(){
     if(!line)return
+    line.zone?.material.dispose()
     line.dispose()
     for(const obj of hiddenCave)obj.visible=true
     hiddenCave=[];line=null;fromCell=undefined;route=null
@@ -428,6 +429,23 @@ function createEyrie(T,scene,art,castle,api){
   }
   function radio(text){
     if(text)globalThis.FieldRadio?.quote(text,5)
+  }
+  function machineryFilm(i){
+    const shot=line,st=story(),pump=i===1
+    ui.hidden=true;globalThis.FieldRadio?.hide()
+    api.film(pump?'ПЕРЕХВАТ  ·  ЗАВОДЬ':'ПОСЛЕДНЯЯ СМЕНА',pump?[
+      [.56,'Радио · «Ласточка» вызывает порт! Мы потеряли управление!'],
+      [3.4,'Кнопик · Это мой голос. Как они поймали его здесь, под водой?']
+    ]:[
+      [.55,'Черемша · Подними фонарь. На ящиках видишь белую птицу?'],
+      [3.4,'Кнопик · Это груз с «Ласточки». Доведу вагонетку до весовой.']
+    ],(cam,t,ease,dt)=>{
+      const u=ease(0,6.6),z=pump?0:12
+      const focus=pos(0,z,1)
+      cam.position.copy(pos(5.5-9*u,z+7-u*3,5-2.7*u))
+      cam.lookAt(focus)
+      shot.animate(focus,clock+t,st,shot.target,.5+.5*sin(t),dt)
+    },()=>{ui.hidden=false})
   }
   function enterLine(restore=false){
     if(!onward())return
@@ -459,7 +477,7 @@ function createEyrie(T,scene,art,castle,api){
     else api.travel(start,true)
     line.target=pos(...plan.tasks[st.step].slice(0,2))
     if(!restore)globalThis.StoryJournal?.task({id:'line-'+i,title:Afterglow.names[i],text:plan.tasks[st.step][2]})
-    if(!restore)radio([
+    if(!restore&&!st.step)radio([
       'Черемша · На ветке у мельницы опять ходят составы. В старом депо остался ручной перевод стрелки. Посмотри там.',
       'Фонарщик · Я работал здесь до войны. Ищи щит между колёсами. Под ногами может ударить током.',
       'Рыжик · Катушка встанет в проектор у входа. Прокрути плёнку с самого начала.'
@@ -489,7 +507,8 @@ function createEyrie(T,scene,art,castle,api){
     st.anchor=[x,z];api.checkpoint(pos(x,z));st.step++
     globalThis.StoryJournal?.task({id:'line-'+i,title:Afterglow.names[i],text:line.plan.tasks[st.step][2]})
     lineSave()
-    if(i===2&&(st.step===5||st.step===10)&&api.film){
+    if(api.film&&(i===0&&st.step===3||i===1&&st.step===4))machineryFilm(i)
+    else if(i===2&&(st.step===5||st.step===10)&&api.film){
       const ending=st.step===10
       ui.hidden=true;globalThis.FieldRadio?.hide()
       const shot=line
@@ -537,6 +556,14 @@ function createEyrie(T,scene,art,castle,api){
     const water=.5+.5*sin(clock*1.14)
     const k=cell(hero)
     if(lastCell!==k){lastCell=k;route=field(k,false,line.grid)}
+    // The hoist key attracts guards from the east; restoring does not duplicate them.
+    if(i===0&&j>=7&&!line.watch){
+      line.watch=true
+      for(const [k,[x,z]] of [[26,-18],[32,-21],[29,-14],[24,-31],[28,-34]].entries()){
+        const id='pit-'+k
+        if(!state().dead[id])unit(line.root,pos(x,z),'guard',id)
+      }
+    }
     // Each gate has its own reinforcement wave. Persist individual casualties.
     if(i===2&&j>=6&&j<=9&&line.wave!==j){
       line.wave=j
@@ -569,10 +596,13 @@ function createEyrie(T,scene,art,castle,api){
         interact=null
       }
     }
+    if(i===0&&j===7&&near&&!api.peace()&&cos(clock*3)<-.12){
+      text='Дождись подъёма зубьев';interact=null
+    }
     if(i===1||i===2){
       // A widening warning ring marks the short circuit. Jump or roll through it.
       if(i===1&&(j>0&&j<3||j===4||j===5)||i===2&&j>=6&&j<=9){
-        const centre=i===2?pos(x,z):pos(0,0)
+        const centre=i===2?(j===9?pos(-7,0):pos(x,z)):pos(0,0)
         const phase=clock%(i===2?3.9:5.5),d=dist(hero,centre),r=phase*5.7
         line.surge??=new T.Mesh(ringGeo,ringMat)
         const m=line.surge
@@ -622,6 +652,18 @@ function createEyrie(T,scene,art,castle,api){
         line.angle=centre;text='Луч на метке · закрепи отражённую цепь!';actionName='Закрепить';interact=()=>{line.angle=0;nextStep()}
       }
     }
+    // During the final alignment, charge the lens from inside its marked disk.
+    // Leaving the disk to dodge pauses progress instead of resetting it.
+    if(i===2&&j===9&&!api.peace()&&!line.units.some(g=>g.hp&&dist(g.home,target)<8)){
+      const radius=4.8
+      line.zone??=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:0x6efbe2,transparent:true,opacity:.8,side:T.DoubleSide}))
+      if(!line.zone.parent){line.root.add(line.zone);line.zone.rotation.x=-PI/2;line.zone.position.copy(pos(x,z,.12));line.zone.scale.setScalar(radius)}
+      line.charge=Math.min(6,(line.charge||0)+(dist(hero,target)<radius?dt:0))
+      if(line.charge<6){
+        text='Удерживай бирюзовый круг · '+Math.floor(100*line.charge/6)+'%'
+        interact=null
+      }else text='Проектор заряжен · заземли источник'
+    }else if(line.zone)line.zone.visible=false
     const enemies=line.units.filter(g=>g.hp&&dist(g.home,target)<8&&!api.peace())
     if(enemies.length&&interact&&(i===2||!(concealed&&near))){
       text=i===2?'Защити город · осталось '+enemies.length:'Дозор · '+enemies.length+' · укрой пульт дымом или победи охрану'
@@ -673,6 +715,19 @@ function createEyrie(T,scene,art,castle,api){
     else api.forceTop()
     if(!state().done)api.music()
     if(!restore&&!state().done)globalThis.StoryJournal?.task({id:'nests',title:'Гнёзда скебобов',text:'Освободи трёх птенцов и доберись до Белого Клюва.'})
+    if(!restore&&api.film&&!saved.seenNest&&!saved.done&&!saved.saved){
+      saved.seenNest=true;castle.persist();ui.hidden=true
+      api.film('ГОЛОСА ПОДО ЛЬДОМ',[[.5,'Кнопик · Слышишь? Это птенцы перекликаются.'],[3.4,'Черемша · Три голоса. Ищи клетки по обе стороны колодца и за ним.']],(cam,t,ease)=>{
+        const id=Math.min(2,Math.floor(t/2.2)),q=cages[id].position
+        const u=ease(id*2.2,id*2.2+2.2)
+        torch.value.copy(q);torch.value.y+=2
+        lightTime.value=clock+t
+        cam.position.copy(q).add(new T.Vector3(-2+u*3,2.1+u,4.35-u))
+        cam.lookAt(q.x,q.y+.7,q.z)
+        const baby=chicks.find(c=>c.id===id&&c.parent===stage)
+        baby.body.position.y=baby.at.y+.27*Math.abs(sin(t*6))
+      },()=>{ui.hidden=false})
+    }
     if(!restore)say(state().done?'Стая свободна':state().saved===7?'Северный ход ведёт к вожаку':'Найди три клетки · открой карту')
     else until=0
   }
@@ -692,6 +747,19 @@ function createEyrie(T,scene,art,castle,api){
     api.heal();api.coin();api.play('chest',hero,.68,1.12)
     barrier.visible=locked()
     say('Птенец спасён · здоровье восстановлено')
+    lineSave()
+    if(!locked()&&api.film&&!api.peace()){
+      ui.hidden=true;boss.root.visible=true;barrier.visible=true
+      api.film('БЕЛЫЙ КЛЮВ',[[.55,'Кнопик · Печать треснула. За ней кто-то есть.'],[3.2,'Черемша · Расправляет крылья! Смотри под ноги, лёд пойдёт волной.']],(cam,t,ease)=>{
+        const u=ease(.4,4.8)
+        barrier.position.y=origin.y-4*ease(.62,2.3)
+        torch.value.copy(pos(0,-24-10*u,2.9))
+        lightTime.value=clock+t
+        cam.position.copy(pos(1.7*sin(t),-20-11*u,3.12-1.24*u))
+        cam.lookAt(pos(0,-24-12*u,1.32))
+        boss.pose(t*5,0,0,ease(3.2,5.1))
+      },()=>{barrier.visible=false;barrier.position.y=origin.y;ui.hidden=false})
+    }
   }
   let result
   function reunion(){
@@ -810,7 +878,11 @@ function createEyrie(T,scene,art,castle,api){
       }
       if(!locked()&&nearest<12&&room===11){
         bar.hidden=s.done||api.peace();bar.max=kingHealth;bar.value=boss.hp
-        if(s.done||api.peace())offer('Вернуться к гнёздам',()=>exit(entered))
+        if(s.done)offer('Вернуться к гнёздам',()=>exit(entered))
+        else if(api.peace()&&nearest<5)offer('Вернуть птенцов стае',()=>{
+          state().done=true;castle.persist();globalThis.StoryJournal?.complete('nests')
+          exit(entered);lineSave()
+        })
       }
       if(!bar.hidden){
         label.textContent='Белый Клюв  ·  '+['','Страж','Ярость','Звон льда'][boss.phase]
@@ -822,7 +894,7 @@ function createEyrie(T,scene,art,castle,api){
       else if(s.done)task.textContent='Пещеры свободны'
       else if(count<3)task.textContent='Освободи птенцов · '+count+' / 3'
       else if(!castle.data.end)task.textContent='Печать снимет победа в замке'
-      else task.textContent=api.peace()?'Для боя включи врагов':'Сразись с Белым Клювом на севере'
+      else task.textContent=api.peace()?'Верни птенцов стае у трона':'Сразись с Белым Клювом на севере'
     }else{
       const mountain=p.z<2085&&p.y>23&&!castle.active&&(!api.ridge.zone||api.ridge.zone(p.x,p.z,p.y)>0)
       outside.visible=mountain

@@ -568,7 +568,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./island-encounters.js?v=qa-9876cc7b58cf"></script><script src="./world-events.js?v=qa-9e37db8d1aa0"></script><script src="./world-nav.js?v=qa-a1d5dd5c819d"></script>
 <link rel="stylesheet" href="./eyrie.css?v=qa-66c345bb7eda"><link rel="stylesheet" href="./beacon-finale.css?v=qa-16c9d0fa8f74">
 <script src="./skebob.js?v=qa-f52fbe13a954"></script>
-<script src="./grotto.js?v=2"></script><script src="./afterglow.js?v=qa-6d620f9ed18e"></script><script src="./beacon-finale.js?v=qa-99c087a1cf0e"></script><script src="./eyrie.js?v=qa-7559068d77fe"></script>
+<script src="./grotto.js?v=2"></script><script src="./afterglow.js?v=qa-c7f357770d04"></script><script src="./beacon-finale.js?v=qa-0baa1a153b41"></script><script src="./eyrie.js?v=qa-e1c749e90249"></script>
 <script src="./keep.js?v=qa-de63f96e300d"></script>
 <script src="./forest.js?v=qa-b8270bac3719"></script>
 <script src="./islanders.js?v=1"></script><script src="./resident-stories.js?v=qa-f2ccb19b97d5"></script><script src="./pump-basin.js?v=qa-7ac042d80fe7"></script><script src="./voyage.js?v=qa-e9f1e8b25036"></script>
@@ -26825,7 +26825,7 @@ diffuseColor.a*=wetlandAlpha;`,
       return ht.y < 440 && Vr.some((Gt) => Math.abs(ht.x - Gt.x) < Gt.rx + 210 && Math.abs(ht.z - Gt.z) < Gt.rz + 210);
     }
     function L(ht, Gt, te, Ce = 0, still=false) {
-      const viewer=W&&!w.photo?k().p:ht.position;
+      const viewer=ht.focusPoint??(W&&!w.photo?k().p:ht.position);
       forestEye.value.copy(viewer);
       forestScale.value=ht.ultra||(W?j:flightMode)>=4?1.65:1;
       if(!farReady){
@@ -26982,7 +26982,7 @@ diffuseColor.a*=wetlandAlpha;`,
         m.harbour && ((m.shoreSlope = -0.5), (m.shoreZ = 2262.6666666666665 - (Gt.x - 1423.3333333333333) * 0.5), (m.across = (Gt.z - m.shoreZ) / Math.sqrt(1.25))),
         (m.nests = m.highlands && Ridge.nests.some(([x,z])=>Math.hypot(Gt.x-x,Gt.z-z)<(m.nests?56:50))),
         (m.inside = W && !w.photo && worldIndoor(Gt)),
-        KordaScore.enter(voyage?.liberating?'dawn':eyrie?.inside||m.nests?(eyrie.fighting?"talons":"echoes"):keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
+        KordaScore.enter(voyage?.liberating||voyage?.curtain?'dawn':eyrie?.inside||m.nests?(eyrie.fighting?"talons":"echoes"):keep?.active&&keep.data.end?"dawn":keep?.active?(keep.fighting?"siege":"vault"):m.harbour||ST(...Nf(Gt.x,Gt.z))>.6?"harbour":
           m.swamp?(T.id==="mangrove"?"mangrove":"marsh"):Amber.mask(Gt.x,Gt.z)>.27?"dunes":
           m.highlands?"winter":!T?"island":Wilds.title(Gt.x,Gt.z,Gt)==="Ветреные луга"?"meadow":Gt.y<3?"coast":"canopy"),
         g.tick(ht, m),
@@ -27315,6 +27315,55 @@ diffuseColor.a*=wetlandAlpha;`,
         landing=null;finish();yt();w.reset(k().p);nt();snapshot("auto")
       })
     }
+    // The epilogue streams each shot from its own camera. The walker and
+    // checkpoint stay at the lighthouse, even during the southern pass.
+    function islandCurtain(mouth,finish){
+      yt();voyage.curtain=true
+      globalThis.FieldRadio?.hide()
+      const shots=[
+        [mouth.x,mouth.z-10,9,16,5,.9],
+        [1080,he(1080)-14.5,2,43,16,-.45],
+        [...Fl(-3,-48),3,36,19,.58],
+        [Cove.X,Cove.Z0,4,50,21,-.85],
+        [...Wilds.sites[0],4,49,26,.42],
+        [...Wilds.sites[1],9,62,29,-.47],
+        [...Ridge.nests[0].slice(0,2),5,53,28,.76],
+        [Cedar.X,Cedar.Z,4,46,22,-.72],
+        [mouth.x,mouth.z-10,8,51,24,.26]
+      ].map(([x,z,h,...rest])=>[x,z,Math.max(0,questFloor(x,z))+h,...rest])
+      const logo=document.createElement('div')
+      logo.style.cssText='position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;z-index:11;background:radial-gradient(ellipse,#292042,#090918 74%)'
+      logo.innerHTML='<svg aria-label="KNOPIK GO2" viewBox="-4 -4 270 60" style="width:min(72vw,112vh);filter:drop-shadow(0 6px 0 #070714)">'+Campaign.brand()+'</svg>'
+      const focus=new Z(),span=4,duration=shots.length*span+4.8
+      landing=coastFilm(be,duration,'КОРДА  ·  СВОБОДНЫЙ ФАРВАТЕР',[
+        [.5,'Черемша · Северный маяк, ответьте. У вас там тихо?'],
+        [4.25,'Кнопик · Слушай. В первый раз за всё время слышно море.'],
+        [8.22,'Порт Ракушек · «Ласточка», курс свободен. Добро пожаловать домой.'],
+        [12.26,'Фонарщик · Огонь вижу. Выходим за последними лодками.'],
+        [16.28,'Рыжик · Из порта привезли лекарства. Успели, Кнопик!'],
+        [20.2,'Черемша · Над замком больше нет грозы. А в лесу ещё дымят костры сахуров.'],
+        [24.32,'Кнопик · Смотри, над перевалом вся стая. Даже самый маленький.'],
+        [28.18,'Черемша · Катер у причала. За тобой заехать?'],
+        [32.18,'Кнопик · Я пройдусь пешком. Столько всего ещё не видел.'],[35.65,'']
+      ],(cam,t,ease)=>{
+        const i=Math.min(shots.length-1,Math.floor(t/span)),local=t-span*i
+        const [x,z,y,r,h,angle]=shots[i],u=Math.min(1,local/span)
+        const a=angle+(i%2?-1:1)*(.66*u-.33),d=r*(i===8?.72+.6*u:1.15-.31*u)
+        const X=x+d*Math.sin(a),Z0=z+d*Math.cos(a)
+        focus.set(x,y,z);cam.focusPoint=focus
+        cam.position.set(X,Math.max(y+h*(.8+u*.36),questFloor(X,Z0)+7),Z0)
+        cam.lookAt(focus)
+        if(i>0&&local<.32||i<8&&local>3.68)
+          curtain.style.backgroundColor='rgba(6,11,23,'+Math.max(0,1-Math.min(local,4-local)/.32)+')'
+        logo.style.opacity=ease(35.44,36.64)*(1-ease(39.6,40.8))
+        logo.firstChild.style.transform='scale('+(.91+.09*ease(35.44,39.7))+')'
+      },()=>{
+        logo.remove();voyage.curtain=false;landing=null;finish();yt();w.reset(k().p);nt();snapshot('auto')
+        Journey.toast('История завершена · Исследуй Корду и освобождай аванпосты')
+      })
+      const curtain=document.getElementById('landfall')
+      document.body.append(logo)
+    }
     const castleAPI={
       med:rescue.med,film:castleFilm,
       descend(mouth,enter){
@@ -27348,7 +27397,7 @@ diffuseColor.a*=wetlandAlpha;`,
     cedar=createCedar(be,c,CoveArt,Cedar,{...castleAPI,cedarHistory:Journey.cedarHistory,floor:Mn,cover:Bombs.cover,bell:g.cedarAlarm,
       play:(...args)=>g.play(...args),music:()=>KordaScore.combat(),acquire:Journey.acquire});
     const castle=keep=createKeep(be,c,CoveArt,castleAPI);
-    eyrie=createEyrie(be,c,CoveArt,castle,{...castleAPI,ridge:Ridge,floor:Mn,beacon:{x:mapX(1198),z:mapZ(115)},
+    eyrie=createEyrie(be,c,CoveArt,castle,{...castleAPI,curtain:islandCurtain,ridge:Ridge,floor:Mn,beacon:{x:mapX(1198),z:mapZ(115)},
       stations:[Afterglow.mine,voyage.sites.sluice,[Wilds.millSite[0],Wilds.millSite[1]+6]],stationFloor:questFloor,
       guard:()=>makeGuard('guard'),bird:()=>makeBird(),cover:Bombs.cover,play:(...args)=>g.play(...args),music:()=>KordaScore.combat(),
       change:inside=>{keep=inside?eyrie:castle;document.body.classList.toggle("inEyrie",inside)},
@@ -27635,7 +27684,11 @@ diffuseColor.a*=wetlandAlpha;`,
         c.fog=null;c.background=new Ht(red?0x321427:0x151527)
         h.color.setHex(red?0xff5843:level==="b"?0x99deff:0xffddaa);h.intensity=red?3.8:2.25
         u.color.setHex(level==="b"?0x889bdd:0xffede1);u.intensity=level==="b"?1.26:1.75
-        if(eyrie.inside){c.background.setHex(0x050511);h.intensity=.54;u.intensity=.47}
+        if(eyrie.inside){
+          const city=keep.roomId.startsWith('beacon')
+          c.background.setHex(city?0x101833:0x050511)
+          h.intensity=city?1.12:.54;u.intensity=city?.92:.47
+        }
         const cameraPos=ht.position.clone()
         if(keep.shake&&!q()){ht.position.x+=keep.shake*Math.sin(dt*80)*.59;ht.updateMatrixWorld()}
         try{

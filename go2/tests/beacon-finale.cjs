@@ -8,7 +8,7 @@ function make(saved={end:true,eyrie:{done:true,saved:7,line:{chapter:2,step:6,co
  const env=vm.createContext({document:{createElement:tag=>new Node(tag),getElementById:()=>new Node(),body:new Node('body')},StoryJournal:{record:o=>journal.push(o),task:o=>log.push(o),complete:nil}});
  vm.runInContext(src,env);
  const plan=vm.runInContext('BeaconFinale',env),castle={data:saved,persist(){persisted=JSON.stringify(saved)}};
- const api={beacon:{x:1200,z:1800},floor:(x,z)=>26+.5*Math.sin(x*.17+z*.13),guard:()=>({root:new T.Group(),pose:nil}),fixed:()=>true,dodge:()=>false,peace:()=>peace,cover:()=>cover,play:nil,paused:()=>false,stop:nil,travel:v=>p.copy(v),checkpoint:v=>{checkpoint=v.clone()},change:nil,hurt:()=>hurts++,music:nil,coin:()=>rewards.push('coin'),heal:()=>rewards.push('heal'),supply:x=>rewards.push(x),save:nil,film(title,lines,frame,finish){assert.equal(title,saved.ending.complete?'КОРДА  ·  СВОБОДНЫЙ ФАРВАТЕР':'ПОСЛЕДНИЙ СВЕТ');const cam=new T.PerspectiveCamera();frame(cam,4,(a,b)=>Math.max(0,Math.min(1,(4-a)/(b-a))));assert(cam.position.toArray().every(Number.isFinite));finish?.()}};
+ const api={beacon:{x:1200,z:1800},floor:(x,z)=>26+.5*Math.sin(x*.17+z*.13),guard:()=>({root:new T.Group(),pose:nil}),fixed:()=>true,dodge:()=>false,peace:()=>peace,cover:()=>cover,play:nil,paused:()=>false,stop:nil,travel:v=>p.copy(v),checkpoint:v=>{checkpoint=v.clone()},change:nil,hurt:()=>hurts++,music:nil,coin:()=>rewards.push('coin'),heal:()=>rewards.push('heal'),supply:x=>rewards.push(x),save:nil,film(title,lines,frame,finish){assert.equal(title,saved.ending.complete?'КОРДА  ·  СВОБОДНЫЙ ФАРВАТЕР':({1:'ГОРОД ПОД МАЯКОМ',6:'СЕРДЦЕ МАЯКА',8:'ПОСЛЕДНИЙ СВЕТ'})[saved.ending.step]);const cam=new T.PerspectiveCamera();frame(cam,4,(a,b)=>Math.max(0,Math.min(1,(4-a)/(b-a))));assert(cam.position.toArray().every(Number.isFinite));finish?.()}};
  const art=(draw,name)=>{const check=(...args)=>assert.ok(args.flat(Infinity).every(Number.isFinite),name+' NaN');draw({box:check,bud:check,rod:check,pole:check,cone:check,tri:check});return new T.Group()};
  const b=env.createBeaconFinale(T,scene,art,castle,api),at=q=>{p.set(api.beacon.x+q[0],b.geometryFloor,api.beacon.z+20+q[1]);b.tick(p,.05,true)},tick=()=>b.tick(p,.05,true),act=()=>{assert.equal(nodes['.act'].hidden,false,nodes.small?.textContent);nodes['.act'].onclick();tick()},finishDialog=()=>{let d=dialogs.at(-1),button=d.children.at(-1);for(let i=0;d.open&&i<20;i++)button.onclick();assert.equal(d.open,false)};
  return {p,b,scene,nodes,plan,api,saved,rewards,journal,log,get checkpoint(){return checkpoint},get persisted(){return persisted},get hurts(){return hurts},at,tick,act,finishDialog};
@@ -101,4 +101,28 @@ test('the archive puzzle map pin and hint agree even when a nearer unaligned lev
  m.at(m.plan.sites.switches[other]);const actual=m.b.signal().target
  assert.deepEqual([actual.x-m.api.beacon.x,actual.z-m.api.beacon.z-20],Array.from(m.plan.sites.switches[i]))
  assert.match(m.nodes['.act'].textContent,new RegExp('рукоять '+(other+1)))
+})
+test('the collapsing ceiling locks its mark, then stops permanently after the final film',()=>{
+ const m=make({end:true,eyrie:{done:true,line:{complete:true}},ending:{step:8,anchor:[0,38]}})
+ let films=0
+ m.api.curtain=(mouth,done)=>{
+   films++
+   assert.equal(m.b.inside,false)
+   assert.ok(JSON.parse(m.persisted).ending.complete)
+   assert.ok(m.checkpoint.distanceTo(mouth)<2)
+   done()
+ }
+ m.b.enter(true)
+ m.at([0,38]);m.at([0,34])
+ for(let i=0;i<32;i++)m.tick()
+ assert.equal(m.hurts,0)
+ for(let i=0;i<50;i++)m.tick()
+ assert.equal(m.hurts,1)
+ m.at(m.plan.sites.entry);m.act()
+ assert.equal(films,1)
+ m.b.enter();m.at([0,38])
+ for(let i=0;i<110;i++)m.tick()
+ assert.equal(m.hurts,1)
+ m.at(m.plan.sites.entry);m.act()
+ assert.equal(films,1)
 })
