@@ -36,7 +36,7 @@ test('card discovery, continuation and all launch paths share release policy',()
   assert.match(html,/game.id===last&&installed.has\(game.id\)&&hasAccess\(game.id\)&&\(game.id!=='go2'\|\|canPlayGo2\(user\)\)/);
   assert.equal((source('async function launch(','play.onclick=').match(/action==='play'&&id==='go2'&&!canPlayGo2\(user\)/g)||[]).length,3);
   assert.match(html,/Для игры и облачных сохранений нужен интернет\./);
-  assert.match(policy,/const audience='(?:preview|preload|blue-accounts)'/);
+  assert.match(policy,/const audience='(?:preview|preload|blue-accounts|scheduled)'/);
 });
 
 test('root worker reads fresh policy even with a cached previous release, and fail-closes stale public grants',async()=>{

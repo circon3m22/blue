@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory(prefix='go2-full-cache-') as name:
  if release_qa or preload_qa:
   policy=site/'go2-access.js';source=policy.read_text();mode='preload' if preload_qa else 'blue-accounts'
   desired="const audience="+repr(mode)+";"
-  candidate=source.replace("const audience='preload';",desired).replace("const audience='preview';",desired).replace("const audience='blue-accounts';",desired)
+  candidate=source.replace("const audience='preload';",desired).replace("const audience='preview';",desired).replace("const audience='blue-accounts';",desired).replace("const audience='scheduled';",desired)
   assert candidate.count(desired)==1
   policy.write_text(candidate)
  cloud=CloudFixture();config,supa=cloud.scripts(verified_email=verified_email);(site/'auth-config.js').write_text(config);(site/'supabase.js').write_text(supa)

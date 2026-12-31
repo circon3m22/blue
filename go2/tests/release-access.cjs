@@ -12,3 +12,14 @@ test('one switch independently controls authenticated downloads and play, withou
   assert.equal(access.isReviewer({id:'player',email:'othergazan@knopik.local'}),false);
  }
 });
+
+test('authorized scheduled release opens at 17:00 Khabarovsk, not one millisecond earlier',()=>{
+ const at=Date.parse('2026-12-31T17:00:00+10:00');let now=at-1;
+ const access=vm.runInNewContext(source.replace(/const audience='[^']+';/,"const audience='scheduled';")+';BlueGo2Access',{Date:{parse:Date.parse,now:()=>now}});
+ assert.equal(at,Date.parse('2026-12-31T07:00:00Z'));
+ assert.equal(access.audience,'preload');assert.equal(access.canInstall(ordinary),true);
+ assert.equal(access.canPlay(ordinary),false);assert.equal(access.canPlay(reviewer),true);
+ now=at;assert.equal(access.audience,'blue-accounts');assert.equal(access.canPlay(ordinary),true);
+ assert.equal(access.canPlay(null),false);assert.equal(access.canInstall({}),false);
+ now=at+86400000;assert.equal(access.canPlay(ordinary),true);
+});

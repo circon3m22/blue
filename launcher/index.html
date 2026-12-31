@@ -942,6 +942,17 @@ function renderGo2Countdown(){
   const {value}=go2Countdown();
   if(timer.textContent!==value)timer.textContent=value;
 }
+// Refresh the already-open launcher at the release boundary. Access comes
+// exclusively from the shared policy; the countdown itself grants nothing.
+let observedGo2Audience=window.BlueGo2Access?.audience;
+function tickGo2Release(){
+  const audience=window.BlueGo2Access?.audience;
+  if(audience!==observedGo2Audience){
+    observedGo2Audience=audience;
+    refreshLibrary();
+  }
+  renderGo2Countdown();
+}
 function show(first){
   const g=G[i];
   scheduleWallpaper(g);
@@ -2016,8 +2027,8 @@ apply();layout();show(true);refreshLibrary();
 if(requestedGame>=0)openDetail();
 syncWelcome();
 void startAuthStartup();
-setInterval(renderGo2Countdown,250);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderGo2Countdown()});
+setInterval(tickGo2Release,250);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tickGo2Release()});
 requestAnimationFrame(()=>requestAnimationFrame(()=>stage.classList.add('ready')));
 </script>
 </body>

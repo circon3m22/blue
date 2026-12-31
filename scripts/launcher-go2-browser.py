@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
  # artwork downloads from the network. The package builder hashes fixture bytes.
  scripts=['index.html','console.css','platform.js','go2-access.js','go2-install.js','sw.js','sounds.js','music.js','aura.js','playtime.js','play-shader.js']
  for file in scripts:shutil.copy2(ROOT/'launcher'/file,site/file)
- policy=site/'go2-access.js';candidate=policy.read_text().replace("const audience='preview';","const audience='preload';").replace("const audience='blue-accounts';","const audience='preload';")
+ policy=site/'go2-access.js';candidate=policy.read_text().replace("const audience='preview';","const audience='preload';").replace("const audience='blue-accounts';","const audience='preload';").replace("const audience='scheduled';","const audience='preload';")
  assert "const audience='preload';" in candidate;policy.write_text(candidate)
  (site/'auth-config.js').write_text('window.BLUE_AUTH={url:"https://example.test",key:"test",storageKey:"fixture"}')
  (site/'supabase.js').write_text('''window.supabase={createClient:()=>({
@@ -207,12 +207,20 @@ with tempfile.TemporaryDirectory(prefix='blue-go2-launcher-') as name:
    current=p.evaluate("()=>BluePlatform.request('status','go2')")
    assert current['installed'] and current['release']==updated['release'] and not current['updateAvailable'],current
    assert p.url.endswith('?game=go2')
-   # Explicit release only: update the small shared policy, without
-   # changing the GO2 manifest, then reload the same cached launcher shell.
+   # Schedule the authorized release in the shared policy, without
+   # changing the GO2 manifest. A live launcher must unlock at the boundary.
    assert p.locator('#play').is_disabled()
-   access=site/'go2-access.js';candidate=access.read_text().replace("const audience='preload';","const audience='blue-accounts';")
-   assert "const audience='blue-accounts';" in candidate;access.write_text(candidate)
-   start=len(server.requests);p.reload();p.wait_for_function("document.querySelector('#lbl')?.textContent==='Играть'&&!document.querySelector('#play').disabled")
+   access=site/'go2-access.js';candidate=access.read_text().replace("const audience='preload';","const audience='scheduled';")
+   assert "const audience='scheduled';" in candidate;access.write_text(candidate)
+   ctx.add_init_script("window.qaReleaseNow=Date.parse('2026-12-31T16:59:59+10:00');Date.now=()=>window.qaReleaseNow")
+   start=len(server.requests);p.reload()
+   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Релиз скоро'&&document.querySelector('#play').disabled")
+   p.wait_for_function("document.querySelector('#go2-button-countdown').textContent==='00:00:01'&&!document.querySelector('#go2-button-countdown').hidden")
+   assert not p.evaluate("BlueGo2Access.canPlay({id:'ordinary',email:'ordinary@test.invalid'})")
+   p.evaluate("window.qaReleaseNow+=1000")
+   p.wait_for_function("document.querySelector('#lbl')?.textContent==='Играть'&&!document.querySelector('#play').disabled")
+   assert p.locator('#go2-button-countdown').is_hidden()
+   assert p.evaluate("BlueGo2Access.canPlay({id:'ordinary',email:'ordinary@test.invalid'})&&!BlueGo2Access.canPlay(null)")
    assert p.evaluate("()=>BluePlatform.request('status','go2')")['release']==updated['release']
    assert '/blue/go2/asset.bin' not in server.requests[start:]
    p.locator('#play').click();p.wait_for_url('**/go2/landscape.html?query=launch%3Dblue')
