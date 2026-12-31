@@ -537,7 +537,8 @@ function createKeep(T,scene,art,api){
     const role=g.role,king=role==='K',range=stats[role][3]
     const magic='wW'.includes(role)
     const at=magic||role==='b'||role==='a'||role==='s'?hero:g.p
-    const delay=stats[role][4]-(king?.115*(phase-1):0)
+    const pace=g.big?1:(typeof Campaign==='undefined'?1:Campaign.sahurPace??1)
+    const delay=(stats[role][4]-(king?.115*(phase-1):0))/pace
     g.wind=delay;g.turn++;tone(stats[role][5],g.big)
     const aim=role==='b'?hero.clone().add(lead):at
     hazard(role==='b'&&blocked(g.p,aim)?hero:aim,magic?1.8:role==='b'?1.04:role==='s'?1.29:role==='a'?1.12:range,delay,g)
@@ -648,7 +649,8 @@ function createKeep(T,scene,art,api){
     if(alarm||alive.some(g=>g.alert))tension=clock+4
     for(const [i,g] of alive.entries()){
       if(g.gearStun||api.cover?.(g.p,hero)){g.alert=false;g.wind=0;g.timer=.55;continue}
-      const [,,speed,range]=stats[g.role],role=g.role
+      const [,,baseSpeed,range]=stats[g.role],role=g.role
+      const pace=g.big?1:(typeof Campaign==='undefined'?1:Campaign.sahurPace??1),speed=baseSpeed*pace
       const d=distance(g.p,hero),ranged=range>6
       g.timer-=dt;g.hit-=dt;g.wind=max(0,g.wind-dt);g.alert||=alarm
       const dir=hero.clone().sub(g.p);dir.y=0;dir.normalize()
@@ -658,7 +660,7 @@ function createKeep(T,scene,art,api){
       g.root.rotation.y=Math.atan2(dir.x,dir.z)
       const sight=!blocked(g.p,hero)
       if(!g.wind&&g.alert&&g.timer<=0&&d<=range&&sight&&abs(g.p.y-hero.y)<1.48){
-        attack(g);g.timer=g.wind+(role==='e'&&g.turn%2?.2:role==='K'?1.54-phase*.21:g.big?.91:ranged?.69:.38)
+        attack(g);g.timer=g.wind+(role==='e'&&g.turn%2?.2:role==='K'?1.54-phase*.21:g.big?.91:ranged?.69:.38)/pace
       }
       const move=!g.wind&&(!g.alert||!sight||d>(ranged?6:1.28)||ranged&&d<3)
       if(move){

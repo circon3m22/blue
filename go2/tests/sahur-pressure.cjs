@@ -1,10 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),T=require('three')
 const code=fs.readFileSync(__dirname+'/../rescue.js','utf8')
-function arena(){
+function arena(sahurPace=1){
  const world={},stride=new T.Vector3(),hero=new T.Vector3(),center=new T.Vector3()
  const fight=vm.runInNewContext(code.slice(code.indexOf('  const specs='),code.indexOf('  function fighter('))+
    code.slice(code.indexOf('  function fightGuard('),code.indexOf('  const raidsOnLand='))+';fightGuard',{
-   world,stride,clock:1,dist:(a,b)=>a.distanceTo(b),floor:()=>0,KordaScore:{combat(){}},audio:{play(){world.shots=(world.shots||0)+1}},command:()=>{world.hits=(world.hits||0)+1;return false}})
+   Campaign:{sahurPace},world,stride,clock:1,dist:(a,b)=>a.distanceTo(b),floor:()=>0,KordaScore:{combat(){}},audio:{play(){world.shots=(world.shots||0)+1}},command:()=>{world.hits=(world.hits||0)+1;return false}})
  const unit=role=>({role,hp:3,p:new T.Vector3(0,0,-12),timer:0,hit:0,root:new T.Group(),ray:new T.Group(),
    ring:new T.Mesh(),pose(){}})
  const tick=group=>group.forEach(g=>fight(g,group,hero,1/60,center))
@@ -49,4 +49,16 @@ test('hammer shockwave extends beyond the first blow and captain strikes twice',
    assert.equal(world.hits,2)
    if(role==='hammer')assert.equal(g.ring.scale.x,4.2)
  }
+})
+test('normal gives extra dodge time and slows pursuit without removing attack types',()=>{
+ function run(pace){
+   const {unit,tick,world}=arena(pace),g=unit('gun'),scout=unit('scout')
+   for(let i=0;i<20;i++)tick([scout])
+   let frames=0
+   while(!world.shots&&frames<90){tick([g]);frames++}
+   return {frames,distance:scout.p.z+12}
+ }
+ const normal=run(.84),hard=run(1)
+ assert(normal.frames>hard.frames&&normal.frames<50)
+ assert(normal.distance<hard.distance&&normal.distance>hard.distance*.8)
 })

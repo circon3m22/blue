@@ -441,8 +441,8 @@ const Campaign=(()=>{
     }
     option('controls','explicitTouch','Явные кнопки бега / прыжка / переката',()=>values.explicitTouch?'Вкл':'Выкл',()=>change('explicitTouch',1-values.explicitTouch))
     range('general','uiScale','Размер интерфейса')
-    option('general','challenge','Сложность боя',()=>challenge==='challenge'?'Испытание':'История',()=>setChallenge(challenge==='challenge'?'story':'challenge'))
-    add('general','<small>История — урон боссу сохраняется после поражения. Испытание — повтор текущей фазы с той же контрольной точки. Кольчуга −6%, панцирь −10% к сухому наземному бегу; ходьба без изменений.</small>')
+    option('general','challenge','Сложность боя',()=>challenge==='challenge'?'Сложный':'Обычный',()=>setChallenge(challenge==='challenge'?'story':'challenge'))
+    add('general','<small>Обычный — сахуры медленнее, урон боссу сохраняется. Сложный — быстрые атаки, после поражения фаза босса начинается заново. Кольчуга и панцирь замедляют бег на 6% и 10%.</small>')
     option('general','autoFullscreen','Полный экран при запуске',()=>values.fullscreen?'Вкл':'Выкл',()=>change('fullscreen',1-values.fullscreen))
     range('controls','look','Камера по горизонтали')
     range('controls','vertical','Камера по вертикали')
@@ -525,7 +525,7 @@ const Campaign=(()=>{
   },true)
   return {route,validateSlot,newGameRoute,cameraTop,setCamera,get resolution(){return values.resolution/100},winterPoint,saveWinter,markWinter,winterAuto,settings,ready,destination,brand,master,
     get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
-    get introLevel(){return values.intro/100},get sfxLevel(){return values.sfx/100},get ambientLevel(){return values.ambient/100},get radioLevel(){return values.radio/100},get classicPixels(){return !!values.classicPixels},get autoFullscreen(){return !!values.fullscreen},get challenge(){return challenge},get motion(){return !!values.motion},
+    get introLevel(){return values.intro/100},get sfxLevel(){return values.sfx/100},get ambientLevel(){return values.ambient/100},get radioLevel(){return values.radio/100},get classicPixels(){return !!values.classicPixels},get autoFullscreen(){return !!values.fullscreen},get sahurPace(){return challenge==='challenge'?1:.84},get challenge(){return challenge},get motion(){return !!values.motion},
     get swipe(){return values.swipe/100},
     get lookX(){return values.look/100},get lookY(){return values.vertical/(values.invert?-100:100)}}
 })()

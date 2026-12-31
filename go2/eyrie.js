@@ -345,6 +345,7 @@ function createEyrie(T,scene,art,castle,api){
   function combat(g,dt){
     const {p,home,air,king,ring}=g
     if(flock.includes(g))return
+    if(!air&&!king)dt*=(typeof Campaign==='undefined'?1:Campaign.sahurPace??1)
     const d=dist(hero,p)
     const released=!inside&&state().done&&g.type!=='guard'
     const live=g.hp&&!released&&!api.peace()&&d<(!inside&&g.type==='guard'?110:38)&&(!king||!locked())

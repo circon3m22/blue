@@ -430,6 +430,7 @@ function createBeaconFinale(T,scene,art,castle,api){
   hint.onclick=()=>{api.stop();note(hintText(),7)};
   const isolated=s=>[1,2,4].filter(bit=>s.pylons&bit).length
   function combat(dt,s){
+    dt*=(typeof Campaign==='undefined'?1:Campaign.sahurPace??1)
     for(const g of units){
       const live=(g.id<3?s.step===4:s.step===6&&g.id<[5,7,10][isolated(s)])&&!api.peace()&&g.hp>0;g.root.visible=live;g.ring.visible=false;if(!live||g.gearStun){g.wind=0;g.p.y=baseY;continue}
       if(api.cover?.(g.p,hero)){g.wind=0;g.p.y=baseY;continue}

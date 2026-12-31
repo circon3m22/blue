@@ -595,6 +595,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(g.charge)g.charge.visible=g.wind||g.timer<1.6
     const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
     const melee=!shot&&!thrower
+    if(!g.air)dt*=(typeof Campaign==='undefined'?1:Campaign.sahurPace??1)
     const blocked=!!world?.blocked?.(g.p,p)
     if(world?.cover?.(g.p,p)){
       g.wind=false;g.timer=rest;return
