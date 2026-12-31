@@ -749,16 +749,16 @@ const Locker=(()=>{
     near('wood','shop',sites.camp,4.65,-2.6)
     place('north','shop',cedar.X+31,cedar.Z+3,null)
     const stashes=[
-      ['beach',7,-4,{ammo:12,cap:1}],['camp',-4,2,{frag:1,ammo:18}],
-      ['marsh',3,1,{boots:1,smoke:1}],['sands',-3,1,{steel:1,ammo:24}],
-      ['landing',2,2,{gold:1,c4:1}],['port',-3,-2,{ammo:20,fire:1}],
-      ['fire',2,-3,{hide:1,ammo:16}],['west',0,-4,{flash:2,ammo:12}],
-      ['noon',3,0,{helm:1,ammo:24}],['boat',-1,0,{fire:2,smoke:1}]]
+      ['beach',7,-4,{ammo:6,cap:1}],['camp',-4,2,{frag:1,ammo:9}],
+      ['marsh',3,1,{boots:1,smoke:1}],['sands',-3,1,{steel:1,ammo:12}],
+      ['landing',2,2,{gold:1,c4:1}],['port',-3,-2,{ammo:10,fire:1}],
+      ['fire',2,-3,{hide:1,ammo:8}],['west',0,-4,{flash:2,ammo:6}],
+      ['noon',3,0,{helm:1,ammo:12}],['boat',-1,0,{fire:2,smoke:1}]]
     stashes.forEach(([site,x,z,items],i)=>near(site,['barrel','chest','cache'][i%3],sites[site],x,z,items))
     for(const [i,x] of [1010,1047,1122,1150].entries())place('coast'+i,'barrel',x,shore(x)-6,[{fire:1},{boots:1},{coat:1},{smoke:1}][i])
-    place('pass','chest',cedar.X+25,cedar.Z+15,{snow:1,ammo:20})
+    place('pass','chest',cedar.X+25,cedar.Z+15,{snow:1,ammo:10})
     place('peak','cache',880,1905,{helm:1,flash:2})
-    place('forest','chest',1104,2213,{pistol:1,ammo:17})
+    place('forest','chest',1104,2213,{pistol:1,ammo:8})
     let target,enabled=false,inside=false
     const shards=[],slat=art(({box})=>{
       box(0xa95533,0,0,0,.125,.51,.07);box(0xe4a457,0,.24,0,.129,.062,.074)
@@ -839,7 +839,8 @@ const Locker=(()=>{
       // A repopulated camp can be fought again but its permanent economy
       // cannot be farmed by deliberately resetting the same defenders.
       if(enemy.camp?.data?.cycle>0)return
-      const loot=enemy.air?{smoke:1}:Math.random()<.22?{frag:1}:{ammo:4+Math.floor(Math.random()*7)}
+      const roll=Math.random()
+      const loot=enemy.air?{smoke:1}:roll<.09?{frag:1}:roll<.48?{ammo:2+Math.floor(Math.random()*3)}:{}
       scatter(enemy.p||enemy.root.position,loot,enemy.air?'Перо':'Дублон')
     }
     function smash(entry){

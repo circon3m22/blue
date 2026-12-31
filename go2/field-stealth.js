@@ -25,7 +25,7 @@ const FieldStealth=(()=>{
   }
   function perceive(g,hero,ctx={}){
     if(!g?.hp||g.gearStun)return {visible:false,audible:false,detected:false,reason:'none'};
-    const sneaking=ctx.crouch??crouch,range=(ctx.night?8:13)*(sneaking?.65:1)*(ctx.cover ? .6:1);
+    const sneaking=ctx.crouch??crouch,range=(sneaking?(ctx.night?5.2:8.45):(ctx.night?9:21))*(ctx.cover ? .6:1);
     const visible=sees(g,hero,{...ctx,near:sneaking?.45:1.5},range);
     let heard=null;
     for(let i=sounds.length-1;i>=0;i--){const s=sounds[i];

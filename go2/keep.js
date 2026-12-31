@@ -458,10 +458,10 @@ function createKeep(T,scene,art,api){
     show()
   }
   const stats={
-    m:['Дружинник',4,2.4,1.65,.53,146],g:['Щитоносец',7,1.95,1.8,.73,102],
-    s:['Копейщик',5,2.32,3.15,.85,176],b:['Лучник',4,2.4,10,1.06,433],
-    h:['Молотобоец',10,1.7,2.66,1.15,78],w:['Заклинатель',6,1.8,9,1.18,580],
-    a:['Тень',4,4.2,2,.48,305],e:['Гвардеец',10,2.8,2.44,.68,128],
+    m:['Дружинник',4,5.25,1.88,.27,146],g:['Щитоносец',7,4.1,2.1,.35,102],
+    s:['Копейщик',5,5,3.35,.4,176],b:['Лучник',4,4.7,21,.46,433],
+    h:['Молотобоец',10,3.8,2.81,.59,78],w:['Заклинатель',6,3.7,16,.59,580],
+    a:['Тень',4,7.3,2.15,.27,305],e:['Гвардеец',10,5.7,2.6,.32,128],
     J:['Ключник',18,2,2.95,1.06,64],C:['Комендант',21,2.38,3,.94,90],
     W:['Звездочёт',19,2.55,12,.91,635],G:['Маршал',25,2.8,3.2,.83,107],
     K:['Король Сахур',72,2.1,3.31,1,57]
@@ -539,7 +539,8 @@ function createKeep(T,scene,art,api){
     const at=magic||role==='b'||role==='a'||role==='s'?hero:g.p
     const delay=stats[role][4]-(king?.115*(phase-1):0)
     g.wind=delay;g.turn++;tone(stats[role][5],g.big)
-    hazard(at,magic?1.8:role==='b'?.94:role==='s'?1.29:role==='a'?1.12:range,delay,g)
+    const aim=role==='b'?hero.clone().add(lead):at
+    hazard(role==='b'&&blocked(g.p,aim)?hero:aim,magic?1.8:role==='b'?1.04:role==='s'?1.29:role==='a'?1.12:range,delay,g)
     if('WJG'.includes(role)||king){
       for(const s of [-1,1]){
         const v=hero.clone();v.x+=s*(role==='J'?2.3:3.1)
@@ -611,8 +612,12 @@ function createKeep(T,scene,art,api){
       l.scale.set(s,s,1)
     }
   }
+  const lastHero=new T.Vector3(),lead=new T.Vector3()
   let tension=0
   function combat(dt){
+    lead.copy(hero).sub(lastHero);lastHero.copy(hero);lead.y=0
+    if(dt>0&&lead.length()<12*dt)lead.multiplyScalar(.34/dt)
+    else lead.set(0,0,0)
     const alive=targets.filter(g=>g.hp)
     const chief=alive.find(g=>g.big)
     boss.hidden=!chief
@@ -639,7 +644,7 @@ function createKeep(T,scene,art,api){
       return
     }
     for(const g of alive)g.root.visible=true
-    const alarm=phase>0||alive.some(g=>!g.gearStun&&(g.hit>0||distance(g.p,hero)<(g.big?20:R===ground?12:9)&&!blocked(g.p,hero)))
+    const alarm=phase>0||alive.some(g=>!g.gearStun&&(g.hit>0||distance(g.p,hero)<(g.big?23:R===ground?23:16)&&!blocked(g.p,hero)))
     if(alarm||alive.some(g=>g.alert))tension=clock+4
     for(const [i,g] of alive.entries()){
       if(g.gearStun||api.cover?.(g.p,hero)){g.alert=false;g.wind=0;g.timer=.55;continue}
@@ -653,12 +658,12 @@ function createKeep(T,scene,art,api){
       g.root.rotation.y=Math.atan2(dir.x,dir.z)
       const sight=!blocked(g.p,hero)
       if(!g.wind&&g.alert&&g.timer<=0&&d<=range&&sight&&abs(g.p.y-hero.y)<1.48){
-        attack(g);g.timer=g.wind+(role==='e'&&g.turn%2?.34:ranged?2.16:role==='K'?1.84-phase*.24:1.28)
+        attack(g);g.timer=g.wind+(role==='e'&&g.turn%2?.2:role==='K'?1.54-phase*.21:g.big?.91:ranged?.69:.38)
       }
       const move=!g.wind&&(!g.alert||!sight||d>(ranged?6:1.28)||ranged&&d<3)
       if(move){
-        if(!sight&&R===ground)continue;else if(!sight)detour(g,dir);else if(role==='a'&&d>3)dir.applyAxisAngle(new T.Vector3(0,1,0),i%2?.86:-.86)
-        g.p.addScaledVector(dir,dt*(g.hit>0?-1.5:!g.alert?1:sight&&ranged&&d<3?-speed:speed))
+        if(!sight&&R===ground)continue;else if(!sight)detour(g,dir);else if(g.alert&&!guard&&!g.big&&i>0&&d>3)dir.applyAxisAngle(new T.Vector3(0,1,0),(i%2?1:-1)*min(.69,4/d))
+        g.p.addScaledVector(dir,dt*(g.hit>0?.45*speed:!g.alert?1:sight&&ranged&&d<3?-speed:speed))
         for(const other of alive)if(g!==other&&distance(g.p,other.p)<1.17)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2.7)
         collide(g.p,.45)
         if(R===ground){
@@ -691,7 +696,7 @@ function createKeep(T,scene,art,api){
       }
       if(w.t<.28)w.mesh.material.color.setHex(0xffe994)
       if(w.t<=0||w.source&&!w.source.hp){
-        if(w.t<=0&&(!w.source||w.source.hp)&&distance(w.mesh.position,hero)<w.r&&abs(w.mesh.position.y-hero.y)<1.34)hurt()
+        if(w.t<=0&&(!w.source||w.source.hp)&&(!w.shot||!blocked(w.source.p,hero))&&distance(w.mesh.position,hero)<w.r&&abs(w.mesh.position.y-hero.y)<1.34)hurt()
         discard(w);warnings.splice(j,1)
       }
     }

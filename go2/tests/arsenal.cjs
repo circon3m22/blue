@@ -33,7 +33,7 @@ test('mission grants are idempotent and all throws run out separately',()=>{
  const data=JSON.stringify(a.state)
  for(const n of [2,3,4,5,6])a.reward(n)
  assert.equal(JSON.stringify(a.state),data)
- assert.equal(a.qty('ammo'),98)
+ assert.equal(a.qty('ammo'),41)
  for(const [i,id] of a.throws.entries()){
    a.give(id,1)
    const n=a.qty(id)
@@ -60,7 +60,7 @@ test('shops require funds and do not charge twice for intact equipment',()=>{
  assert.equal(a.buy('steel',17),17)
  assert.equal(a.buy('steel',23),0)
  assert.equal(a.buy('ammo',3),3)
- assert.equal(a.qty('ammo'),20)
+ assert.equal(a.qty('ammo'),8)
 })
 test('a saved four-slot loadout gains four empty magazines and keeps grenade icon IDs',()=>{
  const T=require('three'),data={}
@@ -72,8 +72,8 @@ test('a saved four-slot loadout gains four empty magazines and keeps grenade ico
  assert.equal(a.weapon,1)
  assert.equal(a.gunIcon(4),'revolver')
  assert.equal(a.gunIcon(5),'volley')
- assert.equal(a.buy('revolver',26),26)
- assert.equal(a.buy('volley',30),30)
+ assert.equal(a.buy('revolver',60),60)
+ assert.equal(a.buy('volley',69),69)
  a.reload(4,6);a.reload(5,9)
  assert.equal(a.clips[5],7)
  const shots=[],origin=new T.Vector3(),axis=new T.Vector3(0,0,1)
@@ -219,7 +219,7 @@ test('new guns share reserves and retain their own clips and selection',()=>{
  const a=boot(),T=require('three'),shots=[]
  a.give('ammo',14)
  for(const i of [6,7]){
-  assert.ok(a.buy(a.guns[i],40))
+  assert.ok(a.buy(a.guns[i],100))
   a.select(i)
   a.reload(i,i===6?12:2)
   a.shoot(i,new T.Vector3(),new T.Vector3(0,0,1),null,()=>new T.Mesh(),null,shots)

@@ -379,7 +379,7 @@ function createBeaconFinale(T,scene,art,castle,api){
   function exit(finish=false){const s=state();
     if(finish&&!s.complete){s.complete=true;s.step=8;s.rewarded??=false;
       globalThis.StoryJournal?.complete('beacon-step8');journal('finished','История завершена','Корона больше не соединена с аварийным контуром. Маяк восстановлен, опасный аварийный сигнал прекращён. Черемша ждёт на поверхности.');
-      castle.persist();if(!s.rewarded){s.rewarded=true;castle.persist();for(let i=0;i<12;i++)api.coin();api.heal();api.supply?.({tea:1,ammo:30});}
+      castle.persist();if(!s.rewarded){s.rewarded=true;castle.persist();for(let i=0;i<12;i++)api.coin();api.heal();api.supply?.({tea:1,ammo:15});}
     }
     close()
     const bank=mouth.clone().add(new T.Vector3(0,0,1.4))
@@ -434,7 +434,7 @@ function createBeaconFinale(T,scene,art,castle,api){
       const live=(g.id<3?s.step===4:s.step===6&&g.id<[5,7,10][isolated(s)])&&!api.peace()&&g.hp>0;g.root.visible=live;g.ring.visible=false;if(!live||g.gearStun){g.wind=0;g.p.y=baseY;continue}
       if(api.cover?.(g.p,hero)){g.wind=0;g.p.y=baseY;continue}
       const captain=g.id===9,charged=captain&&g.hp<=8
-      const reach=captain?(charged?3.15:2.75):1.6,windup=captain?(charged?.78:.94):.62
+      const reach=captain?(charged?3.15:2.75):1.6,windup=captain?(charged?.52:.64):.31
       const d=dist(g.p,hero),v=hero.clone().sub(g.p);v.y=0;v.normalize();if(d>.18)g.root.rotation.y=Math.atan2(v.x,v.z);
       g.timer-=dt;g.hit=max(0,g.hit-dt);let swing=0,walk=0;
       if(g.wind){g.wind=max(0,g.wind-dt);g.ring.visible=true;g.ring.position.copy(g.aim);g.ring.position.y+=.09;g.ring.scale.setScalar(reach);swing=1-g.wind/windup;
@@ -445,9 +445,9 @@ function createBeaconFinale(T,scene,art,castle,api){
         }
         if(g.wind===0){
           if(captain)api.play('boom',g.p,.56,.71)
-          if(dist(g.aim,hero)<reach&&!api.dodge()&&trace(g.aim,hero)>.98)api.hurt();api.play('choppy',g.p,.47);g.timer=1.27;}
+          if(dist(g.aim,hero)<reach&&!api.dodge()&&trace(g.aim,hero)>.98)api.hurt();api.play('choppy',g.p,.47);g.timer=.46;}
       }else if(d<(captain?7:reach)&&g.timer<=0&&trace(g.p,hero)>.98){g.wind=windup;if(captain)g.launch=g.p.clone();g.aim=hero.clone();g.aim.y=baseY;fighting=clock+4;api.music()}
-      else if(d<15&&d>1.18&&trace(g.p,hero)>.98){g.p.addScaledVector(v,dt*(g.hit?.56:captain?2.4:1.8));collide(g.p);walk=1}
+      else if(d<23&&d>1.18&&trace(g.p,hero)>.98){g.p.addScaledVector(v,dt*(g.hit?1.6:captain?4.7:4.1));collide(g.p);walk=1}
       if(!(captain&&g.wind>0&&g.wind<.28))g.p.y=baseY;g.pose(clock*9,walk,1.55*sin(swing*PI),false);
     }
   }
@@ -536,7 +536,7 @@ function createBeaconFinale(T,scene,art,castle,api){
     else if(s.step===5){const left=options(sites.records,s.records),a=left[0];target=a?.q||sites.guard;text='Собери доказательства · '+[0,1,2].filter(i=>s.records&1<<i).length+'/3';if(a&&near(a.q))offered('Исследовать '+logs[a.i][0].toLowerCase(),()=>{
       s.records|=1<<a.i;journal('record'+a.i,logs[a.i][0],logs[a.i][1],'clue');api.play('signal',p,.6,1.12);note('Кнопик · '+logs[a.i][1],9);
       if(s.records===7){advance(6,a.q,'Смотритель · Теперь ясно, что произошло. Главная дверь открыта. Изолируй три питающих отвода, не подходи к бегущему кольцу.')
-        api.supply?.({ammo:42,tea:1})
+        api.supply?.({ammo:21,tea:1})
         if(api.film){
           gate.visible=false;globalThis.FieldRadio?.hide();ui.hidden=true
           api.film('СЕРДЦЕ МАЯКА',[[.5,'Смотритель · Мы опоздали. Корона уже наводит луч на «Ласточку».'],[3.6,'Кнопик · Прикройте порт. Я отключу все три отвода.']],(cam,t,ease)=>{
@@ -568,7 +568,7 @@ function createBeaconFinale(T,scene,art,castle,api){
           coreRing.visible=false
           advance(7,a.q,'Кнопик · Все отводы отключены. Остался безопасный перевод на обычный свет.')
         }else{
-          api.supply?.({ammo:18});s.anchor=a.q.slice();api.checkpoint(pos(...a.q));persist()
+          api.supply?.({ammo:9});s.anchor=a.q.slice();api.checkpoint(pos(...a.q));persist()
           note(phase?'Черемша · Начальник караула у линзы! Уходи из широкого круга.':'Смотритель · Разряд ускоряется! Ещё один отряд у северных опор.',3)
         }
       })

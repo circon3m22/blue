@@ -480,12 +480,12 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   }
   const bombs=hostileBombs(T,root,floor,(...args)=>audio.play(...args),(a,b)=>world?.blocked?.(a,b))
   const specs={
-    grenadier:[4,2.1,11,.88,3.8,0xe06129,'Гренадёр'],
-    scout:[3,3.2,1.65,.42,1.1,0x528e68,'Лазутчик'],
-    spear:[4,2.25,2.86,.8,1.55,0x347898,'Копейщик'],
-    gun:[3,1.8,9,1.1,2.8,0x73569d,'Стрелок'],
-    hammer:[6,1.72,2.32,1.02,1.8,0x9e393a,'Молотобоец'],
-    captain:[10,2.08,3.12,.86,1.6,0xc4323e,'Капитан Гром'],
+    grenadier:[4,4.1,18,.56,1.48,0xe06129,'Гренадёр'],
+    scout:[3,6.6,1.96,.24,.34,0x528e68,'Лазутчик'],
+    spear:[4,5.1,3.18,.39,.45,0x347898,'Копейщик'],
+    gun:[3,4.45,22,.55,.75,0x73569d,'Стрелок'],
+    hammer:[6,3.95,2.58,.55,.54,0x9e393a,'Молотобоец'],
+    captain:[10,5.3,3.36,.44,.49,0xc4323e,'Капитан Гром'],
     wing:[2,4.2,4,.78,2.5,0xffab42,'Скебоб']
   }
   function fighter(role,parent=band){
@@ -547,8 +547,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(state.fallen&1<<i)return
         const index=pool.findIndex(g=>g.role===role&&!!g.bog===bog)
         const g=index<0?fighter(role):pool.splice(index,1)[0]
-        g.landed=false;g.wallRoute=null
-        g.hp=specs[role][0];g.id01=30+i;g.hit=0;g.timer=.5+i*.48;g.wind=false
+        g.landed=false;g.wallRoute=null;g.engaged=false
+        g.hp=specs[role][0];g.id01=30+i;g.hit=0;g.timer=.27+i*.19;g.wind=false
         if(bog){
           if(!g.bog){
             g.bog=true
@@ -560,7 +560,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
             }
           }
           g.hp=Math.ceil(g.hp*1.65)
-          g.timer=.83+i*.67
+          g.timer=.38+i*.25
         }
         g.p.copy(center)
         const line=name==='east'||name==='west'
@@ -578,6 +578,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     }
     const live=guards.filter(g=>g.hp)
     if(!live.length){release();return null}
+    // A hit outside the normal patrol radius alerts the entire surviving squad.
+    if(guards.some(g=>g.hit>0||g.engaged))for(const g of live)g.engaged=true
     for(const g of guards)fightGuard(g,live,p,dt,center)
     const closest=live.reduce((a,b)=>dist(p,a.p)<dist(p,b.p)?a:b)
     return [{...go(name,(bog?'Зачисти Чёрную кочку':chapter()===2?(state.stage?'Зачисти двор':'Обойди дозор к рации или сразись'):chapter()===5?'Отбейся от скебобов':'Устрани охрану')+' · '+live.length,'walk'),pos:closest.p}]
@@ -593,18 +595,26 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     const shot=g.role==='gun',ground=floor(g.p.x,g.p.z)
     const melee=!shot&&!thrower
     const blocked=!!world?.blocked?.(g.p,p)
-    if(world?.cover?.(g.p,p)||!melee&&world?.blocked?.(g.p,g.wind?g.aim:p)){
+    if(world?.cover?.(g.p,p)){
       g.wind=false;g.timer=rest;return
     }
-    if(melee&&blocked&&g.wind){g.wind=false;g.timer=rest}
+    if(g.wind&&(blocked||!melee&&world?.blocked?.(g.p,g.aim))){g.wind=false;g.timer=.2}
     const move=(axis,step)=>{
       if(!g.air&&world?.guardWalk)world.guardWalk(g.p,axis.x*step,axis.z*step)
       else g.p.addScaledVector(axis,step)
     }
-    if(dist(p,center)>(g.camp?g.camp.radius+18:25)){g.wind=false;return}
+    if(!g.engaged&&dist(p,center)>(g.camp?g.camp.radius+38:25)){g.wind=false;return}
+    if(!g.air&&!g.camp)g.engaged=true
+    const rank=live.indexOf(g),side=rank%2?1:-1
     g.timer-=dt;g.hit-=dt
     let swing=0
     if(g.wind){
+      // Track the runner, then commit to the telegraphed point so a late dodge still works.
+      if(shot&&g.timer>.23){
+        const aim=p.clone().addScaledVector(stride,.19)
+        aim.y=floor(aim.x,aim.z)
+        if(!world?.blocked?.(g.p,aim))g.aim.copy(aim)
+      }
       const t=Math.max(0,g.timer/wind)
       g.ring.visible=true;g.ring.material.color.setHex(t<.32?0xffdb53:0xf44331)
       g.ring.position.copy(thrower||shot||g.air?g.aim:g.p);g.ring.position.y+=.105
@@ -634,13 +644,24 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
           KordaScore.combat()
         }else if(thrower&&d<4&&dist(g.p,center)<11){
           move(dir,-dt*speed*.84)
-        }else if(blocked||d>(thrower?7:shot?5:1.04)){
+        }else if(blocked||d>(thrower?9:shot?10:1.04)){
+          if(!g.air&&!blocked&&g.hit<=0&&d>2.6){
+            // Lead unit presses straight ahead. Other units peel off to opposite sides.
+            const flank=rank===0?0:side*Math.min(4.8,(d-2.6)*.68)
+            const x=dir.x,z=dir.z
+            dir.set(x*d+z*flank+stride.x*.42,0,z*d-x*flank+stride.z*.42).normalize()
+          }
           if(g.hit<=0&&!g.air&&world?.guardSteer){
             world.guardSteer(g,p,dir,clock)
             if(dir.lengthSq())g.root.rotation.y=Math.atan2(dir.x,dir.z)
           }
-          move(dir,dt*(g.hit>0?-2:speed))
+          move(dir,dt*(g.hit>0?(g.air?-2:speed*.44):speed*(!g.air&&d>10?1.32:1)))
           for(const other of live)if(other!==g&&dist(g.p,other.p)<.95)move(g.p.clone().sub(other.p).normalize(),dt*2)
+        }
+        else if(shot&&!blocked){
+          const axis=dir.clone().set(side*dir.z,0,-side*dir.x)
+          if(d<5)axis.addScaledVector(dir,-1.5).normalize()
+          move(axis,dt*speed*.67)
         }
         g.p.y+=((floor(g.p.x,g.p.z)+(g.air?3.5+.34*Math.sin(clock*6):0))-g.p.y)*Math.min(1,dt*10)
       }
@@ -844,12 +865,21 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   }
   // Interaction range and navigation have different lifetimes. Opening a
   // chest or walking past another crate must not move the mission waypoint.
+  const lastSeen=new T.Vector3(),stride=new T.Vector3()
+  let tracking=false
   let waypoint=null
   function update(p,heading,time,active,inland,indoor,quiet){
     refreshDrink()
+    if(!active)tracking=false
     root.visible=active||!!world?.liberating;panel.hidden=!active;player=p;peace=quiet
     if(!active){world?.residents?.update(p,time,false);bombs.clear();reachable=false;hintButton.hidden=true;return}
     const dt=Math.max(0,Math.min(.08,time-previous));previous=clock=time
+    if(tracking&&dt>0&&dist(p,lastSeen)<12*dt){
+      const blend=Math.min(1,dt*14)
+      stride.x+=( (p.x-lastSeen.x)/dt-stride.x)*blend
+      stride.z+=( (p.z-lastSeen.z)/dt-stride.z)*blend
+    }else stride.set(0,0,0)
+    tracking=true;lastSeen.copy(p)
     if(indoor||peace)bombs.clear()
     else if(canAct())bombs.tick(p,dt,()=>command('hurt'))
     raids(p,dt,indoor||chapter()===5&&!idle())

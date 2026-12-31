@@ -357,7 +357,7 @@ function createEyrie(T,scene,art,castle,api){
     }
     const obscured=api.cover?.(p,hero)
     if(obscured)g.wind=0
-    const alert=!obscured&&dist(home,hero)<(king?13:air?14:inside?10:12)
+    const alert=!obscured&&dist(home,hero)<(king?13:air?14:inside?19:28)
     const sight=!inside||trace(p,hero)===1
     let goal=obscured?p:alert?hero:home
     if(inside&&alert&&!sight){
@@ -369,7 +369,7 @@ function createEyrie(T,scene,art,castle,api){
     g.timer-=dt;g.hit=max(0,g.hit-dt)
     // Sweep, locked icefall, then a travelling ring that can be jumped.
     const range=g.captain?2.54:king?(g.pulse?1.12:g.volley?2.36:3.7):air?1.45:1.55
-    const wait=g.captain?.86:air?.91:king?(g.pulse?1.19:g.volley?1.15:.97):.56
+    const wait=g.captain?.43:air?.91:king?(g.pulse?1.19:g.volley?1.15:.97):.29
     if(alert&&sight&&d<(g.volley||g.pulse?10:air?6.2:range)&&g.timer<=0&&!g.wind){
       g.wind=wait;g.aim.copy(air||g.volley?hero:p)
       if(!inside)g.aim.y=api.floor(g.aim.x,g.aim.z)
@@ -387,7 +387,7 @@ function createEyrie(T,scene,art,castle,api){
         if(g.pulse)wave.cast(g.aim)
         else if(dist(hero,g.aim)<range+.1&&abs(hero.y-g.aim.y)<1.76&&!api.dodge()&&(!inside||trace(g.aim,hero)===1))api.hurt()
         if(g.volley){shards.position.copy(g.aim);shatter=.55}
-        g.timer=air?2.16:g.pulse?1.77:g.fury?.68:1.24
+        g.timer=air?2.16:!king?.37:g.pulse?1.77:g.fury?.68:1.24
         if(king&&g.fury){
           const wasPulse=g.pulse
           g.pulse=g.phase===3&&g.volley
@@ -397,7 +397,7 @@ function createEyrie(T,scene,art,castle,api){
       }
     }else if(l>(alert&&sight?(air?2:.98):.22)){
       walk=1
-      p.addScaledVector(dir,dt*(air?4.7:king?2.12:2.29)*(g.hit>0?.23:1))
+      p.addScaledVector(dir,dt*(air?4.7:king?2.12:5.25)*(g.hit>0?.23:1))
       for(const o of (inside?line?.units||under:above))if(o!==g&&o.root.visible&&dist(o.p,p)<.96){
         const len=max(.01,dist(o.p,p));p.x+=(p.x-o.p.x)*dt/len;p.z+=(p.z-o.p.z)*dt/len
       }
@@ -540,7 +540,7 @@ function createEyrie(T,scene,art,castle,api){
     const hit=p=>dist(point,p)<4.4&&trace(point,p)>.96
     if(!st.looted&&hit(line.stash)){
       st.looted=true;line.cache.visible=false
-      api.supply?.({tea:1,ammo:30,smoke:1});lineSave()
+      api.supply?.({tea:1,ammo:15,smoke:1});lineSave()
     }
     if(st.chapter===0&&st.step===3&&st.z<=-3&&hit(pos(0,-5))){
       st.step=4;st.anchor=[0,-3];api.checkpoint(pos(0,-3))

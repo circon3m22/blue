@@ -7,30 +7,30 @@ const SahurRaids=(()=>{
   // new districts are selected from the finished native heightfield, before
   // any tree/rock placement. No painted land, flattened mountains or portals.
   const districts=[
-    ['Ольховый брод',[[1100,2172],[1092,2184],[1120,2180],[1104,2184],[1112,2168],[1088,2172]],['scout','spear','gun'],{ammo:28,smoke:2}],
+    ['Ольховый брод',[[1100,2172],[1092,2184],[1120,2180],[1104,2184],[1112,2168],[1088,2172]],['scout','spear','gun'],{ammo:14,smoke:2}],
     ['Медный яр',[[1148,2372],[1144,2388],[1136,2404],[1144,2416],[1152,2428],[1164,2444],[1136,2432],[1184,2440]],['hammer','scout','grenadier'],{fire:3,coat:1}],
-    ['Сухой лог',[[1204,2172],[1220,2204],[1208,2184],[1172,2220],[1208,2208]],['spear','gun','scout','scout'],{ammo:36,flash:2}],
+    ['Сухой лог',[[1204,2172],[1220,2204],[1208,2184],[1172,2220],[1208,2208]],['spear','gun','scout','scout'],{ammo:18,flash:2}],
     ['Волчья падь',[[1272,2248],[1272,2260],[1284,2240]],['grenadier','hammer','spear','scout'],{helm:1,frag:3}],
-    ['Дальний дозор',[[1284,2172],[1328,2144],[1280,2160],[1340,2144],[1284,2148]],['gun','captain','scout','grenadier'],{c4:2,steel:1,ammo:30}]
+    ['Дальний дозор',[[1284,2172],[1328,2144],[1280,2160],[1340,2144],[1284,2148]],['gun','captain','scout','grenadier'],{c4:2,steel:1,ammo:15}]
   ];
   const additions=[
-    {id:'fern-watch',name:'Папоротниковая застава',variant:'jungle',size:'small',box:[880,1000,2440,2510],preferred:[[905,2482],[921,2474],[913,2490]],roles:['scout','spear','gun'],loot:{ammo:18,berry:3}},
+    {id:'fern-watch',name:'Папоротниковая застава',variant:'jungle',size:'small',box:[880,1000,2440,2510],preferred:[[905,2482],[921,2474],[913,2490]],roles:['scout','spear','gun'],loot:{ammo:9,berry:3}},
     {id:'salt-camp',name:'Солёный заслон',variant:'mangrove',size:'small',box:[755,994,2010,2300],preferred:[[793,2090],[985,2122],[993,2122]],roles:['scout','spear','grenadier'],loot:{boots:1,smoke:1}},
-    {id:'west-bastion',name:'Бастион корней',variant:'jungle',size:'large',box:[900,990,2498,2570],preferred:[[937,2538],[945,2522],[953,2530],[929,2514]],roles:['scout','gun','hammer','spear','grenadier','captain'],loot:{ammo:34,hide:1,frag:2}},
-    {id:'ridge-watch',name:'Пост Седого камня',variant:'mountain',size:'small',box:[790,1060,1870,2140],preferred:[[985,2122],[993,2122]],roles:['spear','gun','hammer'],loot:{ammo:22,snow:1}},
-    {id:'north-garrison',name:'Гарнизон Медного перевала',variant:'grass',size:'large',box:[1280,1330,2302,2395],preferred:[[1305,2338],[1313,2362],[1305,2394]],roles:['scout','gun','spear','hammer','grenadier','captain'],loot:{ammo:40,flash:2,helm:1}},
-    {id:'sands-hold',name:'Янтарный караван',variant:'dune',size:'small',box:[1100,1300,2290,2470],preferred:[[1193,2290],[1217,2314],[1233,2458]],roles:['scout','gun','hammer'],loot:{ammo:20,fire:1}},
-    {id:'ocean-fort',name:'Форт разбитых вёсел',variant:'coast',size:'large',box:[1220,1290,2474,2530],preferred:[[1257,2506],[1265,2514],[1249,2506]],roles:['scout','spear','gun','hammer','grenadier','captain'],loot:{ammo:36,c4:1,coat:1}},
-    {id:'east-watch',name:'Смотровая у восточной кромки',variant:'grass',size:'small',box:[1290,1420,2000,2120],preferred:[[1329,2074],[1337,2066],[1337,2074]],roles:['spear','scout','gun'],loot:{ammo:18,flash:1}},
-    {id:'west-ridge',name:'Сторожка над долиной',variant:'mountain',size:'small',box:[800,1180,1760,2000],roles:['spear','gun','scout'],loot:{ammo:18,berry:2}},
-    {id:'lost-flags',name:'Урочище потерянных знамён',variant:'grass',size:'small',box:[1015,1180,2100,2230],preferred:[[1025,2162],[1057,2186],[1137,2170]],roles:['hammer','scout','spear'],loot:{ammo:20,tea:1}},
+    {id:'west-bastion',name:'Бастион корней',variant:'jungle',size:'large',box:[900,990,2498,2570],preferred:[[937,2538],[945,2522],[953,2530],[929,2514]],roles:['scout','gun','hammer','spear','grenadier','captain'],loot:{ammo:17,hide:1,frag:2}},
+    {id:'ridge-watch',name:'Пост Седого камня',variant:'mountain',size:'small',box:[790,1060,1870,2140],preferred:[[985,2122],[993,2122]],roles:['spear','gun','hammer'],loot:{ammo:11,snow:1}},
+    {id:'north-garrison',name:'Гарнизон Медного перевала',variant:'grass',size:'large',box:[1280,1330,2302,2395],preferred:[[1305,2338],[1313,2362],[1305,2394]],roles:['scout','gun','spear','hammer','grenadier','captain'],loot:{ammo:20,flash:2,helm:1}},
+    {id:'sands-hold',name:'Янтарный караван',variant:'dune',size:'small',box:[1100,1300,2290,2470],preferred:[[1193,2290],[1217,2314],[1233,2458]],roles:['scout','gun','hammer'],loot:{ammo:10,fire:1}},
+    {id:'ocean-fort',name:'Форт разбитых вёсел',variant:'coast',size:'large',box:[1220,1290,2474,2530],preferred:[[1257,2506],[1265,2514],[1249,2506]],roles:['scout','spear','gun','hammer','grenadier','captain'],loot:{ammo:18,c4:1,coat:1}},
+    {id:'east-watch',name:'Смотровая у восточной кромки',variant:'grass',size:'small',box:[1290,1420,2000,2120],preferred:[[1329,2074],[1337,2066],[1337,2074]],roles:['spear','scout','gun'],loot:{ammo:9,flash:1}},
+    {id:'west-ridge',name:'Сторожка над долиной',variant:'mountain',size:'small',box:[800,1180,1760,2000],roles:['spear','gun','scout'],loot:{ammo:9,berry:2}},
+    {id:'lost-flags',name:'Урочище потерянных знамён',variant:'grass',size:'small',box:[1015,1180,2100,2230],preferred:[[1025,2162],[1057,2186],[1137,2170]],roles:['hammer','scout','spear'],loot:{ammo:10,tea:1}},
     // Second survey: previously empty spokes of the island. Their fixed first
     // plots were walked on the native terrain; a bounded local fallback keeps
     // them on the same shore/ridge after any later terrain edits.
-    {id:'root-crossing',name:'Крепость Охристого брода',variant:'mangrove',size:'large',later:1,bearing:0,box:[880,906,2064,2086],preferred:[[892,2076]],roles:['scout','spear','gun','hammer','grenadier','captain'],loot:{ammo:32,smoke:1,frag:2}},
-    {id:'high-saddle',name:'Стан под облаками',variant:'mountain',size:'small',later:1,bearing:7*Math.PI/4,box:[1384,1408,1836,1860],preferred:[[1396,1848]],roles:['scout','gun','spear'],loot:{ammo:20,tea:1}},
-    {id:'tide-watch',name:'Дозор отлива',variant:'coast',size:'small',later:1,bearing:0,box:[1504,1528,2172,2196],preferred:[[1516,2184]],roles:['spear','hammer','gun'],loot:{ammo:20,smoke:1}},
-    {id:'southern-shoal',name:'Бивуак ракушечного мыса',variant:'coast',size:'small',later:1,bearing:0,box:[1348,1372,2592,2616],preferred:[[1360,2604]],roles:['scout','spear','grenadier'],loot:{ammo:18,berry:3}}
+    {id:'root-crossing',name:'Крепость Охристого брода',variant:'mangrove',size:'large',later:1,bearing:0,box:[880,906,2064,2086],preferred:[[892,2076]],roles:['scout','spear','gun','hammer','grenadier','captain'],loot:{ammo:16,smoke:1,frag:2}},
+    {id:'high-saddle',name:'Стан под облаками',variant:'mountain',size:'small',later:1,bearing:7*Math.PI/4,box:[1384,1408,1836,1860],preferred:[[1396,1848]],roles:['scout','gun','spear'],loot:{ammo:10,tea:1}},
+    {id:'tide-watch',name:'Дозор отлива',variant:'coast',size:'small',later:1,bearing:0,box:[1504,1528,2172,2196],preferred:[[1516,2184]],roles:['spear','hammer','gun'],loot:{ammo:10,smoke:1}},
+    {id:'southern-shoal',name:'Бивуак ракушечного мыса',variant:'coast',size:'small',later:1,bearing:0,box:[1348,1372,2592,2616],preferred:[[1360,2604]],roles:['scout','spear','grenadier'],loot:{ammo:9,berry:3}}
   ];
   const sizeOf=d=>d?.size==='large'?22:10.5;
   const legacy=districts.map(([name,plots,roles,loot],i)=>({id:'legacy-'+i,name,plots,roles,loot,variant:['mangrove','grass','jungle','grass','mountain'][i],size:'small'}));
@@ -479,7 +479,7 @@ const SahurRaids=(()=>{
       const roles=wave?waveRoles(c):c.roles,base=wave?c.roles.length:0;
       for(const [j,role] of roles.entries()){
         const k=base+j,bit=1<<k;if(c.data.dead&bit||c.units.some(g=>g.bit===bit))continue;
-        const g=api.fighter(role,c.troops);g.camp=c;g.campId=c.id;g.bit=bit;g.hp=api.hp(role);g.maxHp=g.combatMaxHP=g.hp;g.silentKill=false;g.wind=false;g.hit=0;g.timer=.38+j*.43;
+        const g=api.fighter(role,c.troops);g.camp=c;g.campId=c.id;g.bit=bit;g.hp=api.hp(role);g.maxHp=g.combatMaxHP=g.hp;g.silentKill=false;g.wind=false;g.hit=0;g.timer=.22+j*.21;
         g.bearing=k*2.4+.22;g.radiusHome=wave?c.radius*.49:j===0?c.radius*.68:(c.spec.size==='large'?7.3:3.34);
         g.home=c.pos(g.bearing,g.radiusHome);
         if(wave&&!(c.data.waveArrived&bit)){
@@ -681,7 +681,7 @@ const SahurRaids=(()=>{
           const corpse=fog?.corpseSight?.(g,{visible,night:api.night?.(),campId:c.id});
           // Brief glimpses turn a patrol toward the noise before the whole post mobilises.
           const range=Math.hypot(g.p.x-p.x,g.p.z-p.z)
-          const exposure=sees.visible?(range<1.6?12:2.5):sees.audible?1.85:-1.35
+          const exposure=sees.visible?(range<1.6?12:4.6):sees.audible?3.2:-1.35
           g.suspicion=Math.max(0,Math.min(1,(g.suspicion||0)+dt*exposure))
           if(!data.alarm&&(corpse||g.suspicion>=1||!fog&&sees.detected))alarm(c,corpse?'Дозор обнаружил тело.':sees.visible?'Кнопик замечен.':'Дозор услышал движение.')
 

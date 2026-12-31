@@ -7,7 +7,7 @@ const Stalls=(()=>{
     north:['Полярная звезда · Иней',0x384d8c,0xacebff,'c4','snow','helm','gold','steel']
   }
   const dark=0x291e32,brass=0xffbd51,bone=0xffe6bc
-  const titles={carbine:'Карабин',twin:'Обрез',pistol:'Пистолет',ammo:'9 мм ×20',frag:'Оскол.',smoke:'Дым',tea:'Живчик',uzi:'УЗИ',fire:'Огонь',
+  const titles={carbine:'Карабин',twin:'Обрез',pistol:'Пистолет',ammo:'9 мм ×8',frag:'Оскол.',smoke:'Дым',tea:'Живчик',uzi:'УЗИ',fire:'Огонь',
     flash:'Вспышка',revolver:'Револьв.',volley:'Тройник',c4:'С4',coat:'Куртка',cap:'Кепка',helm:'Шлем',
     boots:'Сапоги',hide:'Кожа',snow:'Снегоступы',gold:'Панцирь',steel:'Кольчуга'}
   function layout(id){

@@ -6,6 +6,8 @@ test('native sight cone, cover, night, footsteps and rear quiet strike use one c
  assert.equal(S.perceive(g,front,{visible:(a,b)=>a.y===g.p.y&&b.y===front.y}).visible,true);
  assert.equal(S.perceive(g,front,{visible:()=>false}).visible,false);
  assert.equal(S.perceive(g,new T.Vector3(0,0,10),{night:true}).visible,false);
+ assert.equal(S.perceive(g,new T.Vector3(0,0,19),{night:false}).visible,true);
+ assert.equal(S.perceive(g,new T.Vector3(0,0,10),{crouch:true}).visible,false);
  assert.equal(S.perceive(g,back,{crouch:true,visible:true}).detected,false);
  assert.equal(S.perceive(g,back,{crouch:false,visible:true}).detected,true);
  assert.equal(S.perceive(g,new T.Vector3(0,0,-.3),{crouch:true,visible:true}).detected,true);
