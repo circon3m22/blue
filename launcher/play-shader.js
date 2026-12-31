@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  const duration = 5000;
+  const duration = 2500, speed = 2;
   const firstChange = 800, beat = 640;
   const clamp = x => Math.max(0, Math.min(1, x));
   const smooth = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
@@ -152,27 +152,40 @@
     return {screen, draw};
   }
 
-  let scene;
+  let scene, held;
+  function release(){
+    if(!held)return;
+    const screen=held;
+    held=null;
+    clearTimeout(screen.recovery);
+    screen.close();
+    screen.remove();
+  }
+  window.addEventListener('pageshow',release);
+
   async function pulse(button, { reduced } = {}) {
-    if (reduced || !button?.isConnected || active) return;
+    if (reduced || !button?.isConnected || active || held) return;
     scene ??= buildScene();
     const {screen, draw} = scene;
     const rect = button.getBoundingClientRect();
     const origin = {x:rect.left+rect.width/2, y:rect.top+rect.height/2};
-    let frame, timeout;
+    let frame, timeout, completed=false;
     document.body.append(screen);
     try {
       screen.showModal();
       const start = performance.now();
       return await new Promise(resolve => {
-        const finish = (ok=true) => resolve(ok);
+        const finish = (ok=true) => {
+          completed=ok;
+          resolve(ok);
+        };
         active = {cancel:()=>finish(false)};
         screen.oncancel = event => {event.preventDefault();finish(false)};
         timeout = setTimeout(finish, duration+200);
         let lastBeat = 0;
         function tick(now) {
-          const ms = Math.max(0, now-start);
-          if (ms>=duration || document.documentElement.classList.contains('calm')) return finish();
+          const ms = speed*Math.max(0, now-start);
+          if (ms>=duration*speed || document.documentElement.classList.contains('calm')) return finish();
           try {
             draw(ms, origin);
             const current = 1+Math.floor((ms-firstChange)/beat);
@@ -189,10 +202,18 @@
       clearTimeout(timeout);
       cancelAnimationFrame(frame);
       screen.oncancel=null;
-      screen.close();
-      screen.remove();
+      if(completed){
+        // Keep the last frame in the top layer until navigation commits.
+        held=screen;
+        try{draw(duration*speed,origin)}catch{}
+        screen.oncancel=event=>event.preventDefault();
+        screen.recovery=setTimeout(release,30000);
+      }else{
+        screen.close();
+        screen.remove();
+      }
       active=null;
     }
   }
-  window.BluePlayFX = {pulse, get active(){return !!active}, cancel(){active?.cancel()}};
+  window.BluePlayFX = {pulse, release, get active(){return !!active||!!held}, cancel(){active?.cancel()}};
 })();

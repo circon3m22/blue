@@ -30,6 +30,8 @@ svg.f{fill:currentColor}
 .detail-open .bg{opacity:1}
 .game-wallpaper{position:absolute;inset:0;opacity:0;transform:scale(1.075);transition:opacity .44s ease,transform 1.3s var(--ease);background:var(--wallpaper) center/cover no-repeat}
 .game-wallpaper.on{opacity:1;transform:scale(1)}
+.game-wallpaper[data-game="go2"]{filter:brightness(1.26)}
+@media(min-width:761px) and (min-height:466px){.detail:not([data-one]) #game-meta[hidden]+#game-controls{margin-top:28px}}
 .game-wallpaper[data-game="irbis-game"]{scale:-1 1;background-position:27% center}
 .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#000 1%,#0007 29%,#000a 56%,#000 98%),linear-gradient(90deg,transparent 15%,#0008 58%)}
 /* шапка и кнопки */
@@ -728,7 +730,15 @@ const G=[
  {id:'blue-game',n:'Blue Game',m:'BG',art:'blue-game.webp',wallpaper:'blue-game-wallpaper.webp',fullArt:true,c:'#718b4f',g:'Экшен с видом сверху',d:'Пройди десять арен. Используй укрытия, оружие и взрывные бочки.'},
  {id:'blue-one',app:true,n:'BLUE ONE',m:'ONE',art:'blue-one.webp',wallpaper:'blue-one-wallpaper.webp',fullArt:true,c:'#638bb5',g:'Программа',d:'Твои достижения во всех играх BLUE.'}
 ];
-const builds=window.BLUE_GAME_BUILDS??{};
+const builds={...window.BLUE_GAME_BUILDS};
+const islandGame={
+  id:'go2',n:'Knopik GO 2',m:'GO2',art:'../../go2/icon-512.png',wallpaper:'go2-coast.webp',
+  fullArt:true,c:'#583872',g:'Приключение в открытом мире',
+  d:'После кораблекрушения Кнопик приходит в себя на берегу Корды. В порту Ракушек пропадают суда, а из замка доносится колокольный звон. Проберись в лагеря сахуров, проведи катер сквозь шторм и выясни, почему погас Северный маяк.'
+};
+function gazan(account){
+  return !!account?.id&&account.email?.toLowerCase()==='gazan@knopik.local';
+}
 const q=s=>document.querySelector(s),root=document.documentElement;
 const bg=q('#bg'),stage=q('#stage'),main=q('#main'),cap=q('#cap'),dots=q('#dots'),prev=q('#prev'),next=q('#next'),play=q('#play'),lbl=q('#lbl'),detail=q('#detail');
 const settingsDefaults=()=>({anim:true,wallpaper:true,glow:true,snd:true,music:true,rollover:true,transitions:true,hints:true,stats:true,resume:true});
@@ -759,13 +769,45 @@ function retryMissingCoverArt(){
     image.src=src;
   }
 }
-stage.innerHTML=G.map((g,k)=>{
+function tileMarkup(g,k){
   const image=g.art?`<img class="cover-art" alt="" decoding="async">`:'';
   return `<button class="tile" type="button" data-k="${k}" style="--c:${g.c};--i:${k}" aria-label="${g.n}">
     <span class="cv card${g.art?' has-art':''}${g.fullArt?' full-art':''}">${image}<span class="bdg"></span><span class="mono">${g.m}</span></span></button>`;
-}).join('');
+}
+stage.innerHTML=G.map(tileMarkup).join('');
 dots.innerHTML=G.map(g=>`<button aria-label="${g.n}"></button>`).join('');
 const tiles=[...stage.children];
+// GO2 has its own offline installer and a stable /go2/ entry outside /games/.
+function syncIslandCard(){
+  const visible=gazan(user);
+  if(visible===G.includes(islandGame))return;
+  if(visible){
+    const index=G.length;
+    G.push(islandGame);
+    builds.go2={direct:'./go2/'};
+    applyStatus('go2',{installed:true});
+    stage.insertAdjacentHTML('beforeend',tileMarkup(islandGame,index));
+    tiles.push(stage.lastElementChild);
+    const dot=document.createElement('button');
+    dot.setAttribute('aria-label',islandGame.n);
+    dots.append(dot);
+  }else{
+    if(G[i]===islandGame){
+      if(root.classList.contains('detail-open'))closeDetail();
+      i=1;
+      scheduleWallpaper({});
+    }
+    G.pop();tiles.pop().remove();dots.lastElementChild.remove();
+    profileRows.get('go2')?.button.parentElement.remove();
+    profileRows.delete('go2');
+    installed.delete('go2');profileChecked.delete('go2');delete builds.go2;
+  }
+  layout();show(true);
+  if(visible&&requestedParams.get('game')==='go2'){
+    go(G.length-1);
+    openDetail();
+  }
+}
 function layout(){
   const w=tiles[0].offsetWidth,k=.78,gap=Math.max(20,w*.14);
   const step=w*k+gap,extra=w*(1-k);
@@ -972,7 +1014,10 @@ function resetPlay(){
   feedback.textContent=notice;
   feedback.toggleAttribute('data-visible',Boolean(notice));
 }
-function hasAccess(id){return !builds[id]?.allowedUsers||builds[id].allowedUsers.includes(user?.id)}
+function hasAccess(id){
+  if(id==='go2')return gazan(user)&&!!builds.go2;
+  return !builds[id]?.allowedUsers||builds[id].allowedUsers.includes(user?.id)
+}
 function badges(){
   tiles.forEach((tile,k)=>{
     const {id,app}=G[k];
@@ -1040,7 +1085,7 @@ function openDetail({transferFocus=false}={}){
   q('#one-panel').hidden=!g.app;
   if(g.app)mountOne();else unmountOne();
   const version=builds[g.id]?.version;
-  q('#game-meta').hidden=Boolean(g.app);q('#mV').textContent=version??'—';
+  q('#game-meta').hidden=Boolean(g.app||builds[g.id]?.direct);q('#mV').textContent=version??'—';
   q('#mV').title=builds[g.id]?.release?'Сборка '+builds[g.id].release:'';
   renderPlaytime();
   resetPlay();
@@ -1132,7 +1177,7 @@ function syncInstalled(){
     const checked=await Promise.all(Object.keys(builds).map(async id=>{
       if(installing.has(id)||launching.has(id))return false;
       try{
-        const status=await BluePlatform.request('status',id);
+        const status=builds[id]?.direct?{installed:true}:await BluePlatform.request('status',id);
         if(user?.id!==owner||installing.has(id)||launching.has(id))return false;
         applyStatus(id,status);
         return true;
@@ -1177,6 +1222,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
   if(action==='play'&&[...launching.values()].includes('play'))return;
   if(!user){openDrawer('acc');return}
   if(!hasAccess(id))return;
+  let navigating=false;
   const owner=user.id;
   const epoch=action==='play'&&!fromContinue?detailPlayEpoch:null;
   // Leaving the card cancels only the pending navigation, not a download.
@@ -1186,7 +1232,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
   refreshLibrary();
   try{
     if(action!=='play'&&navigator.onLine)await BluePlatform.checkForUpdates();
-    const status=await BluePlatform.request('status',id);
+    const status=builds[id]?.direct?{installed:true}:await BluePlatform.request('status',id);
     applyStatus(id,status);
     if(!stillWanted()||user?.id!==owner||!hasAccess(id))return;
     if(action==='play'){
@@ -1204,7 +1250,7 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
           if(!reduced){
             const completed=await Promise.race([
               Promise.resolve(globalThis.BluePlayFX.pulse(effectTarget,{reduced})).catch(()=>{}),
-              new Promise(resolve=>{effectTimeout=setTimeout(resolve,5500)})
+              new Promise(resolve=>{effectTimeout=setTimeout(resolve,3000)})
             ]);
             if(completed===false)return;
           }
@@ -1218,7 +1264,8 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
       const code = params && params.get('game') === id && params.get('coop');
       const invite = code && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code)
         ? `?coop=${encodeURIComponent(code)}` : '';
-      location.assign(`./games/${id}/${invite}`);
+      location.assign(builds[id].direct||`./games/${id}/${invite}`);
+      navigating=true;
       return;
     }
     // A stale install/update button must not silently download a different package.
@@ -1231,7 +1278,10 @@ async function launch(id,action,fromContinue=false,effectTarget=null){
     await downloadGame(id,action);
   }catch(error){
     if(stillWanted()&&user?.id===owner){installErrors.set(id,{action,message:error.message});revealContinueError(id,fromContinue)}
-  }finally{launching.delete(id);refreshLibrary()}
+  }finally{
+    if(!navigating&&action==='play'&&effectTarget)globalThis.BluePlayFX?.release?.();
+    launching.delete(id);refreshLibrary();
+  }
 }
 play.onclick=()=>{const {id}=G[i];return launch(id,installed.has(id)?'play':'install',false,play)};
 q('#update-game').onclick=()=>launch(G[i].id,'update');
@@ -1741,6 +1791,7 @@ const welcomeLogo=q('.brand svg').cloneNode(true);q('#welcome-brand').prepend(we
 
 function showSession(session){
   user=session?.user??null;
+  syncIslandCard();
   const account=user?.id;
   if(account!==accountClock?.account){
     accountClock?.stop();
