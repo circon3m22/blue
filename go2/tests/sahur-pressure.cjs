@@ -4,7 +4,7 @@ function arena(){
  const world={},stride=new T.Vector3(),hero=new T.Vector3(),center=new T.Vector3()
  const fight=vm.runInNewContext(code.slice(code.indexOf('  const specs='),code.indexOf('  function fighter('))+
    code.slice(code.indexOf('  function fightGuard('),code.indexOf('  const raidsOnLand='))+';fightGuard',{
-   world,stride,clock:1,dist:(a,b)=>a.distanceTo(b),floor:()=>0,KordaScore:{combat(){}},audio:{play(){}},command:()=>false})
+   world,stride,clock:1,dist:(a,b)=>a.distanceTo(b),floor:()=>0,KordaScore:{combat(){}},audio:{play(){world.shots=(world.shots||0)+1}},command:()=>{world.hits=(world.hits||0)+1;return false}})
  const unit=role=>({role,hp:3,p:new T.Vector3(0,0,-12),timer:0,hit:0,root:new T.Group(),ray:new T.Group(),
    ring:new T.Mesh(),pose(){}})
  const tick=group=>group.forEach(g=>fight(g,group,hero,1/60,center))
@@ -29,9 +29,24 @@ test('gunner leads a runner, locks aim before impact and cannot fire through a w
  const z=g.p.z
  tick([g]);assert(g.p.z>z)
 })
-test('gunner fires four times in five seconds at an exposed stationary player',()=>{
- const {tick,unit}=arena(),g=unit('gun')
- let shots=0
- for(let i=0;i<300;i++){const winding=g.wind;tick([g]);if(winding&&!g.wind)shots++}
- assert.equal(shots,4)
+test('gunner alternates single and double shots',()=>{
+ const {tick,unit,world}=arena(),g=unit('gun')
+ for(let i=0;i<300;i++)tick([g])
+ assert.equal(world.shots,5)
+})
+test('sidestepping dodges a committed spear rush',()=>{
+ const {tick,unit,hero,world}=arena(),g=unit('spear')
+ g.p.z=-5;tick([g]);assert.equal(g.attack,'rush')
+ hero.x=3
+ for(let i=0;i<32;i++)tick([g])
+ assert(g.p.z> -1&&g.p.x===0);assert(!world.hits)
+})
+test('hammer shockwave extends beyond the first blow and captain strikes twice',()=>{
+ for(const role of ['hammer','captain']){
+   const {tick,unit,world}=arena(),g=unit(role)
+   g.p.z=-1
+   for(let i=0;i<72;i++)tick([g])
+   assert.equal(world.hits,2)
+   if(role==='hammer')assert.equal(g.ring.scale.x,4.2)
+ }
 })

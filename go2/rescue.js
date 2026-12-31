@@ -548,6 +548,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         const index=pool.findIndex(g=>g.role===role&&!!g.bog===bog)
         const g=index<0?fighter(role):pool.splice(index,1)[0]
         g.landed=false;g.wallRoute=null;g.engaged=false
+        g.turn=0;g.nextRush=0;g.attack=null
         g.hp=specs[role][0];g.id01=30+i;g.hit=0;g.timer=.27+i*.19;g.wind=false
         if(bog){
           if(!g.bog){
@@ -598,7 +599,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(world?.cover?.(g.p,p)){
       g.wind=false;g.timer=rest;return
     }
-    if(g.wind&&(blocked||!melee&&world?.blocked?.(g.p,g.aim))){g.wind=false;g.timer=.2}
+    if(g.wind&&(blocked||(!melee||g.attack==='rush')&&world?.blocked?.(g.p,g.aim))){g.wind=false;g.timer=.2}
     const move=(axis,step)=>{
       if(!g.air&&world?.guardWalk)world.guardWalk(g.p,axis.x*step,axis.z*step)
       else g.p.addScaledVector(axis,step)
@@ -615,10 +616,18 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         aim.y=floor(aim.x,aim.z)
         if(!world?.blocked?.(g.p,aim))g.aim.copy(aim)
       }
-      const t=Math.max(0,g.timer/wind)
+      const t=Math.max(0,g.timer/(g.duration||wind))
+      // Commit to the marked landing point. Use normal collision for every step.
+      if(g.attack==='rush'&&g.timer<.18){
+        const delta=g.aim.clone().sub(g.p);delta.y=0
+        const step=Math.min(delta.length(),dt*26)
+        move(delta.normalize(),step)
+        g.p.y=floor(g.p.x,g.p.z)
+      }
       g.ring.visible=true;g.ring.material.color.setHex(t<.32?0xffdb53:0xf44331)
-      g.ring.position.copy(thrower||shot||g.air?g.aim:g.p);g.ring.position.y+=.105
-      g.ring.scale.setScalar(thrower?2.16:shot?.91:g.air?1.32:range)
+      g.ring.position.copy(thrower||shot||g.air||g.attack==='rush'?g.aim:g.p);g.ring.position.y+=.105
+      const radius=g.attack==='quake'?4.2:g.attack==='rush'?1.65:thrower?2.16:shot?.91:g.air?1.32:range
+      g.ring.scale.setScalar(radius)
       if(shot){
         const muzzle=g.p.clone();muzzle.y+=.93
         g.ray.visible=true;g.ray.position.lerpVectors(muzzle,g.aim,.5)
@@ -630,17 +639,36 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(thrower){
           bombs.launch(g.p,g.aim)
           if(g.charge)g.charge.visible=false
-        }else if(!world?.blocked?.(g.p,p)&&dist(g.ring.position,p)<=g.ring.scale.x&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say((g.bog&&g.role==='captain'?'Болотный атаман':title)+' · Уклоняйся от красного!',1.4)
+        }else if((g.attack!=='rush'||dist(g.p,g.aim)<.5)&&!world?.blocked?.(g.p,p)&&dist(g.ring.position,p)<=radius&&Math.abs(g.ring.position.y-p.y)<1.55&&command('hurt'))say((g.bog&&g.role==='captain'?'Болотный атаман':title)+' · Уклоняйся от красного!',1.4)
         if(shot)audio.play('pop',g.p,.74,.92)
-        g.wind=false;g.timer=rest;g.landed=g.air
+        // Each follow-up has its own warning and can be interrupted by cover or stun.
+        if(g.attack==='burst'||g.attack==='combo'||g.attack==='slam'){
+          g.duration=g.timer=g.attack==='slam'?.56:shot?.32:.29
+          g.attack=g.attack==='slam'?'quake':'second'
+          g.aim.copy(p);g.aim.y=floor(p.x,p.z)
+          g.root.rotation.y=Math.atan2(dir.x,dir.z)
+        }else{
+          g.wind=false;g.timer=rest;g.landed=g.air
+        }
       }
     }else{
       g.root.rotation.y=Math.atan2(dir.x,dir.z)
       if(g.landed&&g.timer>.52)g.p.y=ground+.79
       else{
         g.landed=false
-        if(!blocked&&d<range&&g.timer<=0){
-          g.wind=true;g.timer=wind;g.aim=p.clone();g.aim.y=floor(p.x,p.z);g.from=g.p.clone();if(g.air)g.aim.addScaledVector(dir,-.62)
+        const rush=(g.role==='spear'||g.role==='scout')&&d>range&&d<5.2&&clock>=(g.nextRush||0)
+        if(!blocked&&(d<range||rush)&&g.timer<=0){
+          g.turn=(g.turn||0)+1
+          g.attack=rush?'rush':shot&&g.turn%2===0?'burst':
+            g.role==='hammer'&&g.turn%2?'slam':
+            (g.role==='captain'||g.role==='scout')&&g.turn%2?'combo':'normal'
+          if(rush)g.nextRush=clock+3.2
+          g.duration=rush?.52:wind
+          g.wind=true;g.timer=g.duration
+          g.from=g.p.clone();g.aim=p.clone()
+          if(rush)g.aim.addScaledVector(dir,-.8)
+          g.aim.y=floor(g.aim.x,g.aim.z)
+          if(g.air)g.aim.addScaledVector(dir,-.62)
           KordaScore.combat()
         }else if(thrower&&d<4&&dist(g.p,center)<11){
           move(dir,-dt*speed*.84)

@@ -243,3 +243,19 @@ test('valid legacy inventory without magazine history keeps items, gear and ther
  assert.equal(a.state.hp.helm,1);assert.deepEqual([...a.clips],Array(8).fill(0));
  assert.equal(boot(data).qty('berry'),17);
 });
+test('existing snapshots keep only the club once and preserve inventory and earned rewards',()=>{
+ const data={},a=boot(data)
+ for(let n=2;n<=6;n++)a.reward(n)
+ a.give('berry',9);a.give('carbine');a.give('twin');a.reload(1,17);a.select(1)
+ const old=JSON.parse(JSON.stringify(a.state));delete old.loadoutVersion
+ data['go2.armory.1']=JSON.stringify(old)
+ for(const b of [boot(data),a]){
+   if(b===a)b.restore(old)
+   for(let n=2;n<=6;n++)b.reward(n)
+   assert.equal(b.weapon,2);assert.equal(b.qty('club'),1)
+   for(const id of [...b.guns,...b.throws,'ammo'])if(id!=='club')assert.equal(b.qty(id),0)
+   assert(b.clips.every(x=>x===0));assert.equal(b.qty('berry'),9);assert.equal(b.qty('gold'),1)
+   b.give('pistol');b.give('ammo',5);b.reload(1,17);b.select(1)
+   const next=boot(data);assert.equal(next.weapon,1);assert.equal(next.clips[1],5)
+ }
+})

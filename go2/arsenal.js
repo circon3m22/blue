@@ -73,10 +73,16 @@ const Arsenal=(()=>{
   const slots={head:'Голова',body:'Корпус',feet:'Обувь'}
   let state,batch=0,deferredPersist=false
   function restore(value){
-    const fresh={bag:{},wear:{},hp:{},clips:guns.map(()=>0),opened:{},weapon:0}
-    // A pre-magazine inventory is still a valid BLUE save. Fill only the
-    // missing magazines, never replace its bag, hearts or quest objects.
+    const fresh={loadoutVersion:2,bag:{},wear:{},hp:{},clips:guns.map(()=>0),opened:{},weapon:0}
     state=value?.bag&&typeof value.bag==='object'&&!Array.isArray(value.bag)?value:fresh
+    // Version each snapshot independently, including manual and cloud saves.
+    if((state.loadoutVersion??0)<2){
+      for(const id of [...guns,...throws,'ammo'])delete state.bag[id]
+      state.bag.club=1
+      state.weapon=guns.indexOf('club')
+      state.clips=[]
+      state.loadoutVersion=2
+    }
     if(!Array.isArray(state.clips))state.clips=[]
     state.opened??={}
     state.thermalHearts=Math.min(6,Math.max(0,Number.isFinite(state.thermalHearts)?Math.floor(state.thermalHearts):0))
