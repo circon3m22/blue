@@ -459,3 +459,12 @@ test("adding motion or fire while the weapon finger is down does not swallow the
   shotgun.emit("pointerdown",touch);shotgun.emit("pointerup",touch);assert.equal(run('selected'),0,"lone primary touch still uses click");
   shotgun.onclick();assert.equal(run('selected'),1);
 });
+
+
+test("menu cover fills the viewport instead of growing to the cover image aspect ratio",()=>{
+  const css=read("style.css");
+  const cover=css.match(/(?:^|\n)\.cover\s*\{([^}]*)\}/)?.[1]??"";
+  assert.match(cover,/\bheight:\s*100%\s*;/,"the relative cover needs a definite height for its 100% image");
+  assert.match(css,/#art\s*\{[^}]*object-fit:\s*cover\b/,"keep original artwork and cover fit");
+  assert.match(css,/\.level-list\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto\b/,"the list must scroll inside the bounded cover");
+});

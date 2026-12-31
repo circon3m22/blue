@@ -58,7 +58,7 @@ a { text-decoration: none; }
 .sound[aria-pressed=true]::before { background: #a7bc8c; border-color: #a7bc8c; }
 canvas { display: block; image-rendering: pixelated; }
 .cover, .screen { position: relative; background: #262e37; }
-.cover { isolation: isolate; overflow: hidden; }
+.cover { height: 100%; isolation: isolate; overflow: hidden; }
 .cover::after {
   content: ""; z-index: 0; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(90deg, #121923df, #12192391 35%, transparent 68%);
