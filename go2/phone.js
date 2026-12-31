@@ -6,7 +6,7 @@
   const vertical=()=>mobile&&innerWidth<innerHeight
   // The actual world requires landscape. A cold title menu, however, is a
   // lightweight accessible portrait entry; only a play action requests rotation.
-  if(shell){const q=new URLSearchParams(location.search);window.go2PortraitMenu=q.get('page')!=='winter'&&!location.hash}
+  if(shell){const q=new URLSearchParams(location.search);window.go2PortraitMenu=q.get('page')!=='winter'&&!location.hash&&new URLSearchParams(q.get('query')).get('launch')!=='blue'}
   let pendingLandscape=null
   // Keep the launcher alive across the title -> winter -> island navigation.
   // A context owned by a navigated document would lose its user activation.

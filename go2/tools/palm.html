@@ -27,6 +27,11 @@ for(const [x,y,w] of [[19,49,12],[23,44,10],[27,39,8],[29,34,7],[31,30,5]]){
   paint(3,x,y+1,x+4,y+2,x-1,y+3)
 }
 bands=false
+// A shallow sandbar and exposed roots finish the silhouette above the icon crop.
+bands=false
+paint(1,9,54,15,53,19,51,26,50,33,53,39,54,35,55,26,56,17,56)
+paint(1,12,56,17,55,32,55,26,57,17,57)
+paint(1,37,55,42,55,42,56,37,56)
 // The crown: each frond has an individual silhouette and a folded underside.
 function leaf(outline,ridge){
   paint(4,...outline)
@@ -68,12 +73,13 @@ uniform highp usampler2D art;
 uniform float size;
 uniform bool branded;
 out vec4 frag;
-int tile(ivec2 p){return int(texelFetch(art,p,0).r);}
+int tile(ivec2 p){if(p.y<0||p.y>=64)return 0;return int(texelFetch(art,p,0).r);}
 vec3 rgb(int c){return vec3(c>>16,(c>>8)&255,c&255)/255.;}
 void main(){
   vec2 uv=gl_FragCoord.xy/size;
   uv.y=1.-uv.y;
   ivec2 p=ivec2(uv*64.);
+  if(branded&&p.y>38)p.y+=int(floor(float(p.y-38)*.25));
   int k=tile(p);
   vec3 c=mix(rgb(0x17122f),rgb(0x523076),1.-smoothstep(.0,.68,length(uv-vec2(.52,.44))));
   if(k==0){

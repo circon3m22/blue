@@ -50,6 +50,8 @@ const KordaTitle=(()=>{
   const by=id=>document.getElementById(id)
   const title=by('titleScene'),game=by('gameStart'),opening=by('opening'),unlock=by('unlockReel'),skip=by('skipReel')
   // Use one media element so the gesture that starts the film also unlocks the theme on iOS.
+  let launch=!winter&&!location.hash&&new URLSearchParams(location.search).get('launch')==='blue'
+  let silentClock=false
   const theme=new Audio()
   theme.preload='auto'
   const introTrack='./audio/blue-intro.mp3?v=classic-f6f7714'
@@ -171,15 +173,20 @@ const KordaTitle=(()=>{
   function playFilm(){
     if(!film||faulted||recovering)return
     const id=++revision
-    allowSkip()
+    if(!launch)allowSkip()
     lastMedia=theme.currentTime;stallAge=0
     if(theme.error)theme.load()
+    if(silentClock)theme.currentTime=clock
     const playback=theme.play()
+    if(silentClock)playback.then(()=>{if(id===revision)silentClock=false},()=>{})
     unlock.hidden=true
     message('')
     playback.catch(error=>{
       if(id!==revision||!film||hidden()||hold||recovering||faulted)return
       if(error.name==='NotAllowedError'||error.name==='AbortError'&&!theme.error){
+        // iOS may discard the launcher gesture on navigation. Keep both
+        // films running and join their soundtrack on the first real touch.
+        if(launch){silentClock=true;return}
         unlock.hidden=false
         return
       }
@@ -234,14 +241,14 @@ const KordaTitle=(()=>{
         else if(!unlock.hidden)view.horizon(now/1000)
         else if(hold)view.opening(2.45)
         else{
-          const media=theme.currentTime
+          const media=silentClock?clock+dt/1000:theme.currentTime
           if(Math.abs(media-lastMedia)>.014){lastMedia=media;stallAge=0;message('')}
           else stallAge+=dt
           if(stallAge>10000){
             recoverAudio('playback clock stopped');return requestNext()
           }
           if(stallAge>1500)message('Буферизация заставки…')
-          clock=media
+          clock=silentClock&&scene?.hidden?Math.min(media,identTime):media
           if(clock===0)view.horizon(now/1000)
           else if(clock<identTime)view.opening(clock)
           else if(!drawScene){
@@ -253,7 +260,7 @@ const KordaTitle=(()=>{
           }else if(scene.hidden){
             // Even if shader compilation consumed wall time, the collage
             // must begin with its original first frame, not jump ahead.
-            if(!cutSeeked&&clock>identTime+.08){
+            if(!silentClock&&!cutSeeked&&clock>identTime+.08){
               cutSeeked=true
               try{theme.currentTime=identTime;clock=identTime;lastMedia=identTime;stallAge=0;if(theme.paused)playFilm()}
               catch(error){recoverAudio('seek at collage')}
@@ -262,7 +269,7 @@ const KordaTitle=(()=>{
             // Some Chromium media engines report zero or remain seeking
             // while resetting the clock. Keep BLUE visible until the seek
             // really settles, never expose a static collage during it.
-            if(theme.seeking){view.opening(2.45);return requestNext()}
+            if(!silentClock&&theme.seeking){view.opening(2.45);return requestNext()}
             if(clock>identTime+.65){recoverAudio('collage seek did not settle');return requestNext()}
             scene.hidden=false
           }else if(clock>=filmTime){finish(true);return}
@@ -298,7 +305,7 @@ const KordaTitle=(()=>{
   function intro(replay=false){
     if(window.go2Portrait&&window.go2LandscapeAction){window.go2LandscapeAction(()=>{window.go2Journey?.titleState?.(window,true);intro(replay)});return}
     if(film&&!faulted)return
-    clearSkip();film=true;faulted=recovering=hold=cutSeeked=false
+    silentClock=false;clearSkip();film=true;faulted=recovering=hold=cutSeeked=false
     clock=sceneWait=stallAge=lastMedia=audioAttempts=0
     failure.hidden=true;message('')
     title.classList.add('showReel')
@@ -327,6 +334,16 @@ const KordaTitle=(()=>{
     clearSkip();revision++;film=false;faulted=recovering=hold=false
     releaseAudio();releaseScene()
     theme.onended=theme.onerror=null;theme.pause()
+    if(launch&&watched){
+      opening.hidden=true
+      title.classList.add("leaving-reel")
+      launch=false
+      title.inert=true
+      cancelAnimationFrame(frame)
+      startCampaign()
+      return
+    }
+    launch=false
     message('');failure.hidden=true;opening.hidden=true;title.classList.remove('showReel')
     theme.src=menuTrack;theme.loop=true;setVolume()
     options('titleActions')
@@ -422,7 +439,8 @@ const KordaTitle=(()=>{
     options('slots')
   }
   function show(resume){
-    returnToGame=resume;active=true;window.go2Journey?.titleState?.(window,true)
+    title.classList.remove("leaving-reel","showReel")
+    returnToGame=resume;active=true;window.go2Journey?.titleState?.(window,!launch)
     const modeTag=by('titleModeTag'),playMode=globalThis.Go2Storage?.mode
     modeTag.hidden=!playMode||playMode==='campaign';modeTag.textContent=playMode==='creative'?'ТВОРЧЕСКИЙ РЕЖИМ':playMode==='replay'?'ПОВТОР ГЛАВЫ':''
     saveButton.hidden=!resume
@@ -433,6 +451,7 @@ const KordaTitle=(()=>{
     by('launching').hidden=true
     document.body.classList.add('at-title')
     if(!winter)by('southBeachHud').inert=true
+    if(launch&&!resume){intro(true);return}
     if(!resume&&!get('go2.ident.v5.seen')&&!get('go2.ident.v5.dismissed')&&!window.go2Portrait){intro();return}
     if(!resume){options();theme.src=menuTrack;theme.loop=true;setVolume();animate();play();return}
     game.lastChild.textContent='ПРОДОЛЖИТЬ'
@@ -441,6 +460,8 @@ const KordaTitle=(()=>{
     animate();play()
   }
   function dismiss(){
+    document.documentElement.classList.remove("blue-entry")
+    title.classList.remove("leaving-reel","showReel")
     window.go2Journey?.titleState?.(window,false);title.hidden=true;if(!winter)by('southBeachHud').inert=false
     document.body.classList.remove('at-title')
     loading=false
@@ -474,7 +495,8 @@ const KordaTitle=(()=>{
     window.goatBoot.watch()
     requestAnimationFrame(()=>requestAnimationFrame(()=>start(mode||'play')))
   }
-  game.onclick=()=>{
+  game.onclick=startCampaign
+  function startCampaign(){
     if(film)return
     if(window.go2Portrait&&window.go2LandscapeAction){if(!returnToGame)window.go2Journey?.sound(!Campaign.destination().startsWith('#'));window.go2LandscapeAction(()=>game.click());return}
     if(returnToGame){enter(false);return}
@@ -487,6 +509,10 @@ const KordaTitle=(()=>{
   }
   by('titleFly').onclick=()=>enter('fly')
   title.addEventListener('pointerdown',e=>{
+    if(launch&&film){
+      window.go2Journey?.sound(!Campaign.destination().startsWith('#'))
+      if(silentClock&&!hold&&!hidden())playFilm()
+    }
     if(!film&&!e.target.closest('#menuSound,#titleMusic,#replay'))play()
   })
   document.addEventListener('keydown',e=>{

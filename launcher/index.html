@@ -732,8 +732,8 @@ const G=[
 ];
 const builds={...window.BLUE_GAME_BUILDS};
 const islandGame={
-  id:'go2',n:'Knopik GO 2',m:'GO2',art:'../../go2/icon-512.png',wallpaper:'go2-coast.webp',
-  fullArt:true,c:'#583872',g:'Приключение в открытом мире',
+  id:'go2',n:'Knopik GO 2',m:'GO2',art:'../../go2/icon-512.png?v=palm2',wallpaper:'go2-coast.webp',
+  fullArt:true,c:'#583872',g:'Приключение',
   d:'После кораблекрушения Кнопик приходит в себя на берегу Корды. В порту Ракушек пропадают суда, а из замка доносится колокольный звон. Проберись в лагеря сахуров, проведи катер сквозь шторм и выясни, почему погас Северный маяк.'
 };
 function gazan(account){
@@ -784,7 +784,7 @@ function syncIslandCard(){
   if(visible){
     const index=G.length;
     G.push(islandGame);
-    builds.go2={direct:'./go2/'};
+    builds.go2={direct:'./go2/landscape.html?query=launch%3Dblue'};
     applyStatus('go2',{installed:true});
     stage.insertAdjacentHTML('beforeend',tileMarkup(islandGame,index));
     tiles.push(stage.lastElementChild);
