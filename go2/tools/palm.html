@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Palm · icon artwork</title>
+<style>body{background:#121021;margin:0;display:grid;place-items:center;height:100vh}canvas{width:min(90vmin,640px);image-rendering:pixelated}</style>
+<canvas></canvas>
+<script>
+// Pixel-centre rasterizer. Later shapes cover earlier ones, including their ribs.
+let bands=false
+const N=64, ink=new Uint8Array(N*N)
+function paint(id,...p){
+  for(let y=.5;y<N;y++)for(let x=.5;x<N;x++){
+    let hit=false
+    for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+      if((p[i+1]>y)!=(p[j+1]>y)&&x<p[i]+(y-p[i+1])*(p[j]-p[i])/(p[j+1]-p[i+1]))hit=!hit
+    }
+    const i=Math.floor(y)*N+Math.floor(x)
+    if(hit&&(!bands||ink[i]))ink[i]=id
+  }
+}
+// Bent trunk, alternating bands of old leaf bases.
+paint(1,14,55,20,50,25,44,29,37,31,30,32,22,36,22,36,32,34,41,31,49,29,53,31,55)
+bands=true
+paint(2,15,54,23,46,29,36,32,23,35,23,33,38,29,47,24,54)
+paint(3,14,55,21,48,28,38,32,24,34,24,30,39,25,48,19,55)
+for(const [x,y,w] of [[19,49,12],[23,44,10],[27,39,8],[29,34,7],[31,30,5]]){
+  paint(1,x,y,x+w,y+2,x+w,y+4,x,y+1)
+  paint(3,x,y+1,x+4,y+2,x-1,y+3)
+}
+bands=false
+// The crown: each frond has an individual silhouette and a folded underside.
+function leaf(outline,ridge){
+  paint(4,...outline)
+  paint(6,...ridge)
+}
+leaf([32,23,32,16,36,10,42,7,49,7,54,10,47,10,43,13,39,14,41,15,36,21],
+     [33,20,34,14,39,9,44,7,50,7,54,10,46,9,40,11])
+leaf([34,24,28,21,24,16,24,14,22,15,18,12,12,12,17,9,23,9,29,12,33,17],
+     [34,22,29,16,21,12,12,12,17,9,24,9,30,12,33,17])
+leaf([33,23,27,25,24,24,17,25,18,22,14,26,10,27,5,32,7,24,12,19,18,17,26,17],
+     [33,23,24,20,17,21,11,24,5,32,7,24,12,19,18,17,26,17])
+leaf([33,23,39,17,46,15,52,16,57,20,60,27,54,23,51,23,48,20,49,23,44,22,40,24],
+     [33,23,40,16,47,15,53,16,57,20,60,27,55,21,50,19,44,19])
+leaf([34,23,30,29,25,32,25,29,22,35,20,36,17,42,15,36,17,30,22,25,28,22],
+     [34,23,27,26,21,31,18,36,17,42,15,36,17,30,22,25,28,22])
+leaf([33,23,40,21,47,23,52,28,54,35,52,41,48,34,48,31,46,33,42,29,42,26,40,28,35,26],
+     [33,23,40,21,47,23,52,28,54,35,52,41,50,32,46,27,40,24])
+paint(4,28,21,34,19,40,22,38,25,31,24)
+// Fruit in the shadow of the canopy.
+for(const [x,y] of [[30,25],[36,26]]){
+  paint(1,x-3,y,x-1,y-2,x+2,y-2,x+3,y,x+3,y+3,x+1,y+4,x-2,y+4,x-3,y+3)
+  paint(2,x-3,y,x-1,y-2,x+2,y-2,x+2,y+1,x,y+3,x-3,y+2)
+  paint(3,x-2,y,x-2,y-1,x,y-1,x,y)
+}
+
+const canvas=document.querySelector('canvas'), gl=canvas.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false})
+const program=gl.createProgram()
+function shader(type,source){
+  const s=gl.createShader(type)
+  gl.shaderSource(s,'#version 300 es\n'+source)
+  gl.compileShader(s)
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
+  gl.attachShader(program,s)
+}
+shader(gl.VERTEX_SHADER,`void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`)
+shader(gl.FRAGMENT_SHADER,`
+precision highp float;
+uniform highp usampler2D art;
+uniform float size;
+out vec4 frag;
+int tile(ivec2 p){return int(texelFetch(art,p,0).r);}
+vec3 rgb(int c){return vec3(c>>16,(c>>8)&255,c&255)/255.;}
+void main(){
+  vec2 uv=gl_FragCoord.xy/size;
+  uv.y=1.-uv.y;
+  ivec2 p=ivec2(uv*64.);
+  int k=tile(p);
+  vec3 c=mix(rgb(0x17122f),rgb(0x523076),1.-smoothstep(.0,.68,length(uv-vec2(.52,.44))));
+  if(k==0){
+    if(tile(p-ivec2(0,3))!=0)c=rgb(0x2c173f);
+    if(tile(p-ivec2(0,2))!=0)c=rgb(0x19112e);
+  }else if(k<4){
+    c=rgb(k==1?0xbe4b45:k==2?0xff963e:0xffdf74);
+  }else{
+    bool edge=tile(p-ivec2(0,1))<4;
+    bool shadow=tile(p+ivec2(0,1))<4;
+    c=rgb(k==4?(shadow?0x136078:0x149486):(p.y<21?0x6aeda5:0x31d8a0));
+    if(edge&&(k==6||p.y<17))c=rgb(p.y<19?0xffef99:0xbafa95);
+  }
+  frag=vec4(c,1.);
+}`)
+gl.linkProgram(program)
+if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+gl.useProgram(program)
+gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.NEAREST)
+gl.texImage2D(gl.TEXTURE_2D,0,gl.R8UI,N,N,0,gl.RED_INTEGER,gl.UNSIGNED_BYTE,ink)
+function render(n){
+  canvas.width=canvas.height=n
+  gl.viewport(0,0,n,n)
+  gl.uniform1f(gl.getUniformLocation(program,'size'),n)
+  gl.drawArrays(gl.TRIANGLES,0,3)
+  return canvas.toDataURL()
+}
+render(1024)
+</script>
