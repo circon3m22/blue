@@ -114,3 +114,31 @@ test('only the adventure pause button dedupes secondary touch click, not mouse, 
   const [other]=getButtons(GamePlayHud({...props,onPause:()=>paused++,secondaryPauseTouch:undefined}));
   other.props.onClick(click('touch',false));assert.equal(paused,4);
 });
+
+
+test('solo adventure secondary pause recognizes either held touch control without capturing other input',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const source=readFileSync(new URL('../app/adventure-game.tsx',import.meta.url),'utf8');
+  assert.match(source,/secondaryPauseGesture\(pausePointer,pauseClickPointer,id=>view.phase==="playing"&&\(\(stickPointer\.touch&&id!==stickPointer\.id\)\|\|\(attackPointer\.touch&&id!==attackPointer\.id\)\),pause\)/);
+  const {secondaryPauseGesture,pauseGestureClickWasHandled}=await import('../app/game-play-hud.tsx');
+  const {HeldGamePointer}=await import('../app/joystick-release.ts');
+  const stick=new HeldGamePointer(),attack=new HeldGamePointer(),pausePointer=new HeldGamePointer(),lastTouch={current:null};
+  const captures=new Set();
+  const target={setPointerCapture:id=>captures.add(id),hasPointerCapture:id=>captures.has(id),releasePointerCapture:id=>captures.delete(id),getBoundingClientRect:()=>({left:0,top:0,right:44,bottom:44})};
+  const e=(id,change={})=>({pointerId:id,pointerType:'touch',isPrimary:id===1,button:0,clientX:22,clientY:22,currentTarget:target,preventDefault(){},...change});
+  let playing=true,pauses=0;
+  const h=secondaryPauseGesture(pausePointer,lastTouch,id=>playing&&((stick.touch&&id!==stick.id)||(attack.touch&&id!==attack.id)),()=>{pauses++;stick.release();attack.release();});
+  const click=event=>{if(!pauseGestureClickWasHandled(lastTouch.current,event))pauses++;};
+  h.onPointerDown(e(1));h.onPointerUp(e(1));click(e(1));assert.equal(pauses,1,'ordinary primary tap still clicks');
+  attack.press(e(1));h.onPointerDown(e(2));assert.equal(pauses,1,'wait for release');
+  h.onPointerUp(e(2));click(e(2));assert.equal(pauses,2,'attack-only second tap pauses once');
+  assert.equal(attack.id,null);assert.equal(pausePointer.id,null);
+  stick.press(e(1));h.onPointerDown(e(2));h.onPointerUp(e(2));click(e(2));assert.equal(pauses,3,'stick-only remains supported');
+  attack.press(e(1));stick.press(e(2));h.onPointerDown(e(3));h.onPointerUp(e(3));click(e(3));assert.equal(pauses,4,'third finger while both controls held');
+  attack.press(e(1));h.onPointerDown(e(2));h.onPointerCancel(e(2));h.onPointerUp(e(2));assert.equal(pauses,4);
+  h.onPointerDown(e(3));h.onPointerMove(e(3,{clientX:60}));h.onPointerUp(e(3));assert.equal(pauses,4,'drag outside cancels');
+  h.onPointerDown(e(4));h.onPointerUp(e(4));assert.equal(pauses,5,'fresh touch after cancel');
+  attack.press(e(1,{pointerType:'mouse'}));h.onPointerDown(e(2));h.onPointerUp(e(2));assert.equal(pauses,5,'mouse-held attack is not a touch owner');
+  attack.release();playing=false;attack.press(e(1));h.onPointerDown(e(2));h.onPointerUp(e(2));assert.equal(pauses,5,'non-playing phase does not acquire pause touch');
+  attack.release();assert.equal(captures.size,0);
+});

@@ -229,7 +229,7 @@ export function AdventureGame(props: Props) {
     if(!engine||!["playing","dialogue","opening"].includes(engine.phase))return;
     clearInput();engine.pause();
   };
-  const secondaryPauseTouch=secondaryPauseGesture(pausePointer,pauseClickPointer,id=>view.phase==="playing"&&stickPointer.touch&&id!==stickPointer.id,pause);
+  const secondaryPauseTouch=secondaryPauseGesture(pausePointer,pauseClickPointer,id=>view.phase==="playing"&&((stickPointer.touch&&id!==stickPointer.id)||(attackPointer.touch&&id!==attackPointer.id)),pause);
   const openMap=()=>{pause();const engine=engineRef.current;if(engine){setMapSnapshot({player:{...engine.player},cleared:[...engine.cleared],gates:engine.levelData.gates.map((_,i)=>engine.gateOpen(i))});mapOpenRef.current=true;}};
   const closeMap=()=>{clearInput();setMapSnapshot(null);mapOpenRef.current=false;engineRef.current?.resume();};
   const chromeHidden=view.phase!=="playing"||mapOpen||!!props.suspended||preferences.active;
