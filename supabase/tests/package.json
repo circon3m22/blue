@@ -1,0 +1,11 @@
+{
+  "name": "blue-go2-local-db-tests",
+  "private": true,
+  "scripts": {
+    "test:go2": "node go2-cloud.mjs",
+    "test:go2:exchange": "node go2-campaign-exchange.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  }
+}

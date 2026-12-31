@@ -86,7 +86,7 @@
   function update(){
     const blocked=vertical()
     if(window===top&&document.body){
-      if(blocked&&!window.go2PortraitMenu)rotate()
+      if(blocked&&!window.go2PortraitMenu&&(!shell||window.Go2CloudGate?.ready))rotate()
       else if(notice?.open){cancelAnimationFrame(frame);notice.close()}
     }
     if(window.go2Portrait===blocked)return
@@ -97,6 +97,7 @@
   window.go2RefreshOrientation=update
   addEventListener('resize',update)
   addEventListener('pageshow',update)
+  addEventListener('go2cloudgate',update)
   document.addEventListener('DOMContentLoaded',update)
   update()
 })()

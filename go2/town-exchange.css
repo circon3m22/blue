@@ -1,0 +1,40 @@
+/* Same printed gold-and-ink language as the native inventory/atlas. Only
+   appears while facing the physical municipal records desk. */
+body #southBeachHud #townExchange{position:fixed;left:50%;bottom:27%;transform:translateX(-50%);pointer-events:auto;font:18px Tiny,monospace;line-height:1.04;z-index:17;padding:9px 16px;min-height:44px;background:#ffcf52;color:#301935;border:2px solid #1d1029;box-shadow:inset 0 3px #fff197,inset 0 -4px #b66830;white-space:nowrap;cursor:pointer}
+body #townExchange[hidden],body:not(.walking) #townExchange,body.landing #townExchange{display:none!important}
+body #folio.exchange[open]{--paper:#fff3d3;--muted:#c0addf;--gold:#ffcf55;--line:#cbbaff35;box-sizing:border-box;width:min(670px,92vw);max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px);max-height:92dvh;overflow:auto;touch-action:pan-y;padding:0;border:0;border-radius:0;box-shadow:none;background:#17122eee;color:var(--paper);font:clamp(15px,2.4dvh,21px)/1.16 Tiny,monospace;clip-path:var(--ui-cut);scrollbar-width:thin;scrollbar-color:#786394 #221938}
+body #folio.exchange::backdrop{background:#0d0820a6;backdrop-filter:blur(8px)}
+body #folio.exchange .bar{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#211933;color:#ffebbe;border-bottom:1px solid var(--line);font-size:1.1em;z-index:1;padding:.12em 1em;text-align:left;letter-spacing:.07em}
+body #folio.exchange .bar button{background:none;color:var(--paper);border:0;box-shadow:none;font:27px Tiny,monospace;min-width:44px;min-height:44px;padding:0;cursor:pointer}
+body #folio.exchange .exchange-content{padding:clamp(10px,2.1dvh,20px) 4%;display:grid;gap:clamp(8px,2dvh,15px)}
+#folio.exchange .exchange-head{display:flex;align-items:center;gap:1em}
+#folio.exchange .exchange-head div{display:grid;gap:.22em}
+#folio.exchange .exchange-head small{letter-spacing:.12em;color:#e3b46d;font-size:.73em}
+#folio.exchange .exchange-head strong{font-size:1.65em;font-weight:400;color:#fff4ce;line-height:1.02}
+#folio.exchange .exchange-head span:not(.exchange-seal){font-size:.92em;color:#bfaddd}
+#folio.exchange .exchange-seal{width:3.3em;aspect-ratio:1;display:grid;place-items:center;flex:none;position:relative;background:#332442;clip-path:var(--ui-cut);box-shadow:inset 0 0 0 3px #755179;color:var(--gold)}
+#folio.exchange .exchange-seal i{position:absolute;width:60%;aspect-ratio:1;transform:rotate(45deg);border:2px solid #e7b661;background:#553958}
+#folio.exchange .exchange-seal b{z-index:1;font-size:1.8em;font-weight:400}
+#folio.exchange .exchange-balances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#folio.exchange .exchange-balances>div{display:grid;gap:.18em;padding:clamp(7px,1.3dvh,11px);background:#2b2243;border-bottom:2px solid #645176;min-width:0}
+#folio.exchange .exchange-balances small,#folio.exchange .exchange-balances span{font-size:.76em;line-height:1.08;overflow-wrap:anywhere;color:var(--muted)}
+#folio.exchange .exchange-balances strong{font:1.48em Tiny,monospace;overflow-wrap:anywhere;color:var(--gold);font-variant-numeric:tabular-nums}
+#folio.exchange .exchange-balances>div:last-child strong{color:#abf2df}
+#folio.exchange .exchange-set{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#folio.exchange .exchange-totals{display:flex;align-items:center;gap:.35em;flex-wrap:wrap;font-size:.98em}
+#folio.exchange .exchange-totals small{font-size:.72em;color:var(--muted)}
+#folio.exchange .exchange-totals strong{color:var(--gold);font-weight:400;white-space:nowrap}
+#folio.exchange .exchange-totals strong:last-child{color:#abf2df}
+#folio.exchange .exchange-qty{display:flex;gap:3px;align-items:center}
+#folio.exchange .exchange-qty output{min-width:2ch;max-width:12ch;overflow-wrap:anywhere;text-align:center;padding:0 .2em;color:var(--paper);font-variant-numeric:tabular-nums}
+body #folio.exchange .exchange-content button{font:inherit;min-width:44px;min-height:44px;border:0;border-radius:0;box-shadow:none;background:#392a50;color:var(--paper);padding:.35em .62em;cursor:pointer;clip-path:var(--ui-cut);touch-action:manipulation}
+body #folio.exchange .exchange-content button:disabled{background:#2a233e;color:#927fa6;cursor:default}
+body #folio.exchange .exchange-content button:focus-visible,body #folio.exchange .bar button:focus-visible{outline:2px solid #ffdc72;outline-offset:-3px}
+#folio.exchange .exchange-status{margin:0;padding:.52em .7em;background:#211932;color:#eadac5;font-size:.91em;line-height:1.13}
+#folio.exchange .exchange-note{font-size:.74em;color:#b9aace}
+#folio.exchange .exchange-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:7px}
+body #folio.exchange .exchange-content [data-confirm]:not(:disabled){background:var(--gold);color:#251735}
+@media(max-height:440px){body #folio.exchange[open]{font-size:14px;max-height:96dvh}body #folio.exchange .exchange-content{gap:7px;padding:7px 3%}#folio.exchange .exchange-head strong{font-size:1.4em}#folio.exchange .exchange-seal{width:2.6em}#folio.exchange .exchange-balances>div{padding:6px 8px}#folio.exchange .exchange-qty button{font-size:13px}body #southBeachHud #townExchange{font-size:14px;min-height:44px;padding:7px 10px}}
+@media(max-width:430px){#folio.exchange .exchange-set{align-items:flex-start;flex-direction:column}#folio.exchange .exchange-qty{width:100%;justify-content:center}#folio.exchange .exchange-balances small{font-size:.68em}}
+
+body #folio.exchange .bar button:disabled{opacity:.42;cursor:default}

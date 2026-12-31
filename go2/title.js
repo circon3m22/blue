@@ -4,6 +4,7 @@ const KordaTitle=(()=>{
     if(window.go2Portrait&&window.go2LandscapeAction){window.go2LandscapeAction(()=>winterTrip(url));return}
     window.go2Journey?.sound(true)
     const target=new URL(url,location.href)
+    if(window.go2Journey?.navigate?.(window,target.href))return
     // A fragment-only assignment never rebuilds the winter simulation. In
     // particular, loading the very checkpoint on which we are paused would
     // leave the slots menu open indefinitely.
@@ -73,7 +74,7 @@ const KordaTitle=(()=>{
     by('titleMusic').textContent=by('music').textContent
     by('titleGraphics').textContent='Графика · '+KordaPro.labels[mode]
   }
-  const hidden=()=>document.hidden||(film&&window.go2Portrait)
+  const hidden=()=>window.go2CloudPaused||document.hidden||(film&&window.go2Portrait)
   function setVolume(){
     theme.volume=Campaign.masterLevel*(film ? .79*Campaign.introLevel : .57*Campaign.musicLevel)
   }
@@ -95,6 +96,7 @@ const KordaTitle=(()=>{
   }
   document.addEventListener('visibilitychange',visibility)
   addEventListener('go2orientation',visibility)
+  addEventListener('go2cloudpause',visibility)
   by('menuSound').onclick=()=>{
     if(!theme.paused||!enabled())by('music').click()
     play()
@@ -414,11 +416,12 @@ const KordaTitle=(()=>{
   by('titleGallery').onclick=()=>KordaTitle.photo()
   by('titleOptions').onclick=()=>{sync();Campaign.settings(winter?'winter':returnToGame?'game':'title',()=>by('titleOptions').focus())}
   by('titleBack').onclick=by('loadBack').onclick=()=>options()
-  by('titleExit').onclick=()=>location.assign('../')
+  by('titleExit').onclick=()=>{if(window.go2Journey?.exit)window.go2Journey.exit();else location.assign('../')}
   const saveButton=by('saveSlot')
-  saveButton.onclick=()=>{
-    const ok=winter?Campaign.saveWinter():returnToGame?.()
-    saveButton.lastChild.textContent=ok?'Игра сохранена':'Не сохранено'
+  saveButton.onclick=async()=>{
+    saveButton.disabled=true;saveButton.lastChild.textContent='Сохранение…';
+    try{const ok=winter?Campaign.saveWinter():returnToGame?.();const result=ok?await Go2Storage.flush():null;saveButton.lastChild.textContent=result?.ok?'Сохранено в BLUE':'Не подтверждено сервером'}
+    catch{saveButton.lastChild.textContent='Не подтверждено сервером'}finally{saveButton.disabled=false}
   }
   function beginNewGame(){
     newGamePending=true;launch=false
@@ -441,8 +444,8 @@ const KordaTitle=(()=>{
       button.onclick=()=>{
         if(window.go2Portrait&&window.go2LandscapeAction){window.go2LandscapeAction(()=>button.click());return}
         if(data.winter){winterTrip(Campaign.route('./winter.html'+(slot==='auto'?'':'?manual='+data.date+'&slot='+slot)+'#'+data.winter));return}
-        if(winter){location.assign(Campaign.route('./#load-'+slot));return}
-        if(returnToGame){history.replaceState(null,'',Campaign.route('./#load-'+slot));location.reload();return}
+        if(winter){const url=Campaign.route('./#load-'+slot);if(!window.go2Journey?.navigate?.(window,url))location.assign(url);return}
+        if(returnToGame){const url=Campaign.route('./#load-'+slot);if(!window.go2Journey?.navigate?.(window,url)){history.replaceState(null,'',url);location.reload()}return}
         enter(data)
       }
     }
@@ -483,7 +486,7 @@ const KordaTitle=(()=>{
       if(!Campaign.validateSlot(mode))return
       const oldArsenal=JSON.parse(JSON.stringify(Arsenal.state))
       const apply=()=>{
-        keys.forEach((key,i)=>mode.state[i]===null?localStorage.removeItem(key):localStorage.setItem(key,mode.state[i]))
+        keys.forEach((key,i)=>{const value=i===2&&globalThis.Go2Storage?Go2Storage.restoreJournal(mode.state[i]):mode.state[i];value===null?localStorage.removeItem(key):localStorage.setItem(key,value)})
         if(Object.hasOwn(mode,'storyJournal'))mode.storyJournal===null?localStorage.removeItem('go2.storyjournal.1'):localStorage.setItem('go2.storyjournal.1',mode.storyJournal)
         if(mode.arsenal)Arsenal.restore(mode.arsenal)
       }

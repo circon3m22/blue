@@ -71,7 +71,9 @@ const Campaign=(()=>{
   function restoreWinter(data){
     // Winter precedes the island. Even legacy slots must start with a clean coast.
     const apply=()=>{
+      const wallet=storage?.restoreJournal?.(null)??null
       progress.forEach(k=>localStorage.removeItem(k))
+      if(wallet!==null)localStorage.setItem('go2.journal.1',wallet)
       if(data.arsenal)localStorage.setItem('go2.armory.1',JSON.stringify(data.arsenal))
       if(data.storyJournal!=null)localStorage.setItem('go2.storyjournal.1',data.storyJournal)
       markWinter(data.winter)
@@ -113,6 +115,7 @@ const Campaign=(()=>{
   function navigateReload(target){
     const next=new URL(route(target),location.href),current=new URL(location.href)
     const destination=next.pathname+next.search+next.hash
+    if(typeof window!=='undefined'&&window.go2Journey?.navigate?.(window,next.href))return
     if(next.origin===current.origin&&next.pathname===current.pathname&&next.search===current.search){
       history.replaceState(null,'',destination)
       location.reload()
@@ -399,13 +402,13 @@ const Campaign=(()=>{
       if(storage.mode!=='campaign')option('general','returnCampaign','Вернуться к кампании',()=> '→',()=>{
         const result=storage.returnCampaign();if(result.ok)navigateReload('./');else add('general','<small role="status"></small>').textContent=result.message
       })
-      const saveTools=add('general','<details><summary>Сохранения на этом устройстве</summary><p role="status" class="saveHealthText"></p><div class="saveTools"><button type="button" data-save="retry">Повторить запись</button><button type="button" data-save="export">Скачать сейв</button><label class="importSlot">Импортировать сейв<input data-save="import" type="file" accept=".json,application/json"></label></div><small>Копия содержит все три режима: кампанию, повтор главы и творчество. Импорт заменяет прогресс всех режимов. Сначала скачайте текущую копию, чтобы иметь возможность вернуть её.</small></details>')
+      const saveTools=add('general','<details><summary>Облачные сохранения BLUE</summary><p role="status" class="saveHealthText"></p><div class="saveTools"><button type="button" data-save="retry">Повторить запись</button><button type="button" data-save="export">Скачать сейв</button><label class="importSlot">Импортировать сейв<input data-save="import" type="file" accept=".json,application/json"></label></div><small>Копия содержит все три режима: кампанию, повтор главы и творчество. Импорт заменяет прогресс всех режимов. Текущий баланс дублонов в кампании не меняется. Сначала скачайте текущую копию.</small></details>')
       const health=saveTools.querySelector('.saveHealthText'),retry=saveTools.querySelector('[data-save=retry]'),input=saveTools.querySelector('input'),download=saveTools.querySelector('[data-save=export]')
-      const state=()=>{const v=storage.status;health.textContent=v.state==='ok'?'Сохранение доступно на этом устройстве.':v.message||'Запись пока недоступна.';retry.hidden=v.state==='ok'}
+      const state=()=>{const v=storage.status;health.textContent=v.state==='ok'?'Прогресс синхронизируется с аккаунтом BLUE.':v.message||'Запись пока недоступна.';retry.hidden=v.state==='ok'}
       addEventListener('go2storagehealth',state);addEventListener('go2storagechange',state);panel.addEventListener('close',()=>{removeEventListener('go2storagehealth',state);removeEventListener('go2storagechange',state)},{once:true});state()
-      retry.onclick=()=>{const r=storage.retry();state();if(r?.message)health.textContent=r.message}
+      retry.onclick=async()=>{const r=await storage.retry();state();if(r?.message)health.textContent=r.message}
       download.onclick=()=>{try{const blob=new Blob([storage.exportSave()],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='KNOPIK_GO2-save-all.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}catch(e){health.textContent='Не удалось скачать сейв. '+String(e.message||e)}}
-      input.onchange=async()=>{const file=input.files?.[0];if(!file)return;try{if(file.size>16*1024*1024)throw Error('Файл слишком большой');const json=await file.text();if(!confirm('Импортировать эту копию игры? Будет заменён весь прогресс KNOPIK GO2 во всех трёх режимах: кампания, повтор главы и творчество. Рекомендуем сначала скачать текущий сейв. Продолжить?'))return;const r=storage.importSave(json);health.textContent=r.message;if(r.ok)navigateReload('./')}catch(e){health.textContent=String(e.message||e)}finally{input.value=''}}
+      input.onchange=async()=>{const file=input.files?.[0];if(!file)return;try{if(file.size>16*1024*1024)throw Error('Файл слишком большой');const json=await file.text();if(!confirm('Импортировать эту копию игры? Будет заменён весь прогресс KNOPIK GO2 во всех трёх режимах: кампания, повтор главы и творчество. Баланс дублонов в кампании останется текущим. Рекомендуем сначала скачать текущий сейв. Продолжить?'))return;const r=await storage.importSave(json);health.textContent=r.message;if(r.ok)navigateReload('./')}catch(e){health.textContent=String(e.message||e)}finally{input.value=''}}
     }
     const chapters=add('general','<details><summary>Повтор главы · возможны спойлеры</summary><div class="journey"><select aria-label="Этап"></select><button class="launch">Перейти</button></div><small>Доступны все главы, включая непройденные. Повтор идёт отдельно от основной кампании.</small></details>')
     const stage=chapters.querySelector('select')

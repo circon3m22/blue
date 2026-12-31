@@ -9,12 +9,27 @@
   html,body { margin:0; overflow:hidden; background:#231935; touch-action:manipulation }
   iframe { position:fixed; inset:0; border:0; width:100%; height:100% }
   iframe[inert]{visibility:hidden}
+  #cloudGate{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 48% 30%,#443056,#171321 66%,#0f0d17);color:#fff3dc;font:600 16px system-ui;padding:16px;box-sizing:border-box}
+  #cloudGate[hidden]{display:none}
+  #cloudGate section{width:min(440px,100%);box-sizing:border-box;padding:clamp(18px,4vw,36px);background:#201a2a;border:1px solid #6a5677;box-shadow:0 12px 45px #0e0a17a3;border-radius:12px}
+  #cloudGate .mark{display:flex;gap:12px;align-items:center;color:#e3ba84;font-size:12px;letter-spacing:.16em}
+  #cloudGate img{width:44px;height:44px;border-radius:8px}
+  #cloudGate h1{font-size:clamp(22px,6vw,32px);line-height:1.13;letter-spacing:-.03em;margin:20px 0 8px}
+  #cloudGate p{font-size:14px;line-height:1.5;color:#d0c3d5;white-space:pre-line;margin:0 0 18px;font-weight:470}
+  #cloudGate button,#cloudGate a{display:block;width:100%;text-align:center;min-height:44px;padding:12px;box-sizing:border-box;margin:7px 0 0;border:1px solid #9a7a5b;border-radius:7px;background:#d4a961;color:#281b22;text-decoration:none;font:inherit;cursor:pointer}
+  #cloudGate a,#cloudGate #cloudGateSkip{background:#332843;color:#f6e8d1;border-color:#77638c}#cloudGate button:disabled{opacity:.55}#cloudGate [hidden]{display:none}
 </style>
 <link rel="icon" href="./icon-32.png?v=palm-crown-6901521c10"><link rel="apple-touch-icon" href="./icon-180.png?v=palm-crown-6901521c10">
 <script defer src="./shore.js?v=studio6"></script>
 <body>
-<script src="./save-store.js?v=qa-52afa5939d69"></script><script src="./phone.js?v=qa-e8ed26cf9aee"></script>
-<iframe title="Кнопик ГО 2" allow="fullscreen; autoplay"></iframe>
+<script src="../auth-config.js"></script><script src="../supabase.js"></script><script src="./cloud-store.js?v=qa-784bd133c678"></script><script src="./save-store.js?v=qa-c763e89b729c"></script><script src="./phone.js?v=qa-cc9be86d814f"></script>
+<iframe title="Кнопик ГО 2" allow="fullscreen; autoplay" inert></iframe>
+<main id="cloudGate" role="region" aria-labelledby="cloudGateTitle"><section>
+  <div class="mark"><img src="./icon-192.png?v=palm-crown-6901521c10" alt="">BLUE · ОБЛАЧНЫЙ ПРОГРЕСС</div>
+  <h1 id="cloudGateTitle">Подключаем BLUE</h1><p id="cloudGateText" role="status">Проверяем аккаунт и загружаем сохранение…</p>
+  <button id="cloudGateRetry" type="button" disabled>Подключение…</button><button id="cloudGateImport" type="button" hidden>Это мой сейв — перенести</button>
+  <button id="cloudGateSkip" type="button" hidden>Играть с облачным сохранением</button><a id="cloudGateLogin" href="../?game=go2">Войти в BLUE</a>
+</section></main><script src="./cloud-gate.js?v=qa-ce1e9a9036bc"></script>
 <script>
   let frame = document.querySelector('iframe')
   // Parent amendments are route requests, not a second simulation.
@@ -24,7 +39,7 @@
   game.search = args.get('query') || ''
   game.hash = location.hash
   function fit() {
-    frame.inert = window.go2Portrait&&!window.go2PortraitMenu
+    frame.inert = !window.Go2CloudGate?.ready||window.go2Portrait&&!window.go2PortraitMenu
     if (!frame.inert&&deferredRoute){const target=deferredRoute;deferredRoute=null;go(target);return}
     if (!frame.inert && !frame.hasAttribute('src')) frame.src = game.href
   }
@@ -60,18 +75,19 @@
     if(matchMedia('(pointer:coarse)').matches)child.addEventListener('click',fullscreen,{once:true})
   }
   function setTitle(active){window.go2PortraitMenu=!!active;window.go2RefreshOrientation?.();fit()}
-  function go(target){
+  function go(target,confirmed=false,reload=false){
     if(routeInFlight===target.href)return
     if(target.origin!==entryRoot.origin||!target.pathname.startsWith(entryRoot.pathname))return
     const child=frame.contentWindow
-    if(frame.hasAttribute('src')&&child.location.href===target.href)return
+    if(frame.hasAttribute('src')&&child.location.href===target.href&&!reload)return
+    if(frame.hasAttribute('src')&&!confirmed){void window.Go2CloudGate.beforeRoute(()=>go(target,true,reload));return}
     const isMenu=!target.pathname.endsWith('/winter.html')&&!target.hash
     if(!frame.hasAttribute('src')){game.href=target.href;setTitle(isMenu);return}
     // Defer heavy direct game routes when the mobile device is still vertical.
     if(window.go2Portrait&&!isMenu){if(!deferredRoute)deferredWasTitle=!!window.go2PortraitMenu;deferredRoute=target;setTitle(false);return}
     deferredRoute=null;setTitle(isMenu);routeInFlight=target.href
     const old=new URL(child.location.href)
-    if(old.pathname===target.pathname&&old.search===target.search&&old.hash!==target.hash){
+    if(old.pathname===target.pathname&&old.search===target.search&&(old.hash!==target.hash||reload)){
       // Fragment-only assignment never reconstructs the game engine. Replace the
       // location in place, then one native reload (one departing pagehide/save).
       child.history.replaceState(null,'',target.href);child.location.reload()
@@ -114,6 +130,8 @@
     frame.contentWindow.location.replace(arrival)
   }
   window.go2Journey={sound,
+    exit(){void window.Go2CloudGate.beforeRoute(()=>{window.go2CloudExitConfirmed=true;location.assign(new URL('../?game=go2',entryRoot).href)})},
+    navigate(child,url){if(child!==frame.contentWindow)return false;go(new URL(url,child.location.href),false,true);return true;},
     titleState(child,active){if(child===frame.contentWindow)setTitle(active)},
     cancelLandscape(){if(deferredRoute){deferredRoute=null;history.replaceState(null,'',frame.contentWindow.location.href);setTitle(deferredWasTitle);return true}return !!frame.contentWindow?.go2CancelLandscapeAction?.()},
     menu(){const target=new URL('./',entryRoot),source=new URL(frame.contentWindow.location.href);for(const key of ['v','go2.r','go2.retry'])if(source.searchParams.has(key))target.searchParams.set(key,source.searchParams.get(key));go(target)},
@@ -139,13 +157,12 @@
     },
     arrive(){
       if(finished)return
-      finished=true
-      if(!coast)return fallback()
-      reveal()
+      void window.Go2CloudGate.beforeRoute(()=>{if(finished)return;finished=true;if(!coast)return fallback();reveal()})
     }
   }
   frame.addEventListener('load',e=>bind(e.currentTarget))
   addEventListener('go2orientation',fit)
+  addEventListener('go2cloudgate',fit)
   fit()
 </script>
 </body>

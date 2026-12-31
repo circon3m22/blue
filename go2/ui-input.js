@@ -31,7 +31,7 @@
   }
   function startupStatus(){
     const note=document.createElement('aside');note.id='saveHealthNotice';note.setAttribute('role','status');note.hidden=true;document.body.append(note);
-    function update(){const s=globalThis.Go2Storage?.status;if(!s||s.state==='ok'||s.state==='loading'){note.hidden=true;return}note.textContent=s.message||'Сохранение временно недоступно. Проверьте настройки → сохранения.';note.hidden=false;note.dataset.state=s.state}
+    function update(){const s=globalThis.Go2Storage?.status;if(!s||s.state==='ok'||s.state==='loading'||s.state==='saving'||s.state==='exchanging'){note.hidden=true;return}note.textContent=s.message||'Сохранение временно недоступно. Проверьте настройки → сохранения.';note.hidden=false;note.dataset.state=s.state}
     addEventListener('go2storagehealth',update);addEventListener('go2storagechange',update);update()
     const camp=document.createElement('aside');camp.id='campStatus';camp.setAttribute('role','status');camp.hidden=true;document.body.append(camp);
     const title=document.createElement('b'),info=document.createElement('span'),goal=document.createElement('small');camp.append(title,info,goal);

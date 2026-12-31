@@ -53,7 +53,7 @@ test('the mobile wrapper passes release and retry identity into the real island/
   const listeners={},frame={inert:false,hasAttribute:k=>!!frame[k],addEventListener:(name,fn)=>listeners[name]=fn};
   let mirrored;const child={location:new URL('about:blank'),addEventListener(){}};
   frame.contentWindow=child;
-  vm.runInNewContext(script,{URL,URLSearchParams,location:address,window:{go2Portrait:false},matchMedia:()=>({matches:false}),
+  vm.runInNewContext(script,{URL,URLSearchParams,location:address,window:{go2Portrait:false,Go2CloudGate:{ready:true,beforeRoute(run){run();return Promise.resolve(true)}}},matchMedia:()=>({matches:false}),
    document:{querySelector:()=>frame},addEventListener(){},history:{replaceState(s,t,url){mirrored=url}}});
   const dst=new URL(frame.src);
   assert.equal(dst.pathname,page==='winter'?'/blue/go2/winter.html':'/blue/go2/');
@@ -87,7 +87,7 @@ test('a finished voyage promotes exactly one prepared document even when its fir
    contentWindow:{Event:class{constructor(type){this.type=type}},location:new URL('https://example.test/blue/go2/#arrival'),go2Standby:true,
      addEventListener(){},dispatchEvent(e){events.push(e.type);assert.equal(this.go2Standby,false)}}
   })
-  const frame=make('winter'),coast=make('island'),window={go2Portrait:false}
+  const frame=make('winter'),coast=make('island'),window={go2Portrait:false,Go2CloudGate:{ready:true,beforeRoute(run){run();return Promise.resolve(true)}}}
   frame.contentWindow.location.replace=url=>navigations.push(url)
   vm.runInNewContext(script,{URL,URLSearchParams,window,location:new URL('https://example.test/blue/go2/landscape.html?page=winter'),
    document:{querySelector:()=>frame,createElement:()=>coast,body:{append(el){assert.equal(el,coast);events.push('append:island')}}},
@@ -118,7 +118,7 @@ test('a finished voyage promotes exactly one prepared document even when its fir
 
 // Changed runtime assets in this release must resolve to the exact content.
 test('revised scripts and styles use a consistent content-based URL',()=>{
- const files=["hot-springs.js","atlas-landmarks.js","keep-art.js","house-loot.js","interface.css","townsfolk.js","eyrie.css","afterglow.js","eyrie.js","jungle.js","bay.js","sahur.js","fauna.js","field-book.js","field-book.css","forage.js","field-ui.css","touch-play.js","meadow.js","arsenal.js", "campaign.js", "eagle.css", "gear.js", "prologue.js", "raids.js", "stalls.js", "stock.js", "boot.js", "crossing.js", "forest.js", "landing.js", "locker.js", "photo-gallery.css", "pro-light.js", "rescue.js", "skebob.js", "surface-cache.js", "terrain-work.js", "title.js", "world-stream.js"];
+ const files=["cloud-entry.js","cloud-gate.js","cloud-store.js","save-store.js","phone.js","offline.js","ui-input.js","town-exchange.js","town-exchange.css","hot-springs.js","atlas-landmarks.js","keep-art.js","house-loot.js","interface.css","townsfolk.js","eyrie.css","afterglow.js","eyrie.js","jungle.js","bay.js","sahur.js","fauna.js","field-book.js","field-book.css","forage.js","field-ui.css","touch-play.js","meadow.js","arsenal.js", "campaign.js", "eagle.css", "gear.js", "prologue.js", "raids.js", "stalls.js", "stock.js", "boot.js", "crossing.js", "forest.js", "landing.js", "locker.js", "photo-gallery.css", "pro-light.js", "rescue.js", "skebob.js", "surface-cache.js", "terrain-work.js", "title.js", "world-stream.js"];
  for(const name of files){
   const refs=['index.html','winter.html','landscape.html'].filter(file=>read(file).includes('./'+name));
   assert.ok(refs.length,`missing ${name}`);
@@ -167,3 +167,15 @@ test('confirmed New Game cannot bypass the opening or generate a destructive rou
  assert.equal(api.takeNewGame(true),null);assert.equal(api.stats()[1],1); // once only
  assert.match(title,/function finish\(watched\)\{[\s\S]*?const newTarget=takeNewGame\(watched\)/);
 })
+
+test('account shell installs the cloud-only storage mirror before either world starts',()=>{
+ const entry=read('cloud-entry.js'),shell=read('landscape.html');
+ assert.match(entry,/shell\.Go2Storage\.installFrame\(window\)/);
+ assert.match(shell,/frame\.inert = !window\.Go2CloudGate\?\.ready/);
+ for(const name of ['index.html','winter.html']){const html=read(name);
+  assert.ok(html.indexOf('cloud-entry.js')<html.indexOf('save-store.js'));
+  assert.ok(html.indexOf('save-store.js')<html.indexOf('Fail closed even if cloud-entry'));
+  assert.ok(html.indexOf('Fail closed even if cloud-entry')<html.indexOf('campaign.js'));
+ }
+ const store=read('cloud-store.js');assert.match(store,/exchange_go2_doubloons.*p_expected_revision/);assert.doesNotMatch(store,/blue_aura_apply|p_account:|clientBalance/);
+});
