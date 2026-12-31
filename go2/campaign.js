@@ -525,7 +525,7 @@ const Campaign=(()=>{
   },true)
   return {route,validateSlot,newGameRoute,cameraTop,setCamera,get resolution(){return values.resolution/100},winterPoint,saveWinter,markWinter,winterAuto,settings,ready,destination,brand,master,
     get masterLevel(){return values.master/100},get musicLevel(){return values.music/100},
-    get introLevel(){return values.intro/100},get sfxLevel(){return values.sfx/100},get ambientLevel(){return values.ambient/100},get radioLevel(){return values.radio/100},get classicPixels(){return !!values.classicPixels},get autoFullscreen(){return !!values.fullscreen},get sahurPace(){return challenge==='challenge'?1:.84},get challenge(){return challenge},get motion(){return !!values.motion},
+    get introLevel(){return values.intro/100},get sfxLevel(){return values.sfx/100},get ambientLevel(){return values.ambient/100},get radioLevel(){return values.radio/100},get classicPixels(){return !!values.classicPixels},get autoFullscreen(){return !!values.fullscreen},get sahurPace(){return challenge==='challenge'?1:.79},get challenge(){return challenge},get motion(){return !!values.motion},
     get swipe(){return values.swipe/100},
     get lookX(){return values.look/100},get lookY(){return values.vertical/(values.invert?-100:100)}}
 })()

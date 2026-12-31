@@ -58,7 +58,7 @@ test('normal gives extra dodge time and slows pursuit without removing attack ty
    while(!world.shots&&frames<90){tick([g]);frames++}
    return {frames,distance:scout.p.z+12}
  }
- const normal=run(.84),hard=run(1)
+ const normal=run(.79),hard=run(1)
  assert(normal.frames>hard.frames&&normal.frames<50)
- assert(normal.distance<hard.distance&&normal.distance>hard.distance*.8)
+ assert(normal.distance<hard.distance&&normal.distance>hard.distance*.77)
 })

@@ -166,7 +166,7 @@ test('the three expeditions start after the flock, in order, even from a complet
 
 test('difficulty is optional: legacy profiles keep story, explicit challenge preference is read',()=>{
  assert.equal(boot({}).api.challenge,'story')
- assert.equal(boot({}).api.sahurPace,.84)
+ assert.equal(boot({}).api.sahurPace,.79)
  assert.equal(boot({'go2.pref.challenge':'challenge'}).api.sahurPace,1)
  assert.equal(boot({'go2.pref.challenge':'challenge'}).api.challenge,'challenge')
  assert.equal(boot({'go2.pref.challenge':'invalid'}).api.challenge,'story')
