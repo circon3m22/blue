@@ -27,7 +27,17 @@ const FieldStealth=(()=>{
     if(!g?.hp||g.gearStun)return {visible:false,audible:false,detected:false,reason:'none'};
     const sneaking=ctx.crouch??crouch,range=(ctx.night?8:13)*(sneaking?.65:1)*(ctx.cover ? .6:1);
     const visible=sees(g,hero,{...ctx,near:sneaking?.45:1.5},range);
-    const audible=sounds.some(s=>s.room===room&&clock-s.time<=1.25&&flat(g.p,s.p)<=s.radius&&Math.abs(g.p.y-s.p.y)<4);
+    const audible=sounds.some(s=>{
+      if(s.room!==room||clock-s.time>1.25||Math.abs(g.p.y-s.p.y)>=4)return false
+      const d=flat(g.p,s.p)
+      if(d>s.radius)return false
+      // Walls muffle footsteps and dragged equipment, but not gunfire.
+      if(!/^(step|sprint|drag|body)$/.test(s.kind))return true
+      if(d<=s.radius*.28)return true
+      const a=g.p.clone(),b=s.p.clone()
+      if(typeof ctx.visible!=='function'){a.y+=.7;b.y+=.5}
+      return los(ctx,a,b)
+    });
     return {visible,audible,detected:visible||audible,reason:visible?'visible':audible?'noise':'none'};
   }
   function corpseSight(g,ctx={}){
@@ -43,6 +53,8 @@ const FieldStealth=(()=>{
     if(!finite(g.p)||flat(g.p,hero)>(weapon===2?2.08:1.38)||Math.abs(g.p.y-hero.y)>1.4)return false;
     const toHero=Math.atan2(hero.x-g.p.x,hero.z-g.p.z);
     if(Math.cos(toHero-face(g))>-.45)return false;
+    const a=hero.clone(),b=g.p.clone();a.y+=.8;b.y+=.8
+    if((hooks.trace?.(a,b)??1)<.998)return false
     return !perceive(g,hero,{crouch:true,visible:true}).audible;
   }
   function saveBody(b,falling=false){
@@ -95,6 +107,7 @@ const FieldStealth=(()=>{
     if(!finite(p))return;
     dt=Math.max(0,Math.min(.12,dt||0));clock+=dt;live=!!api.active;
     const nextRoom=api.room||false;
+    if(nextRoom!==room||!live)sounds.length=0
     if(nextRoom!==room||!live||api.swimming){release();if(nextRoom!==room||api.swimming)crouch=false;room=nextRoom;previous=null}
     speed=previous&&dt>0?Math.min(20,flat(previous,p)/dt):0;
     if(!previous)previous=p.clone();else previous.copy(p);

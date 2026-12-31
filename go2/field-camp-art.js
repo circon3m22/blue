@@ -83,8 +83,8 @@
         if(damaged&&sx>0&&i>planks*.35)continue;
         const Y=y+(i+.5)*h/planks;
         box(damaged?pick([0x4d3e37,0x645043],r):pick([wood,wood,light],r),sx*w*.45,Y,0,.13,h/planks-.018,d*.9);
-        box(damaged?0x4d3c35:wood,0,Y,-d*.45,w*.88,h/planks-.018,.13);
-        if(i>planks*.10&&i<planks*.77){
+        if(sx<0)box(damaged?0x4d3c35:wood,0,Y,-d*.45,w*.88,h/planks-.018,.13);
+        if(sx<0&&i>planks*.10&&i<planks*.77){
           for(const s of [-1,1])box(light,s*w*.31,Y,d*.45,w*.25,h/planks-.022,.10);
         }
       }
@@ -102,6 +102,21 @@
       rod(colors.rope,[-w*.28,y+h*.83,d*.52],[w*.28,y+h*.83,d*.52],.022);
       for(let i=0;i<5;i++)box(i%2?0xa5805e:0xb39c70,(i-2)*w*.09,y+h*.73,d*.54,w*.077,.25,.036,0,0,.13*(i%2?1:-1));
       lamp(A,w*.34,y+h*.90,d*.54);
+      // Stone flue and iron cap read from above, even at the gameplay zoom.
+      if(!store){
+        const x=-w*.27,z=-d*.19
+        for(let i=0;i<5;i++)box(i%2?0x725952:0x88766a,x,y+h+.42+i*.18,z,.39,.17,.41)
+        box(colors.iron,x,y+h+1.24,z,.48,.12,.49)
+        box(0x302733,x,y+h+1.31,z,.29,.04,.32)
+      }
+      for(const side of [-1,1]){
+        const x=side*w*.36
+        box(0xf4b95d,x,y+h*.60,d*.55,w*.125,.22,.036)
+        box(dark,x,y+h*.60,d*.564,.035,.28,.05)
+        box(dark,x,y+h*.60,d*.564,w*.16,.033,.05)
+      }
+      for(let j=0;j<4;j++)rod(j%2?wood:light,[-w*.4,.26+j*.127,-.21],[-w*.4,.26+j*.127,.39],.08)
+
     }
     roof(A,pal,r,w*1.04,d*1.04,y+h,store?.57:.81,damaged);
   }
@@ -110,6 +125,22 @@
     const label=damaged?'Дом сахуров · обугленные балки':'Дом сахуров · лагерь';
     const mesh=art(A=>{
       const {box,pole,rod,bud,cone,tri}=A,[wood,light,dark,canvas,pale,edge]=pal;
+      // Footings and regional supplies remain inside the existing collision hull.
+      if(!damaged&&['house','lodge','barracks','store','tower','tent'].includes(kind)){
+        for(let j=0;j<12;j++){
+          const a=tau*j/12+.09*r()
+          bud(j%3?colors.stone:dark,Math.sin(a)*r0*.71,.045,Math.cos(a)*r0*.68,.075+.10*r(),.05+.09*r(),.14)
+        }
+        if(pal===palettes.coast||pal===palettes.mangrove){
+          for(let j=0;j<4;j++)rod(colors.rope,[-w*.29,.45,-d*.48],[w*.32,.45+.18*j,-d*.5],.024)
+          for(let j=0;j<5;j++)bud(j%2?0xc9583c:0xedc886,w*(j-2)*.13,.53+j*.079,-d*.51,.081,.09,.08)
+        }else if(pal===palettes.jungle||pal===palettes.grass){
+          for(let j=0;j<9;j++){
+            const x=w*(j-4)*.073
+            rod(0x647249,[x,.04,-d*.49],[x+.12,.23+r()*.37,-d*.53],.038)
+          }
+        }
+      }
       if(kind==='barracks'){w=r0*1.54;d=r0*.98;}
       if(kind==='tent'){
         deck(A,w,d,.18,pal,r);cloth(A,damaged?[0x493c34,0x645448,dark,0x58473b,0x715c45,0x4c4a46]:pal,r,w*.91,d*.88,Math.max(1.45,r0*.87),.24);
@@ -279,7 +310,7 @@
     root.userData.updateVisual=(dt,state={})=>{
       if(disposed)return;
       const d=clamp(Number(state.damage)||0),repair=typeof state.rebuilding==='number'?clamp(state.rebuilding):state.rebuilding?.5:0;
-      const broken=!!state.destroyed||d>=.999;
+      const broken=state.destroyed??(d>=1);
       if(broken&&previous===false){
         transition=.65;fall?.dispose();fall=fragments(T,id,radius,pal);root.add(fall.mesh);
       }

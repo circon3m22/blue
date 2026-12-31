@@ -656,6 +656,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     root,state,floor,save,say,fighter,clock:()=>clock,hp:role=>specs[role][0],fight:fightGuard,
     visible:(a,b)=>(world.sight?world.sight(a,b):!world.blocked?.(a,b))&&!world.cover?.(a,b),approach:(a,b)=>world.raidApproach?.(a,b)!==false,
     night:()=>world.night?.()||false,
+    liberate:c=>world.liberate?.(c),
     airRaid(){campRaidPending=true;nextRaid=0},
     rescued(c,i){if(typeof FieldBook!=='undefined')FieldBook.mark('camp-rescue:'+c.id+':'+i);coin();state.med++;save();audio.play('chest',player,.5)},
     cleared(c){if(typeof FieldBook!=='undefined')FieldBook.mark('camp-clear:'+c.id);audio.play('delivery',player,.65)},
@@ -842,7 +843,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
   let waypoint=null
   function update(p,heading,time,active,inland,indoor,quiet){
     refreshDrink()
-    root.visible=active;panel.hidden=!active;player=p;peace=quiet
+    root.visible=active||!!world?.liberating;panel.hidden=!active;player=p;peace=quiet
     if(!active){world?.residents?.update(p,time,false);bombs.clear();reachable=false;hintButton.hidden=true;return}
     const dt=Math.max(0,Math.min(.08,time-previous));previous=clock=time
     if(indoor||peace)bombs.clear()

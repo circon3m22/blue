@@ -55,11 +55,11 @@ test('nest music follows the player across each entrance, cave and battle',()=>{
   const mix=fs.readFileSync(require.resolve('../sound-mix.js'),'utf8')
   const island={},p={x:880,y:95,z:1900},eyrie={inside:false,fighting:false}
   const Ridge={nests:[[880,1900],[1040,1900],[1200,1900]]}
-  const cues=[]
+  const cues=[],voyage={}
   const mixProbe={m:{},weather:[],biome:[]};
   const tick=vm.runInNewContext(mix+';'+html.slice(start,html.indexOf('    function _(ht)',start))+';X',{
     k:()=>({p}),W:true,w:{},helm:{rpm:null},m:mixProbe.m,he:()=>2500,oa:Math.hypot,z:false,T:island,Cove:{island,room:()=>false},Ridge,
-    cedar:{room:()=>false},Wilds:{room:()=>false},CapeExplore:{inside:()=>false},KordaScore:{enter:name=>cues.push(name)},eyrie,keep:{},
+    cedar:{room:()=>false},Wilds:{room:()=>false},CapeExplore:{inside:()=>false},KordaScore:{enter:name=>cues.push(name)},eyrie,keep:{},voyage,
     ST:()=>0,Nf:()=>[],Amber:{mask:()=>0},g:{tick(){}},b:{tick(){}}
   })
   for(const [x] of Ridge.nests){
@@ -69,6 +69,7 @@ test('nest music follows the player across each entrance, cave and battle',()=>{
   }
   eyrie.inside=true;tick(.05);assert.equal(mixProbe.m.inside,true);eyrie.fighting=true;tick(.05)
   assert.deepEqual(cues,['echoes','talons']);eyrie.inside=false;tick(.05);assert.equal(mixProbe.m.inside,false)
+  voyage.liberating={};tick(.05);assert.equal(cues.at(-1),'dawn');voyage.liberating=null;tick(.05);assert.equal(cues.at(-1),'winter')
 })
 const T=require('node:module').createRequire(__dirname+'/../../games/goat/package.json')('three')
 const api=vm.runInNewContext(['blast','skebob'].map(name=>fs.readFileSync(require.resolve('../'+name+'.js'),'utf8')).join('\n;')+';({hostileBombs,SkebobFlight})')

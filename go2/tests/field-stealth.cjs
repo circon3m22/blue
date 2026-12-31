@@ -43,3 +43,14 @@ test('a body behind a solid wall cannot be picked up through it',()=>{
  S.update(p,.02,{active:true});assert.equal(S.available(p),null);assert.equal(S.interact(p),false);
  blocked=false;assert.equal(S.available(p),b);assert.ok(S.interact(p));
 });
+test('a wall blocks a rear takedown and muffles footsteps, but a gunshot still carries',()=>{
+ const s=boot(),g=actor(),p=new T.Vector3(0,0,-1.2)
+ s.configure({trace:()=>.45})
+ assert.equal(s.silentStrike(g,p,2),false)
+ s.noise(p,2.6,'step')
+ assert.equal(s.perceive(g,p,{visible:()=>false}).audible,false)
+ s.noise(p,10,'shot')
+ assert.equal(s.perceive(g,p,{visible:()=>false}).audible,true)
+ s.update(p,.05,{room:'new',active:true})
+ assert.equal(s.perceive(g,p,{visible:()=>false}).audible,false)
+})

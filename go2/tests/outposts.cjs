@@ -1,15 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const T=require('three'),code=fs.readFileSync(__dirname+'/../raids.js','utf8');
-function boot(){return vm.runInNewContext(code+';SahurRaids',{KordaScore:{combat(){}},
-  FieldStealth:{perceive(){return {detected:false}},corpseSight(){return null}}})}
+function boot(stealth){return vm.runInNewContext(code+';SahurRaids',{KordaScore:{combat(){}},
+  FieldStealth:stealth||{perceive(){return {detected:false}},corpseSight(){return null}}})}
 const terrain={height:(x,z)=>12 + .04*Math.sin(x*.2)*Math.cos(z*.2),safe:()=>true};
-function setup(prior,clock=1000000){
- let state=prior||{},raids=boot(),time=clock;
+function setup(prior,clock=1000000,hooks={}){
+ let state=prior||{},raids=boot(hooks.stealth),time=clock;
  const data=raids.survey(state.outposts,()=>.14,terrain);let rewards=0,rescues=0,air=0,cleared=0;
  const art=draw=>{const check=(...args)=>assert.ok(args.flat().every(Number.isFinite));draw({box:check,rod:check,bud:check,cone:check,pole:check,tri:check});return new T.Group()}
  const world=raids.build(T,{art,layout:data},{state,root:new T.Group(),floor:terrain.height,save(){},say(){},now:()=>time,
   hp:()=>3,clock:()=>2,fighter(role,group){let root=new T.Group();group.add(root);return {role,root,p:root.position,ring:{},ray:{},pose(){}}},
-  fight(){},reward(){rewards++},rescued(){rescues++},airRaid(){air++},cleared(){cleared++}})
+  fight(){},reward(){rewards++},rescued(){rescues++},airRaid(){air++},cleared(){cleared++},...hooks})
  return {state,world,raids,get counters(){return {rewards,rescues,air,cleared}},advance:(ms)=>time+=ms,get time(){return time}}
 }
 function kill(world,c){for(const g of c.units){if(!g.hp)continue;g.hp=0;g.silentKill=true;world.struck(g)}}
@@ -69,3 +69,54 @@ test('permanent clearing requires every hostile structure, all guards and all ca
  assert.equal(after.data.cleared,true);assert.equal(after.units.length,0);assert.equal(b.world.releaseCaptive(after,0),false);
  assert.equal(b.world.claim(after),true);assert.equal(b.world.claim(after),false);
 });
+test('all districts lose cover on impact, save rubble and celebrate only once',()=>{
+ const seen=[]
+ const a=setup(undefined,1000,{liberate:c=>{seen.push(c.id);return true}})
+ for(const c of a.world.camps){
+   const w=a.world
+   w.update(c.center,.05,true,false);kill(w,c)
+   for(const q of c.prisoners)w.releaseCaptive(c,q.i)
+   for(const s of c.structures){
+     const left=s.p.clone(),right=s.p.clone()
+     left.x-=s.r+.05;right.x+=s.r+.05;left.y++;right.y++
+     assert(w.trace(left,right)<1)
+     assert.equal(w.hitStructures(s.p,'explosion',0,.1),0)
+     assert(w.hitStructures(s.p,'explosion',6,.1)>0)
+     assert.equal(s.data.hp,0);assert.equal(s.mesh.visible,false)
+     assert.equal(w.trace(left,right),1)
+     const free=s.p.clone();w.contact(free)
+     assert(free.distanceTo(s.p)<.001)
+   }
+   assert(c.data.cleared)
+   w.update(c.center,.05,true,false);w.celebrate(c,2,.05)
+   assert(c.freeFlag.visible&&!c.flag.visible&&c.prisoners.every(q=>q.actor.visible))
+   w.update(c.center,.05,true,false)
+ }
+ assert.equal(seen.length,a.world.camps.length)
+ const b=setup(JSON.parse(JSON.stringify(a.state)),2000,{liberate:()=>assert.fail('duplicate liberation')})
+ for(const c of b.world.camps){
+   b.world.update(c.center,.05,true,false)
+   assert(c.data.cleared&&c.structures.every(s=>!s.mesh.visible))
+ }
+})
+test('unattended burning settles before another hit even at clock zero',()=>{
+ const a=setup(undefined,0),w=a.world,c=w.camps[0],s=c.structures[0]
+ w.update(c.center,.05,true,false);w.hitStructures(s.p,'fire',1,.1)
+ a.advance(3000);w.hitStructures(s.p,'fire',1,.1)
+ assert(Math.abs(s.max-s.data.hp-3.9)<1e-6)
+ a.advance(6000);w.update(c.center,.05,true,false)
+ assert.equal(s.data.hp,0)
+})
+test('a glimpse fades behind cover, sustained sight raises the alarm',()=>{
+ let exposed=true
+ const stealth={perceive:()=>({detected:exposed,visible:exposed}),corpseSight:()=>null}
+ const {world}=setup(undefined,1,{stealth}),c=world.camps[0]
+ const step=()=>world.update(c.center,.05,true,false)
+ step();assert.ok(!c.data.alarm)
+ exposed=false
+ for(let i=0;i<12;i++)step()
+ assert.ok(!c.data.alarm);assert.equal(c.units[0].suspicion,0)
+ exposed=true
+ for(let i=0;i<12;i++)step()
+ assert.ok(c.data.alarm)
+})

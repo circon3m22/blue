@@ -305,6 +305,17 @@ const SahurRaids=(()=>{
         cone(0xedca78,0,4.5,0,.35,.76,.35);
         bud(0xf65533,0,4.85,0,.22,.22,.22);
       },'Сигнальная вышка');c.alarmFlag.position.copy(c.pos(.4,c.spec.size==='large'?8.1:5));group.add(c.alarmFlag);
+      c.freeFlag=art(({pole,box,cone,tri})=>{
+        pole(0x704433,0,2,0,.082,4.6,.082)
+        cone(0xf9d775,0,4.49,0,.15,.37,.15)
+        for(let j=0;j<9;j++){
+          const z=.13*Math.sin(j*.81),x=.11+j*.19
+          box(j===0?0xffde81:0x218b95,x,3.54,z,.21,1-j*.02,.079)
+          box(0xffdb88,x,3.13+j*.01,z,.21,.066,.087)
+          if(j>=2&&j<=6)box(0xfff0b3,x,3.6,z,.21,.61-Math.abs(j-4)*.208,.103)
+        }
+      },'Знамя свободной Корды')
+      c.freeFlag.position.copy(c.flag.position);c.freeFlag.visible=false;group.add(c.freeFlag)
       for(const q of c.prisoners)buildCage(c,q);
       c.built=true;
     }
@@ -468,7 +479,7 @@ const SahurRaids=(()=>{
       // gone but a standing signal network remains.
       if(c.data.alarm&&!c.data.waves&&standing(c).length)return;
       if(!standing(c).length){
-        c.data.cleared=true;c.data.alarm=false;c.alert=false;c.data.respawnAt=0;
+        c.data.cleared=true;c.data.filmPending=true;c.data.alarm=false;c.alert=false;c.data.respawnAt=0;
         api.say(c.name+' · База освобождена навсегда!',3);api.cleared?.(c);save();
       }else if(!c.data.respawnAt){
         c.data.respawnAt=now()+delay;c.alert=false;c.data.alarm=false;
@@ -476,13 +487,16 @@ const SahurRaids=(()=>{
       }
     }
     function destroyed(c,s){
-      s.data.hp=0;s.data.burnUntil=0;effect('destroy',s);
+      s.data.hp=0;s.data.burnUntil=0;s.data.burnAt=0
+      if(s.mesh?.userData?.updateVisual)s.mesh.userData.updateVisual(0,{damage:1,destroyed:true})
+      else if(s.mesh)s.mesh.visible=false
+      if(c.group.visible)effect('destroy',s);
       api.say(c.name+' · Постройки '+(c.structures.length-standing(c).length)+'/'+c.structures.length,1.8);
       settle(c);save();
     }
     function fireTick(c,s,t){
       if(!s.data.burnUntil||s.data.hp<=0)return;
-      let end=Math.min(t,s.data.burnUntil),elapsed=Math.max(0,(end-(s.data.burnAt||end))/1000);
+      let end=Math.min(t,s.data.burnUntil),elapsed=Math.max(0,(end-(s.data.burnAt??end))/1000);
       // Persist actual burn damage in small quanta, including time away.
       if(elapsed<.5&&end<s.data.burnUntil)return;
       s.data.hp=Math.max(0,s.data.hp-elapsed*1.3);s.data.burnAt=end;
@@ -491,7 +505,7 @@ const SahurRaids=(()=>{
       else if(Math.floor(s.data.hp)!==Math.floor(s.data.hp+elapsed*1.3))save();
     }
     function hitStructures(p,kind,amount=1,radius=3.0){
-      if(!p||![p.x,p.y,p.z,radius,amount].every(Number.isFinite))return 0;
+      if(!p||radius<0||amount<=0||![p.x,p.y,p.z,radius,amount].every(Number.isFinite))return 0;
       const fire=/fire|molotov|flame|burn/i.test(kind),blast=/blast|explos|frag|grenade|c4/i.test(kind);
       if(!fire&&!blast)return 0;
       let hits=0;const t=now();
@@ -500,6 +514,8 @@ const SahurRaids=(()=>{
         const before=hits;
         for(const s of standing(c)){
           if(Math.hypot(p.x-s.p.x,p.z-s.p.z)>s.r+Math.max(.5,radius)||p.y>s.p.y+s.h+radius||p.y<s.p.y-radius-1)continue;
+          fireTick(c,s,t)
+          if(!s.data.hp)continue
           hits++;if(blast)s.data.hp=Math.max(0,s.data.hp-Math.max(2,Math.min(16,amount*3)));
           if(fire&&s.data.hp>0){
             if(!s.data.burnUntil){s.data.burnAt=t;effect('ignite',s)}
@@ -545,6 +561,11 @@ const SahurRaids=(()=>{
         if(!c.built)furnish(c);
         c.lid.rotation.x=data.taken?-1.98:0;
         c.flag.visible=!data.cleared&&standing(c).length>0;
+        c.freeFlag.visible=data.cleared
+        c.freeFlag.rotation.y=data.turn+.08*Math.sin(api.clock()*2)
+        if(data.cleared&&data.filmPending&&dt>0&&d<c.radius+12&&api.liberate?.(c)){
+          data.filmPending=false;save()
+        }
         c.alarmFlag.visible=data.alarm&&!peace&&!data.cleared;
         c.troops.visible=!peace&&!data.cleared;
         for(const s of c.structures){
@@ -574,17 +595,21 @@ const SahurRaids=(()=>{
         const live=c.units.filter(g=>g.hp);
         if(data.alarm&&dt>0){
           c.dtAlert+=dt;
-          if(!data.waves&&(t-(data.alarmAt||t)>9000||c.dtAlert>9)&&d<c.radius+25){
+          if(!data.waves&&standing(c).length&&(t-(data.alarmAt??t)>9000||c.dtAlert>9)&&d<c.radius+25){
             if(!c.retryArrivalAt||t>=c.retryArrivalAt){
               const paths=arrivalGroup(c,p);
               if(paths){data.arrivalRoutes=paths;data.waves=1;spawn(c,true);api.say(c.name+' · Подкрепление приближается!',2.5);save()}
               else c.retryArrivalAt=t+3000;
             }
           }
-          if(!data.airRaid&&(t-(data.alarmAt||t)>17000||c.dtAlert>17)&&d<c.radius+25){
+          if(!data.airRaid&&standing(c).length&&(t-(data.alarmAt??t)>17000||c.dtAlert>17)&&d<c.radius+25){
             data.airRaid=true;api.airRaid?.(c);api.say(c.name+' · Скебобы идут на помощь!',2.5);save();
           }
-          if(d>c.radius+48&&remaining(c)){data.alarm=false;c.alert=false;save()}
+          if(d>c.radius+48&&remaining(c)){
+            data.alarm=false;c.alert=false
+            for(const g of c.units){g.suspicion=0;g.alert=false;g.wind=0;g.ring.visible=g.ray.visible=false}
+            save()
+          }
         }
         for(const g of live){
           g.root.visible=true;
@@ -595,9 +620,17 @@ const SahurRaids=(()=>{
           const sees=fog?.perceive?.(g,p,{visible,night:api.night?.()})||
             {detected:Math.hypot(g.p.x-p.x,g.p.z-p.z)<(c.spec.size==='large'?11:10)&&visible(g.p,p)};
           const corpse=fog?.corpseSight?.(g,{visible,night:api.night?.(),campId:c.id});
-          if(!data.alarm&&(sees.detected||corpse))alarm(c,corpse?'Дозор обнаружил тело.':'Кнопик замечен.');
+          // Brief glimpses turn a patrol toward the noise before the whole post mobilises.
+          const range=Math.hypot(g.p.x-p.x,g.p.z-p.z)
+          const exposure=sees.visible?(range<1.6?12:2.5):sees.audible?1.85:-1.35
+          g.suspicion=Math.max(0,Math.min(1,(g.suspicion||0)+dt*exposure))
+          if(!data.alarm&&(corpse||g.suspicion>=1||!fog&&sees.detected))alarm(c,corpse?'Дозор обнаружил тело.':sees.visible?'Кнопик замечен.':'Дозор услышал движение.')
+
           if(data.alarm){
             api.fight(g,live,p,dt,center);
+          }else if(g.suspicion>.18){
+            if(sees.visible||sees.audible)g.root.rotation.y=Math.atan2(p.x-g.p.x,p.z-g.p.z)
+            g.pose(api.clock()*7,0,0,false)
           }else{
             g.wind=g.ray.visible=g.ring.visible=false;
             const angle=data.turn+g.bearing+.32*Math.sin(api.clock()*.49+g.bit);
@@ -625,6 +658,22 @@ const SahurRaids=(()=>{
       if(!remaining(c)){api.say(c.name+' · Двор свободен. Освободи пленников и уничтожь постройки.',3);settle(c)}
       save();
     }
+    function celebrate(c,time,dt){
+      // The regular combat tick is suspended during the flag raising.
+      c.troops.visible=c.flag.visible=c.alarmFlag.visible=false
+      c.freeFlag.visible=true
+      effects?.tick(dt)
+      for(const s of c.structures)s.mesh.userData?.updateVisual?.(dt,{destroyed:true,damage:1})
+      for(const q of c.prisoners){
+        q.cage.visible=false;q.actor.visible=true
+        const a=c.data.turn+.4+q.i*.68
+        const walk=Math.min(1,time/3.3),p=q.actor.position
+        p.copy(q.p).lerp(c.pos(a,2.7),walk*walk*(3-2*walk))
+        p.y=floor(p.x,p.z)+Math.abs(Math.sin(time*(walk<1?10:5)+q.i))*(walk<1?.095:.29)
+        q.actor.rotation.y=Math.atan2(c.freeFlag.position.x-p.x,c.freeFlag.position.z-p.z)
+        q.actor.rotation.z=.09*Math.sin(time*5+q.i)
+      }
+    }
     function claim(c){
       if(!c||c.data.taken||remaining(c))return false;
       c.data.taken=true;api.reward(c.loot);save();return true;
@@ -636,7 +685,7 @@ const SahurRaids=(()=>{
       }
     }
     function structureTargets(){return camps.flatMap(c=>safeGroup(c)?standing(c):[])}
-    return {camps,contact,update,struck,claim,enemies,hints,signalNoise,reportCorpse,observeIntruder,hitStructures,
+    return {camps,contact,update,celebrate,struck,claim,enemies,hints,signalNoise,reportCorpse,observeIntruder,hitStructures,
       structureTargets,releaseCaptive,status,trace,steer,remaining}
   }
   return {build,survey,configure,locations,reserved,paint,additions,legacy,dryPlot,fitLayout};
