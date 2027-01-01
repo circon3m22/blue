@@ -9,6 +9,7 @@ const KNIFE = 3;
 const KNIFE_RANGE = 24;
 const HALF_CONE = .64;
 let frameView = {x:0,y:0,w:arena.width,h:arena.height};
+let touchHudRects=[];
 let pointer = null, askedFullscreen = false;
 const TAU = Math.PI * 2;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -273,25 +274,61 @@ function dimensions(def){
   const cols=def.cols??BASE_COLS,rows=def.rows??BASE_ROWS;
   return {cols,rows,width:cols*T,height:rows*T};
 }
-function viewFor(world,w,h){
+// Preserve the original framing unless the hero approaches an actual touch control.
+// Rectangles are cached in canvas pixels at layout time, not measured per frame.
+// The envelope includes the sprite, weapon, muzzle flash and horizontal screen shake.
+function avoidTouchHud(x,y,rects){
+  let up=0,down=0;
+  for(const r of rects){
+    const gap=Math.max(0,r.left-(x+36),(x-36)-r.right);
+    const t=clamp(1-gap/32,0,1),weight=t*t*(3-2*t);
+    if(r.edge==="top")down=Math.max(down,Math.max(0,r.bottom+27-y)*weight);
+    else up=Math.max(up,Math.max(0,y+29-r.top)*weight);
+  }
+  // In an unusually short viewport, compromise if the two safe regions meet.
+  return up&&down?(up-down)/2:up-down;
+}
+function touchHudControls(){
+  return [
+    ["top",$("game-hud").querySelector(".level")],
+    ["top",$("objective")],["top",$("health")],["top",$("pause")],
+    ["bottom",$("weapons")],["bottom",$("stick")],
+    ["bottom",$("touch-dodge")],["bottom",$("touch-action")]
+  ];
+}
+function measureTouchHud(bounds,w,h){
+  if(!touchScreen.matches||portraitTouch.matches)return [];
+  const sx=w/bounds.width,sy=h/bounds.height;
+  return touchHudControls().flatMap(([edge,node])=>{
+    if(!node||node.hidden)return [];
+    const r=node.getBoundingClientRect();
+    if(!r.width||!r.height)return [];
+    return [{edge,left:(r.left-bounds.left)*sx,right:(r.right-bounds.left)*sx,
+      top:(r.top-bounds.top)*sy,bottom:(r.bottom-bounds.top)*sy}];
+  });
+}
+function viewFor(world,w,h,hud=[]){
   const axis=(p,visible,total,before=0,after=0)=>{
     const usable=Math.max(1,visible-before-after);
     return Math.round(usable>=total?(total-usable)/2-before:
       clamp(p-usable/2-before,-before,total-visible+after));
   };
   const top=Math.min(32,h*.15),bottom=Math.min(w<h?56:33,h*.24);
-  return {x:axis(world.player.x,w,world.width),y:axis(world.player.y,h,world.height,top,bottom),w,h};
+  const x=axis(world.player.x,w,world.width),y=axis(world.player.y,h,world.height,top,bottom);
+  const adjustment=avoidTouchHud(world.player.x-x,world.player.y-y,hud);
+  return {x,y:Math.round(y+adjustment),w,h};
 }
 function viewportPixels(w,h){
   const zoom=clamp(Math.min(w,h)/320,1.35,4);
   return [Math.max(1,Math.round(w/zoom)),Math.max(1,Math.round(h/zoom))];
 }
 function sizeArena(){
-  const {width,height}=arena.getBoundingClientRect();
-  if(!width||!height)return;
+  const bounds=arena.getBoundingClientRect(),{width,height}=bounds;
+  if(!width||!height){touchHudRects=[];return;}
   const [w,h]=viewportPixels(width,height);
   if(arena.width!==w||arena.height!==h){arena.width=w;arena.height=h;}
-  if(world&&mode!=="menu"){frameView=viewFor(world,w,h);render();}
+  touchHudRects=measureTouchHud(bounds,w,h);
+  if(world&&mode!=="menu")render();
 }
 function toWorld(point,view){
   return {x:view.x+point.u*view.w,y:view.y+point.v*view.h};
@@ -893,7 +930,7 @@ function guardCone(e,range){
 
 function render() {
   const g=ctx, p=world.player;
-  frameView=viewFor(world,arena.width,arena.height);
+  frameView=viewFor(world,arena.width,arena.height,touchHudRects);
   const {x:cameraX,y:cameraY,w,h}=frameView;
   g.setTransform(1,0,0,1,0,0);
   g.imageSmoothingEnabled=false;
@@ -1175,9 +1212,14 @@ function setup(){
   arena.tabIndex=0;
   $("start").onclick=()=>{requestPlayFullscreen();loadLevel(recommendedLevel());};
   $("enter-house").onclick=()=>{requestPlayFullscreen();loadScene(HOUSE);};
-  if(typeof ResizeObserver==="function")new ResizeObserver(sizeArena).observe(arena);
+  if(typeof ResizeObserver==="function"){
+    const layoutObserver=new ResizeObserver(sizeArena);
+    layoutObserver.observe(arena);
+    for(const [,node] of touchHudControls())if(node)layoutObserver.observe(node);
+  }
   window.addEventListener("resize",()=>{syncOrientation();sizeArena();});
   portraitTouch.addEventListener?.("change",syncOrientation);
+  touchScreen.addEventListener?.("change",sizeArena);
   setupTouchControls();
   $("chapters").setAttribute("aria-controls","level-panel");
   $("chapters").setAttribute("aria-expanded","false");

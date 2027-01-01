@@ -468,3 +468,72 @@ test("menu cover fills the viewport instead of growing to the cover image aspect
   assert.match(css,/#art\s*\{[^}]*object-fit:\s*cover\b/,"keep original artwork and cover fit");
   assert.match(css,/\.level-list\s*\{[^}]*min-height:\s*0[^}]*overflow-y:\s*auto\b/,"the list must scroll inside the bounded cover");
 });
+
+test("touch camera keeps the hero and weapon clear across map edges without altering desktop framing",()=>{
+  const {run}=game();
+  const layouts=[
+    // Measured mobile HUD rectangles (CSS pixels) from the shipped controls.
+    {w:568,h:320,rects:[["top",6,12,215,36],["top",469,11,515,37],["top",518,2,562,46],["bottom",110,270,458,314],["bottom",10,234.406,83.594,308],["bottom",490,215,558,259],["bottom",490,264,558,308]]},
+    {w:844,h:390,rects:[["top",6,12,215,36],["top",745,11,791,37],["top",794,2,838,46],["bottom",234.5,340,609.5,384],["bottom",10,294,94,378],["bottom",766,285,834,329],["bottom",766,334,834,378]]},
+    {w:915,h:412,rects:[["top",42,12,250,36],["top",785,11,831,37],["top",834,2,878,46],["bottom",270,362,645,406],["bottom",46,316,130,400],["bottom",811,307,879,351],["bottom",811,356,879,400]]},
+    // Larger touch screens have a horizontal action row, with the original bottom offsets.
+    {w:1024,h:600,rects:[["top",6,12,215,36],["top",925,11,971,37],["top",974,2,1018,46],["bottom",242,550,782,594],["bottom",10,440,106,536],["bottom",873,486,941,536],["bottom",946,486,1014,536]]}
+  ];
+  const result=JSON.parse(run(`JSON.stringify((()=>{
+    const layouts=${JSON.stringify(layouts)}, failures=[];let checked=0,changed=0,maxDelta=0;
+    for(const l of layouts){
+      const [w,h]=viewportPixels(l.w,l.h),sx=w/l.w,sy=h/l.h;
+      const hud=l.rects.map(([edge,left,top,right,bottom])=>({edge,left:left*sx,right:right*sx,top:top*sy,bottom:bottom*sy}));
+      const distinct=[...new Map([...MAPS,HOUSE].map(def=>{const d=dimensions(def);return [d.width+":"+d.height,def]})).values()];
+      for(const def of distinct){
+        const {width,height}=dimensions(def);
+        for(let y=25;y<=height-25;y+=5){
+          for(let x=25;x<=width-25;x+=1){
+            // Superset of walkable positions, including continuous tile-edge travel.
+            const world={width,height,player:{x,y}},base=viewFor(world,w,h),v=viewFor(world,w,h,hud);
+            checked++;if(base.y!==v.y)changed++;
+            if(base.x!==v.x||base.w!==v.w||base.h!==v.h)failures.push("scale/orientation");
+            const sx=x-v.x,sy=y-v.y;
+            for(const r of hud){
+              if(sx+34>r.left&&sx-34<r.right&&sy+26>r.top&&sy-26<r.bottom)failures.push([def.name,l.w,x,y,r.edge,sy]);
+            }
+            if(x<width-25){
+              const next=viewFor({...world,player:{x:x+1,y}},w,h,hud);
+              maxDelta=Math.max(maxDelta,Math.abs(next.y-v.y));
+            }
+          }
+        }
+      }
+      // A centered player in a roomy fight retains the exact original camera.
+      const centered={width:680,height:420,player:{x:340,y:210}};
+      if(JSON.stringify(viewFor(centered,w,h,hud))!==JSON.stringify(viewFor(centered,w,h)))failures.push("center");
+    }
+    return {checked,changed,maxDelta,failures:failures.slice(0,8),failureCount:failures.length};
+  })())`));
+  assert.ok(result.checked>200000);assert.ok(result.changed>0);assert.equal(result.failureCount,0,JSON.stringify(result));
+  assert.ok(result.maxDelta<=4,`camera must ease into side controls: ${JSON.stringify(result)}`);
+});
+
+test("touch camera caches real HUD geometry and leaves hidden controls and fine pointers alone",()=>{
+  const {run,nodes}=game();
+  run('loadLevel(5);touchScreen.matches=true;portraitTouch.matches=false;touchHudControls()');
+  const rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
+  const arena=nodes.get('arena'),hud=nodes.get('game-hud');
+  const level=hud.querySelector('.level');hud.querySelector=()=>level;
+  const boxes={objective:rect(50,22,60,24),health:rect(510,15,46,26),pause:rect(560,12,44,44),weapons:rect(160,280,300,44),stick:rect(50,245,80,80),'touch-dodge':rect(540,224,68,44),'touch-action':rect(540,273,68,44)};
+  arena.getBoundingClientRect=()=>rect(40,10,568,320);
+  level.getBoundingClientRect=()=>rect(46,22,115,24);
+  for(const [id,b] of Object.entries(boxes))nodes.get(id).getBoundingClientRect=()=>b;
+  nodes.get('health').hidden=true;
+  run('sizeArena()');
+  const measured=JSON.parse(run('JSON.stringify(touchHudRects)'));
+  assert.equal(measured.length,7);assert.equal(measured.filter(x=>x.edge==='top').length,3);
+  const dodge=measured.find(x=>x.edge==='bottom'&&Math.abs(x.top-214*237/320)<.001);assert.ok(dodge);
+  assert.ok(Math.abs(dodge.left-500*421/568)<.001);
+  // The frame loop reads no layout; changing the DOM rect is noticed only on a layout update.
+  for(const id of Object.keys(boxes))nodes.get(id).getBoundingClientRect=()=>{throw Error('frame forced a HUD layout read');};
+  run('render();render();render()');
+  assert.deepEqual(JSON.parse(run('JSON.stringify(touchHudRects)')),measured);
+  run('touchScreen.matches=false;sizeArena()');assert.equal(run('touchHudRects.length'),0);
+  run('touchScreen.matches=true;portraitTouch.matches=true;sizeArena()');assert.equal(run('touchHudRects.length'),0);
+});
