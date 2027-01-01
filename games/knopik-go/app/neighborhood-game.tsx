@@ -16,12 +16,14 @@ import { ExitGameButton, PauseSettingsButton, useGameSettingsAccess } from "./ga
 import { NeighborhoodEngine, type NeighborhoodView } from "./neighborhood-engine";
 import { NeighborhoodScene, NeighborhoodRenderer } from "./neighborhood-artwork";
 import { DistrictAtlas, DistrictIngredientLegend } from "./neighborhood-map-art";
+import {UnavailableSourceNotice} from "./laboratory-source-status";
+import type {LaboratoryProgress} from "./laboratory-engine";
 import { NeighborhoodJournal } from "./neighborhood-journal";
 import type { NeighborhoodProgress } from "./neighborhood-progress";
 import type { ThemeId } from "./cosmetic-engine";
 import { runnerFramePainted, runnerFrameRateActive } from "./frame-rate";
 import {FramePaintLimiter,type FpsLimit,type WorldGraphicsMode} from "./render-preferences";
-type Props={worldGraphics?:WorldGraphicsMode;fpsLimit?:FpsLimit;onGather?:(id:import("./laboratory-engine").LabSourceId)=>boolean;canHarvest?:(id:import("./laboratory-engine").LabSourceId)=>boolean;equipment:KnopikEquipment;balance:number;onDodgeSound:()=>void;theme:ThemeId;progress:NeighborhoodProgress;suspended:boolean;onProgress:(value:NeighborhoodProgress)=>void;onHome:()=>void;onRun:(engine:NeighborhoodEngine)=>void;resumeEngine?:NeighborhoodEngine;onSound:()=>void};
+type Props={laboratory:LaboratoryProgress;worldGraphics?:WorldGraphicsMode;fpsLimit?:FpsLimit;onGather?:(id:import("./laboratory-engine").LabSourceId)=>boolean;canHarvest?:(id:import("./laboratory-engine").LabSourceId)=>boolean;equipment:KnopikEquipment;balance:number;onDodgeSound:()=>void;theme:ThemeId;progress:NeighborhoodProgress;suspended:boolean;onProgress:(value:NeighborhoodProgress)=>void;onHome:()=>void;onRun:(engine:NeighborhoodEngine)=>void;resumeEngine?:NeighborhoodEngine;onSound:()=>void};
 import {useDesktopMode,DesktopControlGuide} from "./desktop-experience";
 const silent={change(){},progress(){},home(){},run(){},sound(){}};
 export function NeighborhoodGame(props:Props){
@@ -115,10 +117,10 @@ export function NeighborhoodGame(props:Props){
       <div className="neighborhood-viewport" ref={viewportRef} tabIndex={0} aria-label="Район Кнопика. WASD — движение, пробел — кувырок, E — действие">
         <NeighborhoodScene key={night?"night":"day"} ref={svgRef} prefix={prefix} night={night}/>
         {view.dialogue&&<section className="neighborhood-dialogue" aria-label={view.speaker}><small>{view.speaker}</small><p>{view.dialogue}</p><button type="button" className="neighborhood-primary" autoFocus onClick={()=>{clear();engineRef.current?.closeDialogue();}}>Хорошо</button></section>}
-        {mapOpen&&<div className="neighborhood-overlay" data-world-map-overlay=""><WorldMapCard title="Район Кнопика" subtitle={night?"КАРТА РАЙОНА · НОЧЬ":"КАРТА РАЙОНА · ДЕНЬ"} objective={view.objective} detail={view.zone} onClose={closeMap} secondaryAction={<button type="button" onClick={openJournal}>Все задания</button>} legend={<><span><i className="atlas-you"/>Вы</span><span><i className="atlas-goal"/>Цель</span><span><i className="atlas-home"/>Дом</span><DistrictIngredientLegend/></>}><DistrictAtlas night={night} player={mapOrigin} playerRef={mapPlayerRef} goal={view.goal}/></WorldMapCard></div>}
+        {mapOpen&&<div className="neighborhood-overlay" data-world-map-overlay=""><WorldMapCard title="Район Кнопика" subtitle={night?"КАРТА РАЙОНА · НОЧЬ":"КАРТА РАЙОНА · ДЕНЬ"} objective={view.objective} detail={view.zone} onClose={closeMap} secondaryAction={<button type="button" onClick={openJournal}>Все задания</button>} legend={<><span><i className="atlas-you"/>Вы</span><span><i className="atlas-goal"/>Цель</span><span><i className="atlas-home"/>Дом</span><DistrictIngredientLegend progress={props.laboratory}/></>}><DistrictAtlas night={night} player={mapOrigin} playerRef={mapPlayerRef} goal={view.goal}/></WorldMapCard></div>}
 
         {journalOpen&&<div className="neighborhood-overlay"><NeighborhoodJournal missions={view.missions} badgeQuest={view.badgeQuest} onBadge={()=>{clear();engineRef.current?.trackBadge();engineRef.current?.closeDialogue();closeJournal();}} onClose={closeJournal} onTrack={id=>{clear();engineRef.current?.trackMission(id);engineRef.current?.closeDialogue();closeJournal();}}/></div>}
-        {view.harvestNotice&&<div className="neighborhood-harvest-notice" role="status">{view.harvestNotice}</div>}
+        {view.harvestNotice&&<div className="neighborhood-harvest-notice" role="status">{view.harvestNotice}</div>}{!disabled&&!view.harvestNotice&&view.unavailableSource&&<UnavailableSourceNotice progress={props.laboratory} id={view.unavailableSource}/>}
         {view.photoSerial>0&&<div key={view.photoSerial} className="neighborhood-photo-flash" aria-hidden="true"/>}
         {view.paused&&!mapOpen&&!journalOpen&&!props.suspended&&<div className="neighborhood-overlay" data-world-menu-overlay=""><section className="neighborhood-card neighborhood-pause-card"><small>{night?"ГОРОД СПИТ":"МОЖНО НЕ СПЕШИТЬ"}</small><h2>Переведи дух</h2><button type="button" className="neighborhood-primary" autoFocus onClick={resume}>Продолжить прогулку</button><PauseSettingsButton/><button type="button" onClick={openMap}>Карта района</button><button type="button" onClick={openJournal}>Задания квартала</button><button type="button" onClick={()=>{clear();props.onHome();}}>Вернуться в квартиру</button><ExitGameButton/></section></div>}
       </div>

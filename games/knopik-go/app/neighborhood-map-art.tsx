@@ -1,9 +1,10 @@
 import { useId, useState, type RefObject } from "react";
 import { NEIGHBORHOOD_BUILDINGS, NEIGHBORHOOD_OBJECTS,NEIGHBORHOOD_EAST_PATHS,NEIGHBORHOOD_BOUNDS } from "./neighborhood-map";
 import { MAP_INK, pixelMapBox, PixelMapGoal, PixelMapPlayer } from "./pixel-map-symbols";
-import {LAB_SOURCES,LAB_MATERIALS,type LabMaterial} from "./laboratory-engine";
+import {LAB_SOURCES,LAB_MATERIALS,type LabMaterial,type LaboratoryProgress} from "./laboratory-engine";
+import {LaboratorySourceStatus,useLaboratorySourceClock} from "./laboratory-source-status";
 export const DISTRICT_INGREDIENT_SYMBOLS:Record<LabMaterial,string>={citrus:"Ц",leaf:"Л",pearl:"К",spark:"И"};
-export function DistrictIngredientLegend(){return <div className="atlas-ingredient-legend" role="group" aria-label="Источники ингредиентов">{LAB_SOURCES.map(s=><span key={s.id}><i style={{background:LAB_MATERIALS[s.material].color}} aria-hidden="true">{DISTRICT_INGREDIENT_SYMBOLS[s.material]}</i>{LAB_MATERIALS[s.material].name}</span>)}</div>;}
+export function DistrictIngredientLegend({progress}:{progress:LaboratoryProgress}){const now=useLaboratorySourceClock();return <div className="atlas-ingredient-legend" role="group" aria-label="Источники ингредиентов">{LAB_SOURCES.map(s=><span key={s.id} data-atlas-source={s.id}><i style={{background:LAB_MATERIALS[s.material].color}} aria-hidden="true">{DISTRICT_INGREDIENT_SYMBOLS[s.material]}</i><span className="atlas-ingredient-copy">{LAB_MATERIALS[s.material].name}<small>{progress.materials[s.material]}/99 · <LaboratorySourceStatus progress={progress} id={s.id} now={now}/></small></span></span>)}</div>;}
 
 export function DistrictMap({playerRef,player,night,goal,sector="all"}:{sector?:"west"|"east"|"all";playerRef?:RefObject<SVGGElement|null>;player?:{x:number;y:number};night:boolean;goal:{x:number;y:number}|null}) {
   const id=`district-${useId().replaceAll(":","")}`,grass=night?"#465c55":"#88a980",path=night?"#778381":"#d8c6a4",water=night?"#44596e":"#88b6b0";

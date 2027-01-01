@@ -8,7 +8,7 @@ import { NeighborhoodCrowd } from "./neighborhood-crowd.ts";
 import { createNeighborhoodWork, createNeighborhoodFind, NEIGHBORHOOD_WORK, type NeighborhoodWork } from "./neighborhood-work.ts";
 import type { KnopikAnimationState } from "./knopik-adventure-animation.ts";
 import { NEIGHBORHOOD_MISSIONS, missionCards, missionMask, missionTarget, type NeighborhoodMissionId, type MissionCard } from "./neighborhood-missions.ts";
-export type NeighborhoodView={harvestNotice:string;zone:string;interaction:string;point:NeighborhoodPointId|null;paused:boolean;dialogue:string;speaker:string;seated:boolean;objective:string;missions:MissionCard[];badgeQuest:number;photoSerial:number;goal:{x:number;y:number;label:string}|null;working:boolean;workProgress:number;workLabel:string;dodgeReady:boolean;dodging:boolean};
+export type NeighborhoodView={harvestNotice:string;unavailableSource:LabSourceId|null;zone:string;interaction:string;point:NeighborhoodPointId|null;paused:boolean;dialogue:string;speaker:string;seated:boolean;objective:string;missions:MissionCard[];badgeQuest:number;photoSerial:number;goal:{x:number;y:number;label:string}|null;working:boolean;workProgress:number;workLabel:string;dodgeReady:boolean;dodging:boolean};
 export type NeighborhoodEvents={canHarvest?:(id:LabSourceId)=>boolean;gather?:(id:LabSourceId)=>boolean;change:(view:NeighborhoodView)=>void;progress:(value:NeighborhoodProgress)=>void;home:()=>void;run:()=>void;sound:()=>void;dodgeSound?:()=>void};
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export class NeighborhoodEngine {
@@ -67,7 +67,9 @@ export class NeighborhoodEngine {
   trackBadge(){if(this.progress.quest===3)return false;this.cancelWork();this.progress.tracked="badge";this.save();this.notify();return true;}
   view():NeighborhoodView{
     const cards=missionCards(this.progress),tracked=cards.find(m=>m.tracked);
-    const point=this.nearestPoint();return {harvestNotice:this.time<this.harvestNoticeUntil?this.harvestNotice:"",zone:neighborhoodZone(this.player.x,this.player.y),point:point?.id??null,interaction:(point?.id==="bench"||point?.id==="east-bench")&&this.seated?"Встать с лавочки":point?.label??"",paused:this.paused,dialogue:this.dialogue,speaker:this.speaker,seated:this.seated,
+    const point=this.nearestPoint();let unavailableSource:LabSourceId|null=null;
+    if(!point&&!this.dialogue&&!this.paused&&!this.action&&this.dodgeTime<=0){let d=85*85;for(const s of LAB_SOURCES){const q=(this.player.x-s.x)**2+(this.player.y-s.y)**2;if(q<d&&!this.canGather(s.id)){d=q;unavailableSource=s.id;}}}
+    return {unavailableSource,harvestNotice:this.time<this.harvestNoticeUntil?this.harvestNotice:"",zone:neighborhoodZone(this.player.x,this.player.y),point:point?.id??null,interaction:(point?.id==="bench"||point?.id==="east-bench")&&this.seated?"Встать с лавочки":point?.label??"",paused:this.paused,dialogue:this.dialogue,speaker:this.speaker,seated:this.seated,
       objective:tracked?.objective??(this.progress.quest===1?"Найди значок соседа в парке":this.progress.quest===2?"Верни значок соседу во дворе":this.progress.tracked==="badge"&&this.progress.quest===0?"Поговори с Фомой перед домом":"Гуляй, исследуй и возвращайся домой"),missions:cards,badgeQuest:this.progress.quest,photoSerial:this.photoSerial,goal:this.goal(),working:!!this.action,workProgress:this.action?Math.floor(this.action.elapsed/this.action.duration*50)*2:0,workLabel:this.action?NEIGHBORHOOD_WORK[this.action.kind].label:"",dodgeReady:this.dodgeCooldown<=0,dodging:this.dodgeTime>0};
   }
   private notify(){const view=this.view(),key=JSON.stringify(view);if(key!==this.lastView){this.lastView=key;this.events.change(view);}}

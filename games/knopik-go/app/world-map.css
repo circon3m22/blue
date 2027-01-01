@@ -82,3 +82,19 @@
  :root .adventure-game.neighborhood-game.pixel-game .world-map-objective{padding:5px 7px}
  :root .adventure-game.neighborhood-game.pixel-game .world-map-objective>p{margin-top:3px;font-size:13px;line-height:1.15}
 }
+
+/* Read-only readiness labels; no change to atlas markers or world geometry. */
+.lab-source-state[data-lab-source-state=ready]{color:#a7dbb0}.lab-source-state[data-lab-source-state=cooldown]{color:#f2d394}.lab-source-state[data-lab-source-state=full]{color:#c6cfd1}
+:root .adventure-game.pixel-game .atlas-ingredient-legend>span{display:flex;align-items:center;min-width:0;gap:4px}
+:root .adventure-game.pixel-game .atlas-ingredient-legend .atlas-ingredient-copy{display:block;min-width:0}
+.atlas-ingredient-copy>small{display:block;font-size:10px;color:#b8c8cf;line-height:1.2;white-space:normal}.atlas-ingredient-copy>small>.lab-source-state{display:inline;font-size:inherit;color:inherit}.atlas-ingredient-copy>small>.lab-source-state[data-lab-source-state=ready]{color:#a7dbb0}.atlas-ingredient-copy>small>.lab-source-state[data-lab-source-state=cooldown]{color:#f2d394}
+:root .adventure-game.pixel-game .adventure-defeat-card .defeat-preparation-link{margin:0;min-height:38px;padding:5px 8px;font-size:15px;line-height:1.1;white-space:normal}
+@media(max-height:360px) and (orientation:landscape){:root .adventure-game.pixel-game .adventure-defeat-card .defeat-preparation-link{min-height:32px;font-size:13px;padding:4px}.adventure-defeat-actions[data-two-actions=true]{gap:6px}}
+
+/* Preserve the original current-objective area while fitting the four readiness rows. */
+@media(max-height:360px) and (orientation:landscape){
+ :root .game-native-dialog.adventure-game.neighborhood-game.pixel-game .world-map-card{gap:4px 12px;padding:6px 10px}
+ :root .game-native-dialog.adventure-game.neighborhood-game.pixel-game .world-map-actions>button{min-height:44px;padding:5px 6px;font-size:15px;line-height:1.1}
+ .neighborhood-game .world-map-objective{padding:5px 7px}
+ :root .adventure-game.neighborhood-game.pixel-game .world-map-objective>p{font-size:14px;line-height:1.12;margin-top:3px}
+}

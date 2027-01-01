@@ -92,8 +92,15 @@ export function claimLaboratoryBrew(p:LaboratoryProgress,now:number,stock:number
   if(perfect){const [kind]=Object.keys(labRecipe(recipe).cost) as LabMaterial[];materials[kind]=Math.min(99,materials[kind]+1);}
   return {recipe,stock:stock+1,perfect,progress:{...p,materials,unlocked:p.unlocked.includes(recipe)?p.unlocked:[...p.unlocked,recipe],crafted:p.crafted+1,job:null} satisfies LaboratoryProgress};
 }
+/** The existing harvest gate and presentation share the same wall-clock arithmetic. */
+export const labSourceRemainingMs=(p:LaboratoryProgress,id:LabSourceId,now:number)=>Math.max(0,LAB_RESPAWN_MS-(now-(p.harvested[id]??-LAB_RESPAWN_MS)));
 export function canHarvest(p:LaboratoryProgress,id:LabSourceId,now:number) {
-  const s=LAB_SOURCES.find(s=>s.id===id);return !!s&&p.materials[s.material]<99&&now-(p.harvested[id]??-LAB_RESPAWN_MS)>=LAB_RESPAWN_MS;
+  const s=LAB_SOURCES.find(s=>s.id===id);return !!s&&p.materials[s.material]<99&&labSourceRemainingMs(p,id,now)===0;
+}
+export function labSourceStatus(p:LaboratoryProgress,id:LabSourceId,now:number){
+  const source=LAB_SOURCES.find(s=>s.id===id);if(!source)return null;
+  const owned=p.materials[source.material],remainingMs=labSourceRemainingMs(p,id,now);
+  return {state:owned>=99?"full":remainingMs===0?"ready":"cooldown",owned,amount:Math.max(0,Math.min(source.amount,99-owned)),remainingMs} as const;
 }
 export function harvestLaboratory(p:LaboratoryProgress,id:LabSourceId,now:number):LaboratoryProgress|null {
   if(!Number.isSafeInteger(now)||now<=0||!canHarvest(p,id,now))return null;const s=LAB_SOURCES.find(s=>s.id===id)!;
