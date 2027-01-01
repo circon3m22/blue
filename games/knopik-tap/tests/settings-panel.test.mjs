@@ -11,20 +11,12 @@ const adminStart = page.indexOf("{adminOpen && account.isAdmin && (", settingsSt
 assert.ok(settingsStart > 0 && adminStart > settingsStart);
 const settings = page.slice(settingsStart, adminStart);
 
-test("normal settings use a full-screen administrator-style dialog, close button and title", () => {
-  assert.match(settings, /modal-backdrop player-settings-backdrop/);
-  assert.match(settings, /settings-sheet player-settings-sheet/);
-  assert.match(settings, /admin-panel-heading player-settings-heading/);
-  assert.match(settings, /admin-close-button/);
-  assert.match(settings, /aria-label="Закрыть настройки"/);
-  assert.match(settings, /onClick=\{closeSettings\}/);
+test("settings use the app navigation and share its theme", () => {
+  assert.match(settings, /className="preferences"/);
   assert.match(settings, /aria-labelledby="settings-title"/);
-  assert.match(layout, /import "\.\/settings-panel\.css";/);
-  assert.match(css, /\.settings-sheet\.player-settings-sheet/);
-  assert.match(css, /height: 100dvh/);
-  assert.match(css, /max-width: 600px/);
-  assert.match(css, /background: #f0f5fa/);
-  assert.match(css, /background: #fff/);
+  assert.doesNotMatch(settings, /role="dialog"|closeSettings|Закрыть настройки/);
+  assert.match(layout, /settings-panel.css/);
+  assert.match(css, /var\(--card\)/);
 });
 
 test("player features are not dropped during the restyle", () => {
@@ -53,12 +45,13 @@ test("admin permissions and entry point stay separate from player settings", () 
   assert.match(page.slice(adminStart), /\{adminOpen && account\.isAdmin && \(/);
 });
 
+const shellStyles = await readFile(new URL("../app/desktop-workspace.css", import.meta.url), "utf8");
 test("player settings retain safe mobile typography and account state indicators", () => {
   assert.match(settings, /syncState === "conflict"/);
   assert.match(settings, /settings\.suliman \|\| settings\.yellow/);
   assert.match(css, /font-size: 16px/); // prevent iOS zoom on input focus
   assert.match(css, /focus-visible/);
-  assert.match(css, /prefers-reduced-motion|backdrop-filter: none/);
-  assert.match(css, /env\(safe-area-inset-top\)/);
+  assert.match(css, /role=switch/);
+  assert.match(shellStyles, /env\(safe-area-inset-top\)/);
   assert.match(css, /env\(safe-area-inset-bottom\)/);
 });

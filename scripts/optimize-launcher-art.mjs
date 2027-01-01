@@ -28,6 +28,10 @@ export function versionBlueTile(target) {
   return versionTile(target, 'blue-game', 'Blue Game');
 }
 
+export function versionTapTile(target) {
+  return versionTile(target, 'knopik-tap', 'Knopik Tap');
+}
+
 export function versionGoTile(target) {
   // Retain the canonical file for older already-open launcher tabs.
   // The new catalog points only to the hashed file.

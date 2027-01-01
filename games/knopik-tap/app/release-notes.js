@@ -8,10 +8,18 @@
  * @typedef {{ version: string, date: string, title: string, changes: readonly string[] }} GameRelease
  */
 
-export const GAME_VERSION = "1.1.1";
+export const GAME_VERSION = "1.2.0";
 
 /** @type {readonly GameRelease[]} */
 export const RELEASES = [
+  {
+    version: "1.2.0",
+    date: "2027-01-01",
+    title: "Кнопик и пять разделов",
+    changes: ["Новая иконка с улыбающимся Кнопиком в BLUE и на домашнем экране.", "Нижнее меню остаётся на экране. Повторный выбор раздела возвращает к его началу.",
+      "В «Играх» можно бесплатно потренироваться ловить косточку и находить числа по порядку.",
+      "Настройки, обучение и журнал обновлений собраны в одном разделе."],
+  },
   {
     version: "1.1.1",
     date: "2027-01-01",

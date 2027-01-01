@@ -8,6 +8,7 @@ for (const [flavor, drink] of Object.entries(drinks)) {
     for (const value of [0, .5, .99999]) {
       const pattern = makePattern(flavor, () => value);
       assert.equal(pattern.length, drink.steps);
+      if (flavor === "berry") assert.equal(new Set(pattern).size, 9);
       pattern.forEach((cell, i) => {
         assert.ok(cell >= 0 && cell < 9);
         assert.notEqual(cell, pattern[i - 1]);

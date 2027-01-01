@@ -2,14 +2,13 @@ import type { Metadata, Viewport } from "next";
 import { MobilePerformanceLifecycle } from "./mobile-performance-lifecycle";
 import "./globals.css";
 import "./interface-v2.css";
-import "./update-center.css";
 import "./admin-panel.css";
 import "./cloud-save-warning.css";
 import "./mobile-performance.css";
 import "./settings-panel.css";
 import "./final-polish.css";
-import "./desktop-workspace.css";
 import "./prism.css";
+import "./desktop-workspace.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH?.replace(/\/$/, "") ?? "";
 const siteUrl =
@@ -20,7 +19,7 @@ const publicAsset = (path: string) => `${basePath}${path}`;
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f7f9fc",
+  themeColor: "#f8f6ff",
 };
 
 export const metadata: Metadata = {
@@ -38,11 +37,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: publicAsset("/icon-192-v2.png"), sizes: "192x192", type: "image/png" },
-      { url: publicAsset("/icon-512-v2.png"), sizes: "512x512", type: "image/png" },
+      { url: publicAsset("/icon-192-v2.png?v=1.2.0"), sizes: "192x192", type: "image/png" },
+      { url: publicAsset("/icon-512-v2.png?v=1.2.0"), sizes: "512x512", type: "image/png" },
     ],
     apple: [
-      { url: publicAsset("/apple-touch-icon-v2.png"), sizes: "180x180", type: "image/png" },
+      { url: publicAsset("/apple-touch-icon-v2.png?v=1.2.0"), sizes: "180x180", type: "image/png" },
     ],
   },
   openGraph: {

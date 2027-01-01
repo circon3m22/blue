@@ -6,18 +6,18 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f7f9fc",
-  "theme_color": "#f7f9fc",
+  "background_color": "#f8f6ff",
+  "theme_color": "#f8f6ff",
   "lang": "ru",
   "icons": [
     {
-      "src": "icon-192-v2.png",
+      "src": "icon-192-v2.png?v=1.2.0",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "icon-512-v2.png",
+      "src": "icon-512-v2.png?v=1.2.0",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

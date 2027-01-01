@@ -29,7 +29,6 @@ type MiniGamePanelProps = {
   stats: MiniGameStats;
   onCommitBet: (kind: MiniGameKind, bet: number) => boolean;
   onResolve: (kind: MiniGameKind, payout: number, won: boolean) => void;
-  onClose: () => void;
   onTick: () => void;
 };
 
@@ -69,7 +68,6 @@ export function MiniGamePanel({
   stats,
   onCommitBet,
   onResolve,
-  onClose,
   onTick,
 }: MiniGamePanelProps) {
   const [sessionDifficulty] = useState(difficulty);
@@ -183,21 +181,19 @@ export function MiniGamePanel({
     resolve(mineCurrentPayout, true);
   };
 
-  const finished = slotPhase === "result" || minePhase === "lost" || minePhase === "cashed";
-  const canClose = lockedBet === null || finished;
 
   return (
     <div className={`mini-game-backdrop mini-${kind}`}>
-      <section className="mini-game-panel" role="dialog" aria-modal="true" aria-labelledby="mini-game-title">
+      <section className="mini-game-panel" aria-labelledby="mini-game-title">
         <div className="mini-game-topline">
           <span className={`drink-icon ${kind === "slots" ? "drink-cola" : "drink-tea"}`} aria-hidden="true"><i /></span>
           <div>
             <small>{kind === "slots" ? "КАКАО-КОЛА" : "ЧАЙ С БЕРГАМОТОМ"}</small>
             <h2 id="mini-game-title">{kind === "slots" ? "Три барабана" : "Пять кнопок"}</h2>
           </div>
-          {canClose && <button className="mini-close" type="button" aria-label="Закрыть мини-игру" onClick={onClose}>×</button>}
         </div>
 
+        <p className="play-hint">Нажми «Игры» внизу, чтобы вернуться к выбору. Начатый раунд нужно завершить.</p>
         <div className="mini-bet-card">
           <span><small>СТАВКА</small><strong>{safeBet.toLocaleString("ru-RU")}</strong></span>
           <span><small>АКТИВНЫЙ БАЛАНС</small><strong>{balance.toLocaleString("ru-RU")}</strong></span>
@@ -255,7 +251,6 @@ export function MiniGamePanel({
             )}
             {slotPhase === "ready" && <GlassButton material="tinted" className="mini-primary" type="button" onClick={spinSlots}>Крутить барабаны</GlassButton>}
             {slotPhase === "spinning" && <GlassButton material="tinted" className="mini-primary" type="button" disabled>Вращение…</GlassButton>}
-            {slotPhase === "result" && <GlassButton material="tinted" className="mini-primary" type="button" onClick={onClose}>Вернуться к Кнопику</GlassButton>}
             <p className="mini-stats">ИГР {stats.slotPlays} · ПОБЕД {stats.slotWins}</p>
           </>
         ) : (
@@ -294,7 +289,6 @@ export function MiniGamePanel({
             )}
             {minePhase === "lost" && <div className="mini-result is-loss"><small>МИНА</small><strong>−{safeBet.toLocaleString("ru-RU")}</strong></div>}
             {minePhase === "cashed" && <div className="mini-result is-win"><small>МОНЕТЫ ЗАБРАНЫ</small><strong>+{mineCurrentPayout.toLocaleString("ru-RU")}</strong></div>}
-            {(minePhase === "lost" || minePhase === "cashed") && <GlassButton material="tinted" className="mini-primary" type="button" onClick={onClose}>Вернуться к Кнопику</GlassButton>}
             <p className="mini-stats">ИГР {stats.minePlays} · ВЫВОДОВ {stats.mineWins} · МИН {stats.mineLosses}</p>
           </>
         )}

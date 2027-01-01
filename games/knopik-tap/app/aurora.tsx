@@ -1,3 +1,4 @@
+import { softwareRendering } from "../components/liquid-glass/performance";
 import { useEffect, useRef } from "react";
 
 // Two overlapping bands of light. Render at low resolution because the field
@@ -22,7 +23,7 @@ export function Aurora() {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     if (motion.matches) return;
     const gl = ref.current?.getContext("webgl2", { antialias: false, failIfMajorPerformanceCaveat: true, premultipliedAlpha: false });
-    if (!gl) return;
+    if (!gl || softwareRendering(gl)) return;
     const program = gl.createProgram();
     if (!program) return;
     function attach(type: number, source: string) {

@@ -1,13 +1,13 @@
 const BASE_PATH = new URL("./", self.location.href).pathname.replace(/\/$/, "");
 const OWN_CACHE_PREFIX = `knopik-tap-release:${BASE_PATH}:`;
-const CACHE_NAME = `${OWN_CACHE_PREFIX}1.1.1`;
+const CACHE_NAME = `${OWN_CACHE_PREFIX}1.2.0`;
 const asset = (path) => `${BASE_PATH}${path}`;
 const APP_SHELL = [
   asset("/"),
   asset("/manifest.webmanifest"),
-  asset("/apple-touch-icon-v2.png"),
-  asset("/icon-192-v2.png"),
-  asset("/icon-512-v2.png"),
+  asset("/apple-touch-icon-v2.png?v=1.2.0"),
+  asset("/icon-192-v2.png?v=1.2.0"),
+  asset("/icon-512-v2.png?v=1.2.0"),
   asset("/knopik-calm-earless.webp"),
   asset("/knopik-joy-sprite-earless.webp"),
   asset("/knopik-rage-sprite-earless.webp"),

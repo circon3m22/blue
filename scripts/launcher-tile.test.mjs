@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { optimizeLauncherArt, versionBlueTile, versionGoTile } from './optimize-launcher-art.mjs';
+import { optimizeLauncherArt, versionBlueTile, versionGoTile, versionTapTile } from './optimize-launcher-art.mjs';
 
 test('a replaced Blue Game tile gets a fresh URL without changing the wallpaper', async () => {
   const root = await mkdtemp(join(tmpdir(),'blue-tile-'));
@@ -93,4 +93,19 @@ test('Knopik GO converts the exact restored source with the regular launcher enc
     assert.deepEqual(await readFile(join(library, filename)), canonical);
     assert.equal(await readFile(join(root, 'index.html'), 'utf8'), launcher.replace("art:'knopik-go.webp'", "art:'" + filename + "'"));
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('Knopik Tap uses fresh artwork without changing the wallpaper or the old URL', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'tap-tile-'));
+  const library = join(root, 'assets', 'library');
+  try {
+    await mkdir(library, {recursive:true});
+    const template = "{art:'knopik-tap.webp',wallpaper:'knopik-tap-wallpaper.webp'}";
+    await writeFile(join(root,'index.html'),template);
+    await writeFile(join(library,'knopik-tap.webp'),'tap');
+    const filename = await versionTapTile(root);
+    assert.match(filename, /^knopik-tap-tile-[a-f0-9]{12}\.webp$/);
+    assert.equal(await readFile(join(root,'index.html'),'utf8'),template.replace('knopik-tap.webp',filename));
+    for (const name of [filename,'knopik-tap.webp']) assert.equal(await readFile(join(library,name),'utf8'),'tap');
+  } finally { await rm(root,{recursive:true,force:true}); }
 });

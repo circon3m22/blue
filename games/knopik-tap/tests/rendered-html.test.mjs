@@ -42,11 +42,11 @@ test("server-renders a safe authenticated loading shell and ships the full game 
   assert.match(client, /knopik-ear-right\.png/);
   assert.match(client, /knopik-warning-earless\.webp/);
   assert.match(client, /saved-balance/);
-  assert.match(client, /className="glass-dock"/);
+  assert.match(client, /<Navigation screen=\{screen\}/);
   assert.match(client, /className="quick-save-button"/);
   assert.match(client, /className="boost-row"/);
   assert.match(client, /pitbullCount/);
-  assert.match(client, /<GlassTabBar/);
+  assert.match(await readFile(new URL("../app/navigation.tsx", import.meta.url), "utf8"), /<GlassTabBar/);
   assert.doesNotMatch(client, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
 

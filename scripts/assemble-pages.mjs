@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { optimizeLauncherArt, versionBlueTile, versionGoTile } from './optimize-launcher-art.mjs';
+import { optimizeLauncherArt, versionBlueTile, versionGoTile, versionTapTile } from './optimize-launcher-art.mjs';
 import { buildGo2Offline } from './go2-offline.mjs';
 import { tapDesktopEntry, tapPhonePage } from './tap-phone.mjs';
 import { optimizeIrbisAudio, optimizeKnopikGoAudio } from './optimize-irbis-audio.mjs';
@@ -60,6 +60,7 @@ await writeFile(join(target, 'tiser/daylight/KNOPIK_GO2_Daylight.mp4'), daylight
 await optimizeLauncherArt(target);
 await versionBlueTile(target);
 await versionGoTile(target);
+await versionTapTile(target);
 const cachedSupabase = join(root, '.blue-build/supabase.js');
 const supabaseBundle = (await stat(cachedSupabase, { throwIfNoEntry: false }))?.isFile()
   ? cachedSupabase

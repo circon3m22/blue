@@ -4,87 +4,40 @@ import test from "node:test";
 
 const read = path => readFile(new URL("../app/" + path, import.meta.url), "utf8");
 
-test("player settings and release history use the shared focus boundary", async () => {
-  const [page, journal, focus] = await Promise.all([
-    read("page.tsx"), read("update-center.tsx"), read("modal-focus.ts"),
-  ]);
-  assert.match(page, /useModalFocus\(settingsOpen, settingsPanelRef, settingsCloseRef, settingsTriggerRef\)/);
-  assert.match(page, /ref=\{settingsTriggerRef\}\s+className="account-identity"/);
-  assert.match(page, /contenteditable\],\[role=dialog\]\[aria-modal=true\]/);
-  assert.match(page, /ref=\{settingsPanelRef\} tabIndex=\{-1\} className="sheet settings-sheet player-settings-sheet"/);
-  assert.match(journal, /useModalFocus\(isDialogOpen, panelRef, closeButtonRef, focusFallbackRef\)/);
-  assert.match(journal, /className="kn-release-history" tabIndex=\{0\} role="region"/);
-  assert.match(focus, /owner\.addEventListener\("keydown", onKeyDown, true\)/);
-  assert.match(focus, /owner\.removeEventListener\("keydown", onKeyDown, true\)/);
-  assert.match(focus, /target\?\.isConnected\) target\.focus/);
+test("navigation lives outside the animated scene and all screens use it", async () => {
+  const [page, nav, games, arcade] = await Promise.all(["page.tsx","navigation.tsx","mini-game-panel.tsx","arcade.tsx"].map(read));
+  assert.match(page, /<\/main>\s*<Navigation screen=\{screen\} select=\{selectScreen\}/);
+  assert.match(nav, /const Dock = memo/);
+  for (const id of ["home","games","shop","cases","settings"]) assert.ok(nav.includes('["'+id+'"'));
+  for (const view of [page,games,arcade]) assert.doesNotMatch(view,/aria-modal="true"|showModal|Закрыть|Назад к кейсам|modal-backdrop/);
+  assert.match(page, /if \(!miniCommitted.current\) setMiniGame\(null\)/);
+  assert.match(page, /hidden=\{screen !== "games"\}/);
+  assert.match(page, /const tapKeysBlocked = dogDisabled \|\| !showDog/);
 });
 
-test("personal settings provide a safe-area-aware sticky close button and space for focused content", async () => {
-  const css = await read("settings-panel.css");
-  const heading = css.match(/\.player-settings-sheet \.player-settings-heading\s*\{[^}]*}/)?.[0];
-  const close = css.match(/\.player-settings-sheet \.player-settings-heading \.admin-close-button\s*\{[^}]*}/)?.[0];
-  assert.ok(heading?.includes("position: sticky"));
-  assert.ok(heading.includes("top: env(safe-area-inset-top)"));
-  assert.ok(close?.includes("min-height: 44px"));
-  assert.match(css, /scroll-padding-top: calc\(env\(safe-area-inset-top\) \+ 74px\)/);
-});
-
-test("opening player settings cancels the unfinished dog gesture before showing the overlay", async () => {
+test("tab changes release dog capture before switching screens", async () => {
   const page = await read("page.tsx");
-  const open = page.slice(page.indexOf("const openPlayerSettings ="), page.indexOf("// Stop costly ultratap visuals"));
-  assert.match(open, /activeHoldPointer\.current;\s*finishHold\(true\);/);
-  assert.match(open, /dog\.releasePointerCapture\(pointerId\)[\s\S]+setSettingsOpen\(true\)/);
-  assert.match(page, /else openPlayerSettings\(\);/);
-  assert.match(page, /ref=\{dogButtonRef\}\s+data-testid="knopik"/);
+  assert.match(page, /const cancelDogGesture =[\s\S]*?finishHold\(true\);[\s\S]*?dog.releasePointerCapture/);
+  assert.match(page, /const selectScreen =[\s\S]*?cancelDogGesture\(\);[\s\S]*?setScreen\(next\)/);
 });
 
-test("Cases gives the keyboard to the visible surface and returns it to its launcher button", async () => {
-  const page = await read("page.tsx");
-  assert.match(page, /useModalFocus\(casesOpen && !caseSequence, casesPanelRef, casesCloseRef, casesTriggerRef\)/);
-  assert.match(page, /useModalFocus\(Boolean\(caseSequence\), caseOpeningRef, caseOpeningRef, casesTriggerRef\)/);
-  assert.match(page, /label: "Кейсы", triggerRef: casesTriggerRef/);
-  assert.match(page, /ref=\{casesPanelRef\}\s+tabIndex=\{-1\}\s+inert=\{caseSequence !== null\}/);
-  assert.match(page, /ref=\{casesCloseRef\}[^\n]+>Закрыть<\/button>/);
-  assert.match(page, /ref=\{caseOpeningRef\}\s+tabIndex=\{-1\}[\s\S]{0,200}aria-label="Открытие кейса"/);
-});
-
-test("Shop confines the keyboard to its dialog and returns it to its footer trigger", async () => {
-  const page = await read("page.tsx");
-  assert.match(page, /useModalFocus\(shopOpen, shopPanelRef, shopCloseRef, shopTriggerRef\)/);
-  assert.match(page, /label: "Магазин", triggerRef: shopTriggerRef/);
-  assert.match(page, /ref=\{shopPanelRef\}\s+tabIndex=\{-1\}\s+className="sheet shop-sheet" role="dialog"/);
-  assert.match(page, /ref=\{shopCloseRef\}[^\n]+>Закрыть<\/button>/);
-});
-
-test("tutorial owns focus and its short-screen layout can scroll without hiding the CTA", async () => {
-  const [page, css] = await Promise.all([read("page.tsx"), read("interface-v2.css")]);
-  assert.match(page, /useModalFocus\(hydrated && tutorialOpen, tutorialPanelRef, tutorialActionRef, settingsTriggerRef\)/);
-  assert.match(page, /ref=\{tutorialPanelRef\}\s+tabIndex=\{-1\}\s+className="tutorial-sheet"/);
-  assert.match(page, /ref=\{tutorialActionRef\}\s+className="primary-button"/);
-  assert.match(css, /\.tutorial-sheet\s*\{[^}]*max-height:\s*100%;[^}]*overflow-y:\s*auto;/);
-  assert.match(css, /@media \(max-height: 460px\)\s*\{\s*\.tutorial-sheet\s*\{[^}]*min-height:\s*0;/);
-});
-
-test("unfinished case opening can return to the inert list without consuming a case", async () => {
+test("unfinished case opening can return to the list without consuming a case", async () => {
   const {canDismissCaseOpening} = await import("../app/case-engine.ts");
   assert.equal(canDismissCaseOpening(undefined, false), false);
   for (const phase of ["ready", "charging", "burst", "reward"]) {
     assert.equal(canDismissCaseOpening(phase, false), phase === "ready" || phase === "charging");
     assert.equal(canDismissCaseOpening(phase, true), false, "award already committed");
   }
-  const [page, css] = await Promise.all([read("page.tsx"), read("desktop-workspace.css")]);
+  const page = await read("page.tsx");
   const dismiss = page.slice(page.indexOf("const dismissCaseOpening ="), page.indexOf("const signOutAccount ="));
   assert.match(dismiss, /if \(!canDismissCaseOpening\(caseSequence\?\.phase, caseAwardCommittedRef\.current\)\) return;/);
   assert.match(dismiss, /clearTimeout\(caseHoldTimerRef\.current\);[\s\S]*caseHoldTimerRef\.current = null;[\s\S]*setCaseSequence\(null\)/);
   assert.doesNotMatch(dismiss, /setCommonCases|setBigCases|applyCaseRewards|updateCoins/);
-  assert.match(dismiss, /else if \(caseSequence\) \{[\s\S]*dismissCaseOpening\(\)/);
+  assert.match(page, /if \(!caseAwardCommittedRef.current\) dismissCaseOpening\(\)/);
   const hold = page.slice(page.indexOf("const beginCaseHold ="), page.indexOf("const buyCommonCase ="));
   assert.match(hold, /caseHoldTimerRef\.current !== null \|\| caseAwardCommittedRef\.current/);
   assert.match(hold, /caseAwardCommittedRef\.current = true;\s*const rewards = createCaseRewards/);
   assert.match(hold, /caseAwardCommittedRef\.current = false;[\s\S]*phase: "ready"/);
-  assert.match(page, /canDismissCaseOpening\(caseSequence\.phase, caseAwardCommittedRef\.current\) && \([\s\S]*className="tap-panel-close case-opening-back"[\s\S]*onClick=\{dismissCaseOpening\}[\s\S]*Назад к кейсам/);
-  assert.match(page, /caseBackPointerRef\.current = event\.pointerId;[\s\S]*setPointerCapture\(event\.pointerId\)[\s\S]*event\.preventDefault\(\)/);
-  assert.match(css, /\.case-opening \.case-opening-back\s*\{[^}]*min-width:44px; min-height:44px/);
 });
 
 

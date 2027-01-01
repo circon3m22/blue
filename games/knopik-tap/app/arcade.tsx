@@ -1,99 +1,105 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GlassButton } from "../components/liquid-glass/glass-button";
-import { drinks, makePattern, prize, pulseDuration, type Flavor } from "./arcade-rules";
+import { drinks, duration, makePattern, prize, type Flavor } from "./arcade-rules";
 
-type Round = { flavor: Flavor; pattern: number[]; deadline: number };
+type Round = { flavor: Flavor; pattern: number[]; deadline: number; practice: boolean };
 type Props = {
   balance: number;
   wins: number;
   pay: (cost: number) => boolean;
   award: (coins: number, won: boolean) => void;
-  close: () => void;
+  children: ReactNode;
 };
 
-export function Arcade({ balance, wins, pay, award, close }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+function Bone() {
+  return <svg viewBox="0 0 48 48" width="46" aria-hidden="true">
+    <path fill="currentColor" d="M7 16a6 6 0 1 1 7-8l2 5 19 18 5 2a6 6 0 1 1-7 8 6 6 0 1 1-7-8L13 20a6 6 0 1 1-6-4Z"/>
+  </svg>;
+}
+
+export function Arcade({ balance, wins, pay, award, children }: Props) {
   const [round, setRound] = useState<Round | null>(null);
-  const [flash, setFlash] = useState<number | null>(null);
   const [hits, setHits] = useState(0);
   const [result, setResult] = useState("");
+  const [seconds, setSeconds] = useState(0);
   const settled = useRef(true);
   const score = useRef(0);
 
-  useEffect(() => {
-    const panel = dialog.current!;
-    panel.showModal();
-    return () => panel.close();
-  }, []);
-
-  function handleStart(flavor: Flavor, now: number) {
-    if (!settled.current || !pay(drinks[flavor].price)) return;
+  function start(flavor: Flavor, practice: boolean, now: number) {
+    if (!settled.current || (!practice && !pay(drinks[flavor].price))) return;
     settled.current = false;
     score.current = 0;
     setHits(0);
-    setFlash(flavor === "berry" ? -1 : null);
-    setRound({ flavor, pattern: makePattern(flavor), deadline: now + pulseDuration });
+    setSeconds(duration[flavor]/1000);
+    setRound({ flavor, practice, pattern: makePattern(flavor), deadline: now + duration[flavor] });
   }
 
-  function finish(reason: string) {
+  function finish() {
     if (!round || settled.current) return;
     settled.current = true;
-    const coins = prize(round.flavor, score.current);
-    if (coins) award(coins, score.current === round.pattern.length);
-    setResult(reason + " · " + score.current + "/" + round.pattern.length + " · +" + coins + " монет");
+    const won = score.current === round.pattern.length;
+    const coins = round.practice ? 0 : prize(round.flavor, score.current);
+    if (coins) award(coins, won);
+    setResult([won ? "Победа!" : "Время вышло", score.current + "/" + round.pattern.length,
+      round.practice ? "Тренировка" : "+" + coins + " монет"].join(" · "));
     setRound(null);
   }
 
   const expire = useRef(() => {});
-  useEffect(() => { expire.current = () => finish("Время вышло"); });
+  useEffect(() => { expire.current = finish; });
   useEffect(() => {
     if (!round) return;
-    if (round.flavor === "mint") {
-      const timer = setTimeout(() => expire.current(), Math.max(0, round.deadline - performance.now()));
-      return () => clearTimeout(timer);
-    }
-    const timers = round.pattern.flatMap((cell, index) => [
-      setTimeout(() => setFlash(cell), 450 + index * 700),
-      setTimeout(() => setFlash(-1), 960 + index * 700),
-    ]);
-    timers.push(setTimeout(() => setFlash(null), 450 + round.pattern.length * 700));
-    return () => timers.forEach(clearTimeout);
+    const timer = setInterval(() => {
+      const left = round.deadline - performance.now();
+      if (left <= 0) expire.current();
+      else setSeconds(Math.ceil(left/1000));
+    }, 100);
+    return () => clearInterval(timer);
   }, [round]);
 
-  function handlePress(cell: number, now: number) {
-    if (!round || settled.current || flash !== null) return;
-    if (round.flavor === "mint" && now >= round.deadline) return finish("Время вышло");
-    if (cell !== round.pattern[score.current]) return finish("Промах");
+  function press(cell: number, now: number) {
+    if (!round || settled.current) return;
+    if (now >= round.deadline) return finish();
+    if (cell !== round.pattern[score.current]) return;
     setHits(++score.current);
-    if (score.current === round.pattern.length) finish("Победа!");
+    if (score.current === round.pattern.length) finish();
   }
 
-  const target = round?.flavor === "mint" ? round.pattern[hits] : flash;
-  return <dialog ref={dialog} className="arcade" aria-labelledby="arcade-title" onCancel={close}>
-    <header>
-      <div><small>КНОПИК ✦ {balance.toLocaleString("ru-RU")} KC · Побед {wins}</small>
-        <h2 id="arcade-title">{round ? drinks[round.flavor].game : "Игровой бар"}</h2></div>
-      <button aria-label="Закрыть" onClick={close}>×</button>
-    </header>
-    {round ? <>
-      <p>{flash !== null ? "Запоминай…" : round.flavor === "mint" ? "Лови огоньки!" : "Твой ход"} · {hits}/{round.pattern.length}</p>
-      {round.flavor === "mint" && <div className="countdown" style={{animationDuration: pulseDuration + "ms"}} />}
-      <div className="pads">{Array.from({ length: 9 }, (_, i) =>
-        <button key={i} disabled={flash !== null} className={target === i ? "lit" : ""} onClick={() => handlePress(i, performance.now())}>{target === i ? "✦" : i+1}</button>)}</div>
-      <small>При выходе стоимость напитка не возвращается.</small>
-    </> : <>
-      {result && <output>{result}</output>}
-      {(["mint","berry"] as const).map(key => {
-        const drink = drinks[key];
-        return <article key={key} className={key}>
-          <div className="soda" aria-hidden="true">✦</div>
-          <small>{drink.name}</small><h3>{drink.game}</h3>
-          <p>{drink.hint}</p>
-          <GlassButton surface="liquid" material="tinted" disabled={balance < drink.price} onClick={() => handleStart(key, performance.now())}>Играть за {drink.price} KC</GlassButton>
-          <b>Приз {drink.reward} KC</b>
-        </article>;
-      })}
-      <small>Напиток запускает один раунд. Если до победы не хватило одного или двух попаданий, вернём половину цены.</small>
-    </>}
-  </dialog>;
+  if (round) {
+    const chase = round.flavor === "mint";
+    return <section className="arcade play-board">
+      <small>{round.practice ? "Тренировка" : "На монеты"} · {hits} из {round.pattern.length}</small>
+      <h2>{chase ? "Лови косточку!" : "Нажми " + (hits+1)} · {seconds} с</h2>
+      <div className="countdown" style={{animationDuration:duration[round.flavor]+"ms"}} />
+      <div className="pads">{Array.from({ length: 9 }, (_, i) => {
+        const number = round.pattern.indexOf(i)+1;
+        const lit = chase && round.pattern[hits] === i;
+        return <button key={i} disabled={!chase && number <= hits} aria-label={chase ? lit ? "Косточка" : "Пусто" : String(number)}
+          className={lit ? "lit" : ""} onClick={() => press(i, performance.now())}>
+          {chase ? lit ? <Bone/> : "·" : number <= hits ? "✓" : number}
+        </button>;
+      })}</div>
+      <p>{chase ? "Нажимай на косточку, пока не закончится время." : "Найди следующее число на поле."}</p>
+      {!round.practice && <small>При выходе стоимость напитка не возвращается.</small>}
+    </section>;
+  }
+  return <section className="arcade">
+    <header><h2>Игры</h2><b>{balance.toLocaleString("ru-RU")} KC</b></header>
+    <p>Побед в аркадах · {wins}</p>
+    {result && <output>{result}</output>}
+    {(["mint","berry"] as const).map(key => {
+      const drink = drinks[key];
+      return <article key={key} className={key}>
+        <div className="soda" aria-hidden="true">{key==="mint"? <Bone/> : "123"}</div>
+        <small>{drink.name} · Приз {drink.reward} KC</small><h3>{drink.game}</h3>
+        <p>{drink.hint}</p>
+        <div className="play-actions">
+          <GlassButton onClick={() => start(key,true,performance.now())}>Тренировка</GlassButton>
+          <GlassButton material="tinted" disabled={balance < drink.price} onClick={() => start(key,false,performance.now())}>За {drink.price} KC</GlassButton>
+        </div>
+      </article>;
+    })}
+    <small>Тренировка бесплатная, без наград. В платном раунде вернём полцены, если до победы не хватит одного или двух попаданий.</small>
+    {children}
+  </section>;
 }

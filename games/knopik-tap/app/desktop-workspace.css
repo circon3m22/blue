@@ -1,85 +1,155 @@
-.tap-header-actions { display:flex; align-items:center; justify-self:end; gap:8px; min-width:0; }
-.tap-exit, .tap-panel-close {
-  min-height:36px; border:1px solid currentColor; border-radius:12px; padding:6px 9px;
-  font-family:inherit; line-height:1.1; font-size:.78rem; font-weight:700; color:inherit;
-  background:transparent; cursor:pointer; white-space:nowrap;
+/* Navigation owns a separate row and stacking context outside the tap scene. */
+.tap-app {
+  --ink:#242049;
+  --sub:#645f81;
+  --lilac:#ece8ff;
+  --card:linear-gradient(130deg,#ffffffef,#ffffff99);
+  --edge:1px solid #ffffffef;
+  --halo:0 10px 24px #43307f0c,inset 0 1px #fff;
+  display:grid; grid-template-rows:minmax(0,1fr) auto; gap:0;
+  position:fixed; inset:0; height:100dvh; isolation:isolate; color:var(--ink);
+  background:linear-gradient(153deg,#f8f6ff,#e6e2ff 50%,#d9f6fc);
+  padding-bottom:max(9px,env(safe-area-inset-bottom)); font-family:var(--ui-font);
 }
-.tap-exit:hover,.tap-panel-close:hover { background:#7d94ae24; }
-.tap-exit:focus-visible,.tap-panel-close:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
-.tap-panel-close { color:var(--ui-ink); }
-.case-opening .case-opening-back {
-  position:absolute; z-index:5; top:max(12px, env(safe-area-inset-top)); left:max(12px, env(safe-area-inset-left));
-  min-width:44px; min-height:44px; padding-inline:12px; color:#fff; border-color:rgb(255 255 255 / 65%);
-  background:rgb(0 0 0 / 18%); touch-action:manipulation;
+.tap-app [hidden] { display:none !important }
+.tap-app>main.game-shell {
+  width:100%; min-width:0; height:100%; min-height:0; overflow:hidden; isolation:isolate;
+  position:relative; z-index:0; padding:0; background:transparent;
+  color:var(--ink); --adaptive-ink:var(--ink); --adaptive-muted:var(--sub);
+  --adaptive-surface:#ffffff91; --adaptive-border:#ffffffde;
 }
-.shop-sheet .shop-hero-row {
-  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;
-  grid-template-areas:"heading wallet close"; align-items:center; gap:8px;
+.tap-app>.glass-dock {
+  width:min(calc(100% - 24px),510px); margin:0 auto; align-self:end;
+  position:relative; z-index:1; isolation:isolate; background:linear-gradient(115deg,#ece9ff,#ddf7ff);
+  --tab-bar-accent:#562bd4; color-scheme:light; border-radius:50px;
+  box-shadow:0 8px 26px #25185e1f; color:var(--ink);
 }
-.shop-sheet .shop-hero-row .sheet-heading { grid-area:heading; min-width:0; margin:0; }
-.shop-sheet .shop-hero-row .shop-wallet {
-  grid-area:wallet; position:static; z-index:auto; margin:0; min-width:0; max-width:100%;
+.tap-app .glass-dock [role=tablist] { height:64px; background:#ffffffae; color:var(--sub) }
+.tap-app .glass-dock [role=tab] { min-height:44px; font-size:clamp(9px,2.55vw,12px); letter-spacing:-.02em }
+.tap-app .glass-dock [aria-selected=true] { color:#5426cc }
+.tap-app .glass-dock svg { width:24px; height:24px; stroke-width:2 }
+.tap-app .game-motion-layer {
+  display:grid; grid-template-rows:auto minmax(150px,1fr) auto; grid-template-columns:minmax(0,1fr);
+  width:min(100%,520px); margin:auto; height:100%; min-height:0;
+  padding:max(14px,env(safe-area-inset-top)) 16px 12px; gap:10px; overflow:auto;
 }
-.shop-sheet .shop-hero-row .shop-wallet > span:first-child { min-width:0; overflow-wrap:anywhere; }
-.shop-sheet .shop-hero-row .tap-panel-close { grid-area:close; min-width:44px; min-height:44px; }
-@media (max-width:550px) {
-  .top-bar:has(.tap-exit) .status-cluster { display:none; }
-  .tap-exit { min-height:38px; }
-  .shop-sheet .shop-hero-row {
-    grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"heading close" "wallet wallet";
-  }
-  .shop-sheet .shop-hero-row .shop-wallet { justify-self:start; }
+.tap-app .game-motion-layer>.app-header {
+  display:grid; gap:10px; padding:0; border:0; border-radius:0; background:none; box-shadow:none;
 }
-@media (min-width:800px) and (any-pointer:fine) and (any-hover:hover) {
-  .game-shell { width:100%; min-height:540px; overflow:auto; padding:22px clamp(24px,5vw,85px); }
-  .game-shell .game-motion-layer {
-    width:min(100%,1180px); margin:auto; min-height:490px;
-    display:grid; grid-template-columns:minmax(320px,470px) minmax(0,1fr);
-    grid-template-rows:minmax(0,1fr) auto; gap:18px clamp(24px,5vw,72px);
-  }
-  .game-motion-layer > .app-header { grid-area:1/1; align-self:center; min-width:0; gap:12px; }
-  .game-motion-layer > .game-stage { grid-area:1/2; min-width:0; padding:0; }
-  .game-motion-layer > .glass-dock { grid-area:2/1/3/3; justify-self:center; width:min(100%,570px); margin-top:0; }
-  .game-motion-layer .dog-stage { container-type:size; }
-  .game-motion-layer .dog-orbit { width:min(100%,470px,94cqw,90cqh); aspect-ratio:1; }
-  .game-motion-layer .dog-button { width:100%; height:100%; }
-  .game-motion-layer .game-data { width:min(100%,460px); margin-inline:auto; }
-  .game-motion-layer .boost-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .game-motion-layer .boost-row .inventory-item { min-height:48px; }
-  .game-motion-layer .boost-row .inventory-copy small { display:block; }
-  .modal-backdrop:not(.tutorial-backdrop) .shop-sheet,
-  .modal-backdrop:not(.tutorial-backdrop) .cases-sheet { width:min(100%,1040px); max-width:none; }
-  .modal-backdrop:not(.tutorial-backdrop) .shop-sheet > .shop-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .modal-backdrop:not(.tutorial-backdrop) .shop-sheet .shop-product-card { min-width:0; }
+.player-line { display:flex; gap:11px; align-items:center; min-width:0 }
+.player-avatar { display:grid; place-items:center; width:42px; height:42px; background:var(--prism-action); border-radius:16px; color:white; font-size:19px; font-weight:800 }
+.player-line div { display:grid; min-width:0; font-size:16px; line-height:1.35 }
+.player-line strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.player-line small { font-size:12px; color:var(--sub) }
+.pet-mood { margin-left:auto; background:var(--card); padding:8px 12px; border-radius:30px; font-size:10px; font-weight:800; letter-spacing:.04em; white-space:nowrap }
+.pet-mood::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:#1abb92; margin-right:6px }
+:is(.state-warning,.state-tired,.state-angry) .pet-mood { background:#ffdfb6; color:#732b00 }
+:is(.state-warning,.state-tired,.state-angry) .pet-mood::before { background:#f76937 }
+.xp-line { height:6px; background:#5337b018; border-radius:8px; overflow:hidden }
+.xp-line i { display:block; height:100%; background:linear-gradient(90deg,#764dff,#33c6d6); transition:width .25s }
+.scoreboard { display:grid; justify-items:center; min-width:0 }
+.tap-app .scoreboard .wallet-balance { display:flex; align-items:center; gap:10px; min-height:52px; max-width:100%; margin:0; padding:0 }
+.tap-app .scoreboard .wallet-balance small { display:none }
+.tap-app .scoreboard .wallet-balance strong { font-size:clamp(28px,6dvh,54px); line-height:1.1; text-shadow:none; letter-spacing:-.055em; font-weight:850 }
+.tap-app .game-stage { min-width:0; min-height:0; padding:0; gap:8px }
+.tap-app .game-stage .dog-stage { container-type:size; min-width:0; min-height:0; padding:0 }
+.tap-app .game-stage .dog-orbit { width:min(91cqw,90cqh,470px); aspect-ratio:1; min-width:0 }
+.tap-app .game-stage .dog-button { width:100%; height:100%; min-width:0; min-height:0 }
+.tap-app .game-stage .game-data { min-height:0; min-width:0; width:100%; margin:0 }
+.tap-app .game-stage .vault-row { display:grid; grid-template-columns:1.3fr 1fr; gap:8px }
+.tap-app .game-stage .saved-balance { background:var(--card); box-shadow:var(--halo); border:var(--edge) }
+.tap-app .game-stage .quick-save-button,.tap-app .game-stage .saved-balance { min-height:48px; border-radius:18px }
+.first-hint { color:var(--sub); background:var(--card); font-weight:650; font-size:12px; padding:8px; border-radius:16px }
+.pet-actions { display:grid; gap:10px }
+.tap-app .pet-actions .boost-row,.chance-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.tap-app .pet-actions .boost-row button.inventory-item:is(:enabled,:disabled),.tap-app .chance-grid button.inventory-item {
+  display:grid; grid-template-columns:1fr; grid-template-rows:38px auto; place-items:center;
+  min-height:68px; min-width:0; height:auto; padding:6px 3px; border:var(--edge); border-radius:20px;
+  background:var(--card); color:var(--ink); box-shadow:var(--halo); position:relative; gap:2px; animation:none;
 }
-
-/* A short touch viewport cannot stack the full portrait game above navigation. */
-@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
-  .game-shell {
-    width:100%; min-height:0;
-    padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
-      max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
-  }
-  .game-shell .game-motion-layer {
-    width:min(100%,760px); margin-inline:auto;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    grid-template-rows:minmax(0,1fr) auto; gap:8px clamp(12px,3vw,26px);
-  }
-  .game-motion-layer > .app-header { grid-area:1/1; align-self:center; min-width:0; gap:6px; }
-  .game-motion-layer > .game-stage { grid-area:1/2; min-width:0; padding:0; }
-  .game-motion-layer > .glass-dock {
-    grid-area:2/1/3/3; justify-self:center; width:min(100%,460px);
-    min-height:0; margin:0;
-  }
-  .game-motion-layer .glass-dock button { min-height:44px; }
-  .game-motion-layer .dog-stage { container-type:size; padding:0; }
-  .game-motion-layer .dog-orbit { width:min(90cqw,88cqh,270px); aspect-ratio:1; }
-  .game-motion-layer .dog-button { width:100%; height:100%; min-width:0; }
-  .game-motion-layer .top-bar { grid-template-columns:minmax(0,1fr) auto auto; gap:5px; }
-  .game-motion-layer .account-identity { max-width:100%; }
-  .game-motion-layer .brand-lockup strong { font-size:clamp(18px,3vw,25px); letter-spacing:.08em; }
-  .game-motion-layer .status-cluster > strong { display:none; }
-  .game-motion-layer .wallet-balance { min-height:44px; }
-  .game-motion-layer .wallet-balance strong { font-size:clamp(26px,5vw,36px); }
+.tap-app .pet-actions .boost-row button.inventory-item .inventory-copy,.tap-app .chance-grid .inventory-copy {
+  grid-area:2/1; display:grid; justify-items:center; gap:2px; text-align:center;
 }
+.tap-app .pet-actions .inventory-item .buff-icon-image,.tap-app .chance-grid img { width:40px; height:40px; object-fit:contain }
+.tap-app .pet-actions .boost-row .inventory-item .inventory-copy strong,.tap-app .chance-grid .inventory-copy strong { font-size:12px; line-height:15px; color:var(--ink) }
+.tap-app .pet-actions .boost-row .inventory-item .inventory-copy small,.chance-grid .inventory-copy small { display:block; color:var(--sub); font-size:10px; line-height:1.2; white-space:normal }
+.tap-app .pet-actions .boost-row .inventory-count,.tap-app .chance-grid .inventory-count {
+  display:grid; position:absolute; inset:4px 5px auto auto; grid-area:auto; padding:2px 5px; height:auto;
+  font-size:10px; color:#532aba; background:#eeeaff; border-radius:12px; transform:none;
+}
+.tap-app .chance-grid .inventory-count.is-price::after,.tap-app .pet-actions .inventory-count.is-price::after { content:" KC"; font-size:8px }
+.tap-app .chance-grid .inventory-count.is-price,.tap-app .pet-actions .boost-row .inventory-count.is-price { display:block }
+.tap-app .pet-actions .quest-strip { min-height:52px; background:var(--card); border:var(--edge); border-radius:18px; padding:8px 12px }
+.tap-app .quest-strip .quest-copy strong,.tap-app .quest-strip>b { font-size:12px }
+.tap-app .quest-copy small { font-size:10px; color:var(--sub) }
+.tap-app .screen-page,.tap-app .game-shell>.arcade,.tap-app .mini-game-backdrop,.tap-app .case-opening {
+  position:relative; inset:auto; display:block; width:100%; height:100%; max-height:none; padding:max(16px,env(safe-area-inset-top)) 14px 20px;
+  overflow:auto; overscroll-behavior:contain; background:transparent; border:none; box-shadow:none; border-radius:0;
+  color:var(--ink); backdrop-filter:none; animation:none; isolation:isolate;
+}
+.tap-app .game-shell>.arcade,.tap-app .screen-page>.sheet,.tap-app .preferences { width:min(100%,640px); margin:auto }
+.tap-app .screen-page>.sheet {
+  display:block; position:relative; inset:auto; min-width:0; min-height:0; height:auto; max-height:none; padding:0;
+  background:transparent; border:0; box-shadow:none; border-radius:0; overflow:visible; transform:none; animation:none;
+}
+.tap-app .screen-page .sheet::before { display:none }
+.tap-app .screen-page .shop-hero-row,.tap-app .screen-page .cases-heading,.tap-app .arcade header,.preferences header {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; background:none; margin:0 0 16px;
+  padding:0; position:static; min-height:48px;
+}
+.tap-app .screen-page h2,.tap-app .arcade h2,.tap-app .mini-game-panel h2 { font-size:clamp(24px,6.8vw,32px); font-weight:850; letter-spacing:-.045em; color:var(--ink); margin:0 }
+.tap-app .screen-page .sheet-heading { margin:0; display:flex; align-items:center; padding:0 }
+.tap-app .screen-page .shop-wallet,.tap-app .screen-page .cases-heading>span,.arcade header b,.preferences header b { background:var(--card); border:var(--edge); color:var(--ink); padding:9px 14px; border-radius:18px; box-shadow:var(--halo); font-size:14px; white-space:nowrap }
+.tap-app .cases-heading>span :is(strong,small) { color:var(--ink) }
+.tap-app .screen-page .shop-product-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; overflow:visible; height:auto; max-height:none; padding:0 0 10px }
+.tap-app .screen-page .shop-sheet .shop-product-card,.tap-app .screen-page .case-card,.tap-app .arcade article { background:var(--card); border:var(--edge); border-radius:24px; box-shadow:var(--halo) }
+.tap-app .screen-page .shop-section-copy { display:none }
+.tap-app .screen-page .shop-categories { margin-bottom:14px }
+.tap-app .screen-page .case-list { overflow:visible }
+.tap-app .arcade p,.play-hint { color:var(--sub); font:500 14px/1.45 var(--ui-font) }
+.tap-app .arcade output { display:block; background:white; padding:14px; border-radius:16px }
+.tap-app .arcade .soda { font-size:14px; font-weight:800 }
+.tap-app .arcade .soda svg { width:30px }
+.tap-app .play-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.tap-app .play-actions button { min-width:0; padding:0 6px; font-size:13px }
+.tap-app .play-actions button:first-child { color:#522ab9; background:var(--lilac); box-shadow:none }
+.tap-app .play-actions button:disabled,.tap-app .chance-grid button:disabled { opacity:.58 }
+.tap-app .chance-heading { margin-top:28px }
+.tap-app .play-board { padding-top:8dvh }
+.tap-app .pads button { display:grid; place-items:center; font-size:30px; touch-action:manipulation }
+.tap-app .pads button:disabled { opacity:.4 }
+.tap-app .mini-game-backdrop,.tap-app .case-opening { position:absolute; inset:0; display:grid; justify-items:center; align-items:safe center }
+.tap-app .mini-game-backdrop .mini-game-panel { width:min(100%,460px); max-height:none; overflow:visible; background:var(--card); box-shadow:var(--halo) }
+.tap-app .mini-game-panel .mini-game-topline { grid-template-columns:44px 1fr }
+.tap-app .case-opening { overflow:hidden auto }
+@media(max-height:730px) {
+  .tap-app .game-motion-layer,.tap-app .game-motion-layer>.app-header,.pet-actions { gap:6px }
+  .tap-app .game-motion-layer { padding-block:max(8px,env(safe-area-inset-top)) 8px }
+  .tap-app .scoreboard .wallet-balance { min-height:36px }
+  .tap-app .pet-actions .boost-row .inventory-item .inventory-copy small { display:none }
+  .tap-app .glass-dock [role=tablist] { height:54px }
+}
+@media(min-width:820px),(orientation:landscape) and (max-height:500px) {
+  .tap-app .game-motion-layer { width:min(100%,1030px); grid-template-columns:minmax(0,.93fr) minmax(0,1.1fr); grid-template-rows:1fr 1fr; gap:14px 5vw; padding-inline:4vw }
+  .tap-app .app-header { grid-area:1/1; align-self:end }
+  .tap-app .pet-actions { grid-area:2/1; align-self:start }
+  .tap-app .game-stage { grid-area:1/2/3/3; align-self:center; height:min(100%,620px) }
+}
+@media(orientation:landscape) and (max-height:500px) {
+  .tap-app .game-motion-layer { grid-template-rows:auto auto; padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left)); gap:6px 12px }
+  .tap-app .game-stage { align-self:stretch; height:auto }
+  .tap-app .player-avatar { height:30px; width:30px }
+  .tap-app .glass-dock [role=tablist] { height:46px }
+  .tap-app .glass-dock svg { height:19px }
+}
+.tap-app .game-stage .quick-save-button { display:flex; justify-content:center; align-items:center; gap:9px; font-size:14px; letter-spacing:0 }
+.tap-app .game-stage .quick-save-button span:last-child { white-space:nowrap; font-size:14px }
+.tap-app .screen-page .preferences .promo-form button,.tap-app .preferences form button { min-width:90px; font-size:12px; padding-inline:10px }
+.tap-app .screen-page .preferences form label { min-width:0 }
+.tap-app .preferences form input { width:100%; min-width:0; font-size:16px }
+.tap-app .preferences .account-summary strong { overflow-wrap:anywhere }
+.tap-app .screen-page .preferences .promo-symbol { background:var(--prism-action) }
+.tap-app .game-shell { box-shadow:none }
+.tap-app .game-shell:not([data-screen=home]) .aurora { opacity:.4 }
+.tap-app .game-shell.state-warning[data-screen=home],.tap-app .game-shell.state-tired[data-screen=home] { background:radial-gradient(ellipse at center,#ffe09fc9,transparent 71%) }
+.tap-app .game-shell.state-angry[data-screen=home] { background:radial-gradient(ellipse at center,#ff9a97e8,transparent 71%) }

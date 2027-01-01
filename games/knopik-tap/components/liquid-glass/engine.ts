@@ -1,3 +1,4 @@
+import { softwareRendering } from "./performance"
 // Liquid Glass engine — one shared WebGL2 context that draws every glass surface on the
 // page and copies each result into the surface's own 2D <canvas>, so a page full of
 // glass never hits the browser's WebGL context limit.
@@ -2389,7 +2390,7 @@ void main() {
 function createEngine(): GlassEngine | null {
   const glCanvas = document.createElement('canvas')
   const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true, antialias: false, depth: false, stencil: false })
-  if (!gl) return null
+  if (!gl || softwareRendering(gl)) return null
   const compile = (type: number, src: string) => {
     const s = gl.createShader(type)
     if (!s) return null

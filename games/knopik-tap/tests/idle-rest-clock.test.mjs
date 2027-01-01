@@ -177,7 +177,7 @@ test("completed holds, warning replacement, bite and teardown do not revive the 
 test("production pointer, keyboard, visibility and page lifecycle share the cancelled-hold path", () => {
   const source = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   const start = source.split("const startHold =")[1].split("const finishHold =")[0];
-  const finish = source.split("const finishHold =")[1].split("const openPlayerSettings =")[0];
+  const finish = source.split("const finishHold =")[1].split("const cancelDogGesture =")[0];
   const stop = source.split("const stopHoldVisual =")[1].split("const enterTiredMood =")[0];
   assert.match(start, /idleRestClock\.refreshResumed\(\);[\s\S]*idleRestClock\.suspend\(\);/);
   assert.match(finish, /if \(cancelled\) \{[\s\S]*stopHoldVisual\("cancel", true\);\s*idleRestClock\.resume\(\);\s*return;/);
