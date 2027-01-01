@@ -1,5 +1,5 @@
 import type { ArcadeDrink } from "./arcade-catalog.ts";
-import {adventureLevel} from "./adventure-levels.ts";
+import {adventureLevel,DUNGEON_LEVEL_COUNT} from "./adventure-levels.ts";
 import {dungeonIngredientPositions} from "./dungeon-ingredients.ts";
 
 export const LAB_MATERIALS = {
@@ -44,6 +44,16 @@ export type BrewingJob = {recipe:LabRecipeId;startedAt:number;careMask:number};
 export type LaboratoryProgress = {materials:LabStock;unlocked:LabRecipeId[];crafted:number;job:BrewingJob|null;harvested:Partial<Record<LabSourceId,number>>;chests:string[]};
 export const LAB_RESPAWN_MS = 180000;
 export const defaultLaboratory = ():LaboratoryProgress=>({materials:{citrus:0,leaf:0,pearl:0,spark:0},unlocked:[],crafted:0,job:null,harvested:{},chests:[]});
+// Keep every canonical, existing story claim, including legacy room slots.
+// A floor and its chest have distinct keys; the bounded domain grows with the
+// campaign instead of silently truncating valid claims when new zones appear.
+const ROOM_SLOT_COUNT=10;
+const MAX_STORY_CLAIM_KEYS=DUNGEON_LEVEL_COUNT*ROOM_SLOT_COUNT*2;
+const storyClaimKey=(value:unknown):value is string=>{
+  if(typeof value!=="string")return false;
+  const match=/^(?:m:)?([1-9]\d?):([0-9])$/.exec(value);
+  return !!match&&Number(match[1])<=DUNGEON_LEVEL_COUNT;
+};
 const integer=(v:unknown,max=Number.MAX_SAFE_INTEGER)=>typeof v==="number"&&Number.isFinite(v)?Math.min(max,Math.max(0,Math.floor(v))):0;
 export const labRecipe=(id:LabRecipeId)=>LAB_RECIPES.find(r=>r.id===id)!;
 export function sanitizeLaboratory(value:unknown):LaboratoryProgress {
@@ -54,7 +64,7 @@ export function sanitizeLaboratory(value:unknown):LaboratoryProgress {
   p.crafted=integer(v.crafted,1000000);
   if(v.job&&LAB_RECIPES.some(r=>r.id===v.job?.recipe)&&integer(v.job.startedAt)>0)p.job={recipe:v.job.recipe,startedAt:integer(v.job.startedAt),careMask:integer(v.job.careMask,7)};
   for(const s of LAB_SOURCES){const n=integer(v.harvested?.[s.id]);if(n)p.harvested[s.id]=n;}
-  p.chests=Array.isArray(v.chests)?[...new Set(v.chests.filter((s):s is string=>typeof s==="string"&&/^(?:m:)?\d{1,2}:\d{1,2}$/.test(s)))].slice(0,250):[];
+  p.chests=Array.isArray(v.chests)?[...new Set(v.chests.filter(storyClaimKey))].slice(0,MAX_STORY_CLAIM_KEYS):[];
   return p;
 }
 /** Utility buffs are always buyable; only arcade drinks require a first brew. */
@@ -90,7 +100,7 @@ export function harvestLaboratory(p:LaboratoryProgress,id:LabSourceId,now:number
   return {...p,materials:{...p.materials,[s.material]:Math.min(99,p.materials[s.material]+s.amount)},harvested:{...p.harvested,[id]:now}};
 }
 export function collectLaboratoryChest(p:LaboratoryProgress,level:number,room:number):LaboratoryProgress|null {
-  if(!Number.isInteger(level)||level<1||level>25||!Number.isInteger(room)||room<0||room>9)return null;
+  if(!Number.isInteger(level)||level<1||level>DUNGEON_LEVEL_COUNT||!Number.isInteger(room)||room<0||room>=ROOM_SLOT_COUNT)return null;
   const key=`${level}:${room}`;if(p.chests.includes(key))return null;
   const kind:LabMaterial=room%2?"pearl":"spark";
   return {...p,chests:[...p.chests,key],materials:{...p.materials,[kind]:Math.min(99,p.materials[kind]+1+Math.floor((level-1)/10))}};
@@ -98,7 +108,7 @@ export function collectLaboratoryChest(p:LaboratoryProgress,level:number,room:nu
 
 /** Story-level floor finds are one-time across deaths, restarts and devices. */
 export function collectLaboratoryIngredient(p:LaboratoryProgress,level:number,room:number,material:LabMaterial):LaboratoryProgress|null{
- if(!Number.isInteger(level)||level<1||level>25||!Number.isInteger(room)||room<0||room>9)return null;
+ if(!Number.isInteger(level)||level<1||level>DUNGEON_LEVEL_COUNT||!Number.isInteger(room)||room<0||room>=ROOM_SLOT_COUNT)return null;
  const item=dungeonIngredientPositions(adventureLevel(level)).find(it=>it.room===room&&it.material===material);
  if(!item||p.chests.includes(item.key)||p.materials[material]>=99)return null;
  return {...p,chests:[...p.chests,item.key],materials:{...p.materials,[material]:Math.min(99,p.materials[material]+1)}};

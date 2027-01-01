@@ -3,15 +3,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {adventureLevel} from "../app/adventure-levels.ts";
+import {adventureLevel,DUNGEON_LEVEL_COUNT} from "../app/adventure-levels.ts";
 import {dungeonIngredientPositions} from "../app/dungeon-ingredients.ts";
 import {AdventureEngine,ADVENTURE_STEP} from "../app/adventure-engine.ts";
 import {defaultLaboratory,collectLaboratoryIngredient,sanitizeLaboratory} from "../app/laboratory-engine.ts";
 import {parseAdventureSvg} from "./helpers/adventure-svg-dom.mjs";
 const {AdventureScene,AdventureRenderer}=await import("../app/adventure-artwork.tsx");
 const silent={change(){},checkpoint(){},sound(){},run(){},bar(){}};
-test("all 25 campaign levels contain 1-3 deterministic, nonblocking, different ingredient locations",()=>{
- for(let level=1;level<=25;level++){
+test("all 35 campaign levels contain 1-3 deterministic, nonblocking, different ingredient locations",()=>{
+ for(let level=1;level<=DUNGEON_LEVEL_COUNT;level++){
   const layout=adventureLevel(level),items=dungeonIngredientPositions(layout);
   assert.equal(items.length,1+level%3,`level ${level}`);
   assert.equal(new Set(items.map(i=>i.room)).size,items.length);

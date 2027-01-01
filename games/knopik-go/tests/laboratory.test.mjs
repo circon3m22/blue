@@ -1,6 +1,9 @@
 import './helpers/tsx-loader.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {defaultLaboratory,sanitizeLaboratory,LAB_RECIPES,LAB_SOURCES,LAB_RESPAWN_MS,canBuyLabDrink,unlockAllLabRecipes,recipeAvailable,startLaboratoryBrew,brewPose,careForBrew,claimLaboratoryBrew,harvestLaboratory,canHarvest,collectLaboratoryChest} from '../app/laboratory-engine.ts';
+import {defaultLaboratory,sanitizeLaboratory,LAB_RECIPES,LAB_SOURCES,LAB_RESPAWN_MS,canBuyLabDrink,unlockAllLabRecipes,recipeAvailable,startLaboratoryBrew,brewPose,careForBrew,claimLaboratoryBrew,harvestLaboratory,canHarvest,collectLaboratoryChest,collectLaboratoryIngredient} from '../app/laboratory-engine.ts';
+import {adventureLevel,DUNGEON_LEVEL_COUNT} from '../app/adventure-levels.ts';
+import {adventureChestPositions} from '../app/adventure-loot.ts';
+import {dungeonIngredientPositions} from '../app/dungeon-ingredients.ts';
 import {createDefaultSave,sanitizeSave,SAVE_VERSION} from '../app/game-logic.ts';
 import {purchaseShelfBuff} from '../app/buff-shelf-engine.ts';
 import {commitDrinkRound} from '../app/drink-game-engine.ts';
@@ -35,7 +38,7 @@ test('all four street sources renew after three minutes, are bounded and cannot 
 test('dungeon ingredients use a persistent chest ledger across death and reload, without changing its normal reward',()=>{
  let p=defaultLaboratory();p=collectLaboratoryChest(p,1,0);assert.equal(p.materials.spark,1);assert.equal(collectLaboratoryChest(p,1,0),null);p=sanitizeLaboratory(JSON.parse(JSON.stringify(p)));assert.equal(collectLaboratoryChest(p,1,0),null);p=collectLaboratoryChest(p,1,1);assert.equal(p.materials.pearl,1);assert.equal(collectLaboratoryChest(p,0,0),null);assert.equal(collectLaboratoryChest(p,2,-1),null);
 });
-test('every recipe remains obtainable using renewable street ingredients after all twenty-five dungeon levels close',()=>{
+test('every recipe remains obtainable using renewable street ingredients after all campaign levels close',()=>{
  let p=defaultLaboratory(),now=1000000;for(let round=0;round<30;round++){for(const s of LAB_SOURCES)p=harvestLaboratory(p,s.id,now);now+=LAB_RESPAWN_MS;}
  for(const r of LAB_RECIPES){p=startLaboratoryBrew(p,r.id,now,0);assert.ok(p,r.id+' can be prepared');now+=r.duration;const result=claimLaboratoryBrew(p,now,0);assert.equal(result.stock,1);p=result.progress;now++;}
  assert.deepEqual(p.unlocked,LAB_RECIPES.map(r=>r.id));assert.equal(p.crafted,LAB_RECIPES.length);assert.ok(Object.values(p.materials).every(n=>n>=0));
@@ -52,4 +55,38 @@ test('BULB grants every recipe without changing ingredients or a running brew an
  assert.deepEqual(unlocked.unlocked,LAB_RECIPES.map(r=>r.id));assert.deepEqual(unlocked.materials,inProgress.materials);assert.deepEqual(unlocked.job,inProgress.job);
  assert.deepEqual(unlockAllLabRecipes(unlocked),unlocked);assert.deepEqual(sanitizeLaboratory(JSON.parse(JSON.stringify(unlocked))),unlocked);
  for(const recipe of LAB_RECIPES)assert.equal(canBuyLabDrink(unlocked,recipe.id),true);
+});
+
+// The v0.4.0 campaign added zones six and seven with authored ingredients and
+// regular chest rewards; each must use the same persistent once-only ledger.
+test('all 35 authored floors and chests reward exactly once; the complete 288-key ledger survives cloud sanitization',()=>{
+ let p=defaultLaboratory();const keys=[];const first25=[];
+ for(let level=1;level<=DUNGEON_LEVEL_COUNT;level++){
+  const layout=adventureLevel(level);
+  for(const chest of adventureChestPositions(layout)){
+   // Synthetic unit fixture: reset material counts between independent claims
+   // to test the authored formula, not the unrelated material inventory cap.
+   p={...p,materials:{citrus:0,leaf:0,pearl:0,spark:0}};
+   const kind=chest.room%2?'pearl':'spark',key=`${level}:${chest.room}`,next=collectLaboratoryChest(p,level,chest.room);
+   assert.ok(next,`chest ${key}`);assert.equal(next.materials[kind],1+Math.floor((level-1)/10));assert.equal(collectLaboratoryChest(next,level,chest.room),null);p=next;keys.push(key);if(level<=25)first25.push(key);
+  }
+  for(const item of dungeonIngredientPositions(layout)){
+   p={...p,materials:{citrus:0,leaf:0,pearl:0,spark:0}};
+   const next=collectLaboratoryIngredient(p,level,item.room,item.material);assert.ok(next,item.key);assert.equal(next.materials[item.material],1);assert.equal(collectLaboratoryIngredient(next,level,item.room,item.material),null);p=next;keys.push(item.key);if(level<=25)first25.push(item.key);
+  }
+ }
+ assert.equal(DUNGEON_LEVEL_COUNT,35);assert.equal(keys.length,288);assert.equal(first25.length,195);assert.equal(new Set(keys).size,keys.length);
+ const restored=sanitizeSave(JSON.parse(JSON.stringify({...createDefaultSave(),storyCompletedLevel:35,laboratory:p}))).laboratory;assert.deepEqual(restored.chests,keys);assert.deepEqual(restored.chests.filter(k=>first25.includes(k)),first25);
+ for(let level=1;level<=DUNGEON_LEVEL_COUNT;level++){
+  for(const chest of adventureChestPositions(adventureLevel(level)))assert.equal(collectLaboratoryChest(restored,level,chest.room),null);
+  for(const item of dungeonIngredientPositions(adventureLevel(level)))assert.equal(collectLaboratoryIngredient(restored,level,item.room,item.material),null);
+ }
+ assert.equal(collectLaboratoryChest(restored,36,0),null);assert.equal(collectLaboratoryIngredient(restored,36,0,'leaf'),null);
+});
+test('legacy canonical claim keys remain valid, invalid or noncanonical keys do not consume the bounded story journal',()=>{
+ const old=['1:0','m:2:1','25:9','m:25:9'],late=['26:0','m:26:2','35:8','m:35:8'];
+ const value=defaultLaboratory();value.chests=[...old,...late,'35:8','0:0','m:0:1','36:0','m:36:0','35:10','m:35:10','01:0','1:01','bad'];
+ assert.deepEqual(sanitizeLaboratory(value).chests,[...old,...late]);
+ const full=defaultLaboratory();full.chests=Array.from({length:35},(_,i)=>Array.from({length:10},(_,room)=>[`${i+1}:${room}`,`m:${i+1}:${room}`]).flat()).flat();
+ assert.equal(sanitizeLaboratory(full).chests.length,700);assert.deepEqual(sanitizeLaboratory(full).chests,full.chests);
 });
