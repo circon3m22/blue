@@ -790,29 +790,31 @@ function syncIslandCard(){
   const visible=canSeeGo2(user);
   if(visible===G.includes(islandGame))return;
   if(visible){
-    const index=G.length;
-    G.push(islandGame);
+    const explicit=requestedGame>=0||returnedGame==='ottisk'||returnedGame==='blue-game';
+    i=explicit?i+1:0;
+    G.unshift(islandGame);
     if(window.BLUE_GAME_BUILDS?.go2)builds.go2=window.BLUE_GAME_BUILDS.go2;
-    stage.insertAdjacentHTML('beforeend',tileMarkup(islandGame,index));
-    tiles.push(stage.lastElementChild);
+    stage.insertAdjacentHTML('afterbegin',tileMarkup(islandGame,0));
+    tiles.unshift(stage.firstElementChild);
     const dot=document.createElement('button');
     dot.setAttribute('aria-label',islandGame.n);
-    dots.append(dot);
+    dots.prepend(dot);
   }else{
     if(G[i]===islandGame){
       if(root.classList.contains('detail-open'))closeDetail();
       i=1;
       scheduleWallpaper({});
-    }
-    G.pop();tiles.pop().remove();dots.lastElementChild.remove();
+    }else i--;
+    G.shift();tiles.shift().remove();dots.firstElementChild.remove();
     profileRows.get('go2')?.button.parentElement.remove();
     profileRows.delete('go2');
     for(const set of [installed,updates,damagedPacks,partialPacks,removablePacks,profileChecked])set.delete('go2');
     installErrors.delete('go2');delete builds.go2;
   }
+  tiles.forEach((tile,k)=>{tile.dataset.k=k;tile.style.setProperty('--i',k)});
   layout();show(true);
   if(visible&&requestedParams.get('game')==='go2'){
-    go(G.length-1);
+    go(0);
     openDetail();
   }
 }
@@ -904,7 +906,7 @@ function profileEntry(g,index){
     icon.src=artworkPath(g);mark.append(icon);
   }
   name.textContent=g.n;text.append(name,status);button.append(mark,text,time);li.append(button);
-  button.onclick=()=>profileOpenGame(index);q('#playtime-profile').append(li);
+  button.onclick=()=>profileOpenGame(G.indexOf(g));q('#playtime-profile').append(li);
   const entry={button,status,time};profileRows.set(g.id,entry);return entry;
 }
 function renderProfileLibrary(){

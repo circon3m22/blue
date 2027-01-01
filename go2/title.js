@@ -26,6 +26,7 @@ const KordaTitle=(()=>{
  </div>
  <button id="replay" aria-label="Повторить заставку" title="Повторить заставку"><svg viewBox="0 0 16 16"><path d="M5 1h7v1h2v2h1v2h1v5h-1v2h-2v1h-2v1H6v-1H4v-2H3v-2h2v1h1v1h2v1h3v-1h1v-1h1V9h1V6h-1V5h-1V4h-1V3H6v1H5v1h3v2H1V1h2v2h1V2h1Z"/></svg></button>
  <button id="menuSound" aria-label="Музыка"><svg viewBox="0 0 16 16"><path d="M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1Z"/><path class="loud" d="M10 5h1v1h1v4h-1v1h-1V9h1V7h-1zM12 3h1v1h1v2h1v4h-1v2h-1v1h-1v-2h1V5h-1z"/><path class="quiet" d="M10 6h1v1h2V6h1v2h-1v1h1v2h-1v-1h-2v1h-1V9h1V8h-1z"/></svg></button>
+ <span id="titleTime" hidden></span>
  <output id="titleModeTag" hidden></output>
  <div class="titleLockup">
   <h1 aria-label="KNOPIK GO 2"><svg id="brand" viewBox="0 0 262 52"></svg></h1>
@@ -391,9 +392,20 @@ const KordaTitle=(()=>{
       if(Campaign.validateSlot(data))return data
     }catch{}
   }
+  function showTime(){
+    const label=by('titleTime')
+    const ms=window.parent.go2PlayedMs?.()
+    label.hidden=!Number.isFinite(ms)
+    if(label.hidden)return
+    const minutes=Math.floor(ms/60000)
+    label.textContent='Наиграно · '+(minutes>=60?Math.floor(minutes/60)+' ч ':'')+
+      (minutes===0&&ms>0?'< 1':minutes%60)+' мин'
+  }
+  setInterval(()=>{if(active&&!document.hidden)showTime()},2000)
   function options(next='titleActions',focus=true){
     title.classList.toggle('palmScreen',next==='slots')
     page=next
+    showTime()
     for(const id of ['preferences','titleActions','slots'])by(id).hidden=page!==id
     const first=by(page).querySelector('button:not([hidden]):not(:disabled)')
     highlight(first)

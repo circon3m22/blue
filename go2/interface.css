@@ -280,3 +280,6 @@ html:has(body.at-title),body.at-title,#titleScene:not(.showReel),#titleScene:not
 #springRest span{font-size:12px;color:#f2dda4}
 #springRest i{height:3px;background:linear-gradient(90deg,#efbd67 var(--spring-progress,0%),#403b50 var(--spring-progress,0%))}
 @media(max-height:500px),(max-width:760px){#thermalHearts .thermal-heart{width:15px;height:15px}#thermalHearts{gap:0;margin-left:2px}}
+
+#titleTime{position:absolute;bottom:max(2dvh,env(safe-area-inset-bottom));right:max(4.7vw,env(safe-area-inset-right));color:#fff2cf;font:clamp(12px,2.4dvh,19px) Tiny,monospace;text-shadow:1px 2px #190e30;pointer-events:none}
+#titleScene:is(.showReel,.palmScreen,.leaving-reel) #titleTime,body:has(#goSettings[open]) #titleTime{display:none}

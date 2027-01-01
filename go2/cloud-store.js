@@ -399,6 +399,7 @@
         return access.canPlay(account);
       };
       shell.__go2CloudV1=create({host:shell,config,client,storage:storage||{getItem(){return null}},authorizePlay});
+      shell.bindGo2Time?.({cloud:shell.__go2CloudV1,client,storage});
       shell.addEventListener?.('pagehide',e=>{if(!e.persisted){shell.__go2CloudV1?.close();delete shell.__go2CloudV1}});
     }
     win.Go2Cloud=shell.__go2CloudV1;return win.Go2Cloud;

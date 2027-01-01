@@ -1,6 +1,6 @@
 'use strict';
 ((root) => {
-  const games = ['knopik-go','knopik-tap','irbis-game','ottisk','blue-game'];
+  const games = ['knopik-go','knopik-tap','irbis-game','ottisk','blue-game','go2'];
   const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   const duration = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
 
@@ -42,9 +42,16 @@
           const n=local(game);
           if(n>0&&n<=3155760000000)counters[game]=n;
         }
-        const {data,error}=await client.rpc('sync_blue_playtime',{
+        const send=()=>client.rpc('sync_blue_playtime',{
           p_account:account,p_device:device,p_counters:counters
         });
+        let {data,error}=await send();
+        // Keep the other titles syncing during rollout of the GO2 migration.
+        const pending=error?.code==='23514' && counters.go2 && current();
+        if(pending){
+          delete counters.go2;
+          ({data,error}=await send());
+        }
         if(!current()||storage.getItem(idKey)!==device)return;
         if(error||!Array.isArray(data))throw new Error('Playtime unavailable');
         for(const {game,own_ms,other_ms} of data){
@@ -56,7 +63,7 @@
           };
         }
         storage.setItem(cacheKey,JSON.stringify({device,totals:remote}));
-        changed('synced');
+        changed(pending?'pending':'synced');
       } catch { if(current())changed('pending'); }
     }
     function flush(){
