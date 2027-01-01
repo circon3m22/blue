@@ -7,6 +7,7 @@ import { buildGo2Offline } from './go2-offline.mjs';
 import { tapDesktopEntry, tapPhonePage } from './tap-phone.mjs';
 import { optimizeIrbisAudio, optimizeKnopikGoAudio } from './optimize-irbis-audio.mjs';
 import { pruneIrbisUnusedVisuals } from './irbis-visual-prune.mjs';
+import { tapLegacyPackExclusions } from './tap-install-legacy-art.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const target = join(root, '_site');
@@ -86,8 +87,16 @@ for (const [id, build] of Object.entries(builds)) {
   const destination = join(target, 'games', id);
   await cp(build.source, destination, { recursive: true });
   const phonePath = id === 'knopik-tap' ? join(destination, 'phone.html') : null;
+  let legacyTapFiles = new Set();
   if (phonePath) {
     await writeFile(phonePath,tapPhonePage({launcher:'../../',authStorageKey}));
+    const legacy = await tapLegacyPackExclusions(destination, {
+      referenceRoots: [target, ...Object.values(builds).map(game => game.source)],
+      auditedSourceRoot: join(root, 'games', id),
+      extraText: [gate, aura, one, oneCloud, playtime, tapDesktopEntry],
+    });
+    legacyTapFiles = new Set(legacy.excluded);
+    console.log(`Tap legacy art omitted from installation manifest (hosted URLs retained): ${legacy.files} files, ${legacy.bytesSaved} bytes saved, guarded=${legacy.guarded}`);
   }
   if (id === 'knopik-go') {
     // BLUE owns the offline pack here. The standalone worker and its pre-gate
@@ -108,6 +117,7 @@ for (const [id, build] of Object.entries(builds)) {
   }
   const entries = [];
   for (const file of await files(destination)) {
+    if (legacyTapFiles.has(relative(destination, file).split(sep).join('/'))) continue;
     if (file.endsWith('.html') && file !== phonePath) {
       const body = await readFile(file, 'utf8');
       const launcher = relative(join(file, '..'), target).split(sep).join('/') + '/';

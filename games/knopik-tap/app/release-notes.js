@@ -8,10 +8,16 @@
  * @typedef {{ version: string, date: string, title: string, changes: readonly string[] }} GameRelease
  */
 
-export const GAME_VERSION = "1.1.0";
+export const GAME_VERSION = "1.1.1";
 
 /** @type {readonly GameRelease[]} */
 export const RELEASES = [
+  {
+    version: "1.1.1",
+    date: "2027-01-01",
+    title: "Быстрая установка",
+    changes: ["BLUE больше не скачивает четыре устаревшие копии изображений, которые игра уже не использует.", "Графика, предметы и сохранения остаются без изменений."],
+  },
   {
     version: "1.1.0",
     date: "2027-01-01",
