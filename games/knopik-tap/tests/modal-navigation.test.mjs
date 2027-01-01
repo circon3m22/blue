@@ -42,7 +42,7 @@ test("Cases gives the keyboard to the visible surface and returns it to its laun
   const page = await read("page.tsx");
   assert.match(page, /useModalFocus\(casesOpen && !caseSequence, casesPanelRef, casesCloseRef, casesTriggerRef\)/);
   assert.match(page, /useModalFocus\(Boolean\(caseSequence\), caseOpeningRef, caseOpeningRef, casesTriggerRef\)/);
-  assert.match(page, /ref=\{casesTriggerRef\}[\s\S]{0,250}<span>Кейсы<\/span>/);
+  assert.match(page, /label: "Кейсы", triggerRef: casesTriggerRef/);
   assert.match(page, /ref=\{casesPanelRef\}\s+tabIndex=\{-1\}\s+inert=\{caseSequence !== null\}/);
   assert.match(page, /ref=\{casesCloseRef\}[^\n]+>Закрыть<\/button>/);
   assert.match(page, /ref=\{caseOpeningRef\}\s+tabIndex=\{-1\}[\s\S]{0,200}aria-label="Открытие кейса"/);
@@ -51,7 +51,7 @@ test("Cases gives the keyboard to the visible surface and returns it to its laun
 test("Shop confines the keyboard to its dialog and returns it to its footer trigger", async () => {
   const page = await read("page.tsx");
   assert.match(page, /useModalFocus\(shopOpen, shopPanelRef, shopCloseRef, shopTriggerRef\)/);
-  assert.match(page, /ref=\{shopTriggerRef\}[\s\S]{0,250}<span>Магазин<\/span>/);
+  assert.match(page, /label: "Магазин", triggerRef: shopTriggerRef/);
   assert.match(page, /ref=\{shopPanelRef\}\s+tabIndex=\{-1\}\s+className="sheet shop-sheet" role="dialog"/);
   assert.match(page, /ref=\{shopCloseRef\}[^\n]+>Закрыть<\/button>/);
 });

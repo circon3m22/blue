@@ -8,10 +8,16 @@
  * @typedef {{ version: string, date: string, title: string, changes: readonly string[] }} GameRelease
  */
 
-export const GAME_VERSION = "1.0.18";
+export const GAME_VERSION = "1.1.0";
 
 /** @type {readonly GameRelease[]} */
 export const RELEASES = [
+  {
+    version: "1.1.0",
+    date: "2027-01-01",
+    title: "Игровой бар и новый интерфейс",
+    changes: ["В разделе «Аркады» появились «Импульс» и «Эхо». Победы идут в зачёт заданий.", "Обновили меню, игровые экраны и эффекты. На панели предметов видны цены быстрых покупок."],
+  },
   {
     version: "1.0.18",
     date: "2027-01-01",

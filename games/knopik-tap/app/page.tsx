@@ -1,5 +1,9 @@
 "use client";
 
+import { Aurora } from "./aurora";
+import { GlassTabBar } from "../components/liquid-glass/glass-tab-bar";
+import { GlassButton } from "../components/liquid-glass/glass-button";
+import { Arcade } from "./arcade";
 import { ExitGameButton } from "./exit-game";
 import { useModalFocus } from "./modal-focus";
 
@@ -250,11 +254,11 @@ function vibrate(pattern: number | number[], enabled: boolean) {
 }
 
 function tempoSceneColor(averageInterval: number, hasTaps: boolean) {
-  if (!hasTaps) return "rgb(247 249 252)";
+  if (!hasTaps) return "rgb(241 239 255)";
 
   const ratio = Math.min(1, Math.max(0, (500 - averageInterval) / 240));
-  const light = [247, 249, 252];
-  const deep = [10, 82, 199];
+  const light = [241, 239, 255];
+  const deep = [70, 43, 175];
   const channels = light.map((channel, index) =>
     Math.round(channel + (deep[index] - channel) * ratio),
   );
@@ -330,6 +334,7 @@ function KnopikGame({
   const [mohawkUpgradeTokens, setMohawkUpgradeTokens] = useState(0);
   const [commonCases, setCommonCases] = useState(0);
   const [bigCases, setBigCases] = useState(0);
+  const [arcadeWins, setArcadeWins] = useState(0);
   const [questIndex, setQuestIndex] = useState(0);
   const [earInteractionCount, setEarInteractionCount] = useState(0);
   const [hatInteractionCount, setHatInteractionCount] = useState(0);
@@ -514,8 +519,7 @@ function KnopikGame({
   const rageSpriteImageRef = useRef<HTMLImageElement | null>(null);
   const walletBalanceRef = useRef<HTMLDivElement | null>(null);
   const savedBalanceRef = useRef<HTMLDivElement | null>(null);
-  const navDragStartRef = useRef(0);
-  const navDidDragRef = useRef(false);
+  const [arcadeOpen, setArcadeOpen] = useState(false);
   const earTapStateRef = useRef({
     left: { count: 0, lastAt: 0 },
     right: { count: 0, lastAt: 0 },
@@ -753,6 +757,7 @@ function KnopikGame({
       setMohawkUpgradeTokens(saved.mohawkUpgradeTokens);
       setCommonCases(saved.commonCases);
       setBigCases(saved.bigCases);
+      setArcadeWins(saved.arcadeWins);
       setQuestIndex(saved.questIndex);
       setEarInteractionCount(saved.earInteractionCount);
       setHatInteractionCount(saved.hatInteractionCount);
@@ -862,6 +867,7 @@ function KnopikGame({
             mohawkUpgradeTokens,
             commonCases,
             bigCases,
+            arcadeWins,
             questIndex,
             earInteractionCount,
             hatInteractionCount,
@@ -918,6 +924,7 @@ function KnopikGame({
     mohawkUpgradeTokens,
     commonCases,
     bigCases,
+    arcadeWins,
     questIndex,
     earInteractionCount,
     hatInteractionCount,
@@ -2517,46 +2524,6 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
     setResetConfirmOpen(false);
   }, []);
 
-  const moveNavigationThumb = useCallback(
-    (event: PointerEvent<HTMLElement>) => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      const ratio = Math.min(0.999, Math.max(0, (event.clientX - rect.left) / rect.width));
-      selectNavigation(Math.floor(ratio * 3));
-    },
-    [selectNavigation],
-  );
-
-  const handleNavigationDown = useCallback(
-    (event: PointerEvent<HTMLElement>) => {
-      if (event.button !== 0) return;
-      navDragStartRef.current = event.clientX;
-      navDidDragRef.current = false;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      moveNavigationThumb(event);
-    },
-    [moveNavigationThumb],
-  );
-
-  const handleNavigationMove = useCallback(
-    (event: PointerEvent<HTMLElement>) => {
-      if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-      if (Math.abs(event.clientX - navDragStartRef.current) > 8) {
-        navDidDragRef.current = true;
-      }
-      moveNavigationThumb(event);
-    },
-    [moveNavigationThumb],
-  );
-
-  const clickNavigation = useCallback((index: number, clickDetail: number) => {
-    const dragged = navDidDragRef.current;
-    navDidDragRef.current = false;
-    // Keyboard and assistive activation have no pointer click count.
-    if (dragged && clickDetail > 0) return;
-    getSound().nav(index - 1);
-    selectNavigation(index);
-  }, [getSound, selectNavigation]);
-
   const buyOrToggleHat = useCallback(() => {
     if (!hatOwned) {
       if (coinsRef.current.walletCoins < HASBIK_HAT_PRICE) return;
@@ -2780,6 +2747,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
     setMohawkUpgradeTokens(0);
     setCommonCases(0);
     setBigCases(0);
+    setArcadeWins(0);
     setQuestIndex(0);
     setEarInteractionCount(0);
     setHatInteractionCount(0);
@@ -2886,9 +2854,9 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
     riskMultiplier(riskChance) * (mohawkEquipped ? MOHAWK_RISK_BONUS + (mohawkLevel - 1) * .02 : 1) * 100,
   ) / 100;
   const riskMode = riskPhase !== "normal";
-  const navIndex = shopOpen ? 0 : casesOpen ? 2 : 1;
+  const section = shopOpen ? "shop" : casesOpen ? "cases" : arcadeOpen ? "bar" : "home";
   const currentQuest = questIndex < QUESTS.length ? QUESTS[questIndex] : null;
-  const questWins = riskStats.wins + miniGameStats.slotWins + miniGameStats.mineWins;
+  const questWins = arcadeWins + riskStats.wins + miniGameStats.slotWins + miniGameStats.mineWins;
   const questProgress = currentQuest
     ? currentQuest.metric === "taps"
       ? stats.totalTaps
@@ -3002,7 +2970,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
     riskPhase === "transition" ||
     riskPhase === "spinning" ||
     riskPhase === "result";
-  const tapKeysBlocked = dogDisabled || shopOpen || casesOpen || settingsOpen || adminOpen || tutorialOpen || releaseHistoryOpen || Boolean(caseSequence);
+  const tapKeysBlocked = arcadeOpen || dogDisabled || shopOpen || casesOpen || settingsOpen || adminOpen || tutorialOpen || releaseHistoryOpen || Boolean(caseSequence);
   useEffect(() => {
     if (tapKeysBlocked) return;
     const desktop = window.matchMedia("(any-pointer: fine) and (any-hover: hover)");
@@ -3169,7 +3137,8 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
           </g>
         </svg>
       </div>
-      <div className="game-motion-layer">
+      <Aurora />
+      <div className="game-motion-layer" inert={arcadeOpen}>
       <header className="app-header">
         {syncState === "error" && (
           <div className="cloud-save-warning" role="alert">
@@ -3274,32 +3243,32 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
           <button className={`inventory-item inventory-food ${foodCount === 0 ? "is-quick-buy" : ""}`} type="button" disabled={!canFeedDog && !canQuickBuyFood} onClick={handleFoodItem}>
             <img className="buff-icon-image" src={publicAsset("/buffs/food.png")} alt="" draggable={false} />
             <span className="inventory-copy"><strong>Корм</strong><small>Убрать усталость</small></span>
-            <b className={`inventory-count ${canQuickBuyFood ? "is-price" : ""}`}>{canQuickBuyFood ? null : foodCount}</b>
+            <b className={`inventory-count ${canQuickBuyFood ? "is-price" : ""}`}>{canQuickBuyFood ? DOG_FOOD_PRICE : foodCount}</b>
           </button>
           <button className={`inventory-item inventory-zhivchik ${drinkCount === 0 ? "is-quick-buy" : ""}`} type="button" disabled={(drinkCount < 1 && !canQuickBuyDrink) || riskMode} onClick={handleDrinkItem}>
             <img className="buff-icon-image" src={publicAsset("/buffs/zhivchik.png")} alt="" draggable={false} />
             <span className="inventory-copy"><strong>{boostSeconds > 0 ? `×4 · ${boostSeconds}с` : "Живчик"}</strong><small>×4 на 60 секунд</small></span>
-            <b className={`inventory-count ${canQuickBuyDrink ? "is-price" : ""}`}>{canQuickBuyDrink ? null : drinkCount}</b>
+            <b className={`inventory-count ${canQuickBuyDrink ? "is-price" : ""}`}>{canQuickBuyDrink ? ZHIVCHIK_PRICE : drinkCount}</b>
           </button>
           <button className={`inventory-item inventory-pitbull ${pitbullCount === 0 ? "is-quick-buy" : ""}`} type="button" disabled={(pitbullCount < 1 && !canQuickBuyPitbull) || riskMode || dogState !== "calm"} onClick={handlePitbullItem}>
             <img className="buff-icon-image" src={publicAsset("/buffs/pitbull.png")} alt="" draggable={false} />
             <span className="inventory-copy"><strong>Питбуль</strong><small>Играть в рулетку</small></span>
-            <b className={`inventory-count ${canQuickBuyPitbull ? "is-price" : ""}`}>{canQuickBuyPitbull ? null : pitbullCount}</b>
+            <b className={`inventory-count ${canQuickBuyPitbull ? "is-price" : ""}`}>{canQuickBuyPitbull ? PITBULL_PRICE : pitbullCount}</b>
           </button>
           <button className={`inventory-item inventory-cola ${colaCount === 0 ? "is-quick-buy" : ""}`} type="button" disabled={(colaCount < 1 && !canQuickBuyCola) || riskMode || dogState !== "calm" || miniGame !== null} onClick={() => handleMiniGameItem("slots")}>
             <img className="buff-icon-image" src={publicAsset("/buffs/cocoa-cola.png")} alt="" draggable={false} />
             <span className="inventory-copy"><strong>Какао</strong><small>Открыть слоты</small></span>
-            <b className={`inventory-count ${canQuickBuyCola ? "is-price" : ""}`}>{canQuickBuyCola ? null : colaCount}</b>
+            <b className={`inventory-count ${canQuickBuyCola ? "is-price" : ""}`}>{canQuickBuyCola ? COCOA_COLA_PRICE : colaCount}</b>
           </button>
           <button className={`inventory-item inventory-tea ${teaCount === 0 ? "is-quick-buy" : ""}`} type="button" disabled={(teaCount < 1 && !canQuickBuyTea) || riskMode || dogState !== "calm" || miniGame !== null} onClick={() => handleMiniGameItem("mines")}>
             <img className="buff-icon-image" src={publicAsset("/buffs/bergamot-tea.png")} alt="" draggable={false} />
             <span className="inventory-copy"><strong>Бергамот</strong><small>Пять кнопок</small></span>
-            <b className={`inventory-count ${canQuickBuyTea ? "is-price" : ""}`}>{canQuickBuyTea ? null : teaCount}</b>
+            <b className={`inventory-count ${canQuickBuyTea ? "is-price" : ""}`}>{canQuickBuyTea ? BERGAMOT_TEA_PRICE : teaCount}</b>
           </button>
           <button className={`inventory-item inventory-vita ${vitaPowerCount === 0 && !vitaPowerShield ? "is-quick-buy" : ""} ${vitaPowerShield ? "is-active" : ""}`} type="button" disabled={vitaPowerShield || (vitaPowerCount < 1 && !canQuickBuyVitaPower) || riskMode} onClick={handleVitaPowerItem}>
             <img className="buff-icon-image" src={publicAsset("/buffs/pepsi.png")} alt="" draggable={false} />
             <span className="inventory-copy"><strong>{vitaPowerShield ? "ЩИТ" : "Пепси"}</strong><small>Защита баланса</small></span>
-            <b className={`inventory-count ${canQuickBuyVitaPower ? "is-price" : ""}`}>{vitaPowerShield ? "✓" : canQuickBuyVitaPower ? null : vitaPowerCount}</b>
+            <b className={`inventory-count ${canQuickBuyVitaPower ? "is-price" : ""}`}>{vitaPowerShield ? "✓" : canQuickBuyVitaPower ? VITA_POWER_PRICE : vitaPowerCount}</b>
           </button>
         </div>
       </header>
@@ -3493,14 +3462,14 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
                       <svg className="risk-sector-svg" viewBox="0 0 100 100" aria-hidden="true">
                         <defs>
                           <linearGradient id="risk-sector-green" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0" stopColor="#c5ff64" />
-                            <stop offset="0.58" stopColor="#80df32" />
-                            <stop offset="1" stopColor="#54b620" />
+                            <stop offset="0" stopColor="#a5fff2" />
+                            <stop offset="0.58" stopColor="#22efc8" />
+                            <stop offset="1" stopColor="#08b99f" />
                           </linearGradient>
                           <radialGradient id="risk-sector-dark" cx="36%" cy="26%" r="82%">
-                            <stop offset="0" stopColor="#4a545d" />
-                            <stop offset="0.56" stopColor="#303841" />
-                            <stop offset="1" stopColor="#151b21" />
+                            <stop offset="0" stopColor="#6252a6" />
+                            <stop offset="0.56" stopColor="#352760" />
+                            <stop offset="1" stopColor="#120c30" />
                           </radialGradient>
                         </defs>
                         <circle cx="50" cy="50" r="48" fill="url(#risk-sector-dark)" />
@@ -3553,7 +3522,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
           >
             <span className="coin-mark" aria-hidden="true"><i>К</i></span>
             <div>
-              <small>АКТИВНЫЕ МОНЕТЫ</small>
+              <small>КОШЕЛЁК</small>
               <strong className="balance-number" key={`balance-${balancePulse}`}>
                 {coins.walletCoins.toLocaleString("ru-RU")}
               </strong>
@@ -3569,7 +3538,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
               onClick={saveAllToVault}
             >
               <span className="safe-icon" aria-hidden="true"><i /></span>
-              <span>ПЕРЕНЕСТИ В СЕЙФ</span>
+              <span>ОТЛОЖИТЬ</span>
               <small>50% БАЛАНСА</small>
             </button>
             <div
@@ -3584,32 +3553,40 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
         </div>
       </section>
 
-      <footer
-        className="bottom-bar"
-        style={{ "--nav-index": navIndex } as CSSProperties}
-        onPointerDown={handleNavigationDown}
-        onPointerMove={handleNavigationMove}
-        onPointerUp={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-            event.currentTarget.releasePointerCapture(event.pointerId);
-          }
-        }}
-      >
-        <span className="nav-thumb" aria-hidden="true" />
-        <button ref={shopTriggerRef} className={navIndex === 0 ? "active" : ""} type="button" onClick={(event) => clickNavigation(0, event.detail)}>
-          <span className="shop-icon" aria-hidden="true"><i /></span>
-          <span>Магазин</span>
-        </button>
-        <button className={`home-nav ${navIndex === 1 ? "active" : ""}`} type="button" onClick={(event) => clickNavigation(1, event.detail)}>
-          <span className="home-icon" aria-hidden="true"><i /></span>
-          <span>Играть</span>
-        </button>
-        <button ref={casesTriggerRef} className={navIndex === 2 ? "active" : ""} type="button" onClick={(event) => clickNavigation(2, event.detail)}>
-          <span className="case-nav-icon" aria-hidden="true"><i /></span>
-          <span>Кейсы</span>
-        </button>
+      <footer className="glass-dock">
+        <GlassTabBar
+          aria-label="Разделы игры" value={section} surface="liquid" blur={12} tint={0.76}
+          style={{ width: "100%" }}
+          items={[
+            { value: "home", label: "Кнопик", icon: <svg viewBox="0 0 24 24"><path d="M5 16Q12 4 19 16Q21 22 12 19Q3 22 5 16Z"/><circle cx="4" cy="10" r="1.5"/><circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="20" cy="10" r="1.5"/></svg> },
+            { value: "bar", label: "Аркады", disabled: riskMode || holding, icon: <svg viewBox="0 0 24 24"><path d="M8 6H16Q20 6 21 15T15 16H9Q2 23 3 15T8 6ZM6 11H10M8 9V13M15 12H15.1M18 10H18.1"/></svg> },
+            { value: "shop", label: "Магазин", triggerRef: shopTriggerRef, icon: <svg viewBox="0 0 24 24"><path d="M5 8H19L21 21H3ZM9 10V6A3 3 0 0 1 15 6V10"/></svg> },
+            { value: "cases", label: "Кейсы", triggerRef: casesTriggerRef, icon: <svg viewBox="0 0 24 24"><path d="M3 8L12 3L21 8V17L12 22L3 17ZM3 8L12 13L21 8M12 13V22M8 5.3L17 10.3"/></svg> },
+          ]}
+          onValueChange={(value) => {
+            getSound().nav();
+            selectNavigation(value === "shop" ? 0 : value === "cases" ? 2 : 1);
+            setArcadeOpen(value === "bar");
+          }}
+        />
       </footer>
       </div>
+
+      {arcadeOpen && <Arcade
+        balance={coins.walletCoins} wins={arcadeWins}
+        close={() => setArcadeOpen(false)}
+        pay={(cost) => {
+          if (coinsRef.current.walletCoins < cost || riskPhaseRef.current !== "normal") return false;
+          updateCoins(current => ({ ...current, walletCoins: current.walletCoins - cost }));
+          getSound().purchase();
+          return true;
+        }}
+        award={(prize, won) => {
+          if (won) setArcadeWins(current => current + 1);
+          updateCoins(current => ({ ...current, walletCoins: current.walletCoins + prize }));
+          getSound().itemUse("drink");
+        }}
+      />}
 
       {miniGame && (
         <MiniGamePanel
@@ -3832,7 +3809,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
                 <span className={index === tutorialStep ? "active" : ""} key={index} />
               ))}
             </div>
-            <button
+            <GlassButton material="tinted"
               ref={tutorialActionRef}
               className="primary-button"
               type="button"
@@ -3843,7 +3820,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
               }
             >
               {tutorialStep === tutorialSlides.length - 1 ? "Начать игру" : "Дальше"}
-            </button>
+            </GlassButton>
           </section>
         </div>
       )}
@@ -4359,7 +4336,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
         userId={account.userId}
         returningPlayer={initialSave.tutorialSeen}
         canShowAnnouncement={
-          !tutorialOpen && !settingsOpen && !adminOpen && !shopOpen && !casesOpen &&
+          !arcadeOpen && !tutorialOpen && !settingsOpen && !adminOpen && !shopOpen && !casesOpen &&
           !caseSequence && miniGame === null && riskPhase === "normal"
         }
         historyOpen={releaseHistoryOpen}

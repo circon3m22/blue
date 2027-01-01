@@ -39,6 +39,7 @@ export type SaveData = {
   mohawkUpgradeTokens: number;
   commonCases: number;
   bigCases: number;
+  arcadeWins: number;
   questIndex: number;
   earInteractionCount: number;
   hatInteractionCount: number;
@@ -91,6 +92,7 @@ export function createDefaultSave(): SaveData {
     mohawkUpgradeTokens: 0,
     commonCases: 0,
     bigCases: 0,
+    arcadeWins: 0,
     questIndex: 0,
     earInteractionCount: 0,
     hatInteractionCount: 0,
@@ -228,6 +230,7 @@ export function sanitizeSave(value: unknown): SaveData {
       isVersion(14) ? Math.min(99, safeInteger(candidate.commonCases)) : 0,
     bigCases:
       isVersion(14) ? Math.min(99, safeInteger(candidate.bigCases)) : 0,
+    arcadeWins: safeInteger(candidate.arcadeWins),
     questIndex:
       isVersion(14) ? Math.min(8, safeInteger(candidate.questIndex)) : 0,
     earInteractionCount:

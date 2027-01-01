@@ -1,4 +1,5 @@
 "use client";
+import { GlassButton } from "../components/liquid-glass/glass-button";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
@@ -183,7 +184,7 @@ export function MiniGamePanel({
   };
 
   const finished = slotPhase === "result" || minePhase === "lost" || minePhase === "cashed";
-  const canClose = !committedRef.current || finished;
+  const canClose = lockedBet === null || finished;
 
   return (
     <div className={`mini-game-backdrop mini-${kind}`}>
@@ -202,7 +203,7 @@ export function MiniGamePanel({
           <span><small>АКТИВНЫЙ БАЛАНС</small><strong>{balance.toLocaleString("ru-RU")}</strong></span>
         </div>
 
-        {canChooseBet && !committedRef.current && (
+        {canChooseBet && lockedBet === null && (
           <div className="mini-bet-control">
             <input
               type="range"
@@ -252,9 +253,9 @@ export function MiniGamePanel({
                 <strong>{slotOutcome.payout > 0 ? `+${slotOutcome.payout.toLocaleString("ru-RU")}` : `−${safeBet.toLocaleString("ru-RU")}`}</strong>
               </div>
             )}
-            {slotPhase === "ready" && <button className="mini-primary" type="button" onClick={spinSlots}>Крутить барабаны</button>}
-            {slotPhase === "spinning" && <button className="mini-primary" type="button" disabled>Вращение…</button>}
-            {slotPhase === "result" && <button className="mini-primary" type="button" onClick={onClose}>Вернуться к Кнопику</button>}
+            {slotPhase === "ready" && <GlassButton material="tinted" className="mini-primary" type="button" onClick={spinSlots}>Крутить барабаны</GlassButton>}
+            {slotPhase === "spinning" && <GlassButton material="tinted" className="mini-primary" type="button" disabled>Вращение…</GlassButton>}
+            {slotPhase === "result" && <GlassButton material="tinted" className="mini-primary" type="button" onClick={onClose}>Вернуться к Кнопику</GlassButton>}
             <p className="mini-stats">ИГР {stats.slotPlays} · ПОБЕД {stats.slotWins}</p>
           </>
         ) : (
@@ -287,13 +288,13 @@ export function MiniGamePanel({
             {minePhase === "ready" && <p className="mine-hint">Выбери одну кнопку. Четыре безопасны, под одной спрятана мина.</p>}
             {minePhase === "safe" && (
               <div className="mine-actions">
-                <button type="button" onClick={cashOutMines}>Забрать {mineCurrentPayout.toLocaleString("ru-RU")}</button>
-                <button type="button" onClick={continueMines}>Идти дальше</button>
+                <GlassButton material="tinted" onClick={cashOutMines}>Забрать {mineCurrentPayout.toLocaleString("ru-RU")}</GlassButton>
+                <GlassButton onClick={continueMines}>Идти дальше</GlassButton>
               </div>
             )}
             {minePhase === "lost" && <div className="mini-result is-loss"><small>МИНА</small><strong>−{safeBet.toLocaleString("ru-RU")}</strong></div>}
             {minePhase === "cashed" && <div className="mini-result is-win"><small>МОНЕТЫ ЗАБРАНЫ</small><strong>+{mineCurrentPayout.toLocaleString("ru-RU")}</strong></div>}
-            {(minePhase === "lost" || minePhase === "cashed") && <button className="mini-primary" type="button" onClick={onClose}>Вернуться к Кнопику</button>}
+            {(minePhase === "lost" || minePhase === "cashed") && <GlassButton material="tinted" className="mini-primary" type="button" onClick={onClose}>Вернуться к Кнопику</GlassButton>}
             <p className="mini-stats">ИГР {stats.minePlays} · ВЫВОДОВ {stats.mineWins} · МИН {stats.mineLosses}</p>
           </>
         )}

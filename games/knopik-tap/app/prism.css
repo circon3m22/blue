@@ -1,0 +1,217 @@
+:root {
+  --prism-sheet:linear-gradient(145deg,#fff,#eeeaff 62%,#dcfaff);
+  --prism-action:linear-gradient(120deg,#7654fa,#5027cb);
+  --prism-tint:#e7e1ff;
+  --prism-stroke:1px solid #ffffffcf;
+  --ui-ink:#221c49;
+  --ui-muted:#655f80;
+  --ui-blue:#6241ed;
+  --ui-blue-soft:#ece8ff;
+  --ui-blue-strong:#4823bd;
+  --ui-focus:#7847ff;
+  --ui-line:#41299020;
+  --pane:linear-gradient(130deg,#ffffffda,#ffffff70);
+  --lift:0 12px 32px #38207412,inset 0 1px #fff;
+}
+main.game-shell {
+  width:100%;
+  background-image:radial-gradient(ellipse at 86% 90%,#63e1fc50,transparent 52%),radial-gradient(ellipse at 0% 15%,#ffb8ef55,transparent 45%);
+}
+.aurora { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.game-shell:not(.state-calm) .aurora,.risk-mode .aurora { visibility:hidden }
+.game-shell .game-motion-layer { margin-inline:auto }
+.game-shell.state-calm.pale-calm {
+  --adaptive-ink:#251e51;
+  --adaptive-muted:#584f7a;
+  --adaptive-border:#ffffffa8;
+  --adaptive-surface:#ffffff70;
+}
+.game-shell .brand-lockup strong {
+  font-size:clamp(20px,6vw,32px); font-style:italic; letter-spacing:-.055em;
+}
+.brand-lockup strong::after { content:"✦"; font-size:.62em; vertical-align:top; color:#9475ff; margin-left:3px }
+.game-shell .level-strip,.game-shell .quest-strip {
+  border-radius:20px; box-shadow:none; background:var(--adaptive-surface);
+}
+.game-shell .level-track { background:#492d9820; box-shadow:inset 0 1px 3px #44218c18 }
+.game-shell .level-track>span { background:linear-gradient(90deg,#7054ff,#29dadd) }
+.game-shell .quest-symbol { border-radius:50%; background:#633af5 }
+.game-shell .boost-row .inventory-item:is(:enabled,:disabled) {
+  border-radius:20px; border:1px solid var(--adaptive-border);
+  background:var(--adaptive-surface); box-shadow:0 6px 12px #2914530a;
+  transition:scale .18s,background .2s;
+}
+.game-shell .boost-row .inventory-item:enabled:active { scale:.91 }
+.game-shell.pale-calm .boost-row .inventory-item:enabled { background:var(--pane); box-shadow:var(--lift) }
+.game-shell .boost-row .inventory-item:disabled { opacity:.72 }
+.game-shell .boost-row .inventory-copy strong { font-size:clamp(8px,2.2vw,12px); letter-spacing:-.02em }
+.game-shell .dog-orbit::after {
+  content:""; position:absolute; pointer-events:none; inset:-3%; border-radius:50%;
+  border:1px solid #ffffff99; box-shadow:0 0 0 8px #ffffff20,0 0 45px #a592ff88;
+  background:conic-gradient(transparent 8%,white 14%,transparent 23% 60%,#affffe 67%,transparent 75%);
+  mask:radial-gradient(closest-side,transparent 98%,black 98.5%);
+  animation:orbit-light 11s linear infinite;
+}
+@keyframes orbit-light { to { rotate:360deg } }
+.game-shell .game-data { gap:10px }
+.game-shell .wallet-balance strong { letter-spacing:-.055em; font-variant-numeric:tabular-nums }
+.game-shell .saved-balance,.game-shell .quick-save-button { border-radius:22px }
+.game-shell .quick-save-button,.game-shell .tutorial-sheet .primary-button,.auth-card button[type=submit] {
+  background:var(--prism-action); color:white; box-shadow:0 9px 22px #5531c935,inset 0 1px 2px #ffffff88;
+}
+.glass-dock {
+  width:min(100%,480px); justify-self:center; margin-top:12px;
+  --tab-bar-accent:#6033df; border-radius:50px; box-shadow:0 10px 35px #27205b26;
+}
+.glass-dock svg { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; width:23px; height:23px }
+.glass-dock [role=tab] { font:700 11px/1.1 var(--ui-font); gap:3px; border:0 }
+.glass-dock [role=tab][aria-selected=true] { color:var(--tab-bar-accent) }
+.glass-dock [role=tablist] { background:#ffffffb8; color:#373052; border:1px solid #ffffffad }
+@media (min-width:800px) and (any-pointer:fine) and (any-hover:hover), (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  .game-motion-layer>.glass-dock { grid-area:2/1/3/3 }
+}
+@media (min-width:800px) and (any-pointer:fine) and (any-hover:hover) and (min-height:680px) {
+  .game-motion-layer>.app-header { padding:24px; border-radius:36px; border:1px solid #ffffff80; background:#ffffff30; box-shadow:0 24px 80px #29206212 }
+  .game-shell .boost-row { gap:10px }
+  .game-shell .boost-row .inventory-item { padding:10px; grid-template-columns:48px 1fr; grid-template-rows:auto; text-align:left }
+  .game-shell .boost-row .inventory-copy { justify-items:start }
+  .game-shell .boost-row .inventory-copy strong { font-size:14px }
+  .game-shell .boost-row .inventory-copy small { font-size:10px }
+}
+@media (max-height:700px) {
+  .glass-dock { margin-top:5px }
+  .glass-dock [role=tablist] { height:50px }
+  .glass-dock svg { width:20px; height:20px }
+  .game-shell .game-data { gap:4px }
+}
+.auth-screen { background:radial-gradient(ellipse at 90% 80%,#a7fafa,transparent 58%),radial-gradient(ellipse at 0 0,#e6bcff,transparent 60%),#dfdeff }
+.game-shell .modal-backdrop,.game-shell .mini-game-backdrop,.arcade::backdrop {
+  background:#16113575; backdrop-filter:blur(14px) saturate(120%);
+}
+.game-shell .modal-backdrop .sheet,.game-shell .tutorial-sheet,.auth-screen .auth-card {
+  background:var(--prism-sheet);
+  border:1px solid #fff; border-radius:30px; box-shadow:0 20px 70px #10084238;
+}
+.game-shell .shop-sheet .shop-product-card,.game-shell .cases-sheet .case-card {
+  border-radius:24px; background:#ffffffab; box-shadow:var(--lift); border:1px solid white;
+}
+.game-shell .sheet h2,.tutorial-sheet h2,.auth-card h1 { letter-spacing:-.05em }
+.game-shell .sheet .shop-buy-button:enabled,.game-shell .sheet .case-card-actions button:first-child:enabled {
+  background:#603bea; border-radius:30px; color:white;
+}
+.game-shell .mini-game-backdrop .mini-game-panel,.arcade,.game-shell .kn-release-dialog {
+  color:var(--ui-ink); border:var(--prism-stroke); border-radius:30px;
+  background:var(--prism-sheet); box-shadow:0 20px 70px #10084238;
+  animation:panel-in .32s cubic-bezier(.2,.8,.2,1);
+}
+.game-shell .mini-game-panel .mini-primary,.arcade article button,
+.game-shell .mine-actions button,.game-shell .kn-release-primary,
+.game-shell .kn-release-notice-detail,.game-shell .kn-release-notice-symbol,
+.game-shell .sheet .shop-buy-button:enabled,.game-shell .case-card-actions button:first-child:enabled {
+  background:var(--prism-action); color:white; font-weight:800; border-radius:20px;
+  box-shadow:0 6px 16px #5831c624,inset 0 1px 2px #ffffff77;
+}
+.game-shell .mini-game-panel .mini-primary,.arcade article button { min-height:46px; padding:0 17px }
+.game-shell .mini-game-panel .mini-primary { width:100% }
+.game-shell .mini-game-panel :is(h2,.mini-bet-card strong,.mine-progress strong) { color:var(--ui-ink) }
+.game-shell .mini-game-panel :is(.mini-game-topline small,.mini-bet-card small,.mini-stats,.mine-progress small,.mine-hint) { color:var(--ui-muted) }
+.game-shell .mini-game-panel :is(.mini-bet-card,.mine-progress)>span,.arcade article {
+  background:var(--pane); border:var(--prism-stroke); border-radius:20px; box-shadow:var(--lift);
+}
+.game-shell .mini-game-panel :is(.mini-bet-control button,.mini-close,.mine-actions button+button),
+.arcade header button,.game-shell .tap-panel-close,.game-shell .admin-close-button {
+  background:var(--prism-tint); color:#4529a8; border:none; font-weight:750;
+}
+.game-shell .slot-machine { border-radius:24px; background:linear-gradient(145deg,#c7bcff,#9066ff); box-shadow:var(--lift) }
+.game-shell .mine-tile.is-hidden,.arcade .pads button {
+  background:var(--pane); color:#5333bb; border:var(--prism-stroke); box-shadow:var(--lift); text-shadow:none;
+}
+.game-shell .mine-tile.is-hidden :is(span,small) { color:inherit; text-shadow:none }
+.game-shell .mine-round-track i { background:#41349324 }
+.game-shell .mine-round-track i.is-current { background:var(--ui-blue) }
+.game-shell .mine-round-track i.is-complete { background:#18aa86 }
+.game-shell .mini-result.is-loss { color:#9e244b; background:#ffdfed }
+.game-shell .mini-result.is-win { color:#086353; background:#c9fff3 }
+.game-shell .mini-result :is(small,strong) { color:inherit }
+.game-shell .risk-wheel { box-shadow:0 0 0 5px #cbbfff88,0 0 55px #9474ff99 }
+.game-shell.risk-mode,.game-shell .case-opening {
+  background:var(--prism-sheet); color:var(--ui-ink);
+  --adaptive-ink:var(--ui-ink); --adaptive-muted:var(--ui-muted);
+  --adaptive-surface:#ffffff9c; --adaptive-border:#ffffffbf;
+}
+.game-shell .case-opening :is(.case-reward-screen,h2,p,small) { color:var(--ui-ink); text-shadow:none }
+.game-shell .case-opening .case-opening-back { background:white; color:var(--ui-blue) }
+.game-shell.risk-mode .risk-strip-label { background:var(--prism-action) }
+.game-shell .player-settings-sheet .player-settings-heading { background:#f7f5ffed }
+.game-shell .shop-categories button[aria-selected=true] { background:var(--prism-action); color:white }
+.game-shell .shop-wallet,.game-shell .case-quest-card { background:#ffffffaf; color:var(--ui-ink) }
+.arcade { margin:auto; width:min(92vw,440px); max-height:90dvh; padding:22px; text-align:left; font:500 14px/1.45 var(--ui-font) }
+.arcade header { display:flex; align-items:center; justify-content:space-between; margin-bottom:15px }
+.arcade header button { background:#ffffff20; width:44px; height:44px; border-radius:50%; font-size:25px }
+.arcade small { color:var(--ui-muted); font-size:12px }
+.arcade h2,.arcade h3 { font-weight:850; letter-spacing:-.045em; line-height:1.14; margin:4px 0; font-size:30px }
+.arcade h3 { font-size:23px }
+.arcade article { margin:12px 0; padding:16px;  }
+.arcade p { margin:8px 0 15px; color:var(--ui-muted) }
+.arcade article b { display:inline-block; margin:8px; font-size:12px }
+.arcade article button:disabled { opacity:.58 }
+.arcade output { color:var(--ui-blue); font-weight:bold }
+.soda { float:right; margin:4px 8px 8px 16px; display:grid; place-items:center; height:66px; width:39px; color:white; font-size:26px; rotate:14deg; border-block:4px solid #cbc8df; border-radius:10px; background:linear-gradient(90deg,#198489,#4ff5cd 32%,#08ad8c 78%,#9ffff1); box-shadow:0 7px 14px #0003 }
+.berry .soda { filter:hue-rotate(110deg) }
+.pads { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:15px auto; width:min(100%,46dvh) }
+.pads button { aspect-ratio:1; font-size:24px; border-radius:22%;  }
+.arcade .pads button.lit,.arcade .pads button:enabled:active { background:var(--prism-action); color:white; box-shadow:0 0 22px #7654fa55 }
+.countdown { height:5px; background:var(--ui-blue); transform-origin:left; animation:drain linear forwards }
+@keyframes drain { to { transform:scaleX(0) } }
+@keyframes panel-in { from { opacity:0; translate:0 16px; scale:.97 } }
+@media(prefers-reduced-motion:reduce) {
+  .game-shell .dog-orbit::after,.game-shell .mini-game-panel,.arcade { animation:none }
+  .aurora { display:none }
+}
+.game-shell .boost-row .inventory-item.is-quick-buy:enabled {
+  animation:none; border-color:#ffffffbc;
+}
+.game-shell .boost-row .inventory-count.is-price {
+  display:grid; position:absolute; grid-area:auto; place-items:center; inset:2px 2px auto auto; transform:none;
+  padding:0 4px; min-width:21px; height:15px; font-size:9px; background:var(--prism-tint); color:#41279c; box-shadow:none; border:0;
+}
+.game-shell .kn-release-notice { max-width:410px; margin:auto; min-height:64px; background:#ffffffee }
+.game-shell .level-progress-copy { display:flex; justify-content:space-between; color:var(--adaptive-muted); font-size:8px; margin-bottom:4px }
+@media (min-width:800px) and (any-pointer:fine) and (any-hover:hover) {
+  .game-shell .boost-row button.inventory-item:is(:enabled,:disabled) {
+    grid-template-columns:46px minmax(0,1fr); grid-template-rows:auto;
+    padding:8px; gap:6px; min-height:58px;
+  }
+  .game-shell .boost-row button.inventory-item .inventory-copy { grid-area:1/2; text-align:left; width:100% }
+  .game-shell .boost-row .inventory-copy small { color:var(--adaptive-muted); font-size:11px; line-height:1.2; white-space:normal }
+  .game-shell .boost-row .inventory-copy strong { font-size:14px; line-height:20px }
+  .game-shell .boost-row .inventory-count.is-price { height:19px; padding:0 7px; font-size:11px }
+  .game-shell .level-progress-copy { font-size:10px }
+}
+@media (max-width:380px) {
+  .level-progress-copy span { display:none }
+}
+.game-shell .mini-game-panel .mine-grid {
+  background:var(--prism-tint); padding:8px; border:var(--prism-stroke);
+  grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; box-shadow:none;
+}
+.game-shell .mini-game-panel .mine-tile { width:100%; min-width:0; aspect-ratio:auto; padding:0 }
+.game-shell .mini-game-panel .mine-tile small { font-size:clamp(7px,2vw,9px) }
+.game-shell .mini-game-panel .mine-hint { background:var(--pane); font-size:13px }
+.game-shell .shop-hero-row .shop-wallet strong { color:var(--ui-ink); text-shadow:none }
+.game-shell .shop-sheet .shop-product-card .shop-buy-button:enabled {
+  background:var(--prism-action) !important; color:white !important;
+  border:none !important; box-shadow:0 6px 16px #5831c624 !important;
+}
+.game-shell :is(.sheet,.mini-game-panel,.tutorial-sheet,.kn-release-dialog,.arcade) h2 {
+  font-size:clamp(23px,6.6vw,30px); font-weight:850; letter-spacing:-.045em; color:var(--ui-ink);
+}
+.game-shell .sheet .sheet-heading { background:transparent }
+.game-shell .sheet h3 { font-weight:780; letter-spacing:-.025em }
+.game-shell .case-card :is(p,small),.game-shell .case-hint { font-size:11px }
+.game-shell .mini-stats { letter-spacing:.06em }
+.game-shell .boost-row .inventory-item .inventory-count:not(.is-price) { font-size:9px; top:2px; right:2px }
+.game-shell .level-progress-copy { font-size:9px; letter-spacing:0 }
+.game-shell .level-progress-copy span { letter-spacing:0 }
+.game-shell .quick-save-button { border-radius:20px }
+.game-shell .glass-dock [role=tablist] { --tab-bar-accent:#5333bb; color-scheme:light }

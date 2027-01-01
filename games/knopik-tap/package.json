@@ -1,6 +1,6 @@
 {
   "name": "knopik-tap",
-  "version": "1.0.18",
+  "version": "1.1.0",
   "private": true,
   "engines": {
     "node": ">=22.13.0"
@@ -16,6 +16,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.110.8",
+    "@ui-sdk/core": "^0.1.0-beta.13",
+    "@ui-sdk/react": "^0.1.0-beta.13",
     "drizzle-orm": "0.45.2",
     "next": "16.2.6",
     "react": "19.2.6",

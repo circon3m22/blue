@@ -17,8 +17,8 @@ test("short touch landscape reserves a row for navigation below both game column
   assert.match(rule(".game-shell .game-motion-layer"), /grid-template-rows:minmax\(0,1fr\) auto/);
   assert.match(rule(".game-motion-layer > .app-header"), /grid-area:1\/1/);
   assert.match(rule(".game-motion-layer > .game-stage"), /grid-area:1\/2/);
-  assert.match(rule(".game-motion-layer > .bottom-bar"), /grid-area:2\/1\/3\/3/);
-  assert.match(rule(".game-motion-layer .bottom-bar button"), /min-height:44px/);
+  assert.match(rule(".game-motion-layer > .glass-dock"), /grid-area:2\/1\/3\/3/);
+  assert.match(rule(".game-motion-layer .glass-dock button"), /min-height:44px/);
 });
 
 test("the Tap target can shrink below the portrait minimum to stay inside the available slot", () => {
