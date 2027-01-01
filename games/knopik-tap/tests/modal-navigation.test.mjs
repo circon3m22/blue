@@ -86,3 +86,22 @@ test("unfinished case opening can return to the inert list without consuming a c
   assert.match(page, /caseBackPointerRef\.current = event\.pointerId;[\s\S]*setPointerCapture\(event\.pointerId\)[\s\S]*event\.preventDefault\(\)/);
   assert.match(css, /\.case-opening \.case-opening-back\s*\{[^}]*min-width:44px; min-height:44px/);
 });
+
+
+test("an unfinished case charge cancels when its input or page loses focus; committed rewards remain", async () => {
+  const page = await read("page.tsx");
+  const hold = page.slice(page.indexOf("const cancelCaseHold ="), page.indexOf("const openCase ="));
+  assert.match(hold, /if \(caseAwardCommittedRef\.current \|\| caseHoldTimerRef\.current === null\) return;/);
+  assert.match(hold, /clearTimeout\(caseHoldTimerRef\.current\);\s*caseHoldTimerRef\.current = null;/);
+  assert.match(hold, /current\?\.phase === "charging" \? \{ \.\.\.current, phase: "ready" \} : current/);
+  assert.doesNotMatch(hold, /setCommonCases|setBigCases|applyCaseRewards|updateCoins/);
+  assert.match(hold, /if \(document\.hidden\) cancelCaseHold\(\);/);
+  for (const [owner, event, handler] of [["document", "visibilitychange", "cancelHiddenCaseHold"], ["window", "blur", "cancelCaseHold"], ["window", "pagehide", "cancelCaseHold"]]) {
+    assert.ok(hold.includes(`${owner}.addEventListener("${event}", ${handler})`));
+    assert.ok(hold.includes(`${owner}.removeEventListener("${event}", ${handler})`));
+  }
+  const crate = page.slice(page.indexOf('className="case-crate"'), page.indexOf('className="case-crate-lid"'));
+  for (const event of ["onPointerUp", "onPointerCancel", "onPointerLeave", "onLostPointerCapture", "onBlur"]) assert.ok(crate.includes(`${event}={cancelCaseHold}`));
+  assert.match(crate, /onPointerDown=\{beginCaseHold\}/);
+  assert.match(crate, /onKeyUp=\{\(event\) => \{\s*if \(event\.key === "Enter" \|\| event\.key === " "\) cancelCaseHold\(\);/);
+});

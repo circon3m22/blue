@@ -2437,12 +2437,29 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
   }, [applyCaseRewards, caseSequence, getSound]);
 
   const cancelCaseHold = useCallback(() => {
-    if (caseHoldTimerRef.current) clearTimeout(caseHoldTimerRef.current);
+    // Losing the input before the deadline is not a completed opening.
+    // Once the award commits, focus or lifecycle changes must not undo it.
+    if (caseAwardCommittedRef.current || caseHoldTimerRef.current === null) return;
+    clearTimeout(caseHoldTimerRef.current);
     caseHoldTimerRef.current = null;
     setCaseSequence((current) =>
       current?.phase === "charging" ? { ...current, phase: "ready" } : current,
     );
   }, []);
+
+  useEffect(() => {
+    const cancelHiddenCaseHold = () => {
+      if (document.hidden) cancelCaseHold();
+    };
+    document.addEventListener("visibilitychange", cancelHiddenCaseHold);
+    window.addEventListener("blur", cancelCaseHold);
+    window.addEventListener("pagehide", cancelCaseHold);
+    return () => {
+      document.removeEventListener("visibilitychange", cancelHiddenCaseHold);
+      window.removeEventListener("blur", cancelCaseHold);
+      window.removeEventListener("pagehide", cancelCaseHold);
+    };
+  }, [cancelCaseHold]);
 
   const openCase = useCallback((kind: CaseKind) => {
     const available = kind === "common" ? commonCases : bigCases;
@@ -3770,6 +3787,8 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
                 onPointerUp={cancelCaseHold}
                 onPointerCancel={cancelCaseHold}
                 onPointerLeave={cancelCaseHold}
+                onLostPointerCapture={cancelCaseHold}
+                onBlur={cancelCaseHold}
                 onKeyDown={(event) => {
                   if (!event.repeat && (event.key === "Enter" || event.key === " ")) beginCaseHold();
                 }}

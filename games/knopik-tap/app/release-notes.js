@@ -8,10 +8,16 @@
  * @typedef {{ version: string, date: string, title: string, changes: readonly string[] }} GameRelease
  */
 
-export const GAME_VERSION = "1.0.17";
+export const GAME_VERSION = "1.0.18";
 
 /** @type {readonly GameRelease[]} */
 export const RELEASES = [
+  {
+    version: "1.0.18",
+    date: "2027-01-01",
+    title: "Защита открытия кейсов",
+    changes: ["При потере фокуса или сворачивании игры незавершённое удержание отменяется. Награды сохраняются."],
+  },
   {
     version: "1.0.17",
     date: "2027-01-01",
