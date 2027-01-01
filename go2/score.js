@@ -85,7 +85,23 @@ const KordaScore = (() => {
     }
     return tracks.get(name)
   }
-  const desired=()=>region==='siege'||region==='vault'&&fighting?'siege':fighting?'battle':region
+  const bikeTrack='pitbike-tun'
+  let bikeMusic=false
+  function setBikeMusic(on){
+    if(on&&(!enabled||!context||dying||context.state==='closed'))return false
+    if(on===bikeMusic)return true
+    bikeMusic=on
+    // Stop even if the previous zone was evicted and cannot load offline.
+    if(!on&&current?.name===bikeTrack){
+      const now=context.currentTime
+      current.gain.setTargetAtTime(0,now,.04)
+      current.source.stop(now+.2)
+      current=null
+    }
+    update()
+    return true
+  }
+  const desired=()=>bikeMusic?bikeTrack:region==='siege'||region==='vault'&&fighting?'siege':fighting?'battle':region
   async function update(advance=false) {
     if (!context || dying) return
     const name=desired()
@@ -109,6 +125,10 @@ const KordaScore = (() => {
     }
     pending=null
     if (!buffer) {
+      if(name===bikeTrack){
+        setBikeMusic(false)
+        return
+      }
       // The playing take loops safely through an offline transition.
       clearTimeout(timer)
       timer=setTimeout(()=>{
@@ -118,7 +138,7 @@ const KordaScore = (() => {
     }
     clearTimeout(timer)
     const now=context.currentTime
-    const fade = same ? 1.5 : (name === 'fracture' || name === 'voyage') ? .16 : .85
+    const fade = name===bikeTrack ? .2 : same ? 1.5 : (name === 'fracture' || name === 'voyage') ? .16 : .85
     if (current) {
       current.gain.setTargetAtTime(0, now, fade / 4)
       current.source.stop(now + fade * 1.5)
@@ -128,7 +148,7 @@ const KordaScore = (() => {
     source.loop = name !== 'voyage'
     source.connect(channel).connect(output)
     channel.gain.value = 0
-    channel.gain.setTargetAtTime(globalThis.KordaMix?.musicTrim(take)??1, now, fade / 3)
+    channel.gain.setTargetAtTime(name===bikeTrack ? .48 : globalThis.KordaMix?.musicTrim(take)??1, now, fade / 3)
     source.start()
     current = {name,source,gain:channel.gain,start:now}
     if (pair) {
@@ -183,10 +203,11 @@ const KordaScore = (() => {
     label()
     button.onclick = () => {
       enabled = !enabled
+      if(!enabled)setBikeMusic(false)
       try { localStorage.setItem('go2.music', enabled ? 'on' : 'off') } catch {}
       label()
       update()
     }
   }
-  return { bind, enter, combat, winter, prepare, death }
+  return { setBikeMusic, get bikeMusic(){return bikeMusic}, bind, enter, combat, winter, prepare, death }
 })()

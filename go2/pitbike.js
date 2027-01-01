@@ -35,7 +35,7 @@ const PitBike=(()=>{
       }
   }
   const key='go2.pitbike.1'
-  let world,rig,stand,fork,wheels,door,roof,park,front,body,hud,action,terrain,motor,fx,clock=0,opening=0
+  let world,rig,stand,fork,wheels,door,roof,park,front,body,hud,action,music,terrain,motor,fx,clock=0,opening=0
   let unlocked=false,riding=false,best=0,race=null,buttonText='',state
   function save(){
     try{localStorage.setItem(key,JSON.stringify({unlocked,best,park}))}catch{}
@@ -426,6 +426,8 @@ const PitBike=(()=>{
   }
   function stop(){
     if(!riding)return
+    KordaScore.setBikeMusic(false)
+    music.hidden=true
     riding=false;race=null;motor?.(0,true);motor=null
     document.body.classList.remove('pitRiding')
     rider.bikePose(null)
@@ -465,7 +467,16 @@ const PitBike=(()=>{
     const root=document.getElementById('southBeachHud')
     action=document.createElement('button');action.id='pitAction';action.type='button'
     hud=document.createElement('output');hud.id='pitSpeed'
-    action.hidden=hud.hidden=true;root.append(action,hud)
+    const controls=document.createElement('div')
+    controls.id='pitControls'
+    music=document.createElement('button');music.id='pitMusic';music.type='button'
+    music.hidden=action.hidden=hud.hidden=true
+    controls.append(action,music);root.append(controls,hud)
+    TouchPlay.button(music,()=>{
+      if(!riding||music.hidden||!allowed())return
+      sound.unlock()
+      if(!KordaScore.setBikeMusic(!KordaScore.bikeMusic))notify('Проверь настройки звука и музыки')
+    })
     TouchPlay.button(action,act)
     addEventListener('keydown',e=>{
       if(e.code==='KeyE'&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&act()){
@@ -490,6 +501,14 @@ const PitBike=(()=>{
     const recall=atDoor&&unlocked&&hypot(park.x-home[0],park.z-home[1])>6
     action.hidden=!live||!allowed()||!(riding||near||atDoor&&!unlocked||recall)
     hud.hidden=!live||!riding
+    music.hidden=hud.hidden||action.hidden
+    if(!music.hidden){
+      const on=KordaScore.bikeMusic
+      if(music.getAttribute('aria-pressed')!==String(on)){
+        music.setAttribute('aria-pressed',String(on))
+        music.textContent=on?'Выключить музыку':'Включить музыку'
+      }
+    }
     if(!action.hidden){
       const text=(riding?'Слезть':near?'Сесть на питбайк':recall?'Вернуть питбайк':'Открыть контейнер')+(matchMedia('(pointer:coarse)').matches?'':' · E')
       if(text!==buttonText)action.textContent=buttonText=text

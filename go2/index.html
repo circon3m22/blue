@@ -558,14 +558,18 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./strata.js?v=1"></script><script src="./outcrops.js?v=1"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./cellar.js?v=qa-f2ba9e2b795f"></script>
-<script src="./pitbike.js?v=qa-f7f2608248a2"></script>
+<script src="./pitbike.js?v=qa-0b5cb2b88c3b"></script>
 <style>
-#southBeachHud :is(#pitAction,#pitSpeed){position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:18;font:clamp(15px,3.8dvh,23px)/1.1 Tiny,monospace}
-#southBeachHud #pitAction{pointer-events:auto;bottom:23%;background:#ffcf53;color:#231634;border:3px solid #20172d;box-shadow:inset 0 3px #fff3ac,inset 0 -4px #b4642c;min-height:44px;padding:8px 14px}
+#southBeachHud :is(#pitControls,#pitSpeed){position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:18;font:clamp(15px,3.8dvh,23px)/1.1 Tiny,monospace}
+#southBeachHud #pitControls{bottom:23%;display:flex;gap:6px;pointer-events:none}
+#southBeachHud #pitControls button{pointer-events:auto;touch-action:manipulation;font:inherit;background:#ffcf53;color:#231634;border:3px solid #20172d;box-shadow:inset 0 3px #fff3ac,inset 0 -4px #b4642c;min-height:44px;padding:8px 14px}
 body.pitRiding #southBeachHud #southTouchActions{display:none!important}
-body.pitRiding #southBeachHud #pitAction{bottom:max(10px,env(safe-area-inset-bottom))}
+#southBeachHud #pitControls #pitMusic{background:#83e5ed;box-shadow:inset 0 3px #d4ffff,inset 0 -4px #398da8}
+#southBeachHud #pitControls #pitMusic[aria-pressed=true]{background:#98efaa;box-shadow:inset 0 3px #dcffe2,inset 0 -4px #41936b}
+body.pitRiding #southBeachHud #pitControls{bottom:max(10px,env(safe-area-inset-bottom))}
 #southBeachHud #pitSpeed{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 49px);background:#19122de8;color:#ffdf91;padding:6px;pointer-events:none}
-#pitAction[hidden],#pitSpeed[hidden],body:not(.walking) :is(#pitAction,#pitSpeed),body.at-title :is(#pitAction,#pitSpeed){display:none!important}
+#pitAction[hidden],#pitMusic[hidden],#pitSpeed[hidden],body:not(.walking) :is(#pitControls,#pitSpeed),body.at-title :is(#pitControls,#pitSpeed){display:none!important}
+@media(max-width:850px){body.pitRiding #southBeachHud #pitControls button{font-size:clamp(12px,2.1vw,16px);padding:5px 7px}}
 </style>
 <script src="./mountain-art.js?v=bedrock1"></script><script src="./hot-springs.js?v=qa-7fbf50927c9e"></script>
 <script src="./cedar.js?v=qa-ee6ea78f096d"></script>
@@ -587,7 +591,7 @@ body.pitRiding #southBeachHud #pitAction{bottom:max(10px,env(safe-area-inset-bot
 <link rel="stylesheet" href="./town-exchange.css?v=qa-37ff4639b6b9"><script src="./town-exchange.js?v=qa-59ff80769bb3"></script>
 <script src="./raids.js?v=qa-4a09f3a21cfb"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-43c905a65d7f"></script>
 <script src="./jungle.js?v=qa-63dee8ac7396"></script><script src="./townsfolk.js?v=qa-1669ce4d92e8"></script><script src="./bay.js?v=qa-cc5799f6f7c1"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-7edc5fb537d7"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f79f98d6fedc"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-0e482b0a13e6"></script><script src="./house-details.js?v=qa-aff0a2dff799"></script><script src="./house-loot.js?v=qa-19852a826405"></script><script src="./locker.js?v=qa-ad881c24951a"></script><link rel="stylesheet" href="./locker.css?v=qa-a1787e54206c">
-<script src="./score.js?v=qa-b3385e26df6c"></script>
+<script src="./score.js?v=qa-427f8a22fb33"></script>
 <script src="./matter.js?v=spark2"></script>
 
 <script src="./shore.js?v=qa-0d4e63d2ca45"></script><link rel="stylesheet" href="./photo-gallery.css?v=qa-1b0bdfa531d2"><script src="./photo-gallery.js?v=qa-989517e2dba5"></script><script src="./still-capture.js?v=1"></script><script src="./title.js?v=qa-2536471dac2c"></script>
