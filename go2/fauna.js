@@ -153,6 +153,11 @@ function createFauna(T,scene,art,floor,blocked){
 function clubImpact(T,scene){
   const particles=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),56)
   particles.frustumCulled=false;particles.visible=false;scene.add(particles)
+  const ink=new T.Color()
+  for(let n=0;n<56;n++){
+    const i=n%28
+    particles.setColorAt(n,ink.setHex(i<12?0xffefac:i%2?0xf9aa42:0xcf6836))
+  }
   const pose=new T.Object3D(),bursts=[]
   function hit(from,target){
     if(bursts.length===2)bursts.shift()
@@ -175,12 +180,11 @@ function clubImpact(T,scene){
         pose.position.y+=arc?.71+i*.048:.94+(i%6-1)*t-7*t*t
         pose.scale.set(arc?.113:size,size,arc?size:size*2.6)
         pose.rotation.set(arc?.28:t*8,a,arc?.44:t*13)
-        pose.updateMatrix();particles.setMatrixAt(n,pose.matrix)
-        particles.setColorAt(n++,new T.Color(arc?0xffefac:i%2?0xf9aa42:0xcf6836))
+        pose.updateMatrix();particles.setMatrixAt(n++,pose.matrix)
       }
     }
     particles.visible=!!n
-    if(n){particles.count=n;particles.instanceMatrix.needsUpdate=particles.instanceColor.needsUpdate=true}
+    if(n){particles.count=n;particles.instanceMatrix.needsUpdate=true}
     else bursts.length=0
   }
   return {hit,tick,particles}

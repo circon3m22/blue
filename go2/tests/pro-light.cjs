@@ -22,6 +22,11 @@ test('MEDIUM, PRO and PRO+ cycle and migrate old settings on desktop and touch',
     assert.ok(pro.scale({capabilities:{maxTextureSize:8192}})**2*1920*1080<=(mobile?2560001:8388609))
   }
 })
+test('open sunlight uses a short shadow disk and tall penumbrae keep the full kernel',()=>{
+  const penumbra=src.slice(src.indexOf('const penumbra'),src.indexOf('const surfaces'))
+  assert.match(penumbra,/int samples=count==0\.\?8:shadowRadius>14\.\?/)
+  assert.match(penumbra,/for\(int k=0;k<samples;k\+\+\)/)
+})
 test('PRO replaces shadow targets once and restores the original profile',()=>{
   const pro=load(false),renderer={capabilities:{maxTextureSize:8192}}
   let disposals=0

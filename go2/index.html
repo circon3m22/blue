@@ -538,8 +538,8 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
 </style><link rel="stylesheet" href="./eagle.css?v=qa-d0dd16e85520"><link rel="stylesheet" href="./field-ui.css?v=qa-35cbb774de23"><script src="./meadow.js?v=qa-ea64b9ba1044"></script><script src="./canopy.js?v=qa-fe4e31f42b0b"></script><script src="./tree-surface.js?v=trail11"></script><script src="./render-ink.js?v=qa-ee6bf8da707f"></script><script src="./paw-contact.js?v=qa-d0fc6cd52662"></script>
-<script src="./water-ink.js?v=qa-d9cdaafeae87"></script>
-<script src="./pro-light.js?v=qa-82ce7e910087"></script><script src="./pro-volume.js?v=qa-a73cb333d808"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=prism1"></script><link rel="stylesheet" href="./touch-play.css?v=qa-69de305163b0"><script src="./touch-play.js?v=qa-dd94897fb671"></script><script src="./photo-touch.js?v=1"></script>
+<script src="./water-ink.js?v=qa-dd3984fe3fd9"></script>
+<script src="./pro-light.js?v=qa-8cfea7263e2b"></script><script src="./pro-volume.js?v=qa-1e8d537c16ab"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=prism1"></script><link rel="stylesheet" href="./touch-play.css?v=qa-69de305163b0"><script src="./touch-play.js?v=qa-dd94897fb671"></script><script src="./photo-touch.js?v=1"></script>
 <script src="./timber.js?v=qa-522d709731aa"></script>
 <script src="./world-stream.js?v=qa-14b5447cac04"></script>
 <script src="./cheremsha.js"></script>
@@ -590,7 +590,7 @@ body.pitRiding #southBeachHud #pitControls{bottom:max(10px,env(safe-area-inset-b
 <script src="./field-camp-art.js?v=qa-90fe6296940e"></script>
 <link rel="stylesheet" href="./town-exchange.css?v=qa-37ff4639b6b9"><script src="./town-exchange.js?v=qa-59ff80769bb3"></script>
 <script src="./raids.js?v=qa-4a09f3a21cfb"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-43c905a65d7f"></script>
-<script src="./jungle.js?v=qa-63dee8ac7396"></script><script src="./townsfolk.js?v=qa-1669ce4d92e8"></script><script src="./bay.js?v=qa-cc5799f6f7c1"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-7edc5fb537d7"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f79f98d6fedc"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-0e482b0a13e6"></script><script src="./house-details.js?v=qa-aff0a2dff799"></script><script src="./house-loot.js?v=qa-19852a826405"></script><script src="./locker.js?v=qa-ad881c24951a"></script><link rel="stylesheet" href="./locker.css?v=qa-a1787e54206c">
+<script src="./jungle.js?v=qa-63dee8ac7396"></script><script src="./townsfolk.js?v=qa-1669ce4d92e8"></script><script src="./bay.js?v=qa-cc5799f6f7c1"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-204c7f5584cf"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f79f98d6fedc"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-0e482b0a13e6"></script><script src="./house-details.js?v=qa-aff0a2dff799"></script><script src="./house-loot.js?v=qa-19852a826405"></script><script src="./locker.js?v=qa-ad881c24951a"></script><link rel="stylesheet" href="./locker.css?v=qa-a1787e54206c">
 <script src="./score.js?v=qa-8489469a507e"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -27713,6 +27713,7 @@ diffuseColor.a*=wetlandAlpha;`,
     let nextSurvey=-1
     const sightGate=keepExteriorPlan().entrance;
     let lastSupplyTime=0;
+    const roomBackground=new Ht(),roomCamera=new Z();
     function _t(ht){
       const GtFrame=Math.max(0,dt-lastSupplyTime);lastSupplyTime=dt;
       for(const {bell,hit} of chimes){
@@ -27814,7 +27815,7 @@ diffuseColor.a*=wetlandAlpha;`,
         t.shadowMap.enabled=h.castShadow=shadowsSupported;v.followLight(C.p);
         const exterior=c.children,bg=c.background,oldFog=c.fog,origColor=h.color.getHex(),hemi=u.color.getHex(),power=h.intensity,sky=u.intensity;
         const level=keep.roomId[0],red=keep.phase===3
-        c.fog=null;c.background=new Ht(red?0x321427:0x151527)
+        c.fog=null;c.background=roomBackground.setHex(red?0x321427:0x151527)
         h.color.setHex(red?0xff5843:level==="b"?0x99deff:0xffddaa);h.intensity=red?3.8:2.25
         u.color.setHex(level==="b"?0x889bdd:0xffede1);u.intensity=level==="b"?1.26:1.75
         if(eyrie.inside){
@@ -27822,7 +27823,7 @@ diffuseColor.a*=wetlandAlpha;`,
           c.background.setHex(city?0x101833:0x050511)
           h.intensity=city?1.12:.54;u.intensity=city?.92:.47
         }
-        const cameraPos=ht.position.clone()
+        const cameraPos=roomCamera.copy(ht.position)
         if(keep.shake&&!q()){ht.position.x+=keep.shake*Math.sin(dt*80)*.59;ht.updateMatrixWorld()}
         try{
           c.children=interiorRoots()

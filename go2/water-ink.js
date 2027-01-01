@@ -91,6 +91,7 @@
     function allocate(){target=new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter});target.texture.name='GO2 semantic water matte';scene=new T.Scene()}
     function disable(){uniforms.waterInkEnabled.value=false;uniforms.waterInk.value=null;}
     function dispose(){disable();target?.dispose();target=null;scene=null;for(const m of materials.values())m.dispose();materials.clear();wrappers.clear()}
+    const clearColor=new T.Color()
     function draw(renderer,world,camera,depth,w,h){
       disable();if(failed||!depth||!camera)return;
       frustum.setFromProjectionMatrix(matrices.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -112,7 +113,7 @@
         let proxy=wrappers.get(mesh);if(!proxy){proxy=new T.Mesh(mesh.geometry,mat);proxy.matrixAutoUpdate=false;proxy.frustumCulled=false;scene.add(proxy);wrappers.set(mesh,proxy)}
         proxy.geometry=mesh.geometry;proxy.material=mat;proxy.matrix.copy(mesh.matrixWorld);proxy.matrixWorldNeedsUpdate=true;proxy.layers.mask=mesh.layers.mask;proxy.visible=true;
       }
-      const previous=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate,clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha(),autoClear=renderer.autoClear;
+      const previous=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate,clear=renderer.getClearColor(clearColor),alpha=renderer.getClearAlpha(),autoClear=renderer.autoClear;
       try{renderer.shadowMap.autoUpdate=false;renderer.autoClear=false;renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.clear(true,false,false);renderer.render(scene,camera)}
       finally{renderer.setRenderTarget(previous);renderer.setClearColor(clear,alpha);renderer.shadowMap.autoUpdate=auto;renderer.autoClear=autoClear}
       uniforms.waterInkEnabled.value=!failed;uniforms.waterInk.value=failed?null:target.texture;

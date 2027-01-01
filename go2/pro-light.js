@@ -77,8 +77,11 @@ const KordaPro=(()=>{
         dir=spin*dir;
       }
       float radius=1.89+min(10.5,gap/max(count,1.)*210.);
+      // No blocker in the search disk, so the filter stays inside two
+      // texels. Eight taps cover that disk; tall penumbrae keep the full
+      // kernel, including the wider PRO+ set.
+      int samples=count==0.?8:shadowRadius>14.?${desktop?48:24}:${desktop?28:12};
       float visibility=0.;
-      int samples=shadowRadius>14.?${desktop?48:24}:${desktop?28:12};
       for(int k=0;k<samples;k++){
         vec2 tap=dir*sqrt((float(k)+.5)/float(samples));
         visibility+=texture2DCompare(shadowMap,shadowCoord.xy+tap*texel*radius,shadowCoord.z-.000021*length(tap)*radius);

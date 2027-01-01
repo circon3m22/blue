@@ -193,6 +193,18 @@ const ProVolume=(()=>{
       scene.children[0].material.dispose()
       target=scene=quad=fields=null
     }
+    const suns=new WeakMap()
+    function sunOf(world){
+      const cached=suns.get(world)
+      if(cached&&cached.parent===world&&cached.castShadow&&cached.visible)return cached
+      const list=world.children
+      for(let i=0;i<list.length;i++){
+        const child=list[i]
+        if(child.isDirectionalLight&&child.castShadow&&child.visible){suns.set(world,child);return child}
+      }
+      suns.delete(world)
+      return null
+    }
     function draw(renderer,world,camera,depth,width,height,options={}){
       clearFrame()
       const plus=uniforms.proPlus.value
@@ -201,7 +213,7 @@ const ProVolume=(()=>{
       uniforms.proUp.value.set(0,1,0).transformDirection(camera.matrixWorldInverse)
       uniforms.proIndoor.value=!!options.indoor
       if(failed)return
-      const light=world.children.find(l=>l.isDirectionalLight&&l.castShadow&&l.visible)
+      const light=sunOf(world)
       const sun=renderer.shadowMap.enabled?light?.shadow.map?.texture:null
       const {indoor=false,clouds=0,forest=0,sources=[],pulses=[]}=options
       const hasLight=sun||sources.length||pulses.some(p=>Math.abs(p.w)>.001)
