@@ -38,6 +38,12 @@ class CloudFixture:
   try:uid=json.loads(base64.urlsafe_b64decode(token[1]+'='*(-len(token[1])%4)))['sub'];assert uid in [A,B]
   except Exception:return response(401,{})
   action=urlparse(req.url).path.split('/')[-1];args=req.post_data_json or {}
+  status,body=self._rpc_result(uid,action,args)
+  return r.fulfill(status=status,headers=headers,content_type='application/json',body=body)
+ def _rpc_result(self,uid,action,args):
+  # The sync Playwright fulfill can dispatch another route handler on the
+  # same Python thread. Never await browser I/O while holding this lock.
+  def response(status,row):return status,json.dumps(row)
   with self.lock:
    self.requests.append((uid,action))
    row=self.state(uid)
