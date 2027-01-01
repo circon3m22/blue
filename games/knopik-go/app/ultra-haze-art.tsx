@@ -72,7 +72,8 @@ export function UltraInteriorHaze({prefix,area,level,theme='classic',legacy=fals
   <defs>{floorClip}<UltraMistGradient id={ambient} color={color}/>{tints.map((tint,i)=><UltraMistGradient key={tint} id={`${prefix}-haze-source-${i}`} color={tint}/>)}</defs>
   {plans.map(({room,key,sources},i)=>{
    return <g key={i} data-room-detail={area==='sewer'?i:undefined}>
-    <UltraMistPatch prefix={`${prefix}-haze-room-${i}`} room={room} color={color} density={density} seed={i*7+(home?2:level.zone)} clip={passageClip??key} gradient={ambient}/>
+    {/* The sewer parent already clips to the complete connected floor. Applying the same mask again per patch forces a redundant raster clip on moving haze. Keep the independent source shadow clips and non-sewer room clips. */}
+    <UltraMistPatch prefix={`${prefix}-haze-room-${i}`} room={room} color={color} density={density} seed={i*7+(home?2:level.zone)} clip={passageClip?undefined:key} gradient={ambient}/>
     {sources.map(({light:l,index:n})=>{
      const shaft=interiorShaft(l,room,area==='sewer'?level.floors:undefined),angle=shaft.angle*Math.PI/180,ex=l.x+Math.cos(angle)*shaft.reach,ey=l.y+Math.sin(angle)*shaft.reach;
      const left=Math.max(area==='sewer'?-Infinity:room.x,Math.min(l.x,ex)-shaft.width),top=Math.max(area==='sewer'?-Infinity:room.y,Math.min(l.y,ey)-shaft.width),right=Math.min(area==='sewer'?Infinity:room.x+room.w,Math.max(l.x,ex)+shaft.width),bottom=Math.min(area==='sewer'?Infinity:room.y+room.h,Math.max(l.y,ey)+shaft.width);
@@ -83,7 +84,7 @@ export function UltraInteriorHaze({prefix,area,level,theme='classic',legacy=fals
   {passageClip&&level.gates.map((gate,i)=>{
    const a=level.rooms[gate.from],b=level.rooms[gate.to],horizontal=gate.axis==='x',first=horizontal?a.x<b.x?a:b:a.y<b.y?a:b,last=first===a?b:a;
    const room=horizontal?{x:first.x+first.w-128,y:gate.y-20,w:last.x-first.x-first.w+256,h:gate.h+40}:{x:gate.x-20,y:first.y+first.h-128,w:gate.w+40,h:last.y-first.y-first.h+256};
-   return <g key={i} data-ultra-passage-haze="passage-8"><UltraMistPatch prefix={`${prefix}-haze-passage-${i}`} room={room} color={color} density={density*.72} seed={211+i*17} clip={passageClip} gradient={ambient}/></g>;
+   return <g key={i} data-ultra-passage-haze="passage-8"><UltraMistPatch prefix={`${prefix}-haze-passage-${i}`} room={room} color={color} density={density*.72} seed={211+i*17} gradient={ambient}/></g>;
   })}
  </g>;
 }

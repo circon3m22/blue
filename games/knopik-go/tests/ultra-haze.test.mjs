@@ -25,6 +25,10 @@ test('all 35 campaigns have room-bound haze and two source-lit volumes with shar
   assert.ok(fog);assert.equal(fog.querySelectorAll('[data-ultra-haze-patch]').length,e.levelData.rooms.length*3+e.levelData.gates.length);assert.equal(fog.querySelectorAll('[data-ultra-passage-haze]').length,e.levelData.gates.length);assert.equal(fog.querySelectorAll('radialGradient').length,2);checkClips(svg);
   const floorClip=fog.getAttribute('clip-path');assert.ok(floorClip);assert.equal(svg.querySelector('[data-ultra-volume-veil]').getAttribute('clip-path'),floorClip);assert.equal(svg.querySelector('[data-ultra-event-lights]').getAttribute('clip-path'),floorClip);assert.ok(svg.querySelector(`[id="${floorClip.slice(5,-1)}"]`));
   const shafts=fog.querySelectorAll('[data-ultra-fog-shaft]');assert.equal(shafts.length,e.levelData.rooms.length*2);
+  // Ambient and passage patches inherit the same full connected-floor clip once. Source-lit patches still require their distinct shadow mask.
+  const patches=fog.querySelectorAll('[data-ultra-haze-patch]'),lit=patches.filter(n=>n.getAttribute('data-haze-lit')!==null);
+  assert.equal(lit.length,e.levelData.rooms.length*2);
+  for(const node of patches){const value=node.getAttribute('clip-path');if(lit.includes(node)){assert.ok(value);assert.notEqual(value,floorClip);}else assert.equal(value,null);}
   const lights=e.levelData.rooms.flatMap(room=>ultraRoomSources(room,e.levelData.palette.accent).slice(6));
   shafts.forEach((shaft,i)=>{assert.equal(+shaft.getAttribute('data-fog-emitter-x'),lights[i].x);assert.equal(+shaft.getAttribute('data-fog-emitter-y'),lights[i].y);assert.ok(shaft.parent.getAttribute('clip-path'));});
   assert.doesNotMatch(serialize(fog),/NaN|Infinity|<filter\b|<feGaussianBlur\b|<image\b|<feTurbulence\b/);
