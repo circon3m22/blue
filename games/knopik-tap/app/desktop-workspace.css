@@ -7,6 +7,11 @@
 .tap-exit:hover,.tap-panel-close:hover { background:#7d94ae24; }
 .tap-exit:focus-visible,.tap-panel-close:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 .tap-panel-close { color:var(--ui-ink); }
+.case-opening .case-opening-back {
+  position:absolute; z-index:5; top:max(12px, env(safe-area-inset-top)); left:max(12px, env(safe-area-inset-left));
+  min-width:44px; min-height:44px; padding-inline:12px; color:#fff; border-color:rgb(255 255 255 / 65%);
+  background:rgb(0 0 0 / 18%); touch-action:manipulation;
+}
 .shop-sheet .shop-hero-row {
   display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;
   grid-template-areas:"heading wallet close"; align-items:center; gap:8px;

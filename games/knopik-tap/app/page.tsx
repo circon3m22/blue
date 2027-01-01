@@ -54,6 +54,8 @@ import {
 import {
   QUESTS,
   createCaseRewards,
+  canDismissCaseOpening,
+  type CaseOpeningPhase,
   type CaseKind,
   type CaseReward,
 } from "./case-engine";
@@ -163,7 +165,7 @@ const BIG_CASE_PRICE = 25_000;
 type CaseSequence = {
   kind: CaseKind;
   rewards: CaseReward[];
-  phase: "ready" | "charging" | "burst" | "reward";
+  phase: CaseOpeningPhase;
   rewardIndex: number;
 };
 
@@ -490,6 +492,8 @@ function KnopikGame({
   const shieldBreakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const levelBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const caseHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const caseAwardCommittedRef = useRef(false);
+  const caseBackPointerRef = useRef<number | null>(null);
   const bulkBuyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bulkBuyTriggeredRef = useRef(false);
   const caseBurstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -959,20 +963,31 @@ function KnopikGame({
     setResetConfirmOpen(false);
   }, []);
 
+  const dismissCaseOpening = useCallback(() => {
+    if (!canDismissCaseOpening(caseSequence?.phase, caseAwardCommittedRef.current)) return;
+    if (caseHoldTimerRef.current !== null) clearTimeout(caseHoldTimerRef.current);
+    caseHoldTimerRef.current = null;
+    caseBackPointerRef.current = null;
+    setCaseSequence(null);
+  }, [caseSequence]);
+
   useEffect(() => {
     if (!adminOpen && !settingsOpen && !shopOpen && !casesOpen) return;
     const handleEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (adminOpen) setAdminOpen(false);
       else if (settingsOpen) closeSettings();
-      else if (!caseSequence) {
+      else if (caseSequence) {
+        event.preventDefault();
+        dismissCaseOpening();
+      } else {
         setShopOpen(false);
         setCasesOpen(false);
       }
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [adminOpen, settingsOpen, shopOpen, casesOpen, caseSequence, closeSettings]);
+  }, [adminOpen, settingsOpen, shopOpen, casesOpen, caseSequence, closeSettings, dismissCaseOpening]);
 
   const signOutAccount = useCallback(async () => {
     setAccountPending(true);
@@ -2390,12 +2405,16 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
   }, [hatOwned, mohawkOwned, updateCoins]);
 
   const beginCaseHold = useCallback(() => {
-    if (!caseSequence || caseSequence.phase !== "ready") return;
+    if (!caseSequence || caseSequence.phase !== "ready" || caseHoldTimerRef.current !== null || caseAwardCommittedRef.current) return;
     getSound().unlock();
     getSound().caseCharge();
     setCaseSequence((current) => current ? { ...current, phase: "charging" } : current);
     vibrate(18, settingsRef.current.vibration);
     caseHoldTimerRef.current = setTimeout(() => {
+      caseHoldTimerRef.current = null;
+      // Set synchronously before awarding, so dismissal can never interrupt a
+      // committed opening even if React has not painted the burst state yet.
+      caseAwardCommittedRef.current = true;
       const rewards = createCaseRewards(caseSequence.kind);
       if (caseSequence.kind === "common") {
         setCommonCases((current) => Math.max(0, current - 1));
@@ -2428,6 +2447,8 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
   const openCase = useCallback((kind: CaseKind) => {
     const available = kind === "common" ? commonCases : bigCases;
     if (available < 1) return;
+    caseAwardCommittedRef.current = false;
+    caseBackPointerRef.current = null;
     setCaseSequence({ kind, rewards: [], phase: "ready", rewardIndex: 0 });
   }, [bigCases, commonCases]);
 
@@ -3709,6 +3730,28 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
           aria-modal="true"
           aria-label="Открытие кейса"
         >
+          {canDismissCaseOpening(caseSequence.phase, caseAwardCommittedRef.current) && (
+            <button
+              className="tap-panel-close case-opening-back"
+              type="button"
+              onClick={dismissCaseOpening}
+              onPointerDown={(event) => {
+                if (event.pointerType !== "touch" || event.isPrimary || caseBackPointerRef.current !== null) return;
+                caseBackPointerRef.current = event.pointerId;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                event.preventDefault();
+              }}
+              onPointerUp={(event) => {
+                if (caseBackPointerRef.current !== event.pointerId) return;
+                caseBackPointerRef.current = null;
+                const rect = event.currentTarget.getBoundingClientRect();
+                event.preventDefault();
+                if (event.clientX >= rect.left && event.clientX < rect.right && event.clientY >= rect.top && event.clientY < rect.bottom) dismissCaseOpening();
+              }}
+              onPointerCancel={(event) => { if (caseBackPointerRef.current === event.pointerId) caseBackPointerRef.current = null; }}
+              onLostPointerCapture={(event) => { if (caseBackPointerRef.current === event.pointerId) caseBackPointerRef.current = null; }}
+            >Назад к кейсам</button>
+          )}
           {caseSequence.phase === "reward" ? (
             <button className="case-reward-screen" type="button" onClick={advanceCaseReward}>
               <small>НАГРАДА {caseSequence.rewardIndex + 1} ИЗ {caseSequence.rewards.length}</small>

@@ -8,10 +8,16 @@
  * @typedef {{ version: string, date: string, title: string, changes: readonly string[] }} GameRelease
  */
 
-export const GAME_VERSION = "1.0.16";
+export const GAME_VERSION = "1.0.17";
 
 /** @type {readonly GameRelease[]} */
 export const RELEASES = [
+  {
+    version: "1.0.17",
+    date: "2027-01-01",
+    title: "Возврат к кейсам",
+    changes: ["Можно вернуться к списку кейсов до открытия, не расходуя кейс. Незавершённое удержание отменяется."],
+  },
   {
     version: "1.0.16",
     date: "2026-12-31",

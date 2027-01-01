@@ -64,3 +64,25 @@ test("tutorial owns focus and its short-screen layout can scroll without hiding 
   assert.match(css, /\.tutorial-sheet\s*\{[^}]*max-height:\s*100%;[^}]*overflow-y:\s*auto;/);
   assert.match(css, /@media \(max-height: 460px\)\s*\{\s*\.tutorial-sheet\s*\{[^}]*min-height:\s*0;/);
 });
+
+test("unfinished case opening can return to the inert list without consuming a case", async () => {
+  const {canDismissCaseOpening} = await import("../app/case-engine.ts");
+  assert.equal(canDismissCaseOpening(undefined, false), false);
+  for (const phase of ["ready", "charging", "burst", "reward"]) {
+    assert.equal(canDismissCaseOpening(phase, false), phase === "ready" || phase === "charging");
+    assert.equal(canDismissCaseOpening(phase, true), false, "award already committed");
+  }
+  const [page, css] = await Promise.all([read("page.tsx"), read("desktop-workspace.css")]);
+  const dismiss = page.slice(page.indexOf("const dismissCaseOpening ="), page.indexOf("const signOutAccount ="));
+  assert.match(dismiss, /if \(!canDismissCaseOpening\(caseSequence\?\.phase, caseAwardCommittedRef\.current\)\) return;/);
+  assert.match(dismiss, /clearTimeout\(caseHoldTimerRef\.current\);[\s\S]*caseHoldTimerRef\.current = null;[\s\S]*setCaseSequence\(null\)/);
+  assert.doesNotMatch(dismiss, /setCommonCases|setBigCases|applyCaseRewards|updateCoins/);
+  assert.match(dismiss, /else if \(caseSequence\) \{[\s\S]*dismissCaseOpening\(\)/);
+  const hold = page.slice(page.indexOf("const beginCaseHold ="), page.indexOf("const buyCommonCase ="));
+  assert.match(hold, /caseHoldTimerRef\.current !== null \|\| caseAwardCommittedRef\.current/);
+  assert.match(hold, /caseAwardCommittedRef\.current = true;\s*const rewards = createCaseRewards/);
+  assert.match(hold, /caseAwardCommittedRef\.current = false;[\s\S]*phase: "ready"/);
+  assert.match(page, /canDismissCaseOpening\(caseSequence\.phase, caseAwardCommittedRef\.current\) && \([\s\S]*className="tap-panel-close case-opening-back"[\s\S]*onClick=\{dismissCaseOpening\}[\s\S]*Назад к кейсам/);
+  assert.match(page, /caseBackPointerRef\.current = event\.pointerId;[\s\S]*setPointerCapture\(event\.pointerId\)[\s\S]*event\.preventDefault\(\)/);
+  assert.match(css, /\.case-opening \.case-opening-back\s*\{[^}]*min-width:44px; min-height:44px/);
+});

@@ -1,4 +1,10 @@
 export type CaseKind = "common" | "big";
+export type CaseOpeningPhase = "ready" | "charging" | "burst" | "reward";
+
+/** A dismissal may cancel an unfinished gesture, never an awarded case. */
+export function canDismissCaseOpening(phase: CaseOpeningPhase | undefined, committed: boolean) {
+  return !committed && (phase === "ready" || phase === "charging");
+}
 export type BuffKind = "food" | "drink" | "pitbull" | "cola" | "tea" | "shield";
 export type ClothingKind = "hat" | "mohawk";
 
