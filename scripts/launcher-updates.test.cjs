@@ -8,33 +8,56 @@ const home = 'https://example.test/blue/';
 const id = 'blue-game';
 const prefix = 'blue:/blue/:game:blue-game:';
 const marker = home + 'blue-install-complete';
+const assets = 'blue:/blue/:assets:blue-game';
+const objectKey = (path, body) => home+'blue-asset/'+id+'/'+entry(path,body)[2]+'/'+path.slice(('games/'+id+'/').length);
+async function storedRef(f,path,release='new'){
+  const cache=await f.caches.open(prefix+release),proof=await cache.match(marker),record=await proof.json();
+  if(record.schema!==2)return {cache,key:home+path};
+  const item=record.entries.find(e=>e[0]===path);assert.ok(item,path);
+  const [p,,hash,legacy]=item;
+  return legacy===null?{cache:await f.caches.open(assets),key:home+'blue-asset/'+id+'/'+hash+'/'+p.slice(('games/'+id+'/').length)}:{cache:await f.caches.open(prefix+legacy),key:home+p};
+}
+async function removeStored(f,path,release='new'){
+  const ref=await storedRef(f,path,release);await ref.cache.delete(ref.key);
+}
+async function assertRetiredBacking(f){
+  const old=await f.caches.open(prefix+'old');assert.equal(await old.match(marker),undefined);
+  assert.equal(await (await old.match(home+'games/blue-game/stable.js')).text(),'same');
+  assert.equal(await old.match(home+f.changed),undefined,'unreferenced changed old file reclaimed');
+}
+
 const entry = (path, body) => [path, Buffer.byteLength(body), createHash('sha256').update(body).digest('hex')];
 
-async function fixture({auraProtocol,oldAuraProtocol}={}) {
-  const stable = 'games/blue-game/stable.js', changed = 'games/blue-game/index.html';
-  const network = new Map([[home + stable, 'same'], [home + changed, 'new']]);
-  const stores = new Map(), events = new Map(), fetched = [], clients = [];
+async function fixture({auraProtocol,oldAuraProtocol,stableName='stable.js'}={}) {
+  const stable = 'games/blue-game/'+stableName, changed = 'games/blue-game/index.html';
+  const network = new Map([[new URL(stable,home).href, 'same'], [home + changed, 'new']]);
+  const stores = new Map(), events = new Map(), fetched = [], clients = [], dropped=[];
   let enumerations = 0;
   let corruptWrites = false;
-  let clock = Date.now();
+  let clock = Date.now(), delayedMatch=null;
   const progress = [];
   const caches = {
     has: async name => stores.has(name),
     keys: async () => [...stores.keys()],
-    delete: async name => stores.delete(name),
+    delete: async name => {dropped.push({name,entries:stores.get(name)?.size??0});return stores.delete(name);},
     open: async name => {
       if (!stores.has(name)) stores.set(name, new Map());
       const store = stores.get(name);
       return {
-        match: async key => store.get(String(key))?.clone(),
-        put: async (key, response) => { store.set(String(key), corruptWrites && name === prefix+'new' && String(key) === home+changed ? new Response('bad') : response.clone()); },
+        match: async key => {
+          if(delayedMatch?.name===name&&delayedMatch.key===String(key)){
+            const hold=delayedMatch;delayedMatch=null;hold.entered();await hold.wait;
+          }
+          return store.get(String(key))?.clone();
+        },
+        put: async (key, response) => { store.set(String(key), corruptWrites && name === assets && String(key) === objectKey(changed,'new') ? new Response('bad') : response.clone()); },
         keys: async () => { enumerations++; return [...store.keys()]; },
         delete: async key => store.delete(String(key))
       };
     }
   };
   const old = await caches.open(prefix + 'old');
-  await old.put(home + stable, new Response('same'));
+  await old.put(new URL(stable,home).href, new Response('same'));
   await old.put(home + changed, new Response('old'));
   await old.put(marker, new Response(JSON.stringify({release:'old',paths:[stable,changed],auraProtocol:oldAuraProtocol??0})));
   const self = {
@@ -43,18 +66,26 @@ async function fixture({auraProtocol,oldAuraProtocol}={}) {
     clients: { matchAll: async () => clients, claim: async () => {} },
     addEventListener: (name, handler) => events.set(name, handler)
   };
-  vm.runInNewContext(source, {
-    self, caches, URL, Response, Request, Headers, Uint8Array, Date: {now: () => clock},
-    crypto: webcrypto, importScripts: () => {},
-    fetch: async url => {
-      fetched.push(url);
-      if (!network.has(url)) throw new Error('offline');
-      return new Response(await network.get(url));
+  function restart({referenced=true,release=self.BLUE_MANIFEST.packs[id].release,body}={}){
+    if(body!==undefined){
+      network.set(home+changed,body);
+      self.BLUE_MANIFEST.packs[id]={release,auraProtocol,entries:[entry(stable,'same'),entry(changed,body)]};
     }
-  });
+    events.clear();
+    vm.runInNewContext(referenced?source:source.replace('const WRITE_REFERENCED_PACKS = true;','const WRITE_REFERENCED_PACKS = false;'), {
+      self, caches, URL, Response, Request, Headers, Uint8Array, Date: {now: () => clock},
+      crypto: webcrypto, importScripts: () => {},
+      fetch: async url => {
+        fetched.push(url);
+        if (!network.has(url)) throw new Error('offline');
+        return new Response(await network.get(url));
+      }
+    });
+  }
+  restart();
   async function request(action, source = {url:home}) {
     let pending, answer;
-    events.get('message')({ data: { action, id, release:'new' },
+    events.get('message')({ data: { action, id, release:self.BLUE_MANIFEST.packs[id].release },
       source, ports: [{ postMessage: value => { if(value.type!=='progress')answer=value;else progress.push(value); } }],
       waitUntil: promise => { pending=promise; }
     });
@@ -68,7 +99,17 @@ async function fixture({auraProtocol,oldAuraProtocol}={}) {
     const response=await pending;
     return response.status===302?response.headers.get('Location'):response.text();
   }
-  return {request, page, caches, fetched, network, clients, changed, progress, corrupt:()=>{corruptWrites=true},
+  async function resource(path,clientId='playing'){
+    let pending;
+    events.get('fetch')({clientId,request:{method:'GET',url:new URL(path,home).href,mode:'same-origin',headers:new Headers()},respondWith:p=>{pending=p;}});
+    const response=await pending;return {status:response.status,body:await response.text()};
+  }
+  function holdMatch(name,key){
+    let release,entered;
+    const wait=new Promise(resolve=>{release=resolve}),ready=new Promise(resolve=>{entered=resolve});
+    delayedMatch={name,key,wait,entered};return {ready,release};
+  }
+  return {request, page, resource, caches, fetched, network, clients, stable, changed, progress, restart,holdMatch,dropped, corrupt:()=>{corruptWrites=true},
     advance:ms=>{clock+=ms;}, enumerations:()=>enumerations};
 }
 
@@ -82,7 +123,7 @@ test('GO-style in-game status checks actual offline files and cannot install', a
   await f.page('',client.id);
   f.fetched.length=0;
   assert.equal((await f.request('offline-status',client)).ready,true);
-  await (await f.caches.open(prefix+'new')).delete(home+f.changed);
+  await removeStored(f,f.changed);
   assert.equal((await f.request('offline-status',client)).ready,false);
   assert.deepEqual(f.fetched,[]);
 });
@@ -115,7 +156,7 @@ test('old installed release plays offline and only changed file downloads', asyn
   assert.equal(result.updateAvailable,false);
   assert.deepEqual(f.fetched,[home+f.changed]);
   assert.equal(await f.page(),'new');
-  assert.equal(await f.caches.has(prefix+'old'),false);
+  await assertRetiredBacking(f);
 });
 test('failed download does not delete previous game', async () => {
   const f=await fixture();
@@ -155,7 +196,7 @@ test('reopening and playing a complete previous release does not wait on a stall
   assert.equal(await f.caches.has(prefix+'old'), true);
   f.clients.pop();
   assert.equal((await f.request('status')).release, 'new');
-  assert.equal(await f.caches.has(prefix+'old'), false);
+  await assertRetiredBacking(f);
   assert.equal(await (await f.caches.open('blue:/blue/:game-sessions')).match(home+'blue-session/blue-game/opening-old'), undefined);
 });
 
@@ -230,9 +271,9 @@ test('the verified release reports a separate full verification phase', async ()
 test('a different cache key cannot stand in for a missing required file', async () => {
   const f=await fixture();
   await f.request('install');
-  const cache=await f.caches.open(prefix+'new');
-  await cache.delete(home+f.changed);
-  await cache.put(home+'unrelated.js',new Response('new'));
+  const ref=await storedRef(f,f.changed);
+  await ref.cache.delete(ref.key);
+  await ref.cache.put(home+'unrelated.js',new Response('new'));
   assert.equal((await f.request('status')).installed,false);
 });
 test('launcher exposes a manual update action and does not auto-download or auto-launch',()=>{
@@ -625,11 +666,91 @@ test('reloading a pinned game with a missing file opens the repair card instead 
   const f=await fixture({auraProtocol:2,oldAuraProtocol:2});
   await f.request('install');
   assert.equal(await f.page('','playing'),'new');
-  const current=await f.caches.open(prefix+'new');
-  await current.delete(home+'games/blue-game/stable.js');
+  await removeStored(f,'games/blue-game/stable.js');
   assert.equal(await f.page('playing','playing-reloaded'),home+'?game=blue-game&repair=1');
 });
 
+
+test('v2 install references verified legacy bytes and stores only the changed object, preserving the old tab before collection',async()=>{
+ const f=await fixture();f.clients.push({id:'old-tab',url:home+'games/blue-game/'});
+ await f.page('','old-tab');assert.equal((await f.request('install')).release,'new');
+ const pack=await f.caches.open(prefix+'new'),record=await (await pack.match(marker)).json();
+ assert.equal(record.schema,2);assert.equal(record.entries.length,2);
+ assert.equal(record.entries.find(e=>e[0]===f.changed)[3],null);
+ assert.equal(record.entries.find(e=>e[0].endsWith('stable.js'))[3],'old');
+ assert.equal(await pack.match(home+'games/blue-game/stable.js'),undefined);
+ assert.equal(await pack.match(home+f.changed),undefined);
+ assert.deepEqual(await(await f.caches.open(assets)).keys(),[objectKey(f.changed,'new')]);
+ assert.equal(await f.page('old-tab','','same-origin'),'old');
+ assert.equal(await f.page('','new-tab'),'new');
+ f.clients.length=0;f.advance(11000);assert.equal((await f.request('status')).release,'new');
+ await assertRetiredBacking(f);assert.equal(await f.page('new-tab','','same-origin'),'new');
+});
+test('repair reuses the live v2 descriptor even when its old release marker has retired',async()=>{
+ const f=await fixture();await f.request('install');await assertRetiredBacking(f);
+ await removeStored(f,f.changed);f.fetched.length=0;assert.equal((await f.request('status')).damaged,true);
+ // Interrupt repair after staging; next retry can still find intact references.
+ f.network.delete(home+f.changed);assert.equal((await f.request('install')).type,'error');
+ f.fetched.length=0;f.network.set(home+f.changed,'new');assert.equal((await f.request('install')).release,'new');
+ assert.deepEqual(f.fetched,[home+f.changed]);assert.equal(await f.page(),'new');
+});
+
+test('referenced assets preserve URL encoding exactly, including spaces and Unicode in an original game path',async()=>{
+ const f=await fixture({stableName:'data/картинка с пробелом.js'});
+ assert.equal((await f.request('install')).release,'new');assert.equal(await f.page('','playing'),'new');
+ assert.deepEqual(await f.resource(f.stable),{status:200,body:'same'});
+ assert.deepEqual(f.fetched,[home+f.changed]);
+});
+test('a malformed new index is never accepted as a legacy current release, even when path keys also exist',async()=>{
+ const f=await fixture();await f.request('install');
+ const cache=await f.caches.open(prefix+'new'),record=await (await cache.match(marker)).json();
+ await cache.put(home+f.changed,new Response('new'));await cache.put(home+f.stable,new Response('same'));
+ record.entries[0][3]='../another-game';await cache.put(marker,new Response(JSON.stringify(record)));
+ const status=await f.request('status');assert.equal(status.installed,false);assert.equal(status.damaged,true);
+ assert.equal(await f.page(),home+'?game=blue-game&repair=1');
+});
+
+test('reader-aware software rollback keeps a healthy v2 release and old pins; future legacy writes and indexed writes interoperate',async()=>{
+ const f=await fixture();f.clients.push({id:'old-tab',url:home+'games/blue-game/'});
+ await f.page('','old-tab');assert.equal((await f.request('install')).release,'new');
+ f.clients.push({id:'new-tab',url:home+'games/blue-game/'});await f.page('','new-tab');
+ f.fetched.length=0;f.restart({referenced:false});
+ assert.equal((await f.request('status')).release,'new');assert.equal(await f.page('new-tab','','same-origin'),'new');assert.equal(await f.page('old-tab','','same-origin'),'old');
+ assert.equal((await f.request('install')).release,'new');assert.deepEqual(f.fetched,[]);
+ f.restart({referenced:false,release:'legacy-next',body:'legacy replacement'});assert.equal((await f.request('install')).release,'legacy-next');
+ const legacy=await f.caches.open(prefix+'legacy-next'),proof=await(await legacy.match(marker)).json();
+ assert.equal(proof.schema,undefined);assert.equal(await(await legacy.match(home+f.changed)).text(),'legacy replacement');assert.deepEqual(f.fetched,[home+f.changed]);
+ f.clients.push({id:'legacy-tab',url:home+'games/blue-game/'});await f.page('','legacy-tab');
+ f.fetched.length=0;f.restart({referenced:true,release:'indexed-next',body:'indexed replacement'});assert.equal((await f.request('install')).release,'indexed-next');
+ assert.equal((await(await(await f.caches.open(prefix+'indexed-next')).match(marker)).json()).schema,2);
+ assert.deepEqual(f.fetched,[home+f.changed]);assert.equal(await f.page('new-tab','','same-origin'),'new');assert.equal(await f.page('legacy-tab','','same-origin'),'legacy replacement');
+ assert.equal(await f.page(),'indexed replacement');
+});
+test('removal cannot race a navigation before pack selection has finished',async()=>{
+ const f=await fixture();await f.request('install');
+ const hold=f.holdMatch(prefix+'new',marker),navigation=f.page('','opening');
+ await hold.ready;try{const result=await f.request('remove');assert.equal(result.type,'error');assert.match(result.message,/Закройте игру/);}
+ finally{hold.release();}
+ assert.equal(await navigation,'new');assert.equal((await f.request('status')).installed,true);
+});
+test('a truncated JSON index cannot be treated as a legacy current release even with path keys',async()=>{
+ const f=await fixture();await f.request('install');const cache=await f.caches.open(prefix+'new');
+ await cache.put(home+f.changed,new Response('new'));await cache.put(home+f.stable,new Response('same'));
+ await cache.put(marker,new Response('{"schema":2,"entries":['));
+ assert.equal((await f.request('status')).installed,false);assert.equal(await f.page(),home+'?game=blue-game&repair=1');
+});
+
+test('obsolete packages and explicit removal empty unreachable cache entries before abandoning the cache handle',async()=>{
+ const f=await fixture();await f.request('install');f.clients.length=0;f.advance(11000);
+ f.restart({referenced:false,release:'legacy-next',body:'legacy replacement'});await f.request('install');
+ // The old v2 marker and any no-longer-referenced legacy backing must be
+ // emptied before delete, so persistent CacheStorage can release quota now.
+ const reaped=f.dropped.filter(x=>x.name.startsWith(prefix));assert.ok(reaped.length);assert.ok(reaped.every(x=>x.entries===0),JSON.stringify(reaped));
+ const other='blue:/blue/:assets:knopik-go';await(await f.caches.open(other)).put(home+'other',new Response('untouched'));
+ const before=f.dropped.length;await f.request('remove');
+ const removed=f.dropped.slice(before);assert.ok(removed.length);assert.ok(removed.every(x=>x.entries===0),JSON.stringify(removed));
+ assert.equal(await(await(await f.caches.open(other)).match(home+'other')).text(),'untouched');
+});
 test('leaving a game card cancels deferred Play even if the same card is reopened', async ()=>{
   let begin, finish;
   const started=new Promise(resolve=>{begin=resolve});
