@@ -557,7 +557,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./cape-explore.js?v=reef3"></script>
 <script src="./strata.js?v=1"></script><script src="./outcrops.js?v=1"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
-<script src="./cellar.js?v=qa-d539df4e57c0"></script>
+<script src="./cellar.js?v=qa-f2ba9e2b795f"></script>
 <script src="./pitbike.js?v=qa-f7f2608248a2"></script>
 <style>
 #southBeachHud :is(#pitAction,#pitSpeed){position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:18;font:clamp(15px,3.8dvh,23px)/1.1 Tiny,monospace}
@@ -586,7 +586,7 @@ body.pitRiding #southBeachHud #pitAction{bottom:max(10px,env(safe-area-inset-bot
 <script src="./field-camp-art.js?v=qa-90fe6296940e"></script>
 <link rel="stylesheet" href="./town-exchange.css?v=qa-37ff4639b6b9"><script src="./town-exchange.js?v=qa-59ff80769bb3"></script>
 <script src="./raids.js?v=qa-4a09f3a21cfb"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-5c0f59909a6a"></script>
-<script src="./jungle.js?v=qa-63dee8ac7396"></script><script src="./townsfolk.js?v=qa-1669ce4d92e8"></script><script src="./bay.js?v=qa-a5b3fd5b634b"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-7edc5fb537d7"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f79f98d6fedc"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-0e482b0a13e6"></script><script src="./house-details.js?v=qa-aff0a2dff799"></script><script src="./house-loot.js?v=qa-c242abe971de"></script><script src="./locker.js?v=qa-ad881c24951a"></script><link rel="stylesheet" href="./locker.css?v=qa-a1787e54206c">
+<script src="./jungle.js?v=qa-63dee8ac7396"></script><script src="./townsfolk.js?v=qa-1669ce4d92e8"></script><script src="./bay.js?v=qa-cc5799f6f7c1"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-7edc5fb537d7"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f79f98d6fedc"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-0e482b0a13e6"></script><script src="./house-details.js?v=qa-aff0a2dff799"></script><script src="./house-loot.js?v=qa-19852a826405"></script><script src="./locker.js?v=qa-ad881c24951a"></script><link rel="stylesheet" href="./locker.css?v=qa-a1787e54206c">
 <script src="./score.js?v=qa-b3385e26df6c"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -11123,8 +11123,8 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         points.push([l.label,l.x,l.z,lower?"cave":"arch",false,[l.x,l.z]]);
       }
       points.push(["Чёрная кочка · гарнизон",...voyage.sites.bogfort,"camp",true,voyage.sites.bogfort])
-      const den=Harbour.homes.find(h=>h.name==="Красный туз")
-      if(den)points.push(["Красный туз · Подвал",...Fl(den.x,den.z),null,false,Fl(...Harbour.town(den,den.door,den.l+.8))])
+      const den=Harbour.homes.find(h=>h.name==="Чёрный прилив")
+      if(den)points.push(["Чёрный прилив · Подвал",...Fl(den.x,den.z),null,false,Fl(...Harbour.town(den,den.door,den.l+.8))])
       const boutique=Harbour.atelier
       points.push(["KORDA · Одежда",...Fl(boutique.x,boutique.z),"atelier",false,Fl(boutique.x,boutique.z+2.2)])
       points.push(["Фонтан Ракушек",...Fl(-3,-48),null,false,Fl(.4,-48),true])
@@ -12001,7 +12001,7 @@ for(let j=iz-139;j<=iz+139;j++){
           }
           const paints=[0xe36038,0x437aa0,0x259584,0xeeab32,0xc44a57,0x74963a,0xe68c47];
           const hue=paints[i%7],nearZ=-l+.39;
-          if(h.name==="Красный туз"){
+          if(h.name==="Чёрный прилив"){
             box(oak,0,.052,-.84,1.66,.08,1.5)
             for(let k=-3;k<=3;k++)box(0x432234,k*.211,.103,-.84,.198,.04,1.34)
             for(const sign of [-1,1])box(gold,0,.143,-.84+.49*sign,1.46,.036,.061)
@@ -12622,7 +12622,7 @@ for(let j=iz-139;j<=iz+139;j++){
         }
         return;
       }
-      if(facade.name==="Красный туз"){
+      if(facade.name==="Чёрный прилив"){
         d(0x492333,0,2.52,j+.15,1.06,1.06,.14,0,0,.785)
         d(0xf4bd62,0,2.52,j+.25,.88,.88,.09,0,0,.785)
         d(0xc32940,0,2.52,j+.33,.72,.72,.09,0,0,.785)
@@ -27664,7 +27664,7 @@ diffuseColor.a*=wetlandAlpha;`,
     Te("#southBeachHud").append(cellarButton)
     function cellarReady(){
       const room=Harbour.room
-      if(room?.name!=="Красный туз"||landing||!W||qt.paused||w.photo||qt.combat.wheelOpen||Go2UI.modal()||LastLight.active||KordaTitle.active||PitBike.riding||FieldStealth.isCarrying())return false
+      if(room?.name!=="Чёрный прилив"||landing||!W||qt.paused||w.photo||qt.combat.wheelOpen||Go2UI.modal()||LastLight.active||KordaTitle.active||PitBike.riding||FieldStealth.isCarrying())return false
       const p=k().p,[x,z]=Harbour.local(room,...Nf(p.x,p.z))
       return Math.hypot(x,z+.84)<2.05
     }

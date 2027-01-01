@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs')
 const load=(file,name)=>vm.runInNewContext(fs.readFileSync(__dirname+'/../'+file+'.js','utf8')+';'+name)
 const casino=load('cellar','RedAce')
-test('the Red Ace is a separate house with a clear doorway on the east edge',()=>{
-  const {homes,names}=load('bay','ShellBay'),[x,z,w,d]=homes[names.indexOf('Красный туз')]
+test('the Black Tide is a separate house with a clear doorway on the east edge',()=>{
+  const {homes,names}=load('bay','ShellBay'),[x,z,w,d]=homes[names.indexOf('Чёрный прилив')]
   assert(x>80&&x+w/2<94)
   for(const [u,v,a,b] of homes.slice(0,-1))assert(Math.abs(u-x)>(a+w)/2||Math.abs(v-z)>(b+d)/2)
 })

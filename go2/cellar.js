@@ -1,4 +1,4 @@
-// The Red Ace. All payouts include the stake. Settle once, before animating.
+// The Black Tide. All payouts include the stake. Settle once, before animating.
 const RedAce=(()=>{
   const bets=[1,3,5],sectors=[0,2,0,0,3,0,2,0,2,0,0,2]
   const gold='#ffda83',cream='#fff0ce',pink='#ff7286',aqua='#81ffcf'
@@ -300,7 +300,7 @@ const RedAce=(()=>{
       if(i%2)add(scene,new T.PointLight(i<0?0xff5634:0x31ffdb,12,7,1.65),x,3.47,1.3)
     }
     box(scene,brass,0,4.1,-.38,5.84,.85,.14)
-    plate(scene,0,4.1,-.3,5.72,.74,'♦  КРАСНЫЙ ТУЗ  ♦',pink,'#2c1022')
+    plate(scene,0,4.1,-.3,5.72,.74,'♦  ЧЁРНЫЙ ПРИЛИВ  ♦',pink,'#2c1022')
     const leave=group(scene,5.25,4.14,-.38)
     button(plate(leave,0,0,.06,2.6,.62,'↑  НАВЕРХ',gold,'#36182a'),-1,'back')
     box(leave,brass,0,0,0,2.68,.7,.08)
@@ -448,7 +448,7 @@ const RedAce=(()=>{
     const {scene,camera,hit,stations,lamps,leave,tokens,sparks,vignette}=build(T)
     const surface=document.createElement('div')
     surface.style.cssText='position:fixed;inset:0;z-index:3400;touch-action:none;cursor:pointer;background:#100b19;outline:none'
-    surface.tabIndex=0;surface.setAttribute('aria-label','Красный туз. 1–4 — выбор, плюс и минус — ставка, Escape — назад')
+    surface.tabIndex=0;surface.setAttribute('aria-label','Чёрный прилив. 1–4 — выбор, плюс и минус — ставка, Escape — назад')
     document.body.classList.add('landing');document.body.append(surface);surface.focus()
     const ray=new T.Raycaster(),pointer=new T.Vector2(),eye=new T.Vector3(),aim=new T.Vector3()
     let selected=-1,zoom=0,bet=0,round=null,age=0,closing=false,fade=1,depart=false

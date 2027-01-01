@@ -55,7 +55,7 @@ const HouseLoot=(()=>{
     }
     function find(p){
       const h=Harbour.room
-      if(h?.name==="Красный туз")return null // The cellar hatch owns the interaction here.
+      if(h?.name==="Чёрный прилив")return null // The cellar hatch owns the interaction here.
       if(h&&!h.ruin&&h.level<.3&&abs(p.y-h.base-.115)<1.02){
         const [u,v]=Harbour.local(h,...Nf(p.x,p.z))
         if(abs(u)<h.r-.12&&abs(v)<h.l-.12)
