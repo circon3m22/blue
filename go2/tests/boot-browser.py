@@ -56,7 +56,10 @@ with sync_playwright() as pw:
   result=snapshot(f);assert result['hidden'] and 'boot-interrupted' not in result['root'];print('RESTORE',json.dumps(result,ensure_ascii=False),flush=True)
  else:
   f=frame('winter');state(f,'error');assert target(f,'#goatBootReload') and target(f,'#bootExit');print('WINTER',json.dumps(snapshot(f),ensure_ascii=False),flush=True);shot('no-webgl-winter')
-  click(f.locator('#goatBootReload'));f.locator('html').evaluate("()=>location.search.includes('go2.retry=')")
+  # The old document already has data-state=error. Wait for the retry navigation first.
+  winter=p.locator('iframe').element_handle().content_frame()
+  click(f.locator('#goatBootReload'))
+  winter.wait_for_url('**/winter.html?**go2.retry=**',wait_until='domcontentloaded',timeout=30000)
   # The iframe navigates; an error on the new document is allowed on the disabled GPU.
   state(f,'error');retry=f.locator('html').evaluate('()=>location.href');assert 'go2.retry=' in retry and retry.endswith('#intro:approach'),retry
   click(f.locator('#bootExit'));f.locator('#titleScene').wait_for(state='visible');print('RETRY RETURN',retry,flush=True)
