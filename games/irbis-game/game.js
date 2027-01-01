@@ -658,9 +658,9 @@
     schedule(group,scene,now,id);
     return true;
   }
-  function matching(x,y,kind) {
+  function matching(x,y,kind,targets) {
     if(!scene)return null;
-    for(const target of document.elementsFromPoint(x,y)) {
+    for(const target of targets??document.elementsFromPoint(x,y)) {
       const hit=target.closest(".hotspot");
       if(!hit||!scene.stage.contains(hit))continue;
       if(target===hit && hit.localName==="svg")continue;
@@ -675,8 +675,8 @@
     }
     return null;
   }
-  function checkHover(x,y) {
-    const item=matching(x,y,"hover");
+  function checkHover(x,y,known) {
+    const item=known===undefined?matching(x,y,"hover"):known;
     if(!item){lastHover=null;return false;}
     const destination=item.hover.dest;
     if(protectedCursor && (destination==="previous" || typeof destination==="number" && destination<=seq))return false;
@@ -739,7 +739,8 @@
     if(!matrix)return false;
     return [[0,0],[margin,0],[-margin,0],[0,margin],[0,-margin]].every(([dx,dy])=>{
       const q=new DOMPoint(p.x+dx,p.y+dy).matrixTransform(matrix);
-      const h=matching(q.x,q.y,"hover"),c=matching(q.x,q.y,"click");
+      const targets=document.elementsFromPoint(q.x,q.y);
+      const h=matching(q.x,q.y,"hover",targets),c=matching(q.x,q.y,"click",targets);
       return !h && !goalLink(c);
     });
   }
@@ -787,7 +788,9 @@
       styleStart();
     }
     const at=worldPoint(x,y),p=scene?.start;
-    return p&&at&&Math.hypot(at.x-p.x,at.y-p.y)<=26&&!matching(x,y,"hover")&&!goalLink(matching(x,y,"click"));
+    if(!p||!at||Math.hypot(at.x-p.x,at.y-p.y)>26)return false;
+    const targets=document.elementsFromPoint(x,y);
+    return !matching(x,y,"hover",targets)&&!goalLink(matching(x,y,"click",targets));
   }
   function finish(item,fromHover=false){
     transferringTrail=true;
@@ -795,9 +798,14 @@
     finally{transferringTrail=false;}
   }
   function routeProbe(x,y,moving){
-    const run=trail.current(), item=matching(x,y,"hover"), click=matching(x,y,"click");
+    const run=trail.current();
     if(!run&&!ctrlActive())return false;
-    if(run&&moving){
+    // One browser hit-stack per unchanged trajectory sample. Hover and click
+    // keep their separate blocking/precedence rules. No spatial samples are
+    // skipped, even for coalesced or rapid movement and moving obstacles.
+    const targets=document.elementsFromPoint(x,y);
+    const item=matching(x,y,"hover",targets),click=matching(x,y,"click",targets);
+    if(run&&moving&&!run.moved){
       const p=worldPoint(x,y),start=run.origin;
       if(p&&start&&Math.hypot(p.x-start.x,p.y-start.y)>28)run.moved=true;
     }
@@ -816,7 +824,7 @@
       return false;
     }
     if(goal&&item===click&&(run?.moved||ctrlActive()))return false;
-    return checkHover(x,y);
+    return checkHover(x,y,item);
   }
   function startRoute(id,x,y){
     if(!nearStart(x,y)||performance.now()<blockedUntil||!trail.start(id,scene,{x,y}))return false;

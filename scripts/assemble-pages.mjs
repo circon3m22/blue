@@ -6,6 +6,7 @@ import { optimizeLauncherArt, versionBlueTile, versionGoTile } from './optimize-
 import { buildGo2Offline } from './go2-offline.mjs';
 import { tapDesktopEntry, tapPhonePage } from './tap-phone.mjs';
 import { optimizeIrbisAudio, optimizeKnopikGoAudio } from './optimize-irbis-audio.mjs';
+import { pruneIrbisUnusedVisuals } from './irbis-visual-prune.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const target = join(root, '_site');
@@ -25,7 +26,7 @@ if (!goUsers.length) throw new Error('Missing Knopik GO access list');
 const games = {
   'knopik-tap': { exportDir: 'out' },
   'knopik-go': { exportDir: 'out' },
-  'irbis-game': { version: '3.2.2 BETA' },
+  'irbis-game': { version: '3.2.3 BETA' },
   ottisk: { version: '0.2.6' },
   'blue-game': { version: '0.1.8' },
 };
@@ -98,6 +99,12 @@ for (const [id, build] of Object.entries(builds)) {
   if (id === 'irbis-game') {
     const { tracks, bytesSaved } = await optimizeIrbisAudio(destination, join(root, '.blue-build/irbis-audio'));
     console.log(`Optimized Irbis audio: ${tracks} tracks, ${bytesSaved} bytes saved`);
+    const visual = await pruneIrbisUnusedVisuals(destination, {
+      referenceRoots: [target, ...Object.values(builds).map(game => game.source)],
+      auditedSourceRoot: build.source,
+      extraText: [gate, aura, one, oneCloud, playtime],
+    });
+    console.log(`Pruned unreachable Irbis export art: ${visual.files} files, ${visual.bytesSaved} bytes saved, guarded=${visual.guarded}`);
   }
   const entries = [];
   for (const file of await files(destination)) {
