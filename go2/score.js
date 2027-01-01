@@ -102,10 +102,17 @@ const KordaScore = (() => {
     return true
   }
   const desired=()=>bikeMusic?bikeTrack:region==='siege'||region==='vault'&&fighting?'siege':fighting?'battle':region
+  function musicGain(value){
+    const now=context.currentTime
+    output.gain.cancelScheduledValues(now)
+    if(globalThis.KordaMix?.applyGain)KordaMix.applyGain(output.gain,value,context,.08)
+    else if(context.state==='running')output.gain.setTargetAtTime(value,now,.08)
+    else output.gain.setValueAtTime(value,now)
+  }
   async function update(advance=false) {
     if (!context || dying) return
     const name=desired()
-    output.gain.setTargetAtTime(enabled ? Campaign.musicLevel*(name === 'battle'||name==='siege' ? .37 : .36) : 0, context.currentTime, .08)
+    musicGain(enabled ? Campaign.musicLevel*(name === 'battle'||name==='siege' ? .37 : .36) : 0)
     if (!enabled) { clearTimeout(timer); pending=null; return }
     const same=current?.name===name
     if (same && advance!==true) {

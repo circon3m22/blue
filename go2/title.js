@@ -76,11 +76,52 @@ const KordaTitle=(()=>{
     by('titleGraphics').textContent='Графика · '+KordaPro.labels[mode]
   }
   const hidden=()=>window.go2CloudPaused||document.hidden||(film&&window.go2Portrait)
+  let themeBus=null,volumeRoute=null
+  function themeLevel(){
+    return Campaign.masterLevel*(film ? .79*Campaign.introLevel : .57*Campaign.musicLevel)
+  }
+  // Phones keep the hardware volume and ignore audio.volume. A gain on the
+  // same document is the only control that actually reaches the speaker.
+  function openThemeBus(){
+    if(themeBus)return themeBus
+    const Context=window.AudioContext||window.webkitAudioContext
+    if(!Context)return null
+    try{
+      const ctx=new Context(),gain=ctx.createGain()
+      gain.gain.value=themeLevel()
+      ctx.createMediaElementSource(theme).connect(gain).connect(ctx.destination)
+      themeBus={ctx,gain}
+      return themeBus
+    }catch(error){
+      console.warn('GO 2 menu volume',error)
+      return null
+    }
+  }
+  function armTheme(){
+    if(volumeRoute==='bus'&&!themeBus)openThemeBus()
+    if(themeBus&&themeBus.ctx.state==='suspended')themeBus.ctx.resume().catch(()=>{})
+  }
   function setVolume(){
-    theme.volume=Campaign.masterLevel*(film ? .79*Campaign.introLevel : .57*Campaign.musicLevel)
+    const level=themeLevel()
+    if(volumeRoute===null){
+      const probe=level>0.5?0.2:0.8
+      theme.volume=probe
+      volumeRoute=Math.abs(theme.volume-probe)<0.001?'element':'bus'
+    }
+    if(volumeRoute==='bus'){
+      const bus=openThemeBus()
+      if(bus){
+        const now=bus.ctx.currentTime
+        bus.gain.gain.cancelScheduledValues(now)
+        bus.gain.gain.setValueAtTime(level,now)
+        if(bus.ctx.state==='suspended')bus.ctx.resume().catch(()=>{})
+      }
+    }
+    theme.volume=level
   }
   addEventListener('go2volume',setVolume)
   function play(){
+    armTheme()
     if(active&&!film&&!hidden()&&enabled())theme.play().catch(sync)
     else theme.pause()
     sync()
@@ -201,6 +242,7 @@ const KordaTitle=(()=>{
     lastMedia=theme.currentTime;stallAge=0
     if(theme.error)theme.load()
     unlock.hidden=true
+    armTheme()
     // The preflight wait has no film images, labels or progress overlay.
     // The first actual moving frame removes this blackout.
     const playback=theme.play()

@@ -73,10 +73,18 @@
   function room(ctx,inside){const c=contexts.get(ctx);if(!c||c.room===!!inside)return;c.room=!!inside;
     for(const {wet} of c.reverbs)wet.gain.setTargetAtTime(c.room?.085:0,ctx.currentTime,.11);
   }
-  function sync(){for(const [ctx,c] of contexts){if(ctx.state==='closed'){contexts.delete(ctx);continue}for(const {kind,input} of c.faders)input.gain.setTargetAtTime(level(kind),ctx.currentTime,.045)}}
+  function applyGain(param,value,ctx,seconds=.045){
+    const now=ctx.currentTime
+    param.cancelScheduledValues(now)
+    // A suspended context is the pause menu and the phone lock screen.
+    // A target ramp booked at a frozen clock never becomes the new level.
+    if(ctx.state==='running')param.setTargetAtTime(value,now,seconds)
+    else param.setValueAtTime(value,now)
+  }
+  function sync(){for(const [ctx,c] of contexts){if(ctx.state==='closed'){contexts.delete(ctx);continue}for(const {kind,input} of c.faders)applyGain(input.gain,level(kind),ctx)}}
   if(typeof addEventListener==='function'){
     addEventListener('go2volume',sync);
     addEventListener('pagehide',e=>{if(!e.persisted){for(const c of contexts.values())for(const {input} of c.faders)input.disconnect();contexts.clear();}});
   }
-  global.KordaMix=Object.freeze({footstepWindow,interior,musicTrim,trackStats,ceilingCurve,connectMaster,detachMaster,channel,room,sync});
+  global.KordaMix=Object.freeze({footstepWindow,interior,musicTrim,trackStats,ceilingCurve,connectMaster,detachMaster,channel,room,sync,applyGain});
 })(globalThis);

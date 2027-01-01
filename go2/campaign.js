@@ -261,13 +261,24 @@ const Campaign=(()=>{
   }
   applyUI()
   const buses=new Map()
+  function writeGain(param,value,ctx,seconds=.025){
+    if(globalThis.KordaMix?.applyGain)KordaMix.applyGain(param,value,ctx,seconds)
+    else{const now=ctx.currentTime;param.cancelScheduledValues(now);param.setValueAtTime(value,now)}
+  }
   function master(context){
     if(!buses.has(context)){
       const node=context.createGain()
       node.gain.value=window.go2Standby?0:values.master/100
       if(window.go2Standby)window.addEventListener('go2land',()=>{
-        node.gain.setTargetAtTime(values.master/100,context.currentTime,.12)
+        writeGain(node.gain,values.master/100,context,.12)
       },{once:true})
+      // Pause suspends this context, so a slider move is silent until play
+      // continues. Put the saved levels back the moment audio actually runs.
+      context.addEventListener('statechange',()=>{
+        if(context.state!=='running'||window.go2Standby)return
+        writeGain(node.gain,values.master/100,context,.02)
+        window.dispatchEvent(new Event('go2volume'))
+      })
       if(globalThis.KordaMix)KordaMix.connectMaster(context,node);else node.connect(context.destination)
       // The shell outlives this document. Detach loops on chapter changes.
       window.addEventListener('pagehide',event=>{if(!event.persisted){globalThis.KordaMix?.detachMaster?.(node);node.disconnect()}})
@@ -280,7 +291,7 @@ const Campaign=(()=>{
     try{localStorage.setItem('go2.pref.'+key,value)}catch{}
     if(key==='master')for(const [ctx,bus] of buses){
       if(ctx.state==='closed')buses.delete(ctx)
-      else bus.gain.setTargetAtTime(value/100,ctx.currentTime,.025)
+      else writeGain(bus.gain,value/100,ctx)
     }
     if(['music','master','intro','sfx','ambient','radio'].includes(key))window.dispatchEvent(new Event('go2volume'))
     if(key==='classicPixels')window.dispatchEvent(new Event('go2ink'))
