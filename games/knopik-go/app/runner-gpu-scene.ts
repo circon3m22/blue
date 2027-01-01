@@ -1,13 +1,13 @@
 import { RunnerCanvasPainter, runnerCanvasTransform } from "./runner-canvas.ts";
 import { runnerPathBounds } from "./runner-path-bounds.ts";
 import type { RunnerBounds, RunnerProjectedPath, RunnerSceneNode } from "./runner-scene-model.ts";
-import { GPU_IDENTITY, gpuContours, gpuHasHoles, gpuMultiply, gpuPoint, gpuStroke, gpuTriangulate, type GpuContour, type GpuMatrix, type GpuPoint } from "./runner-gpu-geometry.ts";
+import { GPU_IDENTITY, gpuContours, gpuHasHoles, gpuNonzeroTriangles, gpuMultiply, gpuPoint, gpuStroke, gpuTriangulate, type GpuContour, type GpuMatrix, type GpuPoint } from "./runner-gpu-geometry.ts";
 import { gpuCommandBounds, gpuQuad, type GpuCommand, type GpuFrame, type GpuTexture } from "./runner-gpu-batch.ts";
 
 type Color=[number,number,number,number];
 type Vertex=[number,number,number,number];
 type State={matrix:GpuMatrix;fill:string;stroke:string;width:number;join:string;cap:string;alpha:number;fillAlpha:number;strokeAlpha:number;clips:GpuPoint[][];fontSize:number;fontFamily:string;anchor:string};
-type Geometry={key:string|RunnerProjectedPath;contours:GpuContour[]|null;triangles:GpuPoint[]|null;fillUnion:boolean;stroke?:{width:number;points:GpuPoint[]}};
+type Geometry={key:string|RunnerProjectedPath;contours:GpuContour[]|null;triangles:GpuPoint[]|null;nonzeroTriangles?:GpuPoint[]|null;fillUnion:boolean;stroke?:{width:number;points:GpuPoint[]}};
 type ClipInfo={sign:number;rect:{left:number;right:number;top:number;bottom:number}|null};
 type Presentation={version:number;fill:string|null;stroke:string|null;numbers:Partial<Pick<State,"width"|"fillAlpha"|"strokeAlpha"|"fontSize">>;strings:Partial<Pick<State,"join"|"cap"|"fontFamily"|"anchor">>};
 const NUMERIC_ATTRIBUTES=[["stroke-width","width"],["fill-opacity","fillAlpha"],["stroke-opacity","strokeAlpha"],["font-size","fontSize"]] as const;
@@ -262,9 +262,17 @@ export class RunnerGpuScene {
     }
     if(node.tag==="path"||node.tag==="rect") {
       const geometry=this.path(node);this.stats.paths++;
-      if(geometry.triangles===null||state.stroke!=="none"&&(state.cap!=="butt"||state.join!=="miter"))this.rasterPath(node,state,destination,typeof geometry.key==="string"?geometry.key:node.getAttribute("d")??"");
+      let triangles=geometry.triangles,fillUnion=geometry.fillUnion;
+      // Only the authored, opaque urban ground batches need the nonzero sweep.
+      // Never change sprite/font textures, transparent art, strokes, clipping,
+      // detail level, camera, or general SVG fallback semantics.
+      if(triangles===null&&geometry.contours&&node.projectedPath&&node.getAttribute("data-runner-urban-street")!==null&&state.stroke==="none"&&state.alpha===1&&state.fillAlpha===1&&/^#[0-9a-f]{6}$/i.test(state.fill)&&(node.getAttribute("fill-rule")??"nonzero")==="nonzero"){
+        if(geometry.nonzeroTriangles===undefined)geometry.nonzeroTriangles=gpuNonzeroTriangles(geometry.contours);
+        if(geometry.nonzeroTriangles!==null){triangles=geometry.nonzeroTriangles;fillUnion=false;}
+      }
+      if(triangles===null||state.stroke!=="none"&&(state.cap!=="butt"||state.join!=="miter"))this.rasterPath(node,state,destination,typeof geometry.key==="string"?geometry.key:node.getAttribute("d")??"");
       else {
-        if(state.fill!=="none")this.shape(geometry.triangles,state,this.color(state.fill,state.alpha*state.fillAlpha),destination,geometry.fillUnion);
+        if(state.fill!=="none")this.shape(triangles,state,this.color(state.fill,state.alpha*state.fillAlpha),destination,fillUnion);
         if(state.stroke!=="none"&&geometry.contours){
           const nonScaling=node.getAttribute("vector-effect")==="non-scaling-stroke",s=nonScaling?{...state,matrix:GPU_IDENTITY}:state;
           let points:GpuPoint[];

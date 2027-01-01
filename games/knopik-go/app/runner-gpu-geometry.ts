@@ -83,6 +83,69 @@ export function gpuTriangulate(points: GpuPoint[]): GpuPoint[] | null {
   if(remaining.length===3)out.push(...remaining.map(i=>p[i]));return out;
 }
 
+/** Nonzero winding fill for bounded straight polygon batches, including
+ * counter-wound overlaps when the projected road folds over a roof ramp.
+ * Between vertex/intersection heights the edge order is fixed. Walking their
+ * signed winding yields disjoint trapezoids: interiors, holes and overlap
+ * cancellation are preserved without uploading camera-dependent SVG rasters.
+ * Return null for an unsupported or unreasonably large batch; keep its exact
+ * Canvas fallback rather than silently dropping any geometry. */
+export function gpuNonzeroTriangles(contours:GpuContour[]):GpuPoint[]|null {
+  const EPS=1e-8;
+  type Edge={y:number;end:number;x:number;slope:number;winding:number};
+  const edges:Edge[]=[],heights:number[]=[];
+  for(const contour of contours){
+    if(!contour.closed)return null;
+    const p=contour.points;if(p.length<3)continue;
+    for(let i=0;i<p.length;i++){
+      const a=p[i],b=p[(i+1)%p.length];
+      if(!Number.isFinite(a[0])||!Number.isFinite(a[1]))return null;
+      heights.push(a[1]);
+      if(a[1]===b[1])continue;
+      const low=a[1]<b[1]?a:b,high=low===a?b:a;
+      edges.push({y:low[1],end:high[1],x:low[0],slope:(high[0]-low[0])/(high[1]-low[1]),winding:low===a?1:-1});
+      if(edges.length>256)return null;
+    }
+  }
+  const xAt=(edge:Edge,y:number)=>edge.x+edge.slope*(y-edge.y);
+  for(let i=0;i<edges.length;i++)for(let j=0;j<i;j++){
+    const a=edges[i],b=edges[j],lo=Math.max(a.y,b.y),hi=Math.min(a.end,b.end);
+    if(hi-lo<EPS)continue;
+    const d0=xAt(a,lo)-xAt(b,lo),d1=xAt(a,hi)-xAt(b,hi);
+    if((d0<0&&d1>0)||(d0>0&&d1<0)){
+      const y=lo+(hi-lo)*d0/(d0-d1);
+      if(y-lo>EPS&&hi-y>EPS)heights.push(y);
+    }
+  }
+  heights.sort((a,b)=>a-b);
+  const breaks:number[]=[];
+  for(const y of heights)if(!breaks.length||y-breaks[breaks.length-1]>EPS)breaks.push(y);
+  if(breaks.length>512)return null;
+  const out:GpuPoint[]=[];
+  for(let i=1;i<breaks.length;i++){
+    const lo=breaks[i-1],hi=breaks[i],mid=(lo+hi)/2,active:{x:number;edge:Edge}[]=[];
+    for(const edge of edges)if(edge.y<mid&&edge.end>mid)active.push({x:xAt(edge,mid),edge});
+    active.sort((a,b)=>a.x-b.x);
+    let winding=0,left:Edge|null=null;
+    for(let k=0;k<active.length;){
+      const boundary=active[k],x=boundary.x;let sum=0;
+      // Coincident edges change winding together, not through thin slivers.
+      while(k<active.length&&Math.abs(active[k].x-x)<EPS)sum+=active[k++].edge.winding;
+      const previous=winding;winding+=sum;
+      if(previous===0&&winding!==0)left=boundary.edge;
+      else if(previous!==0&&winding===0&&left){
+        const a:GpuPoint=[xAt(left,lo),lo],b:GpuPoint=[xAt(boundary.edge,lo),lo],
+          c:GpuPoint=[xAt(boundary.edge,hi),hi],d:GpuPoint=[xAt(left,hi),hi];
+        if(a[0]>b[0]+EPS||d[0]>c[0]+EPS||![a[0],b[0],c[0],d[0]].every(Number.isFinite))return null;
+        out.push(a,b,c,a,c,d);left=null;
+        if(out.length>12000)return null;
+      }
+    }
+    if(winding!==0)return null;
+  }
+  return out;
+}
+
 /** Convex SVG clips (terrain rectangles and façade planes) retain painter order
  * while reducing the emitted geometry to pixels that can reach the viewport. */
 export function gpuClip(points: GpuPoint[], clip: GpuPoint[]): GpuPoint[] {
