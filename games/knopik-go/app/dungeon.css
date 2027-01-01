@@ -20,7 +20,7 @@
 .dungeon-water-flow { animation: dungeon-current 2.2s linear infinite; }.dungeon-steam { transform-box: fill-box; transform-origin: bottom; animation: dungeon-steam 600ms steps(4,end) infinite; }
 /* Some engines keep SVG CSS animations alive in hidden groups. */
 [data-current-bed][display="none"] .dungeon-water-flow { animation: none; }
-.adventure-scene[data-game-phase="paused"] :is(.dungeon-water-flow,.dungeon-steam),.adventure-scene[data-game-phase="levels"] :is(.dungeon-water-flow,.dungeon-steam) { animation-play-state: paused; }
+:is(.adventure-scene,.dungeon-camera-water)[data-game-phase="paused"] :is(.dungeon-water-flow,.dungeon-steam),:is(.adventure-scene,.dungeon-camera-water)[data-game-phase="levels"] :is(.dungeon-water-flow,.dungeon-steam) { animation-play-state: paused; }
 @keyframes dungeon-current { 50% { transform: translateY(-9px); opacity: .35; } }
 @keyframes dungeon-steam { 50% { transform: translateY(-5px) scaleY(1.1); opacity: .6; } }
 @media(max-width:360px) { .dungeon-zone-tabs { gap: 6px; }.dungeon-zone-tabs>button { flex-direction: column; gap: 0; min-height: 61px; }.dungeon-zone-tabs svg { width: 30px; height: 30px; }.dungeon-zone-tabs span { font-size: 15px; }.dungeon-campaign-menu { gap: 12px; padding: 12px; }.dungeon-zone-summary { padding: 9px; gap: 7px; }.dungeon-zone-summary h3 { font-size: 21px; }.dungeon-zone-summary p { font-size: 13px; }.dungeon-zone-weapon { width: 59px; }.dungeon-zone-weapon svg { width: 56px; }.dungeon-weapon-strip { max-width: calc(100% - 148px); }.dungeon-map-legend { gap: 8px; font-size: 13px; } }

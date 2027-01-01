@@ -80,15 +80,19 @@ export const AdventureScene = memo(forwardRef<SVGSVGElement, {weaponTier?:number
   const data=layout??engine?.levelData??adventureLevel(level);
   const simpleLighting=desktop&&area==="sewer"&&data.id===1;
   const prefix = `adventure-${useId().replaceAll(":", "")}`;
-  // The static plane is only safe on maps whose current artwork does not
-  // have to stay interleaved with this immutable environment.
-  const layered=dungeonCameraLayers&&!desktop&&area==="sewer"&&graphicsQuality==="ultra"&&data.currents.length===0;
+  // Keep the original depth order even on wet maps. Their changing water
+  // stays below the immutable decor/lighting plane and above the ground.
+  const layered=dungeonCameraLayers&&!desktop&&area==="sewer"&&graphicsQuality==="ultra";
+  const waterLayer=layered&&data.currents.length>0;
   // A hidden <use href> can still instantiate a browser-owned copy. For mobile
   // solo dungeons let the renderer link a rig as part of its first visible pose.
   const deferEnemyMeshes=dungeonCameraLayers&&!desktop&&area==="sewer"&&graphicsQuality==="ultra";
   return <>
+    {waterLayer&&<svg className="dungeon-camera-water" data-dungeon-camera-water="" aria-hidden="true" viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges">
+      <g transform={`scale(1 ${ADVENTURE_DEPTH})`}><LevelChambers prefix={prefix} id={level} layout={data} pass="water"/></g>
+    </svg>}
     {layered&&<svg className="dungeon-camera-scenery" data-dungeon-camera-scenery="" aria-hidden="true" viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges">
-      <g transform={`scale(1 ${ADVENTURE_DEPTH})`}><LevelChambers prefix={prefix} id={level} layout={data} pass="scenery"/></g>
+      <g transform={`scale(1 ${ADVENTURE_DEPTH})`}><LevelChambers prefix={prefix} id={level} layout={data} pass={waterLayer?"over-water":"scenery"}/></g>
     </svg>}
     <svg ref={ref} className="adventure-scene" data-dungeon-camera-live={layered?"":undefined} data-defer-enemy-meshes={deferEnemyMeshes?"":undefined} data-render-quality={graphicsQuality} data-home-layout={area==="apartment"&&!legacyHome?"expanded":"legacy"} viewBox="0 0 480 600" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" role={area === "apartment" && onDestination ? "group" : "img"} aria-label={area === "apartment" ? "Квартира Кнопика: гостиная, прихожая, бар, гардеробная, сейфовая и лаборатория" : area === "basement" ? "Подвал с проломом в канализацию, вид сверху" : `Уровень ${level}: ${data.rooms.length} залов канализации с Сахурами, вид с перспективой`}>
     <defs>
@@ -166,6 +170,7 @@ export class AdventureRenderer {
   private gpuGround: DungeonGpuGround|null=null;
   private gpuLayout:AdventureLevel|null=null;
   private scenery:SVGSVGElement|null;
+  private waterPlane:SVGSVGElement|null;
   private sceneryCamera:DungeonCameraPlane|null;
   dispose(){this.gpuGround?.dispose();this.gpuGround=null;this.gpuLayout=null;this.sceneryCamera?.reset();}
   private propDepth=new WeakMap<Element,number>();
@@ -190,8 +195,9 @@ export class AdventureRenderer {
     this.knopik = new KnopikAnimator(this.playerBody);
     this.companionNode=svg.querySelector("[data-coop-partner]");this.companionBody=svg.querySelector("[data-coop-partner-body]");this.companionAnimator=new KnopikAnimator(this.companionBody);const energy=svg.querySelector("[data-coop-energy]");this.companionEnergy=energy?new DungeonEnergyRenderer(energy,reducedMotion):null;
     this.scenery=svg.parentElement?.querySelector<SVGSVGElement>(":scope > [data-dungeon-camera-scenery]")??null;
+    this.waterPlane=svg.parentElement?.querySelector<SVGSVGElement>(":scope > [data-dungeon-camera-water]")??null;
     this.sceneryCamera=this.scenery?new DungeonCameraPlane(this.scenery):null;
-    this.dungeon = new DungeonRenderer(svg,reducedMotion,this.scenery);this.air=new UltraAtmosphereRenderer(svg);this.actorLight=new UltraActorLightRenderer(svg);this.eventLights=new UltraEventLightRenderer(svg);this.propNodes=[...Array.from(svg.querySelectorAll("[data-dungeon-prop-y]")),...Array.from(svg.querySelectorAll("[data-home-prop-y]"))];
+    this.dungeon = new DungeonRenderer(svg,reducedMotion,this.scenery,this.waterPlane);this.air=new UltraAtmosphereRenderer(svg);this.actorLight=new UltraActorLightRenderer(svg);this.eventLights=new UltraEventLightRenderer(svg);this.propNodes=[...Array.from(svg.querySelectorAll("[data-dungeon-prop-y]")),...Array.from(svg.querySelectorAll("[data-home-prop-y]"))];
     for(const node of this.propNodes)this.propDepth.set(node,Number(node.getAttribute('data-dungeon-prop-y')??node.getAttribute('data-home-prop-y')));
     this.enemies = Array.from(svg.querySelectorAll<SVGGElement>("[data-enemy]")).sort((a,b)=>Number(a.getAttribute("data-enemy"))-Number(b.getAttribute("data-enemy"))); this.bulletNodes = Array.from(svg.querySelectorAll("[data-bullet]"));
     this.sahurRigs=this.enemies.map(node=>{const rig=node.querySelector("[data-sahur-rig]");return rig?new SahurRigAnimator(rig):null;});
@@ -236,12 +242,16 @@ export class AdventureRenderer {
         this.dispose();this.gpuLayout=engine.levelData;
         // The bounded scenery layer already composites its original vector floor.
         // Do not also rasterize and upload a full-level texture for that same art.
-        if(!this.sceneryCamera?.canComposite)this.gpuGround=DungeonGpuGround.create(this.svg,engine.levelData,this.scenery??this.svg);
+        // Wet maps keep their original GPU (or SVG) ground under the dynamic
+        // water plane; the bounded scenery plane contains only the upper art.
+        if(this.waterPlane||!this.sceneryCamera?.canComposite)this.gpuGround=DungeonGpuGround.create(this.svg,engine.levelData,this.waterPlane??this.scenery??this.svg);
       }
       this.gpuGround?.paint(camera,this.viewportWidth,this.viewportHeight);
       this.sceneryCamera?.paint(camera);
     }else if(this.gpuLayout)this.dispose();
-    setSvgAttribute(this.svg, "viewBox", `${(this.cameraX+this.shakeX).toFixed(2)} ${(this.cameraY+this.shakeY).toFixed(2)} ${width} ${this.worldHeight.toFixed(2)}`);
+    const cameraBox=`${(this.cameraX+this.shakeX).toFixed(2)} ${(this.cameraY+this.shakeY).toFixed(2)} ${width} ${this.worldHeight.toFixed(2)}`;
+    setSvgAttribute(this.waterPlane,"viewBox",cameraBox);
+    setSvgAttribute(this.svg,"viewBox",cameraBox);
     setSvgAttribute(this.player, "transform", `translate(${engine.player.x.toFixed(2)} ${projectAdventureY(engine.player.y).toFixed(2)})`);
     setSvgAttribute(this.playerBody, "transform", "translate(0 0)");
     const aimAngle=engine.area==="sewer"?firearmAim(engine).angle:engine.player.angle;

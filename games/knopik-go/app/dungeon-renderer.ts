@@ -36,8 +36,8 @@ export class DungeonRenderer{
   private aim:Element|null=null;private aimRays:Element[]=[];private aimImpact:Element|null=null;private aimBlast:Element|null=null;
   private firstWater:Element[]=[];private firstPower:Element[]=[];private firstWarning:Element[]=[];private firstBlades:Element[]=[];
   private tasks;private hazards;private covers;private kits;private currents;private fx;private arcs;private goals;private exitReady;private warnings;private pickups;private ingredients:Element[]=[];private exitPointer;private exitPointerShape;
-  constructor(private svg:SVGSVGElement,private reduced=false,scenery:SVGSVGElement|null=null){
-    const floorPlane=scenery??svg;
+  constructor(private svg:SVGSVGElement,private reduced=false,scenery:SVGSVGElement|null=null,private waterPlane:SVGSVGElement|null=null){
+    const floorPlane=waterPlane??scenery??svg;
     this.floors=all(floorPlane,"[data-dungeon-floor]");
     this.roomWalls=all(floorPlane,"[data-dungeon-room-wall]");
     this.passageWalls=all(floorPlane,"[data-dungeon-passage-wall]");
@@ -48,7 +48,7 @@ export class DungeonRenderer{
     this.firstWater=all(svg,"[data-first-water]");this.firstPower=all(svg,"[data-first-power]");this.firstWarning=all(svg,"[data-first-warning]");this.firstBlades=all(svg,"[data-first-pump-blade]");
     this.tasks=all(svg,"[data-dungeon-task]").map(node=>({node,flags:-1,progress:NaN,ready:node.querySelector("[data-task-ready]"),done:node.querySelector("[data-task-done]"),running:node.querySelector("[data-task-running]"),progressNode:node.querySelector("[data-task-progress]"),danger:node.querySelector("[data-charge-danger]")}));
     this.hazards=all(svg,"[data-dungeon-hazard]").map(node=>({node,visible:true,flags:-1,body:node.querySelector("[data-hazard-body]"),warning:node.querySelector("[data-hazard-warning]"),active:node.querySelector("[data-hazard-active]")}));
-    this.covers=all(svg,"[data-dungeon-cover]");this.kits=all(svg,"[data-dungeon-medkit]");this.currents=all(svg,"[data-current-bed]");
+    this.covers=all(svg,"[data-dungeon-cover]");this.kits=all(svg,"[data-dungeon-medkit]");this.currents=all(waterPlane??svg,"[data-current-bed]");
     const prototype=svg.querySelector('[data-dungeon-effect-prototype]');
     this.effectSources=prototype?effectParts.map(k=>prototype.querySelector(`[data-fx-${k}]`)):[];
     this.fx=all(svg,'[data-dungeon-effect]').map(node=>{
@@ -78,6 +78,7 @@ export class DungeonRenderer{
     const minimal=getVisualProfile().detail===0;
     this.energy.paint(engine);
     set(this.svg,"data-game-phase",engine.phase);
+    set(this.waterPlane,"data-game-phase",engine.phase);
     const runtime=engine.dungeon;
     const aimVisible=engine.area==="sewer"&&engine.phase==="playing"&&isFirearm(engine.weapon);show(this.aim,aimVisible);
     if(aimVisible&&isFirearm(engine.weapon)){

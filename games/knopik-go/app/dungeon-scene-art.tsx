@@ -52,11 +52,12 @@ function ZoneFixtures({level,room}:{level:AdventureLevel;room:number}){
   </g>;
 }
 
-export function DungeonChambers({id,prefix,layout,simpleLighting=false,pass="full"}:{id:number;prefix:string;layout?:AdventureLevel;simpleLighting?:boolean;pass?:"full"|"scenery"|"live"}){
+export function DungeonChambers({id,prefix,layout,simpleLighting=false,pass="full"}:{id:number;prefix:string;layout?:AdventureLevel;simpleLighting?:boolean;pass?:"full"|"scenery"|"live"|"water"|"over-water"}){
   const quality=useGraphicsQuality(),low=quality==="low";
   const level=layout??adventureLevel(id),p=level.palette,zone=DUNGEON_ZONES[level.zone-1];
-  return <g data-level-scenery={pass!=="live"?id:undefined} data-level-live-art={pass==="live"?id:undefined}>
-    {pass!=="live"&&<>
+  const base=pass==="full"||pass==="scenery"||pass==="water",scenery=pass==="full"||pass==="scenery"||pass==="over-water",live=pass==="full"||pass==="live";
+  return <g data-level-scenery={base||scenery?id:undefined} data-level-live-art={pass==="live"?id:undefined}>
+    {base&&<>
     <defs>
       <radialGradient id={`${prefix}-floor-glow`}><stop stopColor={p.accent} stopOpacity=".25"/><stop offset=".45" stopColor={p.accent} stopOpacity=".12"/><stop offset="1" stopColor={p.accent} stopOpacity="0"/></radialGradient>
       <pattern id={`${prefix}-level-floor`} width={level.zone===5?64:48} height="48" patternUnits="userSpaceOnUse"><rect width="64" height="48" fill={p.floor}/><path d="M0 0h64v2H0Zm0 24h64v2H0Zm0 0h2v24H0Zm24 24h2v24h-2Z" fill={p.wall}/><path d="M5 5h14v1H5Zm27 27h11v1H27Z" fill={p.light} opacity=".6"/>{level.zone===5&&<path d="M4 4h50v1H4v15H3V4Zm29 24h17v1H33v12h-1V24Z" fill={p.accent} opacity=".25"/>}</pattern>
@@ -72,11 +73,13 @@ export function DungeonChambers({id,prefix,layout,simpleLighting=false,pass="ful
     {level.gates.map((g,i)=>{const a=level.rooms[g.from],b=level.rooms[g.to],cs=g.axis==="x"?[{x:a.x+(a.x<b.x?a.w-8:-8),y:g.y},{x:b.x+(b.x<a.x?b.w-8:-8),y:g.y}]:[{x:g.x,y:a.y+(a.y<b.y?a.h-9:-9)},{x:g.x,y:b.y+(b.y<a.y?b.h-9:-9)}];return <g key={i}>{cs.map((c,n)=><g key={n}><rect x={c.x} y={c.y} width={g.axis==="x"?16:160} height={g.axis==="x"?160:18} fill={low?p.floor:`url(#${prefix}-level-floor)`}/><path d={g.axis==="x"?`M${c.x-1} ${c.y-7}h19v7h-19Zm0 167h19v7h-19Z`:`M${c.x-7} ${c.y-4}h7v26h-7Zm167 0h7v26h-7Z`} fill={p.light}/></g>)}</g>;})}
     </g>
     {level.currents.map((r,i)=><g key={i} data-current-bed={i}><rect x={r.x} y={r.y} width={r.w} height={r.h} fill={`url(#${prefix}-current)`}/><path d={`M${r.x} ${r.y}h${r.w}v3h-${r.w}Zm0 ${r.h-3}h${r.w}v3h-${r.w}Z`} fill={p.light}/>{[0,1,2,3].map(n=><g key={n} transform={`translate(${r.x+38+(n%2)*(r.w-75)} ${r.y+40+Math.floor(n/2)*(r.h-80)}) rotate(${Math.atan2(r.dy,r.dx)*180/Math.PI-90})`}><g className="dungeon-water-flow"><path d="M-3-13h6V7h9L0 20-12 7h9Z" fill={p.light} opacity=".4"/></g></g>)}</g>)}
+    </>}
+    {scenery&&<>
     <g data-dungeon-gpu-decor={level.currents.length===0&&(low||quality==="medium")?"":undefined}>{level.rooms.map((_,i)=><ExpeditionRoomArt key={i} level={level} room={i} quality={quality}/>)}</g>
     {!low&&level.rooms.map((r,i)=><g key={i} data-room-detail={i}><DungeonLandmark level={level} room={i} prefix={prefix}/>{quality!=="medium"&&quality!=="ultra"&&[r.x+27,r.x+r.w-27].map(x=><g key={x}>{[98,r.h*.52,r.h-84].map((y,n)=><ellipse key={n} cx={x} cy={r.y+y} rx="93" ry="67" fill={`url(#${prefix}-floor-glow)`}/>)}</g>)}<ZoneFixtures level={level} room={i}/></g>)}
     {!low&&quality!=="medium"&&quality!=="ultra"&&<DungeonLightPass prefix={prefix} level={level}/>}{quality==="very-high"&&<WorldDepthPass prefix={prefix} rooms={level.rooms} casters={level.solids} lights={level.rooms.map(r=>({x:r.x+50,y:r.y+60}))}/>}{quality==="ultra"&&<UltraWorldPass prefix={prefix} simple={simpleLighting} motes={pass==="full"} rooms={level.rooms} floors={level.floors} casters={level.solids.filter(r=>!r.breakable)} color={p.accent} surface={level.zone===1||level.zone===4?"wet":level.zone===5?"polished":"matte"}/>}
     </>}
-    {pass!=="scenery"&&<>
+    {live&&<>
     {pass==="live"&&quality==="ultra"&&!simpleLighting&&<UltraRoomMotes prefix={prefix} rooms={level.rooms}/>}
     <HunterLevelScenery level={level} simple={low}/>
     <DungeonHazards level={level}/>
