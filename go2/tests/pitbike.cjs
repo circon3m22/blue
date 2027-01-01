@@ -21,7 +21,7 @@ test('native track has rideable gates, airborne crests and a level container pad
   return {floor:grid[k]+(grid[k+1]-grid[k])*(u%1),waterDepth:0}
  }
  assert.equal(sample(...bike.home).floor,52)
- const p={x:1150,z:1851,y:sample(1150,1851).floor},s=bike.chassis(Math.PI/2)
+ const p={x:1150,z:1861,y:sample(1150,1861).floor},s=bike.chassis(Math.PI/2)
  let maxAir=0
  for(let i=0;i<174;i++){
   bike.drive(s,p,1,0,1/60,sample,()=>{})
@@ -38,10 +38,10 @@ test('a complete powered lap stays inside the gates at 30 and 60 Hz',()=>{
    return {floor:(g[k]*(1-m)+g[k+1]*m)*(1-l)+(g[k+width]*(1-m)+g[k+width+1]*m)*l,waterDepth:0}
  }
  for(const fps of [30,60]){
-   const p={x:1161,z:1851,y:sample(1161,1851).floor},s=bike.chassis(Math.PI/2)
+   const p={x:1161,z:1861,y:sample(1161,1861).floor},s=bike.chassis(Math.PI/2)
    let passed=0,air=0
-   for(let i=0;i<fps*14&&passed<8;i++){
-     const a=Math.atan2((p.x-1161)/27,(p.z-1837)/14),[x,z]=bike.path(a+.23)
+   for(let i=0;i<fps*21&&passed<8;i++){
+     const a=Math.atan2((p.x-1161)/38,(p.z-1837)/24),[x,z]=bike.path(a+.17)
      const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)
      bike.drive(s,p,dx/d*.76,dz/d*.76,1/fps,sample,()=>bike.contact(p))
      const [gx,gz]=bike.path((passed+1)*Math.PI/4)
@@ -108,4 +108,39 @@ test('paws follow the grips and pegs during steering, compression and leaning',(
  pose(null)
  for(const limb of [...actor.arms,...actor.legs])assert.deepEqual(limb.scale.toArray(),[1,1,1])
  assert.equal(frame.position.y+offset.position.y,0)
+})
+test('the infield, expanded lanes and shoulders cover deep terrain holes',()=>{
+ const width=151,grid=new Float32Array(width*width).fill(-80)
+ bike.grade(grid,1086,1762,1,width)
+ for(let z=-36;z<=36;z++)for(let x=-50;x<=50;x++){
+   const a=Math.atan2(x/38,z/24),[u,v]=bike.path(a)
+   if(Math.hypot(x,z)>Math.hypot(u-1161,v-1837)+10)continue
+   const k=75+x+(75+z)*width
+   assert.ok(grid[k]>49&&grid[k]<55)
+   assert.ok(Math.abs(grid[k]-grid[k+1])<.6&&Math.abs(grid[k]-grid[k+width])<.6)
+ }
+})
+test('guardrails stop fast and airborne riders on the cliff side but keep a level exit',()=>{
+ const width=151,grid=new Float32Array(width*width).fill(52)
+ for(let z=0;z<width;z++)for(let x=0;x<width;x++)
+   if(x>75||Math.abs(z-75)>14)grid[z*width+x]=-40
+ bike.grade(grid,1086,1762,1,width)
+ for(const fps of [15,30,60,120])for(const air of [0,2]){
+   for(const a of [0,Math.PI/4,Math.PI/2,Math.PI,Math.PI*1.25,Math.PI*1.75]){
+     const [x,z]=bike.path(a),dist=Math.hypot(x-1161,z-1837)
+     const dx=(x-1161)/dist,dz=(z-1837)/dist
+     const p={x,z,y:1+air},s=bike.chassis(Math.atan2(dx,dz))
+     Object.assign(s,{speed:19,air,vy:air?4:0})
+     for(let i=0;i<fps;i++){
+       bike.drive(s,p,dx,dz,1/fps,flat,()=>bike.contact(p))
+       const phase=Math.atan2((p.x-1161)/38,(p.z-1837)/24)
+       const [u,v]=bike.path(phase)
+       assert.ok(Math.hypot(p.x-1161,p.z-1837)<Math.hypot(u-1161,v-1837)+7.6)
+     }
+   }
+ }
+ const p={x:1123,z:1837,y:1},s=bike.chassis(-Math.PI/2)
+ s.speed=17
+ for(let i=0;i<60;i++)bike.drive(s,p,-1,0,1/60,flat,()=>bike.contact(p))
+ assert.ok(p.x<1110)
 })

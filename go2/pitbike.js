@@ -2,55 +2,109 @@
 const PitBike=(()=>{
   const {sin,cos,hypot,abs,min,max,atan2,PI}=Math, tau=2*PI
   const size=1.1,axleOffset=.62*size,radius=.315*size
-  const X=1161,Z=1837,rx=27,rz=14,home=[X-5,Z-2],label='Мототрасса «Северный вираж»'
+  const X=1161,Z=1837,rx=38,rz=24,home=[X-5,Z-2],label='Мототрасса «Северный вираж»'
   const clamp=(n,a=0,b=1)=>max(a,min(b,n)),smooth=n=>clamp(n)**2*(3-2*clamp(n))
-  const reserved=(x,z,r=0)=>abs(x-X)<34+r&&abs(z-Z)<21+r
+  const reserved=(x,z,r=0)=>abs(x-X)<rx+12+r&&abs(z-Z)<rz+12+r
   // Phase zero is on the home straight. Match the tyre grooves, gates and race clock.
-  function path(a,d=0){return [X+(rx+d)*sin(a),Z+(rz+d)*cos(a)]}
+  const railOffset=7.6,segments=96,rails=[]
+  function path(a,d=0){
+    const x=rx*sin(a),z=rz*cos(a),scale=1+d/hypot(x,z)
+    return [X+x*scale,Z+z*scale]
+  }
   function field(x,z){
-    const u=(x-X)/rx,v=(z-Z)/rz,a=atan2(u,v),d=(hypot(u,v)-1)*hypot(rx*sin(a),rz*cos(a))
+    const u=(x-X)/rx,v=(z-Z)/rz,a=atan2(u,v)
+    const d=(hypot(u,v)-1)*hypot(rx*sin(a),rz*cos(a))
     const jump=(c,w,h)=>h*(1-smooth(abs(x-X-c)/w))
-    const ramp=v>.42?jump(11,5.6,1.8):v<-.42?jump(-8,5,1.36)+jump(5,4,.86):0
-    const base=51.6+1.9*clamp(v,-1,1)-1.9*clamp(u,-1,1)
-    const road=base+ramp+clamp(d,-2,3)*sin(a)**4*.26
+    const ramp=v>0?jump(13,5.8,1.42):jump(-11,6,1.12)+jump(8,6,.86)
+    const road=52+smooth((d+16)/10)*(.72*v-.65*u+ramp+.1*clamp(d,-3,3)*sin(a)**4)
     const yard=max(abs(x-home[0])-3,abs(z-home[1]-2)-7)
-    const weight=1-smooth((abs(d)-3.4)/6)
-    return {d,a,road,yard,weight}
+    return {d,a,road,yard,weight:1-smooth((d-11)/13)}
+  }
+  // Inspect the entire exit lane, including the transition back to native ground.
+  function layRails(height){
+    let gate=0,bestSlope=Infinity
+    for(let i=0;i<segments;i+=4){
+      let slope=0
+      for(const lane of [-2,-1,0,1,2]){
+        const a=tau*(i+lane)/segments
+        let last=height(...path(a,8))
+        for(let d=9;d<=27;d++){
+          const y=height(...path(a,d))
+          slope=max(slope,abs(y-last))
+          last=y
+        }
+      }
+      if(slope<bestSlope){gate=i;bestSlope=slope}
+    }
+    rails.length=0
+    for(let i=0;i<segments;i++){
+      if((i-gate+segments+2)%segments<4)continue
+      const [x,z]=path(i*tau/segments,railOffset)
+      const [u,v]=path((i+1)*tau/segments,railOffset)
+      const dx=u-x,dz=v-z
+      rails.push({x,z,dx,dz,len2:dx*dx+dz*dz})
+    }
   }
   function grade(grid,x0,z0,step,width,pixels=null,surface=null){
-    for(let j=Math.floor((Z-26-z0)/step);j<=(Z+26-z0)/step;j++)
-      for(let i=Math.floor((X-39-x0)/step);i<=(X+39-x0)/step;i++){
+    const rows=Math.floor(grid.length/width)
+    const col=x=>clamp(Math.round((x-x0)/step),0,width-1)
+    const row=z=>clamp(Math.round((z-z0)/step),0,rows-1)
+    const xEnd=col(X+rx+25),zEnd=row(Z+rz+25)
+    for(let j=row(Z-rz-25);j<=zEnd;j++)
+      for(let i=col(X-rx-25);i<=xEnd;i++){
         const x=x0+i*step,z=z0+j*step,k=i+j*width,{d,road,yard,weight}=field(x,z)
+        if(!weight)continue
         const pad=1-smooth(yard/6)
         if(!pixels){
-          const h=grid[k]+weight*(road-grid[k])
+          const h=weight===1?road:grid[k]+weight*(road-grid[k])
           grid[k]=h+pad*(52-h)
         }else{
-          const mix=max(1-smooth((abs(d)-2.15)/1.15),pad*.86)
+          const mix=max(1-smooth((abs(d)-4.5)/1.4),pad*.86)
           if(!mix)continue
-          const grit=sin(k*37)*10+cos(k*.95)*7-23*(1-smooth(abs(abs(d)-1.1)/.66))
+          const grit=sin(k*37)*10+cos(k*.95)*7-23*(1-smooth(abs(abs(d)-1.4)/.66))
           for(let c=0;c<3;c++)pixels[k*4+c]+=mix*([174,115,73][c]+grit-pixels[k*4+c])
           surface[k*4+2]=mix*255
         }
       }
+    if(!pixels)layRails((x,z)=>grid[col(x)+width*row(z)])
+  }
+  // The rendered beams and collision capsules share endpoints. Resolve each
+  // physics substep in XZ so a jump cannot skip a barrier.
+  function guard(p){
+    if(!reserved(p.x,p.z))return
+    const u=(p.x-X)/rx,v=(p.z-Z)/rz,r2=u*u+v*v
+    if(r2<1.28||r2>2)return
+    const radius=.88
+    for(const r of rails){
+      const x=p.x-r.x,z=p.z-r.z
+      if(abs(x)>5||abs(z)>5)continue
+      const t=clamp((x*r.dx+z*r.dz)/r.len2)
+      const dx=x-t*r.dx,dz=z-t*r.dz,d=hypot(dx,dz)
+      if(d>=radius)continue
+      if(d<1e-7){p.x+=r.dz*radius/Math.sqrt(r.len2);p.z-=r.dx*radius/Math.sqrt(r.len2)}
+      else{p.x+=dx*(radius/d-1);p.z+=dz*(radius/d-1)}
+    }
   }
   const key='go2.pitbike.1'
   let world,rig,stand,fork,wheels,door,roof,park,front,body,hud,action,music,terrain,motor,fx,clock=0,opening=0
-  let unlocked=false,riding=false,best=0,race=null,buttonText='',state
+  let legacyBest=0,unlocked=false,riding=false,best=0,race=null,buttonText='',state
   function save(){
-    try{localStorage.setItem(key,JSON.stringify({unlocked,best,park}))}catch{}
+    try{localStorage.setItem(key,JSON.stringify({unlocked,best,legacyBest,park,layout:2}))}catch{}
   }
   function load(){
     let value
     try{value=JSON.parse(localStorage.getItem(key))}catch{}
     unlocked=value?.unlocked===true
-    best=Number.isFinite(value?.best)&&value.best>0?value.best:0
+    legacyBest=(value?.layout===2?value.legacyBest:value?.best)||0
+    best=value?.layout===2&&Number.isFinite(value?.best)&&value.best>0?value.best:0
     park={x:home[0],z:home[1],yaw:0}
     const p=value?.park
     if(unlocked&&p&&[p.x,p.z,p.yaw].every(Number.isFinite)&&p.x>657&&p.x<1674&&p.z>1646&&p.z<2835&&terrain(p.x,p.z)>.4)park=p
+    guard(park)
     opening=Number(unlocked)
   }
   function contact(p){
+    guard(p)
     const dx=p.x-home[0],dz=p.z-home[1]
     if(abs(dx)>2.1||abs(dz)>3.8)return
     if(abs(dx)<1.86&&dz> -3.4&&dz<3.4){
@@ -193,7 +247,7 @@ const PitBike=(()=>{
   function lap(p,dt,toast){
     if(!reserved(p.x,p.z)){race=null;return}
     const {a,d}=field(p.x,p.z)
-    if(abs(d)>4.8){race=null;return}
+    if(abs(d)>6.35){race=null;return}
     if(!race){race={last:a,time:0,next:0};return}
     const r=race,delta=atan2(sin(a-r.last),cos(a-r.last)),gate=r.next*tau/8
     const gap=atan2(sin(gate-r.last),cos(gate-r.last))
@@ -232,7 +286,7 @@ const PitBike=(()=>{
     const finish=batch(world),b=world.box
     // Direction chevrons face the approaching rider on the outside of each bend.
     for(const a of [1.1,1.58,2.1,4.24,4.72,5.25]){
-      const [x,z]=path(a,4.3),y=height(x,z),yaw=atan2(sin(a)*rz,cos(a)*rx)
+      const [x,z]=path(a,6.45),y=height(x,z),yaw=atan2(sin(a)*rz,cos(a)*rx)
       b(dark,x-X,y+1,z-Z,2.25,.84,.13,0,yaw)
       for(const i of [-1,0,1])for(const side of [-1,1]){
         const u=.68*i
@@ -242,20 +296,23 @@ const PitBike=(()=>{
     for(let i=0;i<8;i++){
       const a=i*tau/8,[x,z]=path(a),angle=atan2(rx*cos(a),-rz*sin(a)),y=height(x,z)
       for(const side of [-1,1]){
-        const u=x-X+side*cos(angle)*3.1,v=z-Z-side*sin(angle)*3.1,h=height(X+u,Z+v)
+        const u=x-X+side*cos(angle)*5.35,v=z-Z-side*sin(angle)*5.35,h=height(X+u,Z+v)
         b(dark,u,h+1.1,v,.16,2.7,.16)
         for(let j=0;j<4;j++)b(j%2?white:red,u,h+.38+j*.43,v,.175,.24,.175)
         b(gold,u,h+2.32,v,.5,.38,.09,0,angle)
         if(!i)b(dark,u,y+1.5,v,.2,3.8,.2)
       }
-      if(!i)for(let j=0;j<20;j++)for(let r=0;r<2;r++)b((j+r)%2?dark:white,x-X,y+3.1+.31*r,z-Z+(j-9.5)*.32,.19,.32,.32)
+      if(!i)for(let j=0;j<34;j++)for(let r=0;r<2;r++)b((j+r)%2?dark:white,x-X,y+3.1+.31*r,z-Z+(j-16.5)*.32,.19,.32,.32)
     }
-    for(let i=0;i<64;i++){
-      const a=tau*i/64
-      if(abs(sin(a))<.55||i===48)continue
-      const [x,z]=path(a,3.8),y=height(x,z)
-      b(dark,x-X,y+.42,z-Z,.16,1.14,.16)
-      b(i%2?white:red,x-X,y+.84,z-Z,.22,.21,.22)
+    // Bolt both striped beams to the same posts, following the bank and crests.
+    if(!rails.length)layRails(height)
+    for(const [i,{x,z,dx,dz,len2}] of rails.entries()){
+      const y=height(x,z),dy=height(x+dx,z+dz)-y
+      const yaw=atan2(-dz,dx),roll=atan2(dy,Math.sqrt(len2))
+      const u=x-X+dx/2,v=z-Z+dz/2,w=hypot(dx,dy,dz)+.065
+      b(dark,x-X,y+.45,z-Z,.18,1.32,.18)
+      b(steel,u,y+dy/2+.39,v,w,.24,.18,0,yaw,roll)
+      b(i%2?white:red,u,y+dy/2+.86,v,w,.32,.22,0,yaw,roll)
     }
     // Container with recessed ribs, rusty corners, locking bars and salvage inside.
     const shed=group(world,home[0]-X,52,home[1]-Z),seal=batch(shed),box=shed.box
