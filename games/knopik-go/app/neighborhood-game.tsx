@@ -15,7 +15,7 @@ import { GameModal } from "./game-modal";
 import { ExitGameButton, PauseSettingsButton, useGameSettingsAccess } from "./game-settings-access";
 import { NeighborhoodEngine, type NeighborhoodView } from "./neighborhood-engine";
 import { NeighborhoodScene, NeighborhoodRenderer } from "./neighborhood-artwork";
-import { DistrictAtlas } from "./neighborhood-map-art";
+import { DistrictAtlas, DistrictIngredientLegend } from "./neighborhood-map-art";
 import { NeighborhoodJournal } from "./neighborhood-journal";
 import type { NeighborhoodProgress } from "./neighborhood-progress";
 import type { ThemeId } from "./cosmetic-engine";
@@ -115,7 +115,7 @@ export function NeighborhoodGame(props:Props){
       <div className="neighborhood-viewport" ref={viewportRef} tabIndex={0} aria-label="Район Кнопика. WASD — движение, пробел — кувырок, E — действие">
         <NeighborhoodScene key={night?"night":"day"} ref={svgRef} prefix={prefix} night={night}/>
         {view.dialogue&&<section className="neighborhood-dialogue" aria-label={view.speaker}><small>{view.speaker}</small><p>{view.dialogue}</p><button type="button" className="neighborhood-primary" autoFocus onClick={()=>{clear();engineRef.current?.closeDialogue();}}>Хорошо</button></section>}
-        {mapOpen&&<div className="neighborhood-overlay" data-world-map-overlay=""><WorldMapCard title="Район Кнопика" subtitle={night?"КАРТА РАЙОНА · НОЧЬ":"КАРТА РАЙОНА · ДЕНЬ"} objective={view.objective} detail={view.zone} onClose={closeMap} secondaryAction={<button type="button" onClick={openJournal}>Все задания</button>} legend={<><span><i className="atlas-you"/>Вы</span><span><i className="atlas-goal"/>Цель</span><span><i className="atlas-home"/>Дом</span></>}><DistrictAtlas night={night} player={mapOrigin} playerRef={mapPlayerRef} goal={view.goal}/></WorldMapCard></div>}
+        {mapOpen&&<div className="neighborhood-overlay" data-world-map-overlay=""><WorldMapCard title="Район Кнопика" subtitle={night?"КАРТА РАЙОНА · НОЧЬ":"КАРТА РАЙОНА · ДЕНЬ"} objective={view.objective} detail={view.zone} onClose={closeMap} secondaryAction={<button type="button" onClick={openJournal}>Все задания</button>} legend={<><span><i className="atlas-you"/>Вы</span><span><i className="atlas-goal"/>Цель</span><span><i className="atlas-home"/>Дом</span><DistrictIngredientLegend/></>}><DistrictAtlas night={night} player={mapOrigin} playerRef={mapPlayerRef} goal={view.goal}/></WorldMapCard></div>}
 
         {journalOpen&&<div className="neighborhood-overlay"><NeighborhoodJournal missions={view.missions} badgeQuest={view.badgeQuest} onBadge={()=>{clear();engineRef.current?.trackBadge();engineRef.current?.closeDialogue();closeJournal();}} onClose={closeJournal} onTrack={id=>{clear();engineRef.current?.trackMission(id);engineRef.current?.closeDialogue();closeJournal();}}/></div>}
         {view.harvestNotice&&<div className="neighborhood-harvest-notice" role="status">{view.harvestNotice}</div>}

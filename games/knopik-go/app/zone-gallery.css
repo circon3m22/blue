@@ -94,3 +94,39 @@
    & .zone-level small{font-size:11px;margin:0}
  }
 }
+
+/* Optional early-route guide, in the same paper/navy and gold language as the campaign. */
+:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode] .expedition-top-actions[data-preparation=true]{display:flex;gap:8px;width:auto;max-width:65%;flex:none}
+:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode] .expedition-top-actions[data-preparation=true]>button{flex:1 1 auto;min-width:0;white-space:nowrap;padding-inline:12px;font-size:17px}
+:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode] .expedition-preparation{color:#fff2cf;border-color:#bf975e;background:#594233}
+.campaign-preparation{display:grid;align-content:start;justify-content:center;grid-template-columns:minmax(0,440px) minmax(0,560px);gap:14px;padding:16px;scrollbar-color:#768b9d #0e1728}
+:root .game-native-dialog.adventure-game.pixel-game .campaign-preparation>article{background:#202f43;border:1px solid #495875;color:#fff2cf;margin:0;padding:16px;min-width:0;max-width:100%}
+.campaign-preparation article>small{font-size:12px;color:#ffd183;letter-spacing:1px}
+.campaign-preparation h3{margin:8px 0;font-size:28px;color:#fff2cf}
+.campaign-preparation p{margin:8px 0;color:#d4deeb;font-size:16px;line-height:1.25}
+.preparation-route{display:grid;gap:8px;list-style:none;padding:0;margin:12px 0 0}
+.preparation-route li{display:grid;gap:4px;padding:8px;border-left:2px solid #c9a274;background:#182439;line-height:1.2}
+.preparation-route b{font-size:16px;color:#ffd183;font-weight:400}.preparation-route span{font-size:14px;color:#d4deeb}
+.preparation-supplies{display:grid;gap:10px;margin-top:8px}
+.preparation-supplies>section{padding:10px;background:#182439;border:1px solid #495875}
+.preparation-supply-heading{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:9px}
+.preparation-supply-heading>svg{width:36px;height:36px}
+.preparation-supply-heading h4{margin:0;font-size:18px;color:#fff2cf;font-weight:400}
+.preparation-supply-heading small{display:block;color:#a6bbc9;font-size:12px;line-height:1.15}
+.preparation-supply-heading>b{font-size:22px;font-weight:400;color:#ffd183;text-align:right}
+.campaign-preparation .preparation-require{font-size:12px;color:#ffd183;margin:7px 0}
+.preparation-ingredients{display:grid;gap:5px;list-style:none;padding:0;margin:8px 0 0}
+.preparation-ingredients li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;font-size:13px;line-height:1.25}
+.preparation-ingredients b{font-weight:400}.preparation-ingredients span{color:#c3d3de}
+:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition .preparation-home{min-height:44px;color:#11192b;background:#ffd183;border-color:#ffecc1;box-shadow:inset 0 -3px #be7746}
+@media(max-height:520px) and (orientation:landscape){
+ :root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode] .expedition-top-actions[data-preparation=true]>button{font-size:14px;padding:5px 8px}
+ .campaign-preparation{padding:10px;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+ :root .game-native-dialog.adventure-game.pixel-game .campaign-preparation>article{padding:10px}
+ .campaign-preparation h3{font-size:23px}.campaign-preparation p{font-size:14px}.preparation-route span{font-size:13px}
+}
+@media(max-width:600px) and (orientation:portrait){.campaign-preparation{grid-template-columns:1fr}:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode] .expedition-top-actions[data-preparation=true]{max-width:none;flex-wrap:wrap}:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode] .expedition-top-actions[data-preparation=true]>button{font-size:14px}}
+
+:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode=preparation] .expedition-footer{justify-content:center;gap:12px}
+:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode=preparation] .expedition-footer>button{width:min(46%,300px);min-height:44px;font-size:16px;padding:8px}
+:root .game-native-dialog.adventure-game.pixel-game .dungeon-expedition[data-expedition-mode=preparation] .preparation-home{color:#11192b;background:#ffd183;border-color:#ffecc1;box-shadow:inset 0 -3px #be7746}

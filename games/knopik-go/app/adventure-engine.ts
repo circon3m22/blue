@@ -31,10 +31,15 @@ export type AdventureEnemy = AdventureActor & { species?:"verity";rollTime?:numb
 export type AdventureBullet = { x: number; y: number; vx: number; vy: number; life: number; active: boolean; owner?: "player" | "enemy";kind?:"round"|"pellet"|"grenade"|"bolt"|"piercing";hitIds?:number[];damage?:number;maxLife?:number;splash?:number };
 export type AdventureCoin = { x: number; y: number; age: number; active: boolean };
 export type AdventureChest = { x: number; y: number; room: number; opened: boolean; openedAt: number; loot: AdventureLoot; drop: {active:boolean;claimed:boolean;x:number;y:number;z:number;age:number;landX:number;landY:number;homing:boolean} };
+/** In-memory only: retain exactly the same chest retry across a preparation trip home. */
+export type CampaignRetrySession = {pending: {level:number;leftAt:number;chests:AdventureChest[]}|null};
 export type AdventureInput = { x: number; y: number; attack: boolean };
 export type AdventureView = { arcade:boolean;arcadeSeed:number;arcadeSegment:number;arcadeCleared:number;clearedRooms:number; endlessFloor:number;endlessSeed:number;endlessBest:number;endlessResume:number;endlessAnomaly:string;endlessDescription:string;endlessBoss:boolean;endlessReward:number; area: AdventureArea; homeRoom: string; phase: AdventurePhase; cinematic: boolean; hp: number; checkpoint: number; room: number; defeated: number; total: number; coins: number; surgeSeconds:number; lostCoins: number; objective: string; interaction: string; dialogue: string; speaker: string; dodged: boolean; dodgeReady: boolean; canHeal: boolean; shieldReady: boolean; revived: boolean; level: number; completedLevel: number; roomCount: number; weapon: AdventureWeapon; weaponTier: number; weaponReady: boolean; energyReady: boolean; canFinish: boolean; zone:number;stage:number;tasksDone:number;tasksTotal:number;notice:string;roomName:string;visited:boolean[];goal:{x:number;y:number}|null };
 type AdventureSceneBinding = Pick<AdventureView,"area"|"level"|"arcadeSeed"|"arcadeSegment"|"endlessSeed"> & {legacyHome:boolean};
 export type AdventureEvents = { damage?:()=>void; discoverSahur?:(kind:SahurKind)=>void; endlessProgress?: (progress:EndlessProgress)=>void; homePanel?: (room: "wardrobe"|"vault"|"laboratory"|"aura"|"armory") => void;computer?:()=>void; laboratoryChest?: (level:number,room:number)=>void;laboratoryIngredient?: (level:number,room:number,material:DungeonIngredient["material"])=>boolean; change: (view: AdventureView) => void; checkpoint: (value: number) => void; sound: (kind: AdventureSound) => void; run: () => void; bar: () => void; collect?: (amount: number) => void; lootBuff?: (kind: AdventureLootBuff) => boolean; aura?: (amount:1)=>void; consumeHeal?: () => boolean; activateShield?: () => boolean; shieldUsed?: () => void; death?: () => number; buySupply?: (kind: "heal" | "pepsi") => boolean; consumeSurge?:()=>boolean; levelComplete?: (level: number) => void; unlockWeapon?: (tier: number) => void };
+export function canPrepareAfterDefeat(view: Pick<AdventureView,"phase"|"area"|"checkpoint"|"completedLevel"|"level"|"arcade"|"endlessFloor">) {
+  return view.phase==="dead"&&view.area==="sewer"&&view.checkpoint>=3&&view.completedLevel>=1&&view.level===view.completedLevel+1&&!view.arcade&&!view.endlessFloor;
+}
 export const ADVENTURE_STEP = 1 / 60;
 export const APARTMENT_SOLIDS: Rect[] = [
   { x: 50, y: 338, w: 146, h: 68 }, { x: 248, y: 350, w: 88, h: 54 },
@@ -76,6 +81,7 @@ export class AdventureEngine {
   ingredientPickups:(DungeonIngredient&{collected:boolean})[]=[];
   private claimedIngredients=new Set<string>();
   private random: () => number;
+  private readonly campaignRetry:CampaignRetrySession;
   homecomingTime=0;
   private immortal = false;
   checkpoint: number;
@@ -218,8 +224,9 @@ export class AdventureEngine {
   protected input: AdventureInput = { x: 0, y: 0, attack: false };
   get movementAngle(){return knopikTravelAngle(this.input,this.dodgeTime,this.dodgeX,this.dodgeY);}
   private events: AdventureEvents;
-  constructor(checkpoint: number, events: AdventureEvents, options: { endlessProgress?:EndlessProgress;shield?: boolean; completedLevel?: number; weaponTier?: number; immortal?: boolean; random?: () => number;claimedIngredients?:readonly string[] } = {}) {
+  constructor(checkpoint: number, events: AdventureEvents, options: { endlessProgress?:EndlessProgress;shield?: boolean; completedLevel?: number; weaponTier?: number; immortal?: boolean; random?: () => number;claimedIngredients?:readonly string[];campaignRetry?:CampaignRetrySession } = {}) {
     this.events = events;
+    this.campaignRetry=options.campaignRetry??{pending:null};
     this.claimedIngredients=new Set(options.claimedIngredients??[]);
     this.random = options.random ?? Math.random;
     this.shieldReady = options.shield === true;
@@ -524,7 +531,14 @@ export class AdventureEngine {
   selectLevel(id: number) {
     if (!Number.isInteger(id) || id < 1 || id > 35 || id !== this.completedLevel+1 || !["levels","playing"].includes(this.phase) || this.completedLevel < 1 || this.area !== "apartment" && !(this.area === "sewer" && this.phase === "levels")) return false;
     this.endlessData=null;this.level = id;
-    this.loadArea("sewer"); return true;
+    const retry=this.campaignRetry.pending;this.campaignRetry.pending=null;
+    if(retry?.level===id){
+      // Same opened/claimed and unopened rolls as the ordinary native restart. The
+      // clock may have restarted while the player was gathering supplies outdoors.
+      this.chests=retry.chests;
+      for(const chest of this.chests)if(chest.opened)chest.openedAt=this.time-Math.max(0,retry.leftAt-chest.openedAt);
+    }
+    this.loadArea("sewer",retry?.level===id); return true;
   }
   selectWeapon(weapon: AdventureWeapon) {
     if (this.phase !== "playing" || this.area !== "sewer" || !(weapon in ADVENTURE_WEAPONS) || (this.level<=2&&weapon!=="fist")||ADVENTURE_WEAPONS[weapon].tier>this.weaponTier) return false;
@@ -536,6 +550,14 @@ export class AdventureEngine {
     if(this.arcadeData){this.arcadeSegment=0;this.arcadeCleared=0;this.arcadeData=this.nextArcadeLayout();this.level=this.arcadeData.id;this.loadArea("sewer");return;}
     if (this.area === "sewer") this.loadArea("sewer", true);
     else { this.loadArea("apartment"); this.tutorialOpened = true; this.dodged = false; this.enemies = [this.spawn(0, "bat", 0, 371, 155)]; this.notify(); }
+  }
+  leaveDefeatedCampaign() {
+    if(!canPrepareAfterDefeat(this.view()))return false;
+    // Death has already settled its active balance. Do not collect ground coins,
+    // settle chest drops, call death again or change any saved progress here.
+    this.campaignRetry.pending={level:this.level,leftAt:this.time,chests:this.chests};
+    this.setInput(0,0,false);this.cancelAttackRequest();
+    this.dialogues=[];this.afterDialogue=null;this.loadArea("apartment");return true;
   }
   exitToApartment() {
     if (this.phase !== "paused") return;
