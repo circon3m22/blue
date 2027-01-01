@@ -28,7 +28,8 @@ export const TAP_LEGACY_PNGS = Object.freeze([
     "b37d367d208b8b9ab13608bee50b83070a830421568e3afec8cca1e796fe6b01"
   ]
 ]);
-// This is an audited closed Next runtime source graph. The publicAsset
+// Re-audited against Tap 1.2.0 (navigation, free/paid arcade, and glass
+// renderer changes). This is an audited closed Next runtime source graph. The publicAsset
 // helper only prefixes literal paths; reward icons select a fixed map of
 // literal paths, and liquid-glass snapshots use existing DOM image sources.
 // A new/changed loader, import, route, package, manifest or runtime source
@@ -40,15 +41,15 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "app/arcade-rules.ts",
-    "692f397bdf179c023ce8d81df9e2d04a6564fc66d6868d8a327756f125a00560"
+    "6208da9da29ee94ce59c3de43a420bbacb8f535ae9e4d26e625962457dacb4f6"
   ],
   [
     "app/arcade.tsx",
-    "96ec502b31ca2706c27532fae78040d8a8cd7f6deffc012fe3d181bff8f6f272"
+    "f7f8ec084fc3c71289fcaafabb5b092330113b1cde6d821ff9258a7b27c3be34"
   ],
   [
     "app/aurora.tsx",
-    "36578b882b104917bff2a290ee8fd823be2aaf768ba875135317c3e30a2417d5"
+    "ed5b17d5d0e30e3436bdae860af64cd33c4cc18b756855282f3dcf40971e17e2"
   ],
   [
     "app/case-engine.ts",
@@ -72,7 +73,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "app/desktop-workspace.css",
-    "742443fabb483f82d64959ee7b00c967c8c7892070b27ca9dcfd2dd03cf83797"
+    "31372cb86f0d4c4e72fdeac3cf6fa916c8da4253a619974239d23ba5e3916760"
   ],
   [
     "app/difficulty-engine.ts",
@@ -104,7 +105,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "app/layout.tsx",
-    "b38089260645b51de8f149be9e2b9d02b048dc44c95a1cf490d3b4b6067b8114"
+    "8831d8a2a4fc5fc19804238531675b74d3df3198484b4751cf941abab9dd306a"
   ],
   [
     "app/level-engine.ts",
@@ -116,7 +117,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "app/mini-game-panel.tsx",
-    "46dd7d2b54bd93da24961b499f61e52049e839a95bcf9b79d3c521c9a38608c2"
+    "babc0779eae6b523c1c3d8b0df305b4ef7eae391cd425724f1001a3d5a771e2f"
   ],
   [
     "app/mobile-performance-lifecycle.tsx",
@@ -135,8 +136,12 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
     "476ccaa0ab7d5b5cef8c7b7f38341266af7f234eead0e4794b72a20fcf178d98"
   ],
   [
+    "app/navigation.tsx",
+    "2f8e0edb7e22a76b6b83e2572d074b8197430864aff535f37ecb481d6124f60d"
+  ],
+  [
     "app/page.tsx",
-    "4ac800a3c68d68c376ab3e34d8db6e049500c134fab41e719145b768767cdd8d"
+    "3eb5cfc2e3e2d69aa0dd0b31bfd4fd625b50f738c3460875d83ff0693c50c602"
   ],
   [
     "app/prism.css",
@@ -144,7 +149,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "app/release-notes.js",
-    "15fa9d13b41914f26f886739d0c4265a5593886ce0239a4d008462c8c4b36602"
+    "6e7b9697f352bc6c92f9d0415a87b8f2bec7370ff3e0b2aafdafbfb2967d7c7c"
   ],
   [
     "app/risk-engine.ts",
@@ -160,7 +165,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "app/settings-panel.css",
-    "ffeae2cce5035de55ad910b5e5375f0a0043ad44776e5412d0d96b5a8e5f8f04"
+    "b27d153e09d997133141b6ccdc160f8f26976932952af0ea332a34a65e9c565f"
   ],
   [
     "app/sound-engine.ts",
@@ -192,7 +197,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "components/liquid-glass/engine.ts",
-    "6f447f2f6e64ca29f4ab6555865b9a518956af26118e2e77ff5a907f0f050efc"
+    "39d68cf775bdbf4ba091ace99547eb4b67fddee2913ce7583abdffc0dbf5a45d"
   ],
   [
     "components/liquid-glass/glass-adapt.ts",
@@ -223,6 +228,10 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
     "2808f6dd869bc414932a22cbb6f9b93040602d789963f5a0c774103fa9e300c1"
   ],
   [
+    "components/liquid-glass/performance.ts",
+    "9ed84b7bdad4933edbccd6d23fe744ccfe69fca992117392b745971ba8dbae3d"
+  ],
+  [
     "drizzle.config.ts",
     "73d0807c58e541dc3eaf175909fb5acc966faed61f74ff659d9d55027bf3e25b"
   ],
@@ -236,11 +245,11 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "package-lock.json",
-    "ad7fad7ece44dc9d1869af4fa64b43fa2c873befd570d5a79bfd960ef31d50a4"
+    "fb5b14cc30077a55998db8c2d21fb3bc8cfab8f5a992be1baeac2b3dfa7bc071"
   ],
   [
     "package.json",
-    "8d77cb6d90c50120ea26d09845e9c1775b432c77cc5bc73d127d802412f7c7ed"
+    "374288802f3fc90899d503cccd6af26644d7a0d651f5e216caef66258f9ed27f"
   ],
   [
     "postcss.config.mjs",
@@ -248,7 +257,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "public/favicon.svg",
-    "3e8863288c2d43dd33d2a71de317dcf9198f09932ea8d61e0def1b846a865435"
+    "d080b77b2e83eeb663dabf0277190010718ca0490a828369b87e696a62b38c4d"
   ],
   [
     "public/file.svg",
@@ -260,11 +269,11 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "public/manifest.webmanifest",
-    "1f084300a5334948184ec9800e44a6316afff48cb3447cd076ba8f03e6b5aff2"
+    "ceb5acdac6aafdc3f48d1ed05146d2995dc78dc6e06f6ca253dc8f8962ec3751"
   ],
   [
     "public/sw.js",
-    "846c52b6c50890f7052f9f3f799a579cd40d6ace0fb3ba385384030d27040ce8"
+    "5d2adfce66927b0b3b1fba37a1d4684aa122640e7354e0a9a713d0a8f0b65119"
   ],
   [
     "public/window.svg",

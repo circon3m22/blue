@@ -37,6 +37,9 @@ test('unavailable reference root or changed bytes cannot omit unknown art',()=>f
  await writeFile(join(f.dest,allowlist[0][0]),'different original');const valid=await tapLegacyPackExclusions(f.dest,options(f));assert.equal(valid.guarded,true);assert.equal(valid.files,3);assert(valid.retained.includes(allowlist[0][0]));
 }));
 test('release allowlist is exactly the four audited legacy emotional PNGs, not metadata, icons, or WebP',()=>{
- assert.equal(TAP_LEGACY_PNGS.length,4);assert.equal(TAP_LEGACY_PNGS.reduce((a,[,n])=>a+n,0),17_584_189);assert.equal(TAP_AUDITED_RUNTIME.length,61);
+ assert.equal(TAP_LEGACY_PNGS.length,4);assert.equal(TAP_LEGACY_PNGS.reduce((a,[,n])=>a+n,0),17_584_189);assert.equal(TAP_AUDITED_RUNTIME.length,63);
+ const runtimePaths=TAP_AUDITED_RUNTIME.map(([p])=>p);
+ assert.equal(new Set(runtimePaths).size,runtimePaths.length);
+ assert(runtimePaths.includes("app/navigation.tsx")&&runtimePaths.includes("components/liquid-glass/performance.ts"));
  for(const [p,n,h]of TAP_LEGACY_PNGS){assert.match(p,/^knopik-(?:calm|warning|joy-sprite|rage-sprite)-earless\.png$/);assert(n>0&&/^[0-9a-f]{64}$/.test(h));}
 });
