@@ -538,8 +538,8 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 #weapon,#toss{touch-action:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#wheel .orbit,#southBeachHud #wheel,body.walking>canvas{transition:none}}
 </style><link rel="stylesheet" href="./eagle.css?v=qa-d0dd16e85520"><link rel="stylesheet" href="./field-ui.css?v=qa-35cbb774de23"><script src="./meadow.js?v=qa-ea64b9ba1044"></script><script src="./canopy.js?v=qa-fe4e31f42b0b"></script><script src="./tree-surface.js?v=trail11"></script><script src="./render-ink.js?v=qa-ee6bf8da707f"></script><script src="./paw-contact.js?v=qa-d0fc6cd52662"></script>
-<script src="./water-ink.js?v=qa-6252116ff4d5"></script>
-<script src="./pro-light.js?v=qa-9754f742761e"></script><script src="./pro-volume.js?v=qa-22e7b98469a0"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=prism1"></script><link rel="stylesheet" href="./touch-play.css?v=qa-69de305163b0"><script src="./touch-play.js?v=qa-dd94897fb671"></script><script src="./photo-touch.js?v=1"></script>
+<script src="./water-ink.js?v=qa-d9cdaafeae87"></script>
+<script src="./pro-light.js?v=qa-82ce7e910087"></script><script src="./pro-volume.js?v=qa-a73cb333d808"></script><script src="./keyboard.js?v=1"></script><script src="./eagle.js?v=prism1"></script><link rel="stylesheet" href="./touch-play.css?v=qa-69de305163b0"><script src="./touch-play.js?v=qa-dd94897fb671"></script><script src="./photo-touch.js?v=1"></script>
 <script src="./timber.js?v=qa-522d709731aa"></script>
 <script src="./world-stream.js?v=qa-14b5447cac04"></script>
 <script src="./cheremsha.js"></script>
@@ -20095,6 +20095,7 @@ for(let j=iz-139;j<=iz+139;j++){
         h="air";
         try{
           air.draw(i,w,C,s.depthTexture,Math.round(e.x*quality),Math.round(e.y*quality),{
+            color:s.texture,water:waterInk.uniforms.waterInk.value,
             indoor:keep?.inside,clouds:skyCycle.rain.w,forest:skyCycle.region.x,
             sources:keep?.inside?keep.stage.userData.hazeSources:undefined,
             pulses:daylight.uniforms.lamps.value

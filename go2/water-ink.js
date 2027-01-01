@@ -17,6 +17,11 @@
   const shader=`
     uniform bool waterInkEnabled;
     uniform highp sampler2D waterInk;
+    float go2WaterDepth(vec2 uv){
+      if(!waterInkEnabled)return 0.;
+      vec4 mask=texture2D(waterInk,uv);
+      return mask.r>.5?dot(mask.gb,vec2(255.*256.,255.))/512.:0.;
+    }
     float go2WaterAt(vec2 uv){return waterInkEnabled?texture2D(waterInk,clamp(uv,vec2(0.),vec2(1.))).r:0.;}
   `;
   function visible(mesh,world,camera,frustum,horizonVisible){
@@ -73,7 +78,11 @@
             vec2 uv=gl_FragCoord.xy/inkSize;
             float solid=texture2D(opaqueDepth,uv).r;
             if(metres(gl_FragCoord.z)>metres(solid)+.035)discard;
-            gl_FragColor=vec4(1.,0.,0.,1.);
+            // Keep coverage in red. Encode the displaced sheet depth
+            // in spare channels (2 mm steps); zero means outside the near pass.
+            float z=metres(gl_FragCoord.z);
+            float code=z<127.?floor(z*512.+.5):0.;
+            gl_FragColor=vec4(1.,floor(code/256.)/255.,mod(code,256.)/255.,1.);
           }`});
         materials.set(original,mat);
       }

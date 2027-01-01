@@ -4,6 +4,10 @@ const ProVolume=(()=>{
   function create(T){
     const uniforms={
       proPlus:{value:false},proAir:{value:null},airEnabled:{value:false},proClip:{value:new T.Matrix4()},
+      proSun:{value:null},proShadow:{value:new T.Matrix4()},proSunEnabled:{value:false},
+      proUp:{value:new T.Vector3()},proBloom:{value:null},proGlowEnabled:{value:false},proIndoor:{value:false},
+      proBulbs:{value:Array.from({length:6},()=>new T.Vector4())},
+      proEmission:{value:Array.from({length:6},()=>new T.Vector3())},proCount:{value:0},
       proKey:{value:new T.Vector3()},proTint:{value:new T.Vector3()}
     }
     let target,scene,quad,fields,failed=false
@@ -15,11 +19,10 @@ const ProVolume=(()=>{
       quad=new T.OrthographicCamera(-1,1,1,-1,0,1)
       fields={
         highQuality:uniforms.proPlus,surface:{value:null},sunMap:{value:null},orthographic:{value:false},
-        viewFromClip:{value:new T.Matrix4()},shadowFromView:{value:new T.Matrix4()},
+        viewFromClip:{value:new T.Matrix4()},shadowFromView:uniforms.proShadow,
+        wetSurface:{value:null},useWetSurface:{value:false},
         towardsSun:uniforms.proKey,radiance:{value:new T.Vector3()},
-        altitude:{value:new T.Vector4()},beamLength:{value:0},bulbCount:{value:0},
-        bulbs:{value:Array.from({length:6},()=>new T.Vector4())},
-        bulbColor:{value:Array.from({length:6},()=>new T.Vector3())}
+        altitude:{value:new T.Vector4()},beamLength:{value:0},bulbCount:uniforms.proCount,bulbs:uniforms.proBulbs,bulbColor:uniforms.proEmission
       }
       const mat=new T.ShaderMaterial({
         uniforms:fields,depthWrite:false,depthTest:false,
@@ -27,7 +30,8 @@ const ProVolume=(()=>{
           void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}`,
         fragmentShader:`
           #include <packing>
-          uniform highp sampler2D surface,sunMap;
+          uniform highp sampler2D surface,sunMap,wetSurface;
+          uniform bool useWetSurface;
           uniform mat4 viewFromClip,shadowFromView;
           uniform bool orthographic,highQuality;
           uniform vec3 radiance,towardsSun;
@@ -61,6 +65,14 @@ const ProVolume=(()=>{
             float d=texture2D(surface,uv0).r;
             vec4 h=viewFromClip*vec4(uv0*2.-1.,d*2.-1.,1.);
             vec3 p=h.xyz/max(.000001,h.w);
+            if(useWetSurface){
+              vec4 wet=texture2D(wetSurface,uv0);
+              float z=dot(wet.gb,vec2(255.*256.,255.))/512.;
+              if(wet.r>.5&&z>0.&&z< -p.z){
+                if(orthographic)p.z=-z;
+                else p*=z/-p.z;
+              }
+            }
             float eyeDistance=orthographic?-p.z:length(p);
             vec3 toEye=orthographic?vec3(0.,0.,1.):normalize(-p);
             // Keep the near section of a long ray, including when it ends on sky.
@@ -78,7 +90,7 @@ const ProVolume=(()=>{
               int steps=highQuality?${KordaPro.desktop?44:24}:${KordaPro.desktop?24:14};
               float stride=travel/float(steps);
               float shift=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-              float lit=0.;
+              float lit=0.,shadowed=0.;
               for(int i=0;i<steps;i++){
                 float s=(float(i)+.12+.76*shift)*stride;
                 vec3 pos=uvz+s*slope;
@@ -88,13 +100,21 @@ const ProVolume=(()=>{
                 float blocker=unpackRGBAToDepth(texture2D(sunMap,pos.xy));
                 float open=smoothstep(-.00024,.00013,blocker-pos.z);
                 float mist=exp2(-.38*max(0.,height-.5));
-                lit+=open*mist*(1.-smoothstep(.41,.5,edge));
+                float density=mist*(1.-smoothstep(.41,.5,edge));
+                lit+=open*density;
+                shadowed+=(1.-open)*density;
               }
               float forward=max(0.,dot(-toEye,towardsSun));
               // Leave the umbra clear. The exposed length controls shaft
               // intensity, with stronger forward scattering at low sun.
               float transmission=1.-exp(-.22*lit*stride);
               float beam=transmission*(.24+.76*smoothstep(.22,.80,transmission));
+              // A shaft needs a gap between blockers. Keep fully open
+              // beaches clear; accentuate light cutting through the canopy.
+              if(highQuality){
+                float aperture=smoothstep(.15,2.6,shadowed*stride);
+                beam*=.62+aperture*1.72;
+              }
               energy+=radiance*beam*(.78+1.82*pow(forward,6.));
             }
             // Square-root encoding preserves dim gradients on RGBA8 devices.
@@ -104,8 +124,69 @@ const ProVolume=(()=>{
       const mesh=new T.Mesh(new T.PlaneGeometry(2,2),mat)
       mesh.frustumCulled=false;scene.add(mesh)
     }
-    function disable(){
+    // One bounded, quarter-size HDR highlight extraction. Use the GPU's
+    // filtered mip chain for the wide lens lobes instead of 32 sparse taps
+    // at full resolution. No scene replay or floating point filter support.
+    let glow,stage
+    function releaseGlow(){
+      uniforms.proBloom.value=null
+      if(!glow)return
+      glow.dispose()
+      stage.children[0].geometry.dispose()
+      stage.children[0].material.dispose()
+      glow=stage=null
+    }
+    function highlights(renderer,color,width,height){
+      if(!glow){
+        glow=new T.WebGLRenderTarget(1,1,{depthBuffer:false,generateMipmaps:true,
+          minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter})
+        glow.texture.name='GO2 · PRO+ highlight pyramid'
+        const material=new T.ShaderMaterial({
+          depthTest:false,depthWrite:false,uniforms:{source:{value:null},stepUV:{value:new T.Vector2()}},
+          vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
+          fragmentShader:`
+            varying vec2 st;
+            uniform highp sampler2D source;
+            uniform vec2 stepUV;
+            vec3 highlight(vec2 uv){
+              vec3 c=clamp(texture2D(source,uv).rgb,0.,6.);
+              float peak=max(c.r,max(c.g,c.b));
+              float energy=mix(dot(c,vec3(.2126,.7152,.0722)),peak,.53);
+              // Retain small saturated flames. Suppress broad diffuse whites.
+              return c*(.21*smoothstep(.55,1.15,energy)+.79*smoothstep(.92,2.4,energy));
+            }
+            void main(){
+              vec3 sum=vec3(0.);
+              for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                sum+=highlight(st+vec2(float(i),float(j))*stepUV);
+              }
+              gl_FragColor=vec4(sqrt(clamp(sum/36.,0.,1.)),1.);
+            }`
+        })
+        stage=new T.Scene()
+        const mesh=new T.Mesh(new T.PlaneGeometry(2,2),material)
+        mesh.frustumCulled=false;stage.add(mesh)
+      }
+      const scale=Math.min(.25,640/width,360/height)
+      glow.setSize(Math.ceil(width*scale),Math.ceil(height*scale))
+      const params=stage.children[0].material.uniforms
+      params.source.value=color
+      params.stepUV.value.set(.34/glow.width,.34/glow.height)
+      const previous=renderer.getRenderTarget()
+      try{
+        renderer.setRenderTarget(glow);renderer.render(stage,quad)
+      }finally{renderer.setRenderTarget(previous)}
+      uniforms.proBloom.value=glow.texture;uniforms.proGlowEnabled.value=!failed
+    }
+    function clearFrame(){
+      uniforms.proGlowEnabled.value=false
+      uniforms.proSunEnabled.value=false;uniforms.proSun.value=null
+      uniforms.proCount.value=0;uniforms.proBloom.value=null
       uniforms.airEnabled.value=false;uniforms.proAir.value=null
+      uniforms.proKey.value.set(0,0,0);uniforms.proTint.value.set(0,0,0)
+    }
+    function disable(){
+      releaseGlow();clearFrame()
       if(!target)return
       target.dispose()
       scene.children[0].geometry.dispose()
@@ -113,20 +194,31 @@ const ProVolume=(()=>{
       target=scene=quad=fields=null
     }
     function draw(renderer,world,camera,depth,width,height,options={}){
-      uniforms.airEnabled.value=false
+      clearFrame()
+      const plus=uniforms.proPlus.value
+      if(!plus||!options.color||renderer.economy)releaseGlow()
       uniforms.proClip.value.copy(camera.projectionMatrix)
-      uniforms.proTint.value.set(0,0,0)
+      uniforms.proUp.value.set(0,1,0).transformDirection(camera.matrixWorldInverse)
+      uniforms.proIndoor.value=!!options.indoor
       if(failed)return
       const light=world.children.find(l=>l.isDirectionalLight&&l.castShadow&&l.visible)
       const sun=renderer.shadowMap.enabled?light?.shadow.map?.texture:null
       const {indoor=false,clouds=0,forest=0,sources=[],pulses=[]}=options
-      if(!sun&&!sources.length&&!pulses.some(p=>Math.abs(p.w)>.001))return
+      const hasLight=sun||sources.length||pulses.some(p=>Math.abs(p.w)>.001)
+      const bloom=plus&&options.color&&!renderer.economy
+      if(!hasLight&&!bloom)return
       if(!target)allocate()
+      if(bloom)highlights(renderer,options.color,width,height)
+      if(!hasLight||failed)return
       const f=fields
       f.viewFromClip.value.copy(camera.projectionMatrixInverse)
+      f.wetSurface.value=plus?options.water||null:null
+      f.useWetSurface.value=!!f.wetSurface.value
       f.surface.value=depth;f.orthographic.value=!!camera.isOrthographicCamera
       f.beamLength.value=0;f.sunMap.value=sun||null
       if(sun){
+        uniforms.proSunEnabled.value=plus
+        uniforms.proSun.value=plus?sun:null
         f.shadowFromView.value.multiplyMatrices(light.shadow.matrix,camera.matrixWorld)
         const m=camera.matrixWorld.elements
         const base=light.target.getWorldPosition(tmp)
@@ -168,7 +260,7 @@ const ProVolume=(()=>{
       uniforms.proAir.value=target.texture
       uniforms.airEnabled.value=!failed
     }
-    return {uniforms,draw,disable,get healthy(){return !failed},fail(){failed=true},reset(){failed=false}}
+    return {uniforms,draw,disable,get healthy(){return !failed},fail(){failed=true;clearFrame()},reset(){failed=false}}
   }
   return {create}
 })()
