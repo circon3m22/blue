@@ -371,7 +371,10 @@ function createEyrie(T,scene,art,castle,api){
     // Sweep, locked icefall, then a travelling ring that can be jumped.
     const range=g.captain?2.54:king?(g.pulse?1.12:g.volley?2.36:3.7):air?1.45:1.55
     const wait=g.captain?.43:air?.91:king?(g.pulse?1.19:g.volley?1.15:.97):.29
-    if(alert&&sight&&d<(g.volley||g.pulse?10:air?6.2:range)&&g.timer<=0&&!g.wind){
+    const allies=inside?line?.units||under:above
+    const order=alert&&sight&&!king?squadOrder(g,allies,hero,d,range,dt):null
+    const reposition=order&&(order.pace===0||order.x||order.z)
+    if((!order||order.attack)&&alert&&sight&&d<(g.volley||g.pulse?10:air?6.2:range)&&g.timer<=0&&!g.wind){
       g.wind=wait;g.aim.copy(air||g.volley?hero:p)
       if(!inside)g.aim.y=api.floor(g.aim.x,g.aim.z)
       if(clock>activeFight)api.music()
@@ -396,10 +399,11 @@ function createEyrie(T,scene,art,castle,api){
         }
         api.play(king?'boom':'choppy',p,.43,king?.86:1.24)
       }
-    }else if(l>(alert&&sight?(air?2:.98):.22)){
+    }else if(reposition?order.pace>0:l>(alert&&sight?(air?2:.98):.22)){
       walk=1
-      p.addScaledVector(dir,dt*(air?4.7:king?2.12:5.25)*(g.hit>0?.23:1))
-      for(const o of (inside?line?.units||under:above))if(o!==g&&o.root.visible&&dist(o.p,p)<.96){
+      if(reposition)dir.set(order.x,0,order.z).normalize()
+      p.addScaledVector(dir,dt*(reposition?order.pace:1)*(air?4.7:king?2.12:5.25)*(g.hit>0?.23:1))
+      for(const o of allies)if(o!==g&&o.root.visible&&dist(o.p,p)<.96){
         const len=max(.01,dist(o.p,p));p.x+=(p.x-o.p.x)*dt/len;p.z+=(p.z-o.p.z)*dt/len
       }
       if(inside)collide(p)

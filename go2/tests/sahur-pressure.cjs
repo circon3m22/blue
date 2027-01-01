@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const code=fs.readFileSync(__dirname+'/../rescue.js','utf8')
 function arena(sahurPace=1){
  const world={},stride=new T.Vector3(),hero=new T.Vector3(),center=new T.Vector3()
- const fight=vm.runInNewContext(code.slice(code.indexOf('  const specs='),code.indexOf('  function fighter('))+
+ const fight=vm.runInNewContext(fs.readFileSync(__dirname+'/../skebob.js','utf8')+';'+code.slice(code.indexOf('  const specs='),code.indexOf('  function fighter('))+
    code.slice(code.indexOf('  function fightGuard('),code.indexOf('  const raidsOnLand='))+';fightGuard',{
    Campaign:{sahurPace},world,stride,clock:1,dist:(a,b)=>a.distanceTo(b),floor:()=>0,KordaScore:{combat(){}},audio:{play(){world.shots=(world.shots||0)+1}},command:()=>{world.hits=(world.hits||0)+1;return false}})
  const unit=role=>({role,hp:3,p:new T.Vector3(0,0,-12),timer:0,hit:0,root:new T.Group(),ray:new T.Group(),
@@ -61,4 +61,24 @@ test('normal gives extra dodge time and slows pursuit without removing attack ty
  const normal=run(.79),hard=run(1)
  assert(normal.frames>hard.frames&&normal.frames<50)
  assert(normal.distance<hard.distance&&normal.distance>hard.distance*.77)
+})
+test('a five fighter pack surrounds, rotates the melee turn and lets heavy units attack',()=>{
+ const {tick,unit}=arena()
+ const team=['scout','spear','hammer','captain','scout'].map(unit)
+ let behind=false,apart=false
+ for(let i=0;i<600;i++){
+   tick(team)
+   assert(team.filter(g=>g.wind).length<=1)
+   behind||=team.some(g=>g.p.z>1)
+   apart||=team.some(g=>g.p.x>2)&&team.some(g=>g.p.x< -2)
+ }
+ assert.ok(behind&&apart)
+ assert.ok(team.every(g=>g.turn>0))
+})
+test('a stunned fighter cannot reserve a strike, and a lone survivor immediately closes',()=>{
+ const {tick,unit}=arena(),first=unit('hammer'),second=unit('scout')
+ first.p.z=second.p.z=-1
+ tick([first,second]);assert(first.wind&&!second.wind)
+ first.gearStun=true
+ tick([first,second]);assert(!first.wind&&second.wind)
 })

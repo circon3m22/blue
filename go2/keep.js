@@ -485,7 +485,7 @@ function createKeep(T,scene,art,api){
       g.p=g.root.position;pool.push(g)
     }
     const health=stats[role][1]
-    Object.assign(g,{tag,hp:health,max:health,combatMaxHP:health,silentKill:false,hit:0,timer:1+targets.length*.53,swing:0,wind:0,busy:true,alert:false,turn:0,home:pos(x,z),big})
+    Object.assign(g,{tag,tactic:null,hp:health,max:health,combatMaxHP:health,silentKill:false,hit:0,timer:1+targets.length*.53,swing:0,wind:0,busy:true,alert:false,turn:0,home:pos(x,z),big})
     // A guard spawned inside furniture would repeatedly patrol back into it.
     g.p.copy(g.home);collide(g.p,.45,false);g.p.y=floor(g.p.x,g.p.z)??base;g.home.copy(g.p)
     g.root.visible=true;stage.add(g.root);targets.push(g)
@@ -659,13 +659,18 @@ function createKeep(T,scene,art,api){
       else if(guard&&d>3)dir.copy(guard.p).lerp(hero,.36).sub(g.p).normalize()
       g.root.rotation.y=Math.atan2(dir.x,dir.z)
       const sight=!blocked(g.p,hero)
-      if(!g.wind&&g.alert&&g.timer<=0&&d<=range&&sight&&abs(g.p.y-hero.y)<1.48){
+      const order=g.alert&&!g.big&&!guard&&sight?squadOrder(g,alive,hero,d,range,dt):null
+      if((!order||order.attack)&&!g.wind&&g.alert&&g.timer<=0&&d<=range&&sight&&abs(g.p.y-hero.y)<1.48){
         attack(g);g.timer=g.wind+(role==='e'&&g.turn%2?.2:role==='K'?1.54-phase*.21:g.big?.91:ranged?.69:.38)/pace
       }
-      const move=!g.wind&&(!g.alert||!sight||d>(ranged?6:1.28)||ranged&&d<3)
+      const reposition=order&&(order.pace===0||order.x||order.z)
+      const move=!g.wind&&(reposition?order.pace>0:!g.alert||!sight||d>(ranged?6:1.28)||ranged&&d<3)
       if(move){
-        if(!sight&&R===ground)continue;else if(!sight)detour(g,dir);else if(g.alert&&!guard&&!g.big&&i>0&&d>3)dir.applyAxisAngle(new T.Vector3(0,1,0),(i%2?1:-1)*min(.69,4/d))
-        g.p.addScaledVector(dir,dt*(g.hit>0?.45*speed:!g.alert?1:sight&&ranged&&d<3?-speed:speed))
+        if(!sight&&R===ground)continue
+        if(!sight)detour(g,dir)
+        else if(reposition)dir.set(order.x,0,order.z).normalize()
+        const paceScale=reposition?order.pace:sight&&ranged&&d<3?-1:1
+        g.p.addScaledVector(dir,dt*(!g.alert?1:speed*paceScale*(g.hit>0?.45:1)))
         for(const other of alive)if(g!==other&&distance(g.p,other.p)<1.17)g.p.addScaledVector(g.p.clone().sub(other.p).normalize(),dt*2.7)
         collide(g.p,.45)
         if(R===ground){

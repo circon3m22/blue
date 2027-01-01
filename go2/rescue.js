@@ -547,7 +547,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
         if(state.fallen&1<<i)return
         const index=pool.findIndex(g=>g.role===role&&!!g.bog===bog)
         const g=index<0?fighter(role):pool.splice(index,1)[0]
-        g.landed=false;g.wallRoute=null;g.engaged=false
+        g.landed=false;g.tactic=null;g.wallRoute=null;g.engaged=false
         g.turn=0;g.nextRush=0;g.attack=null
         g.hp=specs[role][0];g.id01=30+i;g.hit=0;g.timer=.27+i*.19;g.wind=false
         if(bog){
@@ -609,7 +609,8 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
     if(!g.air&&!g.camp)g.engaged=true
     const rank=live.indexOf(g),side=rank%2?1:-1
     g.timer-=dt;g.hit-=dt
-    let swing=0
+    const order=squadOrder(g,live,p,d,range,dt,stride,blocked)
+    let swing=0,walking=false
     if(g.wind){
       // Track the runner, then commit to the telegraphed point so a late dodge still works.
       if(shot&&g.timer>.23){
@@ -658,7 +659,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       else{
         g.landed=false
         const rush=(g.role==='spear'||g.role==='scout')&&d>range&&d<5.2&&clock>=(g.nextRush||0)
-        if(!blocked&&(d<range||rush)&&g.timer<=0){
+        if(!blocked&&(d<range||rush)&&g.timer<=0&&(!order||order.attack)){
           g.turn=(g.turn||0)+1
           g.attack=rush?'rush':shot&&g.turn%2===0?'burst':
             g.role==='hammer'&&g.turn%2?'slam':
@@ -669,28 +670,39 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
           g.from=g.p.clone();g.aim=p.clone()
           if(rush)g.aim.addScaledVector(dir,-.8)
           g.aim.y=floor(g.aim.x,g.aim.z)
+          if(thrower||g.air){
+            const point=p.clone().addScaledVector(stride,Math.min(thrower?.85:.43,3.8/Math.max(1,stride.length())))
+            point.y=floor(point.x,point.z)
+            if(Math.abs(point.y-p.y)<1.4&&!world?.blocked?.(g.p,point))g.aim.copy(point)
+          }
           if(g.air)g.aim.addScaledVector(dir,-.62)
           KordaScore.combat()
+        }else if(order&&(order.pace===0||order.x||order.z)){
+          if(order.pace){
+            dir.set(order.x,0,order.z).normalize()
+            if(!g.air)world?.guardSteer?.(g,p,dir,clock)
+            move(dir,dt*speed*order.pace*(d>10?1.32:g.hit>0?.44:1))
+            walking=true
+          }
         }else if(thrower&&d<4&&dist(g.p,center)<11){
           move(dir,-dt*speed*.84)
         }else if(blocked||d>(thrower?9:shot?10:1.04)){
-          if(!g.air&&!blocked&&g.hit<=0&&d>2.6){
-            // Lead unit presses straight ahead. Other units peel off to opposite sides.
-            const flank=rank===0?0:side*Math.min(4.8,(d-2.6)*.68)
-            const x=dir.x,z=dir.z
-            dir.set(x*d+z*flank+stride.x*.42,0,z*d-x*flank+stride.z*.42).normalize()
-          }
+          walking=true
           if(g.hit<=0&&!g.air&&world?.guardSteer){
             world.guardSteer(g,p,dir,clock)
             if(dir.lengthSq())g.root.rotation.y=Math.atan2(dir.x,dir.z)
           }
           move(dir,dt*(g.hit>0?(g.air?-2:speed*.44):speed*(!g.air&&d>10?1.32:1)))
-          for(const other of live)if(other!==g&&dist(g.p,other.p)<.95)move(g.p.clone().sub(other.p).normalize(),dt*2)
+
         }
         else if(shot&&!blocked){
           const axis=dir.clone().set(side*dir.z,0,-side*dir.x)
           if(d<5)axis.addScaledVector(dir,-1.5).normalize()
           move(axis,dt*speed*.67)
+        }
+        for(const other of live)if(other!==g&&!other.arrival&&dist(g.p,other.p)<1.24){
+          const away=g.p.clone().sub(other.p);away.y=0
+          move(away.normalize(),dt*3.4)
         }
         g.p.y+=((floor(g.p.x,g.p.z)+(g.air?3.5+.34*Math.sin(clock*6):0))-g.p.y)*Math.min(1,dt*10)
       }
@@ -701,7 +713,7 @@ function createRescue(T,scene,shore,floor,audio,canAct,port,friend,command,coin,
       world.contact(g.p)
     }
     if(g.air)g.pose(clock*16,g.landed)
-    else g.pose(clock*9,d>1.3?1:0,swing,false)
+    else g.pose(clock*9,walking||!order&&!g.wind&&d>1.3?1:0,swing,false)
   }
   const raidsOnLand=world?.raidSites&&SahurRaids.build(T,world.raidSites,{
     root,state,floor,save,say,fighter,clock:()=>clock,hp:role=>specs[role][0],fight:fightGuard,

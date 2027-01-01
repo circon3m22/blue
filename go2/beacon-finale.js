@@ -447,8 +447,18 @@ function createBeaconFinale(T,scene,art,castle,api){
         if(g.wind===0){
           if(captain)api.play('boom',g.p,.56,.71)
           if(dist(g.aim,hero)<reach&&!api.dodge()&&trace(g.aim,hero)>.98)api.hurt();api.play('choppy',g.p,.47);g.timer=.46;}
-      }else if(d<(captain?7:reach)&&g.timer<=0&&trace(g.p,hero)>.98){g.wind=windup;if(captain)g.launch=g.p.clone();g.aim=hero.clone();g.aim.y=baseY;fighting=clock+4;api.music()}
-      else if(d<23&&d>1.18&&trace(g.p,hero)>.98){g.p.addScaledVector(v,dt*(g.hit?1.6:captain?4.7:4.1));collide(g.p);walk=1}
+      }else if(d<23&&trace(g.p,hero)>.98){
+        const order=captain?null:squadOrder(g,units,hero,d,reach,dt)
+        const reposition=order&&(order.pace===0||order.x||order.z)
+        if(d<(captain?7:reach)&&g.timer<=0&&(!order||order.attack)){
+          g.wind=windup;if(captain)g.launch=g.p.clone()
+          g.aim=hero.clone();g.aim.y=baseY;fighting=clock+4;api.music()
+        }else if(reposition?order.pace>0:d>1.18){
+          if(reposition)v.set(order.x,0,order.z).normalize()
+          g.p.addScaledVector(v,dt*(reposition?order.pace:1)*(g.hit?1.6:captain?4.7:4.1))
+          collide(g.p);walk=1
+        }
+      }
       if(!(captain&&g.wind>0&&g.wind<.28))g.p.y=baseY;g.pose(clock*9,walk,1.55*sin(swing*PI),false);
     }
   }
@@ -602,6 +612,6 @@ function createBeaconFinale(T,scene,art,castle,api){
   }
   chart.onclick=map;
   function keys(e){if(ui.hidden||dialog||api.paused()||e.repeat)return false;if(inside&&(e.code==='KeyM'||!chart.hidden&&e.code==='Escape')){map();return true}if(e.code==='KeyE'&&pending){action();return true}return false}
-  function revive(){const s=state();for(const g of units){g.p.copy(g.home);g.wind=0;g.timer=1.3}wave=pulse=alarmTime=prevSweep=0;pulseHit=waveHit=false;api.travel(pos(...(s.anchor&&free(...s.anchor)?s.anchor:sites.entry)),true);note('Ты вернулся к безопасной точке. Прогресс сохранён.');}
+  function revive(){const s=state();for(const g of units){g.p.copy(g.home);g.tactic=null;g.wind=0;g.timer=1.3}wave=pulse=alarmTime=prevSweep=0;pulseHit=waveHit=false;api.travel(pos(...(s.anchor&&free(...s.anchor)?s.anchor:sites.entry)),true);note('Ты вернулся к безопасной точке. Прогресс сохранён.');}
   return {stage,floor,trace,collide,signal,map,keys,enter,exit,close,tick,struck,revive,get inside(){return inside},get frozen(){return !!dialog||!chart.hidden},get fighting(){return clock<fighting},get targets(){return units.filter(g=>g.hp&&g.root.visible)},get destination(){return enabled()&&!data()?.complete?mouth:null},get followup(){return enabled()&&!data()?.complete?'Финал · Город под маяком':null},get roomId(){return 'beacon'+(data()?.step||1)},get name(){return 'Город под маяком'},get roof(){return roof},get geometryFloor(){return baseY}};
 }

@@ -108,3 +108,19 @@ test('a loaded bird releases from altitude, then climbs while the bomb continues
   for(let i=0;i<38;i++)bombs.tick(hero,.05,()=>hits++)
   assert.equal(hits,1)
 })
+test('a moving runner is intercepted but a turn after warning evades the locked strike',()=>{
+ const hero=new Point(),g=bird()
+ flight.launch([g],1)
+ let marked=null
+ for(let i=0;i<460;i++){
+   hero.x+=marked?-.16:.16
+   flight.tick([g],hero,.04,i*.04,()=>0,()=>assert.fail('tracking after commitment'),null,()=>{})
+   if(!g.ring.visible)continue
+   if(!marked){
+     marked=g.aim.clone()
+     assert(marked.x>hero.x+.9&&marked.x<=hero.x+5)
+   }
+   assert.deepEqual(g.aim,marked)
+ }
+ assert.ok(marked&&!g.hp)
+})

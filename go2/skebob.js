@@ -1,3 +1,66 @@
+// Ground squads share this steering policy across the island and interiors.
+// State belongs to a fighter, never to the saved campaign or a global timer.
+const squadRanged=new Set(['gun','grenadier','b','w','W'])
+function squadOrder(g,team,hero,d,reach,dt,velocity,blocked=false){
+  const shooter=squadRanged.has(g.role)
+  let count=0,index=0,busy=false,pressure=false,priority=0
+  for(const u of team){
+    if(!u.hp||u.gearStun||u.arrival||u!==g&&u.root?.visible===false)continue
+    if(u!==g&&Math.hypot(u.p.x-hero.x,u.p.z-hero.z)>24)continue
+    if(u===g)index=count
+    else if(u.wind){
+      if(squadRanged.has(u.role)===shooter)busy=true
+      else pressure=true
+    }
+    if(u!==g&&u.tactic?.wait>priority&&squadRanged.has(u.role)===shooter&&
+       Math.hypot(u.p.x-hero.x,u.p.z-hero.z)<u.tactic.reach+1.6)priority=u.tactic.wait
+    count++
+  }
+  if(count<2||d>24){g.tactic=null;return null}
+  const x=hero.x-g.p.x,z=hero.z-g.p.z
+  const s=g.tactic??={side:index%2?1:-1,axis:Math.atan2(x,z),wait:0,rest:0,age:0}
+  s.reach=reach
+  s.age+=dt;s.rest=Math.max(0,s.rest-dt)
+  if(g.wind){s.rest=.53;s.wait=0;return null}
+  if(blocked){s.wait=0;return null} // delegate to local wall navigation
+  const ready=g.timer<=0&&s.rest<=0
+  s.wait=ready?s.wait+dt:0
+  const side=s.side
+  const lead=index===0||count===2&&shooter
+  // Let a fresh attacker take over after a strike. A flanker waits for
+  // the runner to cross its lane, but won't wait forever on a quiet flank.
+  const close=d<reach*.82
+  const hold=!lead&&!close&&s.age<.52+.19*(index%3)&&d<8
+  const yieldTurn=priority>1.3&&priority<3.2&&priority>s.wait+.18
+  const attack=ready&&!busy&&!hold&&!yieldTurn&&(!pressure||s.wait>.32||close)
+  const out={attack,x:0,z:0,pace:1}
+  if(d>10)s.axis=Math.atan2(x,z)
+  const reserve=(busy&&s.wait<1.3)||s.rest>0||hold||yieldTurn
+  const wide=!lead&&s.age<1.6&&!close
+  const speed=velocity?Math.hypot(velocity.x,velocity.z):0
+  const forecast=speed>.3?Math.min(.52,3/speed):0
+  // Offsets are anchored in world space so the second line can stop and
+  // face the player instead of perpetually spiralling around the target.
+  let a=s.axis+side*(lead?.52:index%4<2?1.32:1.98)
+  let radius=shooter?7.4+index%3:reserve?3.5+.52*(index%4):wide?Math.min(4.6,d*.46):0
+  if(shooter&&d<4){a=Math.atan2(x,z)+side*.45;radius=7}
+  if(!shooter&&d<5&&!reserve&&!wide)return out
+  out.x=x-Math.sin(a)*radius
+  out.z=z-Math.cos(a)*radius
+  if(velocity&&d>4&&!shooter){
+    const t=forecast*(lead?.48:1)
+    out.x+=velocity.x*t;out.z+=velocity.z*t
+  }
+  if(reserve&&d<3.1&&!shooter){
+    // Backstep from the strike zone, never run through the player.
+    out.x=-x+side*z*.56;out.z=-z-side*x*.56
+  }
+  const length=Math.hypot(out.x,out.z)
+  out.pace=length<.42?0:Math.min(1,length*.78)
+  if(s.rest>0||shooter&&d<10)out.pace*=.73
+  return out
+}
+
 // Shared by the pass and travelling flocks. Queued birds have no hitbox.
 // Only one bird commits to a strike at a time, even if they catch up together.
 const SkebobFlight=(()=>{
@@ -20,7 +83,7 @@ const SkebobFlight=(()=>{
   const bomber={name:'bomber',height:5.5,wind:.56,radius:2.54}
   function launch(flock,count,bombs){
     const angle=Math.random()*2*PI,first=Math.floor(Math.random()*moves.length)
-    const wave={lock:0,bombs}
+    const wave={lock:0,bombs,vx:0,vz:0}
     const drop=count>1?1:Math.random()<.32?0:-1
     flock.forEach((g,i)=>{
       hide(g)
@@ -31,7 +94,7 @@ const SkebobFlight=(()=>{
         g.payload.scale.setScalar(1.46);g.root.add(g.payload)
       }
       if(g.payload)g.payload.visible=!!loaded
-      g.flight={wave,stage:'queued',time:-i*2.35,bearing:angle+i*2.4,
+      g.flight={wave,stage:'queued',time:-i*(bombs?1.58:2.35),bearing:angle+i*2.4,lane:7.6+i%3*1.35,
         move:loaded?bomber:moves[(first+i)%moves.length],age:0,turn:i%2?1:-1}
     })
   }
@@ -39,6 +102,15 @@ const SkebobFlight=(()=>{
     const wave=flock.find(g=>g.flight)?.flight.wave
     if(!wave)return
     wave.lock=max(0,wave.lock-dt)
+    // Smooth only continuous movement. Teleports and checkpoint resets
+    // must not send birds or warning circles far beyond the player.
+    if(dt>0&&wave.x!=null){
+      const vx=(hero.x-wave.x)/dt,vz=(hero.z-wave.z)/dt
+      const k=1-Math.exp(-dt*6)
+      if(hypot(vx,vz)<22){wave.vx+=(vx-wave.vx)*k;wave.vz+=(vz-wave.vz)*k}
+      else wave.vx=wave.vz=0
+    }
+    wave.x=hero.x;wave.z=hero.z
     for(const g of flock){
       const f=g.flight
       if(!f||g.gearStun)continue
@@ -58,21 +130,35 @@ const SkebobFlight=(()=>{
       g.hit=max(0,g.hit-dt);root.scale.setScalar(1+g.hit)
       const blocked=covered?.(p,hero)
       if(f.stage==='approach'){
-        // Curve inward, circle while another bird owns the warning ring.
-        const yaw=Math.atan2(x,z)+f.turn*(d>7?.24:wave.lock||blocked?1.58:.36)
-        const step=dt*(d>8?8.7:5.4)
+        // A bomber cuts off the escape path; a low sweep crosses it.
+        // Waiting birds orbit in separate lanes until the previous pass clears.
+        const waiting=wave.lock>0||blocked
+        const speed=hypot(wave.vx,wave.vz)
+        const lead=min(move===bomber?1.18:move.name==='sweep'?.67:.39,5/max(1,speed))
+        const leadX=wave.vx*lead,leadZ=wave.vz*lead
+        let yaw=Math.atan2(x+leadX,z+leadZ)
+        if(waiting&&d<f.lane+6)
+          yaw=Math.atan2(x,z)+f.turn*(PI*.5+max(-1.1,min(1.1,(f.lane-d)*.35)))
+        else if(d>7)yaw+=f.turn*(move.name==='sweep'?.47:move===bomber?.09:.27)
+        const step=dt*(waiting&&d<12?6.6:d>8?9.8:6.4)
         p.x+=sin(yaw)*step;p.z+=cos(yaw)*step;root.rotation.y=yaw
         const ground=floor(p.x,p.z)
         const y=max(hero.y,ground)+move.height+min(4,d*.14)+.3*sin(clock*4)
         p.y=max(ground+1.6,p.y+max(-dt*9,min(dt*9,y-p.y)))
-        if(d<6.4&&!wave.lock&&!blocked&&p.y<hero.y+move.height+2){
+        if(d<(move===bomber?8:6.4)&&!waiting&&p.y<hero.y+move.height+2){
           f.stage='strike';f.time=0;f.start=p.clone()
           aim.copy(hero);aim.y=max(hero.y-.3,floor(hero.x,hero.z))
+          if(speed>.6){
+            const predicted=hero.clone()
+            predicted.x+=leadX;predicted.z+=leadZ
+            predicted.y=floor(predicted.x,predicted.z)
+            if(Math.abs(predicted.y-hero.y)<1.45&&!covered?.(p,predicted))aim.copy(predicted)
+          }
           wave.lock=move.wind+(move===bomber?1.87:.94)
-          root.rotation.y=Math.atan2(x,z)
+          root.rotation.y=Math.atan2(aim.x-p.x,aim.z-p.z)
         }
       }else if(f.stage==='strike'){
-        if(blocked){interrupt(g);continue}
+        if(blocked||covered?.(p,aim)){interrupt(g);continue}
         // Freeze the target before the windup. A low pass crosses it at
         // speed, the heavy plunge rises first and has a larger impact.
         const t=min(1,f.time/move.wind),u=max(0,(t-.48)/.52)
