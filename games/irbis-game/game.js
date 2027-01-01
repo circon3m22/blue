@@ -353,6 +353,9 @@
       render(frame,elapsed);
       if(elapsed>=frame.activeUntil)current.dynamic.delete(frame);
     }
+    // A hidden authored finish can appear on top of the idle start.
+    // Reconcile it once when that particular finish becomes visible.
+    if(current.revealedStartTargets?.size)styleStart(current);
     if(!rotatedAway && current.data.hasHover && armed && cursor && now>=blockedUntil){
       if(routeBoard(current)){
         if(trail.current() || ctrlActive())routeProbe(cursor.x,cursor.y,false);
@@ -655,6 +658,16 @@
       const frame=scene.items.get(effect.id);
       if(frame)frame.tracks=frame.tracks.filter(entry=>entry.trigger!==id);
     }
+    if(routeBoard(scene)&&scene.marker){
+      for(const effect of group){
+        const frame=scene.items.get(effect.id);
+        const item=frame?.item;
+        if(effect.type==="set"&&effect.attr==="style.visibility"&&effect.to==="visible"&&
+          frame&&!frame.last?.visible&&(goalLink(item)||goalLink(item,"hover"))){
+          (scene.revealedStartTargets??=new Set()).add(frame);
+        }
+      }
+    }
     schedule(group,scene,now,id);
     return true;
   }
@@ -744,6 +757,58 @@
       return !h && !goalLink(c);
     });
   }
+  // Sample the full usable radius (26 world units), not just the painted
+  // center. A newly revealed goal must not cover an attractor the player
+  // is expected to press; the normal start and finish guards stay intact.
+  function startDisk(p,current,visit){
+    const matrix=current.stage.getScreenCTM();
+    if(!matrix)return false;
+    const sample=(dx,dy)=>{
+      const q=new DOMPoint(p.x+dx,p.y+dy).matrixTransform(matrix);
+      const targets=document.elementsFromPoint(q.x,q.y);
+      return visit(matching(q.x,q.y,"hover",targets),matching(q.x,q.y,"click",targets));
+    };
+    for(let i=0;i<32;i++){
+      const a=i*Math.PI/16;if(!sample(26*Math.cos(a),26*Math.sin(a)))return false;
+    }
+    for(let y=-24;y<=24;y+=3)for(let x=-24;x<=24;x+=3){
+      if(x*x+y*y<=26*26&&!sample(x,y))return false;
+    }
+    return true;
+  }
+  function sameStartPocket(from,to,current){
+    const matrix=current.stage.getScreenCTM();
+    if(!matrix)return false;
+    const length=Math.hypot(to.x-from.x,to.y-from.y),steps=Math.max(1,Math.ceil(length));
+    for(let i=0;i<=steps;i++){
+      const t=i/steps,q=new DOMPoint(from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t).matrixTransform(matrix);
+      if(matching(q.x,q.y,"hover"))return false;
+    }
+    return true;
+  }
+  function refreshRevealedStart(current){
+    if(scene!==current||rotatedAway||!routeBoard(current)||!current.start||trail.current()||ctrlActive())return;
+    const pending=current.revealedStartTargets;
+    if(!pending?.size)return;
+    const revealed=new Set();
+    for(const frame of pending)if(frame.last?.visible){revealed.add(frame.item);pending.delete(frame);}
+    if(!revealed.size)return;
+    const previous=current.start;
+    // Only a newly visible authored goal can move the idle start. Usual
+    // hazards remain where they are, and no active trace is relocated.
+    let overlap=false;
+    startDisk(previous,current,(hover,click)=>{
+      if(revealed.has(hover)||revealed.has(click)){overlap=true;return false;}
+      return true;
+    });
+    if(!overlap)return;
+    const available=p=>p.x>=26&&p.y>=26&&p.x<=width-26&&p.y<=height-26&&
+      safeWorld(p,current,26)&&sameStartPocket(previous,p,current)&&startDisk(p,current,(hover,click)=>!hover&&!goalLink(click));
+    // Stay near the original anchor, in its same reachable region. Never
+    // choose a start across a wall or relax the existing route threshold.
+    const next=trail.nearby([previous],{width,height},available);
+    if(next)current.start=next;
+  }
   function mountStart(current,continuing=false){
     let table=anchorCache.get(slides);
     if(!table){
@@ -773,6 +838,7 @@
   }
   function styleStart(current=scene){
     if(!current?.marker)return;
+    refreshRevealedStart(current);
     const p=current.start;
     const idle=!trail.current()&&!ctrlActive();
     current.marker.style.display=p&&idle?"":"none";
@@ -940,6 +1006,7 @@
   window.addEventListener("resize",()=>{
     if(touchDevice)abandonRoute(false);
     syncPhone();
+    if(scene?.revealedStartTargets?.size)styleStart(scene);
     drawRefraction();
   });
   portrait.addEventListener("change",syncPhone);

@@ -183,7 +183,7 @@ export const IRBIS_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "game.js",
-    "67f89f1ee0c8cb5e2c807664afabc02afea9416097611df8e35a302016a436b4"
+    "ebb3a4f4085413044c0f81ba346d5347943e64b617ab12d998c08097466464fb"
   ],
   [
     "hard.js",
@@ -191,7 +191,7 @@ export const IRBIS_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "index.html",
-    "68999f28251e5b7733c9987bb6f74e8f721ef90fa894a2da8267da87de358d11"
+    "c3fe4a08d66c8931965c9abf902cb9555db072593302f2b7975e9ec0f762e496"
   ],
   [
     "level-11.js",
