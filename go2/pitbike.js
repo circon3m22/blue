@@ -7,18 +7,24 @@ const PitBike=(()=>{
   const reserved=(x,z,r=0)=>abs(x-X)<rx+12+r&&abs(z-Z)<rz+12+r
   // Phase zero is on the home straight. Match the tyre grooves, gates and race clock.
   const railOffset=7.6,segments=96,rails=[]
+  // Shear the back straight into an S. Fade before the banked hairpins.
+  const bend=x=>3.45*sin(x*.16)*(1-smooth((abs(x)-15)/15))
   function path(a,d=0){
     const x=rx*sin(a),z=rz*cos(a),scale=1+d/hypot(x,z)
-    return [X+x*scale,Z+z*scale]
+    return [X+x*scale,Z+z*scale+(z*scale< -5?bend(x*scale):0)]
+  }
+  function tangent(a){
+    const [x,z]=path(a-.001),[u,v]=path(a+.001)
+    return atan2(u-x,v-z)
   }
   function field(x,z){
-    const u=(x-X)/rx,v=(z-Z)/rz,a=atan2(u,v)
+    const u=(x-X)/rx,v=(z-Z-(z<Z-5?bend(x-X):0))/rz,a=atan2(u,v)
     const d=(hypot(u,v)-1)*hypot(rx*sin(a),rz*cos(a))
     const jump=(c,w,h)=>h*(1-smooth(abs(x-X-c)/w))
     const ramp=v>0?jump(13,5.8,1.42):jump(-11,6,1.12)+jump(8,6,.86)
-    const road=52+smooth((d+16)/10)*(.72*v-.65*u+ramp+.1*clamp(d,-3,3)*sin(a)**4)
+    const road=52+smooth((d+16)/10)*(.72*v-.65*u+ramp+(.14*clamp(d,-3,3)+.36*smooth((d-1)/4))*sin(a)**4)
     const yard=max(abs(x-home[0])-3,abs(z-home[1]-2)-7)
-    return {d,a,road,yard,weight:1-smooth((d-11)/13)}
+    return {d,a,road,yard,weight:1-smooth((d-14)/10)}
   }
   // Inspect the entire exit lane, including the transition back to native ground.
   function layRails(height){
@@ -61,7 +67,8 @@ const PitBike=(()=>{
         }else{
           const mix=max(1-smooth((abs(d)-4.5)/1.4),pad*.86)
           if(!mix)continue
-          const grit=sin(k*37)*10+cos(k*.95)*7-23*(1-smooth(abs(abs(d)-1.4)/.66))
+          const groove=abs(abs(d+.22*sin(x*.64+z*.39))-1.6)
+          const grit=sin(k*37)*10+cos(k*.95)*7-33*(1-smooth(groove/.76))+12*smooth((abs(d)-3.4)/1.1)
           for(let c=0;c<3;c++)pixels[k*4+c]+=mix*([174,115,73][c]+grit-pixels[k*4+c])
           surface[k*4+2]=mix*255
         }
@@ -73,7 +80,7 @@ const PitBike=(()=>{
   function guard(p){
     if(!reserved(p.x,p.z))return
     const u=(p.x-X)/rx,v=(p.z-Z)/rz,r2=u*u+v*v
-    if(r2<1.28||r2>2)return
+    if(r2<.99||r2>2.42)return
     const radius=.88
     for(const r of rails){
       const x=p.x-r.x,z=p.z-r.z
@@ -86,17 +93,18 @@ const PitBike=(()=>{
     }
   }
   const key='go2.pitbike.1'
-  let world,rig,stand,fork,wheels,door,roof,park,front,body,hud,action,music,terrain,motor,fx,clock=0,opening=0
-  let legacyBest=0,unlocked=false,riding=false,best=0,race=null,buttonText='',state
+  let beacon,world,rig,stand,fork,wheels,door,roof,park,front,body,hud,action,music,terrain,motor,fx,clock=0,opening=0
+  let ovalBest=0,legacyBest=0,unlocked=false,riding=false,best=0,race=null,buttonText='',state
   function save(){
-    try{localStorage.setItem(key,JSON.stringify({unlocked,best,legacyBest,park,layout:2}))}catch{}
+    try{localStorage.setItem(key,JSON.stringify({unlocked,best,legacyBest,ovalBest,park,layout:3}))}catch{}
   }
   function load(){
     let value
     try{value=JSON.parse(localStorage.getItem(key))}catch{}
     unlocked=value?.unlocked===true
-    legacyBest=(value?.layout===2?value.legacyBest:value?.best)||0
-    best=value?.layout===2&&Number.isFinite(value?.best)&&value.best>0?value.best:0
+    legacyBest=(value?.layout>=2?value.legacyBest:value?.best)||0
+    ovalBest=(value?.layout===2?value.best:value?.ovalBest)||0
+    best=value?.layout===3&&Number.isFinite(value?.best)&&value.best>0?value.best:0
     park={x:home[0],z:home[1],yaw:0}
     const p=value?.park
     if(unlocked&&p&&[p.x,p.z,p.yaw].every(Number.isFinite)&&p.x>657&&p.x<1674&&p.z>1646&&p.z<2835&&terrain(p.x,p.z)>.4)park=p
@@ -245,22 +253,28 @@ const PitBike=(()=>{
     }
   }
   function lap(p,dt,toast){
-    if(!reserved(p.x,p.z)){race=null;return}
     const {a,d}=field(p.x,p.z)
-    if(abs(d)>6.35){race=null;return}
-    if(!race){race={last:a,time:0,next:0};return}
+    if(!reserved(p.x,p.z)||abs(d)>6.35){
+      if(race?.next)toast('Съезд с трассы · вернись к старту')
+      race=null
+      return
+    }
+    if(!race){race={last:a,time:0,next:0,back:0};return}
     const r=race,delta=atan2(sin(a-r.last),cos(a-r.last)),gate=r.next*tau/8
     const gap=atan2(sin(gate-r.last),cos(gate-r.last))
     r.last=a
+    r.back=clamp(r.back-delta,0,.32)
     if(r.next)r.time+=dt
-    if(delta>0&&gap>=0&&gap<=delta){
+    if(delta>0&&gap>=-1e-8&&gap<=delta+1e-8){
+      // Split this frame at the line so consecutive laps share no time.
+      const remainder=dt*clamp(1-gap/delta)
       if(r.next===8){
-        const record=!best||r.time<best
-        if(record){best=r.time;save()}
-        toast((record?'Рекорд':'Круг')+' · '+r.time.toFixed(2)+' с')
+        const time=r.time-remainder,record=!best||time<best
+        if(record){best=time;save()}
+        toast((record?'Рекорд':'Круг')+' · '+time.toFixed(2)+' с')
         r.next=0
       }
-      if(!r.next)r.time=0
+      if(!r.next)r.time=remainder
       r.next++
     }
   }
@@ -286,23 +300,64 @@ const PitBike=(()=>{
     const finish=batch(world),b=world.box
     // Direction chevrons face the approaching rider on the outside of each bend.
     for(const a of [1.1,1.58,2.1,4.24,4.72,5.25]){
-      const [x,z]=path(a,6.45),y=height(x,z),yaw=atan2(sin(a)*rz,cos(a)*rx)
+      const [x,z]=path(a,6.45),y=height(x,z),yaw=tangent(a)-PI/2
+      for(const u of [-.78,.78])b(steel,x-X+cos(yaw)*u,y+.26,z-Z-sin(yaw)*u,.085,1.18,.085)
       b(dark,x-X,y+1,z-Z,2.25,.84,.13,0,yaw)
       for(const i of [-1,0,1])for(const side of [-1,1]){
         const u=.68*i
         b(gold,x-X+cos(yaw)*u,y+1+side*.155,z-Z-sin(yaw)*u,.47,.136,.16,0,yaw,-side*.75)
       }
     }
+    // A single floating pair of gate lights, moved only to the current target.
+    beacon=group(world)
+    const lights=batch(beacon)
+    for(const side of [-1,1])for(const tilt of [-1,1])
+      beacon.box(0x43ffad,side*5.35+tilt*.145,0,0,.43,.14,.21,0,0,tilt*.74)
+    lights()
+    beacon.children[0].material=new T.MeshBasicMaterial()
+    beacon.children[0].castShadow=false
+    beacon.visible=false
+    beacon.gates=[]
     for(let i=0;i<8;i++){
-      const a=i*tau/8,[x,z]=path(a),angle=atan2(rx*cos(a),-rz*sin(a)),y=height(x,z)
+      const a=i*tau/8,[x,z]=path(a),angle=tangent(a),y=height(x,z)
+      let top=y
       for(const side of [-1,1]){
         const u=x-X+side*cos(angle)*5.35,v=z-Z-side*sin(angle)*5.35,h=height(X+u,Z+v)
+        top=max(top,h)
         b(dark,u,h+1.1,v,.16,2.7,.16)
         for(let j=0;j<4;j++)b(j%2?white:red,u,h+.38+j*.43,v,.175,.24,.175)
         b(gold,u,h+2.32,v,.5,.38,.09,0,angle)
         if(!i)b(dark,u,y+1.5,v,.2,3.8,.2)
       }
+      beacon.gates.push({x:x-X,z:z-Z,angle,y:top+(i?2.95:4.15)})
+      if(!i){
+        for(const side of [-1,1]){
+          b(gold,0,y+3.26+side*.37,rz,.26,.09,11)
+          b(red,0,y+2.55,rz+side*5.35,.37,.69,.38)
+        }
+        b(dark,0,y+2.66,rz,.26,.43,1.82)
+        for(let l=-1;l<=1;l++)b(0x52ee9b,0,y+2.66,rz+l*.54,.32,.26,.31)
+      }
       if(!i)for(let j=0;j<34;j++)for(let r=0;r<2;r++)b((j+r)%2?dark:white,x-X,y+3.1+.31*r,z-Z+(j-16.5)*.32,.19,.32,.32)
+    }
+    // Low segmented kerbs follow both the grade and the turn, leaving the yard open.
+    for(const center of [PI/2,3*PI/2])for(const side of [-1,1]){
+      const count=side>0?36:26
+      for(let i=0;i<count;i++){
+        const a=center-.69+1.38*i/count
+        const [x,z]=path(a,side*4.85),[u,v]=path(a+1.38/count,side*4.85)
+        const y=height(x,z),h=height(u,v),length=hypot(u-x,v-z)
+        b(i%2?white:red,(u+x)/2-X,(y+h)/2+.06,(z+v)/2-Z,.38,.22,hypot(length,h-y),atan2(y-h,length),atan2(u-x,v-z))
+      }
+    }
+    // Hazard pennants on the approach to each jump.
+    for(const a of [.18,PI-.39,PI+.13])for(const side of [-1,1]){
+      const [x,z]=path(a,side*5.28),y=height(x,z),angle=tangent(a)
+      b(dark,x-X,y+.84,z-Z,.085,1.95,.085)
+      for(let j=0;j<4;j++){
+        const offset=side*(.43-j*.075)
+        b(j%2?dark:gold,x-X+offset*cos(angle),y+1.76-j*.15,z-Z-offset*sin(angle),abs(offset)*2,.155,.07,0,angle)
+      }
     }
     // Bolt both striped beams to the same posts, following the bank and crests.
     if(!rails.length)layRails(height)
@@ -549,6 +604,12 @@ const PitBike=(()=>{
     rider=hero
     const dx=p.x-home[0],dz=p.z-home[1],inYard=abs(dx)<4&&abs(dz)<6
     world.visible=hypot(p.x-X,p.z-Z)<210
+    beacon.visible=riding&&reserved(p.x,p.z)
+    if(beacon.visible){
+      const gate=beacon.gates[(race?.next||0)%8]
+      beacon.position.set(gate.x,gate.y+.14*sin(clock*5),gate.z)
+      beacon.rotation.y=gate.angle
+    }
     rig.visible=riding||hypot(p.x-park.x,p.z-park.z)<120
     if(unlocked)opening=min(1,opening+dt*1.55)
     for(const {leaf,side} of door)leaf.rotation.y=side*smooth(opening)*1.77
@@ -571,7 +632,7 @@ const PitBike=(()=>{
       if(text!==buttonText)action.textContent=buttonText=text
     }
     if(!hud.hidden){
-      const info=race?.next?' · '+race.time.toFixed(1)+' с · '+race.next+'/8':reserved(p.x,p.z)?' · Старт →':''
+      const info=race?.back>.16?' · Развернись':race?.next?' · '+race.time.toFixed(1)+' с · '+race.next+'/8':reserved(p.x,p.z)?' · Старт →':''
       const text=Math.round(state.speed*3.6)+' км/ч'+info+(best&&info?' · ★ '+best.toFixed(2):'')
       if(text!==hud.textContent)hud.textContent=text
     }

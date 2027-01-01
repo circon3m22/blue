@@ -144,3 +144,21 @@ test('guardrails stop fast and airborne riders on the cliff side but keep a leve
  for(let i=0;i<60;i++)bike.drive(s,p,-1,0,1/60,flat,()=>bike.contact(p))
  assert.ok(p.x<1110)
 })
+test('S bends, backtracking, continuous laps and leaving the course',()=>{
+ const src=fs.readFileSync(__dirname+'/../pitbike.js','utf8')
+ const api=vm.runInNewContext(src.replace('return {init,draw','return {lap,field,get race(){return race},init,draw')+';PitBike')
+ const messages=[]
+ function tick(i,d=0){
+   const [x,z]=api.path(i*Math.PI/64,d)
+   assert.ok(Math.abs(api.field(x,z).d-d)<1e-8)
+   api.lap({x,z},.1,msg=>messages.push(msg))
+ }
+ assert.ok(Math.abs(api.path(Math.PI+.27)[1]-api.path(Math.PI-.27)[1])>4)
+ for(let i=-1;i<=257;i++)tick(i)
+ assert.deepEqual(messages,['Рекорд · 12.80 с','Круг · 12.80 с'])
+ for(let i=256;i>248;i--)tick(i)
+ assert.ok(api.race.back>.16)
+ tick(249,7)
+ assert.equal(api.race,null)
+ assert.match(messages.at(-1),/Съезд/)
+})
