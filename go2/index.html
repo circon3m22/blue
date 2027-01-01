@@ -558,7 +558,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./strata.js?v=1"></script><script src="./outcrops.js?v=1"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
 <script src="./cellar.js?v=qa-f2ba9e2b795f"></script>
-<script src="./pitbike.js?v=qa-7a7f7f491f88"></script>
+<script src="./pitbike.js?v=qa-2b5a5fccdbbb"></script>
 <style>
 #southBeachHud :is(#pitControls,#pitSpeed){position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:18;font:clamp(15px,3.8dvh,23px)/1.1 Tiny,monospace}
 #southBeachHud #pitControls{bottom:23%;display:flex;gap:6px;pointer-events:none}
@@ -27709,7 +27709,7 @@ diffuseColor.a*=wetlandAlpha;`,
     },true);
     PitBike.init(be,c,Mn,g,()=>W&&!!T&&!w.photo&&!landing&&!helm.active&&!keep.active&&!qt.paused&&
       !qt.combat.wheelOpen&&!KordaTitle.active&&!LastLight.active&&!Go2UI.modal()&&!FieldStealth.isCarrying()&&
-      (PitBike.riding||!C.swimming&&!C.rolling&&!C.airborne&&!fieldAction()),Journey.toast)
+      (PitBike.riding||!C.swimming&&!C.rolling&&!C.airborne&&!fieldAction()),Journey.toast,()=>skyCycle.rain.x)
     let nextSurvey=-1
     const sightGate=keepExteriorPlan().entrance;
     let lastSupplyTime=0;

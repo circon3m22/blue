@@ -51,6 +51,20 @@ const PitBike=(()=>{
       rails.push({x,z,dx,dz,len2:dx*dx+dz*dz})
     }
   }
+  // Damp hollows on the racing line. Higher ramp faces drain faster.
+  let wetness=0,rain=()=>0
+  function bog(x,z,d){
+    const edge=1-smooth((abs(d)-3.8)/1.35)
+    if(!edge)return 0
+    const u=x-X,v=z-Z
+    const pool=(a,b,w,h)=>1-smooth(((u-a)/w)**2+((v-b)/h)**2)
+    const hollow=max(pool(-19,20,8,4),pool(36,5,4,10),pool(0,-24,7,4),pool(-34,-9,4,8))
+    const grain=.09*sin(x*2+z)+.07*cos(z*3-x*.4)
+    return edge*clamp(hollow*(.86+grain)+wetness*(.32+.14*cos(d*2+grain)+grain))
+  }
+  function mudAt(x,z){
+    return reserved(x,z)?bog(x,z,field(x,z).d):0
+  }
   function grade(grid,x0,z0,step,width,pixels=null,surface=null){
     const rows=Math.floor(grid.length/width)
     const col=x=>clamp(Math.round((x-x0)/step),0,width-1)
@@ -69,7 +83,8 @@ const PitBike=(()=>{
           if(!mix)continue
           const groove=abs(abs(d+.22*sin(x*.64+z*.39))-1.6)
           const grit=sin(k*37)*10+cos(k*.95)*7-33*(1-smooth(groove/.76))+12*smooth((abs(d)-3.4)/1.1)
-          for(let c=0;c<3;c++)pixels[k*4+c]+=mix*([174,115,73][c]+grit-pixels[k*4+c])
+          const damp=bog(x,z,d)
+          for(let c=0;c<3;c++)pixels[k*4+c]+=mix*([174,115,73][c]-damp*[91,67,44][c]+grit-pixels[k*4+c])
           surface[k*4+2]=mix*255
         }
       }
@@ -124,7 +139,7 @@ const PitBike=(()=>{
     }
   }
   function chassis(yaw){
-    return {yaw,course:yaw,roadPitch:0,weight:0,crouch:0,speed:0,steer:0,vy:0,air:0,pitch:0,lean:0,spin:0,spring:0,compression:0,load:0,slip:0,brakeTime:0}
+    return {rearSpin:0,mud:0,spinSlip:0,roost:0,yaw,course:yaw,roadPitch:0,weight:0,crouch:0,speed:0,steer:0,vy:0,air:0,pitch:0,lean:0,spin:0,spring:0,compression:0,load:0,slip:0,brakeTime:0}
   }
   const wrap=a=>atan2(sin(a),cos(a))
   // The wheelbase bridges small ruts. Limit height changes at walls and cliffs.
@@ -150,7 +165,11 @@ const PitBike=(()=>{
       // Keep the chosen side when the stick crosses the +/- pi seam.
       const error=abs(angle)>2.94&&abs(s.steer)>.2?Math.sign(s.steer)*abs(angle):angle
       const turn=throttle?clamp(error*1.95,-1,1):0
-      const grip=ground.waterDepth>.05?.64:ground.material==='silt'?.75:1
+      const ax=axleOffset*sin(s.yaw),az=axleOffset*cos(s.yaw)
+      const frontMud=flying?0:mudAt(p.x+ax,p.z+az)
+      const rearMud=flying?0:mudAt(p.x-ax,p.z-az)
+      s.mud=rearMud
+      const grip=(ground.waterDepth>.05?.64:ground.material==='silt'?.75:1)*(1-.29*frontMud)
       s.steer+=(turn-s.steer)*ease(throttle?10:17)
       const yawLimit=min(3.3,25/max(1,s.speed),.48+s.speed*1.36)
       const rate=s.steer*yawLimit*(flying?.14:grip)
@@ -158,15 +177,19 @@ const PitBike=(()=>{
       // Roll through tight turns rather than stopping to pivot on the spot.
       const want=braking?0:throttle*17*(1-.87*smooth((abs(error)-.36)/1.76))
       const old=s.speed
+      const spinTarget=braking?-old*.63:clamp(want-old,0,9)
+      s.spinSlip+=(rearMud*spinTarget-s.spinSlip)*ease(13)
+      s.roost=rearMud*clamp((old+abs(s.spinSlip)*1.5)/13+abs(s.slip)*.65)
       if(!flying){
         // Front tyre leads, rear follows. Reduced traction under hard braking.
         const lag=wrap(s.yaw-s.course)
-        const traction=(braking?6:11)*grip+22*(1-smooth(s.speed/9))
+        const traction=(braking?6:11)*grip*(1-.47*rearMud)+22*(1-smooth(s.speed/9))
         s.course+=lag*ease(traction)
         s.slip=wrap(s.yaw-s.course)
         const accel=want>old?10.6:braking?19:throttle?9+5*smooth(abs(error)/2):4.4+.16*old
-        const loss=abs(s.slip)*4+(ground.waterDepth>.05?5:0)
-        s.speed=clamp(old+clamp(want-old,-accel*h*grip,accel*h*grip)
+        const driveGrip=grip*(1-rearMud*(braking?.31:.24))
+        const loss=rearMud*(.24*old+.65*smooth(old/3))+abs(s.slip)*4+(ground.waterDepth>.05?5:0)
+        s.speed=clamp(old+clamp(want-old,-accel*h*driveGrip,accel*h*driveGrip)
           +h*(sin(contact.pitch)*9.81-loss),0,19)
         if((!throttle||braking)&&old<.18)s.speed=0
       }
@@ -207,7 +230,7 @@ const PitBike=(()=>{
       // The rider braces under braking and absorbs impacts after the frame.
       s.weight+=(clamp(-s.load*1.65,-.08,.09)-s.weight)*ease(6)
       s.crouch+=(clamp(s.compression*.65+s.air*.09,0,.085)-s.crouch)*ease(12)
-      s.spin+=s.speed*h/radius
+      s.spin+=s.speed*h/radius;s.rearSpin+=max(0,s.speed+s.spinSlip)*h/radius
     }
   }
   const steering=s=>s.steer*(.42-.26*smooth(s.speed/16))
@@ -276,6 +299,56 @@ const PitBike=(()=>{
       }
       if(!r.next)r.time=remainder
       r.next++
+    }
+  }
+  // World-space clods keep their launch velocity when the rider turns.
+  // Recycle both particles and tyre prints, including on long sessions.
+  let spray
+  function mudEffects(T,scene,cube,height){
+    const mesh=new T.InstancedMesh(cube,new T.MeshStandardMaterial({roughness:.43}),156)
+    mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true
+    scene.add(mesh)
+    const obj=new T.Object3D(),color=new T.Color(),clods=[],tracks=[]
+    let cursor=0,print=0,budget=0,last=null
+    function stamp(x,y,z,w,h,d,yaw,pitch,tint){
+      obj.position.set(x,y,z);obj.rotation.set(pitch,yaw,0,'YXZ')
+      obj.scale.set(w,h,d);obj.updateMatrix()
+      mesh.setColorAt(mesh.count,color.setHex(tint))
+      mesh.setMatrixAt(mesh.count++,obj.matrix)
+    }
+    return (p,s,dt)=>{
+      if(!s){mesh.visible=false;clods.length=tracks.length=budget=cursor=print=0;last=null;return}
+      if(!clods.length&&!tracks.length&&s.roost<=.018)return
+      if(s.roost>.018){
+        const a=sin(s.yaw),b=cos(s.yaw),x=p.x-a*axleOffset,z=p.z-b*axleOffset,y=height(x,z)
+        budget+=dt*76*s.roost
+        const rand=Math.random
+        while(budget>=1){
+          budget--
+          const back=1+rand()*4+s.spinSlip*.26,side=(rand()-.5)*3+s.slip*4
+          clods[cursor]={x,y:y+.086,z,dx:-a*back+b*side,dz:-b*back-a*side,dy:1+rand()*4*s.roost,
+            size:.035+rand()*.082,age:0,tint:rand()<.6?0x502d20:0x815033}
+          cursor=(cursor+1)%36
+        }
+        if(!last||hypot(x-last.x,z-last.z)>.19){
+          last=tracks[print]={x,y,z,age:0,yaw:s.course,pitch:s.roadPitch,width:.13+.12*s.roost+.12*abs(s.slip)}
+          print=(print+1)%120
+        }
+      }else last=null
+      mesh.count=0
+      for(const t of tracks){
+        t.age+=dt
+        if(t.age<8)stamp(t.x,t.y+.012,t.z,t.width*min(1,(8-t.age)/3),.028,.32,t.yaw,t.pitch,0x522f20)
+      }
+      for(const c of clods){
+        if(c.age>.8)continue
+        c.age+=dt;c.x+=dt*c.dx;c.z+=dt*c.dz;c.dy-=14*dt;c.y+=dt*c.dy
+        if(c.y<=height(c.x,c.z)){c.age=1;continue}
+        stamp(c.x,c.y,c.z,c.size,c.size*.8,c.size*1.35,c.age*12,c.age*9,c.tint)
+      }
+      if(!mesh.count&&s.roost<=.018)clods.length=tracks.length=cursor=print=0
+      mesh.visible=mesh.count>0
+      if(mesh.visible)mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
     }
   }
   function build(T,scene,height){
@@ -490,6 +563,7 @@ const PitBike=(()=>{
     body.rotation.z=.085
     rig.position.set(park.x,height(park.x,park.z),park.z)
     rig.rotation.y=park.yaw
+    spray=mudEffects(T,scene,cube,height)
     fx=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xeac498,transparent:true,opacity:.58}),18)
     fx.frustumCulled=false;fx.visible=false;scene.add(fx)
     const mote=new T.Object3D()
@@ -497,7 +571,7 @@ const PitBike=(()=>{
       rig.position.copy(p);rig.rotation.y=s.yaw
       body.rotation.set(s.pitch,0,s.lean);body.position.y=-s.compression/size
       for(const [j,w] of wheels.entries()){
-        w.rotation.x=s.spin
+        w.rotation.x=j?s.spin:s.rearSpin
         const z=j?.62:-.62
         w.parent.rotation.set(0,0,s.lean)
         const steer=j?steering(s):0
@@ -506,7 +580,7 @@ const PitBike=(()=>{
       }
       fork.rotation.y=front.rotation.y=steering(s)
       stand.visible=false
-      fx.visible=s.speed>5&&s.air<.03
+      fx.visible=s.mud<.15&&s.speed>5&&s.air<.03
       if(!fx.visible)return
       for(let i=0;i<18;i++){
         const t=(clock*2.7+i/18)%1,l=.7+s.speed*t*.16,r=sin(i*132)*t*.55
@@ -543,7 +617,7 @@ const PitBike=(()=>{
     riding=false;race=null;motor?.(0,true);motor=null
     document.body.classList.remove('pitRiding')
     rider.bikePose(null)
-    fx.visible=false
+    fx.visible=false;spray(null,null,0)
     rig.position.set(park.x,terrain(park.x,park.z),park.z)
     rig.rotation.y=park.yaw;body.rotation.set(0,0,.085);body.position.y=0
     stand.visible=true;fork.rotation.y=0
@@ -573,7 +647,8 @@ const PitBike=(()=>{
     }
     return true
   }
-  function init(T,scene,height,audio,canUse,toast){
+  function init(T,scene,height,audio,canUse,toast,weather=()=>0){
+    rain=weather
     terrain=height;sound=audio;allowed=canUse;notify=toast
     load();pose=build(T,scene,height)
     const root=document.getElementById('southBeachHud')
@@ -599,6 +674,8 @@ const PitBike=(()=>{
   }
   function draw(hero,live,dt){
     if(!action)return
+    const moisture=clamp(rain()||0)
+    wetness+=(moisture-wetness)*(1-Math.exp(-dt/(moisture>wetness?5:42)))
     const p=hero.p
     if(riding&&(rider!==hero||!live&&hypot(p.x-rig.position.x,p.z-rig.position.z)>2))stop()
     rider=hero
@@ -642,7 +719,7 @@ const PitBike=(()=>{
     clock+=dt
     drive(state,p,dx,dz,dt,sample,collide,brake)
     if(!state.air)park={x:p.x,z:p.z,yaw:state.yaw}
-    pose(p,state);rider.bikePose(state);lap(p,dt,notify)
+    spray(p,state,dt);pose(p,state);rider.bikePose(state);lap(p,dt,notify)
     if(!motor&&!document.hidden)mountAudio()
     motor?.(state.speed)
     if(clock-lastDust>.4){lastDust=clock;FieldStealth.noise(p,12+state.speed,'engine')}

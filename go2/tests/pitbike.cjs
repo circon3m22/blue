@@ -37,7 +37,10 @@ test('a complete powered lap stays inside the gates at 30 and 60 Hz',()=>{
    const a=(x-1960/3)/u,b=(z-4928/3)/u,k=Math.floor(a)+width*Math.floor(b),m=a%1,l=b%1
    return {floor:(g[k]*(1-m)+g[k+1]*m)*(1-l)+(g[k+width]*(1-m)+g[k+width+1]*m)*l,waterDepth:0}
  }
- for(const fps of [30,60]){
+ for(const rain of [0,1]){
+  const bike=vm.runInNewContext(fs.readFileSync(__dirname+'/../pitbike.js','utf8').replace('let wetness=0','let wetness='+rain)+';PitBike')
+  bike.grade(g,1960/3,4928/3,u,width)
+  for(const fps of [30,60]){
    const p={x:1161,z:1861,y:sample(1161,1861).floor},s=bike.chassis(Math.PI/2)
    let passed=0,air=0
    for(let i=0;i<fps*21&&passed<8;i++){
@@ -50,6 +53,7 @@ test('a complete powered lap stays inside the gates at 30 and 60 Hz',()=>{
    }
    assert.equal(passed,8)
    assert.ok(air>.3)
+  }
  }
 })
 test('a single swipe brakes consistently, and tyres trail the steering',()=>{
@@ -161,4 +165,30 @@ test('S bends, backtracking, continuous laps and leaving the course',()=>{
  tick(249,7)
  assert.equal(api.race,null)
  assert.match(messages.at(-1),/Съезд/)
+})
+test('mud slows launches, spins the rear, extends braking and throws no dirt in flight',()=>{
+ function run(x,z,speed,brake,air=0){
+   const p={x,z,y:1+air},s=Object.assign(bike.chassis(Math.PI/2),{speed,air})
+   for(let i=0;i<12;i++)bike.drive(s,p,1,0,1/60,flat,()=>{},brake&&i===0)
+   return s
+ }
+ const wet=run(1142,1857,0,false),dry=run(1161,1861,0,false)
+ assert.ok(wet.speed<dry.speed&&wet.rearSpin>wet.spin&&wet.roost>0)
+ assert.ok(run(1142,1857,10,true).speed>run(1161,1861,10,true).speed)
+ const air=run(1142,1857,10,false,2)
+ assert.equal(air.roost,0)
+ assert.equal(air.speed,10)
+})
+test('mud particles and tracks stay within one fixed batch and expire',()=>{
+ const T=require('three'),scene=new T.Scene()
+ const src=fs.readFileSync(__dirname+'/../pitbike.js','utf8')
+ const api=vm.runInNewContext(src.replace('return {init,draw','return {mudEffects,init,draw')+';PitBike')
+ const fx=api.mudEffects(T,scene,new T.BoxGeometry(),()=>1)
+ const s=Object.assign(bike.chassis(0),{roost:1}),mesh=scene.children[0]
+ for(let i=0;i<500;i++)fx({x:0,z:i*.3},s,1/30)
+ assert.ok(mesh.count>120&&mesh.count<=156)
+ assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+ s.roost=0
+ for(let i=0;i<270;i++)fx({},s,1/30)
+ assert.equal(mesh.visible,false)
 })
