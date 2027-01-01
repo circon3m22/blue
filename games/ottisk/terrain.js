@@ -251,20 +251,57 @@ class ContourPainting {
     c.restore();
     const palette=f.layout.palette;
     const interval=f.layout.relief?6:8;
-    for(let level=-interval*64,n=0;level<=192;level+=interval,n++){
+    // Build the marching-squares active-cell index once for this immutable
+    // raster region. Every level sees its original row-major cell order;
+    // the same contour intersections and Path2D commands are produced.
+    const firstLevel=-interval*64,levelCount=Math.floor((192-firstLevel)/interval)+1;
+    const active=this.contourCells(values,nx,ny,firstLevel,interval,levelCount);
+    for(let level=firstLevel,n=0;level<=192;level+=interval,n++){
       if(level<min||level>=max)continue;
-      const path=this.contour(values,nx,ny,level);
+      const path=this.contour(values,nx,ny,level,active?.[n]??null);
       c.strokeStyle=palette?(level>=0?'rgba('+palette.line+','+(n%4===0?.7:.5)+')':'rgba('+palette.line+','+(n%4===0?.37:.25)+')'):level>=0?(n%4===0?'rgba(75,99,78,.77)':'rgba(96,117,93,.63)'):
         (n%4===0?'rgba(133,146,121,.48)':'rgba(153,162,138,.37)');
       c.lineWidth=level===0?1.55:n%4===0?1:.73;c.lineCap='round';c.lineJoin='round';c.stroke(path);
     }
     return canvas;
   }
-  contour(values,nx,ny,level){
-    const vertices=new Map(),step=this.field.step;
-    const pairings=[[],[[3,0]],[[0,1]],[[3,1]],[[1,2]],null,[[0,2]],[[3,2]],[[2,3]],[[0,2]],null,[[1,2]],[[3,1]],[[0,1]],[[3,0]],[]];
+  contourCells(values,nx,ny,firstLevel,interval,levelCount){
+    const active=Array.from({length:levelCount},()=>[]);
+    // Smooth authored fields have far fewer crossings than cells. If a
+    // future high-frequency field is pathological, cap transient memory and
+    // keep the exact original per-level scan rather than overallocate.
+    const maxVisits=Math.min(1_000_000,Math.max(4096,4*(nx-1)*(ny-1)));
+    let visits=0;
+    const index=value=>{
+      let n=Math.max(0,Math.min(levelCount,Math.ceil((value-firstLevel)/interval)));
+      // A tiny positive Float32 at an exact contour threshold can round away
+      // when subtracting firstLevel. Compare actual levels to repair that edge.
+      if(n>0&&firstLevel+(n-1)*interval>=value)n--;
+      if(n<levelCount&&firstLevel+n*interval<value)n++;
+      return n;
+    };
     for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
       const q=y*nx+x,v0=values[q],v1=values[q+1],v2=values[q+nx+1],v3=values[q+nx];
+      const lo=Math.min(v0,v1,v2,v3),hi=Math.max(v0,v1,v2,v3);
+      // A pathological/nonfinite cell still takes the legacy per-level test.
+      // Normal scalar fields are finite. Levels use a strict > comparison,
+      // so min <= level < max is precisely the set of possible crossings.
+      const finite=Number.isFinite(lo)&&Number.isFinite(hi);
+      const from=finite?index(lo):0;
+      const to=finite?index(hi):levelCount;
+      visits+=Math.max(0,to-from);
+      if(visits>maxVisits)return null;
+      for(let n=from;n<to;n++)active[n].push(q);
+    }
+    return active;
+  }
+  contour(values,nx,ny,level,cells=null){
+    const vertices=new Map(),step=this.field.step;
+    const pairings=[[],[[3,0]],[[0,1]],[[3,1]],[[1,2]],null,[[0,2]],[[3,2]],[[2,3]],[[0,2]],null,[[1,2]],[[3,1]],[[0,1]],[[3,0]],[]];
+    const count=cells?cells.length:(nx-1)*(ny-1);
+    for(let i=0;i<count;i++){
+      const q=cells?cells[i]:Math.floor(i/(nx-1))*nx+i%(nx-1),x=q%nx,y=Math.floor(q/nx);
+      const v0=values[q],v1=values[q+1],v2=values[q+nx+1],v3=values[q+nx];
       const code=(v0>level?1:0)|(v1>level?2:0)|(v2>level?4:0)|(v3>level?8:0);
       if(code===0||code===15)continue;
       const center=(v0+v1+v2+v3)*.25;
