@@ -557,6 +557,7 @@ body #southBeachHud #wheel .slot.locked.hot svg{filter:grayscale(1);opacity:.5}
 <script src="./cape-explore.js?v=reef3"></script>
 <script src="./strata.js?v=1"></script><script src="./outcrops.js?v=1"></script>
 <script src="./cape-terrain.js?v=reef3"></script>
+<script src="./cellar.js?v=qa-d539df4e57c0"></script>
 <script src="./pitbike.js?v=qa-f7f2608248a2"></script>
 <style>
 #southBeachHud :is(#pitAction,#pitSpeed){position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:18;font:clamp(15px,3.8dvh,23px)/1.1 Tiny,monospace}
@@ -585,7 +586,7 @@ body.pitRiding #southBeachHud #pitAction{bottom:max(10px,env(safe-area-inset-bot
 <script src="./field-camp-art.js?v=qa-90fe6296940e"></script>
 <link rel="stylesheet" href="./town-exchange.css?v=qa-37ff4639b6b9"><script src="./town-exchange.js?v=qa-59ff80769bb3"></script>
 <script src="./raids.js?v=qa-4a09f3a21cfb"></script><script src="./cutter.js?v=pilot3"></script><script src="./rescue.js?v=qa-5c0f59909a6a"></script>
-<script src="./jungle.js?v=qa-63dee8ac7396"></script><script src="./townsfolk.js?v=qa-1669ce4d92e8"></script><script src="./bay.js?v=qa-9f0ee0afaddf"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-7edc5fb537d7"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f79f98d6fedc"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-0e482b0a13e6"></script><script src="./house-details.js?v=qa-aff0a2dff799"></script><script src="./house-loot.js?v=qa-5a49770734ad"></script><script src="./locker.js?v=qa-ad881c24951a"></script><link rel="stylesheet" href="./locker.css?v=qa-a1787e54206c">
+<script src="./jungle.js?v=qa-63dee8ac7396"></script><script src="./townsfolk.js?v=qa-1669ce4d92e8"></script><script src="./bay.js?v=qa-a5b3fd5b634b"></script><script src="./sahur.js?v=qa-6322cadd1a7a"></script><script src="./fauna.js?v=qa-7edc5fb537d7"></script><script src="./forage.js?v=qa-73705e0fa8c9"></script><script src="./gear.js?v=qa-f79f98d6fedc"></script><script src="./stock.js?v=qa-b110623a4248"></script><script src="./stalls.js?v=qa-0e482b0a13e6"></script><script src="./house-details.js?v=qa-aff0a2dff799"></script><script src="./house-loot.js?v=qa-c242abe971de"></script><script src="./locker.js?v=qa-ad881c24951a"></script><link rel="stylesheet" href="./locker.css?v=qa-a1787e54206c">
 <script src="./score.js?v=qa-b3385e26df6c"></script>
 <script src="./matter.js?v=spark2"></script>
 
@@ -10974,9 +10975,9 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
     }
     let type=[1,2,3,4].includes(data.type)?data.type:0,saveTimer,notice,where,mode="",returnFocus,closeExchange;
     const wardrobe=[],bombs=["Осколочная","Молотов","Дымовая","Светошумовая","C4"];
-    function save(){
+    function save(strict=false){
       clearTimeout(saveTimer);saveTimer=0;
-      try{localStorage.setItem(store,JSON.stringify({tiles:[...seen],loot,type,flag:destination,flagLayer:destinationLayer,stamps:[...stamps],capes:[...capeStamps],timber:[...timberIDs],cedarGuards:cedarState,events:[...fieldClaims]}))}catch{}
+      try{localStorage.setItem(store,JSON.stringify({tiles:[...seen],loot,type,flag:destination,flagLayer:destinationLayer,stamps:[...stamps],capes:[...capeStamps],timber:[...timberIDs],cedarGuards:cedarState,events:[...fieldClaims]}))}catch(error){if(strict===true)throw error}
     }
     addEventListener("pagehide",save);
     function acquire(label){
@@ -11122,6 +11123,8 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         points.push([l.label,l.x,l.z,lower?"cave":"arch",false,[l.x,l.z]]);
       }
       points.push(["Чёрная кочка · гарнизон",...voyage.sites.bogfort,"camp",true,voyage.sites.bogfort])
+      const den=Harbour.homes.find(h=>h.name==="Красный туз")
+      if(den)points.push(["Красный туз · Подвал",...Fl(den.x,den.z),null,false,Fl(...Harbour.town(den,den.door,den.l+.8))])
       const boutique=Harbour.atelier
       points.push(["KORDA · Одежда",...Fl(boutique.x,boutique.z),"atelier",false,Fl(boutique.x,boutique.z+2.2)])
       points.push(["Фонтан Ракушек",...Fl(-3,-48),null,false,Fl(.4,-48),true])
@@ -11431,7 +11434,11 @@ uv.push(((lower.pos[i]-xOrigin)/Ue+.5)/Se,((lower.pos[i+2]-zOrigin)/Ue+.5)/Hs);}
         }
       },true);
     }
-    return {bag,boutique,exchange,applyExchange,toast,save,get coinCount(){return loot['Дублон']||0},archive,timberHistory,cedarHistory,fieldClaim,eventSeen:id=>fieldClaims.has(id),trade:(entry,from,hero,finish)=>Stalls.open(be,entry,from,hero,loot,save,finish),bind,trace,orient,get pin(){return destination},routeGuide,acquire,capeVisit,capeClaimed,dress,choose,bombs,get bomb(){return type}};
+    function cellar(renderer,done,sound){
+      const commit=()=>globalThis.Go2Storage?Go2Storage.transaction(()=>save(true)):save(true)
+      return RedAce.open(be,renderer,loot,commit,done,sound)
+    }
+    return {cellar,bag,boutique,exchange,applyExchange,toast,save,get coinCount(){return loot['Дублон']||0},archive,timberHistory,cedarHistory,fieldClaim,eventSeen:id=>fieldClaims.has(id),trade:(entry,from,hero,finish)=>Stalls.open(be,entry,from,hero,loot,save,finish),bind,trace,orient,get pin(){return destination},routeGuide,acquire,capeVisit,capeClaimed,dress,choose,bombs,get bomb(){return type}};
   })();
 
   // Area effects live in their combat scene. The projectile carries its own fuse type.
@@ -11994,6 +12001,13 @@ for(let j=iz-139;j<=iz+139;j++){
           }
           const paints=[0xe36038,0x437aa0,0x259584,0xeeab32,0xc44a57,0x74963a,0xe68c47];
           const hue=paints[i%7],nearZ=-l+.39;
+          if(h.name==="Красный туз"){
+            box(oak,0,.052,-.84,1.66,.08,1.5)
+            for(let k=-3;k<=3;k++)box(0x432234,k*.211,.103,-.84,.198,.04,1.34)
+            for(const sign of [-1,1])box(gold,0,.143,-.84+.49*sign,1.46,.036,.061)
+            box(0xe63c51,0,.154,-.84,.48,.032,.48,0,.785)
+            rod(gold,[-.17,.172,-.36],[.17,.172,-.36],.045)
+          }
           // Lanterns and painted lintels.
           for(let s of [-1,1]){
             const a=s*r*.76;
@@ -12607,6 +12621,11 @@ for(let j=iz-139;j<=iz+139;j++){
           for(const k of [-1,1])p(0x403931,st+k*.74,1.2+dir*k*.576,j+.379+dir*.054,.048,.045,.019);
         }
         return;
+      }
+      if(facade.name==="Красный туз"){
+        d(0x492333,0,2.52,j+.15,1.06,1.06,.14,0,0,.785)
+        d(0xf4bd62,0,2.52,j+.25,.88,.88,.09,0,0,.785)
+        d(0xc32940,0,2.52,j+.33,.72,.72,.09,0,0,.785)
       }
       doorway(facade,[0x42675e,0x834e3a,0x536779,0x53654b,0x805038][y%5]);
     }
@@ -27638,6 +27657,28 @@ diffuseColor.a*=wetlandAlpha;`,
       if(carryButton.textContent!==text)carryButton.textContent=text;
     }
     function carryAct(){if(FieldStealth.interact(k().p,k().dog.rotation.y)){syncCarryLabel();if(FieldStealth.isCarrying())k().cancel?.();return true}return false}
+    const cellarButton=document.createElement("button")
+    cellarButton.id="redAceEntry";cellarButton.type="button";cellarButton.hidden=true
+    cellarButton.textContent="Спуститься в подвал"+(matchMedia("(pointer:coarse)").matches?"":" · E")
+    cellarButton.style.cssText="position:fixed;left:50%;bottom:25%;transform:translateX(-50%);z-index:18;pointer-events:auto;font:18px Tiny,monospace;background:#ffcf52;color:#301935;padding:9px 16px;min-height:44px;white-space:nowrap"
+    Te("#southBeachHud").append(cellarButton)
+    function cellarReady(){
+      const room=Harbour.room
+      if(room?.name!=="Красный туз"||landing||!W||qt.paused||w.photo||qt.combat.wheelOpen||Go2UI.modal()||LastLight.active||KordaTitle.active||PitBike.riding||FieldStealth.isCarrying())return false
+      const p=k().p,[x,z]=Harbour.local(room,...Nf(p.x,p.z))
+      return Math.hypot(x,z+.84)<2.05
+    }
+    function enterCellar(){
+      if(cellarButton.hidden||!cellarReady())return
+      yt();releaseGameplayLook();EagleSight.hide();cellarButton.hidden=true
+      landing=Journey.cellar(t,()=>{landing=null;yt();nt();snapshot("auto")},(id,pitch)=>g.play(id,k().p,.53,pitch))
+    }
+    TouchPlay.button(cellarButton,enterCellar)
+    addEventListener("keydown",e=>{
+      if(e.code==="KeyE"&&!e.repeat&&!cellarButton.hidden&&cellarReady()){
+        e.preventDefault();e.stopImmediatePropagation();enterCellar()
+      }
+    },true)
     const exchangeButton=document.createElement("button");
     exchangeButton.id="townExchange";exchangeButton.hidden=true;exchangeButton.type="button";
     exchangeButton.textContent="Обмен AURA"+(matchMedia("(pointer:coarse)").matches?"":" (E)");
@@ -27708,6 +27749,7 @@ diffuseColor.a*=wetlandAlpha;`,
         detailsHome.update(spot,k().p,dt,live&&!keep.inside&&!helm.active);
 
       }
+      cellarButton.hidden=!live||!cellarReady()
       PitBike.draw(k(),live&&!!T,elapsed);
       const walker=k(),stealthRoom=keep.inside&&keep.roomId;
       FieldStealth.update(walker.p,elapsed,{paused:!LastLight.active&&(qt.paused||w.photo),active:live&&!walker.swimming,room:stealthRoom,yaw:walker.dog.rotation.y,running:!FieldStealth.crouching&&!FieldStealth.isCarrying()&&(et||pe("ShiftLeft")||pe("ShiftRight")),swimming:walker.swimming,trace:stealthTrace,floor:questFloor});
@@ -28601,6 +28643,11 @@ diffuseColor.a*=wetlandAlpha;`,
       }
       if (W) {
         if(landing){
+          if(landing.cellar){
+            Nt+=Gt
+            landing.tick(Math.min(.1,Gt/1000))
+            ps();return
+          }
           const cam=landing.tick(Vi.needsFrame||window.go2Standby?0:Math.min(.25,Gt/1000),dt);
           if(cam){X(te);_t(cam);ps();return}
         }
