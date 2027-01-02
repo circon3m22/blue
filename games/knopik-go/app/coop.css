@@ -22,3 +22,5 @@
  .adventure-game .coop-layout .adventure-combat-buttons>button{aspect-ratio:auto;height:60px}
  .adventure-game .coop-layout .coop-controls{align-self:center;min-height:0;padding:7px}
 }
+
+.coop-checkpoint-warning{position:absolute;z-index:5;left:50%;top:12%;transform:translateX(-50%);width:min(86%,390px);padding:7px 10px;background:#1f283ee8;color:#f8e6c1;border:1px solid #c9ab7f;text-align:center;font-size:12px;line-height:1.35;pointer-events:none}

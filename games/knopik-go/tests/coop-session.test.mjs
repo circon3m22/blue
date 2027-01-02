@@ -180,3 +180,19 @@ test('retry after reconnect remembers a create rejected locally while offline',a
   s.dispose();restore();
  }
 });
+
+test('only fresh host admission to an already playing round requires durable checkpoint recovery',async()=>{
+ const restore=browser(),n=network();const s=new CoopSession(n.client,host);
+ try{
+  await s.enter('create');await s.act('start');assert.equal(s.requiresHostCheckpoint(s.snapshot().room),false);
+  await s.enter('join','ABC234');assert.equal(s.requiresHostCheckpoint(s.snapshot().room),false,'mounted reconnect keeps authority and live state');
+  const cold=new CoopSession(n.client,host),guestClient={...n.client,auth:{getSession:async()=>({data:{session:{user:{id:guest},access_token:'guest-test'}}})}};
+  const g=new CoopSession(guestClient,guest);
+  try{
+   n.setRoom({...n.getRoom(),guest_id:guest,guest_name:'Guest'});
+   await cold.enter('join','ABC234');assert.equal(cold.requiresHostCheckpoint(cold.snapshot().room),true);
+   await g.enter('join','ABC234');assert.equal(g.requiresHostCheckpoint(g.snapshot().room),false);
+   assert.equal(cold.requiresHostCheckpoint({...cold.snapshot().room,round:2,seed:456}),false,'new server-confirmed round uses ordinary ready/start or advance');
+  }finally{cold.dispose();g.dispose();}
+ }finally{s.dispose();restore();}
+});

@@ -1,5 +1,6 @@
 import type {KnopikEquipment} from "./knopik-equipment-state.ts";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import {coopWorldKey,retireClosedCoopWorld} from "./coop-world-storage.ts";
 import { COOP_PROTOCOL, COOP_STALE_MS, readCoopRoom, normalizeCoopCode, type CoopRoom, type CoopSlot,type CoopMode } from "./coop-protocol.ts";
 
 export type CoopPacket = {v:number;type:string;round:number;[key:string]:unknown};
@@ -7,7 +8,7 @@ export type CoopConnection = {room:CoopRoom|null;connected:boolean;peerOnline:bo
 type Action="create"|"join"|"heartbeat"|"ready"|"start"|"lobby"|"leave"|"advance";
 const empty:CoopConnection={room:null,connected:false,peerOnline:false,peerVisible:true,error:"",busy:false,latency:0};
 export const coopSessionKey=(userId:string)=>`knopik-go:coop-session:${userId}`;
-export const coopWorldKey=(room:CoopRoom)=>`knopik-go:coop-world:${room.id}:${room.round}`;
+export {coopWorldKey} from "./coop-world-storage.ts";
 
 /** All subscriptions, deadlines and cleanup belong to one mounted room, never the save loop. */
 export class CoopSession {
@@ -26,6 +27,7 @@ export class CoopSession {
   private pendingPing=0;
   private requestQueue:Promise<unknown>=Promise.resolve();
   private lastEntry:{action:"create"|"join";code:string}|null=null;
+  private recoveredHostKey="";
   private token:string;
   private visibility=()=>{this.sendHello();};
   private client:SupabaseClient;
@@ -36,6 +38,7 @@ export class CoopSession {
     this.token=typeof saved?.token==="string"&&/^[0-9a-f-]{36}$/.test(saved.token)?saved.token:crypto.randomUUID();
   }
   get slot():CoopSlot{return this.state.room?.host_id===this.userId?0:1;}
+  requiresHostCheckpoint(room:CoopRoom){return room.host_id===this.userId&&this.recoveredHostKey===coopWorldKey(room);}
   snapshot=()=>this.state;
   subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};
   onPacket(listener:(packet:CoopPacket)=>void){this.packetListeners.add(listener);return()=>{this.packetListeners.delete(listener);};}
@@ -55,6 +58,7 @@ export class CoopSession {
       const room=readCoopRoom(data);if(!room)throw new Error("Сервер комнаты вернул несовместимые данные. Обнови игру.");
       if(this.stopped)return room;
       if(room.host_id!==this.userId&&room.guest_id!==this.userId&&action!=="leave")throw new Error("Ты больше не участник комнаты.");
+      if(action==="join"&&!this.state.room&&room.status==="playing"&&room.host_id===this.userId)this.recoveredHostKey=coopWorldKey(room);
       this.remember(room);this.update({room,error:""});
       if(room.status==="closed")this.disconnect();
       return room;
@@ -162,8 +166,10 @@ export class CoopSession {
   async leave(){
     this.send({type:"bye"});
     try{if(this.state.room&&this.state.room.status!=="closed")await this.command("leave");}
-    catch{/* A disconnected tab releases its lease after 15 seconds. */}
-    try{sessionStorage.removeItem(coopSessionKey(this.userId));if(this.state.room)sessionStorage.removeItem(coopWorldKey(this.state.room));}catch{}
+    catch{/* An uncertain leave must not discard the only host checkpoint. */}
+    try{sessionStorage.removeItem(coopSessionKey(this.userId));}catch{}
+    const closed=this.state.room;
+    if(closed?.status==="closed"&&closed.host_id===this.userId)await retireClosedCoopWorld(this.userId,closed);
     this.dispose();
   }
   dispose(){
