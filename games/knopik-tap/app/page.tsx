@@ -3851,7 +3851,7 @@ setRiskRotation(1_800 + outcome.finalAngle - winningDegrees / 2);
                 <span className="account-avatar" aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
                 <div>
                   <strong>{account.username}</strong>
-                  <span>{syncState === "saved" ? "Прогресс сохранён в облаке" : syncState === "saving" ? "Сохранение в облако…" : syncState === "conflict" ? "Конфликт сохранений" : "Ошибка сохранения — локальная копия сохранена"}</span>
+                  <span>{syncState === "saved" ? "Прогресс сохранён в облаке" : syncState === "saving" ? "Сохранение в облако…" : syncState === "conflict" ? "Конфликт сохранений" : syncState==="unsaved" ? "Не удалось записать локальную копию" : "Ошибка сохранения — локальная копия сохранена"}</span>
                 </div>
               </div>
               {process.env.NEXT_PUBLIC_BLUE_LAUNCHER !== "true" && <button className="settings-sign-out" type="button" disabled={accountPending} onClick={() => void signOutAccount()}>Выйти из аккаунта</button>}

@@ -1,6 +1,8 @@
 "use client";
 
 import { ExitGameButton } from "./exit-game";
+import { BranchJournal, type BranchEntry } from "./branch-journal";
+import { BranchChoices, downloadSnapshot, useAccountWriter } from "./branch-save-ui";
 
 import {
   useCallback,
@@ -64,7 +66,7 @@ export type CloudAccount = {
   isAdmin: boolean;
 };
 
-export type CloudSyncState = "saved" | "saving" | "error" | "conflict";
+export type CloudSyncState = "saved" | "saving" | "error" | "conflict" | "unsaved";
 
 export type PromoCode = {
   id: string;
@@ -89,6 +91,7 @@ type CloudGameSession = {
   promoCodes: PromoCode[];
   saveProgress: (save: SaveData) => void;
   retrySave: () => Promise<boolean>;
+  downloadPendingCopy: () => void;
   refreshPromoCodes: () => Promise<void>;
   updateDifficulty: (difficulty: number) => Promise<string>;
   createPromoCode: (code: string, amount: number) => Promise<string>;
@@ -137,11 +140,10 @@ function hasNewerLocalSave(userId: string): boolean {
   return false;
 }
 
-function readPendingSave(userId: string): PendingSave | null {
+function decodePendingSave(userId: string, value: unknown): PendingSave | null {
   try {
-    const raw = localStorage.getItem(pendingSaveKey(userId));
-    if (!raw) return null;
-    const record = JSON.parse(raw) as Partial<PendingSave>;
+    if (!value || typeof value !== "object") return null;
+    const record = value as Partial<PendingSave>;
     if (!Number.isSafeInteger(record.baseRevision) || Number(record.baseRevision) < 0 || !hasSupportedSaveVersion(record.save)) return null;
     return {
       save: sanitizeSave(record.save),
@@ -156,59 +158,33 @@ function readPendingSave(userId: string): PendingSave | null {
           })
         : undefined,
     };
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
+function journalFor(userId: string, writer = CLOUD_SOURCE_ID) {
+  return new BranchJournal(() => window.localStorage, SAVE_KEY, userId, writer, value => decodePendingSave(userId, value));
+}
 function writePendingSave(
   userId: string, save: SaveData, baseRevision: number,
-  attempts: readonly SaveAttempt[] = [], savedAt = Date.now(), fallbackWithoutReceipt = true,
+  attempts: readonly SaveAttempt[] = [], savedAt = Date.now(), requiresChoice=false,
 ) {
-  const snapshot = { save, baseRevision, savedAt } satisfies PendingSave;
-  try {
-    localStorage.setItem(pendingSaveKey(userId), JSON.stringify(
-      attempts.length ? { ...snapshot, attempts } : snapshot,
-    ));
-    return;
-  } catch { /* Optional receipt metadata must not cost the pending snapshot. */ }
-  if (attempts.length && fallbackWithoutReceipt) {
-    try {
-      localStorage.setItem(pendingSaveKey(userId), JSON.stringify(snapshot));
-    } catch { /* Keep the best available copy in memory if storage is unavailable. */ }
-  }
+  const snapshot = { save, baseRevision, savedAt, attempts } satisfies PendingSave;
+  return !!journalFor(userId).write(snapshot,requiresChoice);
 }
-
-function removePendingSave(userId: string) {
-  try {
-    localStorage.removeItem(pendingSaveKey(userId));
-  } catch { /* Storage may be disabled. */ }
+function removePendingSave(userId: string, acknowledged?: SaveData) {
+  const journal = journalFor(userId), own = journal.readOwn();
+  return !own || (!!acknowledged && !!own.pending && savesMatch(own.pending.save, acknowledged) && journal.acknowledge(own));
 }
-
-// Bookkeeping for an observed acknowledgement must not overwrite progress
-// stored after this operation began. Read and update within the same JS task.
 function updatePendingSaveIfCurrent(
   userId: string,
   expectedRevision: number,
   expectedSave: SaveData,
   update: (stored: PendingSave) => PendingSave | null,
 ) {
-  const stored = readPendingSave(userId);
-  if (!matchesPendingSnapshot(stored, expectedRevision, expectedSave)) return;
-  const next = update(stored);
-  if (next) {
-    // When only adding a receipt, failure can leave the existing pending
-    // snapshot (and any earlier receipts) in place.
-    writePendingSave(userId, next.save, next.baseRevision, next.attempts, next.savedAt,
-      next.baseRevision !== stored.baseRevision);
-  } else removePendingSave(userId);
-}
-
-function backupPendingSave(userId: string) {
-  try {
-    const raw = localStorage.getItem(pendingSaveKey(userId));
-    if (raw) localStorage.setItem(`${SAVE_KEY}:conflict:${userId}:${Date.now()}`, raw);
-  } catch { /* Browser may not provide persistent storage. */ }
+  const journal=journalFor(userId), entry=journal.readOwn(), stored=entry?.pending ?? null;
+  if (!entry || !matchesPendingSnapshot(stored, expectedRevision, expectedSave)) return false;
+  const next=update(stored);
+  return next ? !!journal.update(entry,next) : journal.acknowledge(entry);
 }
 
 function readExistingLocalSave(userId: string): SaveData | null {
@@ -222,13 +198,16 @@ function readExistingLocalSave(userId: string): SaveData | null {
   }
 }
 
-function writeLocalSave(userId: string, save: SaveData) {
+function reportLocalProgress(userId: string, save: SaveData) {
   (window as Window & { BLUE_ONE_PROGRESS?: (account: string, snapshot: unknown) => void }).BLUE_ONE_PROGRESS?.(userId, save);
+}
+function writeLocalSave(userId: string, save: SaveData, report=true): boolean {
+  if(report)reportLocalProgress(userId, save);
   try {
-    localStorage.setItem(localSaveKey(userId), JSON.stringify(save));
-  } catch {
-    // The cloud copy remains available if local storage is unavailable.
-  }
+    const raw=JSON.stringify(save);
+    localStorage.setItem(localSaveKey(userId), raw);
+    return localStorage.getItem(localSaveKey(userId))===raw;
+  } catch { return false; }
 }
 
 function normalizePromoCode(code: string) {
@@ -249,6 +228,11 @@ function mapPromoCode(row: PromoCodeRow): PromoCode {
 export function CloudAccountGate({ children }: CloudAccountGateProps) {
   const [authLoading, setAuthLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
+  const writerLease = useAccountWriter(SAVE_KEY, user?.id);
+  const [localWriteFailed, setLocalWriteFailed] = useState(false);
+  const [conflictCopies, setConflictCopies] = useState<readonly BranchEntry<PendingSave>[]>([]);
+  const [conflictCloud, setConflictCloud] = useState<GameSaveRow | null>(null);
+  const lastCloudRef = useRef<GameSaveRow | null>(null);
   const [account, setAccount] = useState<CloudAccount | null>(null);
   const [initialSave, setInitialSave] = useState<SaveData | null>(null);
   const [gameRevision, setGameRevision] = useState(0);
@@ -272,7 +256,47 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   const ownAttemptsRef = useRef<readonly SaveAttempt[]>([]);
   const conflictRef = useRef(false);
   const promoInFlightRef = useRef(false);
+  const enterBranchConflict = useCallback((userId: string, cloud?: GameSaveRow) => {
+    const journal=journalFor(userId), own=journal.readOwn();
+    // A copy which encountered a competing version must retain an explicit
+    // decision barrier even if its sibling is later archived by another tab.
+    if(own?.pending&&!own.requiresChoice&&!journal.requireChoice(own))setLocalWriteFailed(true);
+    const scan = journal.scan();
+    conflictRef.current=true;
+    setConflictCopies(scan.leaves);
+    setConflictCloud(cloud ?? lastCloudRef.current);
+    setSyncState("conflict");
+  }, []);
+  const hasCompetingBranch = useCallback((userId: string) => {
+    const j=journalFor(userId), scan=j.scan();
+    // Unavailable storage is reported, not silently used as evidence of safety.
+    return scan.invalid && !scan.unavailable || scan.leaves.length>1 || scan.leaves.some(e=>!j.isOwnKey(e.key) || e.requiresChoice);
+  }, []);
+  useEffect(() => {
+    if (!account?.userId) return;
+    const userId=account.userId;
+    const changed=(event: StorageEvent) => {
+      if (accountRef.current?.userId!==userId || !event.key || !journalFor(userId).affectsScan(event.key)) return;
+      // An explicit choice in another live tab cannot silently discard this
+      // visit's still-unsent in-memory state. Re-protect and freeze it.
+      if(journalFor(userId).isCurrentOwnKey(event.key) && event.newValue===null && event.oldValue!==null &&
+        hasUnflushedProgress(flushedVersionRef.current,saveVersionRef.current) && latestSaveRef.current) {
+        setLocalWriteFailed(!writePendingSave(userId,latestSaveRef.current,cloudRevisionRef.current,ownAttemptsRef.current,Date.now(),true));
+        enterBranchConflict(userId);return;
+      }
+      if (hasCompetingBranch(userId) || conflictRef.current) enterBranchConflict(userId);
+    };
+    window.addEventListener("storage",changed);
+    return ()=>window.removeEventListener("storage",changed);
+  }, [account?.userId, hasCompetingBranch, enterBranchConflict]);
   const flushInFlightRef = useRef<Promise<boolean> | null>(null);
+
+  useEffect(()=>{
+    if(!localWriteFailed||syncState==="saved")return;
+    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[localWriteFailed,syncState]);
 
   const refreshPromoCodes = useCallback(async () => {
     if (!accountRef.current?.isAdmin) return;
@@ -327,7 +351,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || writerLease.state === "checking" || writerLease.state === "busy") return;
     const supabase = getSupabaseClient();
     let active = true;
     const userId = user.id;
@@ -391,45 +415,64 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         setAuthLoading(false);
         return;
       }
+      if (cloudSave.user_id !== userId || profile.id !== userId) {
+        setLoginError("Сохранение не соответствует текущему аккаунту. Перезапись запрещена.");
+        setAuthLoading(false); return;
+      }
       const cloudData = sanitizeSave(cloudSave.save);
-      let pending = readPendingSave(userId);
       const cloudRevision = Number(cloudSave.revision);
       if (!Number.isSafeInteger(cloudRevision) || cloudRevision < 0) {
         setLoginError("Некорректная ревизия облачного сохранения.");
-        setAuthLoading(false);
-        return;
+        setAuthLoading(false); return;
       }
-
-      // Save local progress from older game versions before replacing any browser copy.
-      // Legacy clients did not mark failed uploads, so a different local copy must
-      // be inspected by the player rather than overwritten automatically.
-      if (!pending) {
-        const legacyLocal = readExistingLocalSave(userId);
+      const journal=journalFor(userId);
+      let scan=journal.scan();
+      if (scan.unavailable) {
+        setLoginError("Не удалось проверить локальное сохранение. Проверь доступ к памяти и повтори загрузку.");
+        setAuthLoading(false); return;
+      }
+      if (!scan.all.length) {
+        const legacyLocal=readExistingLocalSave(userId);
         if (legacyLocal && !savesMatch(legacyLocal, cloudData)) {
-          pending = {
-            save: legacyLocal,
-            baseRevision: cloudRevision === 0 ? 1 : cloudRevision - 1,
-            savedAt: Date.now(),
-          };
-          writePendingSave(userId, pending.save, pending.baseRevision);
+          if (!journal.write({save:legacyLocal,baseRevision:cloudRevision===0?1:cloudRevision-1,savedAt:Date.now()})) {
+            setLoginError("Не удалось защитить прежнюю локальную копию. Данные не перезаписаны.");
+            setAuthLoading(false); return;
+          }
+          scan=journal.scan();
         }
       }
-
-      if (pending) {
-        const acknowledged = rebaseOwnAcknowledgement(cloudSave, pending);
-        if (acknowledged !== pending) {
-          updatePendingSaveIfCurrent(userId, pending.baseRevision, pending.save, () => acknowledged);
-          pending = acknowledged;
+      const candidate=scan.leaves.length===1 ? scan.leaves[0] : null;
+      let pending=candidate?.pending ?? null;
+      let needsRecovery=false;
+      let hasConflict=scan.invalid || scan.leaves.length>1 || scan.leaves.some(e=>e.requiresChoice);
+      if (pending && candidate && !hasConflict) {
+        const acknowledged=rebaseOwnAcknowledgement(cloudSave,pending);
+        const decision=chooseCloudSave(cloudData,cloudRevision,acknowledged);
+        // Same payload with a different source is not proof of our own upload
+        // for independent v2 branches at an older base revision.
+        const ambiguousEqual=decision==="cloud" && !candidate.legacy &&
+          pending.baseRevision!==cloudRevision && acknowledged===pending;
+        hasConflict=decision==="conflict" || ambiguousEqual;
+        if (!hasConflict) {
+          const adopted=journal.recover(candidate,acknowledged);
+          if (!adopted) {
+            setLoginError("Не удалось сохранить прежнюю локальную копию. Данные не сброшены.");
+            setAuthLoading(false); return;
+          }
+          pending=adopted.pending;
+          if (decision==="cloud") {
+            if (pending && !journal.acknowledge(adopted)) hasConflict=true;
+          } else needsRecovery=true;
         }
       }
-      const decision = chooseCloudSave(cloudData, cloudRevision, pending);
-      const hasConflict = decision === "conflict";
-      const needsRecovery = decision === "recover-local";
-      if (pending && !hasConflict && !needsRecovery) {
-        updatePendingSaveIfCurrent(userId, pending.baseRevision, pending.save, () => null);
-      }
-
-      const loadedSave = needsRecovery && pending ? pending.save : cloudData;
+      scan=journal.scan();
+      if (scan.invalid || scan.leaves.length>1 || scan.leaves.some(e=>!journal.isOwnKey(e.key)||e.requiresChoice)) hasConflict=true;
+      if (hasConflict) needsRecovery=false;
+      const loadedSave=needsRecovery && pending ? pending.save : cloudData;
+      lastCloudRef.current=cloudSave;
+      setConflictCopies(hasConflict?scan.leaves:[]);
+      setConflictCloud(hasConflict?cloudSave:null);
+      setLocalWriteFailed(false);
       const nextAccount: CloudAccount = {
         userId: profile.id,
         username: profile.username,
@@ -444,8 +487,9 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
       flushedVersionRef.current = 0;
       conflictRef.current = hasConflict;
       retryAttemptRef.current = 0;
+      // Legacy cache is authoritative only; queued state belongs to this branch.
       writeLocalSave(userId, cloudData);
-      if (needsRecovery && pending) writeLocalSave(userId, pending.save);
+      if (needsRecovery && pending) reportLocalProgress(userId, pending.save);
       setAccount(nextAccount);
       setInitialSave(loadedSave);
       setGameRevision((current) => current + 1);
@@ -478,7 +522,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, writerLease.state]);
 
   const scheduleSaveRetry = useCallback(() => {
     if (conflictRef.current || retryTimerRef.current || !accountRef.current) return;
@@ -499,6 +543,8 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
   const flushProgressRef = useRef<(drain?: boolean) => Promise<boolean>>(async () => false);
   const flushProgress = useCallback(async (drain = false): Promise<boolean> => {
     if (conflictRef.current) return false;
+    const owner=accountRef.current;
+    if (owner && hasCompetingBranch(owner.userId)) { enterBranchConflict(owner.userId); return false; }
     // Promotional rewards are a server-side write; normal auto-save must not race it.
     if (promoInFlightRef.current && !drain) return false;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -530,9 +576,11 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         ownAttemptsRef.current = rememberSaveAttempt(ownAttemptsRef.current, {
           accountId: currentAccount.userId, sourceId: CLOUD_SOURCE_ID, submitted: latestSave,
         });
-        updatePendingSaveIfCurrent(currentAccount.userId, expectedRevision, latestSave, stored => ({
+        if (!updatePendingSaveIfCurrent(currentAccount.userId, expectedRevision, latestSave, stored => ({
           ...stored, attempts: ownAttemptsRef.current,
-        }));
+        }))) {
+          setLocalWriteFailed(!writePendingSave(currentAccount.userId,latestSave,expectedRevision,ownAttemptsRef.current));
+        }
         setSyncState("saving");
         let response: { data: unknown; error: { message?: string } | null };
         try {
@@ -558,6 +606,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         }
 
         const remote = response.data as GameSaveRow;
+        if (remote.user_id !== currentAccount.userId) { setSyncState("error"); scheduleSaveRetry(); return false; }
         if (!isCommittedSave(remote, expectedRevision, CLOUD_SOURCE_ID, latestSave)) {
           const pending: PendingSave = {
             save: latestSaveRef.current ?? latestSave,
@@ -583,12 +632,13 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
           }
           // No exact proof of our own previous upload. Leave this conflict
           // and the pending player's copy intact.
-          conflictRef.current = true;
-          setSyncState("conflict");
+          enterBranchConflict(currentAccount.userId, remote);
           return false;
         }
 
         cloudRevisionRef.current = Number(remote.revision);
+        lastCloudRef.current = remote;
+        writeLocalSave(currentAccount.userId, sanitizeSave(remote.save), false);
         ownAttemptsRef.current = [];
         flushedVersionRef.current = version;
         retryAttemptRef.current = 0;
@@ -596,12 +646,16 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         retryTimerRef.current = null;
         if (version === saveVersionRef.current) {
           updatePendingSaveIfCurrent(currentAccount.userId, expectedRevision, latestSave, () => null);
+          setLocalWriteFailed(false);
         } else if (latestSaveRef.current) {
           updatePendingSaveIfCurrent(
             currentAccount.userId, expectedRevision, latestSaveRef.current, stored => ({
               ...stored, baseRevision: cloudRevisionRef.current, attempts: undefined,
             }),
           );
+        }
+        if (conflictRef.current || hasCompetingBranch(currentAccount.userId)) {
+          enterBranchConflict(currentAccount.userId, remote); return false;
         }
       }
 
@@ -630,20 +684,24 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     } finally {
       if (flushInFlightRef.current === operation) flushInFlightRef.current = null;
     }
-  }, [scheduleSaveRetry]);
+  }, [scheduleSaveRetry, hasCompetingBranch, enterBranchConflict]);
 
   flushProgressRef.current = flushProgress;
 
   const saveProgress = useCallback((save: SaveData) => {
-    if (conflictRef.current) return;
     const currentAccount = accountRef.current;
     if (!currentAccount) return;
     const nextSave = sanitizeSave(save);
     if (latestSaveRef.current && savesMatch(nextSave, latestSaveRef.current)) return;
     latestSaveRef.current = nextSave;
-    writeLocalSave(currentAccount.userId, nextSave);
-    writePendingSave(currentAccount.userId, nextSave, cloudRevisionRef.current, ownAttemptsRef.current);
+    reportLocalProgress(currentAccount.userId, nextSave);
+    setLocalWriteFailed(!writePendingSave(currentAccount.userId,nextSave,cloudRevisionRef.current,ownAttemptsRef.current,Date.now(),conflictRef.current));
     saveVersionRef.current += 1;
+    // Preserve the last pending state when Game unmounts on a local conflict.
+    if (conflictRef.current || hasCompetingBranch(currentAccount.userId)) {
+      enterBranchConflict(currentAccount.userId);
+      return;
+    }
     setSyncState("saving");
     // A fixed throttle, NOT a trailing debounce: continuous tapping uploads
     // regularly rather than postponing the first network write forever.
@@ -657,72 +715,87 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         void flushProgress();
       }, SAVE_DELAY_MS);
     }
-  }, [flushProgress]);
-
-  const discardLocalPendingAndReload = useCallback(() => {
-    const currentAccount = accountRef.current;
-    if (!currentAccount) return;
-    backupPendingSave(currentAccount.userId);
-    removePendingSave(currentAccount.userId);
-    window.location.reload();
-  }, []);
+  }, [flushProgress, hasCompetingBranch, enterBranchConflict]);
 
   const downloadLocalPending = useCallback(() => {
-    const currentAccount = accountRef.current;
-    if (!currentAccount) return;
-    const pending = readPendingSave(currentAccount.userId);
-    if (!pending) return;
-    const blob = new Blob([JSON.stringify(pending, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `knopik-${currentAccount.username}-unsynced.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    const current=accountRef.current, latest=latestSaveRef.current;
+    if(!current || !latest)return;
+    const pending={save:latest,baseRevision:cloudRevisionRef.current,savedAt:Date.now(),attempts:ownAttemptsRef.current};
+    downloadSnapshot(JSON.stringify(pending,null,2), "knopik-"+current.username+"-unsynced.json");
   }, []);
 
-  const restorePendingToCloud = useCallback(async () => {
-    const currentAccount = accountRef.current;
-    if (!currentAccount || recoveryPending) return;
-    const pending = readPendingSave(currentAccount.userId);
-    if (!pending) {
-      setRecoveryError("Локальная копия не найдена.");
-      return;
-    }
-    const confirmation = window.confirm(
-      "Восстановить локальный прогресс в Supabase? Это заменит текущий облачный прогресс этого аккаунта. " +
-      "Предыдущая версия останется в закрытом архиве Supabase. Сначала рекомендуется скачать локальную копию.",
-    );
-    if (!confirmation) return;
-
-    setRecoveryPending(true);
-    setRecoveryError("");
+  const resolveConflict = useCallback(async (selected: BranchEntry<PendingSave> | null) => {
+    const current=accountRef.current;
+    if(!current || recoveryPending)return;
+    const journal=journalFor(current.userId);
+    setRecoveryPending(true);setRecoveryError("");
     try {
-      const { data: row, error: readError } = await getSupabaseClient()
-        .from("game_saves")
-        .select("user_id, save, revision, source_id")
-        .eq("user_id", currentAccount.userId)
-        .single<GameSaveRow>();
-      if (readError || !row) throw new Error("Не удалось проверить облачное сохранение.");
-      const expectedRevision = Number(row.revision);
-      const { data, error } = await getSupabaseClient().rpc("save_game_progress", {
-        new_save: pending.save,
-        expected_revision: expectedRevision,
-        save_source_id: CLOUD_SOURCE_ID,
-      });
-      if (error || !data || !isCommittedSave(data as GameSaveRow, expectedRevision, CLOUD_SOURCE_ID, pending.save)) {
-        throw new Error("Облачная версия успела измениться. Попробуйте ещё раз после обновления страницы.");
+      const {data:row,error}=await getSupabaseClient().from("game_saves")
+        .select("user_id, save, revision, source_id").eq("user_id",current.userId).single<GameSaveRow>();
+      if(error || !row || row.user_id!==current.userId || !hasSupportedSaveVersion(row.save) ||
+          !Number.isSafeInteger(Number(row.revision)))throw new Error("Не удалось проверить облачное сохранение.");
+      if(accountRef.current!==current)return;
+      if(!conflictCloud || conflictCloud.user_id!==current.userId || Number(conflictCloud.revision)!==Number(row.revision) ||
+          !savesMatch(conflictCloud.save,row.save)){
+        enterBranchConflict(current.userId,row);
+        throw new Error("Облачная копия изменилась. Проверь версии и выбери ещё раз.");
       }
-      backupPendingSave(currentAccount.userId);
-      removePendingSave(currentAccount.userId);
-      writeLocalSave(currentAccount.userId, pending.save);
+      const scan=journal.scan();
+      if(scan.unavailable)throw new Error("Не удалось проверить локальные копии.");
+      if(scan.leaves.length!==conflictCopies.length || scan.leaves.some(e=>!conflictCopies.some(c=>c.key===e.key&&c.raw===e.raw))){
+        enterBranchConflict(current.userId,row);throw new Error("Локальная копия изменилась. Проверь версии ещё раз.");
+      }
+      if(selected && (!selected.pending || !scan.leaves.some(e=>e.key===selected.key&&e.raw===selected.raw)))throw new Error("Выбранная копия изменилась.");
+      if(localWriteFailed && latestSaveRef.current) {
+        if(!writePendingSave(current.userId,latestSaveRef.current,cloudRevisionRef.current,ownAttemptsRef.current,Date.now(),true))
+          throw new Error("Не удалось записать последние изменения. Скачай копию до выхода; выбор пока заблокирован.");
+        setLocalWriteFailed(false);enterBranchConflict(current.userId,row);
+        throw new Error("Последняя копия сохранена. Проверь версии и выбери ещё раз.");
+      }
+      if(selected && !window.confirm("Восстановить выбранную локальную копию в Supabase? Облачная версия будет заменена, остальные копии сохранены в архиве."))return;
+      const receipts=journal.archive(scan.all);
+      if(!receipts)throw new Error("Не удалось сохранить резервные копии. Скачай их перед продолжением; данные не удалены.");
+      let checkpoint=sanitizeSave(row.save);
+      let restoreJournal: ReturnType<typeof journalFor> | null=null;
+      let restoreEntry: BranchEntry<PendingSave> | null=null;
+      if(selected?.pending) {
+        // Manual choice gets its own durable attempt; a lost reply can't erase
+        // previously unresolved copies or authorize an unrelated write.
+        restoreJournal=journalFor(current.userId,CLOUD_SOURCE_ID+"-restore-"+Date.now());
+        const revision=Number(row.revision);
+        restoreEntry=restoreJournal.recover(selected,{
+          save:selected.pending.save,baseRevision:revision,savedAt:Date.now(),
+          attempts:[{accountId:current.userId,sourceId:CLOUD_SOURCE_ID,submitted:selected.pending.save}],
+        });
+        if(!restoreEntry)throw new Error("Не удалось записать копию перед восстановлением.");
+        const {data,error:writeError}=await getSupabaseClient().rpc("save_game_progress",{
+          new_save:selected.pending.save,expected_revision:revision,save_source_id:CLOUD_SOURCE_ID,
+        });
+        const response=data as GameSaveRow;
+        if(accountRef.current!==current)return;
+        if(writeError || !response || response.user_id!==current.userId ||
+            !isCommittedSave(response,revision,CLOUD_SOURCE_ID,selected.pending.save)){
+          enterBranchConflict(current.userId);
+          throw new Error("Облачная версия не подтверждена. Локальные копии сохранены.");
+        }
+        checkpoint=sanitizeSave(response.save); lastCloudRef.current=response;
+      }
+      const afterArchive=journal.scan();
+      const known=[...scan.all,...(restoreEntry?[restoreEntry]:[])];
+      if(afterArchive.unavailable || afterArchive.all.some(e=>!known.some(k=>k.key===e.key&&k.raw===e.raw))) {
+        enterBranchConflict(current.userId,lastCloudRef.current??row);
+        throw new Error("Появилась другая локальная копия. Проверь версии снова.");
+      }
+      if(!writeLocalSave(current.userId,checkpoint))throw new Error("Не удалось обновить локальный указатель. Копии не удалены.");
+      if(!journal.removeArchived(receipts)){
+        enterBranchConflict(current.userId,lastCloudRef.current??row);
+        throw new Error("Не удалось надёжно завершить выбор: локальные данные могли измениться или недостаточно места. Проверь доступные копии и повтори.");
+      }
+      if(restoreJournal&&restoreEntry)restoreJournal.acknowledge(restoreEntry);
       window.location.reload();
-    } catch (err) {
-      setRecoveryError(err instanceof Error ? err.message : "Не удалось восстановить локальный прогресс.");
-    } finally {
-      setRecoveryPending(false);
-    }
-  }, [recoveryPending]);
+    } catch(err){setRecoveryError(err instanceof Error?err.message:"Не удалось восстановить сохранение.");}
+    finally{setRecoveryPending(false);}
+  }, [recoveryPending,conflictCopies,conflictCloud,enterBranchConflict,localWriteFailed]);
 
   const createPromoCode = useCallback(async (code: string, amount: number) => {
     const currentAccount = accountRef.current;
@@ -816,13 +889,13 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
         });
         latestSaveRef.current = combined;
         saveVersionRef.current += 1;
-        writeLocalSave(currentAccount.userId, combined);
-        writePendingSave(currentAccount.userId, combined, cloudRevisionRef.current);
+        reportLocalProgress(currentAccount.userId, combined);
+        setLocalWriteFailed(!writePendingSave(currentAccount.userId, combined, cloudRevisionRef.current));
         setSyncState("saving");
       } else {
         latestSaveRef.current = serverSave;
         writeLocalSave(currentAccount.userId, serverSave);
-        removePendingSave(currentAccount.userId);
+        removePendingSave(currentAccount.userId,serverSave);
         saveVersionRef.current += 1;
         flushedVersionRef.current = saveVersionRef.current;
         setSyncState("saved");
@@ -895,7 +968,15 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     await getSupabaseClient().auth.signOut();
   }, [flushProgress]);
 
-  if (authLoading) {
+  if(user && writerLease.state==="busy"){
+    return <main className="auth-screen branch-recovery-screen"><section className="auth-card branch-recovery-card" role="alert">
+      <h1>Игра уже открыта в другой вкладке</h1>
+      <p>Чтобы не потерять прогресс этого аккаунта, закрой первую вкладку и повтори вход.</p>
+      <button type="button" onClick={writerLease.retry}>Повторить</button>
+      {process.env.NEXT_PUBLIC_BLUE_LAUNCHER==="true" ? <ExitGameButton/> : <button type="button" onClick={()=>void getSupabaseClient().auth.signOut()}>Выйти из аккаунта</button>}
+    </section></main>;
+  }
+  if (authLoading || (user && writerLease.state==="checking")) {
     return (
       <main className="auth-screen">
         <div className="auth-loader" aria-label="Загрузка профиля" />
@@ -903,19 +984,18 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     );
   }
 
-  if (user && syncState === "conflict" && account) {
+  if (user && syncState === "conflict" && account?.userId===user.id) {
     return (
-      <main className="auth-screen">
-        <section className="auth-card" role="alert">
+      <main className="auth-screen branch-recovery-screen">
+        <section className="auth-card branch-recovery-card" role="alert">
           <p className="auth-kicker">KNOPIK · ЗАЩИТА ДАННЫХ</p>
           <h1>Обнаружены два разных сохранения</h1>
-          <p>На другом устройстве есть более новая облачная запись. Мы остановили сохранение, чтобы не затереть прогресс.</p>
-          <p>Несохранённая копия с этого устройства сохранена отдельно.</p>
-          <button type="button" onClick={downloadLocalPending}>Скачать локальную копию</button>
-          <button type="button" disabled={recoveryPending} onClick={() => void restorePendingToCloud()}>
-            {recoveryPending ? "Восстанавливаем…" : "Восстановить локальную копию в Supabase"}
-          </button>
-          <button type="button" disabled={recoveryPending} onClick={discardLocalPendingAndReload}>Продолжить с облачной версией</button>
+          <p>Есть разные локальные копии либо изменилась облачная версия. Автоматическое сохранение остановлено, чтобы защитить прогресс.</p>
+          <p>Закрой другие вкладки игры, скачай важные копии и выбери нужную. Копии не объединяются автоматически.</p>
+          {conflictCloud && <p>Облачная версия {conflictCloud.revision}: {sanitizeSave(conflictCloud.save).walletCoins.toLocaleString("ru-RU")} KC, сейф {sanitizeSave(conflictCloud.save).vaultCoins.toLocaleString("ru-RU")}, {sanitizeSave(conflictCloud.save).totalTaps.toLocaleString("ru-RU")} тапов.</p>}
+          <BranchChoices entries={conflictCopies} disabled={recoveryPending} restore={entry=>void resolveConflict(entry)} filename={"knopik-"+account.username+"-unsynced"}/>
+          {localWriteFailed && <p>Не удалось записать все последние изменения. <button type="button" onClick={downloadLocalPending}>Скачать последнюю копию</button></p>}
+          <button type="button" disabled={recoveryPending} onClick={()=>void resolveConflict(null)}>Продолжить с облачной версией</button>
           {recoveryError && <p className="auth-error" role="alert">{recoveryError}</p>}
           <p>Восстановление заменит текущий облачный прогресс только после вашего подтверждения. Предыдущая версия останется в закрытом архиве.</p>
         </section>
@@ -937,7 +1017,7 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     );
   }
 
-  if (!user || !account || !initialSave) {
+  if (!user || !account || account.userId!==user.id || !initialSave) {
     if (process.env.NEXT_PUBLIC_BLUE_LAUNCHER === "true") {
       const base = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").split("/games/")[0];
       return (
@@ -986,19 +1066,27 @@ export function CloudAccountGate({ children }: CloudAccountGateProps) {
     );
   }
 
-  return children({
+  return <>
+    {localWriteFailed && syncState!=="saved" && syncState!=="conflict" && <div className="cloud-save-warning branch-storage-warning" role="alert">
+      <span>Не удалось записать локальную копию. Скачай прогресс до выхода.</span>
+      <button type="button" onClick={downloadLocalPending}>Скачать копию</button>
+      <button type="button" onClick={()=>void flushProgress()}>Повторить</button>
+    </div>}
+    {children({
     account,
     initialSave,
     gameKey: `${account.userId}:${gameRevision}`,
-    syncState,
+    syncState: localWriteFailed && syncState !== "saved" && syncState !== "conflict" ? "unsaved" : syncState,
     difficulty,
     promoCodes,
     saveProgress,
     retrySave: flushProgress,
+    downloadPendingCopy: downloadLocalPending,
     refreshPromoCodes,
     updateDifficulty,
     createPromoCode,
     redeemPromoCode,
     signOut,
-  });
+  })}
+  </>;
 }

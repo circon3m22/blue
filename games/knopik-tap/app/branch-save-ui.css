@@ -1,0 +1,35 @@
+/* Only the save-protection/choice screens. Keep each game's own art, fonts and colors. */
+.auth-screen.branch-recovery-screen {
+  display:flex;
+  align-items:flex-start;
+  justify-content:center;
+  height:100dvh;
+  min-height:0;
+  overflow:auto;
+  padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+}
+.auth-screen.branch-recovery-screen .auth-card.branch-recovery-card {
+  width:min(100%,720px);
+  flex:none;
+  margin:auto 0;
+  padding:clamp(12px,3vw,24px);
+  gap:11px;
+}
+.auth-screen.branch-recovery-screen .branch-recovery-card h1 {
+  font-size:clamp(23px,5vw,32px);
+  line-height:1.13;
+}
+.auth-screen.branch-recovery-screen .branch-recovery-card p {
+  font-size:clamp(13px,3.8vw,16px);
+  line-height:1.35;
+  margin:0;
+}
+.branch-recovery-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;padding:2px;min-width:0;}
+.branch-recovery-item {display:grid;gap:7px;border:1px solid currentColor;border-radius:8px;padding:10px;min-width:0;}
+.branch-recovery-item small {overflow-wrap:anywhere;line-height:1.35;font-size:clamp(12px,3vw,15px);}
+.branch-recovery-card button,.branch-recovery-item button {min-height:44px;white-space:normal;line-height:1.2;overflow-wrap:anywhere;}
+.branch-recovery-card .branch-recovery-item button {padding:8px;font-size:clamp(14px,3.5vw,18px);}
+.branch-storage-warning {
+ position:fixed; z-index:9999; inset:max(5px,env(safe-area-inset-top)) 5px auto;
+ width:auto; max-width:calc(100% - 10px); margin:0 auto;
+}

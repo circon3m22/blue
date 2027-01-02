@@ -52,6 +52,18 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
     "ed5b17d5d0e30e3436bdae860af64cd33c4cc18b756855282f3dcf40971e17e2"
   ],
   [
+    "app/branch-journal.ts",
+    "1a6b15796abdffdf4924a59f01c7494979c219d207f7542036f6bb4d80c95003"
+  ],
+  [
+    "app/branch-save-ui.css",
+    "8b1dfe8750fcecb7d63038d005d09dcae4f97e90943a3203b987355f23b2396f"
+  ],
+  [
+    "app/branch-save-ui.tsx",
+    "29a0d883eeadf2e5c1f0735521188de115860ff90ca5ca964f0f86461a24e056"
+  ],
+  [
     "app/case-engine.ts",
     "2927748f5c11486adcb4b45ebb6f819688c12f2f2cd1190774921d45ce646848"
   ],
@@ -61,7 +73,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "app/cloud-account.tsx",
-    "92882c3e30319920201c27813edea531e856095677cb9d7948838bab7b7ce65a"
+    "25571ed661f942ee316cc41784192ba56184f7d8a978a063fa2f0ae111c98fae"
   ],
   [
     "app/cloud-save-warning.css",
@@ -141,7 +153,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "app/page.tsx",
-    "3eb5cfc2e3e2d69aa0dd0b31bfd4fd625b50f738c3460875d83ff0693c50c602"
+    "b9904363c2ab46c5bcffd26683caebe2a76d4e13c2c3a06578e9d5598f686481"
   ],
   [
     "app/prism.css",
@@ -149,7 +161,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "app/release-notes.js",
-    "6e7b9697f352bc6c92f9d0415a87b8f2bec7370ff3e0b2aafdafbfb2967d7c7c"
+    "5453fd47ca03b19a9e3132aab92850fb02ead3c5196b5531ade553d3d1719f48"
   ],
   [
     "app/risk-engine.ts",
@@ -245,11 +257,11 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "package-lock.json",
-    "fb5b14cc30077a55998db8c2d21fb3bc8cfab8f5a992be1baeac2b3dfa7bc071"
+    "cbbaff040511045e4931dc6cdbad472719f1e4306269eba254575aaaf4b4d42c"
   ],
   [
     "package.json",
-    "374288802f3fc90899d503cccd6af26644d7a0d651f5e216caef66258f9ed27f"
+    "a20c5ba7a7556fcf4cdc34e20bc010f41b49ec80c0915dca17bcfb1702fb3f77"
   ],
   [
     "postcss.config.mjs",
@@ -273,7 +285,7 @@ export const TAP_AUDITED_RUNTIME = Object.freeze([
   ],
   [
     "public/sw.js",
-    "5d2adfce66927b0b3b1fba37a1d4684aa122640e7354e0a9a713d0a8f0b65119"
+    "8224227d87d9fdf54e26c24e7077a15d5b8f099f9f26ad25a8b3423299f5318a"
   ],
   [
     "public/window.svg",

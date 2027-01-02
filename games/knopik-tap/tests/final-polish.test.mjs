@@ -53,7 +53,7 @@ test("lost network responses keep local copies, show error and retry instead of 
   assert.match(cloud, /try \{[\s\S]*?await getSupabaseClient\(\)\.rpc\("save_game_progress"/);
   assert.match(cloud, /catch \{[\s\S]*?setSyncState\("error"\);[\s\S]*?scheduleSaveRetry\(\)/);
   assert.match(cloud, /SAVE_RETRY_MAX_MS/);
-  assert.match(cloud, /writePendingSave\(currentAccount\.userId, nextSave/);
+  assert.match(cloud, /writePendingSave\(currentAccount\.userId,\s*nextSave/);
   assert.match(cloud, /flushProgress\(true\)/);
   assert.match(cloud, /hasNewerLocalSave/);
   assert.match(cloud, /hasSupportedSaveVersion\(cloudSave\.save\)/);
@@ -64,7 +64,16 @@ test("promo code RPC serializes with ordinary writes and retains new taps", () =
   assert.match(cloud, /saveVersionRef\.current !== versionBeforeReward/);
   assert.match(cloud, /walletCoins: Math\.min\(Number\.MAX_SAFE_INTEGER, local\.walletCoins \+ amount\)/);
   assert.match(cloud, /promoInFlightRef\.current = false/);
-  assert.match(cloud, /restorePendingToCloud/);
+  // Explicit per-branch restore replaces the old single global pending restore.
+  // Keep the proof of user confirmation, durable archive, normal CAS and ACK.
+  assert.match(cloud, /const resolveConflict = useCallback/);
+  const restore = cloud.slice(cloud.indexOf("const resolveConflict"),cloud.indexOf("const createPromoCode"));
+  assert.match(restore, /selected && !window\.confirm/);
+  assert.match(restore, /journal\.archive\(scan\.all\)/);
+  assert.match(restore, /restoreJournal\.recover\(selected/);
+  assert.match(restore, /new_save:selected\.pending\.save,expected_revision:revision,save_source_id:CLOUD_SOURCE_ID/);
+  assert.match(restore, /isCommittedSave\(response,revision,CLOUD_SOURCE_ID,selected\.pending\.save\)/);
+  assert.ok(restore.indexOf("journal.removeArchived(receipts)") > restore.indexOf("writeLocalSave(current.userId,checkpoint)"));
   assert.match(cloud, /isCommittedSave/);
 });
 

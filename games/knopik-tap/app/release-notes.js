@@ -8,10 +8,20 @@
  * @typedef {{ version: string, date: string, title: string, changes: readonly string[] }} GameRelease
  */
 
-export const GAME_VERSION = "1.2.0";
+export const GAME_VERSION = "1.2.1";
 
 /** @type {readonly GameRelease[]} */
 export const RELEASES = [
+  {
+    version: "1.2.1",
+    date: "2027-01-02",
+    title: "Защита прогресса между вкладками",
+    changes: [
+      "Несинхронизированные копии сохраняются отдельно для каждой вкладки и аккаунта.",
+      "При конфликте можно скачать копии и выбрать нужную без автоматического объединения.",
+      "При обрыве связи или отказе локального хранилища игра показывает точный статус сохранения.",
+    ],
+  },
   {
     version: "1.2.0",
     date: "2027-01-01",
