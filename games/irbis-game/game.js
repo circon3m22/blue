@@ -474,6 +474,13 @@
     if(!continueTrail)clearPointer();
     svg("image",{href:type?.bg??data.bg,width,height,class:"visual"},artwork);
     for(const item of data.shapes)mount(item,artwork,current);
+    if(mode==="lite" && next===entries.lite.get(11)+1){
+      // The original moving crystal arrives behind a transparent click trap.
+      // Keep that authored trap active outside the crystal, and the actual
+      // visible goal above it, without changing route/finish validation.
+      const exit=current.items.get("2")?.root, trap=current.items.get("33")?.root;
+      if(exit && trap?.parentNode===exit.parentNode)exit.before(trap);
+    }
     schedule(data.effects,current,0);
     for(const frame of current.dynamic)render(frame,0);
     armed=continueTrail;
