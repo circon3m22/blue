@@ -232,11 +232,32 @@ let mouse=null, pointerHeld=false, sound=true, audio;
 let stickPointer=null, touchVector=null, firePointer=null, dodgePointer=null;
 let weaponPress=null, overlayTouchPress=null;
 const keys=new Set();
-let saved={};
-try {
-  const data = JSON.parse((window.BLUE_GAME_STORAGE ?? localStorage).getItem("blue-game-progress"));
-  if (data && typeof data === "object" && !Array.isArray(data)) saved = data;
-} catch {}
+let browserStorage=null,embeddedLauncher=true;
+try { browserStorage=localStorage; } catch {}
+// A packaged page can briefly run while the existing launcher gate redirects.
+// Only standalone (no injected gate config) may use the unscoped old save.
+try { embeddedLauncher=typeof blueGameConfig!=="undefined"; } catch {}
+const progressAccount=window.BLUE_PLATFORM_ACCOUNT??(embeddedLauncher?false:null);
+const levelProgress=BlueGameProgress.create({storage:browserStorage,legacyStorage:window.BLUE_GAME_STORAGE??browserStorage,account:progressAccount,count:MAPS.length});
+let progressState=levelProgress.sync(), saved=progressState.values;
+function applyProgress(state){
+  progressState=state;
+  saved=state.values;
+  updateLevelButtons();
+  updateSaveStatus(state);
+  if(mode==="play"&&world&&!world.resident)syncHud();
+  return state;
+}
+function updateSaveStatus(state){
+  const warning=$("save-status");
+  warning.hidden=state.durable&&state.readable&&state.mirrorOk;
+  warning.textContent=!state.durable?"Не сохранено · Повторить":!state.readable?"Проверить сохранение":"Обновить список";
+  warning.title=!state.durable?"Не удалось надёжно сохранить прогресс. Не закрывай вкладку; повтори сохранение.":!state.readable?"Не удалось проверить локальное сохранение. Повтори проверку.":"Не удалось обновить общий список уровней. Повтори проверку.";
+  warning.setAttribute("aria-label",warning.title);
+}
+function refreshProgress(event){
+  return applyProgress(levelProgress.sync(event?.key===levelProgress.legacyEventKey?event.newValue:undefined));
+}
 const directions={KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3};
 const weaponButtons=[...$("weapons").querySelectorAll("button")];
 const levelButtons=[];
@@ -860,19 +881,27 @@ function bulletTick(b,dt){
 function finishLevel() {
   window.BLUE_AURA?.claim('level:'+level,1);
   const time=Math.round(world.time*10)/10;
+  refreshProgress();
   const before = deepestClear();
-  saved[level]=Math.min(Number.isFinite(saved[level]) ? saved[level] : Infinity,time);
+  applyProgress(levelProgress.record(level,time));
   const after = deepestClear();
   const newWeapons = weaponNames.filter((_, i) => weaponAvailable(i, after) && !weaponAvailable(i, before));
-  try {(window.BLUE_GAME_STORAGE??localStorage).setItem("blue-game-progress",JSON.stringify(saved));} catch {}
-  updateLevelButtons();
   sfx("win");
-  if(level===MAPS.length-1){
+  const last=level===MAPS.length-1,next=level+1;
+  const title=last?"Последний этаж чист":"Уровень пройден";
+  const mode=last?"won":"cleared";
+  const label=last?"Выбрать уровень":"Следующий уровень";
+  const proceed=last?()=>showMenu(true):()=>loadLevel(next);
+  function resultOverlay(){
     const complete=Object.keys(saved).filter(k=>Number.isFinite(saved[k])&&MAPS[k]).length;
-    showOverlay("won","Последний этаж чист",`Пройдено уровней: ${complete} из ${MAPS.length}.`,"Выбрать уровень",()=>showMenu(true));
-  } else {
-    showOverlay("cleared","Уровень пройден",`Время: ${time.toFixed(1)} сек.${newWeapons.length ? ` · Открыто оружие: ${newWeapons.join(", ")}` : ""}`,"Следующий уровень",()=>loadLevel(level+1));
+    const info=last?`Пройдено уровней: ${complete} из ${MAPS.length}.`:`Время: ${time.toFixed(1)} сек.${newWeapons.length ? ` · Открыто оружие: ${newWeapons.join(", ")}` : ""}`;
+    if(!progressState.durable){
+      showOverlay(mode,title,info+" Часть прогресса пока только в этой вкладке. Не закрывай её: проверь хранилище и повтори сохранение.","Повторить сохранение",()=>{refreshProgress();resultOverlay();});
+    }else{
+      showOverlay(mode,title,info+(progressState.mirrorOk?"":" Результат сохранён на устройстве; общий список пока не обновлён."),label,proceed);
+    }
   }
+  resultOverlay();
 }
 function tick(dt){
   world.time+=dt;
@@ -1086,6 +1115,7 @@ function pause() {
 }
 function showMenu(openLevels=false) {
   mode="menu";
+  refreshProgress();
   setOverlayVisible(false);
   syncOrientation();
   stopFrames();
@@ -1209,8 +1239,14 @@ function setup(){
     levelButtons.push(b);
   });
   updateLevelButtons();
+  const saveStatus=$("save-status");
+  saveStatus.onclick=()=>refreshProgress();
+  updateSaveStatus(progressState);
+  window.addEventListener("storage",event=>{if(levelProgress.relevant(event.key))refreshProgress(event);});
+  window.addEventListener("focus",()=>refreshProgress());
+  window.addEventListener("pageshow",()=>refreshProgress());
   arena.tabIndex=0;
-  $("start").onclick=()=>{requestPlayFullscreen();loadLevel(recommendedLevel());};
+  $("start").onclick=()=>{refreshProgress();requestPlayFullscreen();loadLevel(recommendedLevel());};
   $("enter-house").onclick=()=>{requestPlayFullscreen();loadScene(HOUSE);};
   if(typeof ResizeObserver==="function"){
     const layoutObserver=new ResizeObserver(sizeArena);
@@ -1224,6 +1260,7 @@ function setup(){
   $("chapters").setAttribute("aria-controls","level-panel");
   $("chapters").setAttribute("aria-expanded","false");
   $("chapters").onclick=()=>{
+    refreshProgress();
     $("level-panel").hidden=!$("level-panel").hidden;
     $("chapters").setAttribute("aria-expanded",String(!$("level-panel").hidden));
   };
@@ -1297,7 +1334,7 @@ function setup(){
   window.addEventListener("blur",suspendPlay);
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)suspendPlay();
-    else queueFrame();
+    else {refreshProgress();queueFrame();}
   });
   document.addEventListener("keydown",e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
@@ -1312,7 +1349,7 @@ function setup(){
       return;
     }
     if(k==="Enter"&&!e.repeat&&mode==="menu"&&(e.target===document.body||e.target===arena)){
-      e.preventDefault();requestPlayFullscreen();loadLevel(recommendedLevel());return;
+      e.preventDefault();refreshProgress();requestPlayFullscreen();loadLevel(recommendedLevel());return;
     }
     if(k==="Escape"&&["play","pause","dialogue"].includes(mode)){
       e.preventDefault();if(!e.repeat)pause();return;

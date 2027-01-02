@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const read = file => fs.readFileSync(path.join(__dirname, "../games/blue-game", file), "utf8");
 
-function game(){
+function game(options={}){
   const nodes=new Map(), listeners=new Map();
   const screen={width:1366,height:768};
   const paint=new Proxy({}, {get(obj,key){ return obj[key]??(()=>{}); }});
@@ -26,11 +26,12 @@ function game(){
   const weapons=doc.getElementById("weapons");
   const slots=[node(),node(),node()];
   weapons.querySelectorAll=()=>slots;
-  const sandbox=vm.createContext({document:doc,window:{addEventListener(){}},Element:class {},matchMedia:()=>({matches:false}),
-    localStorage:{getItem:()=>null},Image:class {addEventListener(){}},
+  const sandbox=vm.createContext({document:doc,window:{addEventListener(){},...options.window},Element:class {},matchMedia:()=>({matches:false}),
+    ...(options.embedded?{blueGameConfig:{id:"blue-game"}}:{}),
+    localStorage:options.storage??{getItem:()=>null,length:0,key:()=>null},Image:class {addEventListener(){}},
     requestAnimationFrame(){return 1;},cancelAnimationFrame(){},screen});
   const source=read("game.js").replace(/setup\(\);\s*$/,"");
-  vm.runInContext(read("maps.js")+source,sandbox);
+  vm.runInContext(read("maps.js")+read("progress.js")+source,sandbox);
   return {screen,nodes,slots,run:expr=>vm.runInContext(expr,sandbox),
     hit(target){doc.elementFromPoint=x=>x>0?target:null;},
     key(type,code,repeat=false){
@@ -536,4 +537,12 @@ test("touch camera caches real HUD geometry and leaves hidden controls and fine 
   assert.deepEqual(JSON.parse(run('JSON.stringify(touchHudRects)')),measured);
   run('touchScreen.matches=false;sizeArena()');assert.equal(run('touchHudRects.length'),0);
   run('touchScreen.matches=true;portraitTouch.matches=true;sizeArena()');assert.equal(run('touchHudRects.length'),0);
+});
+
+
+test("a packaged page without a gate-confirmed account cannot migrate the standalone raw save during redirect",()=>{
+  const map=new Map([["blue-game-progress",'{"0":12.3}']]);let writes=0;
+  const storage={get length(){return map.size},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem(k,v){writes++;map.set(k,v)},removeItem:k=>map.delete(k)};
+  const blocked=game({embedded:true,storage});assert.equal(blocked.run("JSON.stringify(saved)"),"{}");assert.equal(writes,0);assert.equal(map.size,1);
+  const standalone=game({storage});assert.equal(standalone.run("JSON.stringify(saved)"),'{"0":12.3}');assert.equal(map.get("blue-game-progress:fact:v1:0:12.3"),"1");
 });

@@ -7,15 +7,17 @@
   <meta name="theme-color" content="#151922">
   <title>Blue Game</title>
   <link rel="icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=cover-viewport">
+  <link rel="stylesheet" href="style.css?v=progress-status">
   <script defer src="maps.js?v=large-maps"></script>
-  <script defer src="game.js?v=touch-camera-safe-area"></script>
+  <script defer src="progress.js?v=monotone-facts"></script>
+  <script defer src="game.js?v=monotone-progress"></script>
 </head>
 <body>
   <div class="shell">
     <header id="game-top" class="top">
       <button id="brand" class="brand" aria-label="Blue Game — главное меню" title="Главное меню"><img src="icon.png" alt="" width="24" height="24"></button>
       <div class="top-actions">
+        <button id="save-status" class="plain" type="button" hidden aria-live="polite"></button>
         <button id="sound" class="plain sound" aria-pressed="true">Звук</button>
         <a class="plain launcher-exit" href="../../">В лаунчер</a>
       </div>

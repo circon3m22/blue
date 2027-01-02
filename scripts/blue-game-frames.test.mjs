@@ -4,6 +4,7 @@ import { createContext, runInContext } from 'node:vm';
 import test from 'node:test';
 
 const source = await readFile(new URL('../games/blue-game/game.js', import.meta.url), 'utf8');
+const progress = await readFile(new URL('../games/blue-game/progress.js', import.meta.url), 'utf8');
 
 function harness() {
   const pending = new Map(), ids = new Map(), times = [];
@@ -29,7 +30,7 @@ function harness() {
     times,
   });
   const evaluate = (js) => runInContext(js, context);
-  evaluate(source);
+  evaluate(progress);evaluate(source);
   evaluate('world={def:{name:"Test"},player:{x:50,y:50},width:680,height:420};tick=dt=>times.push(dt);render=()=>{};');
   return {
     evaluate, document, pending, times, portrait,

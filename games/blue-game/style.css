@@ -50,6 +50,7 @@ a { text-decoration: none; }
 }
 .top :is(button, a) { pointer-events: auto; }
 .top-actions { display: flex; align-items: center; gap: 2px; }
+#save-status { max-width: 40vw; white-space: normal; line-height: 1.12; color: var(--gold); }
 .brand { display: grid; place-items: center; width: 42px; border: 0; background: transparent; }
 .brand img { display: block; image-rendering: pixelated; }
 .brand:hover, .plain:hover { background: #2f3842; color: #fff3da; }
